@@ -22,6 +22,7 @@ import dev.orbit.app.data.OrbitRepository
 import dev.orbit.app.msg.Messenger
 import dev.orbit.app.notify.Notifier
 import dev.orbit.app.sync.granted
+import dev.orbit.shared.ApiResult
 import dev.orbit.shared.CallActionBody
 import dev.orbit.shared.CallBody
 import dev.orbit.shared.Msg
@@ -30,6 +31,7 @@ import dev.orbit.shared.Parked
 import dev.orbit.shared.Times
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
@@ -111,7 +113,15 @@ class CallWatcher(private val context: Context, private val scope: CoroutineScop
         repo.reportOwnCall(body)
         val settings = repo.settings.snapshot()
         if (!settings.shareTelephony || settings.agents.isEmpty()) return
-        runCatching { Messenger.send(context, Messenger.create(context, Msgs.CALL, Msgs.ALL, body)) }
+        // A lost state leaves the PCs showing a call that ended (offhook never goes stale there), so a failed send
+        // is retried with backoff until it goes through or a newer state replaces it.
+        val m = Messenger.create(context, Msgs.CALL, Msgs.ALL, body)
+        for (wait in SEND_RETRIES) {
+            if (runCatching { Messenger.send(context, m) }.getOrNull() is ApiResult.Ok) break
+            if (wait == 0L || snap.value != s) break
+            delay(wait)
+            if (snap.value != s) break
+        }
         // Parked in v3 (recents list): no call-log push after each call; contacts for dialing are still answered.
         if (Parked.RECENTS_PUSH && s.state == Msgs.CALL_IDLE) PhoneContacts.afterCall(context, scope)
     }
@@ -127,6 +137,9 @@ class CallWatcher(private val context: Context, private val scope: CoroutineScop
     }
 
     companion object {
+        /** Waits between send attempts of one call state (ms); 0 = give up. About a minute in all. */
+        private val SEND_RETRIES = longArrayOf(2_000, 4_000, 8_000, 15_000, 30_000, 0)
+
         /** Number of the last `call_action dial` (outgoing calls carry no number in the call state). */
         @Volatile internal var dialled: String? = null
         @Volatile internal var dialledAt = 0L

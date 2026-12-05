@@ -176,10 +176,19 @@ func (l *listenerSet) heal() {
 		}
 	}
 	l.mu.Unlock()
-	slices.SortFunc(ips, func(a, b netip.Addr) int { return a.Compare(b) })
+	slices.SortFunc(ips, func(a, b netip.Addr) int { return a.Compare(b) }) // IPv4 first
+	// v4OK: an IPv4 Tailscale listener answered this round.
+	v4OK := false
 	for _, ip := range ips {
 		hp := net.JoinHostPort(ip.String(), strconv.Itoa(l.port))
 		err := l.probe(hp)
+		if err != nil && ip.Is6() && v4OK {
+			// Tailscale's macOS app never delivers a connection from this Mac to its own tailnet IPv6 address
+			// (any program, any port), while IPv4 works. A stale socket (Tailscale restarted, adapter re-created)
+			// takes IPv4 down with it, so with IPv4 answering a silent IPv6 is that, not a dead listener; binding
+			// it again every round only drops the connections that arrive in between.
+			continue
+		}
 		if err != nil {
 			select { // once more: a single miss (a full backlog, a busy moment) is not a dead listener
 			case <-l.done:
@@ -189,6 +198,7 @@ func (l *listenerSet) heal() {
 			err = l.probe(hp)
 		}
 		if err == nil {
+			v4OK = v4OK || ip.Is4()
 			continue
 		}
 		l.mu.Lock()

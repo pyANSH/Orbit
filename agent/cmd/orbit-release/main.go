@@ -18,7 +18,7 @@ import (
 func main() {
 	fs := flag.NewFlagSet("orbit-release", flag.ExitOnError)
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: orbit-release macapp <darwin-arm64> <darwin-amd64> <version> <out.zip> | isotimes <image>")
+		fmt.Fprintln(os.Stderr, "usage: orbit-release macapp <darwin-arm64> <darwin-amd64> <version> <out.zip> | zipapp <Orbit.app> <out.zip> | isotimes <image>")
 	}
 	fs.Parse(os.Args[1:])
 	args := fs.Args()
@@ -31,6 +31,8 @@ func main() {
 		switch cmd := args[0]; {
 		case cmd == "macapp" && len(args) == 5:
 			err = macapp(args[1], args[2], args[3], args[4], mtime)
+		case cmd == "zipapp" && len(args) == 3:
+			err = zipapp(args[1], args[2], mtime)
 		case cmd == "isotimes" && len(args) == 2:
 			err = isoTimes(args[1], mtime)
 		default:

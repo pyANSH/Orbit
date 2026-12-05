@@ -279,3 +279,56 @@ func plistDict(t *testing.T, b []byte) map[string]string {
 		}
 	}
 }
+
+// zipapp zips a bundle directory (the signed app) the way macapp zips the unsigned one: reproducible, modes kept.
+func TestZipapp(t *testing.T) {
+	dir := t.TempDir()
+	app := filepath.Join(dir, "Orbit.app")
+	for name, mode := range map[string]os.FileMode{"Contents/Info.plist": 0o600, "Contents/MacOS/Orbit": 0o700,
+		"Contents/_CodeSignature/CodeResources": 0o644} {
+		p := filepath.Join(app, filepath.FromSlash(name))
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(name), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mtime := time.Unix(defaultEpoch, 0).UTC()
+	a, b := filepath.Join(dir, "a.zip"), filepath.Join(dir, "b.zip")
+	for _, o := range []string{a, b} {
+		if err := zipapp(app, o, mtime); err != nil {
+			t.Fatal(err)
+		}
+	}
+	za, _ := os.ReadFile(a)
+	zb, _ := os.ReadFile(b)
+	if !bytes.Equal(za, zb) {
+		t.Fatal("two runs differ")
+	}
+	zr, err := zip.NewReader(bytes.NewReader(za), int64(len(za)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]os.FileMode{}
+	for _, f := range zr.File {
+		got[f.Name] = f.Mode()
+		if !f.Modified.Equal(mtime) {
+			t.Errorf("%s: mtime %v", f.Name, f.Modified)
+		}
+	}
+	want := map[string]os.FileMode{"Orbit.app/": os.ModeDir | 0o755, "Orbit.app/Contents/": os.ModeDir | 0o755,
+		"Orbit.app/Contents/Info.plist": 0o644, "Orbit.app/Contents/MacOS/": os.ModeDir | 0o755,
+		"Orbit.app/Contents/MacOS/Orbit": 0o755, "Orbit.app/Contents/_CodeSignature/": os.ModeDir | 0o755,
+		"Orbit.app/Contents/_CodeSignature/CodeResources": 0o644}
+	if len(got) != len(want) {
+		t.Fatalf("entries %v\nwant %v", got, want)
+	}
+	for n, m := range want {
+		if got[n] != m {
+			t.Errorf("%s: mode %v, want %v", n, got[n], m)
+		}
+	}
+	os.Symlink("MacOS/Orbit", filepath.Join(app, "Contents/link"))
+	if err := zipapp(app, a, mtime); err == nil {
+		t.Error("a symbolic link was zipped")
+	}
+}

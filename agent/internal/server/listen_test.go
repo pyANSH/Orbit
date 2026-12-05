@@ -143,6 +143,40 @@ func TestListenerHeal(t *testing.T) {
 	}
 }
 
+// Tailscale's macOS app doesn't connect this Mac to its own tailnet IPv6. While the IPv4 listener answers, the
+// IPv6 one is left alone; when IPv4 is silent too (a stale socket after Tailscale restarted), both are bound again.
+func TestListenerHealSelfUnreachableIPv6(t *testing.T) {
+	f := &fakeListen{}
+	l := newTestListeners(t, f)
+	v4, v6 := netip.MustParseAddr("100.64.0.9"), netip.MustParseAddr("fd7a:115c:a1e0::9")
+	v4hp, v6hp := "100.64.0.9:17800", "[fd7a:115c:a1e0::9]:17800"
+	var mu sync.Mutex
+	v4dead := false
+	l.probe = func(hp string) error {
+		mu.Lock()
+		defer mu.Unlock()
+		if hp == v6hp || v4dead {
+			return errors.New("i/o timeout")
+		}
+		return nil
+	}
+	l.sync([]netip.Addr{v6, v4})
+	for range 3 {
+		l.heal()
+	}
+	if f.count(v4hp) != 1 || f.count(v6hp) != 1 || !l.bound(v6) {
+		t.Fatalf("IPv4 answering: binds v4=%d v6=%d, want 1 and 1", f.count(v4hp), f.count(v6hp))
+	}
+
+	mu.Lock()
+	v4dead = true
+	mu.Unlock()
+	l.heal()
+	if f.count(v4hp) != 2 || f.count(v6hp) != 2 || !l.bound(v4) || !l.bound(v6) {
+		t.Fatalf("both silent: binds v4=%d v6=%d, want 2 and 2", f.count(v4hp), f.count(v6hp))
+	}
+}
+
 // Loopback is never probed or replaced.
 func TestListenerHealLeavesLoopback(t *testing.T) {
 	f := &fakeListen{}

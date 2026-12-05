@@ -13,8 +13,14 @@ concurrency:
 
 jobs:
   agent:
-    name: Go agent
-    runs-on: ubuntu-latest
+    name: Go agent (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Linux builds the stub platform code (platform_stub.go); macOS builds the real Cocoa code, where a test that
+        # reaches a platform call waits for an app run loop that tests never start.
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         working-directory: agent
@@ -24,7 +30,6 @@ jobs:
         with:
           go-version-file: agent/go.mod
           cache-dependency-path: agent/go.sum
-      # Linux builds the stub platform code (platform_stub.go), which the tests are written against.
       - run: go test ./...
 
   dashboard:

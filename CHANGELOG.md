@@ -3,6 +3,30 @@
 What changed in each Orbit release. The same highlights show in the apps under **What's new**
 (`agent/web/ui/src/lib/shared/releases.json`); [docs/FEATURES.md](docs/FEATURES.md) lists everything Orbit does.
 
+## 4.9.1
+
+Mac fixes: macOS permissions and notifications now take, and phones stay connected over Tailscale IPv6.
+
+### Mac
+
+- **Accessibility, Screen Recording and notifications work.** The Mac app was signed only as `a.out`, so macOS
+  never matched a grant to Orbit: Accessibility showed on in System Settings and off in Orbit, and notifications
+  were refused without asking. The app is now signed as `dev.orbit.mac`.
+- **Open Settings puts this Orbit in the list.** Pressing it for Accessibility or Screen Recording now asks macOS
+  first, so the current Orbit shows up in System Settings instead of a row left by an older version.
+- **Turned it on and Orbit still says no?** macOS gives the running Orbit the new answer only after a restart. The
+  permission row now says to quit and reopen Orbit.
+- **No more dropped connections over IPv6.** Orbit took the Mac's own Tailscale IPv6 address for broken (macOS
+  never connects a Mac to itself over it) and reopened it every 30 seconds.
+
+**Updating from an older Mac version:** macOS remembers the refused notifications. Turn Orbit on once in System
+Settings → Notifications, and grant Accessibility again from Orbit (Open Settings, then quit and reopen Orbit).
+
+### Everywhere
+
+- A refused pairing (wrong or expired code, too many tries, a device id in use) is now logged on the PC with the
+  reason.
+
 ## 4.9.0
 
 Approve your agents from anywhere: Claude Code and Codex permission prompts on the island or your phone, status

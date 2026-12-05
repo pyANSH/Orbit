@@ -572,3 +572,24 @@ func TestCallIsland(t *testing.T) {
 		t.Errorf("fallback toast: %d", notes()-before)
 	}
 }
+
+// TestHangupWithoutIdle: a call hung up from here that the phone says nothing more about (its idle got lost) ends
+// after hangupWait; one the phone reports on stays.
+func TestHangupWithoutIdle(t *testing.T) {
+	e := newEnv(t, nil)
+	e.telPhone(t, "android-1", "pixel bt")
+	e.callMsg(t, model.CallOffhook, t0())
+	e.req("POST", "/api/calls/android-1/hangup", local, testKey, "")
+	e.clock.fire()
+	if c := e.calls(t); len(c) != 0 {
+		t.Errorf("call left after a hang-up without news: %+v", c)
+	}
+
+	e.callMsg(t, model.CallRinging, t0().Add(time.Minute))
+	e.req("POST", "/api/calls/android-1/decline", local, testKey, "")
+	e.callMsg(t, model.CallOffhook, t0().Add(time.Minute+time.Second)) // answered on the phone after all
+	e.clock.fire()
+	if c := e.calls(t); len(c) != 1 || c[0].State != model.CallOffhook {
+		t.Errorf("reported call dropped: %+v", c)
+	}
+}

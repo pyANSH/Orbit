@@ -67,9 +67,11 @@ func TestTooltipText(t *testing.T) {
 }
 
 func TestShellGluePersists(t *testing.T) {
+	defer func(f func(bool, func()) (string, error)) { setHotkey = f }(setHotkey)
+	setHotkey = func(bool, func()) (string, error) { return platform.HotkeyName, nil }
 	path := filepath.Join(t.TempDir(), "shell.json")
 	g := newShellGlue(path, nil, nil)
-	if st := g.State(); !st.HotkeyOn || st.Hotkey != "Win+Alt+O" {
+	if st := g.State(); !st.HotkeyOn || st.Hotkey != platform.HotkeyName {
 		t.Fatalf("default %+v", st)
 	}
 	g.SetHotkey(false)

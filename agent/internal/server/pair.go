@@ -187,18 +187,24 @@ func validToken(t string) bool {
 // has run; 5 attempts per minute and IP.
 func (s *Server) postPair(w http.ResponseWriter, r *http.Request) {
 	ip, _ := remoteIP(r)
+	// fail answers a refused pairing and logs why: the phone only shows its own wording of the error, so without
+	// this line nothing on the PC says what went wrong.
+	fail := func(code int, msg string) {
+		logf("pairing from %s refused (%d): %s", ip, code, msg)
+		writeErr(w, code, msg)
+	}
 	idn, lan := identityOf(r), viaOf(r) == viaLAN
 	switch {
 	case viaOf(r) == viaBT:
-		writeErr(w, http.StatusForbidden, "pair over Tailscale or the home network, then Bluetooth works too")
+		fail(http.StatusForbidden, "pair over Tailscale or the home network, then Bluetooth works too")
 		return
 	case (ip.IsLoopback() && !lan) || (idn == nil && !lan) || s.opt.Demo:
-		writeErr(w, http.StatusForbidden, "pair from the other device")
+		fail(http.StatusForbidden, "pair from the other device")
 		return
 	}
 	now := s.opt.Now()
 	if !s.pairHits.Allow(ip.String(), pairPerMin, now) {
-		writeErr(w, http.StatusTooManyRequests, "too many pairing attempts — try again in a minute")
+		fail(http.StatusTooManyRequests, "too many pairing attempts — try again in a minute")
 		return
 	}
 	var in pairRequest
@@ -210,28 +216,28 @@ func (s *Server) postPair(w http.ResponseWriter, r *http.Request) {
 	cfg := s.cfg.Get()
 	switch {
 	case !validDeviceID(in.ID) || in.ID == cfg.ID:
-		writeErr(w, http.StatusBadRequest, "pairing needs a valid device id")
+		fail(http.StatusBadRequest, "pairing needs a valid device id")
 		return
 	case s.idTaken(cfg, in.ID, in.Kind, idn):
-		writeErr(w, http.StatusConflict, "another device already uses this id — remove it in Orbit on the PC first")
+		fail(http.StatusConflict, "another device already uses this id — remove it in Orbit on the PC first")
 		return
 	case !validName(in.Name):
-		writeErr(w, http.StatusBadRequest, "name must be 1–64 characters")
+		fail(http.StatusBadRequest, "name must be 1–64 characters")
 		return
 	case !slices.Contains(pairKinds, in.Kind):
-		writeErr(w, http.StatusBadRequest, "unknown kind")
+		fail(http.StatusBadRequest, "unknown kind")
 		return
 	case len(in.OS) > 64:
-		writeErr(w, http.StatusBadRequest, "os is too long")
+		fail(http.StatusBadRequest, "os is too long")
 		return
 	case in.Token != "" && (!auth.IsPC(in.Kind) || !validToken(in.Token)):
-		writeErr(w, http.StatusBadRequest, "only PCs send a token, 32–128 base64url characters")
+		fail(http.StatusBadRequest, "only PCs send a token, 32–128 base64url characters")
 		return
 	case in.Port < 0 || in.Port > 65535:
-		writeErr(w, http.StatusBadRequest, "invalid port")
+		fail(http.StatusBadRequest, "invalid port")
 		return
 	case lan && auth.IsPC(in.Kind):
-		writeErr(w, http.StatusForbidden, "PCs pair with each other over Tailscale")
+		fail(http.StatusForbidden, "PCs pair with each other over Tailscale")
 		return
 	}
 	// A code offered to a phone over the tailnet pairs a phone: whoever holds it can't come in as a PC, which
@@ -240,7 +246,7 @@ func (s *Server) postPair(w http.ResponseWriter, r *http.Request) {
 	made, ok := s.useCode(in.Code, ip.String(), auth.IsPC(in.Kind))
 	if !ok {
 		s.opt.Sleep(failDelay)
-		writeErr(w, http.StatusUnauthorized, "wrong or expired code — make a new one on the PC")
+		fail(http.StatusUnauthorized, "wrong or expired code — make a new one on the PC")
 		return
 	}
 	tok := auth.NewToken()
@@ -254,7 +260,7 @@ func (s *Server) postPair(w http.ResponseWriter, r *http.Request) {
 		if in.Token != "" {
 			enc, err := s.protect(in.Token)
 			if err != nil {
-				writeErr(w, http.StatusInternalServerError, "couldn't store the pairing: "+err.Error())
+				fail(http.StatusInternalServerError, "couldn't store the pairing: "+err.Error())
 				return
 			}
 			dev.OutToken = enc
@@ -265,7 +271,7 @@ func (s *Server) postPair(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, errTooMany) {
 			code = http.StatusConflict
 		}
-		writeErr(w, code, err.Error()+" — remove one in Orbit on the PC first")
+		fail(code, err.Error()+" — remove one in Orbit on the PC first")
 		return
 	}
 	logf("paired %s (%s, %s code)", dev.Name, dev.Kind, made)

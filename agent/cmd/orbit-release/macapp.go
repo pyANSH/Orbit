@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -67,6 +68,51 @@ func macapp(arm64Path, amd64Path, version, out string, mtime time.Time) error {
 	}
 	fmt.Printf("%s: Orbit.app %s (universal arm64+x86_64, %d bytes)\n", out, num, len(z))
 	return nil
+}
+
+// zipapp writes out from the bundle directory app (an Orbit.app that mac/build.sh signed ad hoc after macapp):
+// the same reproducible zip as macapp, with every file of the bundle (the signature in _CodeSignature too).
+// Executable files keep 0755, the rest are 0644. Symbolic links aren't expected in Orbit.app and are refused.
+func zipapp(app, out string, mtime time.Time) error {
+	base := filepath.Base(filepath.Clean(app))
+	var files []bundleFile
+	err := filepath.WalkDir(app, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		if !d.Type().IsRegular() {
+			return fmt.Errorf("%s: not a regular file", p)
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(app, p)
+		if err != nil {
+			return err
+		}
+		mode := fs.FileMode(0o644)
+		if info.Mode()&0o111 != 0 {
+			mode = 0o755
+		}
+		files = append(files, bundleFile{name: path.Join(base, filepath.ToSlash(rel)), mode: mode, data: data})
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if len(files) == 0 {
+		return fmt.Errorf("%s: no files", app)
+	}
+	z, err := zipBundle(files, mtime)
+	if err != nil {
+		return err
+	}
+	return writeFile(out, z)
 }
 
 // readSlice reads a thin Mach-O executable and checks it is built for cpu.

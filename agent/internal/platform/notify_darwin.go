@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"log"
 	"os/exec"
 	"strings"
@@ -54,7 +55,12 @@ func SetupNotifications(iconPNG []byte) {
 		cocoa.Send(c, "setDelegate:", cocoa.Send(noteDelegateClass(), "new"))
 		done := cocoa.Block(func(_ objc.Block, granted bool, err ID) {
 			if !granted {
-				log.Printf("notifications: not allowed (System Settings → Notifications → Orbit)")
+				why := ""
+				if err != 0 { // macOS's reason (UNErrorDomain 1 = not allowed): tells a denial from a refused request
+					why = fmt.Sprintf(" [%s %d: %s]", cocoa.GoString(cocoa.Send(err, "domain")),
+						cocoa.Get[int](err, "code"), cocoa.GoString(cocoa.Send(err, "localizedDescription")))
+				}
+				log.Printf("notifications: not allowed (System Settings → Notifications → Orbit)%s", why)
 			}
 		})
 		cocoa.Send(c, "requestAuthorizationWithOptions:completionHandler:", uint64(1|2|4), done) // badge, sound, alert

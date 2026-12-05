@@ -135,6 +135,9 @@ const maxJumpRemoved = 64
 // setLauncherHotkey registers the quick launcher's hotkey; tests replace it.
 var setLauncherHotkey = platform.SetLauncherHotkey
 
+// setHotkey registers the tray flyout's hotkey; tests replace it (on macOS the real one waits for the app's run loop).
+var setHotkey = platform.SetHotkey
+
 type shellGlue struct {
 	mu        sync.Mutex
 	path      string
@@ -290,7 +293,7 @@ func autoLauncherKeys(settled string) []platform.LauncherKey {
 }
 
 func (g *shellGlue) SetHotkey(on bool) server.ShellState {
-	_, err := platform.SetHotkey(on, g.onPress)
+	_, err := setHotkey(on, g.onPress)
 	g.mu.Lock()
 	g.hotkeyErr = ""
 	switch {

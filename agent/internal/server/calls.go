@@ -31,6 +31,7 @@ var (
 const (
 	ringingMax = 3 * time.Minute  // a ringing call without news is dropped
 	dialWait   = 45 * time.Second // a call dialled from here that the phone never reports is dropped
+	hangupWait = 15 * time.Second // a call hung up from here that the phone says nothing more about is dropped
 	maxNumber  = 64
 )
 
@@ -268,6 +269,18 @@ func (s *Server) doCall(d model.Device, act, number, origin string) (string, *ap
 	switch act {
 	case model.CallDecline, model.CallHangup:
 		action(act, "")
+		// The phone's idle can get lost (a failed send, the phone dropping off the network), and an offhook call
+		// never goes stale: without news after the hang-up, the call ends here too.
+		if e != nil {
+			at := e.at
+			s.opt.After(hangupWait, func() {
+				s.calls.op.Lock()
+				defer s.calls.op.Unlock()
+				if s.dropUnchanged(d.ID, e, at) {
+					logf("call: %s: no news %v after %s, dropped the call", d.Name, hangupWait, act)
+				}
+			})
+		}
 		return map[string]string{model.CallDecline: "Declining the call on ", model.CallHangup: "Hanging up on "}[act] + d.Name, nil
 	case model.CallAnswer:
 		// Only a call the phone reported (or one dialled from here): a late toast / popup click after the call
@@ -303,9 +316,19 @@ func (s *Server) doCall(d model.Device, act, number, origin string) (string, *ap
 
 // dropUnconfirmed removes an entry the phone never reported (s.calls.op held).
 func (s *Server) dropUnconfirmed(phoneID string, e *callEntry) bool {
+	return s.dropIf(phoneID, e, func() bool { return !e.confirmed })
+}
+
+// dropUnchanged removes an entry the phone reported nothing newer about since at (s.calls.op held).
+func (s *Server) dropUnchanged(phoneID string, e *callEntry, at time.Time) bool {
+	return s.dropIf(phoneID, e, func() bool { return e.at.Equal(at) })
+}
+
+// dropIf removes e when it is still phoneID's entry and cond holds (s.calls.op held; cond runs under mu).
+func (s *Server) dropIf(phoneID string, e *callEntry, cond func() bool) bool {
 	drop := false
 	s.calls.set(func() {
-		if drop = s.calls.m[phoneID] == e && !e.confirmed; drop {
+		if drop = s.calls.m[phoneID] == e && cond(); drop {
 			delete(s.calls.m, phoneID)
 		}
 	})
