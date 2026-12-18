@@ -156,7 +156,6 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'screen', label: 'Bring the mouse back', anchor: 'share-back', words: `shared mouse cursor pointer keyboard back return ctrl alt esc escape stuck shortcut${h.mac ? ' control option' : ''}`, feat: 'sharemouse' },
     { cat: 'screen', label: 'Where your devices are', anchor: 'share-arrange', words: 'shared mouse cursor pointer keyboard arrange arrangement place position side drag screen monitor display phone pc move layout desk', feat: 'sharemouse' },
     { cat: 'screen', label: 'Copy and paste across devices', anchor: 'share-clip', words: 'shared mouse cursor keyboard copy paste clipboard', feat: 'sharemouse' },
-    { cat: 'screen', label: 'Brightness keys follow the pointer', anchor: 'share-bright', words: 'shared mouse brightness keys monitor screen dim backlight external display', feat: 'sharemouse' },
     { cat: 'screen', label: 'Let my other PCs use their mouse and keyboard here', anchor: 'share-accept', words: 'shared mouse cursor pointer keyboard allow accept other pc pcs control use', feat: 'sharemouse' },
     { cat: 'modules', label: 'Calls', anchor: 'm-calls', words: 'phone call answer sms text reply', feat: 'calls' },
     { cat: 'modules', label: 'Notifications', anchor: 'm-notifs', words: 'mirror sms', feat: 'notifications' },

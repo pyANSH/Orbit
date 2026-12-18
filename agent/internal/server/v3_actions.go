@@ -48,7 +48,6 @@ func (s *Server) actionOutcome(rec *actionRecorder, device string, req model.Act
 	}
 	if code < 200 || code > 299 {
 		ev.State, ev.Error = model.ActionFailed, nonEmpty(body.Error, http.StatusText(code))
-		logf("action %s for %s failed (%d): %s", req.Action, device, code, ev.Error) // the page may show nothing
 		return ev
 	}
 	ev.Message = body.Message

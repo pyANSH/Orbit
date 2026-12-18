@@ -541,8 +541,6 @@ func (s *Server) Handler() http.Handler {
 			limit = maxPush // a file dropped on a phone's mirror (mirror_apps.go)
 		case r.URL.Path == "/api/screen/clip/file", r.URL.Path == "/api/screen/clip/image": // PROTOCOL 20.7
 			limit = maxClipFile
-		case r.URL.Path == "/api/sharemouse/files/file": // a file copied or dragged with the mouse from another PC (sharefiles.go)
-			limit = shareDragMax
 		case r.URL.Path == "/api/phone/screenshot", r.URL.Path == "/api/shots/in":
 			limit = maxShot + 1 // the handler answers 413 itself (screenshots.go)
 		case strings.HasPrefix(r.URL.Path, "/api/phone/photos/"):
@@ -633,8 +631,6 @@ func (s *Server) Start(addr string) error {
 		go s.watchRules(ctx)      // smart triggers, PROTOCOL 26 (rules.go)
 		go s.watchPrivacy(ctx)    // privacy mode and the pause, PROTOCOL 48 (privacy.go)
 		go s.watchShareMouse(ctx) // shared mouse and keyboard, PROTOCOL 51 (sharemouse.go)
-		go s.watchPCSound(ctx)    // another PC's sound played here (pcsound.go)
-		go s.watchBrightKeys(ctx) // brightness keys for the screen the pointer is on (sharebright.go)
 		s.usageStart(ctx)         // what Orbit spends, counted: PROTOCOL 49.21 (usage.go)
 		s.startVoice(ctx)         // voice commands, PROTOCOL 49 (voice.go)
 		go s.watchGaming(ctx)     // what gaming mode turns off (gaming.go)

@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Tests
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+# A new push to the same PR cancels the run still going for the old commit.
+concurrency:
+  group: tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  agent:
+    name: Go agent (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Linux builds the stub platform code (platform_stub.go); macOS builds the real Cocoa code, where a test that
+        # reaches a platform call waits for an app run loop that tests never start.
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: agent/go.mod
+          cache-dependency-path: agent/go.sum
+      # agent/web/static is build output (git-ignored): build the dashboard the agent embeds and its tests serve
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: agent/web/ui/package-lock.json
+      - run: npm ci --no-audit --no-fund && npm run build
+        working-directory: agent/web/ui
+      - run: go test ./...
+
+  # A recorded meeting's screenshots end to end on a real Windows desktop (PROTOCOL 49.9): real windows titled like
+  # Meet and Teams calls, the real window list and capture (TestShotsE2E). The rest of the Windows suite isn't run
+  # here yet.
+  windows-shots:
+    name: Meeting screenshots (Windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: agent/go.mod
+          cache-dependency-path: agent/go.sum
+      # agent/web/static is build output (git-ignored): build the dashboard the agent embeds and its tests serve
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: agent/web/ui/package-lock.json
+      - run: npm ci --no-audit --no-fund && npm run build
+        working-directory: agent/web/ui
+      - run: go test ./internal/server -v -run "TestShotsE2E|TestMeetWindow|TestRecordShots|TestRecShot|TestShotsNotes"
+        env:
+          ORBIT_WINDOW_TESTS: "1"
+
+  dashboard:
+    name: Dashboard
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agent/web/ui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: agent/web/ui/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - run: ./gradlew :shared:testDebugUnitTest :launcher:testDebugUnitTest

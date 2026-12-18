@@ -243,17 +243,9 @@ func (s *Server) syncAlt() {
 func (s *Server) syncLAN(c config.Config) {
 	var ips []netip.Addr
 	var subnets []netip.Prefix
-	var on []string // the networks this PC is on, for the log
 	reason := ""
 	if s.lanOn(c) {
-		began := time.Now()
 		nets := s.opt.LANNets()
-		if d := time.Since(began); d > 2*time.Second {
-			logf("home network: the system took %s to say which networks this PC is on", d.Round(time.Millisecond))
-		}
-		for _, n := range nets {
-			on = append(on, fmt.Sprintf("%q (%s)", n.Name, n.Type))
-		}
 		if !c.LAN.AnyNetwork {
 			if _, changed := migrateEthernet(c.LAN.Networks, nets); changed {
 				// Recomputed from the config inside Update: a "Trust this network" edit made since the snapshot
@@ -303,9 +295,6 @@ func (s *Server) syncLAN(c config.Config) {
 		return
 	}
 	s.stopLAN()
-	if reason != "" && reason != s.alt.lanErr { // said once per reason, with what this PC is on
-		logf("home network: not serving: %s; connected to %v, trusted %q", reason, on, c.LAN.Networks)
-	}
 	s.alt.lanErr = reason
 	if len(ips) == 0 {
 		return

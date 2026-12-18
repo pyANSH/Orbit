@@ -1,0 +1,19 @@
+#!/bin/sh
+# Orbit: after removal. Purge also takes out the ufw rule postinst added. Each user's Orbit settings live in their
+# home directory and stay there; nothing here touches home directories.
+set -e
+
+case "$1" in
+purge)
+	if command -v ufw >/dev/null 2>&1; then
+		ufw delete allow in on tailscale0 to any port 17800 proto tcp >/dev/null 2>&1 </dev/null || true
+	fi
+	;;
+remove | upgrade | failed-upgrade | abort-install | abort-upgrade | disappear) ;;
+*)
+	echo "postrm called with unknown argument '$1'" >&2
+	exit 1
+	;;
+esac
+
+exit 0

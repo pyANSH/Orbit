@@ -303,10 +303,9 @@ func (s *Server) lanTransport(pin string) *http.Transport {
 	}
 	t := &http.Transport{Proxy: nil, DialContext: lanDial,
 		TLSClientConfig: s.lanClientTLS(pin), TLSHandshakeTimeout: 5 * time.Second, MaxIdleConnsPerHost: 2,
-		// at most 4 connections to a PC at a time, under its limit of 6 per address (connLimit): requests wait for
-		// a free connection instead of opening more. Two can be streams that stay open (the shared mouse's link,
-		// that PC's sound played here), which leaves two for everything else.
-		MaxConnsPerHost: 4, IdleConnTimeout: 90 * time.Second}
+		// at most 2 connections to a PC at a time, well under its limit of 6 per address (connLimit): requests
+		// wait for a free connection instead of opening more
+		MaxConnsPerHost: 2, IdleConnTimeout: 90 * time.Second}
 	s.lp.tr[pin] = t
 	return t
 }

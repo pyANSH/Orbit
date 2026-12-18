@@ -78,8 +78,7 @@ func TestJumpEntersAtTheMiddleOfTheFacingSide(t *testing.T) {
 	if p := sinks2["pc"].pos; p.X != 0 || p.Y < 530 || p.Y > 550 {
 		t.Fatalf("pc entered at %+v", p)
 	}
-	// And comes back through that side, as after an edge crossing (once it has settled there: ArriveGuard).
-	r2.clock.add(ArriveGuard)
+	// And comes back through that side, as after an edge crossing.
 	r2.m.Input([]Event{{Kind: EvMove, DX: -5}}, false)
 	if ph, _ := r2.m.Where(); ph != Home || r2.src.released != 1 {
 		t.Fatalf("not back: %v released %d", ph, r2.src.released)

@@ -102,30 +102,21 @@ func (r *rig) away(t *testing.T) {
 	}
 }
 
-func TestPushCrossesAtOnce(t *testing.T) {
+func TestPushCrossesAfter150ms(t *testing.T) {
 	r := newRig("ready")
-	// One sample of 3 counts outward is under PushMin: still pushing.
-	r.m.Poll(Sample{Pos: Point{0, 600}, Raw: true, RawDX: -3})
+	r.push(600, ms(130))
 	if ph, _ := r.m.Where(); ph != Pushing {
-		t.Fatalf("after 3 counts: %v", ph)
+		t.Fatalf("at 130 ms: %v", ph)
 	}
-	// The next one makes 6: it crosses with no wait.
-	r.clock.add(ms(10))
-	r.m.Poll(Sample{Pos: Point{0, 600}, Raw: true, RawDX: -3})
+	r.push(600, ms(30))
 	if ph, _ := r.m.Where(); ph != Away {
-		t.Fatalf("after 6 counts: %v", ph)
+		t.Fatalf("at 160 ms: %v", ph)
 	}
 	if r.src.captured != 1 || r.sink.entered != 1 || r.src.park != (Point{2303, 1183}) {
 		t.Errorf("capture %d enter %d park %v", r.src.captured, r.sink.entered, r.src.park)
 	}
 	if r.sink.pos.X != 431 || r.sink.pos.Y < 359 || r.sink.pos.Y > 361 { // y 600 is 3/8 down the stretch
 		t.Errorf("entered at %v", r.sink.pos)
-	}
-	// A hand that arrives fast brings its push with it: the first sample at the side crosses.
-	r = newRig("ready")
-	r.m.Poll(Sample{Pos: Point{0, 600}, Raw: true, RawDX: -40})
-	if ph, _ := r.m.Where(); ph != Away {
-		t.Fatalf("a fast arrival: %v", ph)
 	}
 }
 
@@ -139,26 +130,17 @@ func TestPushNeedsRealPushing(t *testing.T) {
 	if ph, _ := r.m.Where(); ph == Away {
 		t.Fatal("crossed without pushing")
 	}
-	// Moving along the side, or away from it, is not a push either.
-	for range 50 {
-		r.m.Poll(Sample{Pos: Point{0, 600}, Raw: true, RawDX: 4, RawDY: 9})
-		r.clock.add(ms(10))
-	}
-	if ph, _ := r.m.Where(); ph == Away {
-		t.Fatal("crossed while moving along the side")
-	}
-	// A push that pauses for more than 100 ms starts again: 3 counts, a pause, 3 counts don't add up.
-	r.m.Poll(Sample{Pos: Point{0, 600}, Raw: true, RawDX: -3})
+	// Pushing that pauses for more than 100 ms starts the 150 ms again.
+	r.push(600, ms(100))
 	for range 12 {
-		r.clock.add(ms(10))
 		r.m.Poll(Sample{Pos: Point{0, 600}, Raw: true})
+		r.clock.add(ms(10))
 	}
-	r.m.Poll(Sample{Pos: Point{0, 600}, Raw: true, RawDX: -3})
+	r.push(600, ms(100))
 	if ph, _ := r.m.Where(); ph == Away {
 		t.Fatal("the pause didn't restart the push")
 	}
-	r.clock.add(ms(10))
-	r.m.Poll(Sample{Pos: Point{0, 600}, Raw: true, RawDX: -3})
+	r.push(600, ms(60))
 	if ph, _ := r.m.Where(); ph != Away {
 		t.Fatal("pushing again didn't cross")
 	}
@@ -166,19 +148,12 @@ func TestPushNeedsRealPushing(t *testing.T) {
 
 func TestPushWithoutRawInput(t *testing.T) {
 	r := newRig("ready")
-	for range 5 {
-		r.m.Poll(Sample{Pos: Point{0, 600}})
-		r.clock.add(ms(10))
-	}
-	if ph, _ := r.m.Where(); ph != Pushing {
-		t.Fatalf("without raw input, 50 ms at the edge: %v", ph)
-	}
-	for range 5 {
+	for range 20 {
 		r.m.Poll(Sample{Pos: Point{0, 600}})
 		r.clock.add(ms(10))
 	}
 	if ph, _ := r.m.Where(); ph != Away {
-		t.Fatal("without raw input, PushTime at the edge crosses")
+		t.Fatal("without raw input, 150 ms at the edge crosses")
 	}
 }
 
@@ -386,195 +361,5 @@ func TestWhereFromInsideAndOnChange(t *testing.T) {
 	}
 	if !slices.Equal(changes, []string{"pushing:", "away:phone", "home:"}) {
 		t.Fatalf("changes %v", changes)
-	}
-}
-
-// Just after arriving, a pixel or two backwards doesn't send the mouse home: the facing side holds until the pointer
-// went ArriveIn pixels in or ArriveGuard passed.
-func TestArrivalGuard(t *testing.T) {
-	r := newRig("ready")
-	r.away(t)
-	enter := r.sink.pos
-	r.m.Input([]Event{{Kind: EvMove, DX: 3}}, false) // the device is on the left: +x is back towards this PC
-	if ph, _ := r.m.Where(); ph != Away || r.sink.pos != enter {
-		t.Fatalf("bounced straight back: %v at %v", ph, r.sink.pos)
-	}
-	r.m.Input([]Event{{Kind: EvMove, DX: -ArriveIn}, {Kind: EvMove, DX: ArriveIn + 2}}, false)
-	if ph, _ := r.m.Where(); ph != Home {
-		t.Fatalf("didn't come back after going in: %v", ph)
-	}
-	r = newRig("ready")
-	r.away(t)
-	r.clock.add(ArriveGuard)
-	r.m.Input([]Event{{Kind: EvMove, DX: 1}}, false)
-	if ph, _ := r.m.Where(); ph != Home {
-		t.Fatalf("didn't come back after the guard time: %v", ph)
-	}
-}
-
-// A sink that takes smooth scrolling gets it as it comes; whole notches and other sinks get Wheel.
-func TestFineWheel(t *testing.T) {
-	r := newRig("ready")
-	fs := &fineSink{fakeSink: r.sink}
-	r.t.Sink = fs
-	r.m.SetTargets([]Target{r.t})
-	r.away(t)
-	r.m.Input([]Event{{Kind: EvWheel, WY: 0.3, Fine: true}, {Kind: EvWheel, WY: 1}}, false)
-	if len(fs.fine) != 1 || fs.fine[0][1] != 0.3 || len(r.sink.wheel) != 1 || r.sink.wheel[0][1] != 1 {
-		t.Fatalf("fine %v wheel %v", fs.fine, r.sink.wheel)
-	}
-}
-
-type fineSink struct {
-	*fakeSink
-	fine [][2]float64
-}
-
-func (f *fineSink) WheelFine(dx, dy float64) { f.fine = append(f.fine, [2]float64{dx, dy}) }
-
-// A pointer another PC's mouse left at the edge isn't a push: it must leave the edge first.
-func TestRearmAfterAnotherMouseLeft(t *testing.T) {
-	r := newRig("ready")
-	r.m.Rearm()
-	r.clock.add(Cooldown + ms(10))
-	r.push(600, ms(400))
-	if ph, _ := r.m.Where(); ph != Home {
-		t.Fatalf("crossed from where it was left: %v", ph)
-	}
-	r.m.Poll(Sample{Pos: Point{500, 600}}) // moved off the edge
-	r.push(600, ms(200))
-	if ph, _ := r.m.Where(); ph != Away {
-		t.Fatalf("didn't cross after leaving the edge and coming back: %v", ph)
-	}
-}
-
-// dragSink is a device that takes dragged files along.
-type dragSink struct {
-	fakeSink
-	drags int
-}
-
-func (s *dragSink) EnterDrag(pos FPoint) bool { s.drags++; s.pos = pos; return !s.refuse }
-
-// A held button keeps the mouse here, except the one that drags files to a device that takes them: the mouse then
-// crosses with the button held, and it comes up over there.
-func TestDragCrossesWithTheButtonHeld(t *testing.T) {
-	r := newRig("ready")
-	for range 30 { // a held button, files or not: a plain device isn't crossed to
-		r.m.Poll(Sample{Pos: Point{0, 600}, Buttons: true, Drag: true, Raw: true, RawDX: -3})
-		r.clock.add(ms(10))
-	}
-	if ph, _ := r.m.Where(); ph != Home || r.sink.entered != 0 {
-		t.Fatalf("crossed to a device that takes no files: %v, entered %d", ph, r.sink.entered)
-	}
-
-	ds := &dragSink{}
-	tg := r.t
-	tg.Sink = ds
-	r.m.SetTargets([]Target{tg})
-	for range 30 { // a held button that drags nothing
-		r.m.Poll(Sample{Pos: Point{0, 600}, Buttons: true, Raw: true, RawDX: -3})
-		r.clock.add(ms(10))
-	}
-	if ph, _ := r.m.Where(); ph != Home || ds.drags != 0 || ds.entered != 0 {
-		t.Fatalf("crossed with a button held and no files: %v", ph)
-	}
-	for range 5 {
-		r.m.Poll(Sample{Pos: Point{0, 600}, Buttons: true, Drag: true, Raw: true, RawDX: -3})
-		r.clock.add(ms(10))
-	}
-	if ph, _ := r.m.Where(); ph != Away || ds.drags != 1 || ds.entered != 0 {
-		t.Fatalf("the drag didn't cross: %v, drags %d, entered %d", ph, ds.drags, ds.entered)
-	}
-	if ds.buttons != 1 {
-		t.Fatalf("over there the button is %d, want held", ds.buttons)
-	}
-	// Dragging: the side it came through holds, the button comes up there.
-	r.clock.add(time.Second)
-	r.m.Input([]Event{{Kind: EvMove, DX: 400}}, false)
-	if ph, _ := r.m.Where(); ph != Away {
-		t.Fatal("went back while dragging")
-	}
-	r.m.Input([]Event{{Kind: EvButton, B: 1, Up: true}}, false)
-	if ds.buttons != 0 {
-		t.Fatalf("after letting go the button is %d", ds.buttons)
-	}
-	// Without files the same Sink is entered the plain way.
-	r.m.Return(ByOff)
-	r.clock.add(time.Second)
-	r.m.Poll(Sample{Pos: Point{300, 600}})
-	for range 5 {
-		r.m.Poll(Sample{Pos: Point{0, 600}, Raw: true, RawDX: -3})
-		r.clock.add(ms(10))
-	}
-	if ph, _ := r.m.Where(); ph != Away || ds.entered != 1 || ds.drags != 1 || ds.buttons != 0 {
-		t.Fatalf("plain crossing: %v, entered %d, drags %d, buttons %d", ph, ds.entered, ds.drags, ds.buttons)
-	}
-}
-
-// backSink is a device whose dragged files can come back with the mouse.
-type backSink struct {
-	dragSink
-	backs int
-}
-
-func (s *backSink) LeaveDrag(held []Key) { s.backs++; s.heldAtLeave = held }
-
-// A button held over there keeps the mouse there, until the device says it drags files: pushing back then brings
-// the mouse home with the button held, and the device is told to send the files (LeaveDrag, not Leave).
-func TestDragComesBackWithTheButtonHeld(t *testing.T) {
-	r := newRig("ready")
-	bs := &backSink{}
-	tg := r.t
-	tg.Sink = bs
-	r.m.SetTargets([]Target{tg})
-	for range 5 {
-		r.m.Poll(Sample{Pos: Point{0, 600}, Raw: true, RawDX: -3})
-		r.clock.add(ms(10))
-	}
-	if ph, _ := r.m.Where(); ph != Away {
-		t.Fatalf("didn't cross: %v", ph)
-	}
-	r.clock.add(time.Second)
-	r.m.Input([]Event{{Kind: EvButton, B: 1}}, false)
-	r.m.Input([]Event{{Kind: EvMove, DX: 400}}, false)
-	if ph, _ := r.m.Where(); ph != Away || bs.backs != 0 || bs.left != 0 {
-		t.Fatalf("a held button that drags nothing came back: %v", ph)
-	}
-	r.m.AwayDrag("someone else", true) // another device's word changes nothing
-	r.m.Input([]Event{{Kind: EvMove, DX: 400}}, false)
-	if ph, _ := r.m.Where(); ph != Away {
-		t.Fatal("came back on another device's drag")
-	}
-	// Let go away from the side and press again: the drag the device spoke of is over.
-	r.m.AwayDrag(tg.Link.ID, true)
-	r.m.Input([]Event{{Kind: EvMove, DX: -100}, {Kind: EvButton, B: 1, Up: true}, {Kind: EvButton, B: 1}, {Kind: EvMove, DX: 400}}, false)
-	if ph, _ := r.m.Where(); ph != Away {
-		t.Fatal("came back on a drag that was let go")
-	}
-	r.m.AwayDrag(tg.Link.ID, true)
-	r.m.Input([]Event{{Kind: EvMove, DX: 400}}, false)
-	if ph, _ := r.m.Where(); ph != Home || bs.backs != 1 || bs.left != 0 {
-		t.Fatalf("the drag didn't come back: %v, backs %d, left %d", ph, bs.backs, bs.left)
-	}
-}
-
-func TestDragComesBackWhenLetGoAtTheSide(t *testing.T) {
-	r := newRig("ready")
-	bs := &backSink{}
-	tg := r.t
-	tg.Sink = bs
-	r.m.SetTargets([]Target{tg})
-	for range 5 {
-		r.m.Poll(Sample{Pos: Point{0, 600}, Raw: true, RawDX: -3})
-		r.clock.add(ms(10))
-	}
-	r.clock.add(time.Second)
-	// Pressed, dragged to the side that leads back, the device said files go along, then the finger lifts.
-	r.m.Input([]Event{{Kind: EvButton, B: 1}, {Kind: EvMove, DX: -50}, {Kind: EvMove, DX: 400}}, false)
-	r.m.AwayDrag(tg.Link.ID, true)
-	r.m.Input([]Event{{Kind: EvButton, B: 1, Up: true}}, false)
-	if ph, _ := r.m.Where(); ph != Home || bs.backs != 1 || bs.left != 0 {
-		t.Fatalf("letting go at the side didn't bring the files: %v, backs %d, left %d", ph, bs.backs, bs.left)
 	}
 }

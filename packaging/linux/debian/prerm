@@ -1,0 +1,16 @@
+#!/bin/sh
+# Orbit: before removal. Running agents belong to their users' sessions; they keep running until quit or logout.
+set -e
+
+case "$1" in
+remove)
+	echo "Orbit: running copies stop at logout (or quit Orbit from its tray menu); 'systemctl --user disable orbit' removes a user's autostart link."
+	;;
+upgrade | deconfigure | failed-upgrade) ;;
+*)
+	echo "prerm called with unknown argument '$1'" >&2
+	exit 1
+	;;
+esac
+
+exit 0

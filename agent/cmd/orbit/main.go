@@ -34,7 +34,6 @@ var version = "dev" // -ldflags "-X main.version=1.0.0"
 
 type flags struct {
 	background, headless, dryRun, demo, portable bool
-	keepalive                                    bool // started by the keep-running job (platform/keepalive.go)
 	port                                         int
 	config                                       string
 	task                                         string // Jump List entry (shell.go), validated
@@ -155,7 +154,6 @@ func run(args []string) int {
 func flagSet(name string, f *flags, sub bool) *flag.FlagSet {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.BoolVar(&f.background, "background", f.background, "start in the tray without opening the window (used by autostart)")
-	fs.BoolVar(&f.keepalive, "keepalive", f.keepalive, "start in the tray unless Orbit runs already or was quit since the PC started (used by the keep-running task)")
 	fs.BoolVar(&f.headless, "headless", f.headless, "server only: no tray or window, log to stderr")
 	fs.BoolVar(&f.dryRun, "dry-run", f.dryRun, "log actions instead of running them")
 	fs.BoolVar(&f.demo, "demo", f.demo, "serve a fake tailnet for screenshots (in-memory config, 127.0.0.1 only)")

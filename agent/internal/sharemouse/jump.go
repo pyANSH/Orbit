@@ -25,7 +25,7 @@ func (m *Machine) Jump(side Edge, p Point, known bool) bool {
 	if t == nil {
 		return false
 	}
-	m.cross(t, t.Link.middle(), now, false)
+	m.cross(t, t.Link.middle(), now)
 	return m.phase == Away
 }
 

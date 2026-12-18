@@ -1,0 +1,68 @@
+name: Bug report
+description: Something in Orbit doesn't work the way it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problems never go here: use the **Security** tab → **Report a vulnerability** (see SECURITY.md).
+        Please remove device names, addresses, phone numbers and tokens from logs and screenshots before posting.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what Orbit did instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Tap …
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it happens
+      multiple: true
+      options:
+        - Windows app
+        - macOS app
+        - Linux app
+        - Android app
+        - iPhone app (experimental)
+        - Between two devices
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Orbit version on each device involved
+      description: "Settings → About, or `Orbit.exe version` / `orbit version`."
+      placeholder: "PC 4.7.0, phone 4.7.0"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS versions and phone model
+      placeholder: "Windows 11 24H2, Android 15 on Pixel 8"
+  - type: dropdown
+    id: transport
+    attributes:
+      label: How the devices reach each other (connection problems)
+      multiple: true
+      options:
+        - Tailscale
+        - Home network
+        - Bluetooth
+        - Not a connection problem
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "`orbit.log`: Windows `%LOCALAPPDATA%\\Orbit`, macOS `~/Library/Application Support/Orbit/data`, Linux `~/.local/share/orbit`. Android connection problems: `adb logcat -s OrbitNet`."
+      render: text

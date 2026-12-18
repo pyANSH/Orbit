@@ -1,0 +1,10 @@
+Orbit.xcodeproj/
+Orbit/Info.plist
+build/
+.build/
+Orbit/Orbit.entitlements
+OrbitWidgets/Info.plist
+OrbitWidgets/OrbitWidgets.entitlements
+OrbitShare/Info.plist
+OrbitShare/OrbitShare.entitlements
+OrbitPush/Info.plist

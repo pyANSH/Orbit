@@ -145,7 +145,6 @@ func (s *Server) wakeToCode(ctx context.Context, dev model.Device, app string, p
 		if err := send(); err != nil {
 			return false, errors.New("couldn't send the magic packet: " + err.Error())
 		}
-		s.shareWoke(dev.ID)
 		start := s.opt.Now()
 		t := time.NewTicker(codePoll)
 		defer t.Stop()

@@ -38,7 +38,7 @@ const NEED_INPUT: ShareNeed = { id: 'linux-input', action: 'copy',
   command: "printf '%s\\n' 'SUBSYSTEM==\"input\", KERNEL==\"event*\", ENV{ID_INPUT_KEYBOARD}==\"1\", TAG+=\"uaccess\"' 'SUBSYSTEM==\"input\", KERNEL==\"event*\", ENV{ID_INPUT_MOUSE}==\"1\", TAG+=\"uaccess\"' 'SUBSYSTEM==\"input\", KERNEL==\"event*\", ENV{ID_INPUT_TOUCHPAD}==\"1\", TAG+=\"uaccess\"' | sudo tee /etc/udev/rules.d/70-orbit-input.rules >/dev/null && sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=input --action=change" };
 
 function sceneOf(name: string): Share {
-  const base = { can: true, on: true, clipboard: true, accept: true, bright: true, back: 'Ctrl+Alt+Esc', how: 'edge' as const, needs: [] as ShareNeed[], now: '' };
+  const base = { can: true, on: true, clipboard: true, accept: true, back: 'Ctrl+Alt+Esc', how: 'edge' as const, needs: [] as ShareNeed[], now: '' };
   const onMac = { ...base, back: 'Control+Option+Esc' };
   const pixel = { id: 'android-3f2a9c71d0e4b5a6', name: 'Pixel 8', kind: 'phone' as const, os: 'android', tile: PHONE };
   const mac = { id: 'mac-studio-7c41', name: 'Studio Mac', kind: 'pc' as const, os: 'mac', tile: MAC };
