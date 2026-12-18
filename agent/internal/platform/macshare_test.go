@@ -3,7 +3,6 @@
 package platform
 
 import (
-	"fmt"
 	"image"
 	"math"
 	"strings"
@@ -129,201 +128,82 @@ func TestMacModifierDown(t *testing.T) {
 
 func key(code uint16) sharemouse.Key { k, _ := macShareKey(code); return k }
 
-// show writes what went over as text: "+A2" a key down (its virtual key), "-A2" up, "!deleteBack" an action; "*"
-// marks the answer for the event macOS gave.
-func show(outs []macKeyOut) string {
-	var b strings.Builder
-	for i, o := range outs {
-		if i > 0 {
-			b.WriteByte(' ')
-		}
-		switch {
-		case o.G != "":
-			b.WriteString("!" + o.G)
-		case o.Up:
-			fmt.Fprintf(&b, "-%02X", o.K.VK)
-		default:
-			fmt.Fprintf(&b, "+%02X", o.K.VK)
-		}
-		if o.Real {
-			b.WriteByte('*')
-		}
+func TestMacKeysCommand(t *testing.T) {
+	const cmd, rcmd, c, v, tab = 0x37, 0x36, 0x08, 0x09, 0x30
+	lwin, rwin, lctrl, rctrl := key(cmd), key(rcmd), macKeyLCtrl, macKeyRCtrl
+	down, up := macEvKeyDown, macEvKeyUp
+	fl := macEvFlagsChanged
+	type step struct {
+		typ   int
+		code  uint16
+		flags uint64
+		want  []macKeyOut
 	}
-	return b.String()
-}
-
-// The Mac's key codes and flags the shortcut tests press.
-const (
-	kCmd, kRCmd, kOpt, kShift, kCtl                  = 0x37, 0x36, 0x3A, 0x38, 0x3B
-	kC, kV, kQ, kTab, kSpace, kBack, kLeft, kEsc, k4 = 0x08, 0x09, 0x0C, 0x30, 0x31, 0x33, 0x7B, 0x35, 0x15
-	fCmd                                             = macFlagCommand | macDevLCmd
-	fOpt                                             = macFlagOption | macDevLAlt
-	fShift                                           = macFlagShift | macDevLShift
-	fCtl                                             = macFlagControl | macDevLCtrl
-)
-
-type keyStep struct {
-	typ   int
-	code  uint16
-	flags uint64
-	want  string
-}
-
-func runKeys(t *testing.T, name string, s *macKeys, remap bool, steps []keyStep) {
-	t.Helper()
-	for i, st := range steps {
-		got, known := s.event(st.typ, st.code, st.flags, remap)
-		if !known || show(got) != st.want {
-			t.Errorf("%s, step %d: %q (known %v), want %q", name, i, show(got), known, st.want)
+	run := func(name string, ctrl bool, steps []step) {
+		var s macKeys
+		for i, st := range steps {
+			got, known := s.event(st.typ, st.code, st.flags, ctrl)
+			if !known || len(got) != len(st.want) {
+				t.Errorf("%s step %d: %+v %v, want %+v", name, i, got, known, st.want)
+				continue
+			}
+			for j := range got {
+				if got[j] != st.want[j] {
+					t.Errorf("%s step %d: %+v, want %+v", name, i, got, st.want)
+					break
+				}
+			}
 		}
 	}
-}
-
-func TestMacShortcutsOnWindows(t *testing.T) {
-	down, up, fl := macEvKeyDown, macEvKeyUp, macEvFlagsChanged
-	win := func() *macKeys { return &macKeys{remap: macRemap{windows: true}} }
-	runKeys(t, "Command+C, V: Ctrl", win(), true, []keyStep{
-		{fl, kCmd, fCmd, ""}, // waits for the key it is held for
-		{down, kC, fCmd, "+A2 +43*"},
-		{up, kC, fCmd, "-43*"},
-		{down, kV, fCmd, "+56*"},
-		{down, kV, fCmd, "+56*"}, // the key repeats
-		{up, kV, fCmd, "-56*"},
-		{fl, kCmd, 0, "-A2*"},
+	cmdOn := macFlagCommand | macDevLCmd
+	run("Command+C, V to a Windows PC", true, []step{
+		{fl, cmd, cmdOn, nil},
+		{down, c, cmdOn, []macKeyOut{{K: lctrl}, {K: key(c), Real: true}}},
+		{up, c, cmdOn, []macKeyOut{{K: key(c), Up: true, Real: true}}},
+		{down, v, cmdOn, []macKeyOut{{K: key(v), Real: true}}},
+		{up, v, cmdOn, []macKeyOut{{K: key(v), Up: true, Real: true}}},
+		{fl, cmd, 0, []macKeyOut{{K: lctrl, Up: true, Real: true}}},
 	})
-	runKeys(t, "Command and Option alone send nothing", win(), true, []keyStep{
-		{fl, kCmd, fCmd, ""}, {fl, kCmd, 0, ""}, {fl, kOpt, fOpt, ""}, {fl, kOpt, 0, ""},
+	run("Right Command+C", true, []step{
+		{fl, rcmd, macFlagCommand | macDevRCmd, nil},
+		{down, c, macFlagCommand | macDevRCmd, []macKeyOut{{K: rctrl}, {K: key(c), Real: true}}},
+		{fl, rcmd, 0, []macKeyOut{{K: rctrl, Up: true, Real: true}}},
 	})
-	runKeys(t, "Shift and Control go at once", win(), true, []keyStep{
-		{fl, kShift, fShift, "+A0*"}, {fl, kShift, 0, "-A0*"}, {fl, kCtl, fCtl, "+A2*"}, {fl, kCtl, 0, "-A2*"},
+	run("Command+Tab stays the Windows key", true, []step{
+		{fl, cmd, cmdOn, nil},
+		{down, tab, cmdOn, []macKeyOut{{K: lwin}, {K: key(tab), Real: true}}},
+		{down, c, cmdOn, []macKeyOut{{K: key(c), Real: true}}},
+		{fl, cmd, 0, []macKeyOut{{K: lwin, Up: true, Real: true}}},
 	})
-	runKeys(t, "Command+Tab: Alt+Tab, held while Command is", win(), true, []keyStep{
-		{fl, kCmd, fCmd, ""},
-		{down, kTab, fCmd, "+A4 +09*"},
-		{up, kTab, fCmd, "-09*"},
-		{fl, kShift, fCmd | fShift, "+A0*"}, // back through the apps: Alt stays down
-		{down, kTab, fCmd | fShift, "+09*"},
-		{up, kTab, fCmd | fShift, "-09*"},
-		{fl, kShift, fCmd, "-A0*"},
-		{down, kC, fCmd, "-A4 +A2 +43*"}, // another shortcut with Command still held: Ctrl again
-		{up, kC, fCmd, "-43*"},
-		{fl, kCmd, 0, "-A2*"},
+	run("Command alone", true, []step{
+		{fl, cmd, cmdOn, nil},
+		{fl, cmd, 0, []macKeyOut{{K: lwin}, {K: lwin, Up: true, Real: true}}},
 	})
-	runKeys(t, "Command+←: Home; with Shift it selects", win(), true, []keyStep{
-		{fl, kCmd, fCmd, ""},
-		{down, kLeft, fCmd, "+24*"},
-		{up, kLeft, fCmd, "-24*"},
-		{fl, kShift, fCmd | fShift, "+A0*"},
-		{down, kLeft, fCmd | fShift, "+24*"},
-		{up, kLeft, fCmd | fShift, "-24*"},
-		{fl, kCmd, fShift, ""},
-		{fl, kShift, 0, "-A0*"},
+	run("Command held before the mouse left comes up", true, []step{
+		{fl, cmd, 0, []macKeyOut{{K: lwin, Up: true, Real: true}}},
 	})
-	runKeys(t, "Option+←: a word, Option+Delete: the word before", win(), true, []keyStep{
-		{fl, kOpt, fOpt, ""},
-		{down, kLeft, fOpt, "+A2 +25*"},
-		{up, kLeft, fOpt, "-25*"},
-		{down, kBack, fOpt, "+08*"},
-		{up, kBack, fOpt, "-08*"},
-		{fl, kOpt, 0, "-A2*"},
+	run("to another Mac Command is Command", false, []step{
+		{fl, cmd, cmdOn, []macKeyOut{{K: lwin, Real: true}}},
+		{down, c, cmdOn, []macKeyOut{{K: key(c), Real: true}}},
+		{fl, rcmd, cmdOn | macDevRCmd, []macKeyOut{{K: rwin, Real: true}}},
+		{fl, cmd, macFlagCommand | macDevRCmd, []macKeyOut{{K: lwin, Up: true, Real: true}}},
 	})
-	runKeys(t, "Command+Shift+4: Windows+Shift+S", win(), true, []keyStep{
-		{fl, kCmd, fCmd, ""},
-		{fl, kShift, fCmd | fShift, "+A0*"},
-		{down, k4, fCmd | fShift, "+5B +53*"},
-		{up, k4, fCmd | fShift, "-53*"},
-		{fl, kShift, fCmd, "-A0*"},
-		{fl, kCmd, 0, "-5B*"},
+	run("Caps Lock toggles: a press over there", true, []step{
+		{fl, 0x39, macFlagCapsLock, []macKeyOut{{K: key(0x39), Real: true}, {K: key(0x39), Up: true}}},
+		{fl, 0x39, 0, []macKeyOut{{K: key(0x39), Real: true}, {K: key(0x39), Up: true}}},
 	})
-	runKeys(t, "Command+Space: the launcher; Command+Q: Alt+F4", win(), true, []keyStep{
-		{fl, kCmd, fCmd, ""},
-		{down, kSpace, fCmd, "+A4 +20*"},
-		{up, kSpace, fCmd, "-20*"},
-		{down, kQ, fCmd, "+73*"},
-		{up, kQ, fCmd, "-73*"},
-		{fl, kCmd, 0, "-A4*"},
-	})
-	runKeys(t, "Command+Delete: an action the PC does its own way", win(), true, []keyStep{
-		{fl, kCmd, fCmd, ""},
-		{down, kBack, fCmd, "!deleteBack*"},
-		{up, kBack, fCmd, ""},
-		{fl, kCmd, 0, ""},
-	})
-	runKeys(t, "Delete alone: the PC says whether it is Delete or Backspace", win(), true, []keyStep{
-		{down, kBack, 0, "!delete*"},
-		{down, kBack, 0, "!delete*"}, // the key repeats
-		{up, kBack, 0, ""},
-	})
-	runKeys(t, "Shift+Delete stays Backspace", win(), true, []keyStep{
-		{fl, kShift, fShift, "+A0*"},
-		{down, kBack, fShift, "+08*"},
-		{up, kBack, fShift, "-08*"},
-		{fl, kShift, 0, "-A0*"},
-	})
-	runKeys(t, "Delete alone on a PC that isn't Windows: the key itself", &macKeys{}, true, []keyStep{
-		{down, kBack, 0, "+08*"},
-		{up, kBack, 0, "-08*"},
-	})
-	runKeys(t, "Command+Option+Esc: Task Manager", win(), true, []keyStep{
-		{fl, kCmd, fCmd, ""},
-		{fl, kOpt, fCmd | fOpt, ""},
-		{down, kEsc, fCmd | fOpt, "+A0 +A2 +1B*"},
-		{up, kEsc, fCmd | fOpt, "-1B*"},
-		{fl, kOpt, fCmd, ""},
-		{fl, kCmd, 0, "-A0 -A2*"},
-	})
-	runKeys(t, "the right Command key is the Windows key", win(), true, []keyStep{
-		{fl, kRCmd, macFlagCommand | macDevRCmd, "+5C*"},
-		{down, kV, macFlagCommand | macDevRCmd, "+56*"},
-		{up, kV, macFlagCommand | macDevRCmd, "-56*"},
-		{fl, kRCmd, 0, "-5C*"},
-	})
-	runKeys(t, "keys held before the mouse left come up on the Mac", win(), true, []keyStep{
-		{fl, kCmd, 0, "-5B*"}, {up, kC, 0, "-43*"},
-	})
-	runKeys(t, "Caps Lock toggles: a press over there", win(), true, []keyStep{
-		{fl, 0x39, macFlagCapsLock, "+14* -14"}, {fl, 0x39, 0, "+14* -14"},
-	})
-
-	// A click with Command held is a click with Ctrl.
-	s := win()
-	runKeys(t, "Command held", s, true, []keyStep{{fl, kCmd, fCmd, ""}})
-	if got := show(s.remap.click()); got != "+A2" {
-		t.Errorf("Command+click: %q", got)
-	}
-	if got := show(s.remap.click()); got != "" {
-		t.Errorf("a second click: %q", got)
-	}
-	runKeys(t, "Command let go", s, true, []keyStep{{fl, kCmd, 0, "-A2*"}})
-
-	// Not a Windows PC: its own shortcuts aren't sent, the ones every system shares are.
-	other := &macKeys{}
-	runKeys(t, "on Linux or a phone", other, true, []keyStep{
-		{fl, kCmd, fCmd, ""},
-		{fl, kShift, fCmd | fShift, "+A0*"},
-		{down, k4, fCmd | fShift, "+A2 +34*"},
-		{up, k4, fCmd | fShift, "-34*"},
-		{fl, kShift, fCmd, "-A0*"},
-		{down, kTab, fCmd, "-A2 +A4 +09*"},
-		{up, kTab, fCmd, "-09*"},
-		{fl, kCmd, 0, "-A4*"},
-	})
-
-	// Another Mac takes every key as it is.
-	runKeys(t, "to another Mac", &macKeys{}, false, []keyStep{
-		{fl, kCmd, fCmd, "+5B*"},
-		{down, kC, fCmd, "+43*"},
-		{fl, kRCmd, fCmd | macDevRCmd, "+5C*"},
-		{fl, kCmd, macFlagCommand | macDevRCmd, "-5B*"},
-	})
-
-	var none macKeys
-	if out, known := none.event(fl, 0x3F, macFlagFn, true); known || out != nil {
+	var s macKeys
+	if out, known := s.event(fl, 0x3F, macFlagFn, true); known || out != nil {
 		t.Errorf("Fn: %+v %v", out, known)
 	}
-	for i, m := range macRules { // every key a rule presses exists
-		if m.act == "" && macWinKeys[m.key].VK == 0 || m.act != "" && m.key != 0 {
-			t.Errorf("rule %d (%+v): no key to press", i, m)
+	for _, vk := range []uint16{'C', 'V', 'X', 'A', 'Z'} {
+		if !macCtrlShortcuts[vk] {
+			t.Errorf("Command+%c isn't Ctrl", rune(vk))
+		}
+	}
+	for _, vk := range []uint16{0x09, 0x20, 0x25, 0x26, 0x27, 0x28, 0x1B} {
+		if macCtrlShortcuts[vk] {
+			t.Errorf("Command+VK %#x is Ctrl", vk)
 		}
 	}
 }
@@ -370,10 +250,10 @@ func TestMacKeysThroughTheFilter(t *testing.T) {
 		t.Fatal("overflow")
 	}
 	want := []sharemouse.Event{
-		{Kind: sharemouse.EvKey, K: key(0x3B)},
+		{Kind: sharemouse.EvKey, K: macKeyLCtrl},
 		{Kind: sharemouse.EvKey, K: key(0x08)},
 		{Kind: sharemouse.EvKey, K: key(0x08), Up: true},
-		{Kind: sharemouse.EvKey, K: key(0x3B), Up: true},
+		{Kind: sharemouse.EvKey, K: macKeyLCtrl, Up: true},
 		{Kind: sharemouse.EvKey, K: key(0x3B)},
 		{Kind: sharemouse.EvKey, K: key(0x3A)},
 		{Kind: sharemouse.EvChord},
@@ -551,80 +431,5 @@ func TestMacShareNeeds(t *testing.T) {
 	n = macShareNeeds(true, false, false, true)
 	if len(n) != 1 || n[0].ID != NeedMacInputMonitoring || !strings.Contains(n[0].Text, "quit and reopen Orbit") {
 		t.Errorf("asked: %+v", n)
-	}
-}
-
-// Parking the pointer shows up in the next movement macOS reports: it comes out of that event, and only that one.
-func TestMacWarpTakesTheJumpOut(t *testing.T) {
-	now := time.Now()
-	var w macWarp
-	// Parked 578 points left and 1400 down of where the mouse left; the hand moved 6 right meanwhile.
-	w.jumped(-578, 1400, now)
-	if dx, dy := w.take(-572, 1401, now.Add(8*time.Millisecond)); dx != 6 || dy != 1 {
-		t.Fatalf("the jump stayed in: %v %v", dx, dy)
-	}
-	if dx, dy := w.take(-5, 3, now.Add(16*time.Millisecond)); dx != -5 || dy != 3 {
-		t.Fatalf("taken out twice: %v %v", dx, dy)
-	}
-	// An event that was on its way before the jump doesn't carry it; the next one does.
-	w.jumped(300, -200, now)
-	if dx, dy := w.take(4, 2, now.Add(time.Millisecond)); dx != 4 || dy != 2 {
-		t.Fatalf("an event without the jump was changed: %v %v", dx, dy)
-	}
-	if dx, dy := w.take(303, -199, now.Add(9*time.Millisecond)); dx != 3 || dy != 1 {
-		t.Fatalf("the jump stayed in the second event: %v %v", dx, dy)
-	}
-	// A jump that never shows is forgotten: a big movement of the hand later is the hand's.
-	w.jumped(-400, 400, now)
-	if dx, dy := w.take(-390, 395, now.Add(time.Second)); dx != -390 || dy != 395 {
-		t.Fatalf("an old jump was taken out: %v %v", dx, dy)
-	}
-	// Two jumps before any movement come out together.
-	w.jumped(100, 0, now)
-	w.jumped(50, 20, now.Add(time.Millisecond))
-	if dx, dy := w.take(152, 20, now.Add(5*time.Millisecond)); dx != 2 || dy != 0 {
-		t.Fatalf("two jumps: %v %v", dx, dy)
-	}
-}
-
-// The points that give a pixel desktop: back to where macPixelOrigins started, and a display dragged elsewhere.
-func TestMacPointOrigins(t *testing.T) {
-	// A MacBook (1470 × 956 points, 2 pixels each) with a monitor (1920 × 1080 points, 2 pixels each) above it.
-	ds := []macDisp{{B: macRect{0, 0, 1470, 956}, PixW: 2940, PixH: 1912}, {B: macRect{0, -1080, 1920, 1080}, PixW: 3840, PixH: 2160}}
-	px := macPixelOrigins(ds)
-	if px[1] != image.Pt(0, -2160) {
-		t.Fatalf("pixel origins %v", px)
-	}
-	if got := macPointOrigins(ds, px); got[0] != (macPoint{}) || got[1] != (macPoint{0, -1080}) {
-		t.Fatalf("back to points: %v", got)
-	}
-	// The monitor dragged 2370 pixels left: the MacBook's middle is under its right side.
-	if got := macPointOrigins(ds, []image.Point{{}, {-2370, -2160}}); got[1] != (macPoint{-1185, -1080}) {
-		t.Fatalf("dragged left: %v", got)
-	}
-	// The MacBook "dragged" right instead: the same arrangement, the main display still at 0, 0.
-	got := macPointOrigins(ds, []image.Point{{2370, 0}, {0, -2160}})
-	if got[0] != (macPoint{}) || got[1] != (macPoint{-1185, -1080}) {
-		t.Fatalf("the main display dragged: %v", got)
-	}
-	// Beside it instead of above, a different scale: along the side in the placed display's scale.
-	mix := []macDisp{{B: macRect{0, 0, 1470, 956}, PixW: 2940, PixH: 1912}, {B: macRect{1470, 0, 1920, 1080}, PixW: 1920, PixH: 1080}}
-	if got := macPointOrigins(mix, []image.Point{{}, {2940, 400}}); got[1] != (macPoint{1470, 200}) {
-		t.Fatalf("mixed scales: %v", got)
-	}
-}
-
-func TestMacDockMeaning(t *testing.T) {
-	for _, c := range []struct {
-		motion int64
-		p      float64
-		want   string
-	}{
-		{1, -0.6, sharemouse.GSpaceLeft}, {1, 0.6, sharemouse.GSpaceRight}, {2, -1, sharemouse.GOverview}, {2, 1, sharemouse.GAppWindows},
-		{3, -1, sharemouse.GLauncher}, {4, 1, sharemouse.GDesktop}, {1, 0.05, ""}, {9, 1, ""},
-	} {
-		if got := macDockMeaning(c.motion, c.p); got != c.want {
-			t.Errorf("motion %d progress %v: %q, want %q", c.motion, c.p, got, c.want)
-		}
 	}
 }

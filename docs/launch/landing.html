@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit landing page</title>
+<meta name="claude:search" content="Landing page for Orbit, free software that links your PCs and phones so calls, texts, files, clipboard, screens, notes and AI agent questions reach whichever device is in front of you. Dark zinc product site with an emerald accent, a hero illustration of a desktop island and a ringing phone, feature sections, privacy facts, platforms and download links. Similar to a product marketing site or app homepage.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fafafa,#09090b);--surf:light-dark(#fff,#131316);--raised:light-dark(#f4f4f5,#1c1c20);
+--line:light-dark(#e4e4e7,#27272a);--ink:light-dark(#09090b,#fafafa);--muted:light-dark(#52525b,#a1a1aa);
+--live:light-dark(#059669,#34d399);--acc:light-dark(#18181b,#fafafa);--acct:light-dark(#fafafa,#09090b);
+--hero:#09090b;--heroInk:#fafafa;--heroMuted:#a1a1aa;--em:#34d399}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,'Segoe UI Variable','Segoe UI',sans-serif;overflow-x:clip}
+a{color:inherit}
+img,svg{max-width:100%}
+h1,h2,h3{line-height:1.05;margin:0;font-weight:600;letter-spacing:-.02em}
+h2{font-size:clamp(30px,4.4vw,48px)}
+h3{font-size:20px;letter-spacing:-.01em}
+p{margin:0}
+code{font-family:'Geist Mono',ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}
+pre,.scroll{overflow-x:auto}
+.band{padding-block:clamp(48px,7vw,112px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{font-size:clamp(17px,1.6vw,20px);color:var(--muted);max-width:62ch}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 22px;border-radius:12px;font-weight:600;text-decoration:none;transition:transform .18s}
+.btn:active{transform:scale(.97)}
+.btn:focus-visible,a:focus-visible{outline:2px solid var(--em);outline-offset:3px}
+.pri{background:#fafafa;color:#09090b}
+.sec{border:1px solid #3f3f46;color:#fafafa}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--em);display:inline-block;flex:none}
+
+/* nav + hero: always night, the product's own look */
+.top{background:var(--hero);color:var(--heroInk)}
+nav{display:flex;align-items:center;gap:24px;max-width:1240px;margin:0 auto;padding:18px max(5vw,16px)}
+nav .brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px;text-decoration:none}
+nav .links{display:flex;gap:22px;margin-left:auto;font-size:15px;color:var(--heroMuted)}
+nav .links a{text-decoration:none}nav .links a:hover{color:#fafafa}
+nav .btn{min-height:40px;padding:0 16px;font-size:14px}
+@media(max-width:760px){nav .links{display:none}nav .btn{margin-left:auto}}
+
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,4vw,64px);align-items:center;max-width:1240px;margin:0 auto;padding:clamp(24px,5vw,72px) max(5vw,16px) clamp(56px,7vw,104px)}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:#18181b;border:1px solid #27272a;font-size:14px;color:#d4d4d8;text-decoration:none}
+.hero h1{font-size:clamp(40px,6.2vw,76px);font-weight:600;letter-spacing:-.035em;margin:22px 0 20px}
+.hero .lede{color:var(--heroMuted)}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+.plats{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:28px;font-size:14px;color:var(--heroMuted)}
+.plats span{display:inline-flex;align-items:center;gap:6px}
+
+.art{position:relative}
+.art svg{display:block;width:100%;height:auto}
+.orb{transform-origin:310px 250px;animation:spin 40s linear infinite}
+.ring{animation:ring 1.6s ease-in-out infinite;transform-origin:516px 276px}
+.pulse{animation:pulse 2.4s ease-out infinite;transform-origin:center;transform-box:fill-box}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes ring{0%,60%,100%{transform:rotate(0)}10%,30%,50%{transform:rotate(-4deg)}20%,40%{transform:rotate(4deg)}}
+@keyframes pulse{0%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(2.4)}}
+@media(prefers-reduced-motion:reduce){.orb,.ring,.pulse{animation:none}html{scroll-behavior:auto}}
+
+/* one app instead of six */
+.six{background:var(--surf);border-bottom:1px solid var(--line)}
+.sixhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:20px;margin-bottom:36px}
+.jobs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+@media(max-width:860px){.jobs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.job{background:var(--surf);padding:22px 20px;display:grid;gap:10px;align-content:start}
+.job svg{width:28px;height:28px;stroke:var(--live);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.job b{font-weight:600;font-size:16px}
+.job span{color:var(--muted);font-size:14px;line-height:1.45}
+
+/* feature stories */
+.story{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,80px);align-items:center}
+.story+.story{margin-top:clamp(64px,8vw,120px)}
+.story:nth-child(even) .vis{order:-1}
+@media(max-width:860px){.story{grid-template-columns:minmax(0,1fr)}.story:nth-child(even) .vis{order:0}}
+.story h2{margin:12px 0 16px}
+.tag{display:inline-flex;align-items:center;gap:8px;color:var(--live);font-weight:500;font-size:15px}
+.ticks{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:10px}
+.ticks li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;color:var(--muted)}
+.ticks li::before{content:"";width:16px;height:16px;margin-top:4px;border-radius:50%;background:var(--live);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 8a8 8 0 1 0 16 0A8 8 0 0 0 0 8zm11.6-2.3-4.6 5-2.6-2.5 1-1 1.6 1.5 3.6-4z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 8a8 8 0 1 0 16 0A8 8 0 0 0 0 8zm11.6-2.3-4.6 5-2.6-2.5 1-1 1.6 1.5 3.6-4z'/%3E%3C/svg%3E") center/contain no-repeat}
+.ticks li b{color:var(--ink);font-weight:500}
+.vis{background:var(--raised);border:1px solid var(--line);border-radius:28px;padding:clamp(20px,3vw,36px);min-height:300px;display:grid;place-items:center}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:0 10px 30px -12px rgb(0 0 0/.25);width:100%;max-width:400px}
+.stack{display:grid;gap:12px;width:100%;max-width:400px}
+.row{display:flex;align-items:center;gap:12px}
+.ico{width:38px;height:38px;border-radius:12px;background:var(--raised);display:grid;place-items:center;flex:none}
+.ico svg{width:20px;height:20px;stroke:var(--ink);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.meta{font-size:13px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:500;background:var(--surf)}
+.chip.on{background:var(--acc);color:var(--acct);border-color:var(--acc)}
+.bar{height:6px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;background:var(--live);border-radius:6px}
+.island{background:#09090b;color:#fafafa;border-radius:28px;padding:14px 18px;width:100%;max-width:420px;box-shadow:0 20px 40px -16px rgb(0 0 0/.5)}
+.island .meta{color:#a1a1aa}
+.ib{display:flex;gap:8px;margin-top:12px}
+.ib span{flex:1;text-align:center;padding:9px 0;border-radius:12px;font-weight:600;font-size:14px;background:#27272a}
+.ib span:first-child{background:#fafafa;color:#09090b}
+.path{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted);flex-wrap:wrap;justify-content:center}
+.path b{color:var(--ink);font-weight:500}
+
+/* ecosystem */
+.eco{background:var(--hero);color:var(--heroInk)}
+.eco .lede{color:var(--heroMuted)}
+.ecogrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:center;margin-top:44px}
+@media(max-width:900px){.ecogrid{grid-template-columns:minmax(0,1fr)}}
+.parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:520px){.parts{grid-template-columns:minmax(0,1fr)}}
+.part{background:#131316;border:1px solid #27272a;border-radius:16px;padding:18px}
+.part b{display:block;font-weight:600;margin-bottom:6px}
+.part span{color:#a1a1aa;font-size:14px;line-height:1.45}
+.term{background:#131316;border:1px solid #27272a;border-radius:16px;margin-top:28px;overflow:hidden}
+.term header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid #27272a;font-size:13px;color:#a1a1aa}
+.term button{font:500 13px Geist,system-ui,sans-serif;background:#27272a;color:#fafafa;border:0;border-radius:8px;padding:0 12px;min-height:32px;cursor:pointer}
+.term button:focus-visible{outline:2px solid var(--em);outline-offset:2px}
+.term pre{margin:0;padding:16px;font:14px/1.6 'Geist Mono',ui-monospace,monospace;color:#d4d4d8}
+.term pre em{color:#34d399;font-style:normal}
+
+/* privacy */
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,40px);margin-top:44px}
+@media(max-width:860px){.facts{grid-template-columns:minmax(0,1fr)}}
+.fact{border-top:2px solid var(--ink);padding-top:18px}
+.fact big{display:block;font-size:clamp(36px,4vw,52px);font-weight:600;letter-spacing:-.03em;line-height:1;margin-bottom:12px}
+.fact big small{font-size:.45em;color:var(--live);font-weight:500;letter-spacing:0}
+.fact p{color:var(--muted)}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:40px;counter-reset:s}
+@media(max-width:860px){.steps{grid-template-columns:minmax(0,1fr)}}
+.step{background:var(--surf);border:1px solid var(--line);border-radius:20px;padding:24px;counter-increment:s}
+.step::before{content:counter(s);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--acc);color:var(--acct);font-weight:600;margin-bottom:16px}
+.step p{color:var(--muted);margin-top:8px}
+
+/* platforms */
+.plat{margin-top:36px;display:grid;gap:10px}
+.pl{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr) minmax(0,110px);gap:16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.pl b{font-weight:600}
+.pl span{color:var(--muted);font-size:15px}
+.pl em{font-style:normal;font-size:13px;font-weight:600;text-align:right}
+.lv{height:8px;border-radius:8px;background:var(--line);overflow:hidden;grid-column:2;margin-top:6px}
+.lv i{display:block;height:100%;background:var(--live)}
+@media(max-width:600px){.pl{grid-template-columns:minmax(0,1fr) auto}.pl span,.lv{grid-column:1/-1}.pl em{grid-row:1;grid-column:2}}
+
+/* final */
+.final{background:var(--live);color:#fff;text-align:center}
+:root{--finalInk:light-dark(#fff,#04120c)}
+.final{color:var(--finalInk)}
+.final h2{font-size:clamp(36px,5.6vw,68px);letter-spacing:-.03em}
+.final p{max-width:56ch;margin:18px auto 0;font-size:18px;opacity:.9}
+.final .cta{justify-content:center}
+.final .pri{background:var(--finalInk);color:var(--live)}
+.final .sec{border-color:currentColor;color:inherit}
+footer{background:var(--hero);color:#a1a1aa;font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center}
+footer a{text-decoration:none}footer a:hover{color:#fafafa}
+footer .brand{display:flex;align-items:center;gap:10px;color:#fafafa;font-weight:600;margin-right:auto}
+</style>
+</head>
+<body>
+
+<div class="top">
+<nav>
+  <a class="brand" href="#top" aria-label="Orbit home">
+    <svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><path fill="#fafafa" d="M14.5 0h35A14.5 14.5 0 0 1 64 14.5v35A14.5 14.5 0 0 1 49.5 64h-35A14.5 14.5 0 0 1 0 49.5v-35A14.5 14.5 0 0 1 14.5 0Z"/><path fill="#09090b" d="M50.848 30.348A19.8 19.8 0 1 1 33.652 13.152A7.4 7.4 0 0 0 32.288 19.846A13 13 0 1 0 44.154 31.712A7.4 7.4 0 0 0 50.848 30.348Z"/><path fill="#059669" d="M49.585 21.203A4.8 4.8 0 0 1 42.797 27.992L36.008 21.203A4.8 4.8 0 0 1 42.797 14.415L49.585 21.203Z"/></svg>
+    Orbit
+  </a>
+  <div class="links">
+    <a href="#features">Features</a>
+    <a href="#agents">AI agents</a>
+    <a href="#ecosystem">Ecosystem</a>
+    <a href="#privacy">Privacy</a>
+  </div>
+  <a class="btn pri" href="#download">Download</a>
+</nav>
+
+<header class="hero" id="top">
+  <div>
+    <a class="pill" href="https://github.com/pyANSH/Orbit/blob/main/CHANGELOG.md"><span class="dot"></span>Orbit 5.1.5 is out</a>
+    <h1>Every device you own, in one orbit.</h1>
+    <p class="lede">Calls, texts, files, clipboard, screens, notes and your AI agents, all in one app. Your PCs and phones talk to each other directly. No account, no cloud, no tracking.</p>
+    <div class="cta">
+      <a class="btn pri" href="#download">Get Orbit, it's free</a>
+      <a class="btn sec" href="https://github.com/pyANSH/Orbit">Star on GitHub</a>
+    </div>
+    <div class="plats">
+      <span><span class="dot"></span>Windows</span><span><span class="dot"></span>Android</span><span><span class="dot"></span>Ubuntu</span><span><span class="dot"></span>macOS</span><span><span class="dot" style="background:#a1a1aa"></span>iPhone (beta)</span>
+    </div>
+  </div>
+
+  <div class="art" aria-label="A PC shows an AI agent's question on the island while the paired phone rings with the same question">
+    <svg viewBox="0 0 640 500" role="img">
+      <defs>
+        <linearGradient id="scr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f2937"/><stop offset="1" stop-color="#0b1020"/></linearGradient>
+        <linearGradient id="glow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34d399" stop-opacity=".35"/><stop offset="1" stop-color="#34d399" stop-opacity="0"/></linearGradient>
+        <radialGradient id="halo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#34d399" stop-opacity=".18"/><stop offset="1" stop-color="#34d399" stop-opacity="0"/></radialGradient>
+        <linearGradient id="ph" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#27272a"/><stop offset="1" stop-color="#131316"/></linearGradient>
+      </defs>
+      <circle cx="310" cy="250" r="240" fill="url(#halo)"/>
+      <g class="orb">
+        <ellipse cx="310" cy="250" rx="290" ry="200" fill="none" stroke="#27272a" stroke-width="1.5" stroke-dasharray="2 8"/>
+        <circle cx="600" cy="250" r="6" fill="#34d399"/>
+        <circle cx="20" cy="250" r="4" fill="#52525b"/>
+        <circle cx="310" cy="50" r="4" fill="#a1a1aa"/>
+      </g>
+      <ellipse cx="310" cy="250" rx="220" ry="150" fill="none" stroke="#27272a" stroke-width="1"/>
+
+      <!-- desk shadow -->
+      <ellipse cx="250" cy="430" rx="200" ry="16" fill="#000" opacity=".45"/>
+      <!-- monitor -->
+      <rect x="225" y="360" width="50" height="62" fill="#27272a"/>
+      <rect x="180" y="416" width="140" height="12" rx="6" fill="#3f3f46"/>
+      <rect x="60" y="110" width="380" height="256" rx="16" fill="#3f3f46"/>
+      <rect x="66" y="116" width="368" height="244" rx="11" fill="url(#scr)"/>
+      <!-- code lines -->
+      <g fill="#334155">
+        <rect x="90" y="196" width="140" height="7" rx="3.5"/><rect x="90" y="214" width="210" height="7" rx="3.5"/>
+        <rect x="108" y="232" width="170" height="7" rx="3.5"/><rect x="108" y="250" width="120" height="7" rx="3.5" fill="#34d399" opacity=".5"/>
+        <rect x="90" y="268" width="190" height="7" rx="3.5"/><rect x="90" y="286" width="90" height="7" rx="3.5"/>
+        <rect x="108" y="304" width="230" height="7" rx="3.5"/><rect x="90" y="322" width="150" height="7" rx="3.5"/>
+      </g>
+      <!-- island -->
+      <rect x="130" y="126" width="240" height="58" rx="29" fill="#09090b"/>
+      <circle cx="160" cy="155" r="13" fill="#1c1c20"/>
+      <path d="M154 155l4 4 8-8" stroke="#34d399" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="182" y="150" fill="#fafafa" font-family="Geist,system-ui" font-size="13" font-weight="600">Claude Code asks</text>
+      <text x="182" y="168" fill="#a1a1aa" font-family="Geist,system-ui" font-size="12">Run the migration now?</text>
+      <rect x="318" y="143" width="40" height="24" rx="12" fill="#fafafa"/>
+      <text x="338" y="159" fill="#09090b" font-family="Geist,system-ui" font-size="11" font-weight="600" text-anchor="middle">Allow</text>
+
+      <!-- link line -->
+      <path d="M370 155 C 450 150, 470 210, 500 236" fill="none" stroke="#34d399" stroke-width="2" stroke-dasharray="4 6"/>
+      <circle cx="500" cy="236" r="5" fill="#34d399"/>
+      <circle cx="500" cy="236" r="5" fill="#34d399" class="pulse"/>
+
+      <!-- phone -->
+      <ellipse cx="516" cy="440" rx="60" ry="9" fill="#000" opacity=".45"/>
+      <g class="ring">
+        <rect x="456" y="226" width="120" height="210" rx="22" fill="url(#ph)" stroke="#3f3f46" stroke-width="2"/>
+        <rect x="464" y="234" width="104" height="194" rx="16" fill="#09090b"/>
+        <rect x="502" y="242" width="28" height="7" rx="3.5" fill="#1c1c20"/>
+        <rect x="464" y="234" width="104" height="100" rx="16" fill="url(#glow)"/>
+        <circle cx="516" cy="290" r="22" fill="#131316" stroke="#34d399" stroke-width="2"/>
+        <path d="M507 284c0 9 6 15 15 15l3-4-5-3-2 2c-3-1-5-3-6-6l2-2-3-5z" fill="#34d399"/>
+        <text x="516" y="335" fill="#fafafa" font-family="Geist,system-ui" font-size="11" font-weight="600" text-anchor="middle">Claude Code</text>
+        <text x="516" y="351" fill="#a1a1aa" font-family="Geist,system-ui" font-size="9.5" text-anchor="middle">is calling you</text>
+        <circle cx="490" cy="396" r="15" fill="#ef4444"/>
+        <path d="M484 396h12" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="542" cy="396" r="15" fill="#22c55e"/>
+        <path d="M536 396l4 4 8-8" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <text x="250" y="470" fill="#71717a" font-family="Geist,system-ui" font-size="13" text-anchor="middle">At your desk: the island</text>
+      <text x="516" y="470" fill="#71717a" font-family="Geist,system-ui" font-size="13" text-anchor="middle">Walked away: your phone</text>
+    </svg>
+  </div>
+</header>
+</div>
+
+<section class="band six" id="features">
+  <div class="wrap">
+    <div class="sixhead">
+      <div>
+        <h2>One app instead of six.</h2>
+        <p class="lede" style="margin-top:14px">Stop juggling a phone mirror, a file sender, a clipboard sync, a remote desktop and a notes app. Orbit is all of them, with one set of permissions per device.</p>
+      </div>
+    </div>
+    <div class="jobs" id="jobs"></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+
+    <article class="story" id="agents">
+      <div>
+        <span class="tag"><span class="dot"></span>For people who run AI agents</span>
+        <h2>Your agent asks. Orbit finds you.</h2>
+        <p class="lede">A coding agent can run for an hour, then stop on one question. At your desk, the question appears on the island. Walk away and your phone rings with it. Answer from either.</p>
+        <ul class="ticks">
+          <li><span><b>Works with any MCP agent:</b> Claude Code, Codex, Cursor and others, plus their hooks.</span></li>
+          <li><span><b>It measures where you are,</b> using keyboard and mouse input and your phone's Wi-Fi and Bluetooth. It doesn't guess from screen lock.</span></li>
+          <li><span><b>Allow or deny Claude Code's next step</b> from the island or your phone.</span></li>
+          <li><span><b>You set the limits:</b> quiet hours, a pause, gaming mode and per-agent mute. Calls are capped at 2 in 10 minutes.</span></li>
+        </ul>
+      </div>
+      <div class="vis">
+        <div class="stack">
+          <div class="island">
+            <div class="row"><span class="dot"></span><b style="font-weight:600">Claude Code wants to run</b></div>
+            <div class="meta" style="margin-top:6px"><code>npm run db:migrate</code> in api/</div>
+            <div class="ib"><span>Allow</span><span>Deny</span></div>
+          </div>
+          <div class="path"><b>At your PC</b> island<svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true"><path d="M0 5h16m-4-4 4 4-4 4" stroke="currentColor" fill="none" stroke-width="1.6"/></svg><b>Away</b> phone call<svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true"><path d="M0 5h16m-4-4 4 4-4 4" stroke="currentColor" fill="none" stroke-width="1.6"/></svg><b>Do not disturb</b> inbox</div>
+          <div class="card">
+            <div class="row"><div class="ico"><svg viewBox="0 0 24 24"><path d="M3 13h4l3 6 4-14 3 8h4"/></svg></div><div><b style="font-weight:600">Coding mode</b><div class="meta">Low power while agents work and you're away (Windows)</div></div></div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="story">
+      <div>
+        <span class="tag"><span class="dot"></span>Phone and PC</span>
+        <h2>Use your phone without picking it up.</h2>
+        <p class="lede">Answer calls, reply to texts and clear notifications from your PC. See your photos and your phone's screen when you allow it.</p>
+        <ul class="ticks">
+          <li><span><b>Lost it in the sofa?</b> Ring it from any PC and see where it was last.</span></li>
+          <li><span><b>Left your earbuds at the café?</b> Every device tells you where they were.</span></li>
+          <li><span><b>Widgets, Quick Settings tiles</b> and a share target on Android.</span></li>
+        </ul>
+      </div>
+      <div class="vis">
+        <div class="stack">
+          <div class="card"><div class="row"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg></div><div style="flex:1"><b style="font-weight:600">Maya</b> <span class="meta">· SMS · now</span><div class="meta">Dinner at 8? I booked the usual place</div></div></div>
+            <div class="chips"><span class="chip on">Reply from PC</span><span class="chip">Mark read</span></div></div>
+          <div class="card"><div class="row"><div class="ico"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></div><div><b style="font-weight:600">Incoming call</b><div class="meta">Answer on your PC's speakers</div></div></div></div>
+          <div class="card"><div class="row"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></div><div><b style="font-weight:600">Earbuds left behind</b><div class="meta">Last seen 4 minutes ago</div></div></div></div>
+          <p class="meta" style="text-align:center">Sample notifications</p>
+        </div>
+      </div>
+    </article>
+
+    <article class="story">
+      <div>
+        <span class="tag"><span class="dot"></span>Between devices</span>
+        <h2>Copy here. Paste there.</h2>
+        <p class="lede">Clipboard text and images, links, files and folders move both ways. With your laptop beside you, push the mouse off the edge of the screen and it carries on there, keyboard and copy-paste included.</p>
+        <ul class="ticks">
+          <li><span><b>Files up to 8 GB.</b> A transfer resumes after a drop and waits for a device that's offline.</span></li>
+          <li><span><b>Shared mouse and keyboard</b> on Windows, Mac and Linux.</span></li>
+          <li><span><b>Reach your PC from the sofa:</b> wake, lock, sleep, control music, or see and use its screen.</span></li>
+        </ul>
+      </div>
+      <div class="vis">
+        <div class="stack">
+          <div class="card"><div class="row"><div class="ico"><svg viewBox="0 0 24 24"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></svg></div><div style="flex:1"><b style="font-weight:600">holiday-footage.mp4</b><div class="meta">Desk PC to Pixel · 3.2 of 5.1 GB · resumed</div><div class="bar"><i style="width:63%"></i></div></div></div></div>
+          <div class="card"><div class="row"><div class="ico"><svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6v16h12V5h-2"/></svg></div><div><b style="font-weight:600">Copied on your phone</b><div class="meta">Ready to paste on Desk PC</div></div></div></div>
+          <div class="card"><div class="row"><div class="ico"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="13" height="10" rx="1.5"/><rect x="17" y="7" width="5" height="10" rx="1"/><path d="M6 18h5"/></svg></div><div><b style="font-weight:600">Mouse moved to Laptop</b><div class="meta">Keyboard and clipboard follow</div></div></div></div>
+          <p class="meta" style="text-align:center">Sample transfers</p>
+        </div>
+      </div>
+    </article>
+
+    <article class="story">
+      <div>
+        <span class="tag"><span class="dot"></span>Notes, voice and meetings</span>
+        <h2>A second brain your agents can read.</h2>
+        <p class="lede">Orbit Notes is a Markdown vault, compatible with Obsidian, synced between your PCs with an offline copy on your phone. Agents search, read and write it, and can hand you a checklist to tick off anywhere.</p>
+        <ul class="ticks">
+          <li><span><b>Say “Orbit, pause”</b> or ask Claude a question and hear the answer (Windows, Mac).</span></li>
+          <li><span><b>In a call, Orbit follows the meeting</b> and suggests what to say. With recording on, it writes the notes for you.</span></li>
+          <li><span><b>All of it stays off</b> until you turn it on. Speech becomes text on your own PC.</span></li>
+        </ul>
+      </div>
+      <div class="vis">
+        <div class="card" style="max-width:420px">
+          <div class="meta">Notes / Projects / launch.md</div>
+          <h3 style="margin:10px 0 12px">Launch checklist</h3>
+          <div style="display:grid;gap:10px" id="todo"></div>
+          <p class="meta" style="margin-top:14px">Written by Claude Code · synced to 3 devices · sample note</p>
+        </div>
+      </div>
+    </article>
+
+  </div>
+</section>
+
+<section class="band eco" id="ecosystem">
+  <div class="wrap">
+    <h2>Not just an app. A platform you build on.</h2>
+    <p class="lede" style="margin-top:16px">Orbit gives every device you own a shared nervous system. Your agents, scripts and tools plug into it, so whatever you build can reach you on any screen.</p>
+    <div class="ecogrid">
+      <div>
+        <div class="parts" id="parts"></div>
+      </div>
+      <div>
+        <h3>Plug in any agent in one line</h3>
+        <p style="color:#a1a1aa;margin-top:8px">Orbit ships its own MCP server. The first time an agent connects, you allow it once, and you can revoke it anytime.</p>
+        <div class="term">
+          <header><span>Terminal</span><button type="button" id="copy">Copy</button></header>
+<pre id="cmd"><em>claude mcp add</em> --scope user orbit -- /usr/bin/orbit mcp</pre>
+        </div>
+        <p style="color:#a1a1aa;margin-top:16px;font-size:14px">Agent on a server, a VM or a Raspberry Pi? Pair it over Tailscale with <code>orbit agent-pair</code> and it reaches you through your desk PC.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="privacy">
+  <div class="wrap">
+    <h2>Private by design, not by promise.</h2>
+    <p class="lede" style="margin-top:16px">There is no Orbit server to sign in to, trust or be breached. Your devices reach each other over your home Wi-Fi or your own Tailscale network.</p>
+    <div class="facts">
+      <div class="fact"><big>0 <small>servers</small></big><p>No account, no cloud relay, no analytics. Nothing sits in the middle of your devices.</p></div>
+      <div class="fact"><big>TLS 1.3</big><p>Every device pairs with a one-time code and gets its own key, pinned at pairing, and its own token.</p></div>
+      <div class="fact"><big>Allow, Ask, Deny</big><p>Each feature has its own switch and each device its own permissions. Every remote session is confirmed on the PC.</p></div>
+      <div class="fact"><big>GPL-3.0</big><p>Free software. Read the code, build it yourself, or check every download against <code>SHA256SUMS</code>.</p></div>
+      <div class="fact"><big>No self-updates</big><p>Orbit never updates itself. You choose when a new version arrives.</p></div>
+      <div class="fact"><big>Every change listed</big><p>Everything Orbit changes on your PC is listed in its transparency doc, with how to undo it.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="background:var(--surf);border-block:1px solid var(--line)" id="download">
+  <div class="wrap">
+    <h2>Up and running in three steps.</h2>
+    <div class="steps">
+      <div class="step"><h3>Install on your PC</h3><p>Microsoft Store, <code>Orbit.exe</code>, a <code>.deb</code> for Ubuntu, or the Mac DMG. Setup asks what you want Orbit for and turns on only that.</p></div>
+      <div class="step"><h3>Install on your phone</h3><p>Google Play or the APK from GitHub. Each permission explains itself before Android asks.</p></div>
+      <div class="step"><h3>Scan to pair</h3><p>Open Pair a device on the PC and scan the QR code. The code works for 5 minutes. That's it.</p></div>
+    </div>
+    <div class="cta" style="margin-top:32px">
+      <a class="btn" style="background:var(--acc);color:var(--acct)" href="https://github.com/pyANSH/Orbit/releases">Download from GitHub Releases</a>
+      <a class="btn" style="border:1px solid var(--line)" href="https://github.com/pyANSH/Orbit/blob/main/docs/FEATURES.md">See every feature</a>
+    </div>
+
+    <h3 style="margin-top:64px">Where it runs</h3>
+    <div class="plat" id="plat"></div>
+  </div>
+</section>
+
+<section class="band final">
+  <div class="wrap">
+    <h2>Bring your devices into orbit.</h2>
+    <p>Free forever, open source, and yours. Join the people building the next pieces with us.</p>
+    <div class="cta">
+      <a class="btn pri" href="https://github.com/pyANSH/Orbit/releases">Download Orbit</a>
+      <a class="btn sec" href="https://github.com/pyANSH/Orbit/blob/main/CONTRIBUTING.md">Contribute</a>
+    </div>
+  </div>
+</section>
+
+<footer class="band" style="padding-block:32px">
+  <div class="wrap">
+    <span class="brand"><svg width="22" height="22" viewBox="0 0 64 64" aria-hidden="true"><path fill="#fafafa" d="M14.5 0h35A14.5 14.5 0 0 1 64 14.5v35A14.5 14.5 0 0 1 49.5 64h-35A14.5 14.5 0 0 1 0 49.5v-35A14.5 14.5 0 0 1 14.5 0Z"/><path fill="#09090b" d="M50.848 30.348A19.8 19.8 0 1 1 33.652 13.152A7.4 7.4 0 0 0 32.288 19.846A13 13 0 1 0 44.154 31.712A7.4 7.4 0 0 0 50.848 30.348Z"/><path fill="#059669" d="M49.585 21.203A4.8 4.8 0 0 1 42.797 27.992L36.008 21.203A4.8 4.8 0 0 1 42.797 14.415L49.585 21.203Z"/></svg>Orbit</span>
+    <a href="https://github.com/pyANSH/Orbit">GitHub</a>
+    <a href="https://github.com/pyANSH/Orbit/blob/main/PRIVACY.md">Privacy</a>
+    <a href="https://github.com/pyANSH/Orbit/blob/main/SECURITY.md">Security</a>
+    <a href="https://github.com/pyANSH/Orbit/blob/main/docs/COMPARISON.md">Comparison</a>
+    <a href="https://github.com/pyANSH/Orbit/blob/main/CHANGELOG.md">Changelog</a>
+    <span>GPL-3.0-or-later</span>
+  </div>
+</footer>
+
+<script>
+{
+  const I = {
+    bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+    call:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+    clip:'<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6v16h12V5h-2"/>',
+    file:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>',
+    scr:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+    mouse:'<rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v3"/>',
+    note:'<path d="M5 3h10l4 4v14H5z"/><path d="M9 11h6M9 15h4"/>',
+    bot:'<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h0M15 13h0"/>'
+  };
+  const jobs = [
+    ['bell','Notifications','Your phone\'s alerts on your PC, reply and clear them there.'],
+    ['call','Calls and texts','Answer calls and send SMS from the keyboard you\'re at.'],
+    ['clip','Clipboard','Text and images, copied on one device, pasted on another.'],
+    ['file','Files and folders','Up to 8 GB, resumable, waits for offline devices.'],
+    ['scr','Screen sharing','See and use any PC or your phone from another device.'],
+    ['mouse','Mouse and keyboard','Slide the cursor across to your laptop or phone.'],
+    ['note','Notes','A synced Markdown vault, Obsidian compatible.'],
+    ['bot','Agent approvals','Answer AI agents on the island or your phone.']
+  ];
+  document.getElementById('jobs').innerHTML = jobs.map(([i,t,d]) =>
+    `<div class="job"><svg viewBox="0 0 24 24" aria-hidden="true">${I[i]}</svg><b>${t}</b><span>${d}</span></div>`).join('');
+
+  const todo = [['Write release notes',1],['Check SHA256SUMS for every build',1],['Record the demo video',0],['Post the launch thread',0]];
+  document.getElementById('todo').innerHTML = todo.map(([t,d]) =>
+    `<div class="row" style="gap:10px"><span style="width:18px;height:18px;border-radius:6px;flex:none;border:1.6px solid ${d?'var(--live)':'var(--line)'};background:${d?'var(--live)':'transparent'}"></span><span style="${d?'color:var(--muted);text-decoration:line-through':''}">${t}</span></div>`).join('');
+
+  const parts = [
+    ['MCP server','notify, ask, call_me, report, notes and files for any agent.'],
+    ['Agent hooks','Approve Claude Code steps from the island or phone.'],
+    ['Orbit Notes','Markdown and databases your tools read and write.'],
+    ['Remote agents','Servers and VMs reach you through your desk PC.'],
+    ['Orbit Launcher','An Android home screen with Orbit one swipe away.'],
+    ['Open protocol','Documented API and GPL source to fork and extend.']
+  ];
+  document.getElementById('parts').innerHTML = parts.map(([t,d]) => `<div class="part"><b>${t}</b><span>${d}</span></div>`).join('');
+
+  const plat = [
+    ['Windows 10/11','Tray app, dashboard, the island, voice, meetings','Full',100],
+    ['Android 8+','App, widgets, Quick Settings tiles, share target, agent calls','Full',100],
+    ['Ubuntu 22.04/24.04','Desktop agent; agent questions as desktop notifications','Full',80],
+    ['macOS 14+','Desktop agent with the island','Limited',55],
+    ['iPhone (iOS 17+)','Devices, controls, text and links, agent questions','Experimental',30]
+  ];
+  document.getElementById('plat').innerHTML = plat.map(([n,d,s,w]) =>
+    `<div class="pl"><b>${n}</b><span>${d}<div class="lv"><i style="width:${w}%"></i></div></span><em>${s}</em></div>`).join('');
+
+  const btn = document.getElementById('copy');
+  btn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(document.getElementById('cmd').textContent); btn.textContent = 'Copied'; }
+    catch { btn.textContent = 'Select and copy'; }
+    setTimeout(() => btn.textContent = 'Copy', 1800);
+  });
+}
+</script>
+</body>
+</html>

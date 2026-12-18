@@ -1,0 +1,22 @@
+# Orbit agent as a systemd user service (installed to /usr/lib/systemd/user/orbit.service).
+# Nothing enables it for everyone: each user opts in with `systemctl --user enable --now orbit`, which is also what
+# `orbit install` and the dashboard's "Start at login" switch run.
+#
+# Hardening stays light on purpose: Orbit is a desktop app. It reads ~/Downloads and the clipboard, talks to the
+# session D-Bus (portals, notifications, tray, MPRIS), PipeWire and the Tailscale socket, so no ProtectHome,
+# PrivateTmp, ProtectSystem or private namespaces, and no NoNewPrivileges: the setup page's "Allow Orbit" firewall
+# fix runs pkexec (polkit's admin password prompt) to add the ufw rule.
+[Unit]
+Description=Orbit agent
+Documentation=@ORBIT_URL@
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/orbit --background
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

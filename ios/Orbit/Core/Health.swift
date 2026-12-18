@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+
+/// Per paired PC: whether the app should talk to it now. A PC that answered 401 doesn't know this iPhone any more
+/// (it was removed there): asking again every 10 seconds would only count failed logins on the PC, which blocks the
+/// address and warns "Orbit blocked <iPhone>" after 10 a minute (PROTOCOL 19.3), so it waits for a new pairing.
+/// A PC that answered 429 is left alone for a minute.
+struct AgentHealth: Equatable, Codable {
+    /// PC ids that must be paired again.
+    private(set) var needsPair: Set<String> = []
+    /// PC id → not before this time (seconds since 1970).
+    private(set) var backoff: [String: Double] = [:]
+
+    static let backoffFor: TimeInterval = 60
+
+    func shouldAsk(_ id: String, now: Date) -> Bool {
+        !needsPair.contains(id) && (backoff[id].map { now.timeIntervalSince1970 >= $0 } ?? true)
+    }
+
+    /// Records what a request to PC `id` ended with (nil = it worked).
+    mutating func record(_ id: String, _ error: Error?, now: Date) {
+        guard let e = error as? APIError else {
+            if error == nil { backoff[id] = nil }
+            return
+        }
+        switch e.kind {
+        case .http(401): needsPair.insert(id)
+        case .http(429): backoff[id] = now.addingTimeInterval(Self.backoffFor).timeIntervalSince1970
+        default: break
+        }
+    }
+
+    mutating func paired(_ id: String) {
+        needsPair.remove(id)
+        backoff[id] = nil
+    }
+
+    mutating func forget(_ id: String) { paired(id) }
+
+    /// A manual refresh tries the PCs that were only waiting out a 429 again.
+    mutating func clearBackoff() { backoff = [:] }
+}
+
+/// The privacy line on the first page (docs/TRANSPARENCY.md): what the iPhone app sends where.
+enum Privacy {
+    static let line = "Your data stays on your own devices: on your home Wi-Fi, or over Tailscale if you add it for away from home. Nothing is sent to us or shared with anyone else."
+
+    struct Item: Identifiable, Hashable {
+        var title: String
+        var text: String
+        var id: String { title }
+    }
+
+    /// "What leaves this device": every exception, plainly.
+    static let details: [Item] = [
+        Item(title: "Your PCs and Macs", text: "Orbit talks only to the PCs and Macs you pair it with: over your Wi-Fi, encrypted and only to the key the PC showed at pairing, or, if you add it for away from home, over Tailscale's encrypted connection. It has no server of its own, no account, no analytics and no ads."),
+        Item(title: "Tailscale (optional)", text: "Only if you add it for away from home: Tailscale's service keeps your devices connected: it knows their names and addresses, but it can't read what Orbit sends between them."),
+        Item(title: "Apple", text: "If you turned on sharing with app developers in iOS Settings, or test Orbit in TestFlight, Apple can pass crash reports to the developer. Orbit adds nothing to them."),
+        Item(title: "Links you open", text: "A link a PC sends you opens in your browser only when you tap it."),
+        Item(title: "Camera", text: "The pairing scanner uses the camera only while it is open, on this iPhone. Nothing is recorded or sent."),
+        Item(title: "Microphone", text: "Only while you use this iPhone as a PC's microphone, on that screen: the sound goes to that PC alone."),
+        Item(title: "Notifications while closed", text: "Off unless you turn it on. Then your PCs seal each notification to a key only this iPhone holds and send it through the relay you chose to Apple's push service; they can't read it."),
+    ]
+}

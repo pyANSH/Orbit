@@ -69,12 +69,8 @@ func SetAutostart(enabled bool) error {
 	return setRunValue(enabled)
 }
 
-// setRunValue writes or removes only Orbit's own HKCU Run value, and the task that keeps it running with it
-// (keepalive_windows.go: a task that can't be made is logged; the Run value still starts Orbit at sign-in).
+// setRunValue writes or removes only Orbit's own HKCU Run value.
 func setRunValue(enabled bool) error {
-	if err := setKeepAlive(enabled); err != nil {
-		log.Printf("keep running: %v", err)
-	}
 	k, _, err := registry.CreateKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
 	if err != nil {
 		return err

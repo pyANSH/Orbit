@@ -1,0 +1,32 @@
+#!/bin/sh
+# Orbit: after install/upgrade. Opens the agent's port to the tailnet when ufw is on, refreshes the menu and icon
+# caches, and says how to turn on autostart. Never enables ufw, never enables the user service for anyone, and a
+# failing step here never fails the install.
+set -e
+
+case "$1" in
+configure)
+	# Orbit listens on TCP 17800 on loopback + its Tailscale addresses only; let the tailnet in when ufw filters
+	# (ufw skips a rule that already exists). Remove with: ufw delete allow in on tailscale0 to any port 17800 proto tcp
+	if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q '^Status: active'; then
+		ufw allow in on tailscale0 to any port 17800 proto tcp comment 'Orbit (Tailscale only)' >/dev/null 2>&1 </dev/null || true
+	fi
+	# Usually done by the hicolor-icon-theme / desktop-file-utils triggers already; harmless when it is.
+	if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+		gtk-update-icon-cache -q /usr/share/icons/hicolor >/dev/null 2>&1 || true
+	fi
+	if command -v update-desktop-database >/dev/null 2>&1; then
+		update-desktop-database -q /usr/share/applications >/dev/null 2>&1 || true
+	fi
+	if [ -z "$2" ]; then
+		echo "Orbit: start it from the app menu, or run 'systemctl --user enable --now orbit' to start it at login."
+	fi
+	;;
+abort-upgrade | abort-remove | abort-deconfigure) ;;
+*)
+	echo "postinst called with unknown argument '$1'" >&2
+	exit 1
+	;;
+esac
+
+exit 0

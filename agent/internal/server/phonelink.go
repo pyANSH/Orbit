@@ -753,21 +753,14 @@ func (s *Server) phoneListenStream(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusConflict, s.cfg.Name()+" can't share what it plays (Windows only)")
 		return
 	}
+	p := peerOf(r)
 	if g.mute {
 		defer listenAway()() // runs after the speakers are unmuted (PROTOCOL 29.7)
 	}
-	s.listenServe(w, r, model.LinkListen, g.low, g.mute)
-}
-
-// listenServe streams what this PC plays to the caller until it ends: a phone's listen link (kind LinkListen), or
-// another of the owner's PCs playing this PC's sound (linkPCListen, pcsound.go). mute: this PC's speakers are
-// muted for as long as it runs.
-func (s *Server) listenServe(w http.ResponseWriter, r *http.Request, kind string, low, mute bool) {
-	p := peerOf(r)
-	phone := kind == model.LinkListen
-	rate, ch := linkFormat(model.LinkListen, low)
+	rate, ch := linkFormat(model.LinkListen, g.low)
 	q := &pcmPacer{packet: rate * ch * 2 * int(listenPacket/time.Millisecond) / 1000}
 	var dm audio.Downmixer
+	low := g.low
 	capture, err := linkLoopback(func(b []byte) {
 		if low {
 			b = dm.Downmix(b)
@@ -789,20 +782,15 @@ func (s *Server) listenServe(w http.ResponseWriter, r *http.Request, kind string
 	hdr.Set("Content-Type", "audio/L16; rate="+strconv.Itoa(rate)+"; channels="+strconv.Itoa(ch))
 	hdr.Set("Cache-Control", "no-store")
 	h := s.plink()
-	link := h.begin(p.DeviceID, kind, low, s.opt.Now(), u.stop)
+	link := h.begin(p.DeviceID, model.LinkListen, low, s.opt.Now(), u.stop)
 	defer s.listenMute(link, false) // every way out restores this PC's speakers (StopPhoneLinks too)
-	if mute && s.listenMute(link, true) {
+	if g.mute && s.listenMute(link, true) {
 		hdr.Set("X-Orbit-Muted", "1")
 	}
 	w.WriteHeader(http.StatusOK)
 	rc.Flush()
-	if phone {
-		logf("phone link: %s listening", p.Name)
-		s.listenStarted(p.DeviceID)
-	} else {
-		logf("pc sound: %s plays this PC's sound (speakers here muted: %v)", p.Name, mute && hdr.Get("X-Orbit-Muted") == "1")
-		s.pcSoundStarted(p)
-	}
+	logf("phone link: %s listening", p.Name)
+	s.listenStarted(p.DeviceID)
 	why := ""
 	tick := time.NewTicker(listenPacket)
 	defer tick.Stop()
@@ -836,22 +824,15 @@ loop:
 		if _, err := w.Write(q.take(due)); err != nil {
 			if !u.wasStopped() && ctx.Err() == nil {
 				why = "The phone stopped receiving"
-				if !phone {
-					why = "The other PC stopped receiving"
-				}
 			}
 			break
 		}
 		rc.Flush()
 		sent += due
 	}
-	h.end(p.DeviceID, kind, link, why)
-	if phone {
-		s.updateBanner() // the banner drops this phone
-		logf("phone link: %s stopped listening", p.Name)
-	} else {
-		logf("pc sound: %s stopped playing this PC's sound%s", p.Name, map[bool]string{true: " (" + why + ")"}[why != ""])
-	}
+	h.end(p.DeviceID, model.LinkListen, link, why)
+	s.updateBanner() // the banner drops this phone
+	logf("phone link: %s stopped listening", p.Name)
 }
 
 // deletePhoneLink: DELETE /api/phone/link/{kind} — the phone's own Stop (or its refusal of a link this PC asked for).

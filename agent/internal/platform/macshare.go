@@ -6,7 +6,6 @@ import (
 	"image"
 	"math"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -157,24 +156,52 @@ func macModifierDown(code uint16, flags uint64, held bool) bool {
 	return !held
 }
 
-// macKeyOut is one thing to hand to the hook filter: a key going down or up, or (G) a named action the device does
-// its own way. Real: it is the answer for the event macOS gave (whether that event is swallowed follows the filter's
-// answer for it); the others were added (the Ctrl sent for Command).
+// macCtrlShortcuts are the keys that, pressed with Command while the mouse is on a Windows or Linux PC or a phone,
+// go there with Ctrl instead of the Windows key: Command+C, V, X, A, Z (copy, paste, cut, select all, undo) and
+// every other letter, digit and punctuation shortcut, because that is what a person used to a Mac means there (and
+// Windows key + a letter would do system things there instead: lock, the desktop, search, …). Command with
+// anything else (Tab, Space, the arrows, …) and Command alone stay the Windows key.
+var macCtrlShortcuts = func() map[uint16]bool {
+	m := map[uint16]bool{0xBD: true, 0xBB: true, 0xDB: true, 0xDD: true, 0xBA: true, 0xDE: true, 0xC0: true,
+		0xDC: true, 0xBC: true, 0xBE: true, 0xBF: true, 0x0D: true}
+	for c := 'A'; c <= 'Z'; c++ {
+		m[uint16(c)] = true
+	}
+	for c := '0'; c <= '9'; c++ {
+		m[uint16(c)] = true
+	}
+	return m
+}()
+
+// Keys the Command translation sends in place of Command.
+var (
+	macKeyLCtrl = sharemouse.Key{VK: 0xA2, Scan: 0x1D}
+	macKeyRCtrl = sharemouse.Key{VK: 0xA3, Scan: 0x1D, Ext: true}
+)
+
+// macKeyOut is one key event to hand to the hook filter. Real: it is the translation of the event macOS gave
+// (whether that event is swallowed follows the filter's answer for it); otherwise it was added (Ctrl for Command).
 type macKeyOut struct {
 	K    sharemouse.Key
 	Up   bool
 	Real bool
-	G    string
 }
+
+// What a Command press turned into so far.
+const (
+	cmdNone    = iota // no Command went down while away
+	cmdPending        // down, nothing else yet: not sent
+	cmdCtrl           // sent as Ctrl (a shortcut key came)
+	cmdWin            // sent as the Windows key
+)
 
 // macKeys turns one capture's macOS key events into sharemouse keys. Used on the tap thread only.
 type macKeys struct {
-	held  [128]bool // modifier key codes down (for keyboards without left/right bits)
-	remap macRemap  // the Mac's shortcuts as the other system's (macremap.go), when the mouse is not on a Mac
+	held   [128]bool // modifier key codes down (for keyboards without left/right bits)
+	cmd    int       // cmdNone … cmdWin
+	cmdKey sharemouse.Key
+	ctrl   sharemouse.Key // the Ctrl sent for Command
 }
-
-// reset forgets every key (the capture lets everything through now).
-func (s *macKeys) reset() { *s = macKeys{remap: macRemap{windows: s.remap.windows}} }
 
 // Event types (CGEventTypes.h).
 const (
@@ -184,18 +211,17 @@ const (
 )
 
 // event translates one keyboard event (typ keyDown, keyUp or flagsChanged; code its key code; flags its
-// CGEventFlags). remap: the mouse is not on a Mac, so the Mac's shortcuts go over as that system's (macremap.go);
-// to another Mac every key goes as it is. known false: a key that is never sent (it is swallowed while away).
-func (s *macKeys) event(typ int, code uint16, flags uint64, remap bool) (out []macKeyOut, known bool) {
-	up, seen := typ == macEvKeyUp, false
+// CGEventFlags). ctrlForCmd: Command is sent as Ctrl with macCtrlShortcuts (the mouse is not on a Mac). known
+// false: a key that is never sent (it is swallowed while away).
+func (s *macKeys) event(typ int, code uint16, flags uint64, ctrlForCmd bool) (out []macKeyOut, known bool) {
+	up := typ == macEvKeyUp
 	if typ == macEvFlagsChanged {
-		if code == macCodeCaps { // Caps Lock: macOS says only that it toggled; the device gets a press
+		if code == 0x39 { // Caps Lock: macOS says only that it toggled; the device gets a press
 			k, _ := macShareKey(code)
 			return []macKeyOut{{K: k, Real: true}, {K: k, Up: true}}, true
 		}
 		if code < uint16(len(s.held)) {
-			seen = s.held[code]
-			down := macModifierDown(code, flags, seen)
+			down := macModifierDown(code, flags, s.held[code])
 			s.held[code] = down
 			up = !down
 		}
@@ -204,13 +230,41 @@ func (s *macKeys) event(typ int, code uint16, flags uint64, remap bool) (out []m
 	if !ok {
 		return nil, false
 	}
-	switch {
-	case !remap:
+	isCmd := k.VK == 0x5B || k.VK == 0x5C
+	if !ctrlForCmd {
 		return []macKeyOut{{K: k, Up: up, Real: true}}, true
-	case typ == macEvFlagsChanged:
-		return s.remap.modifier(code, !up, seen), true
 	}
-	return s.remap.key(code, k, up), true
+	switch {
+	case isCmd && !up:
+		if s.cmd == cmdNone {
+			s.cmd, s.cmdKey = cmdPending, k
+			return nil, true // waits for the next key to decide what Command is
+		}
+		return nil, true // auto-repeat, or the other Command key: already decided
+	case isCmd && up:
+		mode := s.cmd
+		s.cmd = cmdNone
+		switch mode {
+		case cmdPending: // Command alone: the Windows key, pressed and let go
+			return []macKeyOut{{K: s.cmdKey}, {K: s.cmdKey, Up: true, Real: true}}, true
+		case cmdCtrl:
+			return []macKeyOut{{K: s.ctrl, Up: true, Real: true}}, true
+		case cmdWin:
+			return []macKeyOut{{K: s.cmdKey, Up: true, Real: true}}, true
+		}
+		return []macKeyOut{{K: k, Up: true, Real: true}}, true // held before the mouse left: comes up here
+	case s.cmd == cmdPending && !up:
+		if macCtrlShortcuts[k.VK] {
+			s.cmd, s.ctrl = cmdCtrl, macKeyLCtrl
+			if s.cmdKey.VK == 0x5C {
+				s.ctrl = macKeyRCtrl
+			}
+			return []macKeyOut{{K: s.ctrl}, {K: k, Real: true}}, true
+		}
+		s.cmd = cmdWin
+		return []macKeyOut{{K: s.cmdKey}, {K: k, Real: true}}, true
+	}
+	return []macKeyOut{{K: k, Up: up, Real: true}}, true
 }
 
 // macFeedKeys hands translated keys to the hook filter in order; the answer (true = swallow the event macOS gave)
@@ -218,13 +272,7 @@ func (s *macKeys) event(typ int, code uint16, flags uint64, remap bool) (out []m
 func macFeedKeys(f *sharemouse.HookFilter, outs []macKeyOut, now time.Time) bool {
 	swallow := false
 	for _, o := range outs {
-		var r bool
-		if o.G != "" {
-			r = f.Mouse(sharemouse.Event{Kind: sharemouse.EvGesture, G: o.G}, false, now)
-		} else {
-			r = f.Key(o.K, o.Up, false, now)
-		}
-		if o.Real {
+		if r := f.Key(o.K, o.Up, false, now); o.Real {
 			swallow = r
 		}
 	}
@@ -240,13 +288,7 @@ var shareTarget atomic.Value
 // systems ignore it.
 func ShareTargetOS(os string) { shareTarget.Store(strings.ToLower(strings.TrimSpace(os))) }
 
-// shareTargetWindows: the mouse is on a Windows PC (its own shortcuts: the screenshot keys, the desktops).
-func shareTargetWindows() bool {
-	os, _ := shareTarget.Load().(string)
-	return os == "windows"
-}
-
-// shareCtrlForCmd: the Mac's shortcuts go as the other system's (the device isn't a Mac).
+// shareCtrlForCmd: Command goes as Ctrl for shortcuts (the device isn't a Mac).
 func shareCtrlForCmd() bool {
 	os, _ := shareTarget.Load().(string)
 	switch os {
@@ -310,155 +352,6 @@ func (d *macDeltas) add(dx, dy float64) (int, int) {
 	d.fx -= ix
 	d.fy -= iy
 	return int(ix), int(iy)
-}
-
-// macWarp takes the pointer's own jump out of the movement macOS reports. Parking the pointer
-// (CGWarpMouseCursorPosition) makes no event, but the next mouse event's delta holds the jump as well as the hand's
-// movement: unhandled, the mouse arriving on the other PC flies as far as the pointer was parked away, to the far
-// corner of that screen or straight back home. The jump is taken out of the first event that carries it: one whose
-// delta is nearer to the jump than to nothing. An event already on its way when the pointer jumped doesn't carry it
-// and is left alone, and after a few events or a moment the jump is forgotten.
-type macWarp struct {
-	mu     sync.Mutex
-	dx, dy float64 // the jump still to come out, points
-	left   int     // events it may still come with
-	until  time.Time
-}
-
-const (
-	macWarpEvents = 6
-	macWarpWait   = 500 * time.Millisecond
-)
-
-// jumped notes that the pointer was just moved by (dx, dy) points.
-func (w *macWarp) jumped(dx, dy float64, now time.Time) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.left > 0 && now.Before(w.until) { // one before it hasn't come out yet: both will come together
-		dx, dy = dx+w.dx, dy+w.dy
-	}
-	w.dx, w.dy, w.left, w.until = dx, dy, macWarpEvents, now.Add(macWarpWait)
-}
-
-// take is an event's delta without the jump.
-func (w *macWarp) take(dx, dy float64, now time.Time) (float64, float64) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.left <= 0 {
-		return dx, dy
-	}
-	w.left--
-	if now.After(w.until) {
-		w.left = 0
-		return dx, dy
-	}
-	if jump := math.Hypot(w.dx, w.dy); jump >= 4 && math.Hypot(dx-w.dx, dy-w.dy) < jump/2 {
-		dx, dy = dx-w.dx, dy-w.dy
-		w.left = 0
-	}
-	return dx, dy
-}
-
-// macDockMeaning is what a finished system swipe of the trackpad meant (the Dock's swipes: three or four fingers
-// sideways, up, down, or pinched): motion 1 sideways, 2 up and down, 3 and 4 a pinch; progress how far it went and
-// which way. "" when it didn't go far enough to mean anything.
-func macDockMeaning(motion int64, progress float64) string {
-	if math.Abs(progress) <= 0.1 {
-		return ""
-	}
-	switch motion {
-	case 1:
-		if progress < 0 {
-			return sharemouse.GSpaceLeft
-		}
-		return sharemouse.GSpaceRight
-	case 2:
-		if progress < 0 {
-			return sharemouse.GOverview
-		}
-		return sharemouse.GAppWindows
-	case 3, 4:
-		if progress < 0 {
-			return sharemouse.GLauncher
-		}
-		return sharemouse.GDesktop
-	}
-	return ""
-}
-
-// macPointOrigins is the other way round from macPixelOrigins: the displays' origins in global points (the main
-// display ds[0] at 0, 0) that give the pixel desktop px. A display that touches one already placed goes against the
-// same side of it, as far along as its pixels say in that display's scale; one that touches nothing (macOS will
-// pull it in) goes where its pixels are in the main display's scale.
-func macPointOrigins(ds []macDisp, px []image.Point) []macPoint {
-	out := make([]macPoint, len(ds))
-	if len(ds) == 0 || len(px) != len(ds) {
-		return out
-	}
-	rect := func(i int) macRect {
-		return macRect{float64(px[i].X), float64(px[i].Y), float64(ds[i].PixW), float64(ds[i].PixH)}
-	}
-	touch := func(a, b macRect) (string, float64) { // b on which side of a, and how much of it they share
-		const eps = 2.5
-		ov := func(a0, a1, b0, b1 float64) float64 { return min(a1, b1) - max(a0, b0) }
-		side, n := "", 0.0
-		switch {
-		case math.Abs(b.X-(a.X+a.W)) < eps:
-			side, n = "right", ov(a.Y, a.Y+a.H, b.Y, b.Y+b.H)
-		case math.Abs(b.X+b.W-a.X) < eps:
-			side, n = "left", ov(a.Y, a.Y+a.H, b.Y, b.Y+b.H)
-		case math.Abs(b.Y-(a.Y+a.H)) < eps:
-			side, n = "bottom", ov(a.X, a.X+a.W, b.X, b.X+b.W)
-		case math.Abs(b.Y+b.H-a.Y) < eps:
-			side, n = "top", ov(a.X, a.X+a.W, b.X, b.X+b.W)
-		}
-		if n <= 0 {
-			return "", 0
-		}
-		return side, n
-	}
-	placed := make([]bool, len(ds))
-	placed[0] = true
-	for progress := true; progress; {
-		progress = false
-		for i := range ds {
-			if placed[i] {
-				continue
-			}
-			best, bestSide, bestOv := -1, "", 0.0
-			for j := range ds {
-				if !placed[j] {
-					continue
-				}
-				if side, ov := touch(rect(j), rect(i)); side != "" && ov > bestOv {
-					best, bestSide, bestOv = j, side, ov
-				}
-			}
-			if best < 0 {
-				continue
-			}
-			p, q, o := ds[best], ds[i], out[best]
-			alongY := o.Y + float64(px[i].Y-px[best].Y)/p.scaleY()
-			alongX := o.X + float64(px[i].X-px[best].X)/p.scaleX()
-			switch bestSide {
-			case "right":
-				out[i] = macPoint{o.X + p.B.W, alongY}
-			case "left":
-				out[i] = macPoint{o.X - q.B.W, alongY}
-			case "bottom":
-				out[i] = macPoint{alongX, o.Y + p.B.H}
-			case "top":
-				out[i] = macPoint{alongX, o.Y - q.B.H}
-			}
-			placed[i], progress = true, true
-		}
-	}
-	for i := range ds {
-		if !placed[i] {
-			out[i] = macPoint{float64(px[i].X-px[0].X) / ds[0].scaleX(), float64(px[i].Y-px[0].Y) / ds[0].scaleY()}
-		}
-	}
-	return out
 }
 
 // ---- the pixel desktop -----------------------------------------------------------------------------------

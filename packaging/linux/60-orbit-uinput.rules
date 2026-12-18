@@ -1,0 +1,11 @@
+# Orbit: let the user logged in at the seat inject keyboard and mouse input through /dev/uinput.
+#
+# OPTIONAL and NOT active by default. Orbit drives input through the RemoteDesktop portal (xdg-desktop-portal) when
+# the desktop offers it; this rule is only the fallback for sessions without that portal. It gives the active local
+# session (systemd-logind's "uaccess") access to /dev/uinput, so any program that user runs can then type and click.
+#
+# To turn it on:
+#   sudo cp /usr/share/orbit/60-orbit-uinput.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=uinput
+# (log out and back in if the uinput module wasn't loaded yet). To turn it off, delete the copy and reload.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"

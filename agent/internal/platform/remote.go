@@ -27,17 +27,6 @@ type Monitor struct {
 	X, Y          int
 	Width, Height int
 	Primary       bool
-	// Scale is how many of the monitor's pixels make one of the system's own units (a point on a Mac, 96 dpi on
-	// Windows): 2 on a Retina display, 1.5 at 150 %. 0 = not known (taken as 1).
-	Scale float64
-}
-
-// LogicalScale is m.Scale, 1 when it isn't known.
-func (m Monitor) LogicalScale() float64 {
-	if m.Scale >= 0.25 && m.Scale <= 16 {
-		return m.Scale
-	}
-	return 1
 }
 
 // Grabber captures one monitor, scaled. Grab returns an RGBA frame whose buffer is reused by the next Grab.
@@ -63,9 +52,9 @@ type RawGrabber interface {
 
 // InputEvent is one validated remote input event (POST /api/screen/input).
 type InputEvent struct {
-	Kind   string  // move | rel | down | up | click | scroll | wheel | text | key | keydown | keyup | vk
+	Kind   string  // move | rel | down | up | click | scroll | text | key | keydown | keyup | vk
 	X, Y   float64 // move: 0..1 of the monitor
-	DX, DY int     // rel: pixels; scroll and wheel: Windows signs (dy > 0 = wheel up, dx > 0 = right), see WheelKinds
+	DX, DY int     // rel: pixels; scroll: wheel notches with Windows signs (dy > 0 = wheel up, dx > 0 = right)
 	Button string  // left | right | middle
 	Count  int     // click: 1 or 2
 	Text   string  // text: typed as Unicode
@@ -73,10 +62,6 @@ type InputEvent struct {
 	Scan   uint16  // vk: the key's scan code (Keys holds its one virtual key)
 	Up     bool    // vk: released
 }
-
-// WheelKinds: "scroll" counts whole wheel notches; "wheel" counts 1/FineWheelPerNotch of a notch (smooth scrolling,
-// only where FineWheelPerNotch > 0).
-const WheelKinds = "scroll | wheel"
 
 // CursorHider is a Grabber that can leave the pointer out of its frames (a controlling viewer shows its own).
 type CursorHider interface {

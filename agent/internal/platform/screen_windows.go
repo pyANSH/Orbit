@@ -67,15 +67,8 @@ var monitorEnumProc = sync.OnceValue(func() uintptr {
 		mi.Size = uint32(unsafe.Sizeof(mi))
 		if ok, _, _ := procGetMonitorInfoW.Call(hmon, uintptr(unsafe.Pointer(&mi))); ok != 0 {
 			m := mi.Monitor
-			scale := 1.0
-			if procGetDpiForMonitor.Find() == nil {
-				var dx, dy uint32
-				if hr, _, _ := procGetDpiForMonitor.Call(hmon, 0, uintptr(unsafe.Pointer(&dx)), uintptr(unsafe.Pointer(&dy))); hr == 0 && dx != 0 {
-					scale = float64(dx) / 96
-				}
-			}
 			monEnum.list = append(monEnum.list, Monitor{X: int(m.Left), Y: int(m.Top), Width: int(m.Right - m.Left),
-				Height: int(m.Bottom - m.Top), Primary: mi.Flags&1 != 0, Scale: scale}) // MONITORINFOF_PRIMARY
+				Height: int(m.Bottom - m.Top), Primary: mi.Flags&1 != 0}) // MONITORINFOF_PRIMARY
 		}
 		return 1
 	})
@@ -427,13 +420,6 @@ func sendInputs(m Monitor, evs []InputEvent) error {
 			}
 			if e.DX != 0 {
 				mouse(mouseHWheel, 0, 0, uint32(int32(e.DX*wheelDelta)))
-			}
-		case "wheel": // smooth scrolling: the wheel's own unit, 120 to a notch
-			if e.DY != 0 {
-				mouse(mouseWheel, 0, 0, uint32(int32(e.DY)))
-			}
-			if e.DX != 0 {
-				mouse(mouseHWheel, 0, 0, uint32(int32(e.DX)))
 			}
 		case "text":
 			u := utf16.Encode([]rune(e.Text))

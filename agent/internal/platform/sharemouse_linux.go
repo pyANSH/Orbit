@@ -36,17 +36,6 @@ var lxWSL = sync.OnceValue(func() bool {
 	return err == nil && lxIsWSL(string(b))
 })
 
-// Smooth scrolling between PCs (PROTOCOL 51.5, "wheel" with "p"). ShareFineNotch is how many wheel notches one unit
-// of this system's own smooth scrolling is (what its capture puts in a fine EvWheel); FineWheelPerNotch is how many
-// of SendInputEvents' "wheel" units make a notch here (0: it only takes whole notches).
-// ShareTuckPointer: nothing here (a corner of a Mac's screen is a hot corner; see sharemouse_windows.go).
-func ShareTuckPointer() {}
-
-const (
-	ShareFineNotch    = 1.0
-	FineWheelPerNotch = 0
-)
-
 // ShareMouseSupported: a Linux desktop session (not WSL).
 func ShareMouseSupported() bool { return lxSupported(sessionKind(), lxWSL()) }
 
@@ -278,9 +267,3 @@ func ShareJumps(onSide func(side string)) (stop func(), err error) {
 	}
 	return lxStartJumper(onSide), nil
 }
-
-// CanArrangeMonitors, ArrangeMonitors: moving this PC's own displays from Orbit is a Mac's for now.
-func CanArrangeMonitors() bool { return false }
-
-// ArrangeMonitors: see CanArrangeMonitors.
-func ArrangeMonitors(map[int]image.Point) error { return ErrUnsupported }

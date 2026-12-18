@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Call with Orbit
+Comment=Dial tel: links on your phone through Orbit
+Exec=orbit dial %u
+Icon=orbit
+Terminal=false
+NoDisplay=true
+MimeType=x-scheme-handler/tel;
+StartupNotify=false

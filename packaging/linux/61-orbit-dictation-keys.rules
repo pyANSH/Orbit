@@ -1,0 +1,12 @@
+# Orbit: let the user logged in at the seat read the keyboards' key events (/dev/input/event*), for Dictation's
+# hold-to-dictate and toggle shortcuts (agent/internal/platform/dictkeys_linux.go).
+#
+# OPTIONAL and NOT active by default. Orbit reads only whether its shortcut's keys (Ctrl, Shift, Super) are down, and
+# never logs or stores a key; but with this rule ANY program that user runs can read every key typed on the keyboards
+# (as with membership of the "input" group). Turn it on only if you use Dictation's shortcuts on Linux.
+#
+# To turn it on:
+#   sudo cp /usr/share/orbit/61-orbit-dictation-keys.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=input
+# To turn it off, delete the copy and run the same two udevadm commands.
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_KEYBOARD}=="1", TAG+="uaccess"

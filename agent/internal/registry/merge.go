@@ -146,29 +146,6 @@ func build(in input) []model.Device {
 		}
 	}
 
-	// paired PCs that have not answered since Orbit started: asleep or switched off when it came up. Discovery
-	// only learns a PC that answers, so without this one would be listed as a bare Tailscale device until it is
-	// back, with no tile to wake it from and no place for the shared mouse.
-	for _, pd := range in.cfg.Devices {
-		if pd.OutToken == "" || pd.ID == "" || ids[pd.ID] {
-			continue
-		}
-		d := model.Device{ID: pd.ID, Name: orDefault(pd.Name, pd.ID), Kind: orDefault(pd.Kind, "pc"), OS: pd.OS,
-			Source: "agent", Agent: true, Host: pd.Host, Port: pd.Port, UpdatedAt: in.tsAt, Actions: []string{}}
-		p := peerFor(pd.Host)
-		for i := range peers {
-			if p == nil && pd.NodeID != "" && peers[i].ID == pd.NodeID {
-				used[peers[i].ID] = true
-				p = &peers[i]
-			}
-		}
-		if p != nil {
-			d.DNS, d.Host = p.DNSName, orDefault(d.Host, p.IPv4)
-		}
-		d.LastSeen = latest(seen(p))
-		add(d)
-	}
-
 	// phone reports, merged with their Tailscale peer by IP
 	reports := slices.Clone(in.reports)
 	sort.SliceStable(reports, func(i, j int) bool { return reports[i].Received.After(reports[j].Received) })

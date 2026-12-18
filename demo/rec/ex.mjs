@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+import fs from 'fs';
+const url = fs.readFileSync('/tmp/orbit-demo/log.txt','utf8').match(/http\S+/)[0];
+const b = await chromium.launch();
+const ctx = await b.newContext({ viewport: { width: 420, height: 720 }, deviceScaleFactor: 1, colorScheme: 'dark' });
+const p = await ctx.newPage();
+await p.goto(url); await p.waitForTimeout(1200);
+let n = 0;
+const shot = async (name) => { await p.waitForTimeout(500); await p.screenshot({ path: `/tmp/orbit-demo/s-${String(++n).padStart(2,'0')}-${name}.png` }); };
+const steps = (await import(process.argv[2])).default;
+await steps(p, shot);
+await b.close();

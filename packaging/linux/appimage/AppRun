@@ -1,0 +1,5 @@
+#!/bin/sh
+# AppImage entry point: run the bundled agent. The AppImage runtime sets APPDIR (the mounted image) and APPIMAGE
+# (the .AppImage file itself). Orbit doesn't update itself here either: download the new AppImage.
+here="${APPDIR:-$(dirname "$(readlink -f "$0")")}"
+exec "$here/usr/bin/orbit" "$@"

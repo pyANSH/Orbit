@@ -72,7 +72,6 @@ type clipEntry struct {
 	Rel  string `json:"rel"` // "Folder/sub/file.txt", forward slashes
 	Size int64  `json:"size"`
 	abs  string
-	mod  time.Time // modified (sharefiles.go sends it along)
 }
 
 // clipInfoBody is GET /api/screen/clip.
@@ -91,9 +90,6 @@ type clipShare struct {
 	own     uint32             // clipboard sequence after our own write (a pasted push, a pull)
 	pulled  map[string]uint32  // device id → the shared PC's sequence we pulled last
 	pushed  map[string]uint32  // device id → this PC's sequence we pushed there last
-	// files that follow the mouse (sharefiles.go)
-	sharePushed map[string]uint32 // device id → this PC's sequence put on that PC's clipboard last
-	shareBusy   map[string]bool   // device id → files are on their way there now
 }
 
 type clipOut struct {
@@ -105,8 +101,7 @@ type clipOut struct {
 var clipShares sync.Map // *Server → *clipShare
 
 func (s *Server) clipState() *clipShare {
-	v, _ := clipShares.LoadOrStore(s, &clipShare{out: map[string]clipOut{}, batches: map[string]string{}, pulled: map[string]uint32{}, pushed: map[string]uint32{},
-		sharePushed: map[string]uint32{}, shareBusy: map[string]bool{}})
+	v, _ := clipShares.LoadOrStore(s, &clipShare{out: map[string]clipOut{}, batches: map[string]string{}, pulled: map[string]uint32{}, pushed: map[string]uint32{}})
 	return v.(*clipShare)
 }
 
@@ -167,14 +162,8 @@ func walkClip(paths []string) ([]clipEntry, int64, error) {
 	for _, root := range paths {
 		base := filepath.Dir(root)
 		err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-			if err == nil && d.IsDir() && p != root && crossJunk(d.Name(), true) {
-				return fs.SkipDir // a drive's trash or index (crossfs.go)
-			}
 			if err != nil || d.Type()&fs.ModeSymlink != 0 || d.IsDir() || !d.Type().IsRegular() {
 				return nil // unreadable entries and links are left out
-			}
-			if p != root && crossJunk(d.Name(), false) {
-				return nil // what a system leaves in folders for itself (crossfs.go)
 			}
 			fi, err := d.Info()
 			if err != nil {
@@ -188,7 +177,7 @@ func walkClip(paths []string) ([]clipEntry, int64, error) {
 				return fmt.Errorf("more than %d files copied", clipMaxFiles)
 			}
 			total += fi.Size()
-			out = append(out, clipEntry{Rel: filepath.ToSlash(rel), Size: fi.Size(), abs: p, mod: fi.ModTime()})
+			out = append(out, clipEntry{Rel: filepath.ToSlash(rel), Size: fi.Size(), abs: p})
 			return nil
 		})
 		if err != nil {
@@ -196,42 +185,6 @@ func walkClip(paths []string) ([]clipEntry, int64, error) {
 		}
 	}
 	return out, total, nil
-}
-
-// walkClipDirs lists the folders among paths that walkClip found no file under: the empty ones, which no file
-// would bring along. Paths relative like walkClip's.
-func walkClipDirs(paths []string, files []clipEntry) []clipEntry {
-	has := map[string]bool{} // every folder a listed file lies in
-	for _, f := range files {
-		for d := path.Dir(f.Rel); d != "." && d != "/" && !has[d]; d = path.Dir(d) {
-			has[d] = true
-		}
-	}
-	var out []clipEntry
-	for _, root := range paths {
-		base := filepath.Dir(root)
-		filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-			if err != nil || !d.IsDir() {
-				return nil
-			}
-			if p != root && crossJunk(d.Name(), true) {
-				return fs.SkipDir
-			}
-			rel, rerr := filepath.Rel(base, p)
-			if rerr != nil {
-				return nil
-			}
-			if rel = filepath.ToSlash(rel); has[rel] {
-				return nil
-			}
-			if len(out) >= clipMaxFiles {
-				return fs.SkipAll
-			}
-			out = append(out, clipEntry{Rel: rel, abs: p})
-			return nil
-		})
-	}
-	return out
 }
 
 func (s *Server) clipFileOut(w http.ResponseWriter, r *http.Request) {
@@ -289,11 +242,7 @@ func clipRel(rel string) (string, bool) {
 		if p == "" || p == "." || p == ".." {
 			return "", false
 		}
-		name := cleanName(p)
-		if strings.HasPrefix(p, ".") && !strings.HasPrefix(name, ".") && name != "file" { // a dot file stays one
-			name = "." + name
-		}
-		parts[i] = crossNameHere(name) // a name made fit for Windows is the Mac's own again (crossfs.go)
+		parts[i] = cleanName(p)
 	}
 	if rel = filepath.Join(parts...); !filepath.IsLocal(rel) {
 		return "", false
@@ -316,11 +265,6 @@ func (s *Server) clipFileIn(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, aerr.code, aerr.msg)
 		return
 	}
-	s.clipStage(w, r)
-}
-
-// clipStage saves the request's body as ?rel= in ?batch='s staging folder.
-func (s *Server) clipStage(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	batch := clipBatch(q.Get("batch"))
 	rel, okRel := clipRel(q.Get("rel"))
@@ -344,17 +288,6 @@ func (s *Server) clipStage(w http.ResponseWriter, r *http.Request) {
 		pruneClipDir(s.now())
 	}
 	dst := filepath.Join(dir, rel)
-	if q.Get("dir") == "1" { // a folder no file lies in (sharefiles.go): files bring theirs along
-		if err := os.MkdirAll(dst, 0o700); err != nil {
-			writeErr(w, http.StatusInternalServerError, "couldn't create the folder")
-			return
-		}
-		if q.Get("h") == "1" {
-			platform.SetFileHidden(dst)
-		}
-		ok(w)
-		return
-	}
 	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
 		writeErr(w, http.StatusInternalServerError, "couldn't create the staging folder")
 		return
@@ -362,13 +295,6 @@ func (s *Server) clipStage(w http.ResponseWriter, r *http.Request) {
 	if err := writeClipFile(dst, r.Body); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
-	}
-	if ms, err := strconv.ParseInt(q.Get("mt"), 10, 64); err == nil && ms > 0 { // as the other PC has it (crossfs.go)
-		t := time.UnixMilli(ms)
-		os.Chtimes(dst, t, t)
-	}
-	if q.Get("h") == "1" {
-		platform.SetFileHidden(dst)
 	}
 	ok(w)
 }
@@ -416,9 +342,27 @@ func (s *Server) clipPut(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	paths, aerr := s.clipBatchPaths(in.Batch, in.Roots)
-	if aerr != nil {
-		writeErr(w, aerr.code, aerr.msg)
+	st := s.clipState()
+	st.mu.Lock()
+	dir, have := st.batches[in.Batch]
+	st.mu.Unlock()
+	if !have || len(in.Roots) == 0 || len(in.Roots) > clipMaxFiles {
+		writeErr(w, http.StatusBadRequest, "nothing was uploaded for that paste")
+		return
+	}
+	var paths []string
+	for _, root := range in.Roots {
+		rel, okRel := clipRel(root)
+		if !okRel || strings.ContainsRune(rel, filepath.Separator) {
+			writeErr(w, http.StatusBadRequest, "bad root")
+			return
+		}
+		if _, err := os.Stat(filepath.Join(dir, rel)); err == nil {
+			paths = append(paths, filepath.Join(dir, rel))
+		}
+	}
+	if len(paths) == 0 {
+		writeErr(w, http.StatusBadRequest, "nothing was uploaded for that paste")
 		return
 	}
 	if err := setClipFiles(paths); err != nil {
@@ -427,32 +371,6 @@ func (s *Server) clipPut(w http.ResponseWriter, r *http.Request) {
 	}
 	s.pasteHere(r, tok, in.Paste == nil || *in.Paste)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "n": len(paths)})
-}
-
-// clipBatchPaths: the uploaded batch's top-level files and folders named by roots, as they lie in its staging folder.
-func (s *Server) clipBatchPaths(batch string, roots []string) ([]string, *apiError) {
-	nothing := &apiError{http.StatusBadRequest, "nothing was uploaded for that paste"}
-	st := s.clipState()
-	st.mu.Lock()
-	dir, have := st.batches[batch]
-	st.mu.Unlock()
-	if !have || len(roots) == 0 || len(roots) > clipMaxFiles {
-		return nil, nothing
-	}
-	var paths []string
-	for _, root := range roots {
-		rel, okRel := clipRel(root)
-		if !okRel || strings.ContainsRune(rel, filepath.Separator) {
-			return nil, &apiError{http.StatusBadRequest, "bad root"}
-		}
-		if _, err := os.Stat(filepath.Join(dir, rel)); err == nil {
-			paths = append(paths, filepath.Join(dir, rel))
-		}
-	}
-	if len(paths) == 0 {
-		return nil, nothing
-	}
-	return paths, nil
 }
 
 // clipImageIn: POST /api/screen/clip/image?session= (PNG) — onto the clipboard, then Ctrl+V.
