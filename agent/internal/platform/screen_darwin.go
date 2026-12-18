@@ -197,7 +197,8 @@ func monitorsOf(ds []macDisplay) []Monitor {
 	main := cg.mainID()
 	out := make([]Monitor, len(ds))
 	for i, d := range ds {
-		out[i] = Monitor{Index: i, X: l.o[i].X, Y: l.o[i].Y, Width: d.pixW, Height: d.pixH, Primary: d.id == main}
+		out[i] = Monitor{Index: i, X: l.o[i].X, Y: l.o[i].Y, Width: d.pixW, Height: d.pixH, Primary: d.id == main,
+			Scale: float64(d.pixW) / max(d.bounds.W, 1)}
 	}
 	return out
 }
@@ -436,7 +437,7 @@ const (
 	evOtherDown, evOtherUp, evOtherDrag                   = 25, 26, 27
 	fieldClickState, fieldDeltaX, fieldDeltaY             = 1, 4, 5
 	fieldButtonNumber                                     = 3
-	hidTap, unitLine                                      = 0, 1
+	hidTap, unitLine, unitPixel                           = 0, 1, 0
 	kvkReturn, kvkTab                                     = 0x24, 0x30
 )
 
@@ -607,6 +608,17 @@ func postEvents(m Monitor, evs []InputEvent) error {
 		case "scroll":
 			// Windows signs (dy > 0 = wheel up, dx > 0 = right); Quartz: wheel1 > 0 = up, wheel2 > 0 = left.
 			ev := cg.scrollEv(0, unitLine, 2, int32(e.DY), int32(-e.DX), 0)
+			if ev == 0 {
+				err = errEvent
+				break
+			}
+			if inputState.flags != 0 {
+				cg.setFlags(ev, inputState.flags)
+			}
+			post(ev)
+		case "wheel":
+			// Smooth scrolling in pixels (FineWheelPerNotch of them to a notch), the same signs as "scroll".
+			ev := cg.scrollEv(0, unitPixel, 2, int32(e.DY), int32(-e.DX), 0)
 			if ev == 0 {
 				err = errEvent
 				break

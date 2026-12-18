@@ -827,3 +827,39 @@ func TestMergeHidesFunnelRelays(t *testing.T) {
 		}
 	}
 }
+
+// A paired PC that was asleep when Orbit started has never answered, so discovery knows nothing of it. It is
+// still a paired PC: it is listed offline under its own id, takes its Tailscale peer with it, and can be woken.
+func TestPairedPCAsleepAtStartIsListed(t *testing.T) {
+	in := mergeInput()
+	asleep := peer("nodeDesk", "desk2", "windows", "100.64.0.7", false)
+	asleep.LastSeen = t0.Add(-10 * time.Minute)
+	in.ts.Peers = append(in.ts.Peers, asleep)
+	in.cfg.Devices = []config.Device{
+		{ID: "desk2", Name: "Desk two", Kind: "laptop", OS: "windows", NodeID: "nodeDesk", OutToken: "x", Port: 47800},
+		{ID: "lap1", Name: "Laptop", Kind: "laptop", NodeID: "laptop", OutToken: "x", Host: "100.64.0.3", Port: 47800},
+		{ID: "android-1", Name: "Pixel", Kind: "phone", NodeID: "pixel"},
+	}
+	in.cfg.Overrides["desk2"] = config.Override{Wake: &model.WakeInfo{MAC: "AA:BB:CC:DD:EE:07", Broadcast: "192.168.1.255"}}
+	devs := build(in)
+	d := find(t, devs, "desk2")
+	if d.Source != "agent" || !d.Agent || d.Online || d.Name != "Desk two" || d.Host != "100.64.0.7" || d.DNS != "desk2.ts.net" {
+		t.Fatalf("the sleeping PC is listed as %+v", d)
+	}
+	if !slices.Contains(d.Actions, model.ActWake) || d.Primary != model.ActWake {
+		t.Fatalf("the sleeping PC can't be woken: actions %v, primary %q", d.Actions, d.Primary)
+	}
+	if d.LastSeen == nil || !d.LastSeen.Equal(t0.Add(-10*time.Minute)) {
+		t.Fatalf("last seen %v, want what Tailscale last saw", d.LastSeen)
+	}
+	n := map[string]int{}
+	for _, id := range ids(devs) {
+		n[id]++
+	}
+	if n["ts:nodeDesk"] != 0 || n["desk2"] != 1 || n["lap1"] != 1 || n["android-1"] != 1 {
+		t.Fatalf("devices listed twice or under the wrong id: %v", ids(devs))
+	}
+	if find(t, devs, "lap1").Online != true || find(t, devs, "android-1").Source != "report" {
+		t.Fatal("a PC that answers and a phone are listed as before")
+	}
+}

@@ -337,7 +337,13 @@ func (s *Server) deviceAction(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
+	if req.Action == model.ActWake { // a wake that goes nowhere must say where it stopped
+		logf("wake: asked for %s", r.PathValue("id"))
+	}
 	if !validActionID(w, req) || !s.actionFeatureOK(w, req.Action) || !s.permit(w, r, s.routePerm(r.PathValue("id"), req.Action), req.Action) {
+		if req.Action == model.ActWake {
+			logf("wake: refused for %s before anything was sent", r.PathValue("id"))
+		}
 		return
 	}
 	w, done := s.trackAction(w, r.PathValue("id"), req)
@@ -373,7 +379,7 @@ func (s *Server) routeAction(w http.ResponseWriter, ctx context.Context, id stri
 	case !found:
 		writeErr(w, http.StatusNotFound, "unknown device")
 	case req.Action == model.ActWake && dev.Wake != nil:
-		s.wake(w, dev.Wake.MAC, dev.Wake.Broadcast, dev.Name)
+		s.wake(w, dev.Wake.MAC, dev.Wake.Broadcast, dev.Name, dev.ID)
 	case dev.Off: // Orbit was turned off there (PROTOCOL 11.1): nothing is kept to run later
 		writeErr(w, http.StatusConflict, "Orbit is off on "+dev.Name+".")
 	case dev.Source == "self":

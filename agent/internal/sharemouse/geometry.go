@@ -286,6 +286,9 @@ type Link struct {
 	Edge   Edge
 	Span   Span // absolute coordinates along the edge's axis
 	Tile   Size
+	// World: the device is another PC on the plane (world.go): positions count from its Origin and cross at the
+	// same point. nil: one tile on this side (a phone), the stretch mapped onto the tile's whole facing side.
+	World *World
 }
 
 // Links turns the resolved arrangement into links. A place that would cover a stretch another screen touches, or
@@ -365,6 +368,9 @@ type FPoint struct{ X, Y float64 }
 // Enter is where the mouse appears on the device when it crosses at p: the matching point of the device's side
 // that faces this PC, in tile pixels. The stretch maps linearly onto that whole side.
 func (l Link) Enter(p Point) FPoint {
+	if l.World != nil {
+		return l.World.enter(l.Edge, p)
+	}
 	t := (float64(l.along(p)-l.Span.From) + 0.5) / float64(l.Span.To-l.Span.From)
 	t = min(max(t, 0), 1)
 	w, h := float64(l.Tile.W), float64(l.Tile.H)
@@ -381,6 +387,12 @@ func (l Link) Enter(p Point) FPoint {
 
 // Out reports whether pos (tile pixels) went out through the side facing this PC, and by how many pixels.
 func (l Link) Out(pos FPoint) (bool, int) {
+	if l.World != nil { // on the plane: back on one of this PC's screens
+		if _, ok := l.World.home(pos); ok {
+			return true, 1
+		}
+		return false, 0
+	}
 	w, h := float64(l.Tile.W), float64(l.Tile.H)
 	var over float64
 	switch l.Edge {
@@ -399,8 +411,34 @@ func (l Link) Out(pos FPoint) (bool, int) {
 	return true, int(math.Ceil(over))
 }
 
+// In is how far pos (tile pixels) is from the side facing this PC, inwards (0 on it or outside).
+func (l Link) In(pos FPoint) float64 {
+	if l.World != nil {
+		return l.World.away(pos)
+	}
+	w, h := float64(l.Tile.W), float64(l.Tile.H)
+	var in float64
+	switch l.Edge {
+	case Right:
+		in = pos.X
+	case Left:
+		in = (w - 1) - pos.X
+	case Bottom:
+		in = pos.Y
+	default:
+		in = (h - 1) - pos.Y
+	}
+	return max(in, 0)
+}
+
 // Keep holds pos inside the tile on every side but the one facing this PC (so the mouse can come back there).
 func (l Link) Keep(pos FPoint) FPoint {
+	if l.World != nil {
+		if _, ok := l.World.home(pos); ok {
+			return pos
+		}
+		return l.World.hold(pos)
+	}
 	w, h := float64(l.Tile.W), float64(l.Tile.H)
 	clampTo := func(v, lo, hi float64) float64 { return min(max(v, lo), hi) }
 	switch l.Edge {
@@ -419,6 +457,9 @@ func (l Link) Keep(pos FPoint) FPoint {
 // Back is where the pointer comes back on this PC when it left the device at pos through the facing side, over
 // pixels past it: the matching point of the stretch, just inside the edge (the overshoot carried on, up to 64 px).
 func (l Link) Back(pos FPoint, over int) Point {
+	if l.World != nil {
+		return l.World.back(pos)
+	}
 	run := float64(Run(l.Tile, l.Edge))
 	var t float64
 	if l.Edge.vertical() {
@@ -440,6 +481,14 @@ func (l Link) Back(pos FPoint, over int) Point {
 		return Point{a, max(s.Y, s.Y+s.H-1-in)}
 	}
 	return Point{a, min(s.Y+s.H-1, s.Y+in)}
+}
+
+// Hold keeps pos on the device on every side (dragging, or just arrived).
+func (l Link) Hold(pos FPoint) FPoint {
+	if l.World != nil {
+		return l.World.hold(pos)
+	}
+	return FPoint{min(max(pos.X, 0), float64(l.Tile.W-1)), min(max(pos.Y, 0), float64(l.Tile.H-1))}
 }
 
 // Norm is pos as 0..1 of the tile (what a phone takes).

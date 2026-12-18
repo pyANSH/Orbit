@@ -259,6 +259,64 @@ func parseLooseMAC(s string) net.HardwareAddr {
 	return mac
 }
 
+// parseScutilKeys reads the keys out of scutil's answer to `list <pattern>` ("  subKey [0] = State:/…").
+func parseScutilKeys(out string) []string {
+	var keys []string
+	for line := range strings.Lines(out) {
+		if _, k, ok := strings.Cut(line, "] = "); ok && strings.Contains(line, "subKey [") {
+			keys = append(keys, strings.TrimSpace(k))
+		}
+	}
+	return keys
+}
+
+// parseScutilRouters reads the router macOS itself resolved for each adapter out of scutil's `show` of the
+// State:/Network/Service/<id>/IPv4 dictionaries, one after another: InterfaceName, ARPResolvedIPAddress and
+// ARPResolvedHardwareAddress, keyed like parseArpAn's result. A service without a resolved router (a VPN) has none.
+func parseScutilRouters(out string) map[string]net.HardwareAddr {
+	res := map[string]net.HardwareAddr{}
+	var name string
+	var ip netip.Addr
+	var mac net.HardwareAddr
+	flush := func() {
+		if name != "" && ip.IsValid() && mac != nil {
+			res[neighKey(name, ip)] = mac
+		}
+		name, ip, mac = "", netip.Addr{}, nil
+	}
+	for line := range strings.Lines(out) {
+		if strings.HasPrefix(line, "<dictionary>") {
+			flush()
+			continue
+		}
+		k, v, ok := strings.Cut(strings.TrimSpace(line), " : ")
+		if !ok {
+			continue
+		}
+		switch k {
+		case "InterfaceName":
+			name = v
+		case "ARPResolvedIPAddress":
+			ip, _ = netip.ParseAddr(v)
+		case "ARPResolvedHardwareAddress":
+			mac = parseLooseMAC(v)
+		}
+	}
+	flush()
+	return res
+}
+
+// darwinRouterMACs fills in the gateway MACs arp didn't give from what scutil showed.
+func darwinRouterMACs(ifs []gwIface, scutil string) []gwIface {
+	known := parseScutilRouters(scutil)
+	for i := range ifs {
+		if ifs[i].Gateway.IsValid() && len(ifs[i].MAC) == 0 {
+			ifs[i].MAC = known[neighKey(ifs[i].Name, ifs[i].Gateway)]
+		}
+	}
+	return ifs
+}
+
 // darwinGateways fills in each adapter's default gateway and its MAC from netstat and arp output.
 func darwinGateways(ifs []gwIface, netstat, arp string) []gwIface {
 	gws, primary := parseNetstatDefaults(netstat)
