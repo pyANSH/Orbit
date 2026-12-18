@@ -5,7 +5,7 @@
 // (a spot the agent refuses: the page never sends one, but the screens may have changed meanwhile) it reloads and
 // says the agent's sentence. The arithmetic is lib/sharemouse.ts.
 import { api } from './api';
-import { normShare, placesOf, type Share, type ShareDevice } from './sharemouse';
+import { normShare, placesOf, spotsOf, withScreen, type Point, type Share, type ShareDevice } from './sharemouse';
 import { toast } from './ui.svelte';
 
 export const sm = $state({
@@ -37,7 +37,7 @@ export function dragDone() {
 
 async function put(body: Record<string, unknown>) {
   clearTimeout(saveT);
-  if (unsaved && sm.share && !body.places) body = { ...body, places: placesOf(sm.share.devices) };
+  if (unsaved && sm.share && !body.places) body = { ...body, places: placesOf(sm.share.devices), spots: spotsOf(sm.share.devices) };
   unsaved = false;
   const n = ++seq;
   try {
@@ -57,8 +57,19 @@ export function setDevices(devs: ShareDevice[], later = false) {
   if (!sm.share) return;
   sm.share = { ...sm.share, devices: devs };
   clearTimeout(saveT);
-  if (later) { unsaved = true; saveT = window.setTimeout(() => put({ places: placesOf(sm.share!.devices) }), 600); return; }
-  put({ places: placesOf(devs) });
+  if (later) { unsaved = true; saveT = window.setTimeout(() => put({ places: placesOf(sm.share!.devices), spots: spotsOf(sm.share!.devices) }), 600); return; }
+  put({ places: placesOf(devs), spots: spotsOf(devs) });
+}
+
+// moveScreen: one of this PC's own screens dragged to p: drawn at once, then the system moves the display. The
+// answer is the arrangement as the system has it then; it is read once more when the displays have settled.
+export async function moveScreen(index: number, p: Point) {
+  if (!sm.share) return;
+  clearTimeout(saveT);
+  if (unsaved) await put({ places: placesOf(sm.share.devices), spots: spotsOf(sm.share.devices) });
+  if (!sm.share) return;
+  sm.share = withScreen(sm.share, index, p);
+  if (await put({ screens: [{ index, x: Math.round(p.x), y: Math.round(p.y) }] })) window.setTimeout(loadShare, 1500);
 }
 
 // fixNeed: "Open settings" for one need (SHAREX-CONTRACT 3): the agent opens the system page; the page refetches on
@@ -73,8 +84,20 @@ export async function fixNeed(id: string) {
   }
 }
 
-// setOption: "clipboard" or "accept".
-export function setOption(k: 'clipboard' | 'accept', v: boolean) {
+// setSound: play PC id's sound on this PC, or stop (PUT "sound": every PC whose sound plays here).
+export function setSound(id: string, on: boolean) {
+  if (!sm.share) return;
+  const devices = sm.share.devices.map((d): ShareDevice => {
+    if (d.id !== id) return d;
+    const { sound: _, ...rest } = d;
+    return on ? { ...rest, sound: 'waiting' } : rest;
+  });
+  sm.share = { ...sm.share, devices };
+  put({ sound: devices.filter((d) => d.sound).map((d) => d.id) });
+}
+
+// setOption: "clipboard", "accept" or "bright".
+export function setOption(k: 'clipboard' | 'accept' | 'bright', v: boolean) {
   if (!sm.share) return;
   sm.share = { ...sm.share, [k]: v };
   put({ [k]: v });

@@ -12,11 +12,29 @@ import (
 type Kind uint8
 
 const (
-	EvMove   Kind = iota + 1 // DX, DY: physical pixels the real mouse moved (Windows' pointer speed applied)
-	EvButton                 // B: 1 left, 2 right, 4 middle; Up
-	EvWheel                  // WX, WY: notches (Windows signs: WY > 0 = wheel up, WX > 0 = right)
-	EvKey                    // K, Up
-	EvChord                  // Ctrl+Alt+Esc: back now
+	EvMove    Kind = iota + 1 // DX, DY: physical pixels the real mouse moved (Windows' pointer speed applied)
+	EvButton                  // B: 1 left, 2 right, 4 middle; Up
+	EvWheel                   // WX, WY: notches (Windows signs: WY > 0 = wheel up, WX > 0 = right)
+	EvKey                     // K, Up
+	EvChord                   // Ctrl+Alt+Esc: back now
+	EvGesture                 // G: a trackpad gesture by what it means (the G* names), WX: how much (GZoom)
+)
+
+// Trackpad gestures, by what they mean on the system they were made on. The device does its own thing for each
+// (a Windows PC: Task View for GOverview, the next desktop for GSpaceRight, Ctrl + the wheel for GZoom, …).
+const (
+	GZoom       = "zoom"       // WX: the step of magnification (0.1 = a tenth bigger; negative = smaller)
+	GSmartZoom  = "smartZoom"  // a two-finger double tap
+	GOverview   = "overview"   // every window (Mission Control, Task View)
+	GAppWindows = "appWindows" // this app's windows
+	GDesktop    = "desktop"    // show the desktop
+	GSpaceLeft  = "spaceLeft"  // the desktop to the left
+	GSpaceRight = "spaceRight" // the desktop to the right
+	GLauncher   = "launcher"   // the app launcher (Launchpad, Start)
+	// Not from the trackpad: what a shortcut of the keyboard means, where the keys for it depend on what is in front
+	// on the device (a Mac's Command+Delete: the file to the bin, or the line back to its start).
+	GDeleteBack = "deleteBack"
+	GDelete     = "delete" // a Mac's Delete key alone: the picked file goes to the bin, in text it is Backspace
 )
 
 // Key is a Windows virtual key with its scan code (what SendInputEvents' "vk" takes).
@@ -34,6 +52,8 @@ type Event struct {
 	B      uint8
 	K      Key
 	Up     bool
+	Fine   bool   // EvWheel: smooth scrolling (a trackpad, a high-resolution wheel), not whole notches
+	G      string // EvGesture
 }
 
 // QueueSize is how many events wait at most between the hooks and the state machine.
@@ -72,6 +92,8 @@ func (q *Queue) Push(e Event) {
 		q.evs[n-1].DX += e.DX + q.carryX
 		q.evs[n-1].DY += e.DY + q.carryY
 		q.carryX, q.carryY = 0, 0
+	case e.Kind == EvGesture && e.G == GZoom && n > 0 && q.evs[n-1].Kind == EvGesture && q.evs[n-1].G == GZoom:
+		q.evs[n-1].WX += e.WX // a pinch under way adds up, as movement does
 	case n >= QueueSize && e.Kind == EvMove:
 		q.carryX += e.DX
 		q.carryY += e.DY

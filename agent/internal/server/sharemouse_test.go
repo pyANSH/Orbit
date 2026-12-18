@@ -41,10 +41,18 @@ type fakeShareHost struct {
 	needs    []platform.ShareNeed
 	fixed    []string
 	fixErr   error
+	arrange  func(at map[int]sharemouse.Point) error // nil: this PC's screens can't be moved
+	mons     []platform.Monitor                      // nil: the two default ones
 }
 
 func (h *fakeShareHost) Supported() bool { return true }
 func (h *fakeShareHost) Monitors() ([]platform.Monitor, error) {
+	h.mu.Lock()
+	mons := h.mons
+	h.mu.Unlock()
+	if mons != nil {
+		return mons, nil
+	}
 	return []platform.Monitor{{Index: 0, Width: 2560, Height: 1440, Primary: true}, {Index: 1, X: 2560, Y: 180, Width: 1920, Height: 1080}}, nil
 }
 func (h *fakeShareHost) Pointer() (sharemouse.Point, bool, bool) {
@@ -82,6 +90,13 @@ func (h *fakeShareHost) Needs() []platform.ShareNeed {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return slices.Clone(h.needs)
+}
+func (h *fakeShareHost) CanArrange() bool { return h.arrange != nil }
+func (h *fakeShareHost) Arrange(at map[int]sharemouse.Point) error {
+	h.mu.Lock()
+	f := h.arrange
+	h.mu.Unlock()
+	return f(at)
 }
 func (h *fakeShareHost) Fix(id string) error {
 	h.mu.Lock()
@@ -711,7 +726,9 @@ func TestShareMouseJumpKeys(t *testing.T) {
 	h.mu.Unlock()
 	(*jump.Load())("left")
 	waitUntil(t, func() bool { ph, id := st.m.Where(); return ph == sharemouse.Away && id == "lap1" })
-	// It came in at the middle of B's right side (the one facing this PC), and goes back through it.
+	// It came in at the middle of B's right side (the one facing this PC), and goes back through it (once it has
+	// settled there: sharemouse.ArriveGuard).
+	time.Sleep(sharemouse.ArriveGuard + 50*time.Millisecond)
 	now := time.Now()
 	h.filter.Mouse(sharemouse.Event{Kind: sharemouse.EvMove, DX: 40}, false, now)
 	waitUntil(t, func() bool { ph, _ := st.m.Where(); return ph == sharemouse.Home })

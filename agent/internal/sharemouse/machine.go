@@ -3,6 +3,7 @@
 package sharemouse
 
 import (
+	"fmt"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -11,19 +12,32 @@ import (
 
 // Timings of the state machine (PROTOCOL 51.3).
 var (
-	PushTime   = 150 * time.Millisecond  // the pointer stays pushed against a stretch this long before it crosses
-	PushGap    = 100 * time.Millisecond  // pushing that pauses this long starts the 150 ms again
-	PushMin    = 8                       // raw counts outward the push needs (when raw input is known)
+	// Crossing. Where the real mouse's movement is known (raw input), the mouse goes over the moment the hand pushed
+	// PushMin counts outward at a stretch: no wait, as between two screens of one PC. A pointer resting on a
+	// screen's last pixel (a scroll bar lives there) pushes nothing and stays. Where it isn't known, PushTime at
+	// the stretch decides alone.
+	PushTime   = 80 * time.Millisecond   // without raw input: the pointer stays at a stretch this long, then crosses
+	PushGap    = 100 * time.Millisecond  // pushing that pauses this long starts again
+	PushMin    = 6                       // raw counts outward the push needs (when raw input is known)
 	Cooldown   = 300 * time.Millisecond  // after coming back, no crossing for this long
 	KnockAgain = 3 * time.Second         // a device that asks its person is asked again at most this often
 	HookSilent = 500 * time.Millisecond  // the system saw input this much newer than any the hooks saw: they are gone
 	SleepJump  = 3 * time.Second         // a watchdog tick this late: the PC slept
 	DeadDevice = 1500 * time.Millisecond // the device didn't answer for this long
+	// Just after arriving, the side the mouse came through doesn't lead back until the pointer went ArriveIn pixels
+	// in or ArriveGuard passed: a finger lifting off a trackpad, or the hand slowing a mouse, moves a pixel or two
+	// backwards and would otherwise send the mouse straight home.
+	ArriveIn    = 8
+	ArriveGuard = 500 * time.Millisecond
+	// DragLetGo: letting go of files dragged over there within this many pixels of the side that leads back
+	// brings them home (DragBacker).
+	DragLetGo = 3
 )
 
 // Return reasons, as logged (never a key or text).
 const (
 	ByEdge     = "pushed back"
+	ByLetGo    = "let go of the files it dragged at the side"
 	ByChord    = "Ctrl+Alt+Esc"
 	ByTimeout  = "the device stopped answering"
 	ByLink     = "the link broke"
@@ -74,6 +88,32 @@ type Sink interface {
 	Alive(now time.Time) (ok bool, why string)
 }
 
+// FineWheeler is a Sink that takes smooth scrolling (a trackpad, a high-resolution wheel) as it comes, in the
+// source's own unit, instead of whole notches. A Sink without it gets Wheel.
+type FineWheeler interface {
+	WheelFine(dx, dy float64)
+}
+
+// Gesturer is a Sink that takes trackpad gestures (the G* names; v: how much, for GZoom). A Sink without it gets
+// none.
+type Gesturer interface {
+	Gesture(g string, v float64)
+}
+
+// DragTaker is a Sink the mouse can go to while it drags files: EnterDrag is Enter for a crossing with the left
+// button held and files under the pointer. The device gets the files and holds them under the mouse there until the
+// button comes up. A Sink without it is not crossed to with a button held.
+type DragTaker interface {
+	EnterDrag(pos FPoint) bool
+}
+
+// DragBacker is a Sink whose files can come back with the mouse: once the device said the left button held there
+// drags files (Machine.AwayDrag), pushing through the side that leads back brings the mouse home with the button
+// still held, and LeaveDrag is Leave for it: the device ends its own drag and sends the files after the mouse.
+type DragBacker interface {
+	LeaveDrag(held []Key)
+}
+
 // Target is one placed device the mouse can go to.
 type Target struct {
 	Link  Link
@@ -87,6 +127,7 @@ type Target struct {
 type Sample struct {
 	Pos     Point
 	Buttons bool // a mouse button is held
+	Drag    bool // … and it is the left one, dragging files (a DragTaker takes them along)
 	Raw     bool // RawDX / RawDY are known (raw input)
 	RawDX   int  // the real mouse's movement since the last sample, counts
 	RawDY   int
@@ -130,6 +171,15 @@ type Machine struct {
 	held     []Key
 	since    time.Time
 	lastTick time.Time
+	awayDrag bool    // the device says the left button held there drags files (AwayDrag)
+	inward   float64 // the furthest the pointer went in from the side it arrived through (tile pixels)
+	lastMove [2]int  // the newest movement there, and the biggest single one of this visit: for the log, so a
+	bigMove  [2]int  // jump that wasn't the hand's shows
+	moves    int
+
+	// why a push did nothing, said once in a while
+	saidWhy string
+	saidAt  time.Time
 
 	// home
 	cooldown time.Time
@@ -192,9 +242,17 @@ func (m *Machine) SetTargets(ts []Target) {
 		m.phase, m.push = Home, nil
 	}
 	if m.on != nil {
-		i := slices.IndexFunc(ts, func(t Target) bool { return t.Link.ID == m.on.Link.ID && t.Sink == m.on.Sink })
+		same := func(t Target) bool { return t.Link.ID == m.on.Link.ID && t.Sink == m.on.Sink }
+		// a PC on the plane has a link for every stretch that leads to it: the one the mouse went through, if it is
+		// still there
+		i := slices.IndexFunc(ts, func(t Target) bool {
+			return same(t) && t.Link.Screen.Index == m.on.Link.Screen.Index && t.Link.Edge == m.on.Link.Edge
+		})
 		if i < 0 {
-			m.back(ByUnplaced, nil)
+			i = slices.IndexFunc(ts, same)
+		}
+		if i < 0 {
+			m.back(ByUnplaced, nil, false)
 			return
 		}
 		t := ts[i]
@@ -210,6 +268,29 @@ func (m *Machine) SetBlocked(why string) {
 		m.phase, m.push = Home, nil
 	}
 	m.unlock()
+}
+
+// Rearm: something other than the person's hand left the pointer where it is (another PC's mouse was here and went
+// home through this edge). It must leave the edge before it can cross, and not within the cool-down: a pointer
+// resting where it was left is not a push.
+func (m *Machine) Rearm() {
+	m.mu.Lock()
+	defer m.unlock()
+	if m.phase == Away {
+		return
+	}
+	m.phase, m.push = Home, nil
+	m.rearm, m.cooldown = true, m.clock.Now().Add(Cooldown)
+}
+
+// say logs why a push at a side did nothing, at most every 2 s for one reason.
+func (m *Machine) say(why string) {
+	now := m.clock.Now()
+	if why == m.saidWhy && now.Sub(m.saidAt) < 2*time.Second {
+		return
+	}
+	m.saidWhy, m.saidAt = why, now
+	m.log("sharemouse: a push at the side did nothing: %s", why)
 }
 
 // Poll takes one edge watcher sample while the mouse is home.
@@ -231,14 +312,29 @@ func (m *Machine) Poll(s Sample) {
 	if !atEdge {
 		m.rearm = false
 	}
-	if hit == nil || s.Buttons || m.blocked != "" || m.rearm || now.Before(m.cooldown) {
+	drag := false // dragged files cross with the button held, to a device that takes them
+	if hit != nil && s.Buttons && s.Drag {
+		_, drag = hit.Sink.(DragTaker)
+	}
+	held := s.Buttons && !drag
+	if hit == nil || held || m.blocked != "" || m.rearm || now.Before(m.cooldown) {
+		if hit != nil && s.Raw && outward(hit.Link.Edge, s.RawDX, s.RawDY) >= PushMin {
+			switch {
+			case held:
+				m.say("a mouse button is held")
+			case m.blocked != "":
+				m.say("the mouse stays here now (" + m.blocked + ")")
+			case m.rearm:
+				m.say("the pointer has to leave the side once before it can cross again")
+			}
+		}
 		m.phase, m.push = Home, nil
 		return
 	}
 	out := outward(hit.Link.Edge, s.RawDX, s.RawDY)
 	if m.phase != Pushing || m.push.Link.ID != hit.Link.ID {
 		m.phase, m.push, m.pushSince, m.pushOut, m.rawSeen = Pushing, hit, now, 0, s.Raw
-		if s.Raw { // with raw input the 150 ms start at the first push outward
+		if s.Raw { // with raw input the push starts at the first movement outward
 			m.pushSince = time.Time{}
 		}
 	}
@@ -255,10 +351,17 @@ func (m *Machine) Poll(s Sample) {
 			m.pushSince, m.pushOut = time.Time{}, 0
 		}
 	}
-	if m.pushSince.IsZero() || now.Sub(m.pushSince) < PushTime || m.rawSeen && (m.pushOut < PushMin || out <= 0) {
+	switch {
+	case m.pushSince.IsZero():
+		return
+	case m.rawSeen: // the hand's own movement says it: enough of it outward, and still going
+		if m.pushOut < PushMin || out <= 0 {
+			return
+		}
+	case now.Sub(m.pushSince) < PushTime:
 		return
 	}
-	m.cross(hit, s.Pos, now)
+	m.cross(hit, s.Pos, now, drag)
 }
 
 // outward is how far raw movement (dx, dy) pushes out through edge e.
@@ -274,27 +377,39 @@ func outward(e Edge, dx, dy int) int {
 	return -dy
 }
 
-// cross moves the mouse to t, entering at the point matching p.
-func (m *Machine) cross(t *Target, p Point, now time.Time) {
+// cross moves the mouse to t, entering at the point matching p. drag: the left button is held and drags files, which
+// t's Sink (a DragTaker) takes along.
+func (m *Machine) cross(t *Target, p Point, now time.Time, drag bool) {
 	m.phase, m.push = Home, nil
 	if t.State != "ready" {
 		if t.Knock != nil && now.Sub(m.knocked[t.Link.ID]) >= KnockAgain {
 			m.knocked[t.Link.ID] = now
 			t.Knock()
 		}
+		m.say(fmt.Sprintf("%s is %q, not ready", t.Link.ID, t.State))
 		m.rearm = true
 		return
 	}
 	park, err := m.park()
 	if err != nil {
+		m.say(fmt.Sprintf("no place to leave the pointer: %v", err))
 		m.rearm = true
 		return
 	}
 	pos := t.Link.Enter(p)
-	if !t.Sink.Enter(pos) {
+	entered := false
+	if dt, ok := t.Sink.(DragTaker); drag && ok {
+		entered = dt.EnterDrag(pos)
+	} else {
+		drag = false
+		entered = t.Sink.Enter(pos)
+	}
+	if !entered {
+		m.say(fmt.Sprintf("the link to %s didn't take the mouse", t.Link.ID))
 		m.rearm = true
 		return
 	}
+	began := time.Now() // the real time taking the mouse costs (the clock may be a test's)
 	if err := m.src.Capture(park); err != nil {
 		m.log("sharemouse: couldn't take the mouse: %v", err)
 		t.Sink.Leave(nil, 0)
@@ -303,8 +418,19 @@ func (m *Machine) cross(t *Target, p Point, now time.Time) {
 	}
 	tc := *t
 	m.phase, m.on, m.pos, m.buttons, m.held, m.since, m.lastTick = Away, &tc, pos, 0, nil, now, now
-	t.Sink.Move(pos, 0)
-	m.log("sharemouse: the mouse went to %s", t.Link.ID)
+	m.inward, m.lastMove, m.bigMove, m.moves, m.awayDrag = 0, [2]int{}, [2]int{}, 0, false
+	holding := ""
+	if drag { // the button that drags is still held: it comes up over there
+		m.buttons, holding = 1, ", holding files"
+	}
+	t.Sink.Move(pos, m.buttons)
+	var pushed time.Duration // zero for a jump by keys
+	if !m.pushSince.IsZero() && !now.Before(m.pushSince) {
+		pushed = now.Sub(m.pushSince).Round(time.Millisecond)
+	}
+	m.pushSince = time.Time{}
+	m.log("sharemouse: the mouse went to %s%s (at the side for %s, taken in %s; from (%d, %d) here through the %s side, to (%.0f, %.0f) there)",
+		t.Link.ID, holding, pushed, time.Since(began).Round(time.Millisecond), p.X, p.Y, t.Link.Edge, pos.X, pos.Y)
 }
 
 // Input takes captured events while the mouse is away (in order); overflow = some were lost.
@@ -315,7 +441,7 @@ func (m *Machine) Input(evs []Event, overflow bool) {
 		return
 	}
 	if overflow {
-		m.back(ByOverflow, nil)
+		m.back(ByOverflow, nil, false)
 		return
 	}
 	for _, e := range evs {
@@ -325,34 +451,68 @@ func (m *Machine) Input(evs []Event, overflow bool) {
 		sink, l := m.on.Sink, m.on.Link
 		switch e.Kind {
 		case EvChord:
-			m.back(ByChord, nil)
+			m.back(ByChord, nil, false)
 			return
 		case EvMove:
 			pos := FPoint{m.pos.X + float64(e.DX), m.pos.Y + float64(e.DY)}
-			if out, over := l.Out(pos); out && m.buttons == 0 {
+			m.lastMove, m.moves = [2]int{e.DX, e.DY}, m.moves+1
+			if e.DX*e.DX+e.DY*e.DY > m.bigMove[0]*m.bigMove[0]+m.bigMove[1]*m.bigMove[1] {
+				m.bigMove = m.lastMove
+			}
+			out, over := l.Out(pos)
+			settled := m.inward >= float64(ArriveIn) || m.clock.Now().Sub(m.since) >= ArriveGuard
+			_, backer := sink.(DragBacker)
+			drag := m.buttons == 1 && m.awayDrag && backer // files held there come home with the button
+			if out && (m.buttons == 0 || drag) && settled {
 				at := l.Back(pos, over)
-				m.back(ByEdge, &at)
+				m.back(ByEdge, &at, drag)
 				return
 			}
 			pos = l.Keep(pos)
-			if m.buttons != 0 { // dragging: the facing side holds too
-				pos = keepAll(l, pos)
+			if m.buttons != 0 || out { // dragging, or just arrived: the facing side holds too
+				pos = l.Hold(pos)
 			}
 			m.pos = pos
+			m.inward = max(m.inward, l.In(pos))
 			sink.Move(pos, m.buttons)
 		case EvButton:
 			if e.B != 1 && e.B != 2 && e.B != 4 {
 				continue
 			}
 			if e.Up {
+				if e.B == 1 && m.awayDrag && m.buttons&1 != 0 {
+					// Let go of files dragged up to the side that leads back: a trackpad's finger lifts at its edge.
+					// They come home rather than drop at the screen's edge there.
+					if _, backer := sink.(DragBacker); backer {
+						in := l.In(m.pos)
+						if in <= float64(DragLetGo) {
+							at := l.Back(m.pos, 0)
+							m.back(ByLetGo, &at, true)
+							return
+						}
+						m.log("sharemouse: the left button came up on %s %.0f px from the side: the files it dragged stay there", l.ID, in)
+					}
+				}
 				m.buttons &^= e.B
+				if e.B == 1 {
+					m.awayDrag = false // let go over there: whatever it dragged was dropped there
+				}
 			} else {
 				m.buttons |= e.B
 			}
 			sink.Move(m.pos, m.buttons)
 		case EvWheel:
-			if e.WX != 0 || e.WY != 0 {
+			if e.WX == 0 && e.WY == 0 {
+				continue
+			}
+			if fw, ok := sink.(FineWheeler); ok && e.Fine {
+				fw.WheelFine(e.WX, e.WY)
+			} else {
 				sink.Wheel(e.WX, e.WY)
+			}
+		case EvGesture:
+			if g, ok := sink.(Gesturer); ok && e.G != "" {
+				g.Gesture(e.G, e.WX)
 			}
 		case EvKey:
 			i := slices.Index(m.held, e.K)
@@ -369,33 +529,49 @@ func (m *Machine) Input(evs []Event, overflow bool) {
 	}
 }
 
-func keepAll(l Link, pos FPoint) FPoint {
-	return FPoint{min(max(pos.X, 0), float64(l.Tile.W-1)), min(max(pos.Y, 0), float64(l.Tile.H-1))}
-}
-
 // Return brings the mouse back now, for why (no-op when it is home).
 func (m *Machine) Return(why string) {
 	m.mu.Lock()
 	defer m.unlock()
 	if m.on != nil {
-		m.back(why, nil)
+		m.back(why, nil, false)
+	}
+}
+
+// AwayDrag says whether the left button held on device id drags files there (ok), so pushing through the side
+// that leads back brings them along (DragBacker). No-op unless the mouse is on id.
+func (m *Machine) AwayDrag(id string, ok bool) {
+	m.mu.Lock()
+	defer m.unlock()
+	if m.on != nil && m.on.Link.ID == id {
+		m.awayDrag = ok
 	}
 }
 
 // back: every key and button still held on the device is released there, the hooks come out and the pointer
-// appears at at (nil: the point matching where it was over there).
-func (m *Machine) back(why string, at *Point) {
+// appears at at (nil: the point matching where it was over there). drag: the left button comes home held, with the
+// files it drags there (DragBacker).
+func (m *Machine) back(why string, at *Point, drag bool) {
 	t := m.on
 	p := t.Link.Back(m.pos, 0)
 	if at != nil {
 		p = *at
 	}
 	held, buttons := m.held, m.buttons
+	now := m.clock.Now()
+	stayed, inward := now.Sub(m.since).Round(time.Millisecond), int(m.inward)
 	m.phase, m.on, m.held, m.buttons, m.push = Home, nil, nil, 0, nil
-	m.cooldown, m.rearm = m.clock.Now().Add(Cooldown), at == nil
-	t.Sink.Leave(held, buttons)
+	m.cooldown, m.rearm = now.Add(Cooldown), at == nil
+	holding := ""
+	if db, ok := t.Sink.(DragBacker); drag && ok {
+		db.LeaveDrag(held)
+		holding = ", holding files"
+	} else {
+		t.Sink.Leave(held, buttons)
+	}
 	m.src.Release(p)
-	m.log("sharemouse: the mouse came back from %s: %s", t.Link.ID, why)
+	m.log("sharemouse: the mouse came back from %s%s: %s (after %s, %d px in; it was at (%.0f, %.0f) there, last move (%d, %d), biggest (%d, %d) of %d, now at (%d, %d) here)",
+		t.Link.ID, holding, why, stayed, inward, m.pos.X, m.pos.Y, m.lastMove[0], m.lastMove[1], m.bigMove[0], m.bigMove[1], m.moves, p.X, p.Y)
 }
 
 // Tick is the watchdog's look while the mouse is away (every 100 ms or so, from a goroutine that isn't the hook
@@ -411,11 +587,11 @@ func (m *Machine) Tick(h Health) {
 	last := m.lastTick
 	m.lastTick = now
 	if why := WatchReason(h, now, last, m.since); why != "" {
-		m.back(why, nil)
+		m.back(why, nil, false)
 		return
 	}
 	if ok, why := m.on.Sink.Alive(now); !ok {
-		m.back(why, nil)
+		m.back(why, nil, false)
 	}
 }
 

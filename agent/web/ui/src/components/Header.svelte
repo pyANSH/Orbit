@@ -12,8 +12,8 @@
   import { conn, devices, extra, mods, now, run, selfId, unread } from '../lib/store.svelte';
   import { agents, waitingCount } from '../lib/agentmsg.svelte'; // docs/NOTES.md 6
   import { openGuide, openSheet, ui } from '../lib/ui.svelte';
-  import { clock, privacyLine } from '../lib/privacy';
-  import { loadPrivacy, priv, resume, turnOn } from '../lib/privacy.svelte'; // Privacy mode and Pause Orbit
+  import { PAUSE_HOURS, clock, hoursLabel, privacyLine } from '../lib/privacy';
+  import { loadPrivacy, pause, priv, resume, turnOff, turnOn } from '../lib/privacy.svelte'; // Privacy mode and Pause Orbit
   import { featureOn } from '../lib/features.svelte';
   import { meetingsHere } from '../lib/meetings'; // the Meetings page (PROTOCOL 49.9)
   import { CODING_FOR, actionBody, codingChip } from '../lib/coding'; // Coding mode (PROTOCOL 53)
@@ -27,6 +27,15 @@
   const asks = $derived(waitingCount(agents.list, agents.now)), inbox = $derived(agents.unread);
   const palKey = $derived(host.mac ? '⌘K' : 'Ctrl+K');
   let helpBtn = $state<HTMLElement>(), help = $state(false);
+  // Pause: paused or off, one press turns Orbit back on; else a menu of how long (or off until turned on). Turning it
+  // off during a meeting asks first, in Settings (priv.ask).
+  let pauseBtn = $state<HTMLElement>(), pauseMenu = $state(false);
+  const held = $derived(!!(priv.v?.off || priv.v?.paused));
+  const pauseItems = $derived([
+    ...PAUSE_HOURS.map((h) => ({ label: `Pause for ${hoursLabel(h)}`, icon: 'pause', run: () => pause(h) })),
+    { label: 'Turn Orbit off', icon: 'power', sep: true, run: async () => { if (!(await turnOff()) && priv.ask) openSheet('settings', 'privacy'); } },
+  ]);
+  const pausePress = () => { if (!priv.v) return; if (priv.v.off) turnOn(); else if (priv.v.paused) resume(); else pauseMenu = !pauseMenu; };
   const helpItems = [
     { label: 'Quick start', icon: 'list_checks', run: () => openGuide('start') },
     { label: 'What’s new', icon: 'sparkles', run: () => openGuide('new') },
@@ -73,10 +82,16 @@
       <Icon name="bell" />{#if bell}<span class="cnt">{bell > 9 ? '9+' : bell}</span>{/if}
     </button>
   {/if}
+  {#if priv.v}
+    <button type="button" class="ib press" class:on={held} bind:this={pauseBtn} onclick={pausePress} disabled={priv.busy}
+      aria-label={priv.v.off ? 'Turn Orbit on' : priv.v.paused ? 'Resume Orbit' : 'Pause Orbit'} title={priv.v.off ? 'Turn Orbit on' : priv.v.paused ? 'Resume Orbit' : 'Pause Orbit'}
+      aria-haspopup={held ? undefined : 'menu'} aria-expanded={held ? undefined : pauseMenu}><Icon name={held ? 'play' : 'pause'} /></button>
+  {/if}
   <button type="button" class="ib press" bind:this={helpBtn} onclick={() => (help = !help)} aria-label="Help" title="Help" aria-haspopup="menu" aria-expanded={help}><Icon name="help" /></button>
   <button type="button" class="ib press" onclick={() => openSheet('settings')} aria-label="Settings" title="Settings"><Icon name="settings" /></button>
 </header>
 {#if help && helpBtn}<Menu anchor={helpBtn} items={helpItems} onclose={() => (help = false)} />{/if}
+{#if pauseMenu && pauseBtn && !held}<Menu anchor={pauseBtn} items={pauseItems} onclose={() => (pauseMenu = false)} />{/if}
 {#if priv.v?.off}
   <p class="banner pz" role="status"><Icon name="power" size={14} /><span class="grow">Orbit is off</span>
     <button type="button" class="link" disabled={priv.busy} onclick={turnOn}>Turn Orbit on</button></p>
@@ -112,6 +127,7 @@
   .sub { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-meta); height: 17px; }
   .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 18%, transparent); }
   .dot.poll { background: var(--warn); box-shadow: none; }
+  .ib.on { color: var(--warn); } /* paused or off: the button that turns Orbit back on */
   .sk { width: 80px; height: 10px; border-radius: 4px; background: var(--surface); }
   .cnt {
     position: absolute; top: 4px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--live);
