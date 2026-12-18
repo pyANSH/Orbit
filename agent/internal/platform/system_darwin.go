@@ -38,13 +38,25 @@ const toolWait = 10 * time.Second
 
 // tool runs a system tool (absolute path) and returns its stdout; stderr becomes the error text.
 func tool(timeout time.Duration, path string, args ...string) (string, error) {
+	return toolIn(timeout, "", path, args...)
+}
+
+// toolIn is tool for one that reads its commands from stdin (scutil).
+func toolIn(timeout time.Duration, in, path string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.WaitDelay = time.Second
+	if in != "" {
+		cmd.Stdin = strings.NewReader(in)
+	}
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
+	began := time.Now()
 	out, err := cmd.Output()
+	if d := time.Since(began); d > time.Second {
+		log.Printf("system: %s %v took %s", path, args, d.Round(time.Millisecond))
+	}
 	if err != nil {
 		name := path[strings.LastIndexByte(path, '/')+1:]
 		if msg := strings.TrimSpace(stderr.String()); msg != "" {

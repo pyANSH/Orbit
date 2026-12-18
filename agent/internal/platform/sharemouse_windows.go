@@ -72,6 +72,15 @@ var (
 // ShareCapsLock reports whether Caps Lock is on here (the phone's is made to match when the mouse arrives).
 func ShareCapsLock() bool { r, _, _ := procGetKeyState.Call(0x14); return r&1 != 0 }
 
+// Smooth scrolling between PCs (PROTOCOL 51.5, "wheel" with "p"). ShareFineNotch is how many wheel notches one unit
+// of this system's own smooth scrolling is (what its capture puts in a fine EvWheel); FineWheelPerNotch is how many
+// of SendInputEvents' "wheel" units make a notch here (0: it only takes whole notches).
+// Windows counts a wheel in 120ths of a notch (WHEEL_DELTA); a precision touchpad sends a few of them at a time.
+const (
+	ShareFineNotch    = 1.0
+	FineWheelPerNotch = 120
+)
+
 func ShareMouseSupported() bool { return true }
 
 func pressed(vk uintptr) bool { r, _, _ := procGetAsyncKeyState.Call(vk); return r&0x8000 != 0 }
@@ -83,6 +92,22 @@ func SharePointer() (image.Point, bool, bool) {
 }
 
 // SetPointer puts the pointer at p.
+// ShareTuckPointer puts this PC's pointer out of the way after another PC's mouse left: where the system can't
+// hide it for good, into the bottom right corner of its monitor, where one pixel of it shows.
+func ShareTuckPointer() {
+	var pt struct{ X, Y int32 }
+	if r, _, _ := procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt))); r == 0 {
+		return
+	}
+	mon, _, _ := procMonitorFromPoint.Call(uintptr(uint32(pt.X))|uintptr(uint32(pt.Y))<<32, 2) // MONITOR_DEFAULTTONEAREST
+	mi := monitorInfo{}
+	mi.Size = uint32(unsafe.Sizeof(mi))
+	if ok, _, _ := procGetMonitorInfoW.Call(mon, uintptr(unsafe.Pointer(&mi))); mon == 0 || ok == 0 {
+		return
+	}
+	procSetCursorPos.Call(uintptr(mi.Monitor.Right-1), uintptr(mi.Monitor.Bottom-1))
+}
+
 func SetPointer(p image.Point) { procSetCursorPos.Call(uintptr(int32(p.X)), uintptr(int32(p.Y))) }
 
 // ShareModifiers: Ctrl, Alt held now.
@@ -165,10 +190,12 @@ func shareMouseHook(code, wp, lp uintptr) uintptr {
 		e = sharemouse.Event{Kind: sharemouse.EvButton, B: 2, Up: wp == wmRButtonUp}
 	case wmMButtonDown, wmMButtonUp:
 		e = sharemouse.Event{Kind: sharemouse.EvButton, B: 4, Up: wp == wmMButtonUp}
-	case wmMouseWheel:
-		e = sharemouse.Event{Kind: sharemouse.EvWheel, WY: float64(int16(m.MouseData>>16)) / 120}
+	case wmMouseWheel: // a precision touchpad or a high-resolution wheel sends parts of a notch
+		d := int16(m.MouseData >> 16)
+		e = sharemouse.Event{Kind: sharemouse.EvWheel, WY: float64(d) / 120, Fine: d%120 != 0}
 	case wmMouseHWheel:
-		e = sharemouse.Event{Kind: sharemouse.EvWheel, WX: float64(int16(m.MouseData>>16)) / 120}
+		d := int16(m.MouseData >> 16)
+		e = sharemouse.Event{Kind: sharemouse.EvWheel, WX: float64(d) / 120, Fine: d%120 != 0}
 	case wmXButtonDown, wmXButtonUp: // back / forward buttons: not sent, not let through
 		if !f.Passing() {
 			return 1
@@ -333,7 +360,8 @@ func rawWndProc(hwnd, msg, wp, lp uintptr) uintptr {
 			}
 			size := uint32(unsafe.Sizeof(buf))
 			n, _, _ := procGetRawInputData.Call(lp, ridInput, uintptr(unsafe.Pointer(&buf)), uintptr(unsafe.Pointer(&size)), unsafe.Sizeof(buf.H))
-			if int32(n) > 0 && buf.H.Type == rimTypeMouse && buf.M.Flags&mouseMoveAbsolute == 0 {
+			// a real mouse (Device 0: movement another program made, such as another PC's mouse moved here by Orbit)
+			if int32(n) > 0 && buf.H.Type == rimTypeMouse && buf.H.Device != 0 && buf.M.Flags&mouseMoveAbsolute == 0 {
 				r.dx.Add(int64(buf.M.LastX))
 				r.dy.Add(int64(buf.M.LastY))
 				r.works.Store(true)
@@ -411,7 +439,7 @@ func (r *shareRaw) Take() (int, int, bool) {
 	if !r.armed.Load() {
 		return 0, 0, false
 	}
-	// Until the first WM_INPUT ever arrives, raw input may not work at all: unknown (the 150 ms alone decide).
+	// Until the first WM_INPUT ever arrives, raw input may not work at all: unknown (the time at the side alone decides).
 	return int(r.dx.Swap(0)), int(r.dy.Swap(0)), r.works.Load()
 }
 
@@ -421,3 +449,9 @@ func (r *shareRaw) Close() {
 		procPostMessageW.Call(r.hwnd, wmClose, 0, 0)
 	})
 }
+
+// CanArrangeMonitors, ArrangeMonitors: moving this PC's own displays from Orbit is a Mac's for now.
+func CanArrangeMonitors() bool { return false }
+
+// ArrangeMonitors: see CanArrangeMonitors.
+func ArrangeMonitors(map[int]image.Point) error { return ErrUnsupported }

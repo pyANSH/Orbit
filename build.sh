@@ -5,8 +5,7 @@
 # `./build.sh release` (also the default with no target) builds everything into dist/: Orbit.exe (+ arm64),
 # Orbit-mac.zip + Orbit.dmg, Orbit-phone.apk, Orbit-launcher.apk, SHA256SUMS, LICENSE and THIRD_PARTY_NOTICES.md. Optional Authenticode signing of the
 # exes: see agent/build.sh (ORBIT_SIGN_CERT/ORBIT_SIGN_PASS). Orbit doesn't update itself: users install each new
-# version from the release page (or the Microsoft Store / Google Play). The iPhone app (ios/) builds on a Mac or in
-# GitHub Actions (.github/workflows/apple.yml), never in `release`.
+# version from the release page (or the Microsoft Store / Google Play). This branch holds Windows, Mac and Android only.
 set -euo pipefail
 cd "$(dirname "$0")"
 export VERSION="${VERSION:-$(tr -d '[:space:]' <VERSION)}" # the VERSION file is the one place the current version is written
@@ -20,29 +19,25 @@ usage: ./build.sh [target] [--sign] [--skip-tests]
 targets (output in dist/):
   mac        Orbit.app for macOS: dist/Orbit-mac.zip + dist/Orbit.dmg (universal arm64 + Intel).
              Builds on macOS, Linux or WSL. Unsigned unless --sign.
-  ios        Orbit for iPhone: dist/Orbit-iOS.ipa. Needs a Mac with Xcode. Unsigned unless --sign.
-  ios-sim    Orbit for the iOS Simulator: dist/Orbit-iOS-simulator.zip. Needs a Mac with Xcode.
   windows    Orbit.exe + Orbit-arm64.exe (and the Mac zip/dmg, which build alongside). Linux/WSL/macOS.
   windows-store
              Microsoft Store packages: dist/Orbit-<version>-x64.msix, -arm64.msix and Orbit-<version>.msixbundle,
              unsigned (the Store signs them). Built with -tags store: no self-installer.
              Needs makeappx (Windows SDK; from WSL the Windows one is used). Partner Center identity from
-             ORBIT_MSIX_IDENTITY, ORBIT_MSIX_PUBLISHER, ORBIT_MSIX_PUBLISHER_NAME (docs/WINDOWS-STORE.md).
+             ORBIT_MSIX_IDENTITY, ORBIT_MSIX_PUBLISHER, ORBIT_MSIX_PUBLISHER_NAME.
   android    Orbit-phone.apk, the GitHub build, and Orbit-launcher.apk (Orbit Launcher, the optional
              home screen), signed with the same key. Needs the Android SDK / Android Studio.
   android-play
              Orbit-phone-play.aab, the Google Play bundle. Never part of `release`.
-  linux      orbit_<version>_amd64.deb + orbit_<version>_arm64.deb for Ubuntu 22.04/24.04, and
-             dist/SHA256SUMS-linux (packaging/linux/README.md). Linux/WSL; needs dpkg-deb. Not in release yet.
-  release    (default) everything above except windows-store, android-play, iOS and linux, plus
+  release    (default) everything above except windows-store and android-play, plus
              SHA256SUMS, LICENSE and THIRD_PARTY_NOTICES.md (attach them to the release too).
   help       this text
 
 options:
   --sign        sign the build. mac: Developer ID + notarization on a Mac (ORBIT_MAC_IDENTITY,
-                ORBIT_NOTARY_PROFILE; see agent/mac/sign.sh). ios: ORBIT_IOS_TEAM_ID (see ios/build.sh).
+                ORBIT_NOTARY_PROFILE; see agent/mac/sign.sh).
                 Without --sign nothing asks for a certificate or key.
-  --skip-tests  skip the unit tests (ios runs them by default; other targets don't run tests).
+  --skip-tests  accepted for compatibility; no target runs tests.
 
   VERSION=5.0.1 ./build.sh mac      sets the version (default: the one in the VERSION file).
 
@@ -60,7 +55,7 @@ for a in "$@"; do
     --sign) sign=1 ;;
     --skip-tests | --no-tests) skip_tests=1 ;;
     -h | --help | help) usage; exit 0 ;;
-    mac | ios | ios-sim | windows | windows-store | android | android-play | linux | release) target="$a" ;;
+    mac | windows | windows-store | android | android-play | release) target="$a" ;;
     *) echo "unknown argument: $a" >&2; usage >&2; exit 2 ;;
   esac
 done
@@ -77,48 +72,16 @@ build_mac() {
   ls -lh dist/Orbit-mac.zip dist/Orbit.dmg
 }
 
-build_ios() {
-  local args=("$1")
-  [ $skip_tests = 1 ] && args+=(--skip-tests)
-  if [ $sign = 1 ] && [ -z "${ORBIT_IOS_TEAM_ID:-}" ]; then
-    echo "--sign for ios needs ORBIT_IOS_TEAM_ID (your Apple Developer team id); see ios/build.sh --help" >&2
-    exit 1
-  fi
-  [ $sign = 1 ] || unset ORBIT_IOS_TEAM_ID
-  ./ios/build.sh "${args[@]}" -o dist
-}
-
-# Dashboard (Svelte, agent/web/ui) into agent/web/static (build output, not committed): Node is required.
-# agent/build.sh does the same for `windows` (and the Mac files it builds alongside).
+# Dashboard (Svelte, agent/web/ui) into agent/web/static, which is not committed: Node/npm is required.
+# agent/build.sh does the same for Windows.
 build_dashboard() {
-  command -v npm >/dev/null || { echo "npm not found: Node.js is needed to build the dashboard (agent/web/ui)" >&2; exit 1; }
+  command -v npm >/dev/null || { echo "npm not found: the dashboard (agent/web/ui) needs Node.js 22+ to build" >&2; exit 1; }
   (cd agent/web/ui && npm ci --silent --no-audit --no-fund && npm run build --silent)
 }
 
 # Orbit's licence and the third-party notices go with the binaries (the release page carries them; the apps and
 # packages also have their own copy).
 copy_notices() { cp LICENSE THIRD_PARTY_NOTICES.md dist/; }
-
-# Debian packages (packaging/linux/build-deb.sh), plus AppImages when appimagetool is at hand (APPIMAGETOOL or on
-# PATH; packaging/linux/appimage/build-appimage.sh).
-build_linux() {
-  build_dashboard
-  local v="${VERSION//-/\~}" # the Debian version (build-deb.sh)
-  local files=("orbit_${v}_amd64.deb" "orbit_${v}_arm64.deb")
-  export GO="$GO"
-  ./packaging/linux/build-deb.sh dist amd64 arm64
-  rm -f "dist/Orbit-$VERSION-x86_64.AppImage" "dist/Orbit-$VERSION-aarch64.AppImage"
-  if [ -n "${APPIMAGETOOL:-}" ] || command -v appimagetool >/dev/null; then
-    ./packaging/linux/appimage/build-appimage.sh dist amd64 arm64
-    files+=("Orbit-$VERSION-x86_64.AppImage" "Orbit-$VERSION-aarch64.AppImage")
-  else
-    echo "AppImage: skipped (set APPIMAGETOOL; see packaging/linux/README.md)"
-  fi
-  copy_notices
-  (cd dist && sha256sum "${files[@]}" >SHA256SUMS-linux)
-  (cd dist && ls -lh "${files[@]}")
-  cat dist/SHA256SUMS-linux
-}
 
 # The phone app and Orbit Launcher, one Gradle run and one key: the launcher reads its deck from the app only when
 # both carry the same signature (docs/PROTOCOL.md 56), so they are never signed apart.
@@ -152,21 +115,17 @@ build_android_play() {
 
 case "$target" in
   mac) build_mac; exit 0 ;;
-  ios) build_ios ipa; exit 0 ;;
-  ios-sim) build_ios sim; exit 0 ;;
   windows) ./agent/build.sh; exit 0 ;;
-  windows-store) GO="$GO" ./packaging/windows/msix/build.sh dist; exit 0 ;;
+  windows-store) build_dashboard; GO="$GO" ./packaging/windows/msix/build.sh dist; exit 0 ;;
   android) build_android; exit 0 ;;
-  linux) build_linux; exit 0 ;;
   android-play) build_android_play; exit 0 ;;
 esac
 
-# release (Windows, Mac, Android; the Linux packages build with `./build.sh linux` and can join here later, with their
-# files added to SHA256SUMS)
+# release (Windows, Mac, Android)
 ./agent/build.sh
 build_android
 copy_notices
-# Published hashes of everything in the release (docs/TRANSPARENCY.md: how to verify a download).
+# Published hashes of everything in the release.
 (cd dist && sha256sum Orbit.exe Orbit-arm64.exe Orbit-mac.zip Orbit.dmg Orbit-phone.apk Orbit-launcher.apk >SHA256SUMS)
 ls -lh dist
 cat dist/SHA256SUMS

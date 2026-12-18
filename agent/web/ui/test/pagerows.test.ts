@@ -494,7 +494,7 @@ describe('one switch per page', () => {
 // screen's captions left it (4 rows: the source, Live Captions' status and its auto start, the speech model backup).
 const COUNTS = {
   features: 19, general: 3, control: 30, look: 2, privacy: 3, saver: 4, lock: 1, perms: 2, pair: 3, paired: 2, conn: 5, about: 7,
-  'feature:clipboard': 3, 'feature:files': 3, 'feature:notifications': 11, 'feature:find': 3, 'feature:media': 2, 'feature:remote': 8,
+  'feature:clipboard': 3, 'feature:files': 3, 'feature:notifications': 11, 'feature:find': 3, 'feature:media': 2, 'feature:remote': 9,
   'feature:screen': 5, 'feature:voice': 42, 'feature:automation': 5, 'feature:calls': 1, 'feature:island': 16, 'feature:quick-search': 2,
   'feature:notes': 4, 'feature:meetings': 18, 'feature:agents': 22,
   'feature:downloads': 1, 'feature:coding': 33, 'feature:home': 13, 'feature:commands': 4,

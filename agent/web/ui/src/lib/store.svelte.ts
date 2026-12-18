@@ -267,7 +267,9 @@ export async function run(d: Device, a: string, body: Record<string, unknown> = 
       live.actions[actionId] = { ...prev, undoUntil };
       onAction(live.actions[actionId]);
     }
-    if (o.toast && !undoUntil && !o.quiet) toast(r.message || `${nameOf(d)} · ${actLabel(d, a)}`);
+    // a wake changes nothing on the page until the PC answers, which takes seconds: without a word the button looks dead
+    if (a === 'wake' && !o.quiet) toast(`Wake signal sent to ${nameOf(d)}. It takes a few seconds to answer.`);
+    else if (o.toast && !undoUntil && !o.quiet) toast(r.message || `${nameOf(d)} · ${actLabel(d, a)}`);
   } catch (e) {
     const prev = live.actions[actionId];
     live.actions[actionId] = { ...mergeAction(prev, { actionId, state: 'failed', error: (e as Error).message }, Date.now()), local: true };

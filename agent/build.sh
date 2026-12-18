@@ -24,8 +24,8 @@ res="$(mktemp -d)"
 trap 'rm -rf "$res"' EXIT
 VERSION="$VERSION" ORBIT_URL="$ORBIT_URL" WINRES="$WINRES" ./winres.sh "$res"
 
-# Dashboard (Svelte, agent/web/ui) builds into web/static (build output, not committed): Node is required.
-command -v npm >/dev/null || { echo "npm not found: Node.js is needed to build the dashboard (agent/web/ui)" >&2; exit 1; }
+# Dashboard (Svelte, agent/web/ui) builds into web/static, which is not committed: Node/npm is required.
+command -v npm >/dev/null || { echo "npm not found: the dashboard (agent/web/ui) needs Node.js 22+ to build" >&2; exit 1; }
 (cd web/ui && npm ci --silent --no-audit --no-fund && npm run build --silent)
 mkdir -p ../dist
 rm -f ../dist/orbit-update.json ../dist/orbit-update.sig ../dist/SHA256SUMS # would describe the previous build (no update manifest since 4.7)

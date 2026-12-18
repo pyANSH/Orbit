@@ -69,3 +69,6 @@ coverage/
 *.gguf
 *.ndjson
 *.jsonl
+
+# The dashboard build (./build.sh or `npm run build` in agent/web/ui), never committed on this branch
+agent/web/static/

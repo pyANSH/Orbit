@@ -20,7 +20,12 @@ export interface Place { screen: number; edge: Edge; at: number }
 // via: a phone's way of control (CTRL-CONTRACT 3: the Orbit app or Wireless debugging); why: for a phone in "setup", the
 // way that needs it. Both missing from an older agent.
 export type Via = 'app' | 'adb';
-export interface ShareDevice { id: string; name: string; kind: 'pc' | 'phone'; os: string; tile: Size; state: ShareState; place?: Place; via?: Via; why?: Via }
+// free: another PC, which lies on the plane instead of on one side (lib below, "the plane"): displays are its
+// displays from the top left of the box round them (this PC's pixels; tile is that box), spot is where that top left
+// lies on this PC's desktop (missing: not placed).
+// sound: this PC plays that PC's sound (missing: it doesn't): how that goes now.
+export type SoundState = 'playing' | 'waiting' | 'offline' | 'refused' | 'cant' | 'update' | 'nooutput';
+export interface ShareDevice { id: string; name: string; kind: 'pc' | 'phone'; os: string; tile: Size; state: ShareState; place?: Place; via?: Via; why?: Via; free?: boolean; displays?: Rect[]; spot?: Point; sound?: SoundState }
 // how the mouse leaves this PC (SHAREX-CONTRACT 3): pushed off a side ("edge"), or Ctrl+Alt and an arrow key ("keys",
 // where the system doesn't let Orbit see the pointer reach a side). A need: something the person must allow first;
 // "open" = the agent opens the system page (POST /api/sharemouse/fix), "copy" = a command line to run.
@@ -29,6 +34,8 @@ export interface ShareNeed { id: string; text: string; action: 'open' | 'copy'; 
 export interface Share {
   can: boolean; on: boolean; clipboard: boolean; accept: boolean; back: string; how: How; needs: ShareNeed[];
   screens: Screen[]; devices: ShareDevice[]; now: string;
+  arrange?: boolean; // this PC's own screens can be dragged too (PUT "screens")
+  bright: boolean; // brightness keys act on the screen the pointer is on: this PC's own keys, and another PC's whose mouse is here
 }
 export interface PlaceOf extends Place { id: string }
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -37,6 +44,21 @@ export type Refusal = 'overlap' | 'inner' | 'unknown' | 'bad';
 
 export const EDGES: Edge[] = ['right', 'left', 'top', 'bottom']; // the order the first free spot tries
 const STATES: ShareState[] = ['ready', 'offline', 'setup', 'update', 'ask', 'refused'];
+const SOUNDS: SoundState[] = ['playing', 'waiting', 'offline', 'refused', 'cant', 'update', 'nooutput'];
+
+// soundLine: what the page says under "Play <PC>'s sound here".
+export function soundLine(d: ShareDevice, here: string): string {
+  switch (d.sound) {
+    case undefined: return `What ${d.name} plays is heard on ${here}, through whatever ${here} plays on. ${d.name} stays silent meanwhile.`;
+    case 'playing': return `Playing now. ${d.name}'s own speakers are muted.`;
+    case 'offline': return `Starts when ${d.name} is online.`;
+    case 'refused': return `${d.name} said no. Allow it there, on the question it shows or under Devices, then turn this off and on.`;
+    case 'cant': return `${d.name} can't share what it plays right now.`;
+    case 'update': return `${d.name} needs a newer Orbit for this.`;
+    case 'nooutput': return `${here} has nothing to play sound on.`;
+    default: return `Connecting to ${d.name}.`;
+  }
+}
 export const BACK_KEY = 'Ctrl+Alt+Esc'; // fixed in this version (contract 1); GET says it as "back"
 
 // ---- what the agent sends ----
@@ -55,11 +77,16 @@ export function normShare(v: unknown): Share {
   const devices: ShareDevice[] = (Array.isArray(o.devices) ? o.devices : []).filter((d: any) => d && typeof d.id === 'string' && d.id).map((d: any) => {
     const p = d.place;
     const place = p && typeof p === 'object' && isEdge(p.edge) && screens.some((s) => s.index === p.screen) ? { screen: p.screen, edge: p.edge, at: Math.max(0, num(p.at)) } : undefined;
+    const free = d.free === true && d.kind !== 'phone';
+    const tile = { w: Math.max(1, num(d.tile?.w, 1)), h: Math.max(1, num(d.tile?.h, 1)) };
+    const displays: Rect[] = (free && Array.isArray(d.displays) ? d.displays : []).filter((r: any) => r && num(r.w) > 0 && num(r.h) > 0).map((r: any) => ({ x: num(r.x), y: num(r.y), w: num(r.w), h: num(r.h) }));
+    const spot = free && d.spot && typeof d.spot === 'object' ? { x: num(d.spot.x), y: num(d.spot.y) } : undefined;
     return {
       id: d.id, name: typeof d.name === 'string' && d.name ? d.name : 'Device', kind: d.kind === 'phone' ? 'phone' : 'pc', os: typeof d.os === 'string' ? d.os : '',
-      tile: { w: Math.max(1, num(d.tile?.w, 1)), h: Math.max(1, num(d.tile?.h, 1)) },
-      state: STATES.includes(d.state) ? d.state : 'offline', ...(place ? { place } : {}),
+      tile, state: STATES.includes(d.state) ? d.state : 'offline', ...(place && !free ? { place } : {}),
+      ...(free ? { free, displays: displays.length ? displays : [{ x: 0, y: 0, ...tile }] } : {}), ...(spot ? { spot } : {}),
       ...(d.kind === 'phone' && isVia(d.via) ? { via: d.via } : {}), ...(d.kind === 'phone' && d.state === 'setup' && isVia(d.why) ? { why: d.why } : {}),
+      ...(d.kind !== 'phone' && SOUNDS.includes(d.sound) ? { sound: d.sound } : {}),
     };
   });
   // a need without words or a way to act on it is left out (an "open" one the page can't open, a "copy" with no command)
@@ -68,9 +95,10 @@ export function normShare(v: unknown): Share {
       : n.action === 'open' ? [{ id: n.id, text: n.text, action: 'open' }] : []);
   const can = o.can === true;
   return {
-    can, on: o.on === true, clipboard: o.clipboard !== false, accept: o.accept !== false,
+    can, on: o.on === true, clipboard: o.clipboard !== false, accept: o.accept !== false, bright: o.bright !== false,
     back: typeof o.back === 'string' && o.back ? o.back : BACK_KEY, how: o.how === 'keys' ? 'keys' : 'edge', needs: can ? needs : [],
     screens, devices, now: typeof o.now === 'string' ? o.now : '',
+    ...(can && o.arrange === true && screens.length > 1 ? { arrange: true } : {}),
   };
 }
 
@@ -80,7 +108,11 @@ export const backKeys = (back: string) => back.split('+').filter(Boolean);
 export const jumpKeys = (back: string) => { const k = backKeys(back); return k.length > 1 ? k.slice(0, -1) : ['Ctrl', 'Alt']; };
 
 // placesOf: the "places" list PUT /api/sharemouse takes: every placed device (one left out is no longer placed).
-export const placesOf = (devs: ShareDevice[]): PlaceOf[] => devs.filter((d) => d.place).map((d) => ({ id: d.id, ...d.place! }));
+export const placesOf = (devs: ShareDevice[]): PlaceOf[] => devs.filter((d) => d.place && !d.free).map((d) => ({ id: d.id, ...d.place! }));
+// spotsOf: the "spots" list PUT takes: every placed PC (one left out is no longer placed).
+export const spotsOf = (devs: ShareDevice[]): { id: string; x: number; y: number }[] => devs.filter((d) => d.free && d.spot).map((d) => ({ id: d.id, x: d.spot!.x, y: d.spot!.y }));
+// isPlaced: on the drawing (a phone on a side of a screen, a PC on the plane).
+export const isPlaced = (sh: Pick<Share, 'screens'>, d: ShareDevice) => (d.free ? !!d.spot : !!d.place && !!screenOf(sh, d.place.screen));
 
 // ---- one side of one screen ----
 
@@ -257,6 +289,169 @@ export function judge(sh: Share, places: unknown): { code: Refusal; id?: string 
   return { places: out };
 }
 
+// ---- the plane: another PC beside the screens ----
+// Another PC isn't one tile on one side: all its displays, laid out as that PC has them, lie anywhere beside this
+// PC's screens. The mouse crosses wherever a side of a screen and a side of one of its displays lie on each other, at
+// the same point (the agent: internal/sharemouse/world.go). So a PC is dragged freely; where it's dropped it is moved
+// the little it takes to lie on nothing and to touch a screen.
+
+const MIN_RUN = 96; // how much of a side a display and a screen share at least where the PC is put (pixels)
+const moved = (rs: Rect[], p: Point): Rect[] => rs.map((r) => ({ x: r.x + p.x, y: r.y + p.y, w: r.w, h: r.h }));
+const hits = (a: Rect, b: Rect) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0;
+const shapeOf = (d: ShareDevice): Rect[] => (d.displays?.length ? d.displays : [{ x: 0, y: 0, w: d.tile.w, h: d.tile.h }]);
+
+// rectsOf: where a device is on the virtual desktop: a phone's tile, each display of a PC (at spot, or where it is).
+export function rectsOf(sh: Pick<Share, 'screens'>, d: ShareDevice, spot = d.spot): Rect[] {
+  if (d.free) return spot ? moved(shapeOf(d), spot) : [];
+  const s = d.place && screenOf(sh, d.place.screen);
+  return s ? [tileRect(s, d.place!.edge, d.place!.at, d.tile)] : [];
+}
+
+// solidFor: what a PC can't lie on: this PC's screens and the other PCs on the plane.
+const solidFor = (sh: Share, id: string): Rect[] => [...sh.screens, ...sh.devices.filter((d) => d.free && d.id !== id).flatMap((d) => rectsOf(sh, d))];
+
+// touchOf: the side of a screen a PC lies against at spot: the one sharing the longest stretch with one of its
+// displays (null: it touches no screen).
+export function touchOf(sh: Pick<Share, 'screens'>, d: ShareDevice, spot = d.spot): { screen: number; edge: Edge; run: number } | null {
+  let best: { screen: number; edge: Edge; run: number } | null = null;
+  for (const r of rectsOf(sh, d, spot)) for (const s of sh.screens) {
+    const ry = Math.min(r.y + r.h, s.y + s.h) - Math.max(r.y, s.y), rx = Math.min(r.x + r.w, s.x + s.w) - Math.max(r.x, s.x);
+    const c: [Edge, boolean, number][] = [['right', Math.abs(r.x - (s.x + s.w)) <= 2, ry], ['left', Math.abs(r.x + r.w - s.x) <= 2, ry], ['bottom', Math.abs(r.y - (s.y + s.h)) <= 2, rx], ['top', Math.abs(r.y + r.h - s.y) <= 2, rx]];
+    for (const [edge, on, run] of c) if (on && run > 0 && (!best || run > best.run)) best = { screen: s.index, edge, run };
+  }
+  return best;
+}
+
+// settle: where a PC dropped with the top left of its displays at want comes to lie. snap (pixels, 0 = none): sides
+// and middles that nearly line up with a screen's or another PC's do. Then it moves off whatever it lies on, and, if
+// it touches no screen, to the nearest place where it does. null: there is no such place.
+export function settle(sh: Share, id: string, want: Point, snap = 0): Point | null {
+  const d = sh.devices.find((x) => x.id === id);
+  if (!d || !sh.screens.length) return null;
+  return settleShape(shapeOf(d), solidFor(sh, id), sh.screens, want, snap);
+}
+
+// runOn: the longest stretch a side of one of rs shares with the opposite side of one of anchors (0: none touch).
+function runOn(rs: Rect[], anchors: Rect[]): number {
+  let best = 0;
+  for (const r of rs) for (const s of anchors) {
+    const ry = Math.min(r.y + r.h, s.y + s.h) - Math.max(r.y, s.y), rx = Math.min(r.x + r.w, s.x + s.w) - Math.max(r.x, s.x);
+    if (Math.abs(r.x - (s.x + s.w)) <= 2 || Math.abs(r.x + r.w - s.x) <= 2) best = Math.max(best, ry);
+    if (Math.abs(r.y - (s.y + s.h)) <= 2 || Math.abs(r.y + r.h - s.y) <= 2) best = Math.max(best, rx);
+  }
+  return best;
+}
+
+// settleShape: where shape (rectangles from its own top left) dropped with that top left at want comes to lie: on
+// none of solid, and with one of its first `feet` rectangles against a side of one of anchors.
+function settleShape(shape: Rect[], solid: Rect[], anchors: Rect[], want: Point, snap = 0, feet = shape.length): Point | null {
+  let p = { x: Math.round(want.x), y: Math.round(want.y) };
+  if (snap > 0) {
+    let sx = 0, sy = 0, bx = snap, by = snap;
+    for (const r of moved(shape.slice(0, feet), p)) for (const t of solid) {
+      // sides in line, sides against each other, middles in line, and the middle on a side (in the middle under two)
+      const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+      for (const dx of [t.x - (r.x + r.w), t.x + t.w - r.x, t.x - r.x, t.x + t.w - (r.x + r.w), t.x + t.w / 2 - cx, t.x - cx, t.x + t.w - cx]) if (Math.abs(dx) <= bx) { bx = Math.abs(dx); sx = dx; }
+      for (const dy of [t.y - (r.y + r.h), t.y + t.h - r.y, t.y - r.y, t.y + t.h - (r.y + r.h), t.y + t.h / 2 - cy, t.y - cy, t.y + t.h - cy]) if (Math.abs(dy) <= by) { by = Math.abs(dy); sy = dy; }
+    }
+    p = { x: Math.round(p.x + sx), y: Math.round(p.y + sy) };
+  }
+  const clear = (q: Point) => !moved(shape, q).some((r) => solid.some((t) => hits(r, t)));
+  for (let i = 0; i < 16 && !clear(p); i++) {
+    // off the first thing it lies on, by the shortest way
+    out: for (const r of moved(shape, p)) for (const t of solid) {
+      if (!hits(r, t)) continue;
+      const ways: Point[] = [{ x: t.x - (r.x + r.w), y: 0 }, { x: t.x + t.w - r.x, y: 0 }, { x: 0, y: t.y - (r.y + r.h) }, { x: 0, y: t.y + t.h - r.y }];
+      const w = ways.reduce((a, b) => (Math.abs(b.x) + Math.abs(b.y) < Math.abs(a.x) + Math.abs(a.y) ? b : a));
+      p = { x: p.x + w.x, y: p.y + w.y };
+      break out;
+    }
+  }
+  const foot = shape.slice(0, feet);
+  if (clear(p) && runOn(moved(foot, p), anchors) >= Math.min(MIN_RUN, ...foot.map((r) => Math.min(r.w, r.h)))) return p;
+  // against a side of an anchor: of every foot on every side, the place nearest to where it was dropped
+  let best: Point | null = null, bestD = Infinity;
+  const within = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.min(Math.max(v, lo), hi));
+  for (const r of foot) for (const s of anchors) for (const e of EDGES) {
+    const need = Math.min(MIN_RUN, vertical(e) ? Math.min(r.h, s.h) : Math.min(r.w, s.w));
+    const q = vertical(e)
+      ? { x: e === 'right' ? s.x + s.w - r.x : s.x - r.w - r.x, y: Math.round(within(p.y, s.y + need - r.h - r.y, s.y + s.h - need - r.y)) }
+      : { x: Math.round(within(p.x, s.x + need - r.w - r.x, s.x + s.w - need - r.x)), y: e === 'bottom' ? s.y + s.h - r.y : s.y - r.h - r.y };
+    if (!clear(q)) continue;
+    const dist = Math.hypot(q.x - want.x, q.y - want.y);
+    if (dist < bestD) { best = q; bestD = dist; }
+  }
+  return best;
+}
+
+// ---- this PC's own screens, where the system lets Orbit move them (a Mac: "arrange") ----
+// A screen is dragged like a PC: it lands on nothing and against another of this PC's screens. A PC that lies against
+// that screen and no other goes along with it (the agent does the same: sharemouse_plane.go shareMoveScreens).
+
+const ALONG_RUN = 16; // the stretch the agent takes as "against" (sharemouse.MinTouch)
+
+// alongOf: the PCs that go along when screen index moves.
+export function alongOf(sh: Share, index: number): string[] {
+  return sh.devices.filter((d) => {
+    if (!d.free || !d.spot) return false;
+    const on = sh.screens.filter((s) => runOn(rectsOf(sh, d), [s]) >= ALONG_RUN);
+    return on.length === 1 && on[0].index === index;
+  }).map((d) => d.id);
+}
+
+// settleScreen: where screen index dropped with its top left at want comes to lie (null: nowhere, or the only screen).
+export function settleScreen(sh: Share, index: number, want: Point, snap = 0): Point | null {
+  const s = screenOf(sh, index);
+  if (!s || sh.screens.length < 2) return null;
+  const along = alongOf(sh, index), others = sh.screens.filter((x) => x.index !== index);
+  const shape: Rect[] = [{ x: 0, y: 0, w: s.w, h: s.h }, ...sh.devices.filter((d) => along.includes(d.id)).flatMap((d) => moved(rectsOf(sh, d), { x: -s.x, y: -s.y }))];
+  const solid: Rect[] = [...others, ...sh.devices.filter((d) => d.free && !along.includes(d.id)).flatMap((d) => rectsOf(sh, d))];
+  return settleShape(shape, solid, others, want, snap, 1);
+}
+
+// withScreen: the arrangement with screen index moved to p, and the PCs that go along with it.
+export function withScreen(sh: Share, index: number, p: Point): Share {
+  const s = screenOf(sh, index);
+  if (!s) return sh;
+  const along = alongOf(sh, index), dx = p.x - s.x, dy = p.y - s.y;
+  return {
+    ...sh,
+    screens: sh.screens.map((x) => (x.index === index ? { ...x, x: p.x, y: p.y } : x)),
+    devices: sh.devices.map((d) => (along.includes(d.id) && d.spot ? { ...d, spot: { x: d.spot.x + dx, y: d.spot.y + dy } } : d)),
+  };
+}
+
+// spotOnSide: a PC against a side of a screen, the tops (or left sides) in line; null when it doesn't fit there.
+export function spotOnSide(sh: Share, id: string, screen: number, e: Edge): Point | null {
+  const s = screenOf(sh, screen), d = sh.devices.find((x) => x.id === id);
+  if (!s || !d) return null;
+  const want = e === 'right' ? { x: s.x + s.w, y: s.y } : e === 'left' ? { x: s.x - d.tile.w, y: s.y } : e === 'top' ? { x: s.x, y: s.y - d.tile.h } : { x: s.x, y: s.y + s.h };
+  const p = settle(sh, id, want);
+  const t = p && touchOf(sh, d, p);
+  return p && t && t.screen === screen && t.edge === e ? p : null;
+}
+
+// firstSpot: where "Place" puts a PC: right of the primary screen, then left, above, below, then the other screens.
+export function firstSpot(sh: Share, id: string): Point | null {
+  for (const s of screensInOrder(sh)) for (const e of EDGES) {
+    const p = spotOnSide(sh, id, s.index, e);
+    if (p) return p;
+  }
+  return null;
+}
+
+// nudgeSpot: an arrow key on a focused PC: a step that way (a bigger one with Shift), then settled.
+export function nudgeSpot(sh: Share, id: string, dx: number, dy: number, big = false): Point | null {
+  const d = sh.devices.find((x) => x.id === id);
+  if (!d?.spot) return null;
+  const step = big ? 240 : 24;
+  return settle(sh, id, { x: d.spot.x + dx * step, y: d.spot.y + dy * step });
+}
+
+// withSpot: the devices with one PC put on the plane (spot) or taken off it (null).
+export const withSpot = (devs: ShareDevice[], id: string, spot: Point | null): ShareDevice[] =>
+  devs.map((d) => (d.id !== id ? d : spot ? { ...d, spot } : (({ spot: _, ...rest }) => rest)(d)));
+
 // ---- drawing to scale ----
 
 export interface View { scale: number; x: number; y: number; w: number; h: number } // x, y: the desktop point at the top left
@@ -269,10 +464,7 @@ export function view(sh: Share, width: number, maxH: number, room?: Size): View 
   let x0 = Math.min(...sh.screens.map((s) => s.x)), y0 = Math.min(...sh.screens.map((s) => s.y));
   let x1 = Math.max(...sh.screens.map((s) => s.x + s.w)), y1 = Math.max(...sh.screens.map((s) => s.y + s.h));
   const m = Math.max(x1 - x0, y1 - y0) / 10;
-  for (const d of sh.devices) {
-    const s = d.place && screenOf(sh, d.place.screen);
-    if (!s) continue;
-    const r = tileRect(s, d.place!.edge, d.place!.at, d.tile);
+  for (const d of sh.devices) for (const r of rectsOf(sh, d)) {
     x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h);
   }
   const mx = Math.max(m, room ? room.w + m / 2 : 0), my = Math.max(m, room ? room.h + m / 2 : 0);
@@ -326,6 +518,13 @@ export function whereWords(sh: Pick<Share, 'screens'>, p?: Place, here = 'this P
   return `${rel} ${screenName(sh, p.screen, here)}`;
 }
 
+// whereOf: the same for any device: a PC says the side of the screen it lies against.
+export function whereOf(sh: Pick<Share, 'screens'>, d: ShareDevice, here = 'this PC'): string {
+  if (!d.free) return whereWords(sh, d.place, here);
+  const t = d.spot ? touchOf(sh, d) : null;
+  return t ? whereWords(sh, { screen: t.screen, edge: t.edge, at: 0 }, here) : d.spot ? `Beside ${sh.screens.length > 1 ? 'your screens' : `${here}’s screen`}, not touching` : 'Not placed';
+}
+
 // STATE_WORDS: each state in words: a short one for the drawing, a line for the list (what to do about it).
 export const STATE_WORDS: Record<ShareState, { short: string; line: string }> = {
   ready: { short: 'Ready', line: 'Ready' },
@@ -352,5 +551,5 @@ export function stateWords(d: Pick<ShareDevice, 'state' | 'why' | 'kind'>): { sh
 // deviceLabel: what a screen reader says for a device on the drawing.
 export function deviceLabel(sh: Share, d: ShareDevice, here = 'this PC'): string {
   const st = stateWords(d);
-  return `${d.name}, ${d.kind === 'phone' ? 'phone' : 'PC'}. ${whereWords(sh, d.place, here)}. ${st.line}.${sh.now === d.id ? ' The mouse is on it now.' : ''}`.replace(/\.\./g, '.');
+  return `${d.name}, ${d.kind === 'phone' ? 'phone' : 'PC'}. ${whereOf(sh, d, here)}. ${st.line}.${sh.now === d.id ? ' The mouse is on it now.' : ''}`.replace(/\.\./g, '.');
 }

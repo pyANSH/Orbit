@@ -123,10 +123,12 @@ func (s *Server) wol(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid broadcast address")
 		return
 	}
-	s.wake(w, mac, req.Broadcast, "")
+	s.wake(w, mac, req.Broadcast, "", "")
 }
 
-func (s *Server) wake(w http.ResponseWriter, mac, broadcast, name string) {
+// wake sends the wake packet. id: the device it is for ("" unknown): a PC this one shares its mouse with is told it
+// was woken on purpose once it is up (sharewoke.go).
+func (s *Server) wake(w http.ResponseWriter, mac, broadcast, name, id string) {
 	res := wakeResult{ActionResult: model.ActionResult{OK: true, Action: model.ActWake, Message: "Wake signal sent"}}
 	switch {
 	case s.opt.Demo:
@@ -144,6 +146,7 @@ func (s *Server) wake(w http.ResponseWriter, mac, broadcast, name string) {
 		}
 		logf("wake %s sent to %s", mac, strings.Join(sent, ", "))
 		res.SentTo = sent
+		s.shareWoke(id)
 	}
 	writeJSON(w, http.StatusOK, res)
 }

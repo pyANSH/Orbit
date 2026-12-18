@@ -178,6 +178,9 @@ func Autostart() bool {
 // SetAutostart writes or removes ~/Library/LaunchAgents/dev.orbit.mac.plist (runs Orbit --background at login;
 // System Settings → General → Login Items lists it under Orbit). It is not loaded now: Orbit already runs.
 func SetAutostart(on bool) error {
+	if err := setKeepAlive(on); err != nil { // keepalive_darwin.go; the login agent still starts Orbit without it
+		log.Printf("keep running: %v", err)
+	}
 	p := launchAgentPath()
 	if !on {
 		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {

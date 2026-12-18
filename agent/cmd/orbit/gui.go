@@ -34,7 +34,13 @@ import (
 
 // runGUI is the normal Windows and macOS start: install/update offer, single instance, server, tray / menu bar (blocks).
 func runGUI(f flags) int {
-	if !f.portable && !f.demo {
+	if f.keepalive { // the keep-running job: quiet, and never against the person's Quit (platform/keepalive.go)
+		if platform.QuitSinceBoot() {
+			return 0
+		}
+		f.background = true
+	}
+	if !f.portable && !f.demo && !f.keepalive { // the keep-running job never offers to install or move Orbit
 		flow := installFlow
 		switch runtime.GOOS {
 		case "darwin":
@@ -49,10 +55,18 @@ func runGUI(f flags) int {
 	if !f.demo {
 		release, running := platform.SingleInstance()
 		if running {
-			showRunning(f)
+			if !f.keepalive {
+				showRunning(f)
+			}
 			return 0
 		}
 		defer release()
+		platform.ClearQuit() // running again: a Quit before this is over
+		go func() {
+			if err := platform.RefreshKeepAlive(); err != nil {
+				log.Printf("keep running: %v", err)
+			}
+		}()
 		platform.SetProcessAppID()    // before any window: window, Start entry, pins, Jump List and toasts are one app
 		platform.RemoveReplacedExes() // old versions an update renamed aside while an "Orbit mcp" still ran them
 	}
@@ -217,7 +231,10 @@ func runGUI(f flags) int {
 			_, err := cfg.Update(func(c *config.Config) error { c.Autostart = on; return nil })
 			return err
 		},
-		OnQuit: stop,
+		OnQuit: func() {
+			platform.MarkQuit() // the person quit: the keep-running job leaves Orbit off until the PC restarts
+			stop()
+		},
 	})
 	close(done)
 	stop()
