@@ -71,7 +71,9 @@ describe('one index, no second list', () => {
     expect([...anchors].filter((a) => !ids.has(a!))).toEqual([]);
   });
   test('a Mac’s index is Windows’ less what a Mac doesn’t have', () => {
-    expect(mac.map((i) => i.anchor)).toEqual(win.filter((i) => !i.anchor || !WIN_ONLY.has(i.anchor)).map((i) => i.anchor));
+    // the Features page lists each computer's own features: a Mac has no Music screen (Windows only)
+    const macHas = (a?: string) => !a?.startsWith('feature-') || shownHere('darwin').some((f) => `feature-${f.id}` === a);
+    expect(mac.map((i) => i.anchor)).toEqual(win.filter((i) => (!i.anchor || !WIN_ONLY.has(i.anchor)) && macHas(i.anchor)).map((i) => i.anchor));
     expect(mac.filter((i) => i.anchor && WIN_ONLY.has(i.anchor))).toEqual([]);
     expect([...WIN_ONLY].filter((a) => !win.some((i) => i.anchor === a))).toEqual([]);
   });
@@ -493,11 +495,11 @@ describe('one switch per page', () => {
 // alerts, blocks and takeover (18 rows), and gained the desk clock, its night and "in this window" (3 rows). The music
 // screen's captions left it (4 rows: the source, Live Captions' status and its auto start, the speech model backup).
 const COUNTS = {
-  features: 19, general: 3, control: 30, look: 2, privacy: 3, saver: 4, lock: 1, perms: 2, pair: 3, paired: 2, conn: 5, about: 7,
+  features: 20, general: 3, control: 26, look: 2, privacy: 3, saver: 4, lock: 1, perms: 2, pair: 3, paired: 2, conn: 5, about: 8,
   'feature:clipboard': 3, 'feature:files': 3, 'feature:notifications': 11, 'feature:find': 3, 'feature:media': 2, 'feature:remote': 9,
   'feature:screen': 5, 'feature:voice': 42, 'feature:automation': 5, 'feature:calls': 1, 'feature:island': 16, 'feature:quick-search': 2,
   'feature:notes': 4, 'feature:meetings': 18, 'feature:agents': 22,
-  'feature:downloads': 1, 'feature:coding': 33, 'feature:home': 13, 'feature:commands': 4,
+  'feature:downloads': 1, 'feature:music': 4, 'feature:coding': 34, 'feature:home': 13, 'feature:commands': 4,
 };
 describe('feature pages: what moved (Windows)', () => {
   test('the sections that are gone, and where their ids open', () => {
@@ -515,8 +517,8 @@ describe('feature pages: what moved (Windows)', () => {
     expect(left).toEqual({
       general: 'name type login', look: 'theme colour', privacy: 'privacy-mode privacy-auto pause', saver: 'saver saver-auto saver-list saver-waiting', lock: 'lock', perms: 'perms-os perms-devices',
       pair: 'pair agents agents-lan', paired: 'paired paired hidden', conn: 'c-lan c-ts c-bt c-full c-trust',
-      control: 'control control-display control-open control-startup control-here control-preview control-desk control-night music music-on music-mood music-control deskclock deskclock-on deskclock-place deskclock-size deskclock-display control-theme control-accent control-clock control-density control-blocks control-portrait control-idle control-takeover control-alerts control-sound control-edge control-film control-layout',
-      about: 'version guide setup keys log licences privacy-page',
+      control: 'control control-display control-open control-startup control-here control-preview control-desk control-night deskclock deskclock-on deskclock-place deskclock-size deskclock-display control-theme control-accent control-clock control-density control-blocks control-portrait control-idle control-takeover control-alerts control-sound control-edge control-film control-layout',
+      about: 'version advanced guide setup keys log licences privacy-page',
     });
   });
   // How many settings each page shows (Windows); a part's own switch row counts on its feature's page. A change here is
@@ -781,7 +783,7 @@ describe('the Island page, rendered', () => {
 describe('one place hides rows', () => {
   test('Settings hands markRows what pageMarks says, and nothing else', () => {
     expect([...settingsSrc.matchAll(/markRows\(([^)]*)\)/g)].map((m) => m[1])).toEqual(['pb, m.off, m.keep, m.title']);
-    expect(settingsSrc).toContain('const m = pageMarks(shown, items, here, offNow(), host.os);');
+    expect(settingsSrc).toContain('const m = pageMarks(shown, allItems, here, offNow(), host.os, adv.on);');
     for (const f of renderTree()) if (!f.endsWith('Settings.svelte')) expect(readFileSync(f, 'utf8'), f).not.toMatch(/from '[./]*lib\/pagerows'|data-hide/);
   });
   // A row drawn only on Windows is in WIN_ONLY, so a Mac's and Linux's search don't offer it; its markup says "win",

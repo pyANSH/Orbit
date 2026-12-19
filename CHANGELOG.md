@@ -10,6 +10,14 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 
 ### What you will notice
 
+- **Fewer settings.** Settings shows the essentials. Settings → About → **Advanced settings** (off by default)
+  shows the rest: tuning numbers, per-place overrides, what Orbit detects by itself and developer options, each where
+  it always was. Hidden settings keep working as you set them. Coding mode gets **Light / Balanced / Aggressive**,
+  the island named **styles**, and meeting wake-up **Off / Nudge / Call** in place of their numbers. Settings →
+  Features is the one place to turn a feature on or off, and the music screen is on it now. Android gets the same
+  About → **Advanced settings** switch: feature pages show On/Off, and the Wi-Fi name, ADB help, test alerts and
+  calls, left-behind sound/vibration/duration, With Battery Saver and the calls/notifications sub-switches move
+  behind it.
 - **AI agents (5.1.5).** The phone's call screen scrolls whole and keeps a red **Decline**, **Type** and **Speak**
   (check and edit what was heard before it goes) always in reach; a typed answer works next to the buttons too. Calls
   and the island show the project folder, git branch, a one-line summary and the command. Agents can say what they

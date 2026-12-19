@@ -155,6 +155,26 @@ object SettingsCats {
         Features.AGENTS to listOf("full-screen-calls", "priority-calls", "try-call", "try-priority"),
     ).flatMap { (f, ids) -> ids.map { it to f } }.toMap()
 
+    /**
+     * The settings shown only with About → Advanced settings on: tuning, test and developer rows, and the switches a
+     * feature's own switch (Features) already covers. Their values keep applying while hidden.
+     */
+    val ADVANCED: Set<String> = setOf(
+        "wifi-name", "orbit-saver-follow", "use-from-pc", "share-calls", "send-notifs", "left-try", "try-call", "try-priority",
+    )
+
+    fun isAdvanced(i: SettingsSearch.Item): Boolean = i.id in ADVANCED
+
+    /** Whether every setting the row titled [title] in [cat] names is advanced. */
+    fun advancedOnly(cat: String, title: String): Boolean = named(cat, title).let { it.isNotEmpty() && it.all(::isAdvanced) }
+
+    /** [search] without the advanced settings while Advanced settings is off (a category found only by them goes too). */
+    fun search(query: String, advanced: Boolean): List<Pair<SettingsCat, List<SettingsSearch.Item>>> =
+        search(query).mapNotNull { (k, items) ->
+            val kept = if (advanced) items else items.filterNot(::isAdvanced)
+            if (items.isNotEmpty() && kept.isEmpty()) null else k to kept
+        }
+
     /** The index ids each feature hides (for FeatureTableTest and the report). */
     fun featureItems(): Map<String, List<String>> = FEATURE_OF.entries.groupBy({ it.value }, { it.key })
 
@@ -227,6 +247,7 @@ object SettingsCats {
         item("licences", ABOUT, "Open-source licences", "license licence gpl source code notices third party"),
         item("privacy-page", ABOUT, "Privacy", "privacy policy data what leaves tracking analytics"),
         item("setup", ABOUT, "Run setup again", "onboarding welcome"),
+        item("advanced", ABOUT, "Advanced settings", "developer tuning test more options hidden show all"),
     )
 
     /** Every setting, in the index's order (see [ENTRIES]). */

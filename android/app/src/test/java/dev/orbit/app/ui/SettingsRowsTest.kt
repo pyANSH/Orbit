@@ -33,7 +33,7 @@ class SettingsRowsTest {
                 SettingsCats.ORBIT_OFF to 1, SettingsCats.FEATURES to 1,
                 SettingsCats.GENERAL to 9, SettingsCats.LOOK to 3, SettingsCats.LOCK to 2, SettingsCats.PERMS to 1,
                 SettingsCats.PAIR to 3, SettingsCats.PAIRED to 4,
-                SettingsCats.CONN to 3, SettingsCats.ABOUT to 6,
+                SettingsCats.CONN to 3, SettingsCats.ABOUT to 7,
                 page(Features.CALLS) to 3, page(Features.NOTIFICATIONS) to 5, page(Features.REMOTE) to 1,
                 page(Features.SCREEN) to 1, page(Features.CLIPBOARD) to 1, page(Features.SCREENSHOTS) to 3,
                 page(Features.FILES) to 0, page(Features.FIND) to 0, page(Features.MEDIA) to 2,
@@ -43,7 +43,7 @@ class SettingsRowsTest {
             ),
             counts,
         )
-        assertEquals(66, SettingsCats.ITEMS.size)
+        assertEquals(67, SettingsCats.ITEMS.size)
     }
 
     // A title the code hides must be indexed (a typo would always show).
@@ -120,6 +120,22 @@ class SettingsRowsTest {
     @Test fun nothingOffChangesNothing() {
         SettingsCats.ALL.forEach { assertTrue(it.id, SettingsCats.catShown(it.id)) }
         SettingsCats.ITEMS.forEach { assertFalse(it.label, SettingsCats.featureOff(it.cat, it.label, emptySet())) }
+    }
+
+    // Advanced settings: every advanced id is indexed and hides by a title; search drops them while it is off.
+    @Test fun advancedRowsHideWhileOff() {
+        val ids = SettingsCats.ITEMS.associateBy { it.id }
+        SettingsCats.ADVANCED.forEach { id ->
+            val item = ids[id]
+            assertNotNull(id, item)
+            assertTrue("“${item!!.label}” is advanced but nothing hides it", item.label in hiddenTitles)
+            assertTrue(id, SettingsCats.advancedOnly(item.cat, item.label))
+        }
+        // A row naming a basic setting too stays (Left-behind alerts also anchors its test alert).
+        assertFalse(SettingsCats.advancedOnly(page(Features.ALERTS), "Left-behind alerts"))
+        assertTrue(SettingsCats.search("wireless debugging", advanced = false).isEmpty())
+        assertEquals(listOf(SettingsCats.CONN), SettingsCats.search("wireless debugging", advanced = true).map { it.first.id })
+        assertEquals(SettingsCats.ABOUT, SettingsCats.search("advanced settings", advanced = false).first().first.id)
     }
 
     private companion object {

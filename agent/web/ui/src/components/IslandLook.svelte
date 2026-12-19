@@ -6,6 +6,7 @@
   import { onMount, type Snippet } from 'svelte';
   import { api } from '../lib/api';
   import { ACCENT_RE, choicesOf, lookCache, lookOf, lookPatch, openScene, restScene, shapePath, withChoice, type Look, type LookChoices, type LookKey, type Scene } from '../lib/islandlook';
+  import { ISLAND_STYLES, stylePatch, styleOf } from '../lib/islandstyles';
   import { OPENINGS, WIDTHS } from '../lib/sync';
   import { PALETTES } from '../lib/theme.svelte';
   import { toast } from '../lib/ui.svelte';
@@ -29,6 +30,21 @@
   });
 
   const look = $derived(lookOf(isl));
+  const style = $derived(styleOf(look)); // '' = Custom (lib/islandstyles.ts)
+
+  function pickStyle(i: number) {
+    const s = ISLAND_STYLES[i];
+    if (style !== s.id) set(stylePatch(s), `Island style: ${s.name}`);
+  }
+  function styleKey(e: KeyboardEvent, i: number) {
+    const n = ISLAND_STYLES.length;
+    const j = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? (i + 1) % n : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? (i - 1 + n) % n
+      : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+    if (j < 0) return;
+    e.preventDefault();
+    pickStyle(j);
+    ((e.currentTarget as HTMLElement).parentElement?.children[j] as HTMLElement | undefined)?.focus();
+  }
   const nameOf = (k: LookKey, id: string) => {
     const list = !choices ? [] : k === 'tiles' ? choices.shortcutStyle : (choices[k as keyof LookChoices] as { id: string; name: string }[]);
     return list.find((o) => o.id === id)?.name ?? id;
@@ -123,6 +139,19 @@
       <div class="stage">
         {@render svg(restScene(c, look, dark, isl.showTime), 'live-rest', 'rest')}
         {@render svg(open(look), 'live-open', 'open')}
+      </div>
+    </div>
+    <div class="row col">
+      <span class="grow">Style<small>{ISLAND_STYLES.find((s) => s.id === style)?.desc ?? 'Custom: your own mix of the choices below (Advanced settings).'}</small></span>
+      <div class="tiles" role="radiogroup" aria-label="Style">
+        {#each ISLAND_STYLES as s, i (s.id)}
+          {@const on = s.id === style}
+          <button type="button" role="radio" class="tile" aria-checked={on} tabindex={on || (!style && i === 0) ? 0 : -1} aria-label={`${s.name}: ${s.desc}`} title={s.desc}
+            onclick={() => pickStyle(i)} onkeydown={(e) => styleKey(e, i)}>
+            {@render svg(open({ ...s.look, accent: look.accent }), `style${i}`)}
+            <span class="name">{s.name}</span>
+          </button>
+        {/each}
       </div>
     </div>
     <div class="row"><span class="grow">Try it<small>Shows a sample card on this PC’s island for a few seconds.</small></span>

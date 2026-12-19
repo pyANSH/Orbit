@@ -91,6 +91,8 @@ fun rememberFeatureSetter(vm: MainViewModel): (String, Boolean) -> Unit {
 /** The words of a feature's page. */
 object FeatureText {
     const val TURN_ON = "Turn it on to see its settings."
+    /** A feature's page while it's off: Features is the one place with its switch. */
+    const val OFF_HERE = "Off — turn on in Features"
     const val NOTHING_TO_SET = "Nothing to set here: it works by itself while it’s on."
     const val INTRO = "Turn off what you don’t use. Its settings are kept for when you turn it back on."
     /** A feature of several parts while it's off: its page has a switch per part below. */
@@ -177,12 +179,33 @@ private fun FeatureRow(name: String, line: String, icon: Int?, on: Boolean, onOp
  * switch was a setting before (Calls & SMS, Notifications, Calendar…) is that setting: its search result lands here.
  */
 @Composable
-fun FeatureTop(id: String, page: SettingsCat, line: String?, on: Boolean, title: String = page.label, onSwitch: (Boolean) -> Unit) {
+fun FeatureTop(
+    id: String, page: SettingsCat, line: String?, on: Boolean, title: String = page.label, switch: Boolean = true,
+    onSwitch: (Boolean) -> Unit,
+) {
     val master = FeatureTable.row(id)?.master?.let { m -> SettingsCats.ITEMS.firstOrNull { it.id == m }?.target }
     Panel {
         Box(if (master != null) settingHighlight(master) else Modifier) {
-            SettingRow(title, line, { onSwitch(!on) }, icon = page.icon) { OrbitSwitch(on, onSwitch) }
+            // [switch] = false: a feature's own page, whose on/off is its row in Features (the one master switch).
+            if (switch) SettingRow(title, line, { onSwitch(!on) }, icon = page.icon) { OrbitSwitch(on, onSwitch) }
+            else SettingRow(title, line, icon = page.icon) { FeatureState(on) }
         }
+    }
+}
+
+/** How a feature stands on its own page: On or Off (Features turns it on or off). */
+@Composable
+fun FeatureState(on: Boolean) {
+    val c = Orbit.colors
+    Tag(if (on) "On" else "Off", if (on) c.live else c.muted)
+}
+
+/** A feature page while its feature is off: says where to turn it on, with the way there. */
+@Composable
+fun FeatureOffNote(onFeatures: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { FeatureNote(FeatureText.OFF_HERE) }
+        TextBtn("Features", onFeatures)
     }
 }
 

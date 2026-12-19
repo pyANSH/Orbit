@@ -98,6 +98,10 @@ type Config struct {
 	// Onboarded: setup (the dashboard's first-run pages) was finished on this PC. Kept here, not in the browser, so
 	// every Orbit window and browser on this PC knows (boot JSON "onboarded", PUT /api/config).
 	Onboarded bool `json:"onboarded,omitempty"`
+	// AdvancedSettings: Settings → About → "Advanced settings": the dashboard shows every setting (tuning numbers,
+	// per-place overrides, developer rows). Off (the default) hides those rows only; their values keep applying.
+	// GET and PUT /api/config, the config event. Never synced.
+	AdvancedSettings bool `json:"advancedSettings,omitempty"`
 	// SetupBar: Home's "Set up Orbit" bar after setup (docs/ONBOARDING.md 5), kept here so it survives restarts and
 	// every window and browser on this PC follows it (GET and PUT /api/config "setupBar"). Never synced.
 	SetupBar SetupBar `json:"setupBar,omitzero"`

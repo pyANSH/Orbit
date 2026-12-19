@@ -14,6 +14,7 @@
     type CodingConfig, type CodingLogEntry, type CodingStep, type CodingView, type CodingWindow, type LimitKey,
   } from '../lib/coding';
   import { toast } from '../lib/ui.svelte';
+  import { PRESET_LIST, presetOf, presetPatch, type PresetName } from '../lib/codingpreset';
 
   let view = $state<CodingView | null>(null), cfg = $state<CodingConfig | null>(null), busy = $state(false), failed = $state('');
   let problems = $state<string[]>([]);
@@ -121,6 +122,9 @@
   // today's numbers while the meter is on: GET /api/coding again every 30 s
   onMount(() => { const id = window.setInterval(() => { if (cfg?.meter.enabled && !busy) getCoding().then((v) => { if (view) view.meter = v.meter; }).catch(() => {}); }, 30000); return () => clearInterval(id); });
   const stepsShown = $derived(test?.steps || preview);
+  // the strength preset: every tuning number at once (lib/codingpreset.ts); numbers that match none show Custom
+  const preset = $derived(presetOf(cfg));
+  const pickPreset = (id: PresetName, label: string) => preset !== id && save(presetPatch(id), `Coding mode: ${label.toLowerCase()}`);
 </script>
 
 {#snippet winOnly()}{#if mac}<small class="wo">Windows only</small>{/if}{/snippet}
@@ -174,6 +178,15 @@
         </div>
       {/if}
     </div>
+  </div>
+
+  <h3 class="label">Strength</h3>
+  <div class="group">
+    <div class="row" id="s-cm-preset"><Icon name="gauge" /><span class="grow">How hard it saves<small>{preset === 'custom' ? 'Custom: your own numbers. A choice here sets them all.' : PRESET_LIST.find((p) => p[0] === preset)?.[2]}</small></span>
+      <div class="seg" role="radiogroup" aria-label="How hard it saves">
+        {#each PRESET_LIST as [id, label] (id)}<button type="button" role="radio" aria-checked={preset === id} disabled={busy} onclick={() => pickPreset(id, label)}>{label}</button>{/each}
+        {#if preset === 'custom'}<button type="button" role="radio" aria-checked="true" disabled>Custom</button>{/if}
+      </div></div>
   </div>
 
   <h3 class="label">Schedule</h3>

@@ -6,6 +6,7 @@
 
 import { FEATURE_UI, featureIds, featuresHere } from './features';
 import { partWords, partsOf, shownHere, shownOf } from './featuregroups';
+import { ADVANCED } from './advanced';
 
 export interface SettingsHost { mac: boolean; Here: string; login: string; hello: string; osName?: string; os?: string }
 
@@ -101,10 +102,10 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'control', label: 'Desk clock', anchor: 'control-desk', words: 'desk clock bedside alarm clock small screen display panel big time clock only old tablet phone 3.5 5 7 inch' },
     { cat: 'control', label: 'Desk clock dims at night', anchor: 'control-night', words: 'desk clock night dim red bedroom hours sleep' },
     // the music screen and the desktop clock (PROTOCOL 58, MusicSettings.svelte): Windows only
-    { cat: 'control', label: 'Music screen', anchor: 'music', words: 'music screen songs visualizer bars spectrum equalizer now playing cover art mood theme party' },
-    { cat: 'control', label: 'Music screen on or off', anchor: 'music-on', words: 'music screen on off songs visualizer equalizer bars now playing mood colours' },
-    { cat: 'control', label: 'Music mood theme', anchor: 'music-mood', words: 'mood theme calm sad melancholy upbeat pop energetic edm party colours' },
-    { cat: 'control', label: 'Music takes over the control screen', anchor: 'music-control', words: 'music take over control screen roles screens equalizer bars now playing' },
+    { cat: 'control', label: 'Music screen', anchor: 'music', words: 'music screen songs visualizer bars spectrum equalizer now playing cover art mood theme party', feat: 'music' },
+    { cat: 'control', label: 'Music screen on or off', anchor: 'music-on', words: 'music screen on off songs visualizer equalizer bars now playing mood colours', feat: 'music' },
+    { cat: 'control', label: 'Music mood theme', anchor: 'music-mood', words: 'mood theme calm sad melancholy upbeat pop energetic edm party colours', feat: 'music' },
+    { cat: 'control', label: 'Music takes over the control screen', anchor: 'music-control', words: 'music take over control screen roles screens equalizer bars now playing', feat: 'music' },
     { cat: 'control', label: 'Desktop clock', anchor: 'deskclock', words: 'desktop clock widget wallpaper desktop behind windows single screen one monitor control screen' },
     { cat: 'control', label: 'Show the clock on the desktop', anchor: 'deskclock-on', words: 'desktop clock widget wallpaper show on desktop behind windows control screen' },
     { cat: 'control', label: 'Desktop clock place', anchor: 'deskclock-place', words: 'desktop clock corner top left right bottom whole desktop full' },
@@ -289,6 +290,7 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'integrations', label: 'Tell my phones when a download finishes', anchor: 'dev-downloads', words: 'developer downloads watch finished', feat: 'downloads' },
     // Coding mode (PROTOCOL 53, components/CodingSettings.svelte): every setting on its page
     { cat: 'integrations', label: 'Coding mode now', anchor: 'cm-now', words: 'coding mode status on off test try 5 minutes preview changes dry run', feat: 'coding' },
+    { cat: 'integrations', label: 'How hard it saves', anchor: 'cm-preset', words: 'coding mode preset light balanced aggressive strength how hard gentle strong tuning', feat: 'coding' },
     { cat: 'integrations', label: 'When it turns on', anchor: 'cm-schedule', words: 'coding mode schedule automatic auto manual by hand off', feat: 'coding' },
     { cat: 'integrations', label: 'Cheap power hours', anchor: 'cm-windows', words: 'coding mode cheap hours windows tariff discount electricity time of day night rate', feat: 'coding' },
     { cat: 'integrations', label: 'Turn on when', anchor: 'cm-autoon', words: 'coding mode auto on idle outside cheap hours', feat: 'coding' },
@@ -342,6 +344,7 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'integrations', label: 'Who can run commands', anchor: 'cmd-phones', words: 'commands command run phones phone allow permission who script terminal', feat: 'commands' },
     { cat: 'labs', label: 'iPhone push', anchor: 'labs-iospush', words: 'ios iphone apns push relay notifications', feat: 'agents' },
     { cat: 'about', label: 'Version', anchor: 'version', words: 'update updates version which' },
+    { cat: 'about', label: 'Advanced settings', anchor: 'advanced', words: 'advanced more all every settings expert developer tuning hidden show options' },
     { cat: 'about', label: 'Tour and what’s new', anchor: 'guide', words: 'tour quick start changelog help' },
     { cat: 'about', label: 'Run setup again', anchor: 'setup', words: 'onboarding firewall check' },
     { cat: 'about', label: 'Keyboard shortcuts', anchor: 'keys', words: 'keys hotkeys' },
@@ -475,16 +478,18 @@ export const offPlace = (feat: string, here: Set<string>) =>
 
 // pageMarks: what Settings.svelte hands lib/pagerows.ts markRows for the page open, and so the only thing that hides a
 // row: off = the anchors that hide (the rows of a part that is off; on a section, the rows that moved to a feature's
-// page; on a feature's page, the other features' rows of the parts it shares), keep = a feature's page's own anchors
+// page; on a feature's page, the other features' rows of the parts it shares; with Advanced settings off, the advanced
+// rows, lib/advanced.ts), keep = a feature's page's own anchors
 // (its rows, its parts' switches, an alias of one of its parts), title = a feature's page's name (a heading that only
 // repeats it hides). test/pagerows.test.ts runs it over every page's rows on every computer.
-export function pageMarks(page: string, items: SettingsItem[], here: Set<string>, off: Set<string>, os: string): { off: Set<string>; keep: Set<string> | null; title: string } {
+export function pageMarks(page: string, items: SettingsItem[], here: Set<string>, off: Set<string>, os: string, advanced = true): { off: Set<string>; keep: Set<string> | null; title: string } {
   const f = pageFeature(page);
   const feature = f ? shownHere(os).find((x) => x.id === f) : undefined;
   const hide = offAnchors(items, off);
   const keep = f ? new Set([...featureAnchors(items, f), ...switchAnchors(f, here), ...Object.keys(ANCHOR_FEAT).filter((a) => feature?.parts.includes(ANCHOR_FEAT[a]))]) : null;
   for (const a of movedAnchors(items, here)) if (!keep?.has(a)) hide.add(a); // other features' rows (and headings)
   if (f) for (const a of switchAnchors(f, here)) hide.delete(a); // a part's switch shows while it's off
+  if (!advanced) for (const a of ADVANCED) hide.add(a); // Advanced settings off: its rows hide too (lib/advanced.ts)
   return { off: hide, keep, title: feature?.name || '' };
 }
 
@@ -496,7 +501,7 @@ export interface SettingsPart { cat: string; key: string; feats: string[] }
 export const PARTS: SettingsPart[] = [
   { cat: 'general', key: 'general', feats: [''] },
   { cat: 'general', key: 'quickSearch', feats: ['quick-search'] },
-  { cat: 'control', key: 'ControlScreenSettings', feats: [''] },
+  { cat: 'control', key: 'ControlScreenSettings', feats: ['', 'music'] }, // the music screen's rows are MusicSettings', in it
   { cat: 'look', key: 'look', feats: [''] },
   { cat: 'privacy', key: 'privacy', feats: [''] },
   { cat: 'privacy', key: 'islandShare', feats: ['island'] },

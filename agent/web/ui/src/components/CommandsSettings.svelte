@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
+  import { adv } from '../lib/advanced.svelte'; // Advanced settings (About): WSL distribution, time limit, several runs
   // Settings → Commands (feature "commands", PROTOCOL 57): commands saved on this computer that an allowed phone starts
   // by id. Pasting is the main path: the paste field suggests a name and where the text runs; the rest is optional.
   // Every route used here is this computer's dashboard only (lib/commands.ts); a phone never sends a command's text.
@@ -176,7 +177,7 @@
           <button type="button" role="radio" aria-checked={d.shell === s} onclick={() => { d.shell = s; if (isNew) picked.shell = true; if (s === 'wsl') wantDistros(); }}>{SHELL_NAME[s]}</button>
         {/each}
       </div>
-      {#if d.shell === 'wsl'}
+      {#if d.shell === 'wsl' && (adv.on || d.distro)}<!-- the default distribution unless Advanced settings picks one -->
         <select class="input sel" aria-label="WSL distribution" bind:value={d.distro}>
           <option value="">{distros?.find((x) => x.default) ? `Default (${distros.find((x) => x.default)?.name})` : 'Default distribution'}</option>
           {#each distros || [] as x (x.name)}<option value={x.name}>{x.name}</option>{/each}
@@ -190,19 +191,23 @@
     <label class="fl"><span>Folder</span>
       <input class="input mono" type="text" bind:value={d.dir} placeholder={dirHint(d.shell)} spellcheck="false" autocomplete="off" />
       <small class="note">Where it starts. Empty: {d.shell === 'wsl' ? 'your Linux home folder' : 'your home folder'}. Example: {dirExample(d.shell)}</small></label>
+    {#if adv.on}<!-- Advanced settings: the time limit (else the default, or what was set) -->
     <label class="fl"><span>Time limit</span>
       <select class="input sel" bind:value={d.timeoutSec}>
         {#each [...new Set([...TIMEOUTS, d.timeoutSec])].sort((a, b) => a - b) as t (t)}<option value={t}>{timeoutText(t)}</option>{/each}
       </select>
       <small class="note">After this Orbit ends it, with everything it started.</small></label>
+    {/if}
   </div>
   <div class="opts">
     <div class="opt"><span class="grow">Phones can run this<small>Off: only you, here, with Test run.</small></span>
       <button type="button" class="switch" role="switch" aria-checked={d.phones} aria-label="Phones can run this" onclick={() => (d.phones = !d.phones)}></button></div>
     <div class="opt" class:dim={!d.phones}><span class="grow">Safe to run with one tap<small>Off: the phone asks for a hold first, so a touch in a pocket runs nothing.</small></span>
       <button type="button" class="switch" role="switch" aria-checked={d.oneTap} aria-label="Safe to run with one tap" disabled={!d.phones} onclick={() => (d.oneTap = !d.oneTap)}></button></div>
+    {#if adv.on || d.several}
     <div class="opt"><span class="grow">Allow several runs at once<small>Off: a second start waits until the first has ended.</small></span>
       <button type="button" class="switch" role="switch" aria-checked={d.several} aria-label="Allow several runs at once" onclick={() => (d.several = !d.several)}></button></div>
+    {/if}
   </div>
 {/snippet}
 

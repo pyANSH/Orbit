@@ -99,6 +99,7 @@ export function orbitMock(): Plugin {
   const ctrlm = phoneControlMock(publish); // how this PC controls each phone (CTRL-CONTRACT 3)
   const coding = codingMock(() => pubDevices()); // Coding mode (PROTOCOL 53)
   if (process.env.ORBIT_MOCK_COMMANDS === 'new') featOff.add('commands'); // never turned on
+  if (!process.env.ORBIT_MOCK_MUSIC) featOff.add('music'); // the music screen: off unless set, like the agent's
   const cmdm = commandsMock(() => !featOff.has('commands'), (on) => { if (on) featOff.delete('commands'); else featOff.add('commands'); publish('config', { offFeatures: [...featOff] }); }); // Commands (PROTOCOL 57)
   const home = homeMock(() => publish('home', { changed: true })); // Home (PROTOCOL 54); ORBIT_MOCK_OFF=home turns it off
   const musm = musicMock(process.env.ORBIT_MOCK_MUSIC); // the music screen (PROTOCOL 58), off unless set
@@ -154,7 +155,7 @@ export function orbitMock(): Plugin {
         if (!p.startsWith('/api/')) return next();
         if (p === '/api/events') {
           res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
-          send(res, 'hello', { agentLink: am.link(), devices: devices().devices, self: st.selfId, calls: st.call ? [st.call] : [], config: { labs: st.config.labs, modules: st.config.modules, offFeatures: [...featOff], ...(st.config.lanPrompt ? { lanPrompt: true } : {}) }, now: new Date().toISOString() });
+          send(res, 'hello', { agentLink: am.link(), devices: devices().devices, self: st.selfId, calls: st.call ? [st.call] : [], config: { labs: st.config.labs, modules: st.config.modules, offFeatures: [...featOff], advancedSettings: st.config.advancedSettings === true, ...(st.config.lanPrompt ? { lanPrompt: true } : {}) }, now: new Date().toISOString() });
           subs.add(res);
           const ka = setInterval(() => res.write(': keep-alive\n\n'), 20000);
           req.on('close', () => { subs.delete(res); clearInterval(ka); });
@@ -211,7 +212,7 @@ export function orbitMock(): Plugin {
         if (p === '/api/devflow' && m === 'PUT') { Object.assign(devflowMock, b); return json(res, 200, devflowMock); }
         if (p === '/api/meeting-wake' && m === 'GET') return json(res, 200, { off: false, nudge: 10, call: 5, last: 1, awayAfter: 5, priority: true, workCall: true, workWords: ['standup', 'review'] });
         if (p === '/api/config' && m === 'GET') return json(res, 200, st.config);
-        if (p === '/api/config' && m === 'PUT') { Object.assign(st.config, b); publish('config', { labs: st.config.labs, modules: st.config.modules }); return json(res, 200, st.config); }
+        if (p === '/api/config' && m === 'PUT') { Object.assign(st.config, b); publish('config', { labs: st.config.labs, modules: st.config.modules, advancedSettings: st.config.advancedSettings === true }); return json(res, 200, st.config); }
         if (p === '/api/scenes' && m === 'GET') return json(res, 200, { scenes: st.scenes });
         if (p === '/api/scenes' && m === 'PUT') { st.scenes = (b.scenes || []).map((s: any, i: number) => ({ ...s, id: s.id || `s:${Date.now().toString(16)}${i}` })); return json(res, 200, { scenes: st.scenes }); }
         if (/^\/api\/scenes\/[^/]+\/run$/.test(p)) return json(res, 200, { ok: true, message: 'Shortcut done', results: [] });

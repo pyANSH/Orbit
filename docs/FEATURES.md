@@ -620,6 +620,21 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   (calls, notifications, screen sharing, the island, voice…) uses that switch, so nothing changes for an existing
   install. Search still finds the settings of a feature that is off and says "Turned off in Features". Turning on
   voice, dictation, Ask Claude or screenshots to devices opens its setup row first (PROTOCOL 48.5) [PC]
+- Fewer settings: Settings → About → **Advanced settings** (off by default; config `advancedSettings`, GET/PUT
+  `/api/config`, the config event). Off, Settings shows the essentials; on, every setting shows where it always was.
+  Hidden settings keep their values and keep applying. What only Advanced shows (`agent/web/ui/src/lib/advanced.ts`):
+  per-place overrides of what is set once (island and control screen theme and colour; Claude, speech model and
+  language for dictation, meetings and "what Orbit doesn't know"; AI agents' own quiet hours; Home's screen off while
+  coding), tuning numbers (island hide after, call card, width; control screen night dimming, size, alert sounds,
+  edge light; recordings kept, reading speed; checklists kept; Coding mode's numbers; a command's time limit, WSL
+  distribution and several runs at once), what Orbit detects by itself (where Claude Code runs, WSL, the microphone,
+  how this PC controls a phone; power saver on battery on a PC without one) and developer rows (Admin mode,
+  Keyboard, Log, iPhone push, Full access on the home network, the island in screen shares, elevation, the power
+  meter, MCP servers, side-by-side readers). Basic choices stand in for the numbers: Coding mode's **How hard it
+  saves** (Light / Balanced / Aggressive, Balanced = the defaults, Custom when the numbers match none), the island's
+  **Style** (named looks; each choice is Advanced) and **Wake me before meetings** (Off / Nudge / Call). Settings →
+  Features is the only on/off switch: with Advanced off a feature's page has none of its own (off: "Off — turn it
+  on in Features"); with it on, the page's switch is back [PC]
 - Each feature has its own page: every row of Settings → Features has an arrow (click anywhere on the row but the
   switch). The page has a way back, the feature's name, its switch with its line, and every setting of that feature,
   under the small headings they had; while the feature is off it

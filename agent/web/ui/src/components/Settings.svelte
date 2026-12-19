@@ -54,9 +54,11 @@
   import { CATS, DEFAULT_CAT, GROUPS, catOff, groupLabel, featurePage, hereOf, homeOf, itemOff, keyShown, labelled, offPlace, lanPCCode, pageFeature, pageMarks, pagePlan, placeOf, reflowText, searchPages, sectionGone, settingsItems, trustedWith, withoutNetwork, type SettingsItem } from '../lib/settings';
   import { MAX_POPUP_APPS, popupsOf, type Popups } from '../lib/popups'; // PROTOCOL 33
   import LauncherOpens from './LauncherOpens.svelte'; // the shortcut opens voice (PROTOCOL 49.20)
-  import { meetingOf } from '../lib/calendar'; // meeting reminders (PROTOCOL 25.1)
+  import { WAKE_MODES, meetingOf, wakeModeOf, wakeModePatch } from '../lib/calendar'; // meeting reminders (PROTOCOL 25.1), wake-up modes (39)
   import { DND_CALLS, MAX_DND_APPS, dndPrefsOf, filterApps, normApps, type DNDPrefs, type PhoneApp } from '../lib/dnd'; // Do Not Disturb
   import { markRows } from '../lib/pagerows'; // which rows of the open page show
+  import { basicItems, catAdvanced } from '../lib/advanced'; // Advanced settings: what only it shows
+  import { adv, setAdvanced } from '../lib/advanced.svelte';
   import FeaturesSettings from './FeaturesSettings.svelte'; // Settings → Features (PROTOCOL 48.5)
   import FeaturePage from './FeaturePage.svelte'; // a feature's own page, with all of its settings
   import { feats, flipFeature, master, masters, onPage, offNow, setFeature, switchShown } from '../lib/features.svelte';
@@ -348,7 +350,9 @@
   // on a narrow window, where Back shows the list)
   let cat = $state(untrack(() => ui.sheetArg) ? '' : DEFAULT_CAT), q = $state('');
   let root = $state<HTMLElement>(), pane = $state<HTMLElement>(), qEl = $state<HTMLInputElement>();
-  const items = $derived(settingsItems(host));
+  const allItems = $derived(settingsItems(host));
+  // Advanced settings off (About): the advanced rows hide and search leaves them out (lib/advanced.ts)
+  const items = $derived(basicItems(allItems, adv.on));
   const here = $derived(hereOf(host)); // the features this computer has: each has a page
   const shown = $derived(cat || (wide ? DEFAULT_CAT : '')); // narrow + '' = the category list
   const fid = $derived(pageFeature(shown)); // a (shown) feature's page is open
@@ -372,13 +376,13 @@
   // the sidebar marks the page open: a feature's own entry when it lists it, else Features
   const navAt = $derived(fid && !side.some((g) => g.features.some((f) => f.id === fid)) ? 'features' : shown);
   // a section whose rows all moved to feature pages isn't listed
-  const listed = (id: string) => id === cat || !sectionGone(id, items, here) && !catOff(id, items, off);
+  const listed = (id: string) => id === cat || !sectionGone(id, allItems, here) && !catOff(id, allItems, off) && (adv.on || !catAdvanced(id, allItems));
   // applyNow marks the open page's rows: a feature's that is off hides, a section hides the rows that moved to feature
   // pages, and a feature's page keeps only its own (lib/pagerows.ts).
   function applyNow() {
     const pb = pane?.querySelector<HTMLElement>('.pb');
     if (!pb) return;
-    const m = pageMarks(shown, items, here, offNow(), host.os); // the only rows that hide (lib/settings.ts)
+    const m = pageMarks(shown, allItems, here, offNow(), host.os, adv.on); // the only rows that hide (lib/settings.ts)
     markRows(pb, m.off, m.keep, m.title);
   }
   $effect(() => { if (pane) applyNow(); }); // again when the page or what's off changes
@@ -392,7 +396,7 @@
 
   // a row of a part that is off opens its feature's page at the part's switch (lib/settings.ts offPlace)
   function go(id: string, anchor = '') {
-    const it = anchor ? items.find((i) => i.anchor === anchor) : undefined;
+    const it = anchor ? allItems.find((i) => i.anchor === anchor) : undefined;
     if (it && itemOff(it, off)) ({ page: id, anchor } = offPlace(it.feat!, here));
     const from = cat;
     cat = id;
@@ -419,7 +423,7 @@
   }
   // jump: open whatever a deep link names (a page, an old section, a row), where it is now (lib/settings.ts placeOf)
   function jump(to: string) {
-    const p = placeOf(to, items, here);
+    const p = placeOf(to, allItems, here);
     if (p.page) go(p.page, p.anchor);
   }
   // open: a search result, on the page it's on now; a feature's row on the Features page opens the feature's page
@@ -504,9 +508,9 @@
     const to = ui.sheetArg;
     untrack(() => {
       // where it is now: an old section opens the feature page that took its rows (lib/settings.ts placeOf)
-      const p = placeOf(to, items, here);
+      const p = placeOf(to, allItems, here);
       if (!p.page) return;
-      const it = p.anchor ? items.find((i) => i.anchor === p.anchor) : undefined;
+      const it = p.anchor ? allItems.find((i) => i.anchor === p.anchor) : undefined;
       if (it && itemOff(it, off)) { const o = offPlace(it.feat!, here); cat = o.page; setTimeout(() => go(o.page, o.anchor), 120); return; }
       cat = p.page;
       if (p.anchor || pageFeature(p.page)) setTimeout(() => go(p.page, p.anchor), 120); // after the sheet slides in
@@ -1091,7 +1095,7 @@
   <div class="group">
     <!-- --- meeting reminders (PROTOCOL 25.1) --- -->
     <div class="row" id="s-i-meet"><Icon name="bell" /><span class="grow">Meeting reminders<small>A card with a Join button before each meeting starts.</small><small>Uses your phone’s calendar. In Orbit on your phone, turn on “Show my calendar on my PCs”.</small></span>{@render sw(meet.meetings, 'Meeting reminders', (v) => setMeet({ meetings: v }, v ? 'Meeting reminders on' : 'Meeting reminders off'))}</div>
-    {#if meet.meetings}
+    {#if adv.on && meet.meetings}
       <div class="row" transition:slide={{ duration: ms(200) }}><span class="grow">Remind me before</span>
         <div class="seg" role="radiogroup" aria-label="Minutes before a meeting">
           {#each [1, 2, 5, 10, 15] as k (k)}
@@ -1102,7 +1106,16 @@
     {/if}
     <!-- --- end meeting reminders --- -->
     <!-- --- wake me before meetings (PROTOCOL 39) --- -->
-    {#if wake}
+    {#if wake && !adv.on}<!-- Advanced settings off: one choice, Off / Nudge / Call (lib/calendar.ts) -->
+      {@const wm = wakeModeOf(wake)}
+      <div class="row" id="s-i-wake"><Icon name="call" /><span class="grow">Wake me before meetings<small>{wm === 'off' ? 'No wake-up before meetings.' : wm === 'nudge' ? `Asks if you’re ready, on ${host.here} and your phones. Never calls.` : `Asks if you’re ready, then calls your phones if you don’t answer or ${host.here} is idle.`}</small><small>Uses your phone’s calendar.</small></span>
+        <div class="seg" role="radiogroup" aria-label="Wake me before meetings">
+          {#each WAKE_MODES as m (m.id)}
+            <button type="button" role="radio" aria-checked={wm === m.id} onclick={() => wake && wm !== m.id && setWake(wakeModePatch(m.id, wake), `Meeting wake-up: ${m.name.toLowerCase()}`)}>{m.name}</button>
+          {/each}
+        </div>
+      </div>
+    {:else if wake}
       <div class="row" id="s-i-wake"><Icon name="call" /><span class="grow">Wake me before meetings<small>Asks if you’re ready, then calls your phones if you don’t answer or {host.here} is idle.</small><small>Uses your phone’s calendar.</small></span>{@render sw(!wake.off, 'Wake me before meetings', (v) => setWake({ off: !v }, v ? 'Meeting wake-up on' : 'Meeting wake-up off'))}</div>
       {#if !wake.off}
         {#each wakeSteps as st (st.k)}
@@ -1269,6 +1282,8 @@
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <pre class="lic mono" tabindex="0" aria-label={licShown === 'notices' ? 'Third-party notices' : 'GPL licence'}>{reflowText(licShown === 'notices' ? licences.notices : licences.licence)}</pre>
     {/if}
+    <div class="row" id="s-advanced"><Icon name="settings" /><span class="grow">Advanced settings<small>Show every setting: tuning numbers, per-place overrides and developer options. Hidden settings keep working as they are set.</small></span>
+      {@render sw(adv.on, 'Advanced settings', (v) => setAdvanced(v))}</div>
     <div class="row guide" id="s-privacy-page"><Icon name="shield" /><span class="grow">Privacy<small>What Orbit keeps, where, and every case where something leaves your devices.</small></span>
       <button type="button" class="btn sm press" onclick={() => openUrl(PRIVACY_URL)}><Icon name="external" size={14} />Read</button></div>
   </div>
