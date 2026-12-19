@@ -241,6 +241,8 @@ func (s *Server) putConfig(w http.ResponseWriter, r *http.Request) {
 		Theme   *themePut  `json:"theme"`   // PROTOCOL 34 (theme.go)
 		// setup finished (the dashboard's first-run pages): remembered by this PC for every window and browser
 		Onboarded *bool `json:"onboarded"`
+		// Settings → About → "Advanced settings": every setting shows (off: the tuning and developer rows hide)
+		AdvancedSettings *bool `json:"advancedSettings"`
 		// Home's "Set up Orbit" bar (docs/ONBOARDING.md 5): the whole object, replaced; seen is cleaned (cleanSeen)
 		SetupBar *config.SetupBar `json:"setupBar"`
 	}
@@ -417,6 +419,7 @@ func (s *Server) putConfig(w http.ResponseWriter, r *http.Request) {
 		setBool(&c.LANAuto, in.LANAuto)
 		setBool(&c.LeftHomeNotice, in.LeftHomeNotice)
 		setBool(&c.Onboarded, in.Onboarded)
+		setBool(&c.AdvancedSettings, in.AdvancedSettings)
 		if b := in.SetupBar; b != nil {
 			c.SetupBar = config.SetupBar{Done: b.Done, Later: b.Later, Seen: cleanSeen(b.Seen)}
 		}

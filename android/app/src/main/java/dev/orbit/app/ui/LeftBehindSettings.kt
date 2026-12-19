@@ -42,6 +42,8 @@ fun LeftBehindAlertRows(vm: MainViewModel, settings: SettingsData) {
     val store = remember { OrbitSettings.get(context.applicationContext) }
     val style = settings.leftBehindStyle
 
+    // Tuning: Advanced settings only (the values keep applying while hidden).
+    AdvancedOnly {
     ChoiceRow("Sound", "A short double beep on the alarm volume", R.drawable.ic_speaker, style.soundEverySec,
         LeftBehindStyle.SOUND_OPTIONS, LeftBehindStyle::everyLabel) { scope.launch { store.setLeftBehindSound(it) } }
     ChoiceRow("Vibration", "A double buzz in its own rhythm", R.drawable.ic_vibrate, style.vibrateEverySec,
@@ -49,6 +51,7 @@ fun LeftBehindAlertRows(vm: MainViewModel, settings: SettingsData) {
     ChoiceRow("Duration", "Then quiet; the alert stays until answered", R.drawable.ic_sleep, style.durationMin,
         LeftBehindStyle.DURATION_OPTIONS, LeftBehindStyle::durationLabel) { scope.launch { store.setLeftBehindDuration(it) } }
     Divider()
+    }
 
     val fullScreen = remember(tick) { LeftBehindHealth.fullScreenAllowed(context) }
     val issues = remember(tick) { LeftBehindHealth.issues(context) }
@@ -61,6 +64,7 @@ fun LeftBehindAlertRows(vm: MainViewModel, settings: SettingsData) {
         val fix = issue.fix
         SettingRow(issue.text, null, subtitleColor = c.warn) { if (fix != null) TextBtn("Fix", { LeftBehindHealth.open(context, fix) }) }
     }
+    IndexedRow("Test alert") { // Advanced
     Divider()
     SettingRow("Test alert", "Shows here only, with your sound and vibration", icon = R.drawable.ic_play) {
         TextBtn("In 10 s", {
@@ -70,6 +74,9 @@ fun LeftBehindAlertRows(vm: MainViewModel, settings: SettingsData) {
         }, c.muted)
         TextBtn("Now", { LeftBehindAlert.test(context) })
     }
+    }
+    // Diagnostics: Advanced settings only.
+    AdvancedOnly {
     Divider()
     val (used, missing) = remember(tick) { LeftBehindHealth.signals(context) }
     SettingRow("Signals used", used + (missing?.let { "\n$it" } ?: ""), icon = R.drawable.ic_radar,
@@ -77,6 +84,7 @@ fun LeftBehindAlertRows(vm: MainViewModel, settings: SettingsData) {
     // Why the newest real check did (or didn't) alert: time, outcome, and the signals' reason.
     val last = remember(tick) { LeftBehindHealth.lastCheck(context) }
     SettingRow(last ?: "Last check: none yet", if (last == null) "Runs after a disconnect or when your phones move apart" else null)
+    }
     Divider()
 }
 

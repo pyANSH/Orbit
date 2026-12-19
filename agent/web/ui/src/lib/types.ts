@@ -106,6 +106,7 @@ export interface Config {
   labs?: { screen?: boolean; iosPush?: boolean }; modules?: Partial<Modules>; lock?: { mode?: string }; lanPrompt?: boolean;
   island?: Partial<Island>; sync?: Partial<SyncFlags> & { at?: string };
   offFeatures?: string[]; paused?: boolean; orbitOff?: boolean; // features turned off, Orbit paused or off (PROTOCOL 48.3, 48.5)
+  advancedSettings?: boolean; // Settings → About → Advanced settings (lib/advanced.ts)
   [k: string]: unknown;
 }
 

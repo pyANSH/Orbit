@@ -50,11 +50,13 @@ type configEvent struct {
 	On        []string       `json:"onFeatures"`       // the features on: with Off, every feature this PC has
 	Paused    bool           `json:"paused,omitempty"` // Orbit is paused or off (PROTOCOL 48.2)
 	OrbitOff  bool           `json:"orbitOff,omitempty"`
+	Advanced  bool           `json:"advancedSettings"` // Settings → About → "Advanced settings"
 }
 
 func (s *Server) configEvent(c config.Config) configEvent {
 	return configEvent{Labs: c.Labs, Modules: c.Modules, LANPrompt: s.lanPrompt(), Island: c.Island, Sync: c.Sync,
-		Off: s.offFeatures(c), On: s.onFeatures(c), Paused: c.Privacy.Paused(s.opt.Now()), OrbitOff: c.Privacy.Off}
+		Off: s.offFeatures(c), On: s.onFeatures(c), Paused: c.Privacy.Paused(s.opt.Now()), OrbitOff: c.Privacy.Off,
+		Advanced: c.AdvancedSettings}
 }
 
 func init() {
@@ -149,7 +151,8 @@ func (s *Server) watchDevices(ctx context.Context) {
 // overrides, trust and caps may have changed the device list.
 func (s *Server) configChanged(old, new config.Config) {
 	if old.Labs != new.Labs || old.Modules != new.Modules || !islandEqual(old.Island, new.Island) || old.Sync != new.Sync ||
-		!slices.Equal(s.offFeatures(old), s.offFeatures(new)) || old.Privacy.Off != new.Privacy.Off {
+		!slices.Equal(s.offFeatures(old), s.offFeatures(new)) || old.Privacy.Off != new.Privacy.Off ||
+		old.AdvancedSettings != new.AdvancedSettings {
 		s.events.Publish("config", s.configEvent(new))
 	}
 	if old.LANAuto != new.LANAuto {

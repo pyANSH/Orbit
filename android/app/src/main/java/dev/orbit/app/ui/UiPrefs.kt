@@ -27,6 +27,12 @@ class UiPrefs private constructor(private val prefs: SharedPreferences) {
     private val _homeLayout = MutableStateFlow(HomeLayout.read(prefs.getString(HOME_LAYOUT, null), prefs.getString(HOME_STYLE, null)))
     /** Home's look, its sections and the accent (HomeLayout); the accent colours the whole app (OrbitTheme). */
     val homeLayout: StateFlow<HomeLayout> = _homeLayout.asStateFlow()
+    private val _advanced = MutableStateFlow(prefs.getBoolean(ADVANCED, false))
+    /**
+     * About → Advanced settings (off by default): shows the tuning, test and developer rows (SettingsCats.ADVANCED).
+     * Hidden rows keep their values and keep applying.
+     */
+    val advanced: StateFlow<Boolean> = _advanced.asStateFlow()
 
     fun setTheme(value: String) {
         prefs.edit { putString(THEME, value) }
@@ -46,6 +52,11 @@ class UiPrefs private constructor(private val prefs: SharedPreferences) {
     fun setSaverFollow(on: Boolean) {
         prefs.edit { putBoolean(SAVER_FOLLOW, on) }
         _saverFollow.value = on
+    }
+
+    fun setAdvanced(on: Boolean) {
+        prefs.edit { putBoolean(ADVANCED, on) }
+        _advanced.value = on
     }
 
     /** Saves [layout] at once: Home and the theme follow it. The old "Home style" key goes with the first save. */
@@ -79,6 +90,7 @@ class UiPrefs private constructor(private val prefs: SharedPreferences) {
         private const val SAVER = "orbit_saver"
         private const val SAVER_FOLLOW = "orbit_saver_battery_saver"
         private const val SEEN_VERSION = "seen_version"
+        private const val ADVANCED = "advanced_settings"
         /** Settings' old Simple / Advanced choice: removed on start. */
         private const val OLD_SETTINGS_VIEW = "settings_advanced"
 

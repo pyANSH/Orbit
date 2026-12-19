@@ -45,7 +45,7 @@ describe('the shared table', () => {
       remote: 'Mouse and keyboard', screen: 'Screens', voice: 'Voice', automation: 'Automations', agents: 'AI agents', calls: 'Calls and texts', island: 'Island' });
     expect(Object.fromEntries(FEATURE_GROUPS.map((g) => [g.id, g.features]))).toEqual({
       everyday: ['clipboard', 'files', 'find', 'media'], phone: ['notifications', 'calls', 'phone-mic'], screens: ['screen', 'remote'],
-      desk: ['island', 'quick-search', 'automation'], notes: ['notes'], voice: ['voice', 'meetings'], dev: ['agents', 'downloads', 'coding', 'commands'], home: ['home'],
+      desk: ['island', 'quick-search', 'automation', 'music'], notes: ['notes'], voice: ['voice', 'meetings'], dev: ['agents', 'downloads', 'coding', 'commands'], home: ['home'],
     });
   });
   test('groups: unique ids, in the dashboard’s order, plain words', () => {
@@ -150,7 +150,7 @@ describe('the groups a computer shows', () => {
   test('Windows: its shown features only, in each group’s order, no group empty', () => {
     expect(ids(groupsHere('windows'))).toEqual({
       everyday: ['clipboard', 'files', 'find', 'media'], phone: ['notifications', 'calls'], screens: ['screen', 'remote'],
-      desk: ['island', 'quick-search', 'automation'], notes: ['notes'], voice: ['voice', 'meetings'], dev: ['agents', 'downloads', 'coding', 'commands'], home: ['home'],
+      desk: ['island', 'quick-search', 'automation', 'music'], notes: ['notes'], voice: ['voice', 'meetings'], dev: ['agents', 'downloads', 'coding', 'commands'], home: ['home'],
     });
   });
   test('Linux drops what it doesn’t have', () => {
@@ -282,7 +282,7 @@ describe('setup: what to use Orbit for', () => {
     const choice = toggleGroup(g('notes'), toggleGroup(g('desk'), start));
     const r = setupChanges('windows', off, start, choice, false);
     expect(r.changes).toEqual([
-      { id: 'automation', on: false }, { id: 'calendar', on: false }, { id: 'quick-search', on: false }, { id: 'notes', on: true },
+      { id: 'automation', on: false }, { id: 'calendar', on: false }, { id: 'quick-search', on: false }, { id: 'notes', on: true }, { id: 'music', on: false },
     ]);
     // a group picked again after dropping it takes its main parts: the one that was off comes on, the rest stay
     const again = toggleGroup(g('desk'), toggleGroup(g('desk'), start));

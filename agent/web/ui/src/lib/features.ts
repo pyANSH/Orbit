@@ -33,7 +33,7 @@ export const FEATURE_ICON: Record<string, string> = {
   'clip-history': 'list', screenshots: 'image', 'pc-shots': 'camera', files: 'folder', find: 'radar', island: 'app_window',
   alerts: 'battery', sync: 'swap', automation: 'list_checks', calendar: 'calendar', notes: 'note',
   voice: 'mic', dictation: 'type', meetings: 'users', claude: 'message', agents: 'sparkles', 'quick-search': 'search',
-  downloads: 'download', sharemouse: 'mouse', coding: 'leaf', home: 'home', commands: 'terminal',
+  downloads: 'download', sharemouse: 'mouse', coding: 'leaf', home: 'home', commands: 'terminal', music: 'music',
 };
 
 // What a feature hides on this dashboard besides its Settings rows (those name their feature in the settings index):
@@ -79,6 +79,8 @@ export const FEATURE_UI: Record<string, FeatureUI> = {
   // Commands (PROTOCOL 57, CommandsSettings.svelte): off by default; turning it on opens its page, which says what it
   // means the first time. Its switch is the agent's own (PUT /api/savedcommands/on), which keeps that rule.
   commands: { setup: 'cmd-on', master: 'cmd-on' },
+  // the music screen (PROTOCOL 58, Windows, MusicSettings.svelte): off until turned on; its switch is the screen's own
+  music: { master: 'music-on' },
 };
 
 // shortcutFeature: the feature a Home shortcut belongs to ('' none): a shortcut of a feature that is off isn't shown.

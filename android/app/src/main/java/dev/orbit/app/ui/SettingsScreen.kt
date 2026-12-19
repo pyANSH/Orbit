@@ -108,6 +108,8 @@ fun SettingsScreen(
     // prompt) outlives going from the list to the page.
     val setFeature = rememberFeatureSetter(vm)
     val features = remember { loadFeatures(context) }
+    // About → Advanced settings: off hides the advanced rows (SettingsCats.ADVANCED) on every page and in search.
+    val advanced by remember { UiPrefs.get(context) }.advanced.collectAsStateWithLifecycle()
     val groups = remember { loadFeatureGroups(context) }
     val shownList = remember(groups) { groups.flatMap { it.features } }
     // A part of a shown feature of several parts lives on that feature's page.
@@ -179,9 +181,9 @@ fun SettingsScreen(
                         if (sf != null) {
                             val on = dev.orbit.shared.Features.isOn(sf, off)
                             val first = SettingsCats.cat(SettingsCats.page(sf.parts.first()))
+                            // Its on/off is Features' row (the one master switch); here, how it stands.
                             Panel {
-                                SettingRow(sf.name, if (on) sf.line else FeatureText.SOME_PARTS, { switchShown(sf, off, !on, setFeature) },
-                                    icon = first?.icon) { NamedSwitch(on, sf.name) { switchShown(sf, off, it, setFeature) } }
+                                SettingRow(sf.name, if (on) sf.line else FeatureText.SOME_PARTS, icon = first?.icon) { FeatureState(on) }
                             }
                             sf.parts.forEach { part ->
                                 val pk = SettingsCats.cat(SettingsCats.page(part)) ?: return@forEach
@@ -189,7 +191,7 @@ fun SettingsScreen(
                                 val partOn = part !in off
                                 Spacer(Modifier.height(16.dp))
                                 FeatureTop(part, pk, pf?.line, partOn, title = pf?.let { FeatureText.partName(it, sf) } ?: pk.label) { setFeature(part, it) }
-                                if (partOn) CompositionLocalProvider(LocalRowFilter provides RowFilter(pk.id, off)) {
+                                if (partOn) CompositionLocalProvider(LocalRowFilter provides RowFilter(pk.id, off, advanced)) {
                                     CategoryPage(pk.id, vm, state, settings, onShowSsid, onScan, onAdd, onRunSetup, onPermissions) {
                                         if (it == GO_AWAY) open(SettingsCats.CONN, "Away from home") else dialog = it
                                     }
@@ -201,14 +203,14 @@ fun SettingsScreen(
                 }
                 }
             } else if (k == null) {
-                CategoryList(vm, settings, list, query, { query = it }, open, onBack, onTurnOff, off, shownList)
+                CategoryList(vm, settings, list, query, { query = it }, open, onBack, onTurnOff, off, shownList, advanced)
             } else {
                 // A feature's page: while the feature is off, only its switch and one line.
                 val feature = SettingsCats.featureOf(k.id)
                 val featureOn = feature == null || feature !in off
                 // Anything to set besides the page's own switch (Clipboard sync has only its switch).
                 val anything = SettingsCats.ITEMS.any { it.cat == k.id && !SettingsCats.isSwitch(it) }
-                CompositionLocalProvider(LocalSettingTarget provides target, LocalRowFilter provides RowFilter(k.id, off)) {
+                CompositionLocalProvider(LocalSettingTarget provides target, LocalRowFilter provides RowFilter(k.id, off, advanced)) {
                 Column(Modifier.fillMaxSize()) {
                     ScreenHeader(k.label, onBack = close)
                     Column(
@@ -219,7 +221,8 @@ fun SettingsScreen(
                             // The part is all of its shown feature here: the shown feature's words (Features).
                             val line = dev.orbit.shared.Features.shownOf(feature, shownList)?.takeIf { !it.several }?.line
                                 ?: features.firstOrNull { it.id == feature }?.line
-                            FeatureTop(feature, k, line, featureOn) { setFeature(feature, it) }
+                            // Features is the one place to turn it on or off: here, how it stands.
+                            FeatureTop(feature, k, line, featureOn, switch = false) { setFeature(feature, it) }
                         }
                         if (featureOn) {
                             CategoryPage(k.id, vm, state, settings, onShowSsid, onScan, onAdd, onRunSetup, onPermissions) {
@@ -227,7 +230,7 @@ fun SettingsScreen(
                                 if (it == GO_AWAY) open(SettingsCats.CONN, "Away from home") else dialog = it
                             }
                             if (feature != null && !anything && SettingsBlocks.of(k.id).isEmpty()) FeatureNote(FeatureText.NOTHING_TO_SET)
-                        } else FeatureNote(FeatureText.TURN_ON)
+                        } else FeatureOffNote { open(SettingsCats.FEATURES, null) }
                         Spacer(Modifier.navigationBarsPadding())
                     }
                 }
@@ -267,11 +270,11 @@ fun SettingsScreen(
 private fun CategoryList(
     vm: MainViewModel, settings: SettingsData, list: LazyListState, query: String, onQuery: (String) -> Unit,
     open: (String, String?) -> Unit, onBack: () -> Unit, onTurnOff: () -> Unit, off: Set<String> = emptySet(),
-    shown: List<dev.orbit.shared.ShownFeature> = emptyList(),
+    shown: List<dev.orbit.shared.ShownFeature> = emptyList(), advanced: Boolean = true,
 ) {
     val c = Orbit.colors
     val context = LocalContext.current
-    val results = remember(query) { SettingsCats.search(query) }
+    val results = remember(query, advanced) { SettingsCats.search(query, advanced) }
     val orbitOff by vm.orbitOff.collectAsStateWithLifecycle()
     val powerBusy by vm.powerBusy.collectAsStateWithLifecycle()
     val values = rememberCatValues(vm, settings)
@@ -447,6 +450,7 @@ private fun BlockView(
                 Divider()
                 SettingRow("Share battery and network", "Your other devices see this phone's battery and network",
                     { vm.setReportEnabled(!settings.reportEnabled) }) { OrbitSwitch(settings.reportEnabled, vm::setReportEnabled) }
+                IndexedRow("Show Wi-Fi name") {
                 Divider()
                 // On while location was taken away later: said, with the way back (onShowSsid asks again).
                 val resume = rememberResumeTick()
@@ -457,6 +461,7 @@ private fun BlockView(
                     { onShowSsid(!settings.showSsid) }, subtitleColor = if (noLocation) c.warn else c.muted) {
                     if (noLocation) TextBtn("Allow", { onShowSsid(true) })
                     OrbitSwitch(settings.showSsid, onShowSsid)
+                }
                 }
             }
             SectionLabel("Background & battery")
@@ -594,7 +599,7 @@ private fun BlockView(
                 Hint("Experimental. Each session still asks on the PC unless you chose “Always allow” there.")
             } }
         }
-        Block.ADB -> {
+        Block.ADB -> IndexedRow("Use this phone from your PC") { // Advanced: developer
             SectionLabel("Use this phone from your PC")
             Panel { ControlPanel() } // CTRL-CONTRACT: the Orbit app's own way, no adb
             Spacer(Modifier.height(8.dp))
@@ -613,6 +618,14 @@ private fun BlockView(
                 SettingRow("Privacy", "What Orbit keeps, where, and what leaves your devices", { openPrivacy(context) }, icon = R.drawable.tour_shield)
                 Divider()
                 SettingRow("Run setup again", "Connect to your PC and allow the basics, again", onRunSetup, icon = R.drawable.ic_restart)
+                Divider()
+                // Off: tuning, test and developer rows hide; their values stay and keep applying.
+                val prefs = remember { UiPrefs.get(context) }
+                val advanced by prefs.advanced.collectAsStateWithLifecycle()
+                Box(Modifier.then(settingHighlight("Advanced settings"))) {
+                    SettingRow("Advanced settings", "Also show tuning, test and developer settings", { prefs.setAdvanced(!advanced) },
+                        icon = R.drawable.ic_settings) { OrbitSwitch(advanced) { prefs.setAdvanced(it) } }
+                }
             }
         }
     }
@@ -635,9 +648,11 @@ private fun PhoneSaverRows(vm: MainViewModel) {
     SettingRow("Orbit power saver", dev.orbit.shared.PhoneSaver.text(why), { prefs.setSaver(!own) }) {
         OrbitSwitch(own) { prefs.setSaver(it) }
     }
+    IndexedRow("With Battery Saver") { // Advanced
     Divider()
     SettingRow("With Battery Saver", "Turns on with Android's Battery Saver", { prefs.setSaverFollow(!follow) }) {
         OrbitSwitch(follow) { prefs.setSaverFollow(it) }
+    }
     }
 }
 
