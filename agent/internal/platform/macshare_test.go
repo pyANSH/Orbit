@@ -155,6 +155,7 @@ func show(outs []macKeyOut) string {
 // The Mac's key codes and flags the shortcut tests press.
 const (
 	kCmd, kRCmd, kOpt, kShift, kCtl                  = 0x37, 0x36, 0x3A, 0x38, 0x3B
+	kROpt, kE                                        = 0x3D, 0x0E
 	kC, kV, kQ, kTab, kSpace, kBack, kLeft, kEsc, k4 = 0x08, 0x09, 0x0C, 0x30, 0x31, 0x33, 0x7B, 0x35, 0x15
 	fCmd                                             = macFlagCommand | macDevLCmd
 	fOpt                                             = macFlagOption | macDevLAlt
@@ -194,8 +195,30 @@ func TestMacShortcutsOnWindows(t *testing.T) {
 	runKeys(t, "Command and Option alone send nothing", win(), true, []keyStep{
 		{fl, kCmd, fCmd, ""}, {fl, kCmd, 0, ""}, {fl, kOpt, fOpt, ""}, {fl, kOpt, 0, ""},
 	})
-	runKeys(t, "Shift and Control go at once", win(), true, []keyStep{
-		{fl, kShift, fShift, "+A0*"}, {fl, kShift, 0, "-A0*"}, {fl, kCtl, fCtl, "+A2*"}, {fl, kCtl, 0, "-A2*"},
+	runKeys(t, "Shift goes at once; Control alone sends nothing", win(), true, []keyStep{
+		{fl, kShift, fShift, "+A0*"}, {fl, kShift, 0, "-A0*"}, {fl, kCtl, fCtl, ""}, {fl, kCtl, 0, ""},
+	})
+	runKeys(t, "Control is the Windows key: Control+E is Windows+E", win(), true, []keyStep{
+		{fl, kCtl, fCtl, ""},
+		{down, kE, fCtl, "+5B +45*"},
+		{up, kE, fCtl, "-45*"},
+		{fl, kCtl, 0, "-5B*"},
+	})
+	runKeys(t, "Control+Tab stays the next tab; Control+Option+Esc is Ctrl+Alt+Esc", win(), true, []keyStep{
+		{fl, kCtl, fCtl, ""},
+		{down, kTab, fCtl, "+A2 +09*"},
+		{up, kTab, fCtl, "-09*"},
+		{fl, kOpt, fCtl | fOpt, ""},
+		{down, kEsc, fCtl | fOpt, "+A4 +1B*"},
+		{up, kEsc, fCtl | fOpt, "-1B*"},
+		{fl, kOpt, fCtl, "-A2 -A4*"},
+		{fl, kCtl, 0, ""},
+	})
+	runKeys(t, "the right Option key is Alt, never AltGr", win(), true, []keyStep{
+		{fl, kROpt, macFlagOption | macDevRAlt, ""},
+		{down, kE, macFlagOption | macDevRAlt, "+A4 +45*"},
+		{up, kE, macFlagOption | macDevRAlt, "-45*"},
+		{fl, kROpt, 0, "-A4*"},
 	})
 	runKeys(t, "Command+Tab: Alt+Tab, held while Command is", win(), true, []keyStep{
 		{fl, kCmd, fCmd, ""},
@@ -227,13 +250,14 @@ func TestMacShortcutsOnWindows(t *testing.T) {
 		{up, kBack, fOpt, "-08*"},
 		{fl, kOpt, 0, "-A2*"},
 	})
-	runKeys(t, "Command+Shift+4: Windows+Shift+S", win(), true, []keyStep{
+	runKeys(t, "Command+Shift+4: the snipping overlay, once however long it is held", win(), true, []keyStep{
 		{fl, kCmd, fCmd, ""},
 		{fl, kShift, fCmd | fShift, "+A0*"},
-		{down, k4, fCmd | fShift, "+5B +53*"},
-		{up, k4, fCmd | fShift, "-53*"},
-		{fl, kShift, fCmd, "-A0*"},
-		{fl, kCmd, 0, "-5B*"},
+		{down, k4, fCmd | fShift, "-A0 !screenClip*"},
+		{down, k4, fCmd | fShift, ""}, // the key repeats
+		{up, k4, fCmd | fShift, ""},
+		{fl, kShift, fCmd, ""},
+		{fl, kCmd, 0, ""},
 	})
 	runKeys(t, "Command+Space: the launcher; Command+Q: Alt+F4", win(), true, []keyStep{
 		{fl, kCmd, fCmd, ""},
@@ -272,11 +296,11 @@ func TestMacShortcutsOnWindows(t *testing.T) {
 		{fl, kOpt, fCmd, ""},
 		{fl, kCmd, 0, "-A0 -A2*"},
 	})
-	runKeys(t, "the right Command key is the Windows key", win(), true, []keyStep{
-		{fl, kRCmd, macFlagCommand | macDevRCmd, "+5C*"},
-		{down, kV, macFlagCommand | macDevRCmd, "+56*"},
+	runKeys(t, "the right Command key is Command: Ctrl", win(), true, []keyStep{
+		{fl, kRCmd, macFlagCommand | macDevRCmd, ""},
+		{down, kV, macFlagCommand | macDevRCmd, "+A2 +56*"},
 		{up, kV, macFlagCommand | macDevRCmd, "-56*"},
-		{fl, kRCmd, 0, "-5C*"},
+		{fl, kRCmd, 0, "-A2*"},
 	})
 	runKeys(t, "keys held before the mouse left come up on the Mac", win(), true, []keyStep{
 		{fl, kCmd, 0, "-5B*"}, {up, kC, 0, "-43*"},

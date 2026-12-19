@@ -153,12 +153,29 @@ type ShareMouse struct {
 	// Sound: the PCs whose sound plays on this one while they are online (server/pcsound.go). Each mutes its own
 	// speakers meanwhile.
 	Sound []string `json:"sound,omitempty"`
+	// SoundVol: how loud each of those PCs' sound plays here, 0..1 (missing: 1). The volume keys change it while the
+	// mouse is on that PC (server/sharevolume.go); this PC's own volume stays.
+	SoundVol map[string]float64 `json:"soundVol,omitempty"`
+	// MicOff: this PC never lends its microphone to a PC whose sound it plays. Off (the default): a program
+	// recording on such a PC, a call for one, hears this PC's microphone for as long as it records (server/pcmic.go).
+	MicOff bool `json:"micOff,omitempty"`
 	// BrightOff: the brightness keys only ever dim this PC's built-in screen, as without Orbit. Off (the default):
 	// they act on the screen the pointer is on (server/sharebright.go).
 	BrightOff bool `json:"brightOff,omitempty"`
 	// Dim: the screens whose picture Orbit makes darker because their backlight can't be reached, and how far
 	// (platform.BrightResult.Key → 0..1). Such dimming ends with the process, so it is put back at the start.
 	Dim map[string]float64 `json:"dim,omitempty"`
+	// Admin: for each Windows PC (device id), the key its admin password makes (PBKDF2 with that PC's salt and
+	// iterations), typed once on this PC. With it this PC answers that PC's admin helper, and its mouse and keyboard
+	// work on UAC prompts and windows run as administrator there (server/shareadmin.go). Only the key is kept.
+	Admin map[string]ShareAdminKey `json:"admin,omitempty"`
+}
+
+// ShareAdminKey is a Windows PC's admin password as its helper checks it: PBKDF2-HMAC-SHA256(password, Salt, Iter).
+type ShareAdminKey struct {
+	Salt []byte `json:"salt"`
+	Iter int    `json:"iter"`
+	Key  []byte `json:"key"`
 }
 
 // ShareSpot is where another PC's desktop lies beside this one's: its origin (the top left of its primary display)
@@ -907,7 +924,7 @@ func Memory(c Config) *Store {
 		c.Island.newLook()
 	}
 	if sm := c.ShareMouse; !sm.On && !sm.Clipboard && !sm.Accept && sm.Places == nil && sm.Spots == nil && sm.Sound == nil &&
-		!sm.BrightOff && sm.Dim == nil {
+		!sm.BrightOff && sm.Dim == nil && sm.Admin == nil && sm.SoundVol == nil {
 		c.ShareMouse = defaults().ShareMouse
 	}
 	c.fillDefaults(false)
@@ -1228,6 +1245,8 @@ func (c Config) clone() Config {
 	out.ShareMouse.Spots = slices.Clone(c.ShareMouse.Spots)
 	out.ShareMouse.Sound = slices.Clone(c.ShareMouse.Sound)
 	out.ShareMouse.Dim = maps.Clone(c.ShareMouse.Dim)
+	out.ShareMouse.SoundVol = maps.Clone(c.ShareMouse.SoundVol)
+	out.ShareMouse.Admin = maps.Clone(c.ShareMouse.Admin) // the keys' bytes are never changed in place
 	if c.Island.SnoozeUntil != nil {
 		u := *c.Island.SnoozeUntil
 		out.Island.SnoozeUntil = &u

@@ -30,6 +30,8 @@ var brightBar struct {
 	hwnd    uintptr
 	mon     uintptr
 	level   float64
+	volume  bool // the volume bar (ShowVolume): a speaker instead of the sun
+	muted   bool
 	// the window's thread only
 	canvas  pillCanvas
 	font    uintptr
@@ -42,7 +44,28 @@ func ShowBright(res BrightResult) {
 		return
 	}
 	brightBar.Lock()
-	brightBar.mon, brightBar.level = res.at, min(max(res.Level, 0), 1)
+	brightBar.mon, brightBar.level, brightBar.volume, brightBar.muted = res.at, min(max(res.Level, 0), 1), false, false
+	brightBar.Unlock()
+	showBar()
+}
+
+// ShowVolume shows the bar with a speaker at level (0..1; muted: crossed out) on the screen the pointer is on: the
+// sound of this PC as another PC plays it, changed with that PC's volume keys.
+func ShowVolume(level float64, muted bool) {
+	var pt struct{ X, Y int32 }
+	procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
+	mon, _, _ := procMonitorFromPoint.Call(uintptr(uint32(pt.X))|uintptr(uint32(pt.Y))<<32, 2) // MONITOR_DEFAULTTONEAREST
+	if mon == 0 {
+		return
+	}
+	brightBar.Lock()
+	brightBar.mon, brightBar.level, brightBar.volume, brightBar.muted = mon, min(max(level, 0), 1), true, muted
+	brightBar.Unlock()
+	showBar()
+}
+
+func showBar() {
+	brightBar.Lock()
 	start, hwnd := !brightBar.started, brightBar.hwnd
 	brightBar.started = true
 	brightBar.Unlock()
@@ -92,10 +115,10 @@ func brightBarThread() {
 // brightBarDraw draws the bar at the current level and puts it at the bottom centre of the current screen.
 func brightBarDraw(hwnd uintptr) {
 	brightBar.Lock()
-	mon, level := brightBar.mon, brightBar.level
+	mon, level, vol, muted := brightBar.mon, brightBar.level, brightBar.volume, brightBar.muted
 	brightBar.Unlock()
 	work, dpi := monitorWorkDPI(mon)
-	if !brightBarPaint(dpi, level) {
+	if !brightBarPaint(dpi, level, vol, muted) {
 		return
 	}
 	c := &brightBar.canvas
@@ -106,7 +129,7 @@ func brightBarDraw(hwnd uintptr) {
 }
 
 // brightBarPaint draws the bar for a screen at dpi into brightBar.canvas (the window's thread).
-func brightBarPaint(dpi uint32, level float64) bool {
+func brightBarPaint(dpi uint32, level float64, vol, muted bool) bool {
 	s := func(v int32) int32 { return scaleDPI(v, dpi) }
 	f := func(v float64) float64 { return v * float64(dpi) / 96 }
 	w, h := s(brightBarW), s(brightBarH)
@@ -117,13 +140,41 @@ func brightBarPaint(dpi uint32, level float64) bool {
 	px := c.begin()
 	c.fillRound(px, rect{0, 0, w, h}, float64(h)/2, brightBarBG, true)
 
-	// The sun: a disc with eight rays around it.
 	cx, cy := f(brightBarSunX), float64(h)/2
-	dot := func(x, y, r float64) { c.fillBar(px, x-r, x+r, y, 2*r, brightBarFG) }
-	dot(cx, cy, f(4.6))
-	for i := range 8 {
-		a := float64(i) * math.Pi / 4
-		dot(cx+f(8.4)*math.Cos(a), cy+f(8.4)*math.Sin(a), f(1.25))
+	if vol {
+		// A speaker: the box, the cone widening to the right (columns of vertical strokes), and up to two waves for
+		// the level (a cross: muted).
+		col := func(x, half float64) {
+			c.strokePoly(px, [][2]float64{{x, cy - half}, {x, cy + half}}, f(1.1), 1, brightBarFG, 1)
+		}
+		for x := cx - f(9); x <= cx-f(6); x += 0.5 {
+			col(x, f(2.6))
+		}
+		for x := cx - f(6); x <= cx-f(1); x += 0.5 {
+			col(x, f(2.6)+(x-(cx-f(6)))/f(5)*f(4.4))
+		}
+		if muted {
+			c.strokePoly(px, [][2]float64{{cx + f(1.5), cy - f(4)}, {cx + f(9.5), cy + f(4)}}, f(1.6), 1, brightBarFG, 1)
+			c.strokePoly(px, [][2]float64{{cx + f(1.5), cy + f(4)}, {cx + f(9.5), cy - f(4)}}, f(1.6), 1, brightBarFG, 1)
+		} else {
+			if level > 0 {
+				c.strokeArc(px, cx-f(1), cy, f(4.5), f(1.6), math.Pi/6, 2*math.Pi/3, brightBarFG, 1)
+			}
+			if level > 0.5 {
+				c.strokeArc(px, cx-f(1), cy, f(8), f(1.6), math.Pi/6, 2*math.Pi/3, brightBarFG, 1)
+			}
+		}
+	} else {
+		// The sun: a disc with eight rays around it.
+		dot := func(x, y, r float64) { c.fillBar(px, x-r, x+r, y, 2*r, brightBarFG) }
+		dot(cx, cy, f(4.6))
+		for i := range 8 {
+			a := float64(i) * math.Pi / 4
+			dot(cx+f(8.4)*math.Cos(a), cy+f(8.4)*math.Sin(a), f(1.25))
+		}
+	}
+	if muted {
+		level = 0
 	}
 
 	x0, x1, th := f(brightBarTrack0), float64(w)-f(brightBarTrack1), f(brightBarThick)

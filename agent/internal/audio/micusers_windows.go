@@ -107,17 +107,36 @@ func activeSessions(dev unsafe.Pointer) []uint32 {
 	return pids
 }
 
-// exeName is the file name of process pid's program ("" when it can't be read).
+// exeName is the file name of process pid's program ("" when it can't be read). A service of another account
+// (Windows Audio, which records the microphone for a Phone Link call) can't be opened by a program that isn't
+// elevated: its name comes from the process list.
 func exeName(pid uint32) string {
 	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
 	if err != nil {
-		return ""
+		return listedName(pid)
 	}
 	defer windows.CloseHandle(h)
 	buf := make([]uint16, windows.MAX_LONG_PATH)
 	n := uint32(len(buf))
 	if windows.QueryFullProcessImageName(h, 0, &buf[0], &n) != nil {
-		return ""
+		return listedName(pid)
 	}
 	return filepath.Base(windows.UTF16ToString(buf[:n]))
+}
+
+// listedName is process pid's file name in the system's process list ("" when it isn't there).
+func listedName(pid uint32) string {
+	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return ""
+	}
+	defer windows.CloseHandle(snap)
+	var e windows.ProcessEntry32
+	e.Size = uint32(unsafe.Sizeof(e))
+	for err = windows.Process32First(snap, &e); err == nil; err = windows.Process32Next(snap, &e) {
+		if e.ProcessID == pid {
+			return windows.UTF16ToString(e.ExeFile[:])
+		}
+	}
+	return ""
 }

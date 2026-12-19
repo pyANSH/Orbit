@@ -178,6 +178,11 @@ func (DesktopBackend) Input(m platform.Monitor, evs []platform.InputEvent) error
 	return platform.SendInputEvents(m, evs)
 }
 
+func (DesktopBackend) ShareInput(m platform.Monitor, evs []platform.InputEvent) error {
+	platform.FollowInputDesktop()
+	return platform.ShareInputEvents(m, evs)
+}
+
 // followGrabber re-opens the capture on the new desktop when the input desktop changed (a UAC prompt came up or
 // went away).
 type followGrabber struct {

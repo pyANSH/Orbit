@@ -6529,6 +6529,16 @@ button the sharing PC holds when it sends `leave`, goes quiet for 3 s, the reque
 Orbit is paused or the permission becomes deny. A sharing PC whose request gets 404 / 405 shows `update`; 401 /
 403 `refused`. PCs not placed are probed at most once a minute for their size and state.
 
+### 51.5a Admin prompts, volume and the microphone between two PCs
+
+- **Hello v 6, admin prompts** (`server/shareadmin.go`). Lines over the mouse link: `adminset {n}` (the sharing PC has
+  a password typed for this one), `adminask {n, salt, it, nonce}`, `adminproof {n, proof}`, `adminres {n, ok, why,
+  left}` (`why`: wrong | locked | nokey | off | helper | timeout). The PC being controlled never holds the password or
+  the key. Dashboard only: `POST /api/sharemouse/admin` `{"device","password"}`, `DELETE /api/sharemouse/admin?device=`.
+- **Hello v 7, volume.** `vol` shows the level of the PC's sound on the PC the mouse is on.
+- **Microphone.** `GET /api/pc/mic` (a paired PC with the microphone permission): this PC's microphone as 16 kHz mono
+  PCM16, only for a PC in `shareMouse.sound`, unless `shareMouse.micOff`.
+
 ### 51.6 Copy and paste
 
 With `clipboard` on: on arrival this PC's clipboard text goes over (`clip` / `clip set`), unless the system marks

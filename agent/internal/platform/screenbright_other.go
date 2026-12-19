@@ -18,3 +18,9 @@ func ScreenDimRestore(levels map[string]float64) {}
 
 // ShowBright: no bar is drawn here.
 func ShowBright(res BrightResult) {}
+
+// SetVolumeKeys: this system's volume keys aren't watched.
+func SetVolumeKeys(take func(step int) bool) {}
+
+// ShowVolume: no bar is drawn here.
+func ShowVolume(level float64, muted bool) {}

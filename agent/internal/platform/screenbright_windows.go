@@ -148,3 +148,6 @@ func winMonitorName(mon uintptr) string {
 }
 
 var procEnumDisplayDevicesBright = windows.NewLazySystemDLL("user32.dll").NewProc("EnumDisplayDevicesW")
+
+// SetVolumeKeys: this system's volume keys aren't watched.
+func SetVolumeKeys(take func(step int) bool) {}

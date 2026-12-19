@@ -84,6 +84,19 @@ export async function fixNeed(id: string) {
   }
 }
 
+// setAdmin: the admin password of Windows PC id, typed here; that PC's helper checks it (POST /api/sharemouse/admin).
+// Right: only its key is kept here. "" forgets it. → the error to show, "" when it worked.
+export async function setAdmin(id: string, password: string): Promise<string> {
+  try {
+    if (password) await api('/api/sharemouse/admin', { method: 'POST', body: { device: id, password }, timeout: 60000 });
+    else await api(`/api/sharemouse/admin?device=${encodeURIComponent(id)}`, { method: 'DELETE' });
+  } catch (e) {
+    return (e as Error).message;
+  }
+  await loadShare();
+  return '';
+}
+
 // setSound: play PC id's sound on this PC, or stop (PUT "sound": every PC whose sound plays here).
 export function setSound(id: string, on: boolean) {
   if (!sm.share) return;

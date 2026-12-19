@@ -10,12 +10,12 @@ import "orbit/internal/sharemouse"
 // snaps the window, Alt + ← goes a page back). So while the mouse is on such a PC, each shortcut goes over as what
 // does the same thing there.
 //
-// How: the Mac's modifier keys stand for the other system's. Shift is Shift and Control is Ctrl, at once (a game
-// holds them). Command and Option wait for the key or the click they are held for, because what they stand for
-// depends on it: Command is Ctrl for nearly everything, Alt for Command+Tab, the Windows key for the screenshot
-// keys, nothing for Command+← (Home alone). Pressed and let go alone they send nothing: no Start menu, no menu bar
-// lighting up. The right Command key is the Windows key itself, for the shortcuts of Windows that have no Mac
-// twin (right Command+V: the clipboard's history).
+// How: the Mac's modifier keys stand for the other system's, the left and the right key of each alike. Command is
+// Ctrl (Command+N is Ctrl+N), Option is Alt, Control is the Windows key (Control+E is Windows+E), Shift is Shift.
+// Shift goes at once (a game holds it). Command, Option and Control wait for the key or the click they are held
+// for, because what they stand for can depend on it: Command is Alt for Command+Tab, the Windows key for
+// Command+Shift+3, nothing for Command+← (Home alone). Pressed and let go alone they send nothing: no Start menu,
+// no menu bar lighting up.
 
 // The other system's modifiers a Mac modifier can stand for.
 const (
@@ -26,7 +26,7 @@ const (
 	wKinds = 4
 )
 
-// The Mac's modifiers (the right Command key is not one of them: it is the Windows key).
+// The Mac's modifiers.
 const (
 	pShift = iota
 	pCtrl
@@ -36,7 +36,7 @@ const (
 )
 
 // macRemapDefault is what each Mac modifier stands for when no rule says otherwise.
-var macRemapDefault = [pCount]uint8{pShift: wShift, pCtrl: wCtrl, pOpt: wAlt, pCmd: wCtrl}
+var macRemapDefault = [pCount]uint8{pShift: wShift, pCtrl: wWin, pOpt: wAlt, pCmd: wCtrl}
 
 // macRule is one shortcut: the Mac modifiers held (exactly these of Command, Option, Control), the key, and what
 // goes over.
@@ -103,13 +103,18 @@ var macRules = []macRule{
 	{cmd: true, opt: true, shift: shiftNot, vk: 'U', mods: wCtrl, key: 'U'},                     // the page's source
 	{cmd: true, opt: true, shift: shiftHeld, vk: 'V', mods: wCtrl | wShift, key: 'V'},           // paste as plain text
 	{cmd: true, ctrl: true, shift: shiftNot, vk: mkSpace, mods: wWin, key: mkPeriod, win: true}, // emoji
+	{ctrl: true, vk: mkTab, mods: wCtrl, key: mkTab},                                            // the next tab (Control+Tab, as on a Mac)
+	{ctrl: true, opt: true, shift: shiftNot, vk: mkEsc, mods: wCtrl | wAlt, key: mkEsc},         // Ctrl+Alt+Esc: the mouse comes back now
 
-	// Pictures of the screen.
-	{cmd: true, shift: shiftHeld, vk: '3', mods: wWin, key: mkPrtSc, win: true},                  // the whole screen, to a file
-	{cmd: true, shift: shiftHeld, vk: '4', mods: wWin | wShift, key: 'S', win: true},             // a part: pick it
-	{cmd: true, shift: shiftHeld, vk: '5', mods: wWin | wShift, key: 'S', win: true},             // the screenshot tools
-	{cmd: true, ctrl: true, shift: shiftHeld, vk: '3', key: mkPrtSc, win: true},                  // the whole screen, to the clipboard
-	{cmd: true, ctrl: true, shift: shiftHeld, vk: '4', mods: wWin | wShift, key: 'S', win: true}, // a part, to the clipboard
+	// Pictures of the screen. Windows doesn't take Windows+Shift+S from injected keys (it opens Search, as
+	// Windows+S does), so a picture of a part of the screen is an action the PC does itself: the snipping overlay.
+	// It lands on the clipboard and in Pictures\Screenshots. Windows+PrtSc does work, and saves and copies the whole
+	// screen.
+	{cmd: true, shift: shiftHeld, vk: '3', mods: wWin, key: mkPrtSc, win: true},                // the whole screen, to a file
+	{cmd: true, shift: shiftHeld, vk: '4', act: sharemouse.GScreenClip, win: true},             // a part: pick it
+	{cmd: true, shift: shiftHeld, vk: '5', act: sharemouse.GScreenClip, win: true},             // the screenshot tools
+	{cmd: true, ctrl: true, shift: shiftHeld, vk: '3', mods: wWin, key: mkPrtSc, win: true},    // the whole screen, to the clipboard
+	{cmd: true, ctrl: true, shift: shiftHeld, vk: '4', act: sharemouse.GScreenClip, win: true}, // a part, to the clipboard
 
 	// Desktops.
 	{ctrl: true, shift: shiftNot, vk: mkLeft, mods: wCtrl | wWin, key: mkLeft, win: true},   // the desktop to the left
@@ -145,6 +150,8 @@ func macModifierKind(code uint16) (kind int, right, ok bool) {
 		return pOpt, true, true
 	case macCodeLCmd:
 		return pCmd, false, true
+	case macCodeRCmd:
+		return pCmd, true, true
 	}
 	return 0, false, false
 }
@@ -231,22 +238,19 @@ func (r *macRemap) apply(out []macKeyOut) []macKeyOut {
 	return out
 }
 
-// modifierKey is the key pressed over there for one modifier: the same side as the Mac key it comes from where it
-// is the same modifier (the right Shift is the right Shift), the left one otherwise.
+// modifierKey is the key pressed over there for one modifier: the left one, but the right Shift is the right Shift.
+// Never the right Alt: on many Windows layouts that is AltGr, Ctrl and Alt at once.
 func (r *macRemap) modifierKey(w uint8) sharemouse.Key {
-	side := func(kind int, l, rt uint16) sharemouse.Key {
-		if r.as[kind]&w != 0 && r.right[kind] && !r.left[kind] {
-			return macWinKeys[rt]
-		}
-		return macWinKeys[l]
-	}
 	switch w {
 	case wShift:
-		return side(pShift, mkLShift, mkRShift)
+		if r.as[pShift]&w != 0 && r.right[pShift] && !r.left[pShift] {
+			return macWinKeys[mkRShift]
+		}
+		return macWinKeys[mkLShift]
 	case wCtrl:
-		return side(pCtrl, mkLCtrl, mkRCtrl)
+		return macWinKeys[mkLCtrl]
 	case wAlt:
-		return side(pOpt, mkLAlt, mkRAlt)
+		return macWinKeys[mkLAlt]
 	}
 	return macWinKeys[mkLWin]
 }
@@ -263,9 +267,6 @@ func lastReal(out []macKeyOut) []macKeyOut {
 // the mouse left comes up on the Mac).
 func (r *macRemap) modifier(code uint16, down, seen bool) []macKeyOut {
 	k, _ := macShareKey(code)
-	if code == macCodeRCmd { // the Windows key itself
-		return []macKeyOut{{K: k, Up: !down, Real: true}}
-	}
 	kind, right, ok := macModifierKind(code)
 	if !ok {
 		return nil
@@ -281,8 +282,8 @@ func (r *macRemap) modifier(code uint16, down, seen bool) []macKeyOut {
 	switch {
 	case !r.down(kind):
 		r.as[kind] = 0
-	case down && (kind == pShift || kind == pCtrl):
-		r.as[kind] = macRemapDefault[kind] // at once: held for a click, a game, the wheel
+	case down && kind == pShift:
+		r.as[kind] = macRemapDefault[kind] // at once: held for a click, a game
 	}
 	return lastReal(r.apply(nil))
 }
@@ -300,6 +301,9 @@ func (r *macRemap) key(code uint16, k sharemouse.Key, up bool) []macKeyOut {
 		}
 		return []macKeyOut{{K: held.key, Up: true, Real: true}}
 	case isHeld: // the key repeats
+		if held.act == sharemouse.GScreenClip {
+			return nil // one overlay, however long the key is held
+		}
 		if held.act != "" {
 			return []macKeyOut{{G: held.act, Real: true}}
 		}
@@ -325,8 +329,8 @@ func (r *macRemap) key(code uint16, k sharemouse.Key, up bool) []macKeyOut {
 	return lastReal(append(out, macKeyOut{K: to}))
 }
 
-// click: a mouse button is about to go down. Command and Option held for it become Ctrl and Alt now (Command+click
-// opens a link in a new tab and picks several files, as Ctrl+click does there).
+// click: a mouse button is about to go down. Command, Option and Control held for it become Ctrl, Alt and the
+// Windows key now (Command+click opens a link in a new tab and picks several files, as Ctrl+click does there).
 func (r *macRemap) click() []macKeyOut {
 	r.plain()
 	return r.apply(nil)

@@ -413,6 +413,7 @@ func gestureKeys(goos, g string) []platform.Key {
 
 // shareFocusOnFiles: the keyboard is on a list of files (tests say). shareFocusOnFileList: on the files themselves.
 var (
+	shareOpenScreenClip  = func() error { return platform.OpenBrowser("ms-screenclip:") }
 	shareFocusOnFiles    = platform.ShareFocusOnFiles
 	shareFocusOnFileList = platform.ShareFocusOnFileList
 )
@@ -468,6 +469,18 @@ func (in *shareInSession) gesture(goos, g string, v float64) []platform.InputEve
 			logf("sharemouse: the Mac's Delete key stays Backspace in %s", what)
 		}
 		return []platform.InputEvent{{Kind: "key", Keys: []platform.Key{{VK: 0x08}}}}
+	}
+	if g == sharemouse.GScreenClip {
+		// Windows ignores Windows+Shift+S when the keys are injected, so the snipping overlay is opened by its
+		// address instead. Off the input goroutine: the shell can take a moment.
+		if goos == "windows" {
+			go func() {
+				if err := shareOpenScreenClip(); err != nil {
+					logf("sharemouse: the snipping overlay didn't open: %v", err)
+				}
+			}()
+		}
+		return nil
 	}
 	if keys := gestureKeys(goos, g); len(keys) > 0 {
 		return []platform.InputEvent{{Kind: "key", Keys: keys}}

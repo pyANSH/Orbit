@@ -25,7 +25,7 @@
   import PhoneControl from './PhoneControl.svelte';
   import { DIFF, stateOf, twoWays } from '../lib/phonecontrol';
   import { pc, watchPhoneControl } from '../lib/phonecontrol.svelte';
-  import { dragDone, fixNeed, loadShare, moveScreen, setDevices, setOption, setSound, sm } from '../lib/sharemouse.svelte';
+  import { dragDone, fixNeed, loadShare, moveScreen, setAdmin, setDevices, setOption, setSound, sm } from '../lib/sharemouse.svelte';
   import { host } from '../lib/session.svelte';
   import { toast } from '../lib/ui.svelte';
   import {
@@ -43,6 +43,14 @@
     return () => { removeEventListener('focus', again); document.removeEventListener('visibilitychange', again); unwatch(); };
   });
   // the agent's "sharemouse" event
+  // The admin password of a Windows PC, typed here for its permission prompts (setAdmin): never kept on this page.
+  let adminPw = $state<Record<string, string>>({}), adminErr = $state<Record<string, string>>({}), adminBusy = $state('');
+  async function saveAdmin(id: string) {
+    adminBusy = id;
+    adminErr[id] = await setAdmin(id, adminPw[id] ?? '');
+    if (!adminErr[id]) adminPw[id] = '';
+    adminBusy = '';
+  }
   let seenTick = sm.tick;
   $effect(() => { if (sm.tick !== seenTick) { seenTick = sm.tick; loadShare(); } });
 
@@ -401,10 +409,23 @@
 
   {#if share.devices.some((d) => d.kind === 'pc')}
   <div class="group">
+    <!-- per-PC rows carry no s- id: one not in the settings index would be hidden on this feature's page -->
     {#each share.devices.filter((d) => d.kind === 'pc') as d (d.id)}
-      <div class="row" id={`s-share-sound-${d.id}`}><Icon name="speaker" /><span class="grow">Play {d.name}’s sound on {host.here}
+      <div class="row" data-pc={d.id}><Icon name="speaker" /><span class="grow">Play {d.name}’s sound on {host.here}
         <small>{soundLine(d, host.here)}</small></span>
         <button type="button" class="switch" role="switch" aria-checked={!!d.sound} aria-label={`Play ${d.name}’s sound on ${host.here}`} onclick={() => setSound(d.id, !d.sound)}></button></div>
+      {#if d.admin || d.adminCan}
+        <div class="row" data-pc={d.id}><Icon name="shield" /><span class="grow">Use the mouse on {d.name}’s permission prompts
+          {#if d.admin}<small>On. The mouse and keyboard work on UAC prompts and admin windows on {d.name}. {host.here} keeps a key made from the admin password, not the password.</small>
+          {:else}<small>Type the admin password you set in Orbit on {d.name} (Settings, Screens, Admin mode). Without it the mouse comes back here while a UAC prompt is open there.</small>
+            <form class="admin-pw" onsubmit={(e) => { e.preventDefault(); saveAdmin(d.id); }}>
+              <input type="password" autocomplete="off" placeholder="Admin password" aria-label={`${d.name}’s admin password`} bind:value={adminPw[d.id]} disabled={adminBusy === d.id} />
+              <button type="submit" class="btn sm press" disabled={!adminPw[d.id] || adminBusy === d.id}>{adminBusy === d.id ? 'Checking…' : 'Save'}</button>
+            </form>
+            {#if adminErr[d.id]}<small class="err">{adminErr[d.id]}</small>{/if}
+          {/if}</span>
+          {#if d.admin}<button type="button" class="btn sm press" onclick={() => setAdmin(d.id, '')}>Forget</button>{/if}</div>
+      {/if}
     {/each}
   </div>
   {/if}
@@ -510,4 +531,6 @@
   .cmd code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 12.5px; line-height: 1.45; padding: 6px 8px; border-radius: 8px; background: var(--fill, rgba(127, 127, 127, .12)); color: var(--text); user-select: all; }
   .cmd .btn { flex: none; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .admin-pw { display: flex; gap: 8px; margin-top: 6px; }
+  .admin-pw input { flex: 1; min-width: 0; }
 </style>

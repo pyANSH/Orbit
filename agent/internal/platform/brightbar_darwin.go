@@ -155,3 +155,6 @@ func makeBrightBar() bool {
 }
 
 func brightBarColor(c uint32) ID { return cocoa.RGB(uint8(c>>16), uint8(c>>8), uint8(c)) }
+
+// ShowVolume: a Mac shows no volume bar for its sound played elsewhere (the Mac's own keys draw macOS's).
+func ShowVolume(level float64, muted bool) {}
