@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"runtime"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -1063,7 +1064,31 @@ func (in *shareInSession) key(k platform.Key, scan uint16, up bool) []platform.I
 		in.held = append(in.held, k)
 		in.scans[k.VK] = scan
 	}
-	return []platform.InputEvent{{Kind: "vk", Keys: []platform.Key{k}, Scan: scan, Up: up}}
+	ev := platform.InputEvent{Kind: "vk", Keys: []platform.Key{k}, Scan: scan, Up: up}
+	if up || shareModifierKey(k.VK) {
+		return []platform.InputEvent{ev}
+	}
+	// A key that types or acts: the modifiers down here must be the ones that keyboard holds. One left down by
+	// something else (a program that swallowed its release) would turn the key into a shortcut.
+	stray, release := shareStrayModifiers(in.held)
+	if len(stray) == 0 {
+		return []platform.InputEvent{ev}
+	}
+	names := make([]string, len(stray))
+	for i, k := range stray {
+		names[i] = fmt.Sprintf("%#X", k.VK)
+	}
+	logf("sharemouse: %s was down here although %s doesn't hold it: let go before the key typed", strings.Join(names, ", "), in.p.Name)
+	return append(release, ev)
+}
+
+// shareStrayModifiers: tests say.
+var shareStrayModifiers = platform.ShareStrayModifiers
+
+func shareWinKey(vk uint16) bool { return vk == 0x5B || vk == 0x5C }
+
+func shareModifierKey(vk uint16) bool {
+	return shareWinKey(vk) || vk >= 0xA0 && vk <= 0xA5 || vk >= 0x10 && vk <= 0x12
 }
 
 // inject sends evs with SendInputEvents (the server's Screen) on monitor m (nil: the first; wheel and keys don't
@@ -1079,7 +1104,7 @@ func (in *shareInSession) inject(m *platform.Monitor, evs []platform.InputEvent)
 		}
 		m = &mons[0]
 	}
-	err := in.s.opt.Screen.Input(*m, evs)
+	err := in.s.shareInput(*m, evs)
 	if err == nil {
 		return
 	}
@@ -1094,6 +1119,15 @@ func (in *shareInSession) inject(m *platform.Monitor, evs []platform.InputEvent)
 		logf("sharemouse: %s's mouse can't work here now (%s)", in.p.Name, why)
 		in.write(shareLine{T: "cant", Why: why})
 	}
+}
+
+// shareInput injects the shared mouse's input. It never stops for a guessed game: the person's own mouse always
+// works here, whatever is in front.
+func (s *Server) shareInput(m platform.Monitor, evs []platform.InputEvent) error {
+	if si, ok := s.opt.Screen.(shareInputter); ok {
+		return si.ShareInput(m, evs)
+	}
+	return s.opt.Screen.Input(m, evs)
 }
 
 // leave releases every key and button the sharing PC still holds here. back: its left button went home held on
@@ -1116,6 +1150,19 @@ func (in *shareInSession) leave(back bool) {
 		k := in.held[i]
 		evs = append(evs, platform.InputEvent{Kind: "vk", Keys: []platform.Key{k}, Scan: in.scans[k.VK], Up: true})
 	}
+	// Nothing of the keyboard that leaves stays down here: a modifier Windows still takes for held is let go too.
+	if stray, release := shareStrayModifiers(nil); len(stray) > 0 {
+		var names []string
+		for _, k := range stray {
+			if !slices.ContainsFunc(in.held, func(h platform.Key) bool { return h.VK == k.VK }) {
+				names = append(names, fmt.Sprintf("%#X", k.VK))
+				evs = append(evs, platform.InputEvent{Kind: "vk", Keys: []platform.Key{k}, Scan: release[slices.Index(stray, k)].Scan, Up: true})
+			}
+		}
+		if len(names) > 0 {
+			logf("sharemouse: %s was still down here as %s's mouse left: let go", strings.Join(names, ", "), in.p.Name)
+		}
+	}
 	for _, bt := range shareButtons {
 		if in.buttons&bt.bit != 0 {
 			evs = append(evs, platform.InputEvent{Kind: "up", Button: bt.name})
@@ -1125,7 +1172,7 @@ func (in *shareInSession) leave(back bool) {
 	in.mu.Unlock()
 	if len(evs) > 0 {
 		if _, _, mons := in.s.desktop(); len(mons) > 0 {
-			in.s.opt.Screen.Input(mons[0], evs)
+			in.s.shareInput(mons[0], evs)
 		}
 	}
 	if out.probe != nil {

@@ -70,6 +70,8 @@ type pipe struct {
 	renFrames          uint32
 	// target / prime override renderTarget / renderPrime (network playback needs more slack for jitter).
 	target, prime uint32
+	// gaps counts the times the render buffer ran empty while playing, cut the frames dropped for being too many.
+	gaps, cut uint64
 }
 
 func activateClient(dev unsafe.Pointer, flags uint32, bufDur int64) (unsafe.Pointer, error) {
@@ -116,12 +118,17 @@ func (s *pipe) write(data unsafe.Pointer, frames uint32, silent bool) error {
 	var prime uint32
 	if padding == 0 {
 		prime = primeN
+		if s.renRun && !silent {
+			s.gaps++
+		}
 	}
 	limit := min(target, s.renFrames)
 	if padding+prime >= limit {
+		s.cut += uint64(frames)
 		return nil
 	}
 	n := min(frames, limit-padding-prime)
+	s.cut += uint64(frames - n)
 	total := prime + n
 	if total == 0 {
 		return nil

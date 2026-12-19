@@ -83,6 +83,7 @@ func (s *Server) pcListenStream(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusForbidden, permMessage(p, auth.PermListen))
 		return
 	}
+	defer s.pcMicFollow(r.Context(), p)() // programs here hear that PC's microphone meanwhile (pcmic.go)
 	s.listenServe(w, r, linkPCListen, false, r.URL.Query().Get("mute") == "1")
 }
 

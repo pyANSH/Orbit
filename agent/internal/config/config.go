@@ -145,6 +145,9 @@ type ShareMouse struct {
 	// Sound: the PCs whose sound plays on this one while they are online (server/pcsound.go). Each mutes its own
 	// speakers meanwhile.
 	Sound []string `json:"sound,omitempty"`
+	// MicOff: this PC never lends its microphone to a PC whose sound it plays. Off (the default): a program
+	// recording on such a PC, a call for one, hears this PC's microphone for as long as it records (server/pcmic.go).
+	MicOff bool `json:"micOff,omitempty"`
 	// BrightOff: the brightness keys only ever dim this PC's built-in screen, as without Orbit. Off (the default):
 	// they act on the screen the pointer is on (server/sharebright.go).
 	BrightOff bool `json:"brightOff,omitempty"`

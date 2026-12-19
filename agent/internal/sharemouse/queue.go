@@ -34,7 +34,8 @@ const (
 	// Not from the trackpad: what a shortcut of the keyboard means, where the keys for it depend on what is in front
 	// on the device (a Mac's Command+Delete: the file to the bin, or the line back to its start).
 	GDeleteBack = "deleteBack"
-	GDelete     = "delete" // a Mac's Delete key alone: the picked file goes to the bin, in text it is Backspace
+	GDelete     = "delete"     // a Mac's Delete key alone: the picked file goes to the bin, in text it is Backspace
+	GScreenClip = "screenClip" // a Mac's Command+Shift+4: pick a part of the screen to take a picture of
 )
 
 // Key is a Windows virtual key with its scan code (what SendInputEvents' "vk" takes).
