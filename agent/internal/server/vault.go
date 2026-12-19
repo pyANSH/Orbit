@@ -206,6 +206,12 @@ func (s *Server) vaultRoutes() {
 		{"POST", "/dbs", s.vaultCreateDB},
 		{"POST", "/query", s.vaultQuery},
 		{"POST", "/rows", s.vaultAddRow},
+		{"GET", "/bases", s.vaultBases},
+		{"GET", "/base", s.vaultReadBase},
+		{"PUT", "/base", s.vaultWriteBase},
+		{"POST", "/base/query", s.vaultQueryBase},
+		{"POST", "/base/row", s.vaultBaseRow},
+		{"POST", "/base/from-db", s.vaultBaseFromDB},
 	}
 	for _, rt := range routes {
 		s.mux.Handle(rt.method+" /api/vault"+rt.path, s.vaultDev(rt.h))
@@ -266,7 +272,8 @@ func vaultBodyLimit(r *http.Request) int64 {
 	switch {
 	case (p == "/api/vault/file" && r.Method == http.MethodPut) || (p == "/api/vault/upload" || p == "/api/vault/import") && r.Method == http.MethodPost:
 		return vault.MaxFile
-	case p == "/api/vault/note" || p == "/api/vault/append" || p == "/api/vault/props" || p == "/api/vault/rows":
+	case p == "/api/vault/note" || p == "/api/vault/append" || p == "/api/vault/props" || p == "/api/vault/rows" ||
+		p == "/api/vault/base" || p == "/api/vault/base/query" || p == "/api/vault/base/row":
 		return 3 * vault.MaxNote // JSON escaping
 	}
 	return 0
@@ -691,6 +698,100 @@ func (s *Server) vaultAddRow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	noteWritten(w, r, n)
+}
+
+// ---- bases (docs/NOTES.md 9) ------------------------------------------------------------------------------
+
+func (s *Server) vaultBases(w http.ResponseWriter, r *http.Request) {
+	if v := s.vaultOr(w); v != nil {
+		writeJSON(w, http.StatusOK, map[string]any{"bases": v.Bases()})
+	}
+}
+
+func (s *Server) vaultReadBase(w http.ResponseWriter, r *http.Request) {
+	v := s.vaultOr(w)
+	if v == nil {
+		return
+	}
+	f, err := v.ReadBase(qpath(r))
+	if err != nil {
+		vaultErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, f)
+}
+
+func (s *Server) vaultWriteBase(w http.ResponseWriter, r *http.Request) {
+	v := s.vaultOr(w)
+	if v == nil {
+		return
+	}
+	var in struct {
+		Base   *vault.YMap `json:"base"`
+		IfHash string      `json:"ifHash"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Base == nil {
+		if err == nil {
+			err = errors.New("base is required (an object: filters, formulas, properties, views)")
+		}
+		vaultErr(w, err)
+		return
+	}
+	f, err := v.WriteBase(qpath(r), *in.Base, in.IfHash, vaultOrigin(r))
+	if err != nil {
+		vaultErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, f)
+}
+
+func (s *Server) vaultQueryBase(w http.ResponseWriter, r *http.Request) {
+	v := s.vaultOr(w)
+	if v == nil {
+		return
+	}
+	var q vault.BaseQuery
+	if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
+		vaultErr(w, err)
+		return
+	}
+	res, err := v.QueryBase(q)
+	if err != nil {
+		vaultErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) vaultBaseRow(w http.ResponseWriter, r *http.Request) {
+	v := s.vaultOr(w)
+	if v == nil {
+		return
+	}
+	var in vault.BaseRowReq
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		vaultErr(w, err)
+		return
+	}
+	n, err := v.AddBaseRow(in, vaultOrigin(r))
+	if err != nil {
+		vaultErr(w, err)
+		return
+	}
+	noteWritten(w, r, n)
+}
+
+func (s *Server) vaultBaseFromDB(w http.ResponseWriter, r *http.Request) {
+	v := s.vaultOr(w)
+	if v == nil {
+		return
+	}
+	f, err := v.BaseFromDB(qpath(r), vaultOrigin(r))
+	if err != nil {
+		vaultErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"path": f.Path})
 }
 
 // ---- settings (dashboard) -----------------------------------------------------------------------------------

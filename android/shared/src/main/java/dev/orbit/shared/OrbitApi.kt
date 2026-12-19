@@ -528,6 +528,14 @@ class OrbitApi(
         exchange("POST", "/api/vault/query", readTimeoutMs = 20_000, idempotent = true,
             write = jsonBody(encodeJson(VaultQueryRequest(path, text = text?.takeIf { it.isNotBlank() })))) { conn -> decodeVault<VaultQueryResult>(conn) }
 
+    /** `GET /api/vault/bases` (docs/NOTES.md 9): every `.base` file of the vault with its views. */
+    suspend fun vaultBases(): ApiResult<VaultBaseList> = vaultGet("/api/vault/bases")
+
+    /** `POST /api/vault/base/query`: the rows of the base at [path] for its view [view] (index; null = the first). */
+    suspend fun vaultBaseQuery(path: String, view: Int? = null, text: String? = null): ApiResult<VaultBaseResult> =
+        exchange("POST", "/api/vault/base/query", readTimeoutMs = 20_000, idempotent = true,
+            write = jsonBody(encodeJson(VaultBaseQueryRequest(path, view, text?.takeIf { it.isNotBlank() })))) { conn -> decodeVault<VaultBaseResult>(conn) }
+
     /** `GET /api/vault/file`: [sink] gets the body and its size (it must cap what it reads itself). */
     suspend fun <T> vaultFile(path: String, sink: (InputStream, Long?) -> T): ApiResult<T> =
         exchange("GET", "/api/vault/file?download=1&path=${queryEscape(path)}", readTimeoutMs = 60_000, replayable = false, write = null) { conn ->

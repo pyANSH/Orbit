@@ -150,10 +150,29 @@ interface Ctx { o: MdOpts; task: number }
 
 export function renderMarkdown(src: string, o: MdOpts = {}): string {
   const { body } = splitFrontMatter(src);
-  return blocks(body.replace(/\r\n?/g, '\n').split('\n'), { o, task: 0 });
+  return blocks(body.replace(/\r\n?/g, '\n').split('\n'), { o, task: 0 }, true);
 }
 
-function blocks(lines: string[], c: Ctx): string {
+// A ```base block (an Obsidian base written in the note, docs/NOTES.md 9) at the top level of a note is a
+// placeholder: NoteView cuts the HTML there (splitEmbeds) and shows the base's live view in its place. Inside a
+// quote or a list, and on paper, it stays a code block.
+const EMBED = /<div class="base-embed" data-base="([^"]*)"><\/div>/g;
+const unesc = (s: string) => s.replace(/&(amp|lt|gt|quot|#39);/g, (_, e: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[e]!);
+export type Part = { html: string; base?: undefined } | { base: string; html?: undefined };
+// splitEmbeds: rendered HTML → its pieces: HTML, and the source of each ```base block between them.
+export function splitEmbeds(html: string): Part[] {
+  const out: Part[] = [];
+  let last = 0;
+  for (const m of html.matchAll(EMBED)) {
+    if (m.index > last) out.push({ html: html.slice(last, m.index) });
+    out.push({ base: unesc(m[1]) });
+    last = m.index + m[0].length;
+  }
+  if (last < html.length || !out.length) out.push({ html: html.slice(last) });
+  return out;
+}
+
+function blocks(lines: string[], c: Ctx, top = false): string {
   const out: string[] = [];
   let i = 0;
   const para: string[] = [];
@@ -171,6 +190,7 @@ function blocks(lines: string[], c: Ctx): string {
       i++;
       while (i < lines.length && !lines[i].trimStart().startsWith(mark)) code.push(lines[i++]);
       i++;
+      if (top && !c.o.print && lang.toLowerCase() === 'base') { out.push(`<div class="base-embed" data-base="${esc(code.join('\n'))}"></div>`); continue; }
       out.push(`<pre${lang ? ` data-lang="${esc(lang)}"` : ''}><code${lang ? ` class="lang-${esc(lang)}"` : ''}>${esc(code.join('\n'))}</code></pre>`);
       continue;
     }

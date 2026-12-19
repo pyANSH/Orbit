@@ -72,6 +72,20 @@ func (f *fakeOrbit) serveVault(w http.ResponseWriter, r *http.Request, tok strin
 		}
 		w.WriteHeader(200)
 		w.Write(f.vault[p])
+	case "/bases":
+		write(200, map[string]any{"bases": []map[string]any{{"path": "Tasks.base", "name": "Tasks", "views": []map[string]string{{"name": "All", "type": "table"}}}}})
+	case "/base": // the request is kept as the file, for the test to read
+		b, _ := io.ReadAll(r.Body)
+		if _, ok := f.vault[p]; ok {
+			write(409, map[string]string{"error": "that name is taken"})
+			return
+		}
+		f.vault[p] = b
+		write(200, map[string]any{"path": p, "name": "x", "hash": "h", "base": map[string]any{}})
+	case "/base/query":
+		b, _ := io.ReadAll(r.Body)
+		f.vault["_query"] = b
+		write(200, map[string]any{"view": map[string]any{"name": "All", "type": "table", "index": 0}, "rows": []map[string]any{{"path": "T/a.md"}}, "total": 7, "errors": []any{}})
 	default:
 		write(404, map[string]string{"error": "not found"})
 	}
@@ -104,6 +118,42 @@ func TestMCPNotes(t *testing.T) {
 	}
 	if _, isErr := toolText(t, got["5"]); !isErr {
 		t.Error("a .png note was written")
+	}
+}
+
+func TestMCPBases(t *testing.T) {
+	f, o := newFakeOrbit(t)
+	f.tokens["orbx_ok"] = true
+	f.vault["Bases/Taken.base"] = []byte("views: []")
+	saveToken(t, o, "orbx_ok")
+	got := session(t, o, initLine, // calls run concurrently
+		callLine(1, "base_list", `{}`),
+		callLine(2, "base_create", `{"path":"Bases/Open","filters":{"and":["status != \"done\"","file.inFolder(\"Tasks\")"]},"formulas":{"late":"due < today()"}}`),
+		callLine(3, "db_query", `{"path":"Bases/Open.base","view":"All"}`),
+		callLine(4, "base_create", `{"path":"Bases/Taken","filters":"x"}`),
+		callLine(5, "base_create", `{"filters":"x"}`),
+	)
+	if text, isErr := toolText(t, got["1"]); isErr || !strings.Contains(text, `"Tasks.base"`) {
+		t.Errorf("list: %q", text)
+	}
+	if text, isErr := toolText(t, got["2"]); isErr || !strings.Contains(text, "Bases/Open.base") {
+		t.Errorf("create: %q", text)
+	}
+	want := `{"base":{"filters":{"and":["status != \"done\"","file.inFolder(\"Tasks\")"]},"formulas":{"late":"due \u003c today()"},"views":[{"type":"table","name":"Table"}]},"ifHash":"new"}`
+	if string(f.vault["Bases/Open.base"]) != want {
+		t.Errorf("sent %s", f.vault["Bases/Open.base"])
+	}
+	if text, isErr := toolText(t, got["3"]); isErr || !strings.HasPrefix(text, "1 row(s) of 7: ") {
+		t.Errorf("query: %q", text)
+	}
+	if q := string(f.vault["_query"]); q != `{"path":"Bases/Open.base","view":"All"}` {
+		t.Errorf("query sent %s", q)
+	}
+	if text, isErr := toolText(t, got["4"]); !isErr || !strings.Contains(text, "taken") {
+		t.Errorf("create over existing: %q", text)
+	}
+	if _, isErr := toolText(t, got["5"]); !isErr {
+		t.Error("no path accepted")
 	}
 }
 

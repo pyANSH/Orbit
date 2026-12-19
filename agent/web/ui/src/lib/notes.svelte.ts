@@ -376,6 +376,7 @@ export function fileIcon(e: Pick<Entry, 'kind' | 'path'>): string {
   if (e.kind === 'folder') return 'folder';
   if (e.kind === 'note') return 'note';
   const x = extOf(e.path);
+  if (x === 'base') return 'dashboard'; // an Obsidian base (lib/bases.ts)
   if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'svg'].includes(x)) return 'image';
   if (isVideo(e.path)) return 'film';
   if (isMedia(e.path)) return 'music';

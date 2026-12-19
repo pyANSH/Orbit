@@ -102,6 +102,7 @@ import dev.orbit.shared.Markdown
 import dev.orbit.shared.MdBlock
 import dev.orbit.shared.MdTarget
 import dev.orbit.shared.Vault
+import dev.orbit.shared.VaultBases
 import dev.orbit.shared.VaultDb
 import dev.orbit.shared.VaultEntry
 import dev.orbit.shared.VaultFiles
@@ -121,7 +122,7 @@ import java.time.Instant
 // Orbit Notes on the phone (docs/NOTES.md): the vault every paired PC holds, read from the phone's own copy
 // (notes/NotesVault.kt) — so browsing, reading, searching and editing work with no PC in reach. Search, recent notes,
 // folders, a note in reading view, an editor that saves by itself, quick capture to the Inbox, files (fetched when
-// opened), bulk import (files, a folder, a .zip) and databases (these need a PC).
+// opened), bulk import (files, a folder, a .zip), databases and bases (NotesBases.kt; these need a PC).
 
 private sealed interface NotesPage {
     data object Home : NotesPage
@@ -130,6 +131,8 @@ private sealed interface NotesPage {
     data class Edit(val path: String) : NotesPage
     data object Dbs : NotesPage
     data class Db(val db: VaultDb) : NotesPage
+    data object Bases : NotesPage
+    data class Base(val path: String) : NotesPage
 }
 
 private class Snack(val text: String, val action: String? = null, val onAction: (() -> Unit)? = null)
@@ -214,6 +217,7 @@ fun NotesScreen(preferredPc: String?, openNote: String? = null, onBack: () -> Un
         val file = state.entries.firstOrNull { it.path == path }
         when {
             path in state.notes -> push(NotesPage.Note(path, terms))
+            VaultBases.isBase(path) && file?.isFolder != true -> push(NotesPage.Base(path))
             (file != null && file.isFolder) || path == Vault.FILES || path == Vault.INBOX -> push(NotesPage.Folder(path))
             file != null -> openFile(file)
             else -> snack = Snack("That isn't on this phone yet. Pull down to sync.")
@@ -306,6 +310,8 @@ fun NotesScreen(preferredPc: String?, openNote: String? = null, onBack: () -> Un
                     is NotesPage.Note -> page.path.substringBeforeLast('/', "").substringAfterLast('/').ifEmpty { "Notes" }
                     NotesPage.Dbs -> "Databases"
                     is NotesPage.Db -> page.db.name.ifBlank { page.db.path.substringAfterLast('/') }
+                    NotesPage.Bases -> "Bases"
+                    is NotesPage.Base -> page.path.substringAfterLast('/').removeSuffix(VaultBases.EXT)
                     is NotesPage.Edit -> ""
                 }
                 NotesHeader(title, VaultSync.statusText(state.status, now), statusTint(state.status, c), onBack = ::pop) {
@@ -361,7 +367,7 @@ fun NotesScreen(preferredPc: String?, openNote: String? = null, onBack: () -> Un
                         HomePage(
                             vault, state, list, query, { query = it }, liveLists, gone, now, onOpen = ::open, onRetry = ::refresh,
                             onRetryEdits = { scope.launch { vault.retryFailed() } }, onNew = { naming = "" }, onImport = { adding = "" },
-                            onDbs = { push(NotesPage.Dbs) }, onCaptured = { snack = Snack(it) }, onMore = { acting = it },
+                            onDbs = { push(NotesPage.Dbs) }, onBases = { push(NotesPage.Bases) }, onCaptured = { snack = Snack(it) }, onMore = { acting = it },
                         )
                     }
                     is NotesPage.Folder -> Refreshable(refreshing, ::refresh) { FolderPage(state, shown.path, list, gone, onOpen = ::open, onAdd = { adding = shown.path }, onMore = { acting = it }) }
@@ -382,6 +388,8 @@ fun NotesScreen(preferredPc: String?, openNote: String? = null, onBack: () -> Un
                     is NotesPage.Edit -> EditPage(vault, state, shown.path, onDone = ::pop, onMoved = { to -> stack[stack.lastIndex] = NotesPage.Edit(to) })
                     NotesPage.Dbs -> DbsPage(vault, list) { push(NotesPage.Db(it)) }
                     is NotesPage.Db -> DbPage(vault, shown.db, list, onOpen = ::open)
+                    NotesPage.Bases -> BasesPage(vault, list) { push(NotesPage.Base(it.path)) }
+                    is NotesPage.Base -> BasePage(vault, shown.path, list, onOpen = ::open)
                 }
             }
             // Sound plays under the page, so a meeting's notes stay readable while listening.
@@ -626,7 +634,7 @@ private fun HomePage(
     vault: NotesVault, state: NotesVault.State, list: LazyListState, query: String, onQuery: (String) -> Unit,
     checklists: List<NotesVault.ChecklistNote>, gone: Set<String>, now: Instant,
     onOpen: (String, List<String>) -> Unit, onRetry: () -> Unit, onRetryEdits: () -> Unit, onNew: () -> Unit, onImport: () -> Unit,
-    onDbs: () -> Unit, onCaptured: (String) -> Unit, onMore: (VaultEntry) -> Unit,
+    onDbs: () -> Unit, onBases: () -> Unit, onCaptured: (String) -> Unit, onMore: (VaultEntry) -> Unit,
 ) {
     val c = Orbit.colors
     val scope = rememberCoroutineScope()
@@ -703,6 +711,7 @@ private fun HomePage(
                 TextChip("Files", icon = R.drawable.ic_folder) { onOpen(Vault.FILES, emptyList()) }
                 TextChip("Inbox", icon = R.drawable.ic_notes) { onOpen(Vault.INBOX, emptyList()) }
                 TextChip("Databases", icon = R.drawable.ic_table, onClick = onDbs)
+                TextChip("Bases", icon = R.drawable.ic_layout, onClick = onBases)
                 TextChip("Import", icon = R.drawable.ic_upload, onClick = onImport)
             }
         }
@@ -769,6 +778,9 @@ private fun EntryRow(e: VaultEntry, state: NotesVault.State, counts: Map<String,
         e.isNote -> NotesRow(
             R.drawable.ic_notes, e.label, state.notes[e.path]?.let { noteSub(it, showFolder = false) }, meta = ago(e.mtime),
             waiting = state.pending(e.path) != null, onClickLabel = "Open", onLongClick = more, onClick = onClick,
+        )
+        VaultBases.isBase(e.path) -> NotesRow(
+            R.drawable.ic_layout, e.name.removeSuffix(VaultBases.EXT), "Base", meta = ago(e.mtime), onClickLabel = "Open", onLongClick = more, onClick = onClick,
         )
         else -> NotesRow(R.drawable.ic_file, e.name, Format.bytes(e.size), meta = ago(e.mtime), onClickLabel = "Download and open", onLongClick = more, onClick = onClick)
     }

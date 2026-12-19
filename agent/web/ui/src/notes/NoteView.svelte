@@ -7,9 +7,10 @@
   import '../lib/md.css';
   import { onDestroy, tick, untrack } from 'svelte';
   import Icon from '../components/Icon.svelte';
+  import BaseView from './BaseView.svelte';
   import Menu, { type MenuItem } from './Menu.svelte';
   import { api, ApiError } from '../lib/api';
-  import { continueList, indentLines, relPath, renderMarkdown, toggleTask, wordCount, wrapSelection, type TextEdit } from '../lib/markdown';
+  import { continueList, indentLines, relPath, renderMarkdown, splitEmbeds, toggleTask, wordCount, wrapSelection, type TextEdit } from '../lib/markdown';
   import { hereWay, markBroken, paperHtml, pdfMenuItem, savePdf } from '../lib/notepdf';
   import { nextSpeed, speedLabel } from '../lib/fileview';
   import { baseName, cellText, fmtWhen, joinPath, noteFile, parentOf, propText, shownProps, vault, vaultLive, type Note } from '../lib/notes.svelte';
@@ -31,6 +32,7 @@
   const linkMap = $derived(new Map((note?.links || []).map((l) => [l.target, l.path || null])));
   const md = (print = false) => renderMarkdown(note?.content || '', { resolve: (t) => linkMap.get(t) ?? null, dir: parentOf(path), print });
   const html = $derived(note ? md() : '');
+  const parts = $derived(splitEmbeds(html)); // the text, and the ```base blocks shown live between its pieces
   const propList = $derived(note ? shownProps(note) : []);
   const words = $derived(note ? wordCount(mode === 'edit' ? text : note.content) : 0);
   const crumbs = $derived(parentOf(path) ? parentOf(path).split('/') : []);
@@ -113,6 +115,7 @@
   // reading view clicks: links open notes (a missing one is created), tags search, task boxes toggle
   async function click(e: MouseEvent) {
     const t = e.target as HTMLElement;
+    if (t.closest('.bv')) return; // a base shown in the note handles its own clicks
     const box = t.closest<HTMLInputElement>('input[data-task]');
     if (box && note) {
       e.preventDefault();
@@ -129,7 +132,7 @@
       if (au) { au.playbackRate = nextSpeed(au.playbackRate); rate.textContent = speedLabel(au.playbackRate); rate.setAttribute('aria-label', `Playback speed ${speedLabel(au.playbackRate)}`); }
       return;
     }
-    const img = t.closest<HTMLImageElement>('.pic img');
+    const img = t.closest<HTMLImageElement>('.md .pic img');
     if (img?.dataset.path) { e.preventDefault(); onopen(img.dataset.path); return; } // opens large, as a picture file does
     const a = t.closest<HTMLAnchorElement>('a');
     if (!a) return;
@@ -261,7 +264,13 @@
         </dl>
       {/if}
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div class="md" onclick={click} onerrorcapture={(e) => { if (e.target instanceof HTMLImageElement) markBroken(e.target); }}>{@html html}</div>
+      <div class="mdw" onclick={click} onerrorcapture={(e) => { if (e.target instanceof HTMLImageElement && e.target.closest('.md')) markBroken(e.target); }}>
+        {#each parts as part, i (i)}
+          {#if part.base !== undefined}
+            <BaseView inline={part.base} from={path} embedded {onopen} {ontag} {ask} />
+          {:else}<div class="md">{@html part.html}</div>{/if}
+        {/each}
+      </div>
       {#if !note.content.trim()}
         <div class="nempty"><Icon name="pen" size={30} stroke={1.5} /><strong>{note.title}</strong><p>This note is empty.</p>
           <div class="acts"><button type="button" class="btn sm primary press" onclick={() => setMode('edit')}>Start writing</button></div></div>
