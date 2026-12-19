@@ -305,7 +305,14 @@
   let admin = $state<Admin | null>(null), adminBusy = $state(false), adminErr = $state('');
   const adminOf = (r: any): Admin | null => (r && typeof r === 'object' && typeof r.supported === 'boolean'
     ? { supported: r.supported, installed: !!r.installed, on: !!r.on, password: r.password !== false, error: typeof r.error === 'string' ? r.error : '' } : null);
-  onMount(() => { api('/api/screen/admin', { timeout: 8000 }).then((r) => { admin = adminOf(r); }).catch(() => { /* an older Orbit */ }); });
+  // Asked again whenever screen sharing is turned on or off (its API answers 404 while it is off), and a few times
+  // more after a failure (a page opened while Orbit restarts), so the row never stays missing for the page's life.
+  let adminTries = 0;
+  function loadAdmin() {
+    api('/api/screen/admin', { timeout: 8000 }).then((r) => { admin = adminOf(r); adminTries = 0; })
+      .catch(() => { admin = null; if (++adminTries < 4 && m.screen) window.setTimeout(loadAdmin, 3000); });
+  }
+  $effect(() => { if (m.screen) untrack(loadAdmin); else admin = null; });
   async function setAdmin(on: boolean) {
     if (!admin || adminBusy) return;
     adminBusy = true;

@@ -60,6 +60,16 @@ func (platformScreen) Input(m platform.Monitor, evs []platform.InputEvent) error
 	return platform.SendInputEvents(m, evs)
 }
 
+// ShareInput is Input for the shared mouse: it always goes out (platform.ShareInputEvents).
+func (platformScreen) ShareInput(m platform.Monitor, evs []platform.InputEvent) error {
+	return platform.ShareInputEvents(m, evs)
+}
+
+// shareInputter is a Screen with its own way in for the shared mouse; one without it (tests) takes Input.
+type shareInputter interface {
+	ShareInput(m platform.Monitor, evs []platform.InputEvent) error
+}
+
 var errScreenOff = &apiError{http.StatusForbidden, "screen control is turned off on this PC"}
 
 func (s *Server) screenOn() *apiError {

@@ -52,6 +52,8 @@ func init() {
 	extraRoutes = append(extraRoutes, func(s *Server) {
 		s.mux.Handle("GET /api/sharemouse", s.localOnly(s.getShareMouse))
 		s.mux.Handle("PUT /api/sharemouse", s.localOnly(s.putShareMouse))
+		s.mux.Handle("POST /api/sharemouse/admin", s.localOnly(s.shareAdminPost)) // shareadmin.go
+		s.mux.Handle("DELETE /api/sharemouse/admin", s.localOnly(s.shareAdminDelete))
 		// Exactly the gate of POST /api/screen/input: a paired device holding screen control ("ask" is asked by
 		// the handler, on the first arrival), plus this PC's Accept switch (checked inside).
 		s.mux.Handle("POST /api/sharemouse/in", s.devSoft(auth.PermScreenControl, s.shareIn))
@@ -409,6 +411,10 @@ type shareDeviceJSON struct {
 	// Sound: this PC plays that PC's sound (pcsound.go): "playing", "waiting", "offline", "refused", "cant",
 	// "update" or "nooutput". Missing: not asked for.
 	Sound string `json:"sound,omitempty"`
+	// Admin: this PC keeps that PC's admin password (its key), so its mouse works on UAC prompts there
+	// (shareadmin.go). AdminCan: that PC is Windows and its Orbit takes one.
+	Admin    bool `json:"admin,omitempty"`
+	AdminCan bool `json:"adminCan,omitempty"`
 }
 
 type smView struct {
@@ -484,6 +490,8 @@ func (s *Server) smView() smView {
 			}
 			b := sharemouse.Box(rects)
 			j.Free, j.Tile, j.Displays = true, shareSizeJSON{b.W, b.H}, []shareRectJSON{}
+			_, j.Admin = cfg.ShareMouse.Admin[d.dev.ID]
+			j.AdminCan = os == "windows" && st.peerV(d.dev.ID) >= shareHelloAdmin
 			if slices.Contains(cfg.ShareMouse.Sound, d.dev.ID) {
 				j.Sound = nonEmpty(s.pcSoundState(d.dev.ID), soundWaiting)
 			}

@@ -635,6 +635,7 @@ func (s *Server) Start(addr string) error {
 		go s.watchShareMouse(ctx) // shared mouse and keyboard, PROTOCOL 51 (sharemouse.go)
 		go s.watchPCSound(ctx)    // another PC's sound played here (pcsound.go)
 		go s.watchBrightKeys(ctx) // brightness keys for the screen the pointer is on (sharebright.go)
+		s.startPriority()         // above normal while the shared mouse or sound is used (sharepriority.go)
 		s.usageStart(ctx)         // what Orbit spends, counted: PROTOCOL 49.21 (usage.go)
 		s.startVoice(ctx)         // voice commands, PROTOCOL 49 (voice.go)
 		go s.watchGaming(ctx)     // what gaming mode turns off (gaming.go)

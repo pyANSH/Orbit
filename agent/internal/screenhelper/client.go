@@ -144,6 +144,11 @@ func (c *Client) Input(m platform.Monitor, evs []platform.InputEvent) error {
 	return c.callJSON(opInput, inputReq{M: m, Events: evs}, nil)
 }
 
+// ShareInput injects another PC's shared mouse and keyboard in the helper (inputReq.Share).
+func (c *Client) ShareInput(m platform.Monitor, evs []platform.InputEvent) error {
+	return c.callJSON(opInput, inputReq{M: m, Events: evs, Share: true}, nil)
+}
+
 // Open makes this connection capture m at scale.
 func (c *Client) Open(m platform.Monitor, scale float64) error {
 	c.mu.Lock()

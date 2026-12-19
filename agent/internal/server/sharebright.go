@@ -92,7 +92,9 @@ func (s *Server) watchBrightKeys(ctx context.Context) {
 		}
 		return
 	}
+	volumeKeys(s.volumeKey) // the volume keys ride on the same watch (sharevolume.go)
 	<-ctx.Done()
+	volumeKeys(nil)
 	stop()
 	s.brightSave(s.brightSt())
 }

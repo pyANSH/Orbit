@@ -11,6 +11,8 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -91,6 +93,14 @@ type stream struct {
 	once sync.Once
 	done chan struct{}
 	pcm  chan []byte // playback only
+	// playback only, for Health
+	gaps, cut, lost atomic.Uint64
+}
+
+// Health says how the sound given to a player was played: gaps is how often it ran out of sound while playing
+// (silence was heard), cut how much sound it dropped for arriving faster than it plays.
+func (s *stream) Health() (gaps int, cut time.Duration) {
+	return int(s.gaps.Load()), time.Duration(s.cut.Load()+s.lost.Load()) * time.Second / pcmRate
 }
 
 func (s *stream) Stop() {
@@ -104,6 +114,7 @@ func (s *stream) Write(pcm []byte) {
 	case s.pcm <- pcm:
 	case <-s.stop:
 	default:
+		s.lost.Add(uint64(len(pcm) / frameBytes))
 	}
 }
 
@@ -288,6 +299,8 @@ func StartPlayback(id string) (Player, error) {
 					if err := p.write(unsafe.Pointer(&b[0]), uint32(n), false); err != nil {
 						return err
 					}
+					s.gaps.Store(p.gaps)
+					s.cut.Store(p.cut)
 				}
 			}
 		}

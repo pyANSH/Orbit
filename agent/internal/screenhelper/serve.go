@@ -30,6 +30,14 @@ type openReq struct {
 type inputReq struct {
 	M      platform.Monitor      `json:"m"`
 	Events []platform.InputEvent `json:"events"`
+	// Share: the shared mouse and keyboard of another of the person's PCs (ShareInputter), which never stops for a
+	// guessed game. A helper older than this field reads it as ordinary input.
+	Share bool `json:"share,omitempty"`
+}
+
+// ShareInputter is a Backend that injects another PC's shared mouse and keyboard its own way.
+type ShareInputter interface {
+	ShareInput(m platform.Monitor, evs []platform.InputEvent) error
 }
 
 type hello struct {
@@ -166,7 +174,11 @@ func Serve(rw io.ReadWriter, b Backend, gate *Gate) error {
 			if err := json.Unmarshal(p, &in); err != nil {
 				return fmt.Errorf("%w: %v", ErrProtocol, err)
 			}
-			switch err := b.Input(in.M, in.Events); {
+			input := b.Input
+			if si, ok := b.(ShareInputter); ok && in.Share {
+				input = si.ShareInput
+			}
+			switch err := input(in.M, in.Events); {
 			case err == nil:
 				werr = writeMsg(rw, stOK, nil)
 			case errors.Is(err, platform.ErrInputBlocked):

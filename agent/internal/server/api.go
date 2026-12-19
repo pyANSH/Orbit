@@ -188,8 +188,9 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 // publicConfig is the config as the API shows it: the PIN hash and the pairing tokens never leave config.json.
 func publicConfig(c config.Config) config.Config {
 	c.Lock.PinHash = ""
-	c.AgentLink = nil    // the AI agents' token hash; the dashboard reads GET /api/agentlink (docs/PROTOCOL.md 40)
-	c.RemoteAgents = nil // token hashes; the dashboard reads GET /api/agents/remote (PROTOCOL 46)
+	c.AgentLink = nil        // the AI agents' token hash; the dashboard reads GET /api/agentlink (docs/PROTOCOL.md 40)
+	c.RemoteAgents = nil     // token hashes; the dashboard reads GET /api/agents/remote (PROTOCOL 46)
+	c.ShareMouse.Admin = nil // other PCs' admin password keys; GET /api/sharemouse says which PCs have one
 	for i := range c.Devices {
 		c.Devices[i].TokenHash, c.Devices[i].OutToken = "", ""
 		if p := c.Devices[i].Push; p != nil { // the pair's signing key stays in config.json (PROTOCOL 44.6)
