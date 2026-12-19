@@ -150,4 +150,50 @@ class AgentMsgTest {
         assertEquals(listOf(false, false, false), Markdown.parse(once).filterIsInstance<MdBlock.Item>().filter { it.checked != null }.map { it.checked })
         assertEquals(note, Markdown.toggleTask(once, 1))
     }
+
+    // ---- PROTOCOL 42.6: back to the agent's app ----
+
+    private fun withOpen(open: String) = decodeJsonOrNull<AgentMsgList>("""{"messages":[{"id":"a1","kind":"question","open":$open}]}""")!!.messages.single()
+
+    @Test fun parsesAKnownOpen() {
+        val m = withOpen("""{"kind":"t3code","env":"c20f","thread":"1a11","label":"Open in T3 Code","web":"https://app.t3.codes/threads/c20f/1a11","later":1}""")
+        val o = m.openApp!!
+        assertEquals("t3code", o.kind)
+        assertEquals("Open in T3 Code", o.label)
+        assertEquals("https://app.t3.codes/threads/c20f/1a11", o.web)
+        assertEquals("1a11", o.thread)
+    }
+
+    @Test fun noOpenMeansNoButton() {
+        assertNull(decodeJsonOrNull<AgentMsgList>("""{"messages":[{"id":"a1"}]}""")!!.messages.single().openApp)
+    }
+
+    @Test fun ignoresAnUnknownKind() {
+        val m = withOpen("""{"kind":"cursor","thread":"x","label":"Open in Cursor","web":"https://cursor.example/x"}""")
+        assertTrue(m.open != null)
+        assertNull(m.openApp)
+        assertNull(withOpen("""{"thread":"x","label":"Open"}""").openApp)
+    }
+
+    @Test fun dropsAWebLinkThatIsNotHttps() {
+        listOf("http://app.t3.codes/x", "javascript:alert(1)", "t3code://threads/a/b", "", "https://", "https://a b").forEach { web ->
+            val o = withOpen("""{"kind":"t3code","thread":"x","label":"Open in T3 Code","web":"$web"}""").openApp!!
+            assertEquals("", o.web, web)
+            assertEquals("Open in T3 Code", o.label)
+        }
+    }
+
+    @Test fun aMissingLabelGetsTheKindsOwn() {
+        assertEquals("Open in T3 Code", withOpen("""{"kind":"t3code","thread":"x"}""").openApp!!.label)
+    }
+
+    @Test fun openedTextIsThePcsOwn() {
+        assertEquals("Opened in T3 Code", AgentMsgs.openedText(AgentOpenResult(true, text = "Opened in T3 Code"), "Desk", "Open in T3 Code"))
+        assertEquals("Opens after you sign in", AgentMsgs.openedText(AgentOpenResult(true, locked = true, text = "Opens after you sign in"), "Desk", "Open in T3 Code"))
+        assertEquals("Opens on Desk after you sign in", AgentMsgs.openedText(AgentOpenResult(true, locked = true), "Desk", "Open in T3 Code"))
+        assertEquals("Opened in T3 Code", AgentMsgs.openedText(AgentOpenResult(true), "Desk", "Open in T3 Code"))
+        assertEquals("T3 Code didn't open: boom", AgentMsgs.openErrorText(500, "T3 Code didn't open: boom", "Desk"))
+        assertEquals("That message is gone", AgentMsgs.openErrorText(404, "no such message", "Desk"))
+        assertTrue(AgentMsgs.openErrorText(409, "this message has no app to open", "Desk").contains("no app to open"))
+    }
 }

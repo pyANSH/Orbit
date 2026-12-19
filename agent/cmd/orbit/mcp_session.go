@@ -93,7 +93,8 @@ func (s *mcpServer) trackPost(ctx context.Context, event string) {
 	id := t.id
 	t.mu.Unlock()
 	cwd, _ := os.Getwd()
-	body := hookPost{Event: event, Agent: s.title(""), Session: id, Project: cwd, Source: "mcp", Silent: true}
+	body := hookPost{Event: event, Agent: s.title(""), Session: id, Project: cwd, Source: "mcp", Silent: true,
+		Open: hookOpen(os.Getenv, readSmall)}
 	if s.orbit.remote == nil { // a pid means nothing on another machine
 		body.PID = os.Getppid()
 	}
@@ -143,7 +144,8 @@ func (s *mcpServer) presenceNote(ctx context.Context) string {
 	ctx, cancel := context.WithTimeout(ctx, mcpTellWait)
 	defer cancel()
 	cwd, _ := os.Getwd()
-	body := hookPost{Event: "working", Agent: s.title(""), Session: id, Project: cwd, Source: "mcp", Silent: true, Tell: true}
+	body := hookPost{Event: "working", Agent: s.title(""), Session: id, Project: cwd, Source: "mcp", Silent: true, Tell: true,
+		Open: hookOpen(os.Getenv, readSmall)}
 	st, b, err := s.orbit.do(ctx, http.MethodPost, "/api/x/v1/agent/hook", s.orbit.loadToken(), body)
 	if err != nil || st != http.StatusOK {
 		return ""

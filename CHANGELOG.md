@@ -10,6 +10,9 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 
 ### What you will notice
 
+- **Back to your agent's chat.** A message, question or report from an agent running in T3 Code has an
+  **Open in T3 Code** button on the island, the toast and in the Agent inbox: your PC wakes its screen and opens
+  that very chat (after you sign in, if it was locked).
 - **AI agents (5.1.5).** The phone's call screen scrolls whole and keeps a red **Decline**, **Type** and **Speak**
   (check and edit what was heard before it goes) always in reach; a typed answer works next to the buttons too. Calls
   and the island show the project folder, git branch, a one-line summary and the command. Agents can say what they

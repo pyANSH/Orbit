@@ -73,6 +73,7 @@ import dev.orbit.shared.AgentFilter
 import dev.orbit.shared.AgentItem
 import dev.orbit.shared.AgentMsg
 import dev.orbit.shared.AgentMsgs
+import dev.orbit.shared.AgentOpen
 import dev.orbit.shared.AgentSpeech
 import dev.orbit.shared.Format
 import dev.orbit.shared.Markdown
@@ -111,6 +112,17 @@ fun AgentScreen(openKey: String?, onBack: () -> Unit, onNote: (String) -> Unit) 
     BackHandler(enabled = true) { if (shownKey != null) shownKey = null else onBack() }
 
     val shown = state.item(shownKey)
+    // PROTOCOL 42.6: the PC that owns the message opens the agent's app on its chat; how it went shows as a toast.
+    var opening by remember { mutableStateOf<String?>(null) } // the key of the message being opened
+    fun openOnPc(item: AgentItem) {
+        if (opening != null) return
+        opening = item.key
+        scope.launch {
+            val r = inbox.openOnPc(item)
+            opening = null
+            AgentInbox.toast(context, r.text, long = !r.ok)
+        }
+    }
     Column(Modifier.fillMaxSize().background(c.bg).navigationBarsPadding().imePadding()) {
         val waiting = remember(state.items, now.epochSecond / 5) { AgentMsgs.waiting(state.items, now).size }
         val status = when {
@@ -138,8 +150,8 @@ fun AgentScreen(openKey: String?, onBack: () -> Unit, onNote: (String) -> Unit) 
         ) { key ->
             val item = state.item(key)
             when {
-                key == null -> InboxList(state, filter, { filter = it }, now, onOpen = { shownKey = it.key }, onRetry = { scope.launch { runCatching { inbox.refresh() } } })
-                item != null -> MessagePage(inbox, item, now, onDone = { shownKey = null }, onNote = onNote)
+                key == null -> InboxList(state, filter, { filter = it }, now, onOpen = { shownKey = it.key }, opening, ::openOnPc, onRetry = { scope.launch { runCatching { inbox.refresh() } } })
+                item != null -> MessagePage(inbox, item, now, opening == item.key, { openOnPc(item) }, onDone = { shownKey = null }, onNote = onNote)
                 !state.loaded && state.error == null -> NotesEmpty(R.drawable.ic_sparkles, "Getting the message…")
                 else -> NotesEmpty(
                     R.drawable.ic_sparkles, "That message isn't here", state.error ?: "It was removed on the PC, or the PC isn't in reach right now.",
@@ -165,7 +177,10 @@ private fun kindIcon(m: AgentMsg): Int = when (m.kind) {
 }
 
 @Composable
-private fun InboxList(state: AgentInbox.State, filter: AgentFilter, onFilter: (AgentFilter) -> Unit, now: Instant, onOpen: (AgentItem) -> Unit, onRetry: () -> Unit) {
+private fun InboxList(
+    state: AgentInbox.State, filter: AgentFilter, onFilter: (AgentFilter) -> Unit, now: Instant, onOpen: (AgentItem) -> Unit,
+    opening: String?, onOpenOnPc: (AgentItem) -> Unit, onRetry: () -> Unit,
+) {
     val items = remember(state.items, filter) { AgentMsgs.filter(state.items, filter) }
     val list = rememberLazyListState()
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -179,7 +194,7 @@ private fun InboxList(state: AgentInbox.State, filter: AgentFilter, onFilter: (A
         }
         state.refused.forEach { why -> item("refused:$why") { NotesBanner(why) } }
         when {
-            items.isNotEmpty() -> items(items, key = { it.key }, contentType = { "msg" }) { item -> MessageRow(item, now) { onOpen(item) } }
+            items.isNotEmpty() -> items(items, key = { it.key }, contentType = { "msg" }) { item -> MessageRow(item, now, opening, { onOpenOnPc(item) }) { onOpen(item) } }
             state.items.isNotEmpty() -> item("none") { NotesEmpty(kindIconFor(filter), "No ${filter.label.lowercase()} yet") }
             state.error != null -> item("error") { NotesEmpty(R.drawable.ic_cloud_off, "Can't reach your PCs", state.error, "Try again", tint = Orbit.colors.warn, onAction = onRetry) }
             !state.loaded -> item("loading") { NotesEmpty(R.drawable.ic_sparkles, "Looking for messages…") }
@@ -201,7 +216,7 @@ private fun kindIconFor(f: AgentFilter): Int = when (f) {
 }
 
 @Composable
-private fun MessageRow(item: AgentItem, now: Instant, onClick: () -> Unit) {
+private fun MessageRow(item: AgentItem, now: Instant, opening: String?, onOpenOnPc: () -> Unit, onClick: () -> Unit) {
     val c = Orbit.colors
     val m = item.msg
     val open = AgentMsgs.isOpen(m, now)
@@ -224,6 +239,8 @@ private fun MessageRow(item: AgentItem, now: Instant, onClick: () -> Unit) {
             Text(AgentMsgs.stateLabel(m, now), style = MaterialTheme.typography.bodySmall.merge(Tabular), color = if (open) c.warn else c.faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(8.dp))
+        // Back to the agent's chat on the PC ("Open in T3 Code"), without opening the message first.
+        m.openApp?.let { o -> IconBtn(R.drawable.ic_external, "${o.label} on ${item.pcName}", onOpenOnPc, tint = c.text, enabled = opening == null) }
         Column(horizontalAlignment = Alignment.End) {
             m.createdAt?.let { Text(Format.relativeTime(it, now).removeSuffix(" ago"), style = MaterialTheme.typography.labelMedium.merge(Tabular), color = c.faint, maxLines = 1) }
             if (!m.read) {
@@ -240,7 +257,7 @@ private fun MessageRow(item: AgentItem, now: Instant, onClick: () -> Unit) {
  * text, Speak ([SpeakAnswer]), the time left, Dismiss. Answers go to the PC that owns the message.
  */
 @Composable
-private fun MessagePage(inbox: AgentInbox, item: AgentItem, now: Instant, onDone: () -> Unit, onNote: (String) -> Unit) {
+private fun MessagePage(inbox: AgentInbox, item: AgentItem, now: Instant, opening: Boolean, onOpenOnPc: () -> Unit, onDone: () -> Unit, onNote: (String) -> Unit) {
     val c = Orbit.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -346,6 +363,20 @@ private fun MessagePage(inbox: AgentInbox, item: AgentItem, now: Instant, onDone
                 }
                 else -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { TextBtn("Back to the inbox", onDone, c.muted) }
             }
+            m.openApp?.let { o -> OpenAppButtons(o, item.pcName, opening, onOpenOnPc) }
         }
+    }
+}
+
+/**
+ * PROTOCOL 42.6 "Back to the agent's app": [AgentOpen.label] ("Open in T3 Code") has the PC open the chat; "Open here"
+ * opens the hosted app ([AgentOpen.web], always `https://`) in this phone's browser when there is one.
+ */
+@Composable
+internal fun OpenAppButtons(o: AgentOpen, pcName: String, busy: Boolean, onOpenOnPc: () -> Unit) {
+    val context = LocalContext.current
+    GhostButton(if (busy) "Opening on $pcName…" else o.label, onOpenOnPc, Modifier.fillMaxWidth(), icon = R.drawable.ic_external, enabled = !busy)
+    if (o.web.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        TextBtn("Open here", { if (!AgentInbox.openWeb(context, o.web)) AgentInbox.toast(context, "No browser on this phone can open it") }, Orbit.colors.muted)
     }
 }

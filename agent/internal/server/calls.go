@@ -375,7 +375,7 @@ func (s *Server) ToastAction(args string) {
 		s.openLink(id)
 		return
 	}
-	if s.feedToast(rest) || s.linkToast(rest) || s.agentToast(rest) || s.checklistToast(rest) { // linkToast: "orbit:x:…", an agent's notification (agentlink.go); checklistToast: checklists.go
+	if s.feedToast(rest) || s.linkToast(rest) || s.agentToast(rest) || s.agentOpenToast(rest) || s.agentAppToast(rest) || s.checklistToast(rest) { // linkToast: "orbit:x:…", an agent's notification (agentlink.go); checklistToast: checklists.go
 		return
 	}
 	rest, ok := strings.CutPrefix(rest, "call:")

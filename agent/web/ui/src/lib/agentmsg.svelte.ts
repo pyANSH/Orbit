@@ -18,6 +18,19 @@ export interface AgentMsg {
   quiet?: boolean; // it came in the quiet hours, during a pause or from a muted agent: in the inbox only
   tool?: string; // a permission request from an agent's hook (PROTOCOL 42.2): the tool
   session?: string; // the live session it came from, when Orbit knows (PROTOCOL 42): the control screen's card for it
+  open?: AgentOpen; // the agent's chat in its app, to go back to (PROTOCOL 42.6): "Open in T3 Code"
+}
+// AgentOpen: what the PC opens for "Open in T3 Code". The PC builds the link itself; the dashboard only shows the label.
+export interface AgentOpen { kind: string; label: string; web?: string }
+// OPEN_KINDS: the apps the PC can open (its own table, PROTOCOL 42.6), with their default label.
+const OPEN_KINDS: Record<string, string> = { t3code: 'Open in T3 Code' };
+// normOpen: a message's "open" → a well-formed one, or undefined (unknown kind; a web link that isn't https).
+export function normOpen(v: unknown): AgentOpen | undefined {
+  const o = v as Record<string, unknown> | null;
+  if (!o || typeof o !== 'object' || typeof o.kind !== 'string' || !OPEN_KINDS[o.kind]) return undefined;
+  const label = typeof o.label === 'string' && o.label.trim() ? o.label.trim().slice(0, 60) : OPEN_KINDS[o.kind];
+  const web = typeof o.web === 'string' && /^https:\/\/[^\s]+$/.test(o.web) && o.web.length <= 600 ? o.web : '';
+  return { kind: o.kind, label, ...(web ? { web } : {}) };
 }
 export type AgentFilter = 'all' | 'question' | 'report' | 'alert';
 export const AGENT_FILTERS: { id: AgentFilter; label: string }[] = [{ id: 'all', label: 'All' }, { id: 'question', label: 'Questions' }, { id: 'report', label: 'Reports' }, { id: 'alert', label: 'Alerts' }];
@@ -44,6 +57,7 @@ export function normMsg(v: unknown): AgentMsg | null {
     quiet: m.quiet === true,
     ...(str(m.tool, 80) ? { tool: str(m.tool, 80) } : {}),
     ...(str(m.session, 200) ? { session: str(m.session, 200) } : {}),
+    ...(normOpen(m.open) ? { open: normOpen(m.open) } : {}),
   };
 }
 export const normList = (v: unknown): AgentMsg[] => sortNewest((Array.isArray(v) ? v : []).map(normMsg).filter((m): m is AgentMsg => !!m));
@@ -204,6 +218,11 @@ export const leaveAll = () => { agents.queue = []; agents.pinned = ''; };
 
 const put = (m: AgentMsg | null) => { if (m) { agents.list = upsert(agents.list, m); agents.unread = unreadCount(agents.list); } return m; };
 export const answerMsg = async (id: string, answer: string) => put(normMsg(await post(`/api/agent/messages/${enc(id)}/answer`, { answer })));
+// openInApp: the PC opens the agent's chat in its app (wakes the screen; a locked PC opens it after sign-in). → the line to show.
+export async function openInApp(id: string): Promise<string> {
+  const r = await post(`/api/agent/messages/${enc(id)}/open`, {});
+  return typeof r?.text === 'string' && r.text ? r.text : 'Opened';
+}
 export const dismissMsg = async (id: string) => put(normMsg(await post(`/api/agent/messages/${enc(id)}/dismiss`)));
 export async function markRead(ids?: string[]) {
   const before = agents.list;

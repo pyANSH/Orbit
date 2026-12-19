@@ -165,7 +165,7 @@ func existingOrbitCmd(t *hookTarget, src []byte) (hookCmd, bool) {
 		}
 		for _, k := range []string{"command", "bash", "powershell"} {
 			if s, _ := h.vals[k].(string); orbitHookRe.MatchString(s) {
-				found.line, ok = strings.TrimSuffix(s, " --wake"), true // Claude Code's Stop waits for late answers (claudeEntry)
+				found.line, ok = withWSLEnv(strings.TrimSuffix(s, " --wake")), true // Claude Code's Stop waits for late answers (claudeEntry)
 				return
 			}
 		}

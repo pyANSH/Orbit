@@ -500,8 +500,11 @@ func (q quietAnswer) line(kept string) string {
 // notify shows a notification; agent is the name this agent's messages carry (the user can mute it). quiet: Orbit
 // kept it in its list and showed nothing.
 func (o *mcpOrbit) notify(ctx context.Context, agent, title, msg, devices string) (text string, quiet bool, err error) {
-	st, b, err := o.call(ctx, "notify", http.MethodPost, "/api/x/v1/notify",
-		map[string]string{"agent": agent, "title": title, "body": msg, "devices": devices})
+	body := map[string]any{"agent": agent, "title": title, "body": msg, "devices": devices}
+	if op := hookOpen(os.Getenv, readSmall); op != nil { // "Open in T3 Code" on the toast and the phones (PROTOCOL 42.6)
+		body["open"] = op
+	}
+	st, b, err := o.call(ctx, "notify", http.MethodPost, "/api/x/v1/notify", body)
 	var q quietAnswer
 	switch {
 	case err != nil:

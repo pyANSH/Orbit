@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 )
 
@@ -69,6 +70,9 @@ func (s *mcpServer) checklistTool(ctx context.Context, raw json.RawMessage) (str
 	body := map[string]any{"agent": s.title(""), "title": title, "items": a.Items, "intro": a.Intro}
 	if a.KeepDays != nil {
 		body["keepDays"] = *a.KeepDays
+	}
+	if op := hookOpen(os.Getenv, readSmall); op != nil { // "Open in T3 Code" (PROTOCOL 42.6)
+		body["open"] = op
 	}
 	b, err := json.Marshal(body)
 	if err != nil {

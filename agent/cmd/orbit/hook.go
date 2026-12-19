@@ -79,6 +79,7 @@ type hookPost struct {
 	Branch   string   `json:"branch,omitempty"` // the git branch of Project (gitBranch): the context card
 	App      string   `json:"app,omitempty"`    // the app the agent runs in ("T3 Code"), hookApp
 	Tell     bool     `json:"tell,omitempty"`   // Orbit mcp: the presence note in the answer goes to the agent at once
+	Open     *openRef `json:"open,omitempty"`   // the app's chat to go back to ("Open in T3 Code"), hookOpen
 	// hookName: the agent's own event name ("PostToolUse"), for context printed back to it (hookContext); never sent
 	hookName string
 }
@@ -180,7 +181,7 @@ func runHook(args []string) (code int) {
 		return 0
 	}
 	ev.Wait = max(*wait, 0)
-	ev.Branch, ev.App = gitBranch(ev.Project), hookApp(os.Getenv)
+	ev.Branch, ev.App, ev.Open = gitBranch(ev.Project), hookApp(os.Getenv), hookOpen(os.Getenv, readSmall)
 	if *remote == "" { // a pid means nothing on another machine
 		ev.PID = os.Getppid()
 	}

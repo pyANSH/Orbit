@@ -34,8 +34,12 @@ data class AgentMsg(
     val read: Boolean = false,
     /** An open question: its PC writes down a spoken answer ([AgentSpeech]). */
     val speech: Boolean = false,
+    /** Where the agent's chat is (PROTOCOL 42.6), as the PC sent it; use [openApp]. */
+    val open: AgentOpen? = null,
 ) {
     val isQuestion: Boolean get() = kind == QUESTION
+    /** The agent's app to go back to, when its kind is one this app knows ([AgentOpen.usable]); null = no button. */
+    val openApp: AgentOpen? get() = open?.usable()
     val createdAt: Instant? get() = Times.parse(created)
     val expiresAt: Instant? get() = Times.parse(expires)
 
@@ -50,6 +54,37 @@ data class AgentMsg(
         const val DONE = "done"
     }
 }
+
+/**
+ * PROTOCOL 42.6 "Back to the agent's app": [label] is the button's text ("Open in T3 Code"); [web] the hosted app,
+ * only for kinds that have one. [env] / [thread] are informational: the phone never builds a link from them, it asks
+ * the PC (`POST /api/agent/messages/{id}/open`).
+ */
+@Serializable
+data class AgentOpen(
+    val kind: String = "",
+    val env: String = "",
+    val thread: String = "",
+    val label: String = "",
+    val web: String = "",
+) {
+    /** This, when [kind] is known: a label to show, [web] kept only when it is `https://`. Null = ignore it. */
+    fun usable(): AgentOpen? {
+        if (kind !in KNOWN) return null
+        return copy(label = label.trim().ifBlank { DEFAULT_LABELS[kind].orEmpty() }.take(60), web = web.trim().takeIf { isHttps(it) }.orEmpty())
+    }
+
+    companion object {
+        const val T3CODE = "t3code"
+        /** The kinds this app shows a button for; any other is ignored. */
+        val KNOWN = setOf(T3CODE)
+        private val DEFAULT_LABELS = mapOf(T3CODE to "Open in T3 Code")
+        private fun isHttps(u: String): Boolean = u.startsWith("https://", ignoreCase = true) && u.length > 8 && u.none { it.isWhitespace() }
+    }
+}
+
+/** `POST /api/agent/messages/{id}/open`'s answer: [locked] = the PC is locked, it opens after sign-in. */
+@Serializable data class AgentOpenResult(val ok: Boolean = false, val locked: Boolean = false, val text: String = "")
 
 @Serializable data class AgentMsgList(val messages: List<AgentMsg> = emptyList(), val unread: Int = 0)
 
@@ -165,6 +200,15 @@ object AgentMsgs {
         !m.allowText && answer.trim() !in m.options -> "Choose one of the answers"
         else -> null
     }
+
+    /** What to tell the user after asking the PC to open the agent's app: its own words, else a plain one. */
+    fun openedText(r: AgentOpenResult, pcName: String, label: String): String = r.text.trim().ifBlank {
+        if (r.locked) "Opens on $pcName after you sign in" else label.removePrefix("Open ").let { "Opened ${it.ifBlank { "on $pcName" }}" }
+    }
+
+    /** An error answer to `/open`: [errorText], except that 409 means the message has no app to open (any more). */
+    fun openErrorText(code: Int, message: String, pcName: String): String =
+        if (code == 409) "There's no app to open for this message on $pcName" else errorText(code, message, pcName)
 
     /** What to tell the user for an error answer from the agent-messages API. */
     fun errorText(code: Int, message: String, pcName: String): String = when {

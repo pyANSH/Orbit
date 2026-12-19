@@ -68,6 +68,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.orbit.app.R
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.orbit.shared.AgentItem
 import dev.orbit.app.ui.CardShape
 import dev.orbit.app.ui.GhostButton
 import dev.orbit.app.ui.Glyph
@@ -180,6 +182,25 @@ class AgentCallActivity : ComponentActivity() {
         val blocks by produceState<List<MdBlock>>(emptyList(), shown.body) { value = withContext(Dispatchers.Default) { Markdown.parse(shown.body) } }
         val tint = if (call.priority) c.danger else c.live
         val notUnlocked = "Unlock the phone to answer"
+        // PROTOCOL 42.6: the agent's app to go back to; the call carries it, or the inbox knows it.
+        val inboxState by AgentInbox.get(this@AgentCallActivity).state.collectAsStateWithLifecycle()
+        val openItem = remember(call, inboxState) {
+            val known = inboxState.item("${call.pc}/${call.id}")
+            val msg = if (call.open?.usable() != null) call.question() else known?.msg
+            msg?.takeIf { it.openApp != null }?.let { AgentItem(call.pc, call.pcName.ifBlank { known?.pcName ?: "your PC" }, it) }
+        }
+        var opening by remember(call.id) { mutableStateOf(false) }
+        fun openOnPc(item: AgentItem) {
+            if (opening) return
+            opening = true
+            afterUnlock({ opening = false; problem = "Unlock the phone to open it" }) {
+                scope.launch {
+                    val r = AgentInbox.get(this@AgentCallActivity).openOnPc(item)
+                    opening = false
+                    AgentInbox.toast(this@AgentCallActivity, r.text, long = !r.ok)
+                }
+            }
+        }
 
         fun send(answer: String) {
             if (sending != null || answer.isBlank()) return
@@ -278,6 +299,13 @@ class AgentCallActivity : ComponentActivity() {
                             else GhostButton(o, { send(o) }, Modifier.fillMaxWidth(), enabled = sending == null)
                         }
                     }
+                }
+                // Back to the agent's chat (not on a securely locked phone: it shows once unlocked, like the details).
+                val back = openItem?.takeIf { !locked }
+                if (back != null) item("open") {
+                        Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            back.msg.openApp?.let { o -> dev.orbit.app.ui.OpenAppButtons(o, back.pcName, opening) { openOnPc(back) } }
+                        }
                 }
             }
             // The dock: always on screen, above the keyboard.

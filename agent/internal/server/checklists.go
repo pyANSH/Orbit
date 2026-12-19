@@ -65,6 +65,7 @@ func (s *Server) linkChecklist(w http.ResponseWriter, r *http.Request) {
 		Items    []json.RawMessage `json:"items"`
 		Intro    string            `json:"intro"`
 		KeepDays *int              `json:"keepDays"`
+		Open     *AgentOpen        `json:"open"` // the agent's chat to go back to (PROTOCOL 42.6), ids only
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, checklistMaxBody)
 	if !decode(w, r, &in) {
@@ -117,7 +118,7 @@ func (s *Server) linkChecklist(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	hushed, _, until := s.agentHush(agent, caller.name, s.opt.Now())
-	s.checklistAnnounce(caller.ext, by, n.Path, title, len(steps), hushed)
+	s.checklistAnnounce(caller.ext, by, n.Path, title, len(steps), hushed, agentOpenOf(in.Open, by))
 	out := map[string]any{"path": n.Path, "title": title, "steps": len(steps), "keep": keep, "made": now.UTC().Format(time.RFC3339)}
 	if hushed {
 		out["quiet"] = true
@@ -163,7 +164,7 @@ func checklistAlertTitle(by, title string) string { return "Checklist from " + b
 // checklistAnnounce tells the user a checklist arrived, like an agent's notify: an entry in the notification list,
 // a toast here (clicked: the checklist opens) and an alert on every phone and PC carrying the note's path. Quiet
 // (hushed): the list entry only; Do Not Disturb: no toast here.
-func (s *Server) checklistAnnounce(ext, by, p, title string, steps int, hushed bool) {
+func (s *Server) checklistAnnounce(ext, by, p, title string, steps int, hushed bool, open *AgentOpen) {
 	head := checklistAlertTitle(by, title)
 	text := "1 step"
 	if steps != 1 {
@@ -176,10 +177,11 @@ func (s *Server) checklistAnnounce(ext, by, p, title string, steps int, hushed b
 		return
 	}
 	if !s.dndOn() {
-		s.notify(platform.Note{Device: by, Title: head, Text: text, Args: platform.ToastPrefix + "checklist:" + url.PathEscape(p)})
+		s.notify(platform.Note{Device: by, Title: head, Text: text, Args: platform.ToastPrefix + "checklist:" + url.PathEscape(p),
+			Buttons: openRefButtons(open)})
 	}
 	s.send(s.newMsg(model.MsgAlert, model.MsgToAll, model.AlertBody{Title: head, Text: text, DeviceID: s.cfg.ID(),
-		Kind: model.AlertApp, App: by, Note: p}))
+		Kind: model.AlertApp, App: by, Note: p, Open: open}))
 }
 
 // checklistToast handles "orbit:checklist:<escaped path>" toast clicks: Notes opens on it. false = not ours.

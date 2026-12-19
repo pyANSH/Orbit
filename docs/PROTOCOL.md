@@ -3353,6 +3353,60 @@ tool_done; `permission.asked` / `permission.updated` → needs, kind permission;
 `session.error` → stop "Stopped: an error"; `session.deleted` → end. It uses opencode 1.x's plugin API: opencode 2
 runs 2.x plugins only, and 1.x's `permission.ask` plugin hook is never called, so permissions stay in opencode.
 
+### 42.6 Back to the agent's app ("Open in T3 Code")
+
+An agent message (40: alert, question, report; also a hook's permission question, 42.2) may say where the agent's
+chat is, so the user can go back to it from Orbit. Code: `cmd/orbit/hook_open.go` (agent side),
+`server/agentopen.go` (PC side).
+
+**Sent by the agent** (`Orbit hook`, every hook event; `Orbit mcp`, every `POST /api/x/v1/agent/messages` and its
+session events): `open: {kind, env?, thread}`, **ids only, never a link**. Each id matches `[A-Za-z0-9:_-]{1,128}`.
+Kinds Orbit knows (the PC's own table, `openKinds`; anything else is dropped and logged, the message still goes out):
+
+| kind | Recognised by | env | thread | Opened on the PC | `web` |
+|---|---|---|---|---|---|
+| `t3code` | `T3CODE_THREAD_ID` in the agent's environment | trimmed `<T3 home>/userdata/environment-id`; T3 home = `$T3CODE_HOME`, else `$HOME/.t3`, else `%USERPROFILE%\.t3` (required) | `T3CODE_THREAD_ID` (a UUID, or `thread:subagent:<hex>`) | `t3code://threads/<env>/<thread>` | `https://app.t3.codes/threads/<env>/<thread>` |
+| `cursor`, `vscode` | not built yet: reserved rows of the same table | | | | |
+
+Also sent by `Orbit mcp` on `POST /api/x/v1/notify` (40) and the checklist tool's post: those have no agent message,
+so their toast button carries the checked ids (`orbit:agent-app:<kind>/<env>/<thread>`, checked again when pressed)
+and their phone alert (`AlertBody.open`, like a hook session's alerts) carries `open`.
+
+**Under WSL** the agent's `Orbit.exe` (Windows) sees Linux variables only through `WSLENV`; it needs
+`T3CODE_THREAD_ID:HOME/p:WSL_DISTRO_NAME` there, added to the `WSLENV` already set (T3 Code sets
+`WSLENV=T3CODE_DESKTOP_HOST_SCOPE`; never replaced). `HOME/p` arrives as `\\wsl.localhost\<distro>\home\<you>` (or
+`\\wsl$\…`), and the environment id is read from `%HOME%\.t3\userdata\environment-id` over that path (HOME is tried
+before `%USERPROFILE%`). Orbit writes this itself (`cmd/orbit/hook_wsl.go`) wherever it launches `/mnt/…/Orbit.exe`:
+
+- Hook commands (Claude Code, Codex, Gemini, Cursor…): `WSLENV="${WSLENV:+$WSLENV:}T3CODE_THREAD_ID:HOME/p:WSL_DISTRO_NAME" /mnt/c/…/Orbit.exe hook`.
+  Recognised as Orbit's with or without the prefix; running `hook install <agent> --write` again adds it to an older line.
+- opencode's plugin: the spawned `Orbit.exe` gets the same `WSLENV` appended.
+- Claude Code's MCP server: `hook install claude --write` (with `--exe /mnt/…/Orbit.exe`) also sets `env.WSLENV` to
+  `${WSLENV:-}:T3CODE_THREAD_ID:HOME/p:WSL_DISTRO_NAME` on each `Orbit.exe mcp` server in `~/.claude.json` next to the
+  settings file (user and per-project servers; one already naming `T3CODE_THREAD_ID` is left alone; an existing value
+  gets the names appended; the file is backed up first). By hand:
+  `claude mcp add --scope user orbit -e 'WSLENV=${WSLENV:-}:T3CODE_THREAD_ID:HOME/p:WSL_DISTRO_NAME' -- /mnt/c/…/Orbit.exe mcp`.
+- Not covered: Copilot's hooks run `Orbit.exe` without a shell (no prefix possible); set `WSLENV` in the shell that starts it.
+
+Without them no `open` is sent. The Windows Orbit opens the link (T3 Code's desktop app runs on Windows).
+
+**In the message JSON** (`GET /api/agent/messages`, the `agentmsg` event, the post's answer): `open: {kind, env,
+thread, label, web?}`; `label` is the button's text ("Open in T3 Code"), `web` only for kinds with a hosted app
+(always `https://`). A hook session keeps the last valid `open` it was sent; its permission questions carry it.
+
+**Opening it**: `POST /api/agent/messages/{id}/open` `{}` (perm `notify`, like `/answer`: the local dashboard and
+paired devices; a phone sends it to the PC whose list it read the message from, as with `/answer`) → `200 {ok: true,
+locked?: true, text}`: the PC turns its screen on (as the other wake features, `platform.WakeDisplay`) and hands the
+link built from its table to the system (Windows `ShellExecute`, macOS `open`, Linux `xdg-open`). A locked PC is
+not unlocked: `locked: true`, `text: "Opens after you sign in"`; otherwise `text: "Opened in T3 Code"`. Errors
+`{error}`: 404 no such message, 409 `this message has no app to open`, 500 the system couldn't open it, 403 no
+`notify` permission. The island card (alerts, and questions with at most one answer button: it holds 3), the toast
+(button, `orbit:agent-open:<id>`), a hook session's island status card and the dashboard (full page and inbox) offer
+the same as a button labelled `label`.
+
+`POST /api/agent/open` `{kind, env, thread}` (perm `notify`) opens a reference without a message (a notify or
+checklist alert on a phone): checked against the table as above, same answer; 400 for an unknown kind or a bad id.
+
 ## 43. Better file transfers: resume, folders, 8 GB, offline queue (v4.9)
 
 Files still travel as in 10: the sender puts the file on one agent, a `share` Msg names it (`fileId` + `via`), the

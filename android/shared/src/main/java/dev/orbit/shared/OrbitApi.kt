@@ -605,6 +605,14 @@ class OrbitApi(
         exchange("POST", "/api/agent/messages/${queryEscape(id)}/dismiss", readTimeoutMs = 15_000, idempotent = true,
             write = jsonBody("{}")) { conn -> decodeVault<AgentMsg>(conn) }
 
+    /**
+     * Opens the agent's app on the PC (PROTOCOL 42.6) for message [id]: 404 gone, 409 no app to open, 500 the PC
+     * couldn't. Opening twice only focuses the chat again, so a retry is harmless.
+     */
+    suspend fun agentOpen(id: String): ApiResult<AgentOpenResult> =
+        exchange("POST", "/api/agent/messages/${queryEscape(id)}/open", readTimeoutMs = 15_000, idempotent = true,
+            write = jsonBody("{}")) { conn -> decodeVault<AgentOpenResult>(conn) }
+
     /** Marks messages read ([ids] empty = all of them). */
     suspend fun agentRead(ids: List<String>): ApiResult<Unit> =
         exchange("POST", "/api/agent/messages/read", readTimeoutMs = 15_000, idempotent = true,
