@@ -77,6 +77,7 @@ type AgentSession struct {
 	asked    time.Time       // the last permission question
 	told     string          // what this session was last told of the user: "" (nothing yet) | desk | away (hookPresenceNote)
 	once     map[string]bool // tools the user answered "Allow once" for in this session (hookAsk offers the session first)
+	open     *AgentOpen      // the app's chat to go back to (agentopen.go), as the last event that had one said
 }
 
 // AgentProgress is how far a session's plan is: Done of Total items finished (Total 1 to hookPlanMax). Only what
@@ -205,6 +206,8 @@ type hookEvent struct {
 	// Tell: the caller hands hookAnswer.Presence to the agent at once (Orbit mcp appends it to a tool's answer), so a
 	// "working" event may carry the presence note too; tool_done always may.
 	Tell bool `json:"tell"`
+	// Open: the app's chat to go back to ("Open in T3 Code", agentopen.go): ids only, the link is built here
+	Open *AgentOpen `json:"open"`
 }
 
 // hookAnswer is what the endpoint answers.
@@ -278,6 +281,9 @@ func (s *Server) linkAgentHook(w http.ResponseWriter, r *http.Request) {
 		}
 		if a := platform.CleanDisplay(in.App, 40); a != "" {
 			ss.App = a
+		}
+		if o := agentOpenOf(in.Open, agent); o != nil {
+			ss.open = o
 		}
 		if pid > 0 {
 			ss.PID = pid
@@ -559,15 +565,29 @@ func (s *Server) hookStatus(ctx context.Context, ss AgentSession, verb, text, ac
 		line += ": " + text
 	}
 	if s.hookPresence(ctx).AtPC {
-		s.ShowCard(platform.IslandCard{ID: "agent-session:" + ss.ID, Kind: "info", Icon: "sparkles", Title: title, Text: line,
-			Accent: accent, Until: time.Now().Add(hookStatusTTL)}, nil)
+		card := platform.IslandCard{ID: "agent-session:" + ss.ID, Kind: "info", Icon: "sparkles", Title: title, Text: line,
+			Accent: accent, Until: time.Now().Add(hookStatusTTL)}
+		var on func(string)
+		if o := ss.open; o != nil { // back to the agent's chat (agentopen.go)
+			card.Buttons = []platform.IslandButton{{ID: "app", Label: o.Label, Primary: true}}
+			on = func(b string) {
+				if b != "app" {
+					return
+				}
+				if _, err := s.openAgentApp(o); err != nil {
+					logf("agents: open from the island: %v", err)
+				}
+			}
+		}
+		s.ShowCard(card, on)
 		return "island"
 	}
 	if !s.dndOn() {
-		s.notify(platform.Note{Device: ss.Agent, Title: title, Text: line, Args: platform.ToastPrefix + "agent:" + agentInbox})
+		s.notify(platform.Note{Device: ss.Agent, Title: title, Text: line, Args: platform.ToastPrefix + "agent:" + agentInbox,
+			Buttons: openRefButtons(ss.open)})
 	}
 	s.send(s.newMsg(model.MsgAlert, model.MsgToAll, model.AlertBody{Title: agentAlertTitle(ss.Agent, title), Text: line,
-		DeviceID: s.cfg.ID(), Kind: model.AlertApp, App: ss.Agent}))
+		DeviceID: s.cfg.ID(), Kind: model.AlertApp, App: ss.Agent, Open: ss.open}))
 	return "devices"
 }
 
@@ -692,7 +712,7 @@ func (s *Server) hookAsk(ctx context.Context, key string, ss AgentSession, in ho
 	m := &AgentMsg{ID: config.RandomHex(8), Kind: "question", Agent: ss.Agent, Title: cleanText(title, 4*agentTitleMax),
 		Body: body.String(), Level: "warn", Options: opts, State: "open", Created: now, Expires: now.Add(wait),
 		Device: s.hookDevice(key), Ext: hookExt(key), Session: key, Tool: tool, Review: review, Quiet: hushed, Until: until.UTC(), Repeat: repeat,
-		Project: ss.Project, Branch: ss.Branch, App: ss.App, Summary: platform.CleanDisplay(in.Note, 140), Command: summary,
+		Project: ss.Project, Branch: ss.Branch, App: ss.App, Open: ss.open, Summary: platform.CleanDisplay(in.Note, 140), Command: summary,
 		Fallback:  hookFallback(away),
 		AllowText: true} // a typed answer is a Deny that tells the agent what to do instead (permissionDecision)
 	m.Title, m.Body = splitTitle(m.Title, m.Body)

@@ -9,7 +9,7 @@
   import { fade, fly, scale } from 'svelte/transition';
   import Icon from './Icon.svelte';
   import { ApiError } from '../lib/api';
-  import { RING_SECONDS, agents, answerMsg, byMsgId, callLine, countdown, dismissMsg, hurry, kindIcon, leaveAll, leavePage, levelOf, loadAgentMsgs, markRead, optionKey, pageOrder, stateOf, waiting, when } from '../lib/agentmsg.svelte';
+  import { RING_SECONDS, agents, answerMsg, byMsgId, callLine, countdown, dismissMsg, hurry, kindIcon, leaveAll, leavePage, levelOf, loadAgentMsgs, markRead, openInApp, optionKey, pageOrder, stateOf, waiting, when } from '../lib/agentmsg.svelte';
   import { renderMarkdown } from '../lib/markdown';
   import { openSheet, reduced, toast, ui } from '../lib/ui.svelte';
 
@@ -104,6 +104,14 @@
     if (ui.sheet === 'notes') { ui.sheet = ''; await tick(); }
     openSheet('notes', path);
   }
+  // back to the agent's chat in its app, on this PC (PROTOCOL 42.6)
+  async function openApp() {
+    if (!m || busy) return;
+    busy = 'app'; err = '';
+    try { toast(await openInApp(m.id)); }
+    catch (e) { err = (e as Error).message; }
+    finally { busy = ''; }
+  }
   function textKey(e: KeyboardEvent) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); answer(text); } }
   // links inside the body: notes open in Notes; tags and task boxes do nothing here
   function click(e: MouseEvent) {
@@ -186,9 +194,11 @@
             {#if m.kind === 'question' && open}
               {#if left}<span class="left" class:hurry={hurry(m.expires, agents.now)} title="After that the agent stops waiting"><Icon name="clock" size={14} /><span>Expires in <b>{left}</b></span></span>{/if}
               <span class="grow"></span>
+              {#if m.open}<button type="button" class="btn ghost press" disabled={!!busy} onclick={openApp}>{#if busy === 'app'}<span class="spin"></span>{/if}{m.open.label}</button>{/if}
               <button type="button" class="btn ghost press" disabled={!!busy} onclick={dismiss}>{#if busy === 'dismiss'}<span class="spin"></span>{/if}Dismiss</button>
             {:else}
               {#if m.note}<button type="button" class="btn press" onclick={() => openNote(m.note!)}><Icon name="note" size={15} />Open in Notes</button>{/if}
+              {#if m.open}<button type="button" class="btn press" disabled={!!busy} onclick={openApp}>{#if busy === 'app'}<span class="spin"></span>{/if}{m.open.label}</button>{/if}
               <span class="grow"></span>
               {#if m.kind === 'alert' && (!m.read || m.urgent)}
                 <button type="button" class="btn primary press" data-first disabled={!!busy} onclick={dismiss}>{#if busy === 'dismiss'}<span class="spin"></span>{:else}<Icon name="check" size={15} />{/if}Got it</button>

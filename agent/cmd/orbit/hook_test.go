@@ -407,7 +407,7 @@ func TestHookCommand(t *testing.T) {
 	for in, want := range map[string]string{
 		"/usr/bin/orbit": "/usr/bin/orbit hook",
 		`C:\Users\me\AppData\Local\Programs\Orbit\Orbit.exe`: `"C:\Users\me\AppData\Local\Programs\Orbit\Orbit.exe" hook`,
-		"/mnt/c/Program Files/Orbit/Orbit.exe":               `"/mnt/c/Program Files/Orbit/Orbit.exe" hook`,
+		"/mnt/c/Program Files/Orbit/Orbit.exe":               wslEnvPrefix + `"/mnt/c/Program Files/Orbit/Orbit.exe" hook`,
 		"/opt/$weird/orbit":                                  `"/opt/\$weird/orbit" hook`,
 	} {
 		got := hookCommand(in)

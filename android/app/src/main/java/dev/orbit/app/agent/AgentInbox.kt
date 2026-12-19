@@ -7,11 +7,13 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import dev.orbit.app.R
 import dev.orbit.app.data.OrbitRepository
+import dev.orbit.app.notify.ActionReceiver
 import dev.orbit.app.notify.Notifier
 import dev.orbit.app.ui.MainActivity
 import dev.orbit.shared.AgentItem
 import dev.orbit.shared.AgentMsg
 import dev.orbit.shared.AgentMsgs
+import dev.orbit.shared.AgentOpenResult
 import dev.orbit.shared.ApiResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -129,6 +131,36 @@ class AgentInbox private constructor(private val app: Context) {
         is ApiResult.Err -> AgentMsgs.errorText(r.code, r.message, item.pcName)
     }
 
+    /** What asking a PC to open the agent's app came to: [text] to show, [ok] = it opened (or will after sign-in). */
+    data class Opened(val ok: Boolean, val text: String)
+
+    /**
+     * Asks the PC that owns [item] to open the agent's app on its chat (PROTOCOL 42.6). A message that is gone
+     * refreshes the list; one with no app to open (409) loses its button.
+     */
+    suspend fun openOnPc(item: AgentItem): Opened {
+        val app = item.msg.openApp ?: return Opened(false, "There's no app to open for this message")
+        if (dev.orbit.app.BuildConfig.DEBUG && repo.demo != null) return Opened(true, AgentMsgs.openedText(AgentOpenResult(ok = true), item.pcName, app.label))
+        return when (val r = repo.callAgentById(item.pcId, TIMEOUT) { agentOpen(item.msg.id) }) {
+            is ApiResult.Ok -> Opened(true, AgentMsgs.openedText(r.value, item.pcName, app.label))
+            is ApiResult.Err -> {
+                when (r.code) {
+                    404 -> runCatching { refresh(item.pcId) }
+                    409 -> perPc[item.pcId]?.second?.firstOrNull { it.id == item.msg.id }?.let { put(item.pcId, it.copy(open = null)) }
+                }
+                Opened(false, AgentMsgs.openErrorText(r.code, r.message, item.pcName))
+            }
+        }
+    }
+
+    /** [openOnPc] for message [id] of PC [pcId] (a notification's button), fetching that PC's list when it isn't known yet. */
+    suspend fun openOnPc(pcId: String, id: String): Opened {
+        val key = "$pcId/$id"
+        val item = _state.value.item(key) ?: run { runCatching { refresh(pcId) }; _state.value.item(key) }
+            ?: return Opened(false, "That message is gone")
+        return openOnPc(item)
+    }
+
     /** Marks messages read on their PCs ([items] null = everything shown). */
     suspend fun markRead(items: List<AgentItem>? = null) {
         val unread = (items ?: _state.value.items).filter { !it.msg.read }
@@ -167,6 +199,11 @@ class AgentInbox private constructor(private val app: Context) {
                 b.addAction(R.drawable.ic_send, "Answer", open)
                 m.expiresAt?.let { b.setTimeoutAfter((it.toEpochMilli() - System.currentTimeMillis()).coerceAtLeast(1000)) }
             } else b.addAction(R.drawable.ic_external, "Open", open)
+            // Back to the agent's chat on the PC (PROTOCOL 42.6); only once the phone is unlocked (it acts on the PC).
+            m.openApp?.let { o ->
+                b.addAction(NotificationCompat.Action.Builder(R.drawable.ic_external, o.label, Notifier.broadcast(app, ActionReceiver.AGENT_OPEN,
+                    mapOf(ActionReceiver.EXTRA_FROM to pcId, ActionReceiver.EXTRA_ID to m.id))).setAuthenticationRequired(true).build())
+            }
             Notifier.post(app, tag, Notifier.ID_ITEM, b.build())
             tags[key] = tag
         }
@@ -184,6 +221,18 @@ class AgentInbox private constructor(private val app: Context) {
         fun get(context: Context): AgentInbox = instance ?: synchronized(this) {
             instance ?: AgentInbox(context.applicationContext).also { instance = it }
         }
+
+        /** Opens an agent's hosted app ([dev.orbit.shared.AgentOpen.web], always `https://`) in the browser. False = nothing could. */
+        fun openWeb(context: Context, url: String): Boolean {
+            if (!url.startsWith("https://", ignoreCase = true)) return false
+            val i = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
+            if (context !is android.app.Activity) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            return runCatching { context.startActivity(i) }.isSuccess
+        }
+
+        /** Shows [text] briefly (the agent screens and notification buttons say how opening went this way). */
+        fun toast(context: Context, text: String, long: Boolean = false) =
+            android.widget.Toast.makeText(context.applicationContext, text, if (long) android.widget.Toast.LENGTH_LONG else android.widget.Toast.LENGTH_SHORT).show()
 
         /** Opens Orbit on the agent inbox, on message [key] (`pcId/msgId`) when given. */
         fun openIntent(context: Context, key: String?): PendingIntent {

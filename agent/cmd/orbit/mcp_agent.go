@@ -361,9 +361,13 @@ func (s *mcpServer) call(ctx context.Context, a callArgs, news bool) (text strin
 	return fmt.Sprintf("%s (question id %s). %s", kind, id, ans), true, nil
 }
 
-// withContext adds a question's context card: the folder's name (never its path), its git branch and the app the
-// agent runs in; on this PC also the agent's process, so its Stop hook can wake it with a late answer (agentwake.go).
+// withContext adds, to any message, the app's chat to go back to ("Open in T3 Code", hookOpen), and to a question its
+// context card: the folder's name (never its path), its git branch and the app the agent runs in; on this PC also the
+// agent's process, so its Stop hook can wake it with a late answer (agentwake.go).
 func (s *mcpServer) withContext(body map[string]any) {
+	if o := hookOpen(os.Getenv, readSmall); o != nil {
+		body["open"] = o
+	}
 	if body["kind"] != "question" {
 		return
 	}

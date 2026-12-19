@@ -32,10 +32,13 @@ import { spawn } from "node:child_process"
 
 const ORBIT = ` + string(argv) + `
 const KEYS = ["command", "description", "filePath", "path", "pattern", "url", "query"]
+// Orbit.exe started from WSL sees only the variables WSLENV names: pass the ones "Open in T3 Code" needs.
+const WSL = process.env.WSL_DISTRO_NAME && /^\/mnt\/[a-z]\/.*\.exe$/i.test(ORBIT[0])
+const ENV = WSL ? { ...process.env, WSLENV: (process.env.WSLENV ? process.env.WSLENV + ":" : "") + "` + wslEnvVars + `" } : process.env
 
 function send(directory, ev) {
   try {
-    const p = spawn(ORBIT[0], ORBIT.slice(1), { stdio: ["pipe", "ignore", "ignore"], windowsHide: true })
+    const p = spawn(ORBIT[0], ORBIT.slice(1), { stdio: ["pipe", "ignore", "ignore"], windowsHide: true, env: ENV })
     p.on("error", () => {})
     p.stdin.on("error", () => {})
     p.stdin.end(JSON.stringify({ ...ev, directory }))
