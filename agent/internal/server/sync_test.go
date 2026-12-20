@@ -4,6 +4,7 @@ package server
 
 import (
 	"encoding/json"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -556,8 +557,12 @@ func TestIslandConfigAPI(t *testing.T) {
 	if put(`{"island":{"shortcuts":false}}`) != 200 || e.cfg.Get().Island.Shortcuts {
 		t.Fatal("island.shortcuts refused")
 	}
-	if o := e.cfg.Get().Island.Opening; o != "snappy" {
-		t.Fatalf("island.opening defaults to %q, want snappy", o)
+	opening := "snappy"
+	if runtime.GOOS == "darwin" { // the Mac Island keeps its own (config.DefaultOpening)
+		opening = config.DefaultOpening
+	}
+	if o := e.cfg.Get().Island.Opening; o != opening {
+		t.Fatalf("island.opening defaults to %q, want %s", o, opening)
 	}
 	for _, o := range []string{"classic", "bouncy", "snappy", "swell"} {
 		if put(`{"island":{"opening":"`+o+`"}}`) != 200 || e.cfg.Get().Island.Opening != o {
