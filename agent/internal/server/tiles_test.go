@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -186,6 +187,18 @@ func TestGrabDue(t *testing.T) {
 	}
 }
 
+// countedRecorder counts the writes as they come: the stream writes each frame in one.
+type countedRecorder struct {
+	*httptest.ResponseRecorder
+	writes atomic.Int32
+}
+
+func (c *countedRecorder) Write(b []byte) (int, error) {
+	n, err := c.ResponseRecorder.Write(b)
+	c.writes.Add(1)
+	return n, err
+}
+
 func TestTileStream(t *testing.T) {
 	stubBanner(t)
 	old := tileKeep
@@ -203,11 +216,11 @@ func TestTileStream(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan *httptest.ResponseRecorder, 1)
+	rec := &countedRecorder{ResponseRecorder: httptest.NewRecorder()}
 	go func() {
 		r := httptest.NewRequestWithContext(ctx, "GET", "http://127.0.0.1:47800/api/screen/stream?fmt=tiles&fps=20&scale=1&session="+out.Session, nil)
-		rec := httptest.NewRecorder()
 		f.srv.screenStream(rec, r.WithContext(auth.WithPeer(r.Context(), phonePeer)))
-		done <- rec
+		done <- rec.ResponseRecorder
 	}()
 	waitUntil(t, func() bool { return f.streaming(out.Session) })
 	// Input stamps the session, which takes an idle stream back to full rate.
@@ -220,13 +233,13 @@ func TestTileStream(t *testing.T) {
 	if stamped == 0 {
 		t.Fatal("input not stamped on the session")
 	}
-	time.Sleep(200 * time.Millisecond)
+	waitUntil(t, func() bool { return rec.writes.Load() >= 4 }) // not a fixed time: a busy machine streams slower
 	cancel()
-	rec := <-done
-	if rec.Code != 200 || rec.Header().Get("Content-Type") != tilesType {
-		t.Fatalf("stream: %d %v", rec.Code, rec.Header())
+	got := <-done
+	if got.Code != 200 || got.Header().Get("Content-Type") != tilesType {
+		t.Fatalf("stream: %d %v", got.Code, got.Header())
 	}
-	frames := parseTiles(t, rec.Body.Bytes())
+	frames := parseTiles(t, got.Body.Bytes())
 	// The fake screen never changes: one full frame, then only keep-alives.
 	if len(frames) < 3 || !frames[0].full || frames[0].w != 64 || frames[0].h != 48 || len(frames[0].rects) != 1 {
 		t.Fatalf("%d frames, first %+v", len(frames), frames[0])
