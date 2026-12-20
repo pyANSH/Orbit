@@ -738,6 +738,7 @@ func (s *Server) clearClips(w http.ResponseWriter, r *http.Request) {
 // putClipSettings: PUT /api/clips/settings {"history":bool,"otpIsland":bool} (absent = unchanged). History off
 // forgets every clip at once and stops the clipboard listener unless clipboard sync needs it.
 func (s *Server) putClipSettings(w http.ResponseWriter, r *http.Request) {
+	st := s.cfgFor(r)
 	var in struct {
 		History   *bool `json:"history"`
 		OtpIsland *bool `json:"otpIsland"`
@@ -746,7 +747,7 @@ func (s *Server) putClipSettings(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	cfg, err := s.cfg.Update(func(c *config.Config) error {
+	cfg, err := st.Update(func(c *config.Config) error {
 		if in.History != nil {
 			c.ClipHistoryOff = !*in.History
 		}
@@ -760,6 +761,10 @@ func (s *Server) putClipSettings(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if trial(r) {
+		ok(w)
 		return
 	}
 	if in.History != nil {

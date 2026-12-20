@@ -19,7 +19,7 @@ import dev.orbit.shared.LeftBehindSignals
 import java.time.Instant
 
 /**
- * Why a left-behind alert might not show full screen (or be late), for Settings → Alerts → Left behind: notifications
+ * Why a left-behind alert might not show full screen (or be late), for Settings → Automations: notifications
  * off, the channel blocked or not allowed to pop up, full-screen alerts not allowed (Android 14+), Do Not Disturb
  * without the channel's override, battery optimisation. Each [Issue] has the system screen that fixes it.
  */

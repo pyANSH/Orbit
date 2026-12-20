@@ -140,7 +140,8 @@ func TestFeatureWords(t *testing.T) {
 }
 
 // A config the current build wrote (no featuresOff, no privacy.off) behaves as before: every feature without a switch
-// of its own is on, and the others are what their own settings say.
+// of its own is on, and the others are what their own settings say. The two whose default changed are on: screenshots
+// to the other devices and the downloads watcher (their old off wasn't stored).
 func TestFeaturesKeepTodaysBehaviour(t *testing.T) {
 	dir := t.TempDir()
 	path := dir + "/config.json"
@@ -161,7 +162,7 @@ func TestFeaturesKeepTodaysBehaviour(t *testing.T) {
 	}
 	s := &Server{opt: Options{}}
 	got := s.offFeatures(c)
-	want := []string{"notifications", "screen", "pc-shots", "voice", "dictation", "claude", "downloads", "sharemouse", "coding", "home", "commands"} // sharemouse, coding, home, commands: off until turned on (PROTOCOL 51, 53, 54, 57)
+	want := []string{"notifications", "screen", "voice", "dictation", "claude", "sharemouse", "coding", "home", "music", "commands"} // sharemouse, coding, home, music, commands: off until turned on (PROTOCOL 51, 53, 54, 58, 57)
 	if !slices.Equal(got, want) {
 		t.Errorf("off after loading an old config: %v, want %v", got, want)
 	}
@@ -328,6 +329,7 @@ func TestShownFeatures(t *testing.T) {
 	}
 	var doc struct {
 		Shown  []json.RawMessage `json:"shownFeatures"`
+		Always []string          `json:"alwaysOn"` // no switch on any page: on unless a settings file says otherwise
 		Groups []featureGroup    `json:"featureGroups"`
 	}
 	if err := json.Unmarshal(b, &doc); err != nil {
@@ -411,6 +413,12 @@ func TestShownFeatures(t *testing.T) {
 				}
 			}
 		}
+	}
+	for _, id := range doc.Always {
+		if owner[id] != "" || featureByID(id) == nil {
+			t.Errorf("always on %s: part of %q", id, owner[id])
+		}
+		owner[id] = id
 	}
 	for _, f := range list {
 		if owner[f.ID] == "" {

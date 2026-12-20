@@ -25,7 +25,7 @@ describe('claudekeys', () => {
     const off = { key: '', name: '', error: '', keys };
     expect(claudeKeyHint('claude', off)).toBe('Ask Claude from any app without saying “Orbit, ask Claude”.');
     expect(claudeKeyHint('claude', { ...off, key: keys[0].id })).toMatch(/^Ctrl\+Alt\+Shift\+Q listens for your question/);
-    expect(claudeKeyHint('claudeChat', { ...off, key: keys[1].id, name: keys[1].name })).toBe('Win+Ctrl+Shift+Q opens the chat, from any app.');
+    expect(claudeKeyHint('claudeChat', { ...off, key: keys[1].id, name: keys[1].name })).toBe('Win+Ctrl+Shift+Q opens Quick search on Claude’s last answer.');
     expect(claudeKeyHint('claudeLang', { ...off, key: keys[0].id, error: 'Ctrl+Alt+Shift+Q is used by another app' })).toBe('Ctrl+Alt+Shift+Q is used by another app');
     for (const a of CLAUDE_KEY_ACTIONS) {
       expect(claudeKeyHint(a, off)).toMatch(/^[A-Z].*\.$/);

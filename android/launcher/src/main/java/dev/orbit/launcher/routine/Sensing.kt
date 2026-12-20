@@ -119,6 +119,12 @@ class Sensing private constructor(private val app: Context) {
     }.getOrNull()
 
     companion object {
+        /** The default dialer and SMS app: no permission needed to know which they are. */
+        fun phoneApps(context: Context): Set<String> = setOfNotNull(
+            runCatching { context.getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage }.getOrNull(),
+            runCatching { android.provider.Telephony.Sms.getDefaultSmsPackage(context) }.getOrNull(),
+        )
+
         const val VERDICT_MS = 3 * 60_000L
         const val STALE_MS = 10 * 60_000L
         const val SAMPLE_MS = 2_500L

@@ -3,9 +3,12 @@ package dev.orbit.launcher.settings
 
 import dev.orbit.launcher.apps.DrawerMode
 import dev.orbit.launcher.apps.History
+import dev.orbit.launcher.deck.KeyPictures
+import dev.orbit.launcher.deck.PixelLoops
 import dev.orbit.launcher.home.Hand
 import dev.orbit.launcher.home.SearchTarget
 import dev.orbit.launcher.routine.RoutineSettings
+import dev.orbit.shared.Deck
 
 /** The deck's sections; [id] is what is stored. */
 enum class DeckSection(val id: String, val label: String) {
@@ -34,6 +37,12 @@ enum class ClockStyle(val id: String, val label: String) {
 data class LauncherPrefs(
     /** "Use this device as a deck": the deck is the first page, full screen, and stays awake on a charger. */
     val deckMode: Boolean = false,
+    /** "Open the deck when turned sideways": a phone on its side is a full-screen deck, also under rotation lock. */
+    val sidewaysDeck: Boolean = true,
+    /** "Keep the screen on while charging", for either deck. */
+    val deckAwake: Boolean = true,
+    /** What is drawn on a deck key, by the shortcut's handle: a pixel loop's id or a file of [dev.orbit.launcher.deck.KeyPictures]. */
+    val keyPictures: Map<String, String> = emptyMap(),
     val sections: List<SectionSetting> = PrefsCodec.DEFAULT_SECTIONS,
     /** App keys ([dev.orbit.launcher.apps.AppEntry.key]) pinned to the home page, in order. */
     val favourites: List<String> = emptyList(),
@@ -60,6 +69,8 @@ data class LauncherPrefs(
     val drawer: DrawerMode = DrawerMode.List,
     /** "Show my next meeting" under the clock (read from the phone's calendar once READ_CALENDAR is given). */
     val meeting: Boolean = true,
+    /** The widgets on the glance page, top to bottom. */
+    val widgets: List<dev.orbit.launcher.home.WidgetSlot> = emptyList(),
     /** Read from storage (false = these are still the defaults of a cold start). */
     val loaded: Boolean = false,
 ) {
@@ -73,6 +84,8 @@ data class LauncherPrefs(
 object PrefsCodec {
     const val MAX_FAVOURITES = 6
     const val MAX_HIDDEN = 200
+    /** Three decks full of keys; past that the picture set longest ago goes. */
+    const val MAX_PICTURES = 36
     val DEFAULT_SECTIONS = DeckSection.entries.map { SectionSetting(it) }
 
     /** "agents,-shortcuts,playing": the order, a minus marks a hidden one. A section not named comes after, shown. */
@@ -99,6 +112,19 @@ object PrefsCodec {
         raw.orEmpty().lineSequence().map { it.trim() }.filter { it.isNotEmpty() && it.length <= 400 }.distinct().toList().takeLast(MAX_HIDDEN)
 
     fun hidden(list: List<String>): String = list.distinct().takeLast(MAX_HIDDEN).joinToString("\n")
+
+    /** "<handle> <picture>" per line, the latest [MAX_PICTURES]: a handle that isn't one, or a picture nobody knows, is dropped. */
+    fun keyPictures(raw: String?): Map<String, String> =
+        raw.orEmpty().lineSequence().map { it.trim().split(' ') }.filter { it.size == 2 && Deck.isHandle(it[0]) && picture(it[1]) }
+            .map { it[0] to it[1] }.toList().toMap(LinkedHashMap()).entries.toList().takeLast(MAX_PICTURES).associate { it.key to it.value }
+
+    fun keyPictures(map: Map<String, String>): String = map.entries.toList().takeLast(MAX_PICTURES).joinToString("\n") { "${it.key} ${it.value}" }
+
+    /** [map] with [picture] on [key], as the latest; null takes it off. */
+    fun withPicture(map: Map<String, String>, key: String, picture: String?): Map<String, String> =
+        (map - key).let { if (picture == null) it else it + (key to picture) }
+
+    private fun picture(value: String): Boolean = PixelLoops.Loop.of(value) != null || KeyPictures.isName(value)
 
     /** [list] with the item at [index] moved one place up ([delta] -1) or down (+1); unchanged at an end. */
     fun <T> move(list: List<T>, index: Int, delta: Int): List<T> {

@@ -5,13 +5,14 @@ import java.time.DayOfWeek
 
 /**
  * The parts of a day the home page can make room for. Three are times the person sets ([scheduled]): studying,
- * working, freelancing. Two follow what the phone notices while the launcher is on screen: walking ([Move]) and
- * headphones plugged in or connected ([Listen]). [id] is what is stored.
+ * working, freelancing. Three follow what the phone notices while the launcher is on screen: away from home, off
+ * every marked Wi-Fi ([Out]), walking ([Move]) and headphones plugged in or connected ([Listen]). [id] is what is stored.
  */
 enum class Moment(val id: String, val title: String, val scheduled: Boolean) {
     Study("study", "Study time", true),
     Work("work", "Work", true),
     Freelance("freelance", "Freelance", true),
+    Out("out", "Out and about", false),
     Move("move", "On the move", false),
     Listen("listen", "Headphones on", false);
 
@@ -20,6 +21,7 @@ enum class Moment(val id: String, val title: String, val scheduled: Boolean) {
         Study -> "Study time"
         Work -> "Work"
         Freelance -> "Freelance"
+        Out -> "Out and about"
         Move -> "On the move"
         Listen -> "Headphones on"
     }

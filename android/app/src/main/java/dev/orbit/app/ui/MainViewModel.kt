@@ -629,7 +629,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // --- settings ---
 
     fun setForwardOtp(on: Boolean) = viewModelScope.launch { store.setForwardOtp(on) }
-    fun setNotifActions(on: Boolean) = viewModelScope.launch { store.setNotifActions(on) }
     fun setLanEnabled(on: Boolean) = viewModelScope.launch { repo.setLanEnabled(on) }
 
     fun setPhoneName(name: String?) = viewModelScope.launch {
@@ -638,11 +637,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setReportEnabled(on: Boolean) = viewModelScope.launch { store.setReportEnabled(on) }
-
-    fun setShowSsid(on: Boolean) = viewModelScope.launch {
-        store.setShowSsid(on)
-        repo.refresh()
-    }
 
     fun setWidgetDeviceIds(ids: List<String>) = viewModelScope.launch {
         store.setWidgetDeviceIds(ids)
@@ -680,21 +674,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (on) OrbitService.ensureRunningNow(app) else OrbitService.stop(app)
     }
 
-    fun setSendNotifications(on: Boolean) = viewModelScope.launch { store.setSendNotifications(on) }
     fun setShowOtherNotifications(on: Boolean) = viewModelScope.launch { store.setShowOtherNotifications(on) }
-    fun setOtherNotificationsInOrbit(on: Boolean) = viewModelScope.launch { store.setOtherNotificationsInOrbit(on) }
     fun setPopupApp(key: String, allowed: Boolean) = viewModelScope.launch { store.setPopupApp(key, allowed) }
-    fun setExcludedApp(pkg: String, excluded: Boolean) = viewModelScope.launch { store.setExcludedApp(pkg, excluded) }
-    fun setPauseOnCall(on: Boolean) = viewModelScope.launch { store.setPauseOnCall(on) }
     /** PROTOCOL 19.6: "Send texts and make calls without asking" for one paired PC. */
     fun setTelGrant(pcId: String, on: Boolean) = viewModelScope.launch { store.setTelGrant(pcId, on) }
     /** PROTOCOL 19.6: "Read texts, contacts and call log" for one paired PC. */
     fun setTelRead(pcId: String, on: Boolean) = viewModelScope.launch { store.setTelRead(pcId, on) }
 
-    fun setShareTelephony(on: Boolean) = viewModelScope.launch {
-        store.setShareTelephony(on)
-        repo.refresh()
-    }
     fun setClipboardSync(on: Boolean) = viewModelScope.launch { store.setClipboardSync(on) }
     // docs/SYNC.md §1: the two sync flags are shared by every device (broadcast as sync_settings).
     fun setSyncMedia(on: Boolean) = viewModelScope.launch {
@@ -705,8 +691,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val s = store.snapshot()
         dev.orbit.app.sync.DeviceSync.setFlags(getApplication(), s.syncMedia, on)
     }
-    fun setShowOtherMedia(on: Boolean) = viewModelScope.launch { store.setShowOtherMedia(on) }
-    fun resumeOtherMedia() = viewModelScope.launch { store.setOtherMediaSnooze(0) }
     fun setAppLock(on: Boolean) = viewModelScope.launch { store.setAppLock(on) }
     fun setLockActions(on: Boolean) = viewModelScope.launch { store.setLockActions(on) }
     fun setLowBatteryAlerts(on: Boolean) = viewModelScope.launch { store.setLowBatteryAlerts(on) }

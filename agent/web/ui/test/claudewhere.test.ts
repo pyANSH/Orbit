@@ -111,10 +111,10 @@ describe('claudeLine names WSL', () => {
 });
 
 describe('Settings search', () => {
-  it('finds the WSL rows and the chat', () => {
+  it('finds the WSL rows, and the last answer’s shortcut', () => {
     const items = settingsItems({ mac: false, Here: 'This PC', login: 'Start with Windows', hello: 'Windows Hello', osName: 'Windows' });
     const anchors = (q: string) => searchSettings(q, items).flatMap((h) => h.items.map((i) => i.anchor));
     expect(anchors('wsl')).toEqual(expect.arrayContaining(['voice-claude-where', 'voice-claude-distro', 'voice-claude-wsldir']));
-    expect(anchors('claude chat')).toEqual(expect.arrayContaining(['voice-claude-chat']));
+    expect(anchors('claude chat')).toEqual(expect.arrayContaining(['keys']));
   });
 });

@@ -204,6 +204,7 @@ func (s *Server) getConfig(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) putConfig(w http.ResponseWriter, r *http.Request) {
+	st := s.cfgFor(r)
 	var in struct {
 		Name      *string           `json:"name"`
 		Kind      *string           `json:"kind"`
@@ -241,6 +242,8 @@ func (s *Server) putConfig(w http.ResponseWriter, r *http.Request) {
 		Theme   *themePut  `json:"theme"`   // PROTOCOL 34 (theme.go)
 		// setup finished (the dashboard's first-run pages): remembered by this PC for every window and browser
 		Onboarded *bool `json:"onboarded"`
+		// Settings → About → "Advanced settings": every setting shows (off: the tuning and developer rows hide)
+		AdvancedSettings *bool `json:"advancedSettings"`
 		// Home's "Set up Orbit" bar (docs/ONBOARDING.md 5): the whole object, replaced; seen is cleaned (cleanSeen)
 		SetupBar *config.SetupBar `json:"setupBar"`
 	}
@@ -273,7 +276,7 @@ func (s *Server) putConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	if l := in.LAN; l != nil {
 		if l.Port == 0 {
-			l.Port = s.cfg.Get().LAN.Port
+			l.Port = st.Get().LAN.Port
 		}
 		nets := []string{}
 		for _, n := range l.Networks {
@@ -283,7 +286,7 @@ func (s *Server) putConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		l.Networks = nets
 		if l.NotHome == nil { // a client that doesn't know "notHome" keeps the answers
-			l.NotHome = s.cfg.Get().LAN.NotHome
+			l.NotHome = st.Get().LAN.NotHome
 		}
 		l.NotHome = cleanNotHome(l.NotHome, nets)
 		labels := map[string]string{}
@@ -358,14 +361,14 @@ func (s *Server) putConfig(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if in.Autostart != nil && s.opt.SetAutostart != nil && !s.opt.Demo {
+	if in.Autostart != nil && s.opt.SetAutostart != nil && !s.opt.Demo && !trial(r) {
 		if err := s.opt.SetAutostart(*in.Autostart); err != nil {
 			writeErr(w, http.StatusInternalServerError, "couldn't change autostart: "+err.Error())
 			return
 		}
 	}
 	var before config.Config
-	cfg, err := s.cfg.Update(func(c *config.Config) error {
+	cfg, err := st.Update(func(c *config.Config) error {
 		before = *c
 		if in.Name != nil {
 			c.Name = *in.Name
@@ -399,8 +402,10 @@ func (s *Server) putConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.LAN != nil {
 			allowed := c.LAN.Allowed // set by POST /api/connections/lan/allow only
+			carried := c.LAN.Carried // until the home question is answered
 			c.LAN = *in.LAN
 			c.LAN.Allowed = allowed
+			c.LAN.Carried = keepCarried(carried, c.LAN.Networks)
 		}
 		if in.Bluetooth != nil {
 			c.Bluetooth = config.Bluetooth{Enabled: in.Bluetooth.Enabled, UserSet: true}
@@ -414,9 +419,13 @@ func (s *Server) putConfig(w http.ResponseWriter, r *http.Request) {
 			setBool(&c.Modules.Notifications, m.Notifications)
 			setBool(&c.Modules.Remote, m.Remote)
 		}
+		if in.LANAuto != nil && *in.LANAuto && !c.LANAuto { // the Home network switch, back on: with its full access
+			c.LAN.Full = true
+		}
 		setBool(&c.LANAuto, in.LANAuto)
 		setBool(&c.LeftHomeNotice, in.LeftHomeNotice)
 		setBool(&c.Onboarded, in.Onboarded)
+		setBool(&c.AdvancedSettings, in.AdvancedSettings)
 		if b := in.SetupBar; b != nil {
 			c.SetupBar = config.SetupBar{Done: b.Done, Later: b.Later, Seen: cleanSeen(b.Seen)}
 		}
@@ -441,11 +450,18 @@ func (s *Server) putConfig(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "couldn't save settings: "+err.Error())
 		return
 	}
+	if trial(r) {
+		ok(w)
+		return
+	}
 	if in.LAN != nil || in.Bluetooth != nil {
 		s.kickAlt()
 	}
 	if in.Sync != nil && cfg.Sync != before.Sync {
-		s.sendSyncSettings(cfg.Sync) // docs/SYNC.md 3: every device shows the same switches
+		s.sendSyncSettings(cfg.Sync)                       // docs/SYNC.md 3: every device shows the same switches
+		if cfg.Sync.DND && !before.Sync.DND && s.dndOn() { // … and the same Do Not Disturb from the start
+			s.sendDND(cfg, true, s.now())
+		}
 	}
 	writeJSON(w, http.StatusOK, publicConfig(cfg))
 }

@@ -110,19 +110,18 @@ struct OrbitPowerSection: View {
     }
 }
 
-/// Settings → Features: one row per feature, name and what you get, a switch and an arrow. The switch turns it on or
-/// off; the rest of the row opens its page (FeaturePageView, through `open`). Push is its own switch (PushCenter),
-/// whose page is the flow it always had; the others are Features' own.
+/// Settings → Features: one row per feature as the dashboard shows them (SetupTour.steps: files and screenshots are one,
+/// so are the screen and the remote), name and what you get, a switch and an arrow. The switch turns it on or off; the
+/// rest of the row opens its page (FeaturePageView, through `open`). Push is its own switch (PushCenter), whose page is
+/// the flow it always had; the others are Features' own.
 struct FeaturesSection: View {
     @Binding var open: String?
     @ObservedObject private var push = PushCenter.shared
     @State private var tick = 0
-    static let list: [Features.Feature] =
-        Features.list(Bundle.main.url(forResource: "features", withExtension: "json").flatMap { try? Data(contentsOf: $0) })
 
     var body: some View {
         Section {
-            ForEach(Self.list, id: \.id) { f in
+            ForEach(SetupFile.steps, id: \.id) { f in
                 HStack(spacing: 12) {
                     // The row opens the page; the switch beside it is its own control, each named for VoiceOver.
                     Button { open = f.id } label: {
@@ -136,7 +135,7 @@ struct FeaturesSection: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(f.name)
                     .accessibilityHint("Opens its settings")
-                    Toggle(f.name, isOn: FeatureSwitch.binding(f.id, push: push) { tick += 1 })
+                    Toggle(f.name, isOn: FeatureSwitch.binding(f, push: push) { tick += 1 })
                         .labelsHidden()
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                         .accessibilityHidden(true)
@@ -160,40 +159,68 @@ enum FeatureSwitch {
         }
         return Binding(get: { Features.isOn(id) }, set: { Features.set(id, on: $0); changed() })
     }
+
+    /// A whole row's: on while any of its parts is; what it turns on is SetupTour.partsToTurnOn.
+    @MainActor
+    static func binding(_ s: SetupTour.Step, push: PushCenter, changed: @escaping () -> Void) -> Binding<Bool> {
+        if s.parts.count == 1 { return binding(s.parts[0], push: push, changed: changed) }
+        return Binding(get: { SetupFile.isOn(s) }, set: { on in
+            for p in on ? SetupTour.partsToTurnOn(s, startsOff: Features.startsOff) : s.parts {
+                binding(p, push: push, changed: {}).wrappedValue = on
+            }
+            changed()
+        })
+    }
 }
 
-/// A feature's page (Settings → Features → its row): its switch and line, then its settings, the items of
-/// SettingsIndex whose `feature` is it. While it is off: only the switch and one line. Push's page is its own section,
-/// whose switch is the feature's and which takes the relay's address while it is off (that is how it turns on).
+/// A feature's page (Settings → Features → its row): its switch and line, then its settings. A row of several parts has
+/// a switch for each, with what that part needs under it. While a part is off: only its switch and line. Push's page is
+/// its own section, whose switch is the feature's and which takes the relay's address while it is off (that is how it
+/// turns on).
 struct FeaturePageView: View {
-    let feature: Features.Feature
+    let step: SetupTour.Step
     @ObservedObject private var push = PushCenter.shared
     @State private var tick = 0
+    private static let words: [Features.Feature] = Features.list(SetupFile.data)
 
     var body: some View {
         List {
-            if feature.id == "push" {
-                Section { Text(feature.line).font(.footnote).foregroundStyle(.secondary) }
+            if step.parts == ["push"] {
+                Section { Text(step.line).font(.footnote).foregroundStyle(.secondary) }
                 PushSettingsSection()
-            } else {
-                Section {
-                    Toggle(feature.name, isOn: FeatureSwitch.binding(feature.id, push: push) { tick += 1 })
-                } footer: {
-                    Text(feature.line)
-                }
-                if Features.isOn(feature.id) && FeatureExtras.ids.contains(feature.id) {
-                    FeatureExtras(id: feature.id) // Parity/FeatureExtras.swift
-                } else {
+            } else if step.parts.count == 1 {
+                part(step.parts[0], name: step.name, line: step.line)
+                if !Features.isOn(step.parts[0]) || !FeatureExtras.ids.contains(step.parts[0]) {
                     Section {
-                        Text(Features.isOn(feature.id) ? FeaturePageText.nothingToSet : FeaturePageText.turnOn)
+                        Text(Features.isOn(step.parts[0]) ? FeaturePageText.nothingToSet : FeaturePageText.turnOn)
                             .foregroundStyle(.secondary)
+                    }
+                }
+            } else {
+                ForEach(step.parts, id: \.self) { id in
+                    if id == "push" {
+                        PushSettingsSection()
+                    } else {
+                        let w = Self.words.first { $0.id == id }
+                        part(id, name: w?.name ?? step.name, line: w?.line ?? step.line)
                     }
                 }
             }
         }
         .id(tick)
-        .navigationTitle(feature.name)
+        .navigationTitle(step.name)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @MainActor @ViewBuilder private func part(_ id: String, name: String, line: String) -> some View {
+        Section {
+            Toggle(name, isOn: FeatureSwitch.binding(id, push: push) { tick += 1 })
+        } footer: {
+            Text(line)
+        }
+        if Features.isOn(id) && FeatureExtras.ids.contains(id) {
+            FeatureExtras(id: id) // Parity/FeatureExtras.swift
+        }
     }
 }
 

@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
@@ -31,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.orbit.launcher.apps.AppEntry
 import dev.orbit.launcher.apps.DrawerMode
+import dev.orbit.launcher.deck.DeckTurn
 import dev.orbit.launcher.home.Hand
 import dev.orbit.launcher.home.SearchTarget
 import dev.orbit.launcher.home.SearchTargets
@@ -62,6 +64,7 @@ fun SettingsPage(
 ) {
     val c = Orbit.colors
     val haptics = rememberHaptics()
+    val phone = DeckTurn.phone(LocalConfiguration.current.smallestScreenWidthDp)
     Box(Modifier.fillMaxSize().background(c.bg).windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 640.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 40.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -77,12 +80,27 @@ fun SettingsPage(
             SettingRow("Orbit app", if (orbitMissing) "Not on this device. Opens its download page in your browser." else "Pairing, your PCs and everything else live there.", onClick = onOrbit) {
                 QuietButton(if (orbitMissing) "Get Orbit" else "Open Orbit", onOrbit)
             }
-            Hairline(Modifier.padding(horizontal = 20.dp))
+
+            Label("Deck")
+            if (phone) {
+                SettingRow(
+                    "Open the deck when turned sideways",
+                    "Turn the phone on its side on any home page for a full-screen deck: what is playing, your shortcuts as keys, your agents and their limits. It also turns while Android's rotation is locked.",
+                    onClick = { haptics.confirm(); store.setSidewaysDeck(!prefs.sidewaysDeck) }, toggled = prefs.sidewaysDeck,
+                ) { OrbitSwitch(prefs.sidewaysDeck) }
+                Hairline(Modifier.padding(horizontal = 20.dp))
+            }
             SettingRow(
                 "Use this device as a deck",
-                "For a phone or tablet on a stand: the deck comes first and fills the screen, the screen stays on while it charges, and after a quiet minute it rests on a clock.",
+                if (phone) "Upright too, for a phone on a stand: the deck comes first and fills the screen. After a quiet minute it rests on a clock."
+                else "For a tablet on a stand: the deck comes first and fills the screen. After a quiet minute it rests on a clock.",
                 onClick = { haptics.confirm(); store.setDeckMode(!prefs.deckMode) }, toggled = prefs.deckMode,
             ) { OrbitSwitch(prefs.deckMode) }
+            Hairline(Modifier.padding(horizontal = 20.dp))
+            SettingRow(
+                "Keep the screen on while charging", "While the deck shows. On battery the screen turns off as usual.",
+                onClick = { haptics.confirm(); store.setDeckAwake(!prefs.deckAwake) }, toggled = prefs.deckAwake,
+            ) { OrbitSwitch(prefs.deckAwake) }
 
             Label("Hand")
             Choices(Hand.entries.map { it.label to (prefs.hand == it) }) { i -> haptics.confirm(); store.setHand(Hand.entries[i]) }

@@ -131,6 +131,38 @@ class AgentInbox private constructor(private val app: Context) {
         is ApiResult.Err -> AgentMsgs.errorText(r.code, r.message, item.pcName)
     }
 
+    /** "Delete all" on every PC that answered: open questions stay. Null = done, else why not. */
+    suspend fun deleteAll(): String? {
+        val gone = AgentMsgs.deletable(_state.value.items).groupBy { it.pcId }
+        if (dev.orbit.app.BuildConfig.DEBUG && repo.demo != null) {
+            gone.keys.forEach(::dropDeleted)
+            return null
+        }
+        val results = coroutineScope { gone.map { (pc, items) -> async(Dispatchers.IO) { items to deleteAll(pc, items) } }.awaitAll() }
+        var why: String? = null
+        for ((items, r) in results) when (r) {
+            is ApiResult.Ok -> { items.forEach(::cancelNotification); dropDeleted(items[0].pcId) }
+            is ApiResult.Err -> why = why ?: if (r.code == 0) "${items[0].pcName} isn't in reach. Its messages are still there." else AgentMsgs.errorText(r.code, r.message, items[0].pcName)
+        }
+        runCatching { refresh() }
+        return why
+    }
+
+    private suspend fun deleteAll(pc: String, items: List<AgentItem>): ApiResult<Unit> {
+        val r = repo.callAgentById(pc, TIMEOUT) { agentDeleteAll() }
+        if (r !is ApiResult.Err || !AgentMsgs.noDeleteAll(r.code)) return r
+        for (item in items) { // a PC from before "Delete all": one by one; one that is gone already is fine
+            val one = repo.callAgentById(pc, TIMEOUT) { agentDelete(item.msg.id) }
+            if (one is ApiResult.Err && one.code != 404) return one
+        }
+        return ApiResult.Ok(Unit, 0)
+    }
+
+    private fun dropDeleted(pc: String) {
+        perPc[pc]?.let { (name, list) -> perPc[pc] = name to list.filter { it.state == AgentMsg.OPEN } }
+        _state.update { it.copy(items = merged()) }
+    }
+
     /** What asking a PC to open the agent's app came to: [text] to show, [ok] = it opened (or will after sign-in). */
     data class Opened(val ok: Boolean, val text: String)
 

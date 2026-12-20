@@ -36,6 +36,15 @@ class AgentMsgTest {
         assertEquals("Answered “Yes” on Pixel", AgentMsgs.stateLabel(list.messages[2], now))
     }
 
+    @Test fun deleteAllKeepsTheOpenQuestions() {
+        val items = AgentMsgs.merge(mapOf("pc1" to ("Desk" to listOf(
+            q("1", "2026-11-14T09:59:00Z"), q("2", "2026-11-14T09:00:00Z", state = "answered"), alert("3", "2026-11-14T08:00:00Z").copy(state = "done"),
+        ))))
+        assertEquals(setOf("2", "3"), AgentMsgs.deletable(items).map { it.msg.id }.toSet())
+        // An older PC has no such route: its messages go one by one. A refusal or an unreachable PC is neither.
+        assertEquals(listOf(404, 405), listOf(0, 200, 401, 403, 404, 405, 500).filter(AgentMsgs::noDeleteAll))
+    }
+
     @Test fun mergesAcrossPcsNewestFirst() {
         val desk = listOf(q("1", "2026-11-14T09:59:00Z"), alert("2", "2026-11-14T08:00:00Z"), alert("2", "2026-11-14T08:00:00Z"))
         val laptop = listOf(alert("1", "2026-11-14T09:59:30+00:00"), alert("9", ""), q("3", "2026-11-14T11:30:00+02:00"))

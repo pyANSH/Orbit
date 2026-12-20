@@ -27,6 +27,7 @@ import { actionBody, durLabel, parseDuration } from './coding'; // Coding mode (
 import { canMirror, gamingText, pkgLabel } from './devices';
 import { openPhoneAppWin, phoneAppLabel, phoneAppsOpen, phoneRecents } from '../screen/phoneapps.svelte'; // a phone's apps (PROTOCOL 24)
 import { toggleMeet } from './meetkeys'; // the meeting shortcuts' actions (PROTOCOL 49.10)
+import { ClaudeAsk } from './claudeask.svelte';
 import { claudePalRows, loadClaudePal } from './claudepal.svelte'; // the Ask Claude shortcuts' actions (PROTOCOL 49.16)
 import type { Device } from './types';
 import { toast, type Sheet } from './ui.svelte';
@@ -45,6 +46,7 @@ export class PaletteState {
   contacts = $state<{ q: string; items: Contact[] } | null>(null);
   clipRes = $state<{ q: string; items: Clip[] } | null>(null);
   said = $state.raw<IntentAnswer | null>(null); // what the agent understood of a query (GET /api/intent)
+  ask = new ClaudeAsk(); // a question to Claude and its answer, shown in place of the results
   saidOff = false; // an agent without GET /api/intent: don't ask again
   checklists = $state.raw<Entry[]>([]); // the live checklists (docs/NOTES.md 8), each a row by its title
   h: PaletteHost;
@@ -106,8 +108,7 @@ export class PaletteState {
       { feat: 'notes', label: 'Notes', icon: 'note', words: 'notes vault notebook obsidian markdown files share database databases inbox journal', run: () => open('notes') }, // docs/NOTES.md
       { feat: 'notes', label: 'Checklists', icon: 'list_checks', words: 'checklists checklist steps to do todo tick ai agent notes', run: () => open('notes') }, // docs/NOTES.md 8: Home lists them
       ...this.checklists.map((c) => ({ feat: 'notes', label: c.title || c.path, icon: 'list_checks', words: `checklist ${c.title || ''} ${c.checklist ? progressText(c.checklist) : ''}`, run: () => open('notes', c.path) })),
-      // the Ask Claude chat (PROTOCOL 49.14), where Ask Claude exists (the filter below)
-      { feat: 'claude', label: 'Ask Claude chat', icon: 'message', words: 'claude chat conversation reply continue session ask resume terminal', run: () => open('claude') },
+      { feat: 'claude', label: 'Claude’s last answer', icon: 'message', words: 'claude chat conversation reply continue session ask resume terminal last answer', run: () => this.ask.last(), stay: true }, // PROTOCOL 49.14
       ...claudePalRows().map((r) => ({ ...r, feat: 'claude' })), // the Ask Claude shortcuts' actions (PROTOCOL 49.16): the island shows what happened
       { feat: 'agents', label: 'Agent inbox', icon: 'sparkles', words: 'agent agents inbox messages questions reports alerts ask claude codex ai answer', run: () => { agents.inbox = true; } }, // docs/NOTES.md 6
       ...(import.meta.env?.DEV ? [ // dev mock only (mock/agentmsg.ts): a new message arrives a moment later
@@ -198,7 +199,7 @@ export class PaletteState {
     remote: mods().screen && mods().remote, shots: mods().screen,
     meet: featureIds(host.os).has('meetings') ? (record) => toggleMeet(record) : null,
     answer: featureIds(host.os).has('meetings') ? () => post('/api/voice/meeting/answer').catch(() => {}) : null,
-    ask: (text) => post('/api/intent/ask', { text }).catch((e) => toast((e as Error).message, { error: true })),
+    ask: (text) => this.ask.ask(text),
   }));
   hint = $derived(delayHint(this.q) || saidHint(this.saidNow));
 
@@ -227,10 +228,10 @@ export class PaletteState {
   }
 
   // typed: the query changed (the input's oninput).
-  typed() { this.sel = 0; this.confirm = ''; }
+  typed() { if (this.ask.open) this.ask.close(); this.sel = 0; this.confirm = ''; }
   hover(i: number) { if (this.sel !== i) { this.sel = i; this.confirm = ''; } }
   // reset: a fresh search (the launcher, each time it shows).
-  reset() { this.q = ''; this.sel = 0; this.confirm = ''; this.clipMode = false; this.contacts = null; this.clipRes = null; this.said = null; loadClaudePal(); }
+  reset() { this.ask.close(); this.q = ''; this.sel = 0; this.confirm = ''; this.clipMode = false; this.contacts = null; this.clipRes = null; this.said = null; loadClaudePal(); }
 
   // pick: Enter (or a click) on row i — the item to run, or null: nothing there, or the first Enter on an action
   // that can't be undone (it asks for a second one).
@@ -245,7 +246,12 @@ export class PaletteState {
   // nav: the keys the palette and the launcher share — ↑/↓ choose (list: keeps the choice in view), Ctrl+Shift+V
   // clips, Tab stays in the field. True when it was one of them.
   nav(e: KeyboardEvent, list?: HTMLElement | null): boolean {
-    const n = this.items.length;
+    const n = this.ask.open ? 0 : this.items.length;
+    if (this.ask.open && list && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp'].includes(e.key)) { // the answer scrolls
+      e.preventDefault();
+      list.scrollBy({ top: (e.key.endsWith('Down') ? 1 : -1) * (e.key.startsWith('Page') ? list.clientHeight * 0.9 : 60) });
+      return true;
+    }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (n) { this.sel = (this.sel + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; this.confirm = ''; }

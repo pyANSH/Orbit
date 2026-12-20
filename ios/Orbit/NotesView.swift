@@ -362,29 +362,45 @@ struct VaultFileRow: View {
     @State private var preview: URL?
 
     var body: some View {
-        Button {
-            guard progress == nil else { return }
-            Task {
-                progress = 0
-                defer { progress = nil }
-                do {
-                    preview = try await model.download(entry) { n, total in progress = Double(n) / Double(max(total, 1)) }
-                } catch {
-                    store.toast = model.text(error)
+        HStack {
+            Button { fetch { preview = $0 } } label: {
+                HStack {
+                    Label(entry.name, systemImage: Vault.isImage(entry.path) ? "photo" : "doc")
+                    Spacer()
+                    if let p = progress {
+                        ProgressView(value: p).frame(width: 60)
+                    } else if let s = entry.size {
+                        Text(TransferRow.bytes(s)).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
+                .contentShape(Rectangle())
             }
-        } label: {
-            HStack {
-                Label(entry.name, systemImage: Vault.isImage(entry.path) ? "photo" : "doc")
-                Spacer()
-                if let p = progress {
-                    ProgressView(value: p).frame(width: 60)
-                } else if let s = entry.size {
-                    Text(TransferRow.bytes(s)).font(.caption).foregroundStyle(.secondary)
+            .buttonStyle(.plain)
+            Button {
+                fetch {
+                    try TransferCenter.keep($0)
+                    store.toast = "Saved in Files › Orbit"
                 }
+            } label: {
+                Image(systemName: "arrow.down.circle").frame(minWidth: 44, minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+            .disabled(progress != nil)
+            .accessibilityLabel("Download \(entry.name)")
+        }
+        .quickLookPreview($preview)
+    }
+
+    @MainActor private func fetch(then use: @escaping @MainActor (URL) throws -> Void) {
+        guard progress == nil else { return }
+        Task {
+            progress = 0
+            defer { progress = nil }
+            do {
+                try use(try await model.download(entry) { n, total in progress = Double(n) / Double(max(total, 1)) })
+            } catch {
+                store.toast = model.text(error)
             }
         }
-        .foregroundStyle(.primary)
-        .quickLookPreview($preview)
     }
 }

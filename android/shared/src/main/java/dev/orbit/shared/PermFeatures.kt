@@ -108,17 +108,17 @@ object PermFeatures {
         // What Orbit needs to do its basics: stay connected to the PC, show its alerts, and AI agents' questions and calls.
         Owner(BASICS, "Basics", listOf(NOTIFICATIONS, BATTERY), listOf(NOTIFICATIONS, BATTERY), "general"),
         // Turning Calls on asks only what calls and texts need (and notifications, for the confirmations it shows).
-        // Contact names are a switch of their own on its page; Bluetooth isn't a calls permission at all.
+        // Contact names are a row of their own on its page; Bluetooth isn't a calls permission at all.
         Owner(CALLS, "Calls and texts", listOf(PHONE, ANSWER, CALL_LOG, SMS, CONTACTS),
             listOf(PHONE, ANSWER, CALL_LOG, SMS, NOTIFICATIONS), "feature:" + Features.CALLS),
         Owner(NOTIFICATION_MIRROR, "Phone notifications", listOf(LISTENER), listOf(NOTIFICATIONS, LISTENER), "feature:" + Features.NOTIFICATIONS),
-        Owner(SCREENSHOTS, "Send new screenshots", listOf(PHOTOS), listOf(PHOTOS), "feature:" + Features.SCREENSHOTS),
-        Owner(SHARE_PHOTOS, "Share photos with a PC", listOf(PHOTOS, VIDEOS), listOf(PHOTOS, VIDEOS), "feature:" + Features.SCREENSHOTS),
-        Owner(SYNC_MEDIA, "Sync media", listOf(LISTENER), listOf(LISTENER), "feature:" + Features.MEDIA),
+        Owner(SCREENSHOTS, "Send screenshots", listOf(PHOTOS), listOf(PHOTOS), "feature:" + Features.SCREENSHOTS),
+        Owner(SHARE_PHOTOS, "Photos on your PCs", listOf(PHOTOS, VIDEOS), listOf(PHOTOS, VIDEOS), "feature:" + Features.SCREENSHOTS),
+        Owner(SYNC_MEDIA, "Pause the others", listOf(LISTENER), listOf(LISTENER), "feature:" + Features.MEDIA),
         // Background location is its own later step (Android asks it alone, once location is allowed).
         Owner(LEFT_BEHIND, "Left-behind alerts", listOf(BLUETOOTH, LOCATION, BG_LOCATION, FULL_SCREEN), listOf(BLUETOOTH, LOCATION),
-            "feature:" + Features.ALERTS),
-        Owner(SYNC_DND, "Sync Do Not Disturb", listOf(DND), listOf(DND), "feature:" + Features.SYNC),
+            "triggers"),
+        Owner(SYNC_DND, "Do Not Disturb on every device", listOf(DND), listOf(DND), "misc"),
         Owner(CALENDAR_SYNC, "Calendar", listOf(CALENDAR), listOf(CALENDAR), "feature:" + Features.CALENDAR),
         // On by default: each is asked when first used (Speak, a full-screen call, a priority call), or on its page.
         Owner(AGENTS, "AI agents", listOf(FULL_SCREEN, DND, MIC), emptyList(), "feature:" + Features.AGENTS),
@@ -127,7 +127,7 @@ object PermFeatures {
         Owner(ACCESSORIES, "Earbuds, watch and tags", listOf(BLUETOOTH), listOf(BLUETOOTH), "pairing"),
         Owner(WIFI_NAME, "Wi-Fi name", listOf(LOCATION), listOf(LOCATION), "general"),
         Owner(SHARE_LOCATION, "Share location with my phones", listOf(LOCATION), listOf(LOCATION), "paired"),
-        Owner(CONTROL_FROM_PC, "Control from your PC", listOf(CONTROL), listOf(CONTROL), "connections"),
+        Owner(CONTROL_FROM_PC, "Control from your PC", listOf(CONTROL), listOf(CONTROL), "feature:" + Features.SCREEN),
     )
 
     fun owner(id: String): Owner? = OWNERS.firstOrNull { it.id == id }

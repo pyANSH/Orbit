@@ -34,6 +34,7 @@ type Network struct {
 	LanIP       string `json:"lanIp,omitempty"`
 	TailscaleIP string `json:"tailscaleIp,omitempty"`
 	LatencyMs   int    `json:"latencyMs,omitempty"`
+	Open        bool   `json:"-"` // Wi-Fi the OS says is unencrypted; false: encrypted, wired or unknown
 }
 
 type WakeInfo struct {

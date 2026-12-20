@@ -8,6 +8,7 @@
   import Icon from './Icon.svelte';
   import { MOODS, MOOD_HELP, MOOD_NAMES, MOOD_THEMES, PLACES, PLACE_NAMES, SIZES, SIZE_NAMES, getDesk, getMusic, putDesk, putMusic, type DeskView, type MusicView } from '../lib/music';
   import { toast } from '../lib/ui.svelte';
+  import { master, onPage } from '../lib/features.svelte'; // on its feature's page, the page's top switch is this row's
 
   let mv = $state<MusicView | null>(null), dv = $state<DeskView | null>(null), busy = $state(false);
   async function load() {
@@ -24,6 +25,8 @@
   }
   const setMusic = (p: Parameters<typeof putMusic>[0], msg = '') => step(() => putMusic(p), msg);
   const setDesk = (p: Parameters<typeof putDesk>[0], msg = '') => step(() => putDesk(p), msg);
+  const flipMusic = () => mv && setMusic({ enabled: !mv.enabled }, mv.enabled ? 'Music screen off' : 'Music screen on');
+  master('music', () => mv && { on: mv.enabled, disabled: busy || !mv.supported, flip: flipMusic });
   // the music screen's live status: what plays now
   const playing = $derived(!!mv?.state.playing);
   const guess = $derived(mv?.state.guess ? MOOD_NAMES[mv.state.guess as keyof typeof MOOD_NAMES] || mv.state.guess : '');
@@ -43,10 +46,10 @@
 {#if mv}
   <h3 class="label" id="s-music">Music screen</h3>
   <div class="group">
-    <div class="row" id="s-music-on"><Icon name="music" /><span class="grow">Music screen<small>{mv.supported
+    {#if !onPage('music')}<div class="row" id="s-music-on"><Icon name="music" /><span class="grow">Music screen<small>{mv.supported
       ? 'An equalizer, the cover and the mood’s colours while music plays.' : 'Needs Windows.'}</small></span>
       <button type="button" class="switch" role="switch" aria-checked={mv.enabled} aria-label="Music screen" disabled={busy || !mv.supported}
-        onclick={() => setMusic({ enabled: !mv!.enabled }, mv!.enabled ? 'Music screen off' : 'Music screen on')}></button></div>
+        onclick={flipMusic}></button></div>{/if}
     {#if mv.enabled}
       <div class="row now" class:live={playing}>
         <span class="dot" aria-hidden="true"></span>

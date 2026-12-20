@@ -155,43 +155,14 @@ export function snapshotName(phone: string, at: Date): string {
   return `${name} camera ${stamp}.png`;
 }
 
-// ---- Settings → Screenshots from phones (GET|PUT /api/phone/screenshots) ----
-export interface ShotPrefs { on: boolean; clipboard: boolean; save: boolean; folder: string; defaultFolder: string }
-export function shotPrefsOf(v: unknown): ShotPrefs {
+// ---- Files and photos → Save files to (GET|PUT /api/files/folder; an older agent: /api/phone/screenshots) ----
+export interface FolderPrefs { folder: string; defaultFolder: string }
+export function folderPrefsOf(v: unknown): FolderPrefs {
   const o = v && typeof v === 'object' ? (v as Record<string, any>) : {};
   const s = (x: unknown) => (typeof x === 'string' ? x.slice(0, 1000) : '');
-  return { on: o.on === true, clipboard: o.clipboard !== false, save: o.save !== false, folder: s(o.folder), defaultFolder: s(o.defaultFolder) };
+  return { folder: s(o.folder), defaultFolder: s(o.defaultFolder) };
 }
 // isDefaultFolder: the folder in use is the default one ("" or the same path).
-export const isDefaultFolder = (p: ShotPrefs) => !p.folder || (!!p.defaultFolder && p.folder.toLowerCase() === p.defaultFolder.toLowerCase());
+export const isDefaultFolder = (p: FolderPrefs) => !p.folder || (!!p.defaultFolder && p.folder.toLowerCase() === p.defaultFolder.toLowerCase());
 // absPath: an absolute Windows (C:\… or \\server\share) or POSIX path.
 export const absPath = (s: string) => /^(?:[a-zA-Z]:[\\/]|\\\\[^\\]+\\[^\\]+|\/)/.test(s.trim());
-
-// ---- Settings → This PC's screenshots to your devices (GET|PUT /api/pc/screenshots, PROTOCOL 31.1 / 31.4) ----
-// devices = the paired phones and PCs to pick from, each with its own status ("Off on <device>") and last send error;
-// targets = the ones that get each new screenshot (≤ 8, only ids in devices).
-export interface PcShotDevice { id: string; name: string; kind: 'phone' | 'pc'; status: string; error: string }
-export interface PcShotPrefs { on: boolean; targets: string[]; devices: PcShotDevice[]; clipboard: boolean; folders: string[] }
-export const PC_SHOT_MAX_TARGETS = 8;
-export function pcShotPrefsOf(v: unknown): PcShotPrefs {
-  const o = v && typeof v === 'object' ? (v as Record<string, any>) : {};
-  const s = (x: unknown, n = 200) => (typeof x === 'string' ? x.slice(0, n) : '');
-  const devices: PcShotDevice[] = [];
-  for (const d of Array.isArray(o.devices) ? o.devices : []) {
-    if (devices.length >= 32) break;
-    if (!d || typeof d.id !== 'string' || !d.id || d.id.length > 64 || devices.some((x) => x.id === d.id)) continue;
-    devices.push({ id: d.id, name: s(d.name, 64) || d.id, kind: d.kind === 'pc' ? 'pc' : 'phone', status: s(d.status, 80), error: s(d.error, 200) });
-  }
-  const targets: string[] = [];
-  for (const t of Array.isArray(o.targets) ? o.targets : []) {
-    if (targets.length >= PC_SHOT_MAX_TARGETS) break;
-    if (typeof t === 'string' && !targets.includes(t) && devices.some((d) => d.id === t)) targets.push(t);
-  }
-  return { on: o.on === true && targets.length > 0, targets, devices, clipboard: o.clipboard === true,
-    folders: (Array.isArray(o.folders) ? o.folders : []).filter((f: unknown) => typeof f === 'string').slice(0, 4).map((f: string) => f.slice(0, 1000)) };
-}
-// pcShotHint: what the PC watches, in a sentence ("New screenshots in C:\…\Screenshots and Snipping Tool copies").
-export function pcShotHint(p: PcShotPrefs): string {
-  const where = p.folders.length ? `New screenshots in ${p.folders.join(', ')}` : 'New screenshots';
-  return p.clipboard ? `${where}, and snips you copy with Win+Shift+S` : where;
-}

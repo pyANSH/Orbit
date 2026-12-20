@@ -5,7 +5,7 @@ import { MEET_AUTO, meetAuto, meetAutoHint } from '../src/lib/meetauto';
 const m = { auto: true, autoMode: 'ask' as const, hotkey: true, hotkeyName: 'Alt+Space', record: false };
 
 describe('meetauto', () => {
-  it('offers three choices', () => expect(MEET_AUTO.map((a) => a.label)).toEqual(['Off', 'Ask', 'Start by itself']));
+  it('offers three choices', () => expect(MEET_AUTO.map((a) => a.label)).toEqual(['Start', 'Ask me', 'Only when I say']));
   it('reads an older agent’s switch as it worked then', () => {
     expect(meetAuto(m)).toBe('ask');
     expect(meetAuto({ auto: true })).toBe('start');
@@ -17,6 +17,6 @@ describe('meetauto', () => {
     expect(meetAutoHint({ ...m, hotkey: false })).toContain('Press Start within 15 seconds to listen.');
     expect(meetAutoHint({ ...m, hotkeyName: '' })).toContain('Press Start within');
     expect(meetAutoHint({ ...m, autoMode: 'start' })).toContain('You can cancel there.');
-    expect(meetAutoHint({ ...m, autoMode: 'off', auto: false })).toBe('Calls start nothing. Say “Orbit, start meeting” when you want Orbit to follow one.');
+    expect(meetAutoHint({ ...m, autoMode: 'off', auto: false })).toBe('Calls start nothing. Say “Orbit, start meeting”, or use a shortcut or Quick search.');
   });
 });

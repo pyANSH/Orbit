@@ -177,7 +177,6 @@ fun GlanceScreen(data: HomeData, cb: HomeCallbacks, radial: RadialState, banner:
     val context = LocalContext.current
     val prefs = remember { UiPrefs.get(context) }
     val layout by prefs.homeLayout.collectAsStateWithLifecycle()
-    var customise by rememberSaveable { mutableStateOf(false) }
     val skin = remember(layout.look) { HomeSkin(layout.look) }
     val g = rememberGlanceState(data)
     val vault = remember { NotesVault.get(context) }
@@ -253,7 +252,7 @@ fun GlanceScreen(data: HomeData, cb: HomeCallbacks, radial: RadialState, banner:
                 Modifier.fillMaxSize().nestedScroll(pull.connection).graphicsLayer { translationY = pull.offset.value * 0.6f },
                 list,
             ) {
-                item("bar") { HomeBar(g.unread, showPlaces = !g.noPcs, onCustomise = { customise = true }, cb, meetings = meetings != null) }
+                item("bar") { HomeBar(g.unread, showPlaces = !g.noPcs, onCustomise = { cb.features(SettingsCats.LOOK) }, cb, meetings = meetings != null) }
                 item("header") { HomeHeader(layout.style(HomeBlock.Header), g, play, needsBelow = shown.firstOrNull() == HomeBlock.Needs, onStatus) { scrollTo(KEY_NEEDS) } }
                 if (data.calls.isNotEmpty() || data.ringing || data.consents.isNotEmpty() || banner != null || g.noPcs || g.problem != null) item("urgent") {
                     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -293,7 +292,6 @@ fun GlanceScreen(data: HomeData, cb: HomeCallbacks, radial: RadialState, banner:
             }
             RadialMenuOverlay(radial, radial.device?.let { data.signals[it.id] }, cb.radialPick)
         }
-        if (customise) HomeCustomise(prefs) { customise = false }
         commands?.sheet?.let { CommandSheet(it, data.state.devices, data.settings, commands.store) }
     }
 }

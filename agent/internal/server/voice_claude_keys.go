@@ -236,6 +236,9 @@ func (s *Server) terminalKey() error {
 // and downloaded: without one nothing changes.
 func (s *Server) langKey() error {
 	c := s.cfg.Get().Voice
+	if len(c.Languages) > 0 {
+		return errors.New("Other languages are chosen in Settings: change them there")
+	}
 	next, says := config.SpeechHindiEnglish, claudeKeyLangHi
 	if c.Lang() == config.SpeechHindiEnglish {
 		next, says = config.SpeechEnglish, claudeKeyLangEn

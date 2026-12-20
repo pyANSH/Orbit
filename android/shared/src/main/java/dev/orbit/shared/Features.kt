@@ -54,14 +54,18 @@ data class FeatureGroupEntry(
 )
 
 @Serializable
-private data class ShownFile(val shownFeatures: List<ShownFeatureEntry>, val featureGroups: List<FeatureGroupEntry>)
+private data class ShownFile(
+    val shownFeatures: List<ShownFeatureEntry>, val featureGroups: List<FeatureGroupEntry>,
+    /** Switches with no row anywhere: always on (Downloads); never listed, never counted. */
+    val alwaysOn: List<String> = emptyList(),
+)
 
 /**
  * A shown feature as a phone shows it: [parts] = its parts this phone has (the file's order), [main] = what its switch
  * turns on here (its main parts this phone has; when it has none of them, all its parts here).
  */
 data class ShownFeature(val id: String, val name: String, val line: String, val parts: List<String>, val main: List<String>) {
-    /** More than one part here: its page has a switch per part. */
+    /** More than one part here: its page has the settings of each. */
     val several: Boolean get() = parts.size > 1
 }
 
@@ -139,7 +143,7 @@ object Features {
      */
     fun shown(json: String?, platform: String = ANDROID): List<ShownFeature> {
         val file = shownFile(json) ?: return emptyList()
-        val here = parse(json, platform).associateBy { it.id }
+        val here = parse(json, platform).filter { it.id !in file.alwaysOn }.associateBy { it.id }
         return file.shownFeatures.distinctBy { it.id }.mapNotNull { s ->
             val parts = s.parts.distinct().filter { it in here }
             if (parts.isEmpty()) return@mapNotNull null
@@ -159,7 +163,8 @@ object Features {
         val shown = shown(json, platform).associateBy { it.id }
         val file = shownFile(json)
         if (file == null || shown.isEmpty()) {
-            val all = parse(json, platform).map { ShownFeature(it.id, it.name, it.line, listOf(it.id), listOf(it.id)) }
+            val always = file?.alwaysOn.orEmpty()
+            val all = parse(json, platform).filter { it.id !in always }.map { ShownFeature(it.id, it.name, it.line, listOf(it.id), listOf(it.id)) }
             return if (all.isEmpty()) emptyList() else listOf(FeatureGroup("", "", null, all))
         }
         val seen = HashSet<String>()
@@ -184,13 +189,16 @@ object Features {
         var n = 0
         var total = 0
         file.shownFeatures.distinctBy { it.id }.filter { it.id in grouped }.forEach { s ->
-            val parts = s.parts.filter { it in on || it in off }
+            val parts = s.parts.filter { (it in on || it in off) && it !in file.alwaysOn }
             if (parts.isEmpty()) return@forEach
             total++
             if (parts.any { it in on }) n++
         }
         return if (total == 0) null else n to total
     }
+
+    /** The switches that are always on and have no row (features.json "alwaysOn"). */
+    fun alwaysOn(json: String?): Set<String> = shownFile(json)?.alwaysOn.orEmpty().toSet()
 
     /** A shown feature is on while any of its parts here is on ([off]: the parts that are off). */
     fun isOn(f: ShownFeature, off: Set<String>): Boolean = f.parts.any { it !in off }
@@ -201,6 +209,12 @@ object Features {
      */
     fun changes(f: ShownFeature, off: Set<String>, on: Boolean): List<String> =
         if (on) f.main.filter { it in off } else f.parts.filter { it !in off }
+
+    /**
+     * The main parts of [f] that are off while it is on (turned off one by one by an earlier version, or never turned on):
+     * its page offers to turn each on. Empty while it is off: its switch turns them all on.
+     */
+    fun missing(f: ShownFeature, off: Set<String>): List<String> = if (isOn(f, off)) f.main.filter { it in off } else emptyList()
 
     /** The shown feature part [id] belongs to (or that is [id] itself), or null. */
     fun shownOf(id: String, shown: List<ShownFeature>): ShownFeature? =

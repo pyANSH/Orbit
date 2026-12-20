@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Morph
@@ -80,11 +81,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private class Art(val image: ImageBitmap, val tint: Color?)
+internal class Art(val image: ImageBitmap, val tint: Color?)
 
 /** The album art of a snapshot (a small JPEG as a data URI) and the colour that stands out in it, off the main thread. */
 @Composable
-private fun rememberArt(uri: String?): Art? = produceState<Art?>(null, uri) {
+internal fun rememberArt(uri: String?): Art? = produceState<Art?>(null, uri) {
     value = if (uri == null) null else withContext(Dispatchers.Default) {
         runCatching {
             val bytes = Base64.decode(uri.substringAfter("base64,", ""), Base64.DEFAULT)
@@ -109,11 +110,7 @@ fun NowPlaying(media: List<DeckMedia>, volumes: List<DeckVolume>, client: DeckCl
     LaunchedEffect(problem) { if (problem != null) { delay(4500); problem = null } }
 
     fun control(m: DeckMedia, action: String) {
-        if (action == MediaControl.PLAY_PAUSE) client.optimistic { s -> s.copy(media = s.media.map { if (it.id == m.id) it.copy(playing = !it.playing, at = System.currentTimeMillis(), positionMs = position(it)) else it }) }
-        scope.launch {
-            val r = client.run(DeckAction(type = Deck.MEDIA, id = m.id, arg = action))
-            if (r?.ok != true) problem = r?.message?.ifBlank { null } ?: "Orbit didn't answer."
-        }
+        scope.launch { controlMedia(client, m, action)?.let { problem = it } }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -167,7 +164,14 @@ fun NowPlaying(media: List<DeckMedia>, volumes: List<DeckVolume>, client: DeckCl
     }
 }
 
-private fun position(m: DeckMedia, now: Long = System.currentTimeMillis()): Long? {
+/** Sends [action] to the player [m], showing play and pause at once; what went wrong, in words, or null. */
+internal suspend fun controlMedia(client: DeckClient, m: DeckMedia, action: String): String? {
+    if (action == MediaControl.PLAY_PAUSE) client.optimistic { s -> s.copy(media = s.media.map { if (it.id == m.id) it.copy(playing = !it.playing, at = System.currentTimeMillis(), positionMs = position(it)) else it }) }
+    val r = client.run(DeckAction(type = Deck.MEDIA, id = m.id, arg = action))
+    return if (r?.ok == true) null else r?.message?.ifBlank { null } ?: "Orbit didn't answer."
+}
+
+internal fun position(m: DeckMedia, now: Long = System.currentTimeMillis()): Long? {
     val base = m.positionMs ?: return null
     val p = if (m.playing && m.at != null) base + (now - m.at!!).coerceAtLeast(0) else base
     return m.durationMs?.takeIf { it > 0 }?.let { p.coerceIn(0, it) } ?: p.coerceAtLeast(0)
@@ -236,27 +240,27 @@ private val buttonMorph = Morph(circle, squircle)
  * simply switch.
  */
 @Composable
-fun PlayPause(playing: Boolean, color: Color, on: Color, onClick: () -> Unit) {
+fun PlayPause(playing: Boolean, color: Color, on: Color, size: Dp = 64.dp, onClick: () -> Unit) {
     val spec = motion<Float>(MotionKind.Bouncy)
     val t = remember { Animatable(if (playing) 1f else 0f) }
     LaunchedEffect(playing) { t.animateTo(if (playing) 1f else 0f, spec) }
     val haptics = rememberHaptics()
     val path = remember { android.graphics.Path() }
     Box(
-        Modifier.size(64.dp).pressable(haptic = false) { haptics.confirm(); onClick() }
+        Modifier.size(size).pressable(haptic = false) { haptics.confirm(); onClick() }
             .semantics { role = Role.Button; contentDescription = if (playing) "Pause" else "Play" }
             .drawBehind {
                 val p = t.value
                 // the container: disc → soft square (androidx.graphics.shapes morphs the outline)
                 val outline = buttonMorph.toPath(p.coerceIn(0f, 1f), path).asComposePath()
-                val m = Matrix().apply { translate(size.width / 2, size.height / 2); scale(size.minDimension / 2 * 0.86f, size.minDimension / 2 * 0.86f) }
+                val m = Matrix().apply { translate(this@drawBehind.size.width / 2, this@drawBehind.size.height / 2); scale(this@drawBehind.size.minDimension / 2 * 0.86f, this@drawBehind.size.minDimension / 2 * 0.86f) }
                 outline.transform(m)
                 drawPath(outline, color)
                 // the glyph: each half of the triangle becomes one bar
-                val w = size.minDimension * 0.30f
-                val h = size.minDimension * 0.34f
-                val cx = size.width / 2 + (1 - p) * w * 0.10f
-                val cy = size.height / 2
+                val w = this@drawBehind.size.minDimension * 0.30f
+                val h = this@drawBehind.size.minDimension * 0.34f
+                val cx = this@drawBehind.size.width / 2 + (1 - p) * w * 0.10f
+                val cy = this@drawBehind.size.height / 2
                 val gap = w * 0.22f * p
                 fun x(v: Float) = cx + v
                 val left = Path().apply {

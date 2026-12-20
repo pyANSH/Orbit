@@ -128,6 +128,19 @@ class OrbitApi(
             conn.inputStream.use { SseParser.read(it, onEvent = onEvent) }
         }
 
+    /** `GET /api/deck` (PROTOCOL 60): agent limits and work for the deck; 404 = a PC that has none. */
+    suspend fun deck(): ApiResult<PcDeck> = call("GET", "/api/deck")
+
+    /**
+     * `GET /api/deck/bands` (PROTOCOL 60): [onFrame] gets each frame of sound levels that is one ([DeckBands]). Ends like
+     * [events]: the PC closes it, it stays silent past its keep-alive, or the caller is cancelled.
+     */
+    suspend fun deckBands(onFrame: (String) -> Unit): ApiResult<Unit> =
+        exchange("GET", "/api/deck/bands", readTimeoutMs = BANDS_READ_TIMEOUT_MS, replayable = false,
+            headers = mapOf("Accept" to "text/event-stream", "Cache-Control" to "no-cache"), write = null) { conn ->
+            conn.inputStream.use { SseParser.read(it, maxLine = 1024) { e -> if (DeckBands.valid(e.data)) onFrame(e.data) } }
+        }
+
     /** `GET /api/calls` (PROTOCOL 14 / V3-API 4). */
     suspend fun calls(): ApiResult<List<CallInfo>> =
         request("GET", "/api/calls", null, auth = true) { CallInfo.parseList(OrbitJson.parseToJsonElement(it)) }
@@ -613,6 +626,14 @@ class OrbitApi(
         exchange("POST", "/api/agent/messages/${queryEscape(id)}/dismiss", readTimeoutMs = 15_000, idempotent = true,
             write = jsonBody("{}")) { conn -> decodeVault<AgentMsg>(conn) }
 
+    /** Deletes every message but the open questions (404 / 405: a PC from before this, see [agentDelete]). */
+    suspend fun agentDeleteAll(): ApiResult<Unit> =
+        exchange("DELETE", "/api/agent/messages", readTimeoutMs = 15_000, idempotent = true, write = null) { conn -> readCapped(conn.inputStream, MAX_BODY); Unit }
+
+    /** Deletes one message. */
+    suspend fun agentDelete(id: String): ApiResult<Unit> =
+        exchange("DELETE", "/api/agent/messages/${queryEscape(id)}", readTimeoutMs = 15_000, idempotent = true, write = null) { conn -> readCapped(conn.inputStream, MAX_BODY); Unit }
+
     /**
      * Opens the agent's app on the PC (PROTOCOL 42.6) for message [id]: 404 gone, 409 no app to open, 500 the PC
      * couldn't. Opening twice only focuses the chat again, so a retry is harmless.
@@ -878,6 +899,8 @@ class OrbitApi(
         const val MAX_VAULT = 16 shl 20
         /** The agent sends a keep-alive comment every 20 s (V3-API 1). */
         const val EVENTS_READ_TIMEOUT_MS = 50_000
+        /** The band stream says it is alive at least every 10 s. */
+        const val BANDS_READ_TIMEOUT_MS = 25_000
         private const val MAX_ERROR = 64 shl 10
         /** Chunk size of streamed media bodies (PROTOCOL 29): small, so 20 ms of mic audio leaves at once. */
         private const val STREAM_CHUNK = 4096

@@ -136,32 +136,6 @@ func pixelKey(img image.Image) string {
 	return "px:" + hex.EncodeToString(h.Sum(nil))
 }
 
-// byteKey is the dedupe key of bytes that couldn't be decoded.
-func byteKey(b []byte) string {
-	s := sha256.Sum256(b)
-	return "b:" + hex.EncodeToString(s[:])
-}
-
-// debounce runs the last of a burst of triggers once, wait after it.
-type debounce struct {
-	mu   sync.Mutex
-	stop func() bool
-}
-
-func (d *debounce) trigger(after func(time.Duration, func()) func() bool, wait time.Duration, f func()) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if d.stop != nil {
-		d.stop()
-	}
-	d.stop = after(wait, func() {
-		d.mu.Lock()
-		d.stop = nil
-		d.mu.Unlock()
-		f()
-	})
-}
-
 // shotExt: the extensions a PC screenshot file may have (PNG; JPEG on macOS when the user changed the format).
 func shotExt(name string) bool {
 	n := strings.ToLower(name)

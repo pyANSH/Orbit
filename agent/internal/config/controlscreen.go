@@ -11,12 +11,14 @@ import (
 // choosing, usually a small second monitor. Enabled: open it when Orbit starts (and keep it open: it comes back when
 // its display does). Monitor: the display's device name as Windows gives it ("\\.\DISPLAY2"); Label: how that
 // display was described when it was picked ("1024 × 600"), shown while it isn't connected. Layout: how it looks and
-// what is on it (PROTOCOL 55.2, controllayout.go); nil is the default one. Windows only for now.
+// what is on it (PROTOCOL 55.2, controllayout.go); nil is the default one. Behind: it sits behind every window,
+// see-through, instead of in front of them all (PROTOCOL 60.5). Windows only for now.
 type ControlScreen struct {
 	Enabled bool           `json:"enabled,omitempty"`
 	Monitor string         `json:"monitor,omitempty"`
 	Label   string         `json:"label,omitempty"`
 	Layout  *ControlLayout `json:"layout,omitempty"`
+	Behind  bool           `json:"behind,omitempty"`
 }
 
 // MaxControlMonitor is the longest display name kept (Windows' are 32 UTF-16 units at most).

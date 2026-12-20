@@ -2,6 +2,14 @@
 
 package claudecode
 
+import "strings"
+
+// PromptLanguages is added to Prompt when the user speaks other languages (their English names) to Orbit.
+func PromptLanguages(names []string) string {
+	return "The user speaks " + strings.Join(names, ", ") + ". The speech model may misspell words. " +
+		"Answer in the language the question was asked in.\n"
+}
+
 // PromptHindiEnglish is added to Prompt when the user speaks Hindi and English to Orbit (PROTOCOL 49.15).
 const PromptHindiEnglish = `The user speaks Hindi and English, often both in one sentence. ` +
 	`The speech model may write Hindi in Devanagari or in Latin letters, write English words in Devanagari, ` +

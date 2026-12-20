@@ -481,6 +481,14 @@ func (s *Server) putSaver(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "bad request")
 		return
 	}
+	if trial(r) {
+		if n := req.AutoBelow; n != nil && (*n < 0 || *n > orbitsaver.MaxAutoBelow) {
+			writeErr(w, http.StatusBadRequest, fmt.Sprintf("autoBelow is 0 (off) to %d", orbitsaver.MaxAutoBelow))
+			return
+		}
+		ok(w)
+		return
+	}
 	if req.AutoBelow != nil {
 		if err := s.opt.Saver.SetAutoBelow(*req.AutoBelow); err != nil {
 			writeErr(w, http.StatusBadRequest, err.Error())

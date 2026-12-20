@@ -108,6 +108,10 @@ type Voice struct {
 	Meeting VoiceMeeting `json:"meeting"` // listening to a meeting (PROTOCOL 49.8)
 	// Language is what questions for Claude are said in (PROTOCOL 49.15): SpeechEnglish ("") or SpeechHindiEnglish
 	Language string `json:"language,omitempty"`
+	// Languages are the languages spoken (SpeechLanguages codes, the first one first), when they are others than
+	// English or Hindi and English, which stay in Language for an older Orbit. One: everything is read in it; more: each
+	// clip in whichever of them it is. It takes a multilingual model, as Hindi does.
+	Languages []string `json:"languages,omitempty"`
 	// Dictation: hold a shortcut, speak, and the words are typed into the app in front (PROTOCOL 49.18)
 	Dictation VoiceDictation `json:"dictation"`
 	// Launcher is what the quick launcher's shortcut opens (PROTOCOL 49.20): LauncherSearch ("") or LauncherVoice
@@ -138,11 +142,11 @@ type VoiceDictation struct {
 	Clean      bool   `json:"clean,omitempty"`
 	CleanModel string `json:"cleanModel,omitempty"` // Claude's model for it ("" = ClaudeModelFast)
 	// Copy: what was typed also goes on this PC's clipboard, marked private (never synced or kept in the history);
-	// off by default
-	Copy bool `json:"copy,omitempty"`
+	// on by default since 5.2
+	Copy bool `json:"copy"`
 	// Pointer: while a dictation is heard or written, a small sign follows the mouse pointer instead of the island's
-	// sign and panel (Windows); off by default
-	Pointer bool `json:"pointer,omitempty"`
+	// sign and panel (Windows); on by default since 5.2
+	Pointer bool `json:"pointer"`
 	// Language is what dictations are read in: "" (as Language above says), SpeechEnglish or SpeechHindiEnglish
 	Language string `json:"language,omitempty"`
 	// Speech is the speech model that reads dictations (PROTOCOL 49.20): "" the one commands use (Voice.Speech), else
@@ -252,7 +256,88 @@ func (v Voice) Speech() string {
 // meetings).
 func (v Voice) Heavy() bool { return v.Speech() != SpeechLight }
 
-// Lang is the language chosen for questions: SpeechEnglish or SpeechHindiEnglish.
+// MaxSpeechLanguages is how many languages voice tells apart at once: a short clip is guessed wrong more often among
+// many.
+const MaxSpeechLanguages = 8
+
+// SpeechLanguages are the languages the multilingual models (SpeechHindiModels, Whisper) read well, by Whisper's codes.
+var SpeechLanguages = []SpeechLanguage{{"en", "English"}, {"hi", "Hindi"}, {"ar", "Arabic"}, {"bg", "Bulgarian"}, {"ca", "Catalan"},
+	{"zh", "Chinese"}, {"hr", "Croatian"}, {"cs", "Czech"}, {"da", "Danish"}, {"nl", "Dutch"}, {"fi", "Finnish"},
+	{"fr", "French"}, {"de", "German"}, {"el", "Greek"}, {"he", "Hebrew"}, {"hu", "Hungarian"}, {"id", "Indonesian"},
+	{"it", "Italian"}, {"ja", "Japanese"}, {"kn", "Kannada"}, {"ko", "Korean"}, {"mr", "Marathi"}, {"ne", "Nepali"},
+	{"no", "Norwegian"}, {"fa", "Persian"}, {"pl", "Polish"}, {"pt", "Portuguese"}, {"ro", "Romanian"}, {"ru", "Russian"},
+	{"sr", "Serbian"}, {"sk", "Slovak"}, {"es", "Spanish"}, {"sv", "Swedish"}, {"ta", "Tamil"}, {"th", "Thai"},
+	{"tr", "Turkish"}, {"uk", "Ukrainian"}, {"ur", "Urdu"}, {"vi", "Vietnamese"}}
+
+// SpeechLanguage is a language voice can read: its code and English name.
+type SpeechLanguage struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// SpeechLanguageName is language id's name ("" when voice doesn't have it).
+func SpeechLanguageName(id string) string {
+	if i := slices.IndexFunc(SpeechLanguages, func(l SpeechLanguage) bool { return l.ID == id }); i >= 0 {
+		return SpeechLanguages[i].Name
+	}
+	return ""
+}
+
+// Langs are the languages spoken to Orbit: Languages, else what Language says.
+func (v Voice) Langs() []string {
+	switch {
+	case len(v.Languages) > 0:
+		return slices.Clone(v.Languages)
+	case v.Language == SpeechHindiEnglish:
+		return []string{"en", "hi"}
+	}
+	return []string{SpeechEnglish}
+}
+
+// SetLangs chooses the languages spoken (false: none, too many, or one voice doesn't have). English alone, and English
+// with Hindi, are kept as Language, as before 5.2.
+func (v *Voice) SetLangs(ids []string) bool {
+	var out []string
+	for _, id := range ids {
+		if SpeechLanguageName(id) == "" {
+			return false
+		}
+		if !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	if len(out) == 0 || len(out) > MaxSpeechLanguages {
+		return false
+	}
+	v.Language, v.Languages = "", nil
+	switch {
+	case len(out) == 1 && out[0] == SpeechEnglish:
+	case len(out) == 2 && slices.Contains(out, "en") && slices.Contains(out, "hi"):
+		v.Language = SpeechHindiEnglish
+	default:
+		v.Languages = out
+	}
+	return true
+}
+
+// ReadLang is what questions are read in, as voice.Engine.TranscribeLang takes it: SpeechEnglish, SpeechHindiEnglish,
+// or the codes of Languages with commas.
+func (v Voice) ReadLang() string {
+	if len(v.Languages) > 0 {
+		return strings.Join(v.Languages, ",")
+	}
+	return v.Lang()
+}
+
+// DictReadLang is ReadLang for dictations: Dictation's own language when it has one.
+func (v Voice) DictReadLang() string {
+	if l := v.Dictation.Language; l == SpeechEnglish || l == SpeechHindiEnglish {
+		return l
+	}
+	return v.ReadLang()
+}
+
+// Lang is the language chosen for questions: SpeechEnglish or SpeechHindiEnglish (other ones: Langs).
 func (v Voice) Lang() string {
 	if v.Language == SpeechHindiEnglish {
 		return SpeechHindiEnglish
@@ -260,22 +345,16 @@ func (v Voice) Lang() string {
 	return SpeechEnglish
 }
 
-// DictHindi: dictations are read in Hindi and English: Dictation's own language when it has one, else the one for
-// questions (Hindi), and a speech model reading dictations (DictSpeech) that can read Hindi.
+// DictHindi: dictations are read in Hindi and English, or in the other languages chosen (DictReadLang), by a speech
+// model reading dictations (DictSpeech) that can.
 func (v Voice) DictHindi() bool {
-	switch v.Dictation.Language {
-	case SpeechEnglish:
-		return false
-	case SpeechHindiEnglish:
-		return slices.Contains(SpeechHindiModels, v.DictSpeech())
-	}
-	return v.Lang() == SpeechHindiEnglish && slices.Contains(SpeechHindiModels, v.DictSpeech())
+	return v.DictReadLang() != SpeechEnglish && slices.Contains(SpeechHindiModels, v.DictSpeech())
 }
 
-// Hindi: questions are read in Hindi and English, which needs Hindi and English chosen and a speech model that can
-// read Hindi (SpeechHindiModels; whether it is installed and loaded is the listener's).
+// Hindi: questions are read in Hindi and English, or in the other languages chosen (ReadLang), which needs a speech
+// model that can (SpeechHindiModels; whether it is installed and loaded is the listener's).
 func (v Voice) Hindi() bool {
-	return v.Lang() == SpeechHindiEnglish && slices.Contains(SpeechHindiModels, v.Speech())
+	return v.ReadLang() != SpeechEnglish && slices.Contains(SpeechHindiModels, v.Speech())
 }
 
 // AutoMode is what a call does: MeetAutoOff, MeetAutoAsk (the default, and the older switch on) or MeetAutoStart.
@@ -397,8 +476,8 @@ func (v Voice) Key() string {
 	if v.Heavy() { // … and loads the chosen model only while it's chosen
 		k += "\x00" + v.Speech()
 	}
-	if v.Hindi() { // … and reads questions in Hindi and English only while that is chosen
-		k += "\x00" + SpeechHindiEnglish
+	if v.Hindi() { // … and reads questions in Hindi and English (or others) only while that is chosen
+		k += "\x00" + v.ReadLang()
 	}
 	return k
 }
@@ -474,6 +553,9 @@ func (v *Voice) fix() (changed bool) {
 	}
 	if l := v.Language; l != "" && l != SpeechEnglish && l != SpeechHindiEnglish {
 		v.Language, changed = "", true
+	}
+	if l := v.Languages; len(l) > 0 && (!v.SetLangs(l) || !slices.Equal(l, v.Languages)) {
+		v.Languages, changed = nil, true
 	}
 	if m := v.Meeting.Model; m != "" { // the older place of the choice: moved to Model
 		if v.Model == "" && (m == SpeechLight || m == SpeechHeavy) {

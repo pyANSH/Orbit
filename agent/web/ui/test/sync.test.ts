@@ -2,7 +2,7 @@
 // Media island + sync settings (docs/SYNC.md 1, 3, 4).
 import { describe, expect, test } from 'vitest';
 import { applyEvent, emptyLive } from '../src/lib/events';
-import { FOREVER, dndLine, dndNote, dndOn, islandOf, mediaNote, ringChoice, ringPatch, snoozeText, snoozeUntil, syncDevices, syncOf } from '../src/lib/sync';
+import { FOREVER, dndLine, dndOn, islandOf, snoozeUntil, syncOf } from '../src/lib/sync';
 
 describe('config', () => {
   test('defaults for an agent that predates the island and sync', () => {
@@ -35,12 +35,6 @@ describe('config', () => {
   test('battery ring place (SYNC 2e): the taskbar by default (4.9), island kept, off keeps the place', () => {
     expect(islandOf({ island: { batteryRingAt: 'island' } }).batteryRingAt).toBe('island');
     expect(islandOf({ island: { batteryRingAt: 'tray' as any } }).batteryRingAt).toBe('taskbar');
-    expect(ringChoice(islandOf({}))).toBe('taskbar');
-    expect(ringChoice(islandOf({ island: { batteryRingAt: 'island' } }))).toBe('island');
-    expect(ringChoice(islandOf({ island: { batteryRing: false, batteryRingAt: 'island' } }))).toBe('off');
-    expect(ringPatch('off')).toEqual({ batteryRing: false });
-    expect(ringPatch('taskbar')).toEqual({ batteryRing: true, batteryRingAt: 'taskbar' });
-    expect(ringPatch('island')).toEqual({ batteryRing: true, batteryRingAt: 'island' });
   });
   test('quiet island: valid values kept, invalid ones fall back to the defaults', () => {
     const q = (island: Record<string, unknown>) => {
@@ -80,15 +74,6 @@ describe('snooze', () => {
     expect([t.getDate(), t.getHours(), t.getMinutes()]).toEqual([5, 7, 0]);
     expect(snoozeUntil('forever', now)).toBe(FOREVER);
   });
-  test('texts', () => {
-    expect(snoozeText(new Date(2026, 10, 4, 14, 30).toISOString(), now)).toBe('Snoozed until 14:30');
-    expect(snoozeText(snoozeUntil('tomorrow', now), now)).toBe('Snoozed until tomorrow 07:00');
-    expect(snoozeText(new Date(2026, 10, 7, 7, 0).toISOString(), now)).toMatch(/^Snoozed until Sat 7 Nov 07:00$/);
-    expect(snoozeText(FOREVER, now)).toBe('Snoozed until you turn it back on');
-    expect(snoozeText(new Date(2026, 10, 4, 13, 0).toISOString(), now)).toBe(''); // ran out
-    expect(snoozeText(null, now)).toBe('');
-    expect(snoozeText('garbage', now)).toBe('');
-  });
 });
 
 describe('Do Not Disturb', () => {
@@ -100,32 +85,5 @@ describe('Do Not Disturb', () => {
     expect(dndLine({ id: 'p', dnd: { on: true } as any })).toBe('');
     expect(dndOn({ id: 'p', dnd: true })).toBe(true);
     expect(dndOn({ id: 'p', dnd: 'x' as any })).toBe(false);
-  });
-  test('per-device notes say honestly what each device can do', () => {
-    expect(dndNote({ id: 's', agent: true, dnd: false }, true, 'Desk')).toMatch(/^Windows can’t switch Do Not Disturb automatically on this PC/);
-    expect(dndNote({ id: 'l', agent: true, dnd: false }, false, 'Laptop')).toMatch(/^Windows can’t switch it/);
-    expect(dndNote({ id: 'p', source: 'report', dnd: false, dndSettable: true }, false, 'Pixel')).toBe('Switches automatically');
-    expect(dndNote({ id: 'p', source: 'report', dnd: true }, false, 'Pixel')).toBe('Allow Do Not Disturb access in Orbit on Pixel to sync it');
-    expect(dndNote({ id: 'p', source: 'report' }, false, 'Pixel')).toMatch(/^Update Orbit on /);
-    expect(mediaNote({ id: 's' }, true)).toMatch(/Windows media/);
-    // a Linux PC names Linux, never Windows
-    expect(dndNote({ id: 's', os: 'linux', agent: true, dnd: false }, true, 'Box')).toMatch(/^Linux can’t switch Do Not Disturb/);
-    expect(mediaNote({ id: 's', os: 'linux' }, true)).toBe('Pauses media when another device starts playing');
-    expect(mediaNote({ id: 'b', os: 'linux', agent: true }, false)).toBe('Pauses its media');
-  });
-  test('Macs (os "darwin") only follow Do Not Disturb and pause Music or Spotify', () => {
-    const mac = { id: 'm', agent: true, os: 'darwin' };
-    expect(dndNote({ ...mac, source: 'self' }, true, 'MacBook')).toBe('macOS doesn’t let Orbit read or switch Focus (Do Not Disturb) on this Mac — Orbit only silences its own notifications here');
-    expect(dndNote({ ...mac, dnd: true, dndFollowing: 'Pixel' }, true, 'MacBook')).toMatch(/on this Mac/); // following, still not settable
-    expect(dndNote(mac, false, 'MacBook')).toMatch(/^macOS doesn’t let Orbit switch Focus there/); // not "needs a newer Orbit"
-    expect(dndNote({ id: 'p', source: 'report', os: 'darwin' }, false, 'iPad')).toMatch(/^Update Orbit on /); // not an agent
-    expect(mediaNote(mac, true)).toBe('Pauses Music or Spotify on this Mac when another device starts playing');
-    expect(mediaNote(mac, false)).toBe('Pauses its Music or Spotify');
-    expect(mediaNote({ id: 'w', agent: true, os: 'windows' }, false)).toBe('Pauses its Windows media');
-  });
-  test('notes cover this PC, PCs and phones only', () => {
-    const devs = [{ id: 's', source: 'self' }, { id: 'a', source: 'agent' }, { id: 'u', source: 'agent', note: 'not paired' },
-      { id: 'p', source: 'report' }, { id: 'acc:bt:1', source: 'accessory' }, { id: 't', source: 'tailscale' }, { id: 'h', source: 'report', hidden: true }];
-    expect(syncDevices(devs, 's').map((d) => d.id)).toEqual(['s', 'a', 'p']);
   });
 });

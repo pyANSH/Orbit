@@ -25,7 +25,12 @@ import java.time.LocalDateTime
 private val Context.activityStore: DataStore<Preferences> by preferencesDataStore("activity")
 
 /** The activity log, the "Not now" memory and how far app use was imported (ms), as read from storage. */
-data class ActivityState(val log: ActivityLog = ActivityLog(), val quiet: Quiet = Quiet(), val importedTo: Long = 0, val loaded: Boolean = false)
+data class ActivityState(
+    val log: ActivityLog = ActivityLog(), val quiet: Quiet = Quiet(), val importedTo: Long = 0,
+    /** When the launcher last saw the phone on a Wi-Fi marked Home (local minutes; 0 never): "just left home" goes by it. */
+    val homeSeen: Long = 0,
+    val loaded: Boolean = false,
+)
 
 /**
  * Where Routines keep what they learn: in this app's own storage on this device, in a file of its own. Nothing here is
@@ -41,7 +46,7 @@ class RoutineStore private constructor(private val app: Context) {
             val now = LocalDateTime.now()
             ActivityState(
                 ActivityCodec.decode(p[LOG], Routine.today(now)), ActivityCodec.decodeQuiet(p[QUIET], localMinutes(now)),
-                p[IMPORTED] ?: 0L, loaded = true,
+                p[IMPORTED] ?: 0L, homeSeen = p[HOME_SEEN] ?: 0L, loaded = true,
             )
         }
         .stateIn(scope, SharingStarted.Eagerly, ActivityState())
@@ -58,7 +63,14 @@ class RoutineStore private constructor(private val app: Context) {
     }
 
     /** [key] was opened from the launcher now. The caller checks that suggestions are on. */
-    fun record(key: String, moving: Boolean, headphones: Boolean) = log { l, now -> Activity.record(l, key, now, moving, headphones) }
+    fun record(key: String, moving: Boolean, headphones: Boolean, away: Boolean = false) = log { l, now -> Activity.record(l, key, now, moving, headphones, away = away) }
+
+    /** The phone is on a Home Wi-Fi now. Written at most every few minutes, not on every look. */
+    fun sawHome() {
+        val now = localMinutes(LocalDateTime.now())
+        if (now - state.value.homeSeen < 5) return
+        write { it[HOME_SEEN] = now }
+    }
 
     /** App use imported from Android, up to [until] (ms). */
     fun imported(opens: List<Pair<LocalDateTime, String>>, until: Long) = write { p ->
@@ -84,6 +96,7 @@ class RoutineStore private constructor(private val app: Context) {
         private val LOG = stringPreferencesKey("log")
         private val QUIET = stringPreferencesKey("quiet")
         private val IMPORTED = longPreferencesKey("imported_to")
+        private val HOME_SEEN = longPreferencesKey("home_seen")
 
         @Volatile private var instance: RoutineStore? = null
         fun get(context: Context): RoutineStore = instance ?: synchronized(this) {

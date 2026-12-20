@@ -252,50 +252,6 @@ func (m *mirror) send(lines []string) error {
 
 // ---- phones and their address ----------------------------------------------------------------------------
 
-// adbPhone is the {id} device when it's a phone; else the reply is written.
-func (s *Server) adbPhone(w http.ResponseWriter, r *http.Request) (model.Device, bool) {
-	d, ok := s.reg.Device(r.PathValue("id"))
-	switch {
-	case !ok:
-		writeErr(w, http.StatusNotFound, "unknown device")
-	case d.Kind != "phone" || d.Source == "accessory" || d.ParentID != "" || d.Source == "self":
-		writeErr(w, http.StatusBadRequest, "only an Android phone's screen can be shown here")
-	default:
-		return d, true
-	}
-	return model.Device{}, false
-}
-
-// phoneHost: the phone's Tailscale IP, else its home-network IP, else "". Only addresses of those two kinds: the
-// phone reports them itself, and adb pair / connect go there with this PC's pairing code and files.
-func phoneHost(d model.Device) string {
-	ip := func(s string) string {
-		a, err := netip.ParseAddr(strings.TrimSpace(s))
-		if err != nil || a.Zone() != "" || a.IsUnspecified() || a.IsLoopback() {
-			return ""
-		}
-		return a.Unmap().String()
-	}
-	var ts, lan string
-	if n := d.Network; n != nil {
-		ts, lan = ip(n.TailscaleIP), ip(n.LanIP)
-	}
-	if h := ip(d.Host); ts == "" && h != "" {
-		if a, _ := netip.ParseAddr(h); IsTailscale(a) {
-			ts = h
-		} else if lan == "" {
-			lan = h
-		}
-	}
-	if a, err := netip.ParseAddr(ts); err == nil && IsTailscale(a) {
-		return ts
-	}
-	if a, err := netip.ParseAddr(lan); err == nil && lanSource(a) {
-		return lan
-	}
-	return ""
-}
-
 // ---- setup: GET / DELETE …/adb, POST …/adb/pair, …/adb/connect ---------------------------------------------
 
 type adbStatus struct {

@@ -518,22 +518,23 @@ func TestSharePCLinkEndToEnd(t *testing.T) {
 func TestShareClipRules(t *testing.T) {
 	useShareHost(t, &fakeShareHost{}, nil)
 	f := newShareFeat(t, &fakeScreen{})
+	dev := model.Device{ID: "pc-b", Name: "B", Kind: "pc", OS: "windows"}
 	f.desk.snap, f.desk.priv = "hunter2", true
-	if _, ok := f.srv.shareClipOut(); ok {
+	if _, ok := f.srv.shareClipOut(dev); ok {
 		t.Fatal("a sensitive clip went over")
 	}
 	f.desk.priv = false
 	f.srv.clip.remember(clipHash("hunter2")) // clipboard sync already sent it
-	if _, ok := f.srv.shareClipOut(); ok {
+	if _, ok := f.srv.shareClipOut(dev); ok {
 		t.Fatal("sent twice")
 	}
 	f.desk.snap = "new text"
-	if text, ok := f.srv.shareClipOut(); !ok || text != "new text" {
+	if text, ok := f.srv.shareClipOut(dev); !ok || text != "new text" {
 		t.Fatal("not sent")
 	}
 	f.cfg.Update(func(c *config.Config) error { c.ShareMouse.Clipboard = false; return nil })
 	f.desk.snap = "newer"
-	if _, ok := f.srv.shareClipOut(); ok {
+	if _, ok := f.srv.shareClipOut(dev); ok {
 		t.Fatal("sent with copy and paste off")
 	}
 }

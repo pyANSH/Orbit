@@ -42,10 +42,10 @@ var features = []feature{
 	{id: "clipboard", get: func(c config.Config) bool { return c.ClipboardSync }, set: func(c *config.Config, on bool) { c.ClipboardSync = on }},
 	{id: "clip-history", get: func(c config.Config) bool { return !c.ClipHistoryOff }, set: func(c *config.Config, on bool) { c.ClipHistoryOff = !on }},
 	{id: "screenshots", get: func(c config.Config) bool { return !c.Screenshots.Off }, set: func(c *config.Config, on bool) { c.Screenshots.Off = !on }},
-	{id: "pc-shots", get: func(c config.Config) bool { return c.PCShots.On }, set: func(c *config.Config, on bool) { c.PCShots.On = on && len(c.PCShots.Targets) > 0 }},
+	{id: "pc-shots", get: pcShotsOn, set: func(c *config.Config, on bool) { c.PCShots.On = on }},
 	{id: "files", paths: []string{"/api/files", "/api/uploads", "/api/transfers"}, msgs: []string{msgShareFile}},
 	{id: "find", msgs: []string{model.MsgRing, model.MsgRingStop}},
-	{id: "island", get: func(c config.Config) bool { return c.Island.Media }, set: func(c *config.Config, on bool) { c.Island.Media = on }},
+	{id: "island", get: func(c config.Config) bool { return c.Island.Media }, set: func(c *config.Config, on bool) { c.Island.SetShown(on) }},
 	{id: "alerts", paths: []string{"/api/left-behind"}, msgs: []string{model.MsgLeftBehindAlert}},
 	{id: "sync", paths: []string{"/api/devices/*/dnd"}, msgs: []string{model.MsgMediaSync, model.MsgDNDSync, model.MsgDNDSet}},
 	{id: "automation", paths: []string{"/api/rules"}, msgs: []string{model.MsgHomeState, model.MsgAccessoryState, model.MsgRulesHere}},
@@ -67,6 +67,8 @@ var features = []feature{
 	// PROTOCOL 54: off until turned on (it talks to cameras and smart devices on the home network)
 	{id: "home", get: func(c config.Config) bool { return c.HomeOn }, set: func(c *config.Config, on bool) { c.HomeOn = on },
 		paths: []string{"/api/home"}},
+	// PROTOCOL 58 (Windows): the music screen, off until turned on; its switch is the music screen's own (PUT /api/music)
+	{id: "music", get: func(c config.Config) bool { return c.Music.Enabled }, set: func(c *config.Config, on bool) { c.Music.Enabled = on && musicSupported() }},
 	// PROTOCOL 57: off until turned on, and the first time only after the person read what it means (savedOn). Its
 	// path is the phones' one: this PC's own dashboard edits and tests commands while it is off.
 	{id: "commands", get: func(c config.Config) bool { return c.RunCommands.On },
@@ -249,6 +251,11 @@ func (s *Server) putFeature(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "on is required")
 		return
 	}
+	if trial(r) {
+		saveFeature(s.cfgFor(r), f, *in.On)
+		ok(w)
+		return
+	}
 	if err := s.setFeature(f, *in.On); err != nil {
 		writeErr(w, http.StatusInternalServerError, "couldn't save settings: "+err.Error())
 		return
@@ -266,21 +273,7 @@ func (s *Server) setFeature(f *feature, on bool) error {
 		s.publishConfig() // the switch isn't in config: tell the dashboards
 		return nil
 	}
-	_, err := s.cfg.Update(func(c *config.Config) error {
-		if f.set != nil {
-			f.set(c, on)
-			return nil
-		}
-		c.FeaturesOff = slices.DeleteFunc(c.FeaturesOff, func(x string) bool { return x == f.id })
-		if !on {
-			c.FeaturesOff = append(c.FeaturesOff, f.id)
-		}
-		if len(c.FeaturesOff) == 0 {
-			c.FeaturesOff = nil
-		}
-		return nil
-	})
-	if err != nil {
+	if err := saveFeature(s.cfg, f, on); err != nil {
 		return err
 	}
 	switch f.id { // what the setting's own route does after a change
@@ -297,9 +290,30 @@ func (s *Server) setFeature(f *feature, on bool) error {
 		s.devicesChanged() // its actions and Status.codingMode come or go
 	case "home":
 		s.homeSync() // Home starts or stops (home.go)
+	case "music":
+		s.StartMusic() // the music screen starts or stops watching (music.go)
 	}
 	return nil
 }
 
 // publishConfig sends the "config" event now (a feature switch that lives outside config changed).
 func (s *Server) publishConfig() { s.events.Publish("config", s.configEvent(s.cfg.Get())) }
+
+// saveFeature writes a feature's switch (not a shell one) into st.
+func saveFeature(st *config.Store, f *feature, on bool) error {
+	_, err := st.Update(func(c *config.Config) error {
+		if f.set != nil {
+			f.set(c, on)
+			return nil
+		}
+		c.FeaturesOff = slices.DeleteFunc(c.FeaturesOff, func(x string) bool { return x == f.id })
+		if !on {
+			c.FeaturesOff = append(c.FeaturesOff, f.id)
+		}
+		if len(c.FeaturesOff) == 0 {
+			c.FeaturesOff = nil
+		}
+		return nil
+	})
+	return err
+}

@@ -349,10 +349,15 @@ func hookCommand(prog string) string {
 	if wslWindowsExe(prog) {
 		pre = wslEnvPrefix
 	}
+	return pre + shellProg(prog) + " hook"
+}
+
+// shellProg is a program's path for a shell command, quoted when it needs it.
+func shellProg(prog string) string {
 	if strings.ContainsAny(prog, " \\'\"$`&()[]{};|<>*?!#~") {
 		prog = `"` + strings.NewReplacer(`"`, `\"`, "$", `\$`, "`", "\\`").Replace(prog) + `"`
 	}
-	return pre + prog + " hook"
+	return prog
 }
 
 func tomlLiteral(s string) string {
@@ -415,10 +420,28 @@ func writeHookFile(path string, t *hookTarget, c hookCmd, remove bool, now time.
 	return saveWithBackup(path, old, exists, next, now, remove, t.after)
 }
 
-// saveWithBackup writes next to path (its mode kept), the old content first copied next to it.
+// saveWithBackup is replaceFile for an agent's hooks, with what to tell the user.
 func saveWithBackup(path string, old []byte, exists bool, next []byte, now time.Time, remove bool, after string) (string, error) {
+	backup, err := replaceFile(path, old, exists, next, now)
+	if err != nil {
+		return "", err
+	}
+	what := "Added Orbit's hooks to " + path + "."
+	if remove {
+		what = "Took Orbit's hooks out of " + path + "."
+	}
+	if backup != "" {
+		what += " The previous file is kept as " + backup + "."
+	}
+	if !remove {
+		what += after
+	}
+	return what, nil
+}
+
+// replaceFile writes next to path (its mode kept), the old content first copied next to it (backup, "" for none).
+func replaceFile(path string, old []byte, exists bool, next []byte, now time.Time) (backup string, err error) {
 	mode := os.FileMode(0o600)
-	backup := ""
 	if exists {
 		if st, err := os.Stat(path); err == nil {
 			mode = st.Mode().Perm()
@@ -440,17 +463,7 @@ func saveWithBackup(path string, old []byte, exists bool, next []byte, now time.
 		return "", err
 	}
 	_ = os.Chmod(path, mode)
-	what := "Added Orbit's hooks to " + path + "."
-	if remove {
-		what = "Took Orbit's hooks out of " + path + "."
-	}
-	if backup != "" {
-		what += " The previous file is kept as " + backup + "."
-	}
-	if !remove {
-		what += after
-	}
-	return what, nil
+	return backup, nil
 }
 
 // unchangedSince: the file still holds old (read before Orbit changed it). Checked again just before writing, so a

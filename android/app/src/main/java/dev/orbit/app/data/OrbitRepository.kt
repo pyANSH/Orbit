@@ -86,9 +86,9 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -148,6 +148,9 @@ class OrbitRepository private constructor(private val app: Context) {
         suspend fun commandRun(pcId: String, commandId: String): dev.orbit.shared.CommandRun? = null
         suspend fun commandState(pcId: String, runId: String): dev.orbit.shared.CommandRun? = null
         suspend fun commandStop(pcId: String, runId: String): Boolean = false
+        /** Agent limits and work (PROTOCOL 60) of [pcId], and one frame of its sound levels; null = none in the demo. */
+        suspend fun deck(pcId: String): dev.orbit.shared.PcDeck? = null
+        fun bands(pcId: String): String? = null
     }
 
     @Volatile var demo: Demo? = null

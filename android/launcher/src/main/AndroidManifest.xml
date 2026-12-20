@@ -46,11 +46,14 @@
         android:protectionLevel="signature" />
 
     <!-- No QUERY_ALL_PACKAGES: the launcher lists exactly what a launcher lists, the activities apps offer a
-         launcher, and looks for the Orbit app. -->
+         launcher and the widgets apps offer a home screen (for the glance page), and looks for the Orbit app. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
         </intent>
         <package android:name="dev.orbit" />
     </queries>

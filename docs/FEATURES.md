@@ -620,6 +620,13 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   (calls, notifications, screen sharing, the island, voice…) uses that switch, so nothing changes for an existing
   install. Search still finds the settings of a feature that is off and says "Turned off in Features". Turning on
   voice, dictation, Ask Claude or screenshots to devices opens its setup row first (PROTOCOL 48.5) [PC]
+- Few settings: each feature is one row with one switch and one short page, and every setting is in one place. What a
+  page no longer shows (tuning numbers, per-place overrides, developer options) keeps its value and keeps applying, and
+  the settings file can still change it [PC/Phone]
+- Settings file (Settings → Settings file): export the settings as JSON, import one after a preview of what changes,
+  and *Copy prompt for an AI agent*, which lists every key with its values. Never in it: pairings, permissions, tokens,
+  networks, the app lock, update sources and anything that runs a program
+  ([PROTOCOL 59](PROTOCOL.md)) [PC]
 - Each feature has its own page: every row of Settings → Features has an arrow (click anywhere on the row but the
   switch). The page has a way back, the feature's name, its switch with its line, and every setting of that feature,
   under the small headings they had; while the feature is off it
@@ -733,7 +740,8 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   automation, Calendar, Clipboard & screenshots, AI agent calls) are gone; search, Quick search, Practice's fix
   buttons and old links open the setting on its page (an old section whose settings went to several features opens
   Features). Turning on Calls and texts, Phone notifications or Calendar from Features asks what it always asked,
-  then opens its page. On the iPhone, Notifications while closed moved to its page [Phone]
+  then opens its page. On the iPhone a row with several parts (files and screenshots, the screen and the remote) has a
+  switch for each part on its page [Phone]
 - Meetings on the phones (Android and iPhone): one tap from Home (a Meetings row with Notes, and an icon in Home's
   bar) opens every meeting a PC recorded, newest first by day ("Today", "Yesterday", then dates), each with its time,
   title, the summary's first line, and "No notes yet" or "Notes are being written" when it has none; search finds

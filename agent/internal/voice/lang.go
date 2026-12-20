@@ -19,11 +19,19 @@ const (
 // "language_candidates"): none for English (the language it was loaded with, en); for Hindi and English, an empty
 // language (detect it) among en and hi only, so a short clip never comes out in a third language (Whisper can take
 // Hindi speech for Urdu, which sounds alike and is written in another script).
-func whisperLanguage(hindi bool) [][2]string {
-	if !hindi {
+//
+// Other languages are Whisper's codes with commas ("de", "en,de,fr"): one is the language every clip is read in, more
+// are the candidates.
+func whisperLanguage(lang string) [][2]string {
+	switch {
+	case lang == "" || lang == LangEnglish:
 		return nil
+	case lang == LangHindiEnglish:
+		lang = "en,hi"
+	case !strings.Contains(lang, ","):
+		return [][2]string{{"language", lang}}
 	}
-	return [][2]string{{"language", ""}, {"language_candidates", "en,hi"}}
+	return [][2]string{{"language", ""}, {"language_candidates", lang}}
 }
 
 // Devanagari reports whether s has any letter in Devanagari, the script Hindi is written in.
@@ -42,5 +50,8 @@ type WordReader interface {
 	TranscribeWords(samples []float32) (string, []WordAt, error)
 }
 
-// HasWords reports whether a reading has words: in Latin letters or digits (Words), or in Devanagari.
-func HasWords(text string) bool { return len(Words(text)) > 0 || Devanagari(text) }
+// HasWords reports whether a reading has words: in Latin letters or digits (Words), or in the letters of another
+// script (Hindi's and the other languages Whisper reads).
+func HasWords(text string) bool {
+	return len(Words(text)) > 0 || strings.IndexFunc(text, unicode.IsLetter) >= 0
+}

@@ -270,6 +270,14 @@ final class TransferCenter: ObservableObject {
         return dest
     }
 
+    /// Download (Notes): moves a fetched file into Files › On My iPhone › Orbit, under a free name.
+    static func keep(_ file: URL) throws {
+        let fm = FileManager.default
+        let dir = saveFolder
+        let name = Transfers.freeName(file.lastPathComponent) { fm.fileExists(atPath: dir.appendingPathComponent($0).path) }
+        try fm.moveItem(at: file, to: dir.appendingPathComponent(name))
+    }
+
     /// Throws away partial downloads older than a day, and forgets old folder sends.
     private func cleanParts() {
         let fm = FileManager.default

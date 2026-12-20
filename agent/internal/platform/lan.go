@@ -24,6 +24,9 @@ type LANNet struct {
 	Addrs []netip.Prefix // its private IPv4 addresses with their on-link prefix
 	// Adapter is the adapter's own name on Windows ("Ethernet 2"), for NetworkLabel; "" elsewhere.
 	Adapter string
+	// Open: the OS says this Wi-Fi is unencrypted, so anybody near it is on it too. False when it is encrypted,
+	// wired, or the OS doesn't say.
+	Open bool
 }
 
 // GenericNetworkName reports a profile name Windows gives every network it couldn't identify: it names no network

@@ -10,7 +10,7 @@
   import { host } from '../lib/session.svelte';
   import { openSheet, toast } from '../lib/ui.svelte';
   import { applyConfig, live } from '../lib/store.svelte';
-  import { offOf } from '../lib/features';
+  import { partsOff } from '../lib/features';
   import {
     ICONS, SHELL_LINE, SHELL_NAME, TIMEOUTS, copyName, createCommand, deleteCommand, draftOf, draftProblem, emptyDraft, getCommands, getRun, getShells,
     guessShell, orderCommands, phonesLine, runLine, runTone, runWord, sameDraft, setCommandsOn, stopRun, suggestName, testCommand, textPreview, timeoutText,
@@ -24,7 +24,7 @@
   function took(l: CommandList) {
     list = l; failed = '';
     // the feature's switch lives in this list: every dashboard part that asks "is Commands on" follows it
-    const off = [...offOf(live.config)].filter((x) => x !== 'commands');
+    const off = [...partsOff(live.config)].filter((x) => x !== 'commands');
     applyConfig({ offFeatures: l.on ? off : [...off, 'commands'] });
   }
   const load = () => getCommands().then(took).catch((e) => { if (!list) failed = (e as Error).message; });
@@ -176,7 +176,7 @@
           <button type="button" role="radio" aria-checked={d.shell === s} onclick={() => { d.shell = s; if (isNew) picked.shell = true; if (s === 'wsl') wantDistros(); }}>{SHELL_NAME[s]}</button>
         {/each}
       </div>
-      {#if d.shell === 'wsl'}
+      {#if d.shell === 'wsl' && d.distro}<!-- the default distribution unless one was picked -->
         <select class="input sel" aria-label="WSL distribution" bind:value={d.distro}>
           <option value="">{distros?.find((x) => x.default) ? `Default (${distros.find((x) => x.default)?.name})` : 'Default distribution'}</option>
           {#each distros || [] as x (x.name)}<option value={x.name}>{x.name}</option>{/each}
@@ -190,19 +190,16 @@
     <label class="fl"><span>Folder</span>
       <input class="input mono" type="text" bind:value={d.dir} placeholder={dirHint(d.shell)} spellcheck="false" autocomplete="off" />
       <small class="note">Where it starts. Empty: {d.shell === 'wsl' ? 'your Linux home folder' : 'your home folder'}. Example: {dirExample(d.shell)}</small></label>
-    <label class="fl"><span>Time limit</span>
-      <select class="input sel" bind:value={d.timeoutSec}>
-        {#each [...new Set([...TIMEOUTS, d.timeoutSec])].sort((a, b) => a - b) as t (t)}<option value={t}>{timeoutText(t)}</option>{/each}
-      </select>
-      <small class="note">After this Orbit ends it, with everything it started.</small></label>
   </div>
   <div class="opts">
     <div class="opt"><span class="grow">Phones can run this<small>Off: only you, here, with Test run.</small></span>
       <button type="button" class="switch" role="switch" aria-checked={d.phones} aria-label="Phones can run this" onclick={() => (d.phones = !d.phones)}></button></div>
     <div class="opt" class:dim={!d.phones}><span class="grow">Safe to run with one tap<small>Off: the phone asks for a hold first, so a touch in a pocket runs nothing.</small></span>
       <button type="button" class="switch" role="switch" aria-checked={d.oneTap} aria-label="Safe to run with one tap" disabled={!d.phones} onclick={() => (d.oneTap = !d.oneTap)}></button></div>
+    {#if d.several}<!-- only where it was turned on -->
     <div class="opt"><span class="grow">Allow several runs at once<small>Off: a second start waits until the first has ended.</small></span>
       <button type="button" class="switch" role="switch" aria-checked={d.several} aria-label="Allow several runs at once" onclick={() => (d.several = !d.several)}></button></div>
+    {/if}
   </div>
 {/snippet}
 

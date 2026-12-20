@@ -84,6 +84,16 @@ class OrbitApiTest {
         assertEquals("bytes=5-", reqs[3].headers["range"])
     }
 
+    // PROTOCOL 42: clearing the agent inbox, and one message at a time on a PC without that route.
+    @Test fun deletesAgentMessages() = runBlocking {
+        handler = { r -> if (r.path == "/api/agent/messages") 405 to "" else 200 to """{"ok":true}""" }
+        val all = api().agentDeleteAll()
+        assertIs<ApiResult.Err>(all)
+        assertTrue(AgentMsgs.noDeleteAll(all.code))
+        assertIs<ApiResult.Ok<Unit>>(api().agentDelete("a/1"))
+        assertEquals(listOf("DELETE" to "/api/agent/messages", "DELETE" to "/api/agent/messages/a%2F1"), requests.map { it.method to it.path })
+    }
+
     @Test fun pingIsUnauthenticated() = runBlocking {
         handler = { 200 to """{"app":"orbit","proto":1,"id":"a1","name":"Desk PC","kind":"pc","os":"windows","version":"1.0.0"}""" }
         val r = api().ping()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalLayoutApi::class)
 
 package dev.orbit.app.ui
 
@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -32,12 +33,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,6 +58,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -74,39 +73,42 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.orbit.app.R
-import dev.orbit.shared.ui.Radius
 import kotlinx.coroutines.isActive
 
-// Customise Home (from Home's bar or Settings → Appearance → Home): the six looks as small drawn previews, the
-// accents, and the sections with a drag handle, a switch and their styles. Every change is saved at once
-// (UiPrefs.setHomeLayout), so Home behind the sheet is already up to date when it closes.
+// Settings → Appearance, one page (Home's Customise opens it too): the theme and motion, then Home: the six looks as
+// small drawn previews, the accents, and the sections with a drag handle, a switch and their styles. Every change is
+// saved at once (UiPrefs), so Home is already up to date on the way back.
 
 @Composable
-internal fun HomeCustomise(prefs: UiPrefs, onDismiss: () -> Unit) {
-    val c = Orbit.colors
+internal fun AppearancePage() {
+    val context = LocalContext.current
+    val prefs = remember { UiPrefs.get(context) }
     val layout by prefs.homeLayout.collectAsStateWithLifecycle()
+    val theme by prefs.theme.collectAsStateWithLifecycle()
+    val reduce by prefs.reduceMotion.collectAsStateWithLifecycle()
     var replace by remember { mutableStateOf<HomeLook?>(null) }
-    var dragging by remember { mutableStateOf(false) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        // While a section is dragged the sheet must not follow the finger.
-        sheetGesturesEnabled = !dragging,
-        containerColor = c.surface, contentColor = c.text, tonalElevation = 0.dp,
-        scrimColor = Color.Black.copy(alpha = if (c.isDark) 0.6f else 0.32f),
-        shape = RoundedCornerShape(topStart = Radius.island.dp, topEnd = Radius.island.dp),
-        dragHandle = { SheetHandle() },
+    CustomiseBody(
+        layout, save = prefs::setHomeLayout,
+        pickLook = { look ->
+            when {
+                look == layout.look && !layout.customised -> Unit
+                layout.customised -> replace = look
+                else -> prefs.setHomeLayout(layout.withLook(look))
+            }
+        },
     ) {
-        CustomiseBody(
-            layout, save = prefs::setHomeLayout, onDragging = { dragging = it },
-            pickLook = { look ->
-                when {
-                    look == layout.look && !layout.customised -> Unit
-                    layout.customised -> replace = look
-                    else -> prefs.setHomeLayout(layout.withLook(look))
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Panel {
+                Row(Modifier.then(settingHighlight("Theme")).fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(UiPrefs.THEME_SYSTEM to "System", UiPrefs.THEME_DARK to "Dark", UiPrefs.THEME_LIGHT to "Light").forEach { (tid, label) ->
+                        Box(Modifier.weight(1f)) { TextChip(label, selected = theme == tid) { prefs.setTheme(tid) } }
+                    }
                 }
-            },
-        )
+                Divider()
+                SettingRow("Reduce motion", "Fades instead of moving animations. Also follows Android's Remove animations",
+                    { prefs.setReduceMotion(!reduce) }) { OrbitSwitch(reduce) { prefs.setReduceMotion(it) } }
+            }
+        }
     }
     replace?.let { look ->
         ConfirmDialog(
@@ -117,7 +119,7 @@ internal fun HomeCustomise(prefs: UiPrefs, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun CustomiseBody(layout: HomeLayout, save: (HomeLayout) -> Unit, onDragging: (Boolean) -> Unit, pickLook: (HomeLook) -> Unit) {
+private fun CustomiseBody(layout: HomeLayout, save: (HomeLayout) -> Unit, pickLook: (HomeLook) -> Unit, top: @Composable () -> Unit) {
     val c = Orbit.colors
     val haptics = rememberHaptics()
     val list = rememberLazyListState()
@@ -156,7 +158,6 @@ private fun CustomiseBody(layout: HomeLayout, save: (HomeLayout) -> Unit, onDrag
         if (dragged != null && order != current.blocks) save(current.copy(blocks = order))
         dragged = null
         dy = 0f
-        onDragging(false)
     }
 
     // Near the top or bottom edge the list scrolls under the dragged section.
@@ -182,14 +183,9 @@ private fun CustomiseBody(layout: HomeLayout, save: (HomeLayout) -> Unit, onDrag
         }
     }
 
-    LazyColumn(Modifier.fillMaxWidth().navigationBarsPadding(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
-        item("title") {
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 8.dp)) {
-                Text("Customise Home", style = MaterialTheme.typography.headlineSmall, color = c.text, modifier = Modifier.semantics { heading() })
-                Text("Changes show on Home at once.", style = MaterialTheme.typography.bodySmall, color = c.muted)
-            }
-        }
-        item("looks-label") { SheetLabel("Look") }
+    LazyColumn(Modifier.fillMaxSize().navigationBarsPadding(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
+        item("top") { top() }
+        item("looks-label") { Box(Modifier.fillMaxWidth().then(settingHighlight("Home look"))) { SheetLabel("Home look") } }
         item("looks") {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(HomeLook.entries, key = { it.id }) { look ->
@@ -216,7 +212,7 @@ private fun CustomiseBody(layout: HomeLayout, save: (HomeLayout) -> Unit, onDrag
                 onMove = { by -> save(current.move(s.block, by)) },
                 handle = Modifier.pointerInput(s.block) {
                     detectDragGestures(
-                        onDragStart = { dragged = s.block; dy = 0f; onDragging(true); haptics.long() },
+                        onDragStart = { dragged = s.block; dy = 0f; haptics.long() },
                         onDrag = { change, amount -> change.consume(); dy += amount.y; follow() },
                         onDragEnd = { drop() },
                         onDragCancel = { drop() },

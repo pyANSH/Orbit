@@ -4,6 +4,7 @@
 // ?ring=1 on the page URL rings Pixel 8 after 3 s (GET /api/demo/ring does the same).
 import type { Plugin } from 'vite';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { voiceUi } from './voiceui.ts';
 import { vaultMock } from './vault.ts'; // docs/NOTES.md 3
 import { agentMock } from './agentmsg.ts'; // docs/NOTES.md 6
 import { meetingsMock } from './meetings.ts'; // the Meetings page (PROTOCOL 49.9)
@@ -17,10 +18,10 @@ import { controlMock } from './control.ts'; // the control screen (PROTOCOL 55),
 import { musicMock } from './music.ts'; // the music screen's stream (PROTOCOL 58): ORBIT_MOCK_MUSIC=upbeat …
 import { musicSettingsMock } from './musicsettings.ts'; // the Music screen settings and the desktop clock (PROTOCOL 58)
 import { MOCK_QR, connections, demo, scene, setupMock, type Dev } from './demo.ts';
+import { settingsFileMock } from './settingsfile.ts';
 import { readFileSync } from 'node:fs';
 const featuresData = JSON.parse(readFileSync(new URL('../src/lib/shared/features.json', import.meta.url), 'utf8')); // Settings → Features
 
-const islandLook = JSON.parse(readFileSync(new URL('../test/islandlook.fixture.json', import.meta.url), 'utf8'));
 
 export function orbitMock(): Plugin {
   const st = demo();
@@ -92,6 +93,10 @@ export function orbitMock(): Plugin {
     }, 3000);
   }
 
+  const sfile = settingsFileMock(() => st.config as Record<string, unknown>);
+  const DEFAULT_FOLDER = 'C:\\Users\\sam\\Downloads\\Orbit';
+  let saveFolder = '';
+
   // Settings → Features and Pause (see the routes)
   const FEATURE_IDS = (featuresData as { features: { id: string }[] }).features.map((f) => f.id);
   const featOff = new Set((process.env.ORBIT_MOCK_OFF || '').split(',').map((x) => x.trim()).filter((x) => FEATURE_IDS.includes(x)));
@@ -99,6 +104,7 @@ export function orbitMock(): Plugin {
   const ctrlm = phoneControlMock(publish); // how this PC controls each phone (CTRL-CONTRACT 3)
   const coding = codingMock(() => pubDevices()); // Coding mode (PROTOCOL 53)
   if (process.env.ORBIT_MOCK_COMMANDS === 'new') featOff.add('commands'); // never turned on
+  if (!process.env.ORBIT_MOCK_MUSIC) featOff.add('music'); // the music screen: off unless set, like the agent's
   const cmdm = commandsMock(() => !featOff.has('commands'), (on) => { if (on) featOff.delete('commands'); else featOff.add('commands'); publish('config', { offFeatures: [...featOff] }); }); // Commands (PROTOCOL 57)
   const home = homeMock(() => publish('home', { changed: true })); // Home (PROTOCOL 54); ORBIT_MOCK_OFF=home turns it off
   const musm = musicMock(process.env.ORBIT_MOCK_MUSIC); // the music screen (PROTOCOL 58), off unless set
@@ -112,6 +118,7 @@ export function orbitMock(): Plugin {
     claude: { enabled: true, found: true, version: '2.1.0', dir: '', home: 'C:\\Users\\you', followUp: true, model: '', speak: true, speakVoice: '', speakRate: 0, voices: [] },
     meeting: { supported: true, auto: true, hotkey: true, hotkeyName: 'Alt+Space', on: false, sound: true, lines: 0, dropped: 0, record: true, ask: true, consent: '', consentDefault: 'I’m recording this meeting for my notes. Is that OK?', keepDays: 30, instructions: '', folder: 'C:\\Users\\you\\Orbit Notes\\Meetings' },
   };
+  const vui = voiceUi(voiceMock);
   const devflowMock = { watchDownloads: true };
   const priv = { on: false, auto: true, off: process.env.ORBIT_MOCK_ORBIT_OFF === '1', until: null as string | null };
   const privView = () => {
@@ -177,16 +184,22 @@ export function orbitMock(): Plugin {
         if (await home(p, m, m === 'GET' ? Object.fromEntries(url.searchParams) : b, res)) return; // Home (PROTOCOL 54): GET's query as its body
         if (ctrlm.handle(p, m, b, res)) return; // how this PC controls each phone (CTRL-CONTRACT 3)
         { const r = await setup(p, m, b); if (r) return json(res, r[0], r[1]); } // first-run setup (docs/ONBOARDING.md)
+        if (vui(p, m, b, url, res)) return; // microphones, dictation, shortcuts, Claude's chat, limits
         if (p === '/api/usage') return json(res, 200, usageReport(Number(url.searchParams.get('days')) || 30)); // PROTOCOL 49.21
         { const r = page.route(p, m, b); if (r !== undefined) return json(res, 200, r); } // smart triggers, POST /api/mock/devices
         if (p === '/api/status') return json(res, 200, { id: st.selfId, name: 'Desk PC', version: '3.0.0-dev' });
         if (p === '/api/app/session') return json(res, 200, { ok: true, locked: false });
         if (p === '/api/app/intent') return json(res, 200, { open: url.searchParams.get('open') || process.env.ORBIT_MOCK_OPEN || '' });
-        if (p === '/api/island/look') return json(res, 200, islandLook); // docs/SYNC.md 2f: the agent's own data (test/islandlook.fixture.json)
         if (p === '/api/island/try') return json(res, 200, { ok: true });
         if (p.startsWith('/api/app/')) return json(res, 200, { ok: true });
         if (p === '/api/devices') return json(res, 200, url.searchParams.get('all') ? { ...devices(), devices: st.devices } : devices());
         // Settings → Features (PROTOCOL 48.5): ORBIT_MOCK_OFF=calls,island starts with those off
+        const sf = sfile(p, m || 'GET', b, /[?&]dryRun=1/.test(req.url || '')); // Settings → Settings file
+        if (sf) return json(res, ...sf);
+        if (p === '/api/files/folder') { // where files are saved
+          if (m === 'PUT') saveFolder = String(b.folder || '');
+          return json(res, 200, { folder: saveFolder || DEFAULT_FOLDER, defaultFolder: DEFAULT_FOLDER });
+        }
         if (p === '/api/features' && m === 'GET') return json(res, 200, featureList());
         if (p === '/api/features' && m === 'PUT') {
           if (!FEATURE_IDS.includes(b.id)) return json(res, 400, { error: 'unknown feature' });

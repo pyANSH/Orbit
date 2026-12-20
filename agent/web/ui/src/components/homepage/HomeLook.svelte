@@ -1,40 +1,19 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
-  // Customise Home: pick a look (drawn small), the colour, then reorder the sections, switch one off and choose how
-  // each is drawn. It stands where the device panel does (over Home in a narrow window), so the page beside it is
-  // the preview: every change is saved and shown at once (lib/homelook.svelte.ts). Drag a section by its grip, or use
-  // Move up / Move down. Right now always leads.
+  // How Home looks (Settings → Appearance, which Home's Customise button opens): pick a look (drawn small), then reorder
+  // the sections, switch one off and choose how each is drawn. Every change is saved at once (lib/homelook.svelte.ts).
+  // Drag a section by its grip, or use Move up / Move down. Right now always leads.
   import { flip } from 'svelte/animate';
-  import { onMount } from 'svelte';
   import Icon from '../Icon.svelte';
   import LookPreview from './LookPreview.svelte';
-  import { api } from '../../lib/api';
-  import { BLOCKS, LOOKS, blockDef, customised, styleLabel, type BlockId } from '../../lib/homelook';
+  import { LOOKS, blockDef, customised, styleLabel, type BlockId } from '../../lib/homelook';
   import { home, moveBlock, moveBlockTo, pickLook, resetLook, setBlockOn, setBlockStyle } from '../../lib/homelook.svelte';
-  import { host } from '../../lib/session.svelte';
-  import { applyConfig, live } from '../../lib/store.svelte';
-  import { PALETTES, applyTheme, sysAccent, themeOf } from '../../lib/theme.svelte';
-  import { closeCustomise, reduced, toast } from '../../lib/ui.svelte';
+  import { reduced } from '../../lib/ui.svelte';
 
   const layout = $derived(home.layout);
   const changed = $derived(customised(layout));
-  const th = $derived(themeOf(live.config));
   let said = $state(''); // for screen readers: what a move did
   let el: HTMLElement;
-  onMount(() => {
-    const from = document.activeElement as HTMLElement | null;
-    el.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus({ preventScroll: true });
-    return () => { if (from?.isConnected) from.focus({ preventScroll: true }); };
-  });
-
-  // the colour is the theme's (Settings → Appearance, PROTOCOL 34): the same value, changed from here too
-  async function setPalette(id: string) {
-    const before = th, next = { ...th, palette: id };
-    applyTheme(next);
-    applyConfig({ theme: next });
-    try { await api('/api/config', { method: 'PUT', body: { theme: next } }); }
-    catch (e) { applyTheme(before); applyConfig({ theme: before }); toast((e as Error).message, { error: true }); }
-  }
 
   function step(id: BlockId, by: number) {
     moveBlock(id, by);
@@ -69,14 +48,9 @@
   const drop = () => { drag = ''; };
 </script>
 
-<section class="cz" aria-labelledby="cz-h" bind:this={el}>
-  <header>
-    <h2 id="cz-h">Customise Home</h2>
-    <button type="button" class="btn sm press" onclick={closeCustomise}>Done</button>
-  </header>
-
-  <h3 class="label" id="cz-look">Look</h3>
-  <div class="looks" role="radiogroup" aria-labelledby="cz-look">
+<section class="cz" id="s-home-look" aria-labelledby="cz-h" bind:this={el}>
+  <h3 class="label" id="cz-h">Home page</h3>
+  <div class="looks" role="radiogroup" aria-labelledby="cz-h">
     {#each LOOKS as l (l.id)}
       <button type="button" role="radio" class="look press" aria-checked={layout.look.id === l.id} onclick={() => pickLook(l.id)}>
         <LookPreview look={l.id} />
@@ -85,21 +59,6 @@
       </button>
     {/each}
   </div>
-
-  <h3 class="label" id="cz-col">Colour</h3>
-  <div class="sw-row" role="radiogroup" aria-labelledby="cz-col">
-    {#each PALETTES as p (p.id)}
-      {@const c = p.id === 'system' ? sysAccent.color : p.color}
-      {#if p.id !== 'system' || c}
-        <button type="button" role="radio" class="swatch press" class:mono={p.id === 'mono'} aria-checked={th.palette === p.id}
-          aria-label={p.id === 'system' ? `${host.osName} accent` : p.label} title={p.id === 'system' ? `${host.osName} accent` : p.label}
-          style:--c={c || null} onclick={() => setPalette(p.id)}>
-          {#if p.id === 'system'}<Icon name={host.mac ? 'laptop' : 'monitor'} size={12} />{/if}
-        </button>
-      {/if}
-    {/each}
-  </div>
-  <p class="hint">The colour is the whole window’s, the islands’ too.</p>
 
   <div class="sh">
     <h3 class="label" id="cz-sec">Sections</h3>
@@ -140,11 +99,9 @@
 </section>
 
 <style>
-  .cz { display: grid; gap: 10px; padding: 14px 0 24px; min-width: 0; }
-  header { display: flex; align-items: center; gap: 10px; min-height: 40px; }
-  h2 { flex: 1; font-size: 17px; font-weight: 600; }
-  h3 { margin-top: 10px; font-size: var(--fs-meta); }
-  .looks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .cz { display: grid; gap: 10px; padding-top: 14px; min-width: 0; scroll-margin-top: 8px; }
+  .label { padding: 0 4px; }
+  .looks { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
   .look {
     display: grid; gap: 3px; padding: 7px 7px 9px; border-radius: 16px; text-align: left; background: var(--surface); border: 1.5px solid transparent;
     transition: border-color var(--dur-snappy) ease-out, background-color var(--dur-snappy) ease-out;
@@ -154,16 +111,8 @@
   .nm { display: flex; align-items: center; gap: 6px; margin: 5px 4px 0; font-size: 14px; font-weight: 600; }
   .nm :global(.icon) { color: var(--tint, var(--live)); }
   .ab { margin: 0 4px; font-size: var(--fs-meta); color: var(--muted); line-height: 1.3; }
-  .sw-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px; }
-  .swatch {
-    width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--c, var(--raised));
-    border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); transition: transform var(--dur-snappy) ease-out, box-shadow var(--dur-snappy) ease-out;
-  }
-  .swatch.mono { background: linear-gradient(135deg, #fafafa 0 50%, #09090b 50% 100%); }
-  .swatch:hover { transform: scale(1.08); }
-  .swatch[aria-checked='true'] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--c, var(--text)); }
   .hint { font-size: var(--fs-meta); color: var(--faint); line-height: 1.4; }
-  .sh { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+  .sh { margin-top: 10px; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
   .reset { font-size: 13px; color: var(--muted); padding: 4px 8px; border-radius: 8px; margin-right: -8px; }
   .reset:hover:not(:disabled) { color: var(--text); background: var(--surface); }
   .reset:disabled { opacity: 0; pointer-events: none; }

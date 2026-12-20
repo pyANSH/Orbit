@@ -19,8 +19,9 @@ import (
 // the phones and the latest notifications are one tap away. Windows only for now (platform.OpenControl).
 //
 //	GET  /api/app/control (local) → controlView
-//	PUT  /api/app/control (local) {enabled?, monitor?, label?, layout?} → controlView: enabled opens it at Orbit's start
-//	     (and now); a new monitor moves it there when it's open; layout (PROTOCOL 55.2) is a whole layout to keep
+//	PUT  /api/app/control (local) {enabled?, onTop?, monitor?, label?, layout?} → controlView: enabled opens it at Orbit's start
+//	     (and now); onTop false puts it behind every window, see-through (PROTOCOL 60.5), true in front again, at
+//	     once; a new monitor moves it there when it's open; layout (PROTOCOL 55.2) is a whole layout to keep
 //	     (400 with what's wrong, and nothing saved, when it isn't valid) or null for the default one again. The open
 //	     screen reads it on its next poll.
 //	POST /api/app/control (local) {op, monitor?, label?, id?} → {"ok":true,…}
@@ -43,6 +44,7 @@ var (
 	openControl      = platform.OpenControl
 	closeControl     = platform.CloseControl
 	resetControl     = platform.ResetControl
+	controlOnTop     = platform.SetControlOnTop
 	controlShown     = platform.ControlShown
 	controlDisplays  = platform.ControlDisplays
 	controlSupported = platform.ControlSupported
@@ -66,6 +68,7 @@ type controlView struct {
 	Supported bool                      `json:"supported"`        // this PC can show it (Windows with WebView2)
 	Open      bool                      `json:"open"`             // it's open now (hidden while its display is away)
 	Enabled   bool                      `json:"enabled"`          // opens at Orbit's start
+	OnTop     bool                      `json:"onTop"`            // in front of every window; false: behind them all, see-through
 	Monitor   string                    `json:"monitor"`          // the display picked ("" none)
 	Label     string                    `json:"label"`            // … as it was described when picked
 	Present   bool                      `json:"present"`          // … is connected now
@@ -83,7 +86,7 @@ func (s *Server) controlView() controlView {
 	if ds == nil {
 		ds = []platform.ControlDisplay{}
 	}
-	v := controlView{Supported: controlSupported(), Open: controlShown(), Enabled: c.Enabled, Monitor: c.Monitor, Label: c.Label, Displays: ds, Layout: c.Layout,
+	v := controlView{Supported: controlSupported(), Open: controlShown(), Enabled: c.Enabled, OnTop: !c.Behind, Monitor: c.Monitor, Label: c.Label, Displays: ds, Layout: c.Layout,
 		Film: s.gameRunning(), Agents: s.controlAgents(), Try: s.controlTried()}
 	v.Present = c.Monitor != "" && slices.ContainsFunc(ds, func(d platform.ControlDisplay) bool { return d.ID == c.Monitor })
 	if voiceSupported() {
@@ -98,6 +101,7 @@ func (s *Server) getControl(w http.ResponseWriter, r *http.Request) {
 
 // StartControlScreen opens the control screen when it's set to open at Orbit's start (cmd/orbit, after Start).
 func (s *Server) StartControlScreen() {
+	controlOnTop(!s.cfg.Get().ControlScreen.Behind)
 	if c := s.cfg.Get().ControlScreen; c.Enabled && c.Monitor != "" {
 		openControl(c.Monitor, s.ControlURL)
 	}
@@ -119,8 +123,10 @@ func (s *Server) saveControlMonitor(monitor, label string) error {
 }
 
 func (s *Server) putControl(w http.ResponseWriter, r *http.Request) {
+	st := s.cfgFor(r)
 	var in struct {
 		Enabled *bool           `json:"enabled"`
+		OnTop   *bool           `json:"onTop"`
 		Monitor *string         `json:"monitor"`
 		Label   string          `json:"label"`
 		Layout  json.RawMessage `json:"layout"` // absent: unchanged; null: the default one
@@ -146,22 +152,35 @@ func (s *Server) putControl(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if in.Enabled != nil {
-		if *in.Enabled && s.cfg.Get().ControlScreen.Monitor == "" {
+		if *in.Enabled && st.Get().ControlScreen.Monitor == "" {
 			writeErr(w, http.StatusBadRequest, errNoDisplay.Error())
 			return
 		}
-		if _, err := s.cfg.Update(func(c *config.Config) error { c.ControlScreen.Enabled = *in.Enabled; return nil }); err != nil {
+		if _, err := st.Update(func(c *config.Config) error { c.ControlScreen.Enabled = *in.Enabled; return nil }); err != nil {
+			writeErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	if in.OnTop != nil {
+		if _, err := st.Update(func(c *config.Config) error { c.ControlScreen.Behind = !*in.OnTop; return nil }); err != nil {
 			writeErr(w, http.StatusInternalServerError, err.Error())
 			return
 		}
 	}
 	if layout != nil || reset {
-		if _, err := s.cfg.Update(func(c *config.Config) error { c.ControlScreen.Layout = layout; return nil }); err != nil {
+		if _, err := st.Update(func(c *config.Config) error { c.ControlScreen.Layout = layout; return nil }); err != nil {
 			writeErr(w, http.StatusInternalServerError, err.Error())
 			return
 		}
 	}
+	if trial(r) {
+		ok(w)
+		return
+	}
 	c := s.cfg.Get().ControlScreen
+	if in.OnTop != nil {
+		controlOnTop(!c.Behind)
+	}
 	switch {
 	case in.Enabled != nil && *in.Enabled && !controlShown(): // "Open at startup" turned on: open it now too
 		openControl(c.Monitor, s.ControlURL)

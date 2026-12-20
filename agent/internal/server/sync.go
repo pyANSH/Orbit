@@ -54,7 +54,10 @@ type syncState struct {
 	playing      bool
 	playStart    time.Time // this PC's latest play-start (zero: playing since before Orbit looked)
 	dndKnown     bool
-	dnd          bool       // this PC's DND as last read
+	dnd          bool // this PC's DND as last read
+	quietKnown   bool
+	quiet        bool       // this PC's quiet time (popups.quiet: the hours or a pause) as last seen
+	skipHours    time.Time  // another device's "off" ended the quiet hours early: they count as off until then
 	dndAt        time.Time  // the newest DND change seen (local or received): older dnd_sync messages lose
 	follow       *dndFollow // Windows can't switch DND: the device whose DND Orbit follows by staying quiet
 }
@@ -123,6 +126,7 @@ func (s *Server) watchSync(ctx context.Context) {
 		case <-dt.C:
 			on, ok := dndRead()
 			s.observeDND(on, ok)
+			s.observeQuiet()
 		}
 	}
 }
@@ -172,12 +176,75 @@ func (s *Server) observeDND(on, ok bool) *model.DNDSyncBody {
 	}
 	st.mu.Unlock()
 	s.devicesChanged()
-	if echo || !s.cfg.Get().Sync.DND || !s.featureOn("sync") {
+	if echo {
 		return nil
 	}
-	body := model.DNDSyncBody{On: on, Device: s.cfg.ID(), At: now}
+	return s.sendDND(s.cfg.Get(), on, now)
+}
+
+// quietNow: this PC's quiet time (popups.quiet) is on at now. With Do Not Disturb sync on, quiet hours another device
+// switched off stay off until they end.
+func (s *Server) quietNow(c config.Config, now time.Time) bool {
+	q := c.Popups.Quiet
+	if c.Sync.DND && !q.Paused(now) {
+		s.sync.mu.Lock()
+		defer s.sync.mu.Unlock()
+		return q.Active(now) && !now.Before(s.sync.skipHours)
+	}
+	return q.Active(now)
+}
+
+// observeQuiet takes one reading of this PC's quiet time: its hours beginning or ending, and a pause, go to the other
+// devices as its Do Not Disturb does. It returns the message body it sent (tests).
+func (s *Server) observeQuiet() *model.DNDSyncBody {
+	c := s.cfg.Get()
+	on := s.quietNow(c, s.opt.Now())
+	st := &s.sync
+	st.mu.Lock()
+	known, was := st.quietKnown, st.quiet
+	st.quietKnown, st.quiet = true, on
+	if !known || on == was {
+		st.mu.Unlock()
+		return nil
+	}
+	now := s.now()
+	all := on || st.dndKnown && st.dnd // still on by its own switch: nothing changed
+	st.dndAt = now
+	if !all || on {
+		st.follow = nil
+	}
+	st.mu.Unlock()
+	s.devicesChanged()
+	if !on && all {
+		return nil
+	}
+	return s.sendDND(c, on, now)
+}
+
+// sendDND tells the other devices that Do Not Disturb went on or off here, with Do Not Disturb sync on.
+func (s *Server) sendDND(c config.Config, on bool, at time.Time) *model.DNDSyncBody {
+	if s.opt.Demo || !c.Sync.DND || !s.featureOn("sync") {
+		return nil
+	}
+	body := model.DNDSyncBody{On: on, Device: c.ID, At: at}
 	s.send(s.newMsg(model.MsgDNDSync, model.MsgToAll, body))
 	return &body
+}
+
+// endQuiet ends this PC's quiet time now: the pause, and with Do Not Disturb sync on also today's quiet hours.
+func (s *Server) endQuiet() {
+	now := s.opt.Now()
+	s.cfg.Update(func(c *config.Config) error {
+		if c.Popups.Quiet.Until == nil {
+			return errStale // nothing to save
+		}
+		c.Popups.Quiet.Until = nil
+		return nil
+	})
+	end := s.cfg.Get().Popups.Quiet.Ends(now)
+	s.sync.mu.Lock()
+	s.sync.skipHours = end
+	s.sync.mu.Unlock()
 }
 
 // ---- receiving --------------------------------------------------------------------------------------------
@@ -264,7 +331,8 @@ func (s *Server) onMediaSync(m model.Msg) {
 	logf("sync: paused %s, %s started playing", cur.App, s.senderName(m))
 }
 
-// onDNDSync follows another device's DND: switches this PC's when Orbit can, else keeps Orbit's own toasts quiet.
+// onDNDSync follows another device's DND, whatever this PC's own setting is: switches this PC's when Orbit can, else
+// keeps Orbit's own toasts quiet. "off" also ends this PC's pause and its quiet hours for today.
 func (s *Server) onDNDSync(m model.Msg) {
 	var b model.DNDSyncBody
 	if json.Unmarshal(m.Body, &b) != nil || !s.cfg.Get().Sync.DND || b.Device == s.cfg.ID() {
@@ -290,7 +358,13 @@ func (s *Server) onDNDSync(m model.Msg) {
 	if settable && cur != b.On {
 		st.appliedDND = s.now()
 	}
+	if !b.On {
+		st.quiet = false // ended below because that device said so: not sent back
+	}
 	st.mu.Unlock()
+	if !b.On {
+		s.endQuiet()
+	}
 	if settable && cur != b.On {
 		if err := dndSet(b.On); err != nil {
 			logf("sync: Do Not Disturb: %v", err)

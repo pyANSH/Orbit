@@ -63,6 +63,7 @@
       {:else}<span class="sk"></span>{/if}
     </p>
   </div>
+  <div class="tools">
   {#if meetingsHere(host.os, featureOn('meetings'))}
     <button type="button" class="ib mt press" onclick={() => openSheet('meetings')} aria-label="Meetings" title="Meetings"><Icon name="users" /><span class="mw">Meetings</span></button>
   {/if}
@@ -89,6 +90,7 @@
   {/if}
   <button type="button" class="ib press" bind:this={helpBtn} onclick={() => (help = !help)} aria-label="Help" title="Help" aria-haspopup="menu" aria-expanded={help}><Icon name="help" /></button>
   <button type="button" class="ib press" onclick={() => openSheet('settings')} aria-label="Settings" title="Settings"><Icon name="settings" /></button>
+  </div>
 </header>
 {#if help && helpBtn}<Menu anchor={helpBtn} items={helpItems} onclose={() => (help = false)} />{/if}
 {#if pauseMenu && pauseBtn && !held}<Menu anchor={pauseBtn} items={pauseItems} onclose={() => (pauseMenu = false)} />{/if}
@@ -114,17 +116,19 @@
 {/if}
 
 <style>
-  .hd { display: flex; align-items: center; gap: 4px; padding: 14px 0 10px; container-type: inline-size; }
+  /* the name and the buttons share a line while the name has room for itself; else the buttons go under it */
+  .hd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; padding: 14px 0 10px; container-type: inline-size; }
   /* Meetings: its word beside the icon where the header has room */
   .mt .mw { display: none; font-size: 13px; font-weight: 500; }
   /* the tray flyout: room for the name beside one more button (:global, so the Home button from HomeQuick counts too) */
-  @container (max-width: 419px) { .hd { gap: 2px; } .hd > :global(.ib) { width: 32px; } }
+  @container (max-width: 419px) { .tools { gap: 2px; } .tools > :global(.ib) { width: 32px; } }
   @container (min-width: 520px) { .ib.mt { display: inline-flex; align-items: center; width: auto; gap: 6px; padding: 0 12px 0 10px; } .mt .mw { display: inline; } }
   .logo { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--surface); color: var(--text); margin-right: 8px; flex: none; }
   .logo :global(.pill) { fill: var(--live); } /* Orbit's logo in its colours: the ring in text colour, the pill green */
-  .ttl { flex: 1; min-width: 0; }
+  .ttl { flex: 1 1 150px; min-width: 0; }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; margin-left: auto; }
   h1 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sub { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-meta); height: 17px; }
+  .sub { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-meta); height: 17px; white-space: nowrap; overflow: hidden; }
   .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 18%, transparent); }
   .dot.poll { background: var(--warn); box-shadow: none; }
   .ib.on { color: var(--warn); } /* paused or off: the button that turns Orbit back on */

@@ -63,7 +63,16 @@ func (s *Server) filesDir() string {
 	return filepath.Join(platform.DataDir(), "files")
 }
 
+// downloadsDir is where received files are saved: the folder the user chose, unless it can't be used now (a drive
+// that is gone), else the default.
 func (s *Server) downloadsDir() string {
+	if dir := s.filesFolder(); dir != "" && os.MkdirAll(dir, 0o700) == nil {
+		return dir
+	}
+	return s.defaultDownloadsDir()
+}
+
+func (s *Server) defaultDownloadsDir() string {
 	if s.opt.DownloadsDir != "" {
 		return s.opt.DownloadsDir
 	}

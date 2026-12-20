@@ -12,6 +12,7 @@ import android.os.Looper
 import dev.orbit.launcher.home.OrbitLink
 import dev.orbit.shared.Deck
 import dev.orbit.shared.DeckAction
+import dev.orbit.shared.DeckBands
 import dev.orbit.shared.DeckResult
 import dev.orbit.shared.DeckSnapshot
 import kotlinx.coroutines.CoroutineScope
@@ -140,6 +141,12 @@ class DeckClient private constructor(private val app: Context) {
         refreshSoon()
         Deck.result(out?.getString(Deck.KEY_JSON))?.takeIf { Deck.readable(it.v) }
     }
+
+    /**
+     * The sound levels of the player on top as one frame ([dev.orbit.shared.DeckBands]), or null when there are none.
+     * Orbit reads them from the PC only while this is asked every few seconds.
+     */
+    suspend fun bands(): FloatArray? = withContext(Dispatchers.IO) { DeckBands.parse(call(Deck.BANDS, null)?.getString(Deck.KEY_JSON)) }
 
     /** Shown at once, until Orbit's next snapshot says how it really is. */
     fun optimistic(change: (DeckSnapshot) -> DeckSnapshot) {

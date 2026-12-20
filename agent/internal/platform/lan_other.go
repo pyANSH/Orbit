@@ -18,12 +18,12 @@ const GatewayNetworks = true
 // without a default gateway, or whose gateway's MAC isn't known yet, are listed unnamed (never trusted).
 func LANNets() []LANNet {
 	ifs := gatewayIfaces(lanIfaces())
-	if n := Network(); n.SSID != "" { // the Wi-Fi name as a label only (trust is matched on the gateway)
+	if n := Network(); n.SSID != "" || n.Open { // the Wi-Fi name as a label only (trust is matched on the gateway)
 		if ip, err := netip.ParseAddr(n.LanIP); err == nil {
 			for i := range ifs {
 				for _, p := range ifs[i].Addrs {
 					if p.Addr() == ip {
-						ifs[i].Label, ifs[i].Wifi = n.SSID, true
+						ifs[i].Label, ifs[i].Wifi, ifs[i].Open = n.SSID, true, n.Open
 					}
 				}
 			}

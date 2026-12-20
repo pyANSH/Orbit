@@ -391,13 +391,16 @@ func TestMacKeysThroughTheFilter(t *testing.T) {
 	}
 }
 
-func TestShareTargetOS(t *testing.T) {
-	defer ShareTargetOS("")
-	for os, want := range map[string]bool{"": true, "windows": true, "linux": true, "android": true, "mac": false,
-		"macOS": false, "darwin": false, " Mac ": false} {
-		ShareTargetOS(os)
-		if got := shareCtrlForCmd(); got != want {
-			t.Errorf("%q: ctrl for Command %v", os, got)
+func TestShareTargetKeys(t *testing.T) {
+	defer ShareTargetUnknown()
+	ShareTargetUnknown()
+	if !shareCtrlForCmd() || shareTargetWindows() {
+		t.Error("unknown: Command should go as Ctrl, and not as Windows'")
+	}
+	for _, c := range []struct{ ctrl, win bool }{{true, true}, {true, false}, {false, false}} {
+		ShareTargetKeys(c.ctrl, c.win)
+		if shareCtrlForCmd() != c.ctrl || shareTargetWindows() != c.win {
+			t.Errorf("%+v: ctrl for Command %v, Windows %v", c, shareCtrlForCmd(), shareTargetWindows())
 		}
 	}
 }

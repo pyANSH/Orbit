@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"sync"
 	"testing"
 
@@ -38,7 +39,7 @@ func TestIslandDesignsAPI(t *testing.T) {
 	}
 	c := got.Choices
 	if len(c.Rest) != 4 || len(c.Player) != 4 || len(c.ShortcutsAt) != 3 || len(c.ShortcutStyle) != 2 || len(c.Background) != 5 ||
-		len(c.Outline) != 4 || len(c.Corners) != 3 || len(c.Openings) == 0 || len(c.Widths) != 3 || got.Default != platform.DefaultIslandLook {
+		len(c.Outline) != 4 || len(c.Corners) != 3 || len(c.Openings) == 0 || len(c.Widths) != 3 || got.Default != platform.DefaultLookOn(runtime.GOOS) {
 		t.Fatalf("look: %s", w.Body)
 	}
 	if c.Rest[0].ID != platform.RestNotch || c.Player[1].Name != "Card" || len(c.Player[0].Preview) < 10 {

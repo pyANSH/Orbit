@@ -129,6 +129,7 @@ func runGUI(f flags) int {
 	srv.OnCodingTray(tray.SetCoding)       // "Coding mode" in the tray while the feature is on (PROTOCOL 53)
 	srv.OnSaverTray(tray.SetSaver)         // "Orbit power saver"'s check in the tray (PROTOCOL 18)
 	platform.OnToast = srv.ToastAction     // call toast buttons (Answer/Decline) and "open Orbit" clicks
+	platform.SavedDir = srv.SavedDir       // … and a saved file's "Open", in the folder the user chose
 	platform.OnToastReply = srv.ToastReply // a phone notification's reply typed into its toast (PROTOCOL 47)
 	sendServer.Store(srv)                  // "send" on the named pipe, "Send to" entries (send.go, sendto.go)
 	sendToEntries = newSendToEntries(f)

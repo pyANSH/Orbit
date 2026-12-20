@@ -219,6 +219,7 @@ func (s *Server) vaultRoutes() {
 	}
 	s.mux.Handle("GET /api/vault/settings", s.localOnly(s.vaultGetSettings))
 	s.mux.Handle("PUT /api/vault/settings", s.localOnly(s.vaultPutSettings))
+	s.mux.Handle("POST /api/vault/reveal", s.localOnly(s.vaultReveal)) // vault_reveal.go
 	s.mux.Handle("POST /api/vault/sync", s.localOnly(s.vaultSyncNow))
 	s.mux.Handle("GET /api/vault/sync/manifest", s.vaultPC(s.vaultManifest))
 	s.mux.Handle("POST /api/vault/sync/poke", s.vaultPC(s.vaultPoke))
@@ -825,6 +826,7 @@ func (s *Server) vaultGetSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) vaultPutSettings(w http.ResponseWriter, r *http.Request) {
+	st := s.cfgFor(r)
 	var in struct {
 		Dir           *string `json:"dir"`
 		Sync          *bool   `json:"sync"`
@@ -859,7 +861,7 @@ func (s *Server) vaultPutSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		*in.Dir = d
 	}
-	_, err := s.cfg.Update(func(c *config.Config) error {
+	_, err := st.Update(func(c *config.Config) error {
 		if in.Dir != nil {
 			c.Vault.Dir = *in.Dir
 		}
@@ -874,6 +876,10 @@ func (s *Server) vaultPutSettings(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if trial(r) {
+		ok(w)
 		return
 	}
 	if _, err := s.vaultOpen(); err == nil {

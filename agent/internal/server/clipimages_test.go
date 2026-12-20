@@ -69,11 +69,13 @@ func staged(t *testing.T, f *feat) []string {
 }
 
 // phoneMsgs is what waits in phone1's inbox on the feature server.
-func phoneMsgs(f *feat, typ string) []model.Msg {
+func phoneMsgs(f *feat, typ string) []model.Msg { return msgsFor(f, "phone1", typ) }
+
+func msgsFor(f *feat, id, typ string) []model.Msg {
 	f.srv.inbox.mu.Lock()
 	defer f.srv.inbox.mu.Unlock()
 	var out []model.Msg
-	if in := f.srv.inbox.m["phone1"]; in != nil {
+	if in := f.srv.inbox.m[id]; in != nil {
 		for _, q := range in.msgs {
 			if q.msg.Type == typ {
 				out = append(out, q.msg)

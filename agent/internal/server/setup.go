@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"orbit/internal/compat"
 	"orbit/internal/config"
 	"orbit/internal/model"
 	"orbit/internal/platform"
@@ -514,6 +515,7 @@ func (s *Server) runSetupFix(ctx context.Context, id string) error {
 		return s.rebindTailscale(ctx)
 	case "lan.on":
 		if _, err := s.cfg.Update(func(c *config.Config) error {
+			c.LAN.Full = c.LAN.Full || !c.LANAuto
 			c.LAN.Enabled, c.LAN.Allowed, c.LANAuto = true, true, true // the click is the consent the firewall prompt needs
 			return nil
 		}); err != nil {
@@ -572,6 +574,7 @@ func (s *Server) trustCurrentNetwork(tag string) error {
 			}
 			c.LAN.Networks = append(c.LAN.Networks, name)
 		}
+		c.LAN.Carried = slices.DeleteFunc(c.LAN.Carried, func(n string) bool { return n == name })
 		c.LAN.NotHome = cleanNotHome(c.LAN.NotHome, c.LAN.Networks)
 		c.LAN.Enabled, c.LAN.Allowed = true, true // the click is the consent the firewall prompt needs
 		return nil
@@ -669,9 +672,8 @@ func (s *Server) testTargets(ctx context.Context) []setupResult {
 	return out
 }
 
-func isPhoneOS(os string) bool {
-	return strings.EqualFold(os, "android") || strings.EqualFold(os, "ios")
-}
+// isPhoneOS: a Tailscale node's OS is a phone's (Android or iOS).
+func isPhoneOS(os string) bool { return compat.PeerOS("", os).Mobile() }
 
 func (s *Server) testOne(ctx context.Context, r *setupResult) {
 	ip, err := netip.ParseAddr(r.IP)

@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.BatteryManager
 import android.os.Build
@@ -21,6 +22,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -73,6 +75,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -88,12 +91,22 @@ import dev.orbit.launcher.apps.AppRepo
 import dev.orbit.launcher.apps.AppsPage
 import dev.orbit.launcher.deck.DeckClient
 import dev.orbit.launcher.deck.DeckPage
+import dev.orbit.launcher.deck.DeckTurn
 import dev.orbit.launcher.deck.RestingClock
+import dev.orbit.launcher.deck.SidewaysDeck
+import dev.orbit.launcher.deck.rememberDeckPictures
 import dev.orbit.launcher.home.Glance
 import dev.orbit.launcher.home.GlanceTap
 import dev.orbit.launcher.home.HomePage
 import dev.orbit.launcher.home.HomeExtras
 import dev.orbit.launcher.home.GlancePage
+import dev.orbit.launcher.home.GlanceWidgets
+import dev.orbit.launcher.home.WidgetCodec
+import dev.orbit.launcher.home.WidgetHost
+import dev.orbit.launcher.home.WidgetPicker
+import dev.orbit.launcher.home.WidgetSlot
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
 import dev.orbit.launcher.home.Agents
 import dev.orbit.launcher.home.AgentsTap
 import dev.orbit.launcher.home.CalendarEvent
@@ -152,6 +165,7 @@ class LauncherActivity : ComponentActivity() {
     private val homePressed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private var isHome by mutableStateOf(true)
     private var charging by mutableStateOf(false)
+    private var battery by mutableStateOf<Int?>(null)
     /** Counts the times the launcher came back on screen: the suggestions are worked out then, and hold until the next. */
     private var shown by mutableIntStateOf(0)
     private var notesGranted by mutableStateOf(false)
@@ -160,17 +174,76 @@ class LauncherActivity : ComponentActivity() {
     private val power = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             charging = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+            val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+            battery = if (level >= 0 && scale > 0) level * 100 / scale else null
         }
     }
 
+    // Widgets on the glance page: Android binds a widget to this host (asking the person once per app when it must),
+    // then the widget's own setup screen may run; only then is it kept. A cancel anywhere frees the id again.
+    private val widgets by lazy { WidgetHost.get(this) }
+    private var pendingWidget = -1
+    private val bindWidget = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == RESULT_OK) configureWidget(pendingWidget) else cancelWidget()
+    }
+
+    private fun addWidget(info: AppWidgetProviderInfo) {
+        val id = runCatching { widgets.allocate() }.getOrNull() ?: return
+        pendingWidget = id
+        val bound = runCatching { widgets.manager.bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null) }.getOrDefault(false)
+        if (bound) { configureWidget(id); return }
+        val ask = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.profile)
+        if (runCatching { bindWidget.launch(ask) }.isFailure) cancelWidget()
+    }
+
+    private fun configureWidget(id: Int) {
+        val info = widgets.info(id) ?: return cancelWidget()
+        if (!widgets.needsConfigure(info)) return keepWidget(id, info)
+        val started = runCatching { widgets.host.startAppWidgetConfigureActivityForResult(this, id, 0, CONFIGURE_WIDGET, null) }.isSuccess
+        if (!started) keepWidget(id, info) // its setup can't be opened from here: show it as it comes
+    }
+
+    private fun keepWidget(id: Int, info: AppWidgetProviderInfo) {
+        pendingWidget = -1
+        val minDp = (info.minHeight / resources.displayMetrics.density).toInt()
+        PrefsStore.get(this).setWidgets { it.filter { s -> s.id != id } + WidgetSlot(id, WidgetCodec.startHeight(minDp)) }
+    }
+
+    private fun cancelWidget() {
+        if (pendingWidget > 0) widgets.delete(pendingWidget)
+        pendingWidget = -1
+    }
+
+    @Deprecated("The widget host starts the configure screen with startActivityForResult; its answer comes here.")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == CONFIGURE_WIDGET) {
+            val id = pendingWidget
+            val info = if (id > 0) widgets.info(id) else null
+            if (resultCode == RESULT_OK && info != null) keepWidget(id, info) else cancelWidget()
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(PENDING_WIDGET, pendingWidget)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        pendingWidget = savedInstanceState?.getInt(PENDING_WIDGET, -1) ?: -1
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         setContent {
             Launcher(
-                homePressed = homePressed, isHome = isHome, charging = charging, shown = shown, notesGranted = notesGranted, usageGranted = usageGranted, onSetHome = ::askToBeHome,
-                onWindow = { deckMode, keepOn -> applyWindow(deckMode, keepOn) }, window = window,
+                homePressed = homePressed, isHome = isHome, charging = charging, battery = battery, shown = shown, notesGranted = notesGranted, usageGranted = usageGranted, onSetHome = ::askToBeHome,
+                onWindow = ::applyWindow, window = window, onAddWidget = ::addWidget,
             )
         }
     }
@@ -180,6 +253,7 @@ class LauncherActivity : ComponentActivity() {
         isHome = holdsHome()
         AppRepo.get(this).start()
         DeckClient.get(this).start()
+        widgets.start()
         ContextCompat.registerReceiver(this, power, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
@@ -198,6 +272,7 @@ class LauncherActivity : ComponentActivity() {
 
     override fun onStop() {
         DeckClient.get(this).stop()
+        widgets.stop()
         runCatching { unregisterReceiver(power) }
         super.onStop()
     }
@@ -208,10 +283,15 @@ class LauncherActivity : ComponentActivity() {
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) homePressed.tryEmit(Unit)
     }
 
-    /** Deck mode fills the screen (bars come back with a swipe from the edge); the screen stays on only on a charger. */
-    private fun applyWindow(deckMode: Boolean, keepOn: Boolean) {
+    /**
+     * A deck fills the screen (bars come back with a swipe from the edge); the screen stays on only on a charger. With
+     * [followSensor] the launcher turns with the phone also under rotation lock; every other app keeps the lock.
+     */
+    private fun applyWindow(fullScreen: Boolean, keepOn: Boolean, followSensor: Boolean) {
+        val turn = if (followSensor) ActivityInfo.SCREEN_ORIENTATION_SENSOR else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        if (requestedOrientation != turn) requestedOrientation = turn
         val bars = WindowCompat.getInsetsController(window, window.decorView)
-        if (deckMode) {
+        if (fullScreen) {
             bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             bars.hide(WindowInsetsCompat.Type.systemBars())
         } else bars.show(WindowInsetsCompat.Type.systemBars())
@@ -251,10 +331,13 @@ private fun expandNotifications(context: Context) {
 
 private enum class Page { Home, Glance, Deck }
 
+private const val CONFIGURE_WIDGET = 0x0B17
+private const val PENDING_WIDGET = "pending_widget"
+
 @Composable
 private fun Launcher(
-    homePressed: MutableSharedFlow<Unit>, isHome: Boolean, charging: Boolean, shown: Int, notesGranted: Boolean, usageGranted: Boolean, onSetHome: () -> Unit,
-    onWindow: (deckMode: Boolean, keepOn: Boolean) -> Unit, window: android.view.Window,
+    homePressed: MutableSharedFlow<Unit>, isHome: Boolean, charging: Boolean, battery: Int?, shown: Int, notesGranted: Boolean, usageGranted: Boolean, onSetHome: () -> Unit,
+    onWindow: (fullScreen: Boolean, keepOn: Boolean, followSensor: Boolean) -> Unit, window: android.view.Window, onAddWidget: (AppWidgetProviderInfo) -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val store = remember { PrefsStore.get(context) }
@@ -270,8 +353,6 @@ private fun Launcher(
         (if (light) LightColors else DarkColors).let { base -> if (accent != null) base.copy(live = androidx.compose.ui.graphics.Color(accent)) else base }
     }
 
-    LaunchedEffect(prefs.deckMode, charging, prefs.loaded) { if (prefs.loaded) onWindow(prefs.deckMode, prefs.deckMode && charging) }
-
     OrbitThemeBase(colors) {
         SystemBarIcons(window)
         val c = Orbit.colors
@@ -279,17 +360,24 @@ private fun Launcher(
         val scope = rememberCoroutineScope()
         val focusManager = LocalFocusManager.current
         val keyboard = LocalSoftwareKeyboardController.current
-        // Beside home, the glance page, then the deck; a deck on a stand puts the deck first.
-        val pages = if (prefs.deckMode) listOf(Page.Deck, Page.Home, Page.Glance) else listOf(Page.Home, Page.Glance, Page.Deck)
+        // The glance page leftmost, then home, then the deck; a deck on a stand starts on the deck, before home.
+        val pages = if (prefs.deckMode) listOf(Page.Glance, Page.Deck, Page.Home) else listOf(Page.Glance, Page.Home, Page.Deck)
         val deckIndex = pages.indexOf(Page.Deck)
         val glanceIndex = pages.indexOf(Page.Glance)
-        val pager = rememberPagerState { pages.size }
+        /** The page Home and Back return to: home, or the deck in deck mode. */
+        val start = 1
+        val pager = rememberPagerState(initialPage = start) { pages.size }
         val drawer = remember { Animatable(0f) } // all apps: 0 closed … 1 open
         val drawerOpen by remember { derivedStateOf { drawer.value > 0.001f } }
         var settings by rememberSaveable { mutableStateOf(false) }
         var routinesOpen by rememberSaveable { mutableStateOf(false) }
         var routinesFocus by rememberSaveable { mutableStateOf<String?>(null) }
         var setupAgain by rememberSaveable { mutableStateOf(false) }
+        var pickingWidget by rememberSaveable { mutableStateOf(false) }
+        val widgetHost = remember { WidgetHost.get(context) }
+        val widgetViews = remember { HashMap<Int, android.appwidget.AppWidgetHostView>() }
+        // Ids the host holds that no widget on the page uses (an add given up half way) are freed once settings are read.
+        LaunchedEffect(prefs.loaded) { if (prefs.loaded) widgetHost.forgetAllBut(prefs.widgets.map { it.id }.toSet()) }
         var query by rememberSaveable { mutableStateOf("") }
         val listState = rememberLazyListState()
         val searchFocus = remember { FocusRequester() }
@@ -326,6 +414,8 @@ private fun Launcher(
         var moment by remember { mutableStateOf<Shown?>(null) }
         var movingUsed by remember { mutableStateOf(false) }
         var movedOnce by remember { mutableStateOf(false) }
+        // The phone's own dialer and SMS app, for Out and about: read again each time the launcher comes on screen.
+        val phoneApps = remember(shown) { Sensing.phoneApps(context) }
         LaunchedEffect(prefs.loaded, prefs.placeSalt) { if (prefs.loaded && prefs.placeSalt.isEmpty()) store.ensurePlaceSalt() }
         LaunchedEffect(shown, prefs.loaded, prefs.suggest, prefs.deckMode, routine.on(Moment.Move), prefs.placeSalt) {
             if (!prefs.loaded) return@LaunchedEffect
@@ -333,12 +423,14 @@ private fun Launcher(
             if (prefs.suggest && routine.on(Moment.Move) && !prefs.deckMode) sensing.checkWalking() else sensing.forget()
             headphones = prefs.suggest && sensing.headphones()
             place = if (prefs.suggest) sensing.place(prefs.placeSalt) else null
+            if (place != null && routine.places.any { it.id == place && it.kind == dev.orbit.launcher.routine.PlaceKind.Home }) routines.sawHome()
             sensed = shown
         }
         fun routineInput() = RoutineInput(
             now = java.time.LocalDateTime.now(), settings = routine, apps = apps.map { RoutineApp(it.key, it.packageName, it.category) },
             log = activity.log, quiet = activity.quiet, moving = moving && routine.on(Moment.Move), headphones = headphones, place = place,
             hidden = prefs.hidden.toSet(), pinned = prefs.favourites.toSet(), self = context.packageName,
+            homeSeen = activity.homeSeen, phoneApps = phoneApps,
         )
         LaunchedEffect(sensed, appsLoaded, apps, activity.loaded, activity.quiet, prefs.suggest, routine, prefs.hidden, prefs.favourites) {
             if (sensed < 0 || !appsLoaded || !activity.loaded) return@LaunchedEffect
@@ -437,7 +529,7 @@ private fun Launcher(
             if (repo.launch(app.key)) {
                 store.recordLaunch(app.key)
                 if (prefs.suggest) {
-                    routines.record(app.key, moving && routine.on(Moment.Move), headphones)
+                    routines.record(app.key, moving && routine.on(Moment.Move), headphones, away = routineInput().away)
                     if (from != null) routines.quiet { Routine.openedFromRow(it, from, java.time.LocalDateTime.now()) }
                 }
                 scope.launch { delay(400); drawer.snapTo(0f) } // closed by the time Home brings the launcher back
@@ -477,35 +569,51 @@ private fun Launcher(
             onChange = { openRoutines(moment?.moment) }, onSettings = { openRoutines(null) },
         )
 
-        LaunchedEffect(prefs.deckMode) { pager.scrollToPage(0) }
+        val pictures = rememberDeckPictures(prefs.keyPictures, prefs.loaded, store::setKeyPicture)
+        LaunchedEffect(prefs.deckMode) { pager.scrollToPage(start) }
         LaunchedEffect(Unit) {
             homePressed.collect {
                 settings = false
+                pickingWidget = false
                 routinesOpen = false
+                pictures.close()
                 resting = false
                 lastTouch.longValue = SystemClock.uptimeMillis()
                 launch { settleDrawer(false) }
-                if (reduced) pager.scrollToPage(0) else pager.animateScrollToPage(0)
+                if (reduced) pager.scrollToPage(start) else pager.animateScrollToPage(start)
             }
         }
         LaunchedEffect(drawerOpen) {
             if (!drawerOpen) { query = ""; focusManager.clearFocus(); keyboard?.hide(); listState.scrollToItem(0); gridState.scrollToItem(0) }
         }
+        // The phone turned on its side: the full-screen deck over whichever page it was on, until it is upright again.
+        // What was open when it turned (the app list, settings) stays open above the deck.
+        val config = LocalConfiguration.current
+        val phone = DeckTurn.phone(config.smallestScreenWidthDp)
+        val sideways = prefs.loaded && DeckTurn.shows(phone, config.screenWidthDp > config.screenHeightDp, prefs.sidewaysDeck, prefs.deckMode)
+        val covered = settings || drawerOpen || routinesOpen || setupOpen || pickingWidget
+        val staysOn = DeckTurn.staysOn(prefs.deckMode, sideways, charging, prefs.deckAwake)
+        val fullScreen = DeckTurn.hidesBars(prefs.deckMode, sideways, covered)
+        LaunchedEffect(prefs.loaded, fullScreen, staysOn, phone, prefs.sidewaysDeck) { if (prefs.loaded) onWindow(fullScreen, staysOn, DeckTurn.followsSensor(phone, prefs.sidewaysDeck)) }
+        LaunchedEffect(sideways) { if (!sideways) pictures.close() }
         // Back never leaves the home screen: it closes what is open, then returns to the first page.
         BackHandler {
             when {
                 setupOpen -> skipSetup()
+                pickingWidget -> pickingWidget = false
                 routinesOpen -> routinesOpen = false
                 settings -> settings = false
                 drawerOpen -> scope.launch { settleDrawer(false) }
-                pager.currentPage != 0 -> scope.launch { pager.animateScrollToPage(0) }
+                pictures.sheetFor != null || pictures.editing -> pictures.close()
+                sideways -> Unit // the page under the deck stays the one to turn back to
+                pager.currentPage != start -> scope.launch { pager.animateScrollToPage(start) }
             }
         }
         // A deck on a stand rests on a clock after a quiet minute; any touch wakes it.
-        val onDeck = pager.currentPage == deckIndex && !settings && !drawerOpen
-        LaunchedEffect(prefs.deckMode, onDeck) {
+        val rests = DeckTurn.rests(prefs.deckMode, onDeckPage = pager.currentPage == deckIndex, sideways, staysOn, covered = covered || pictures.sheetFor != null)
+        LaunchedEffect(rests) {
             resting = false
-            if (prefs.deckMode && onDeck) snapshotFlow { lastTouch.longValue }.collectLatest { resting = false; delay(REST_AFTER_MS); resting = true }
+            if (rests) snapshotFlow { lastTouch.longValue }.collectLatest { resting = false; delay(REST_AFTER_MS); resting = true }
         }
 
         BoxWithConstraints(
@@ -531,13 +639,13 @@ private fun Launcher(
                 scope.launch(start = CoroutineStart.UNDISPATCHED) { drawer.snapTo((drawer.value - dy / heightPx).coerceIn(0f, 1f)) }
             }
             HorizontalPager(
-                pager, userScrollEnabled = !settings, beyondViewportPageCount = 1,
+                pager, userScrollEnabled = !settings && !pickingWidget && !sideways, beyondViewportPageCount = 1,
                 flingBehavior = PagerDefaults.flingBehavior(pager, snapAnimationSpec = if (reduced) tween(Motion.reducedMs) else spring(Motion.smoothDamping, Motion.smoothStiffness)),
                 // Under a full page (settings, Routines, setup) the screen reader doesn't find what is covered.
-                modifier = Modifier.fillMaxSize().then(if (settings || routinesOpen || setupOpen) Modifier.clearAndSetSemantics { } else Modifier).graphicsLayer {
+                modifier = Modifier.fillMaxSize().then(if (settings || routinesOpen || setupOpen || pickingWidget || sideways) Modifier.clearAndSetSemantics { } else Modifier).graphicsLayer {
                     // the pages sink away as the app list comes up
                     val d = drawer.value.coerceIn(0f, 1f)
-                    alpha = 1f - (d * 1.5f).coerceAtMost(1f)
+                    alpha = if (sideways) 0f else 1f - (d * 1.5f).coerceAtMost(1f)
                     translationY = -d * 48.dp.toPx()
                     scaleX = 1f - d * 0.04f
                     scaleY = 1f - d * 0.04f
@@ -600,7 +708,22 @@ private fun Launcher(
                         ),
                     )
                     Page.Deck -> DeckPage(deck, prefs.shownSections, client, onSettings = { settings = true })
-                    Page.Glance -> GlancePage(deck.link, deck.snapshot, prefs.hand, onOrbit = { client.openOrbit(context) }, onGetOrbit = { client.getOrbit(context) })
+                    Page.Glance -> GlancePage(
+                        deck.link, deck.snapshot, prefs.hand, battery = battery, charging = charging,
+                        onOrbit = { client.openOrbit(context) }, onGetOrbit = { client.getOrbit(context) },
+                        widgets = GlanceWidgets(
+                            slots = prefs.widgets, host = widgetHost, views = widgetViews, onAdd = { pickingWidget = true },
+                            onRemove = { id ->
+                                store.setWidgets { list -> list.filter { it.id != id } }
+                                widgetViews.remove(id)
+                                widgetHost.delete(id)
+                            },
+                            onResize = { id, delta ->
+                                store.setWidgets { list -> list.map { if (it.id == id) it.copy(height = (it.height + delta).coerceIn(WidgetCodec.MIN_HEIGHT, WidgetCodec.MAX_HEIGHT)) else it } }
+                            },
+                            onMove = { id, delta -> store.setWidgets { list -> PrefsCodec.move(list, list.indexOfFirst { it.id == id }, delta) } },
+                        ),
+                    )
                 }
             }
 
@@ -613,6 +736,12 @@ private fun Launcher(
                 pages.indices.forEach { i ->
                     Box(Modifier.height(4.dp).width(if (pager.currentPage == i) 14.dp else 4.dp).clip(CircleShape).background(if (pager.currentPage == i) c.muted else c.faint.copy(alpha = 0.5f)))
                 }
+            }
+
+            // Above the pages and their marks, below the app list and settings when one of them is open.
+            AnimatedVisibility(sideways, modifier = Modifier.zIndex(0.5f), enter = fadeIn(tween(if (reduced) Motion.reducedMs else 260)), exit = ExitTransition.None) { // squeezed into an upright window it would only flash
+                SidewaysDeck(deck, client, prefs.clock, pictures, live = !covered && !resting, onSettings = { settings = true },
+                    modifier = if (covered) Modifier.clearAndSetSemantics { } else Modifier)
             }
 
             // The app list is composed from the start and kept: the first pull up only has to move it. Closed, it lies
@@ -673,6 +802,13 @@ private fun Launcher(
                     orbitMissing = deck.link == OrbitLink.Missing, onOrbit = { if (deck.link == OrbitLink.Missing) client.getOrbit(context) else client.openOrbit(context) },
                     assistants = assistants, calendarGranted = calendarGranted,
                 )
+            }
+
+            AnimatedVisibility(
+                pickingWidget, modifier = Modifier.zIndex(2.2f), enter = if (reduced) fadeIn(tween(Motion.reducedMs)) else slideInHorizontally(spring(Motion.smoothDamping, Motion.smoothStiffness)) { it / 4 } + fadeIn(),
+                exit = if (reduced) fadeOut(tween(Motion.reducedMs)) else slideOutHorizontally { it / 4 } + fadeOut(),
+            ) {
+                WidgetPicker(widgetHost, onPick = { info -> pickingWidget = false; onAddWidget(info) }, onBack = { pickingWidget = false })
             }
 
             AnimatedVisibility(

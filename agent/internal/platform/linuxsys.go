@@ -249,18 +249,24 @@ func parseNmcliActive(out string) (typ, device string) {
 	return "", ""
 }
 
-// parseNmcliWifi reads `nmcli -t -f ACTIVE,SIGNAL,SSID device wifi` and returns the active network.
-func parseNmcliWifi(out string) (ssid string, signal int) {
+// parseNmcliWifi reads `nmcli -t -f ACTIVE,SIGNAL,SECURITY,SSID device wifi` and returns the active network; open: nmcli
+// lists no security for it ("--" in some versions; "OWE-TM" is the unencrypted half of an enhanced open network).
+func parseNmcliWifi(out string) (ssid string, signal int, open bool) {
 	for _, line := range strings.Split(out, "\n") {
 		f := splitNmcli(strings.TrimSpace(line))
-		if len(f) < 3 || f[0] != "yes" {
+		if len(f) < 4 || f[0] != "yes" {
 			continue
 		}
 		s, _ := strconv.Atoi(f[1])
-		return strings.Join(f[2:], ":"), min(max(s, 0), 100)
+		open = f[2] == "" || f[2] == "--" || f[2] == "OWE-TM"
+		return strings.Join(f[3:], ":"), min(max(s, 0), 100), open
 	}
-	return "", 0
+	return "", 0, false
 }
+
+// nmOpenAP: an access point NetworkManager says has no encryption, by its Flags (0x1 privacy), WpaFlags and RsnFlags.
+// RsnFlags 0x1000 alone only says that an encrypted twin exists (enhanced open, transition mode).
+func nmOpenAP(flags, wpa, rsn int64) bool { return flags&1 == 0 && wpa == 0 && rsn&^0x1000 == 0 }
 
 // splitNmcli splits nmcli's terse output on unescaped ':' (nmcli escapes ':' and '\' with '\').
 func splitNmcli(line string) []string {

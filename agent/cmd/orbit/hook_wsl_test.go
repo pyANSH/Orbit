@@ -11,7 +11,7 @@ import (
 )
 
 func TestWithWSLEnv(t *testing.T) {
-	exe := "/mnt/c/Users/ASUS/AppData/Local/Programs/Orbit/Orbit.exe"
+	exe := "/mnt/c/Users/Sam/AppData/Local/Programs/Orbit/Orbit.exe"
 	for in, want := range map[string]string{
 		exe + " hook": wslEnvPrefix + exe + " hook",
 		`"/mnt/c/Program Files/Orbit/Orbit.exe" hook`: wslEnvPrefix + `"/mnt/c/Program Files/Orbit/Orbit.exe" hook`,
@@ -37,7 +37,7 @@ func TestWithWSLEnv(t *testing.T) {
 }
 
 func TestMergeWSLMCPEnv(t *testing.T) {
-	exe := "/mnt/c/Users/ASUS/AppData/Local/Programs/Orbit/Orbit.exe"
+	exe := "/mnt/c/Users/Sam/AppData/Local/Programs/Orbit/Orbit.exe"
 	src := `{"numStartups": 3, "mcpServers": {"orbit": {"command":"` + exe + `","args":["mcp"],"env":{}}, "other": {"command":"/mnt/c/x/tool.exe","args":["mcp"]}},
 "projects": {"/home/a/p": {"mcpServers": {"o": {"command":"` + exe + `","args":["mcp"],"env":{"WSLENV":"FOO"}}, "lin": {"command":"/usr/bin/orbit","args":["mcp"]}}}}}`
 	out, n, err := mergeWSLMCPEnv([]byte(src))
@@ -85,7 +85,7 @@ func TestMergeWSLMCPEnv(t *testing.T) {
 func TestHookOpenWSLHome(t *testing.T) {
 	for _, home := range []string{`\\wsl.localhost\Ubuntu-20.04\home\ansh`, `\\wsl$\Ubuntu\home\ansh`} {
 		var asked []string
-		env := map[string]string{"T3CODE_THREAD_ID": "th-1", "HOME": home, "WSL_DISTRO_NAME": "Ubuntu", "USERPROFILE": `C:\Users\ASUS`}
+		env := map[string]string{"T3CODE_THREAD_ID": "th-1", "HOME": home, "WSL_DISTRO_NAME": "Ubuntu", "USERPROFILE": `C:\Users\Sam`}
 		o := hookOpen(func(k string) string { return env[k] }, func(p string) ([]byte, error) {
 			asked = append(asked, p)
 			if strings.HasPrefix(p, home) {

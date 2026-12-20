@@ -5,9 +5,10 @@ import java.time.LocalDateTime
 
 /**
  * One counter of the activity log: how often the app [key] was opened in hour [hour] (0–23) of day [day] (days
- * since 1970, local), while the phone was [moving] or not and with [headphones] or not. No minutes, no places.
+ * since 1970, local), while the phone was [moving] or not, with [headphones] or not, and [away] from home (off every
+ * marked Wi-Fi) or not. No minutes, no places.
  */
-data class Cell(val day: Long, val hour: Int, val key: String, val moving: Boolean = false, val headphones: Boolean = false)
+data class Cell(val day: Long, val hour: Int, val key: String, val moving: Boolean = false, val headphones: Boolean = false, val away: Boolean = false)
 
 /**
  * What Routines learn from: counts of app opens per hour of the last [Activity.KEEP_DAYS] days ([cells]), and when the
@@ -54,13 +55,13 @@ object Activity {
     }
 
     /** [log] after [key] was opened [times] times at [at]. */
-    fun record(log: ActivityLog, key: String, at: LocalDateTime, moving: Boolean, headphones: Boolean, times: Int = 1): ActivityLog {
+    fun record(log: ActivityLog, key: String, at: LocalDateTime, moving: Boolean, headphones: Boolean, times: Int = 1, away: Boolean = false): ActivityLog {
         if (key.isBlank() || key.length > 400 || times <= 0) return log
         val today = at.toLocalDate().toEpochDay()
         val from = firstDay(today)
         // only what is too old goes here; a day "ahead" of [at] (a clock set back) is left alone and ignored by reads
         val kept = if (log.cells.keys.all { it.day >= from }) log else log.copy(cells = log.cells.filterKeys { it.day >= from })
-        val cell = Cell(today, at.hour, key, moving, headphones)
+        val cell = Cell(today, at.hour, key, moving, headphones, away)
         val cells = LinkedHashMap(kept.cells)
         cells[cell] = ((cells[cell] ?: 0) + times).coerceAtMost(MAX_COUNT)
         return bound(ActivityLog(cells, if (kept.began == 0L) localMinutes(at) else kept.began))
@@ -133,7 +134,7 @@ object ActivityCodec {
         val out = StringBuilder("1\nb ").append(log.began)
         keys.forEach { out.append("\nk ").append(it) }
         for ((c, n) in log.cells.entries.sortedWith(compareBy({ it.key.day }, { it.key.hour }))) {
-            out.append("\nc ").append(c.day).append(' ').append(c.hour).append(' ').append((if (c.moving) 1 else 0) + (if (c.headphones) 2 else 0))
+            out.append("\nc ").append(c.day).append(' ').append(c.hour).append(' ').append((if (c.moving) 1 else 0) + (if (c.headphones) 2 else 0) + (if (c.away) 4 else 0))
                 .append(' ').append(index.getValue(c.key)).append(' ').append(n)
         }
         return out.toString()
@@ -158,11 +159,11 @@ object ActivityCodec {
                     if (f.size != 5) continue
                     val day = f[0].toLongOrNull()?.takeIf { it in from..today + 1 } ?: continue
                     val hour = f[1].toIntOrNull()?.takeIf { it in 0..23 } ?: continue
-                    val flags = f[2].toIntOrNull()?.takeIf { it in 0..3 } ?: continue
+                    val flags = f[2].toIntOrNull()?.takeIf { it in 0..7 } ?: continue
                     val key = keys.getOrNull(f[3].toIntOrNull() ?: -1)?.takeIf { it.isNotEmpty() } ?: continue
                     val n = f[4].toIntOrNull()?.takeIf { it > 0 }?.coerceAtMost(Activity.MAX_COUNT) ?: continue
                     if (cells.size >= Activity.MAX_CELLS) continue
-                    val c = Cell(day, hour, key, flags and 1 != 0, flags and 2 != 0)
+                    val c = Cell(day, hour, key, flags and 1 != 0, flags and 2 != 0, flags and 4 != 0)
                     cells[c] = ((cells[c] ?: 0) + n).coerceAtMost(Activity.MAX_COUNT)
                 }
             }

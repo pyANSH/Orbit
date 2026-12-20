@@ -42,15 +42,6 @@ fun AgentCallsSection(label: Boolean = true) {
                 icon = R.drawable.ic_bell, subtitleColor = if (bypass) c.muted else c.warn,
             ) { if (!dndAccess) TextBtn("Allow", { AgentCallCenter.openDndAccess(context) }) }
             }
-            IndexedRow("Try a call", "Try a priority call") {
-            Divider()
-            SettingRow("Try a call", "Rings like a real one; follows Silent and Do Not Disturb", icon = R.drawable.ic_ring) {
-                TextBtn("Call", { AgentCallCenter.test(context, priority = false) })
-            }
-            SettingRow("Try a priority call", "Orbit's call tone, also on Silent, for 30 seconds", icon = R.drawable.ic_ring) {
-                TextBtn("Call", { AgentCallCenter.test(context, priority = true) })
-            }
-            }
             Hint("An agent calls with a question it needs answered, once per question, and Orbit limits how often. Which agents may call, and whether priority calls are on, is set on the PC: Settings → AI agents.")
         }
     }

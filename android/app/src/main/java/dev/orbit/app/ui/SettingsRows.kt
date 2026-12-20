@@ -10,7 +10,9 @@ import androidx.compose.runtime.compositionLocalOf
 // hides its rows (SettingsCats.featureOff), and a row the index puts on another page hides (SettingsCats.elsewhere): a
 // feature's page shows only its own settings. Hiding never changes a value.
 
-/** What a category page draws: [off] = the features turned off (FeatureTable.offIds), whose rows hide. */
+/**
+ * What a category page draws: [off] = the features turned off (FeatureTable.offIds), whose rows hide.
+ */
 @Immutable
 data class RowFilter(val cat: String, val off: Set<String> = emptySet())
 

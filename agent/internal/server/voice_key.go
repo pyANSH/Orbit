@@ -500,6 +500,7 @@ func (s *Server) getVoiceKey(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) putVoiceKey(w http.ResponseWriter, r *http.Request) {
+	st := s.cfgFor(r)
 	var in struct {
 		Launcher      *string `json:"launcher"`
 		Fallback      *bool   `json:"fallback"`
@@ -510,7 +511,7 @@ func (s *Server) putVoiceKey(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	cur := s.cfg.Get().Voice
+	cur := st.Get().Voice
 	voiceOn := false
 	if in.Launcher != nil {
 		switch *in.Launcher {
@@ -544,7 +545,7 @@ func (s *Server) putVoiceKey(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "unknown speech model")
 		return
 	}
-	_, err := s.cfg.Update(func(c *config.Config) error {
+	_, err := st.Update(func(c *config.Config) error {
 		if in.Launcher != nil {
 			c.Voice.Launcher = config.LauncherSearch
 			if *in.Launcher == "voice" {
@@ -567,6 +568,10 @@ func (s *Server) putVoiceKey(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if trial(r) {
+		ok(w)
 		return
 	}
 	if voiceOn {

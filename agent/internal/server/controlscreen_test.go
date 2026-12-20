@@ -20,20 +20,22 @@ type fakeControl struct {
 	url     string
 	opens   int
 	resets  int
+	behind  bool
 }
 
 func withFakeControl(t *testing.T) *fakeControl {
 	t.Helper()
 	f := &fakeControl{}
-	o, c, r, sh, d, su, vs := openControl, closeControl, resetControl, controlShown, controlDisplays, controlSupported, voiceSupported
+	o, c, r, sh, d, su, vs, ot := openControl, closeControl, resetControl, controlShown, controlDisplays, controlSupported, voiceSupported, controlOnTop
 	t.Cleanup(func() {
-		openControl, closeControl, resetControl, controlShown, controlDisplays, controlSupported, voiceSupported = o, c, r, sh, d, su, vs
+		openControl, closeControl, resetControl, controlShown, controlDisplays, controlSupported, voiceSupported, controlOnTop = o, c, r, sh, d, su, vs, ot
 	})
 	openControl = func(m string, launch func() string) bool {
 		f.open, f.monitor, f.url = true, m, launch()
 		f.opens++
 		return true
 	}
+	controlOnTop = func(top bool) { f.behind = !top }
 	closeControl = func() { f.open = false }
 	resetControl = func() { f.resets++ }
 	controlShown = func() bool { return f.open }
@@ -233,5 +235,28 @@ func TestControlScreenLayout(t *testing.T) {
 	}
 	if e.cfg.Get().ControlScreen.Layout != nil {
 		t.Fatal("cleared layout kept")
+	}
+}
+
+// TestControlOnTop: in front by default, behind when asked, at once and at the next start.
+func TestControlOnTop(t *testing.T) {
+	f := withFakeControl(t)
+	e := newEnv(t, func(*Options, *registry.Options) {})
+	if b := e.req("GET", "/api/app/control", local, testKey, "").Body.String(); !strings.Contains(b, `"onTop":true`) {
+		t.Fatalf("default: %s", b)
+	}
+	if w := e.req("PUT", "/api/app/control", local, testKey, `{"onTop":false}`); w.Code != 200 || !strings.Contains(w.Body.String(), `"onTop":false`) || !f.behind {
+		t.Fatalf("behind: %d %s %+v", w.Code, w.Body, f)
+	}
+	if w := e.req("PUT", "/api/app/control", local, testKey, `{"monitor":"\\\\.\\DISPLAY2"}`); w.Code != 200 || !e.cfg.Get().ControlScreen.Behind {
+		t.Fatalf("another setting moved it: %d %s", w.Code, w.Body)
+	}
+	f.behind = false
+	e.srv.StartControlScreen()
+	if !f.behind {
+		t.Error("not behind after a restart")
+	}
+	if w := e.req("PUT", "/api/app/control", local, testKey, `{"onTop":true}`); w.Code != 200 || f.behind || e.cfg.Get().ControlScreen.Behind {
+		t.Fatalf("in front again: %d %s", w.Code, w.Body)
 	}
 }

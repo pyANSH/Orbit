@@ -39,8 +39,8 @@ export function launcherHint(k: VoiceKey): { text: string; tone: '' | 'err' } {
   const key = k.key || 'The shortcut';
   if (k.launcher === 'search') return { text: `${key} opens the search box. Its microphone button listens for one sentence.`, tone: '' };
   if (k.installing) return { text: `Downloading the speech model… ${Math.round(k.progress * 100)}%`, tone: '' };
-  if (!k.mic) return { text: 'Choose a microphone in Settings → Voice.', tone: 'err' };
-  if (!k.installed) return { text: 'Needs the speech model: download it in Settings → Voice.', tone: 'err' };
+  if (!k.mic) return { text: 'Choose a microphone on the Voice page.', tone: 'err' };
+  if (!k.installed) return { text: 'Needs the speech model: download it on the Voice page.', tone: 'err' };
   return { text: `Press ${key} and say what you want, no “Orbit” needed. Start typing to search instead; press it again to cancel.`, tone: '' };
 }
 

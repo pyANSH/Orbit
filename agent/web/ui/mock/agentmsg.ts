@@ -135,6 +135,7 @@ export function agentMock(publish: (type: string, data?: unknown) => void) {
     expire();
     const rest = p.slice('/api/agent/messages'.length);
     if (rest === '' && method === 'GET') return json(res, 200, { messages: sorted(), unread: list.filter((m) => !m.read).length });
+    if (rest === '' && method === 'DELETE') { list = list.filter((m) => m.kind === 'question' && m.state === 'open'); publish('agentmsg', null); return json(res, 200, { ok: true }); }
     if (rest === '/read' && method === 'POST') { const ids: string[] | undefined = Array.isArray(b?.ids) && b.ids.length ? b.ids : undefined; for (const m of list) if (!ids || ids.includes(m.id)) m.read = true; publish('agentmsg', null); return json(res, 200, { ok: true }); }
     const mm = /^\/([^/]+)(\/answer|\/dismiss)?$/.exec(rest);
     const m = mm && list.find((x) => x.id === decodeURIComponent(mm[1]));

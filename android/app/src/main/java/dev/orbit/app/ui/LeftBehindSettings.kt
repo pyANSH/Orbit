@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.orbit.app.ui
 
-import android.os.Handler
-import android.os.Looper
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -24,16 +22,15 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.orbit.app.R
 import dev.orbit.app.data.OrbitSettings
 import dev.orbit.app.data.SettingsData
-import dev.orbit.app.find.LeftBehindAlert
 import dev.orbit.app.find.LeftBehindHealth
 import dev.orbit.shared.LeftBehindStyle
 import kotlinx.coroutines.launch
 
-// Settings → Alerts → LEFT BEHIND: how the alert sounds here (sound, vibration, duration), whether it can show full
-// screen (and the fix), a test alert, and the signals that decide it. System states are re-read on every resume.
+// Settings → Automations → Left-behind alerts, its options: how the alert sounds here (sound, vibration, duration),
+// whether it can show full screen (and the fix). System states are re-read on every resume.
 
 @Composable
-fun LeftBehindAlertRows(vm: MainViewModel, settings: SettingsData) {
+fun LeftBehindAlertRows(settings: SettingsData) {
     val c = Orbit.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -61,22 +58,6 @@ fun LeftBehindAlertRows(vm: MainViewModel, settings: SettingsData) {
         val fix = issue.fix
         SettingRow(issue.text, null, subtitleColor = c.warn) { if (fix != null) TextBtn("Fix", { LeftBehindHealth.open(context, fix) }) }
     }
-    Divider()
-    SettingRow("Test alert", "Shows here only, with your sound and vibration", icon = R.drawable.ic_play) {
-        TextBtn("In 10 s", {
-            vm.toast("Lock your phone: the test alert comes in 10 s")
-            val app = context.applicationContext
-            Handler(Looper.getMainLooper()).postDelayed({ LeftBehindAlert.test(app) }, 10_000L)
-        }, c.muted)
-        TextBtn("Now", { LeftBehindAlert.test(context) })
-    }
-    Divider()
-    val (used, missing) = remember(tick) { LeftBehindHealth.signals(context) }
-    SettingRow("Signals used", used + (missing?.let { "\n$it" } ?: ""), icon = R.drawable.ic_radar,
-        subtitleColor = if (missing == null) c.muted else c.warn)
-    // Why the newest real check did (or didn't) alert: time, outcome, and the signals' reason.
-    val last = remember(tick) { LeftBehindHealth.lastCheck(context) }
-    SettingRow(last ?: "Last check: none yet", if (last == null) "Runs after a disconnect or when your phones move apart" else null)
     Divider()
 }
 

@@ -31,7 +31,9 @@ func TestVoiceOffByDefault(t *testing.T) {
 		t.Fatalf("fresh config: %v %v", created, err)
 	}
 	fresh := st.Get().Voice
-	if !reflect.DeepEqual(fresh, config.Voice{}) || !reflect.DeepEqual(config.Memory(config.Config{}).Get().Voice, config.Voice{}) {
+	// dictation is off; once it's on, what was typed is copied and shown at the pointer (5.2)
+	off := config.Voice{Dictation: config.VoiceDictation{Copy: true, Pointer: true}}
+	if !reflect.DeepEqual(fresh, off) || !reflect.DeepEqual(config.Memory(config.Config{}).Get().Voice, config.Voice{}) {
 		t.Fatalf("a fresh config's voice isn't all off: %+v", fresh)
 	}
 	if fresh.Enabled || fresh.Claude.Enabled || fresh.Meeting.Record || fresh.Heavy() || fresh.Mic != "" {

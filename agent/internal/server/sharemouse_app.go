@@ -116,7 +116,7 @@ func (l *appLink) Enter(pos sharemouse.FPoint) bool {
 	l.entered.Store(true)
 	c.ping() // the first answer comes at once, not in 500 ms
 	go func() {
-		if text, ok := l.s.shareClipOut(); ok {
+		if text, ok := l.s.shareClipOut(l.dev); ok {
 			c.sendJSON(map[string]string{"t": "clip", "s": clampShareText(text)})
 		}
 	}()
@@ -170,12 +170,12 @@ func (l *appLink) Leave(held []sharemouse.Key, buttons uint8) {
 	c.sendJSON(map[string]string{"t": "h"})
 	c.mouse.Store(0)
 	c.use(l.s.now())
-	if !l.s.cfg.Get().ShareMouse.Clipboard || c.ended() {
+	if !l.s.shareClipOn(l.dev, false) || c.ended() {
 		return
 	}
 	go func() {
 		if text, ok := c.clipGet(); ok {
-			l.s.shareClipIn(text, l.dev.ID, l.dev.Name)
+			l.s.shareClipIn(text, l.dev)
 		}
 	}()
 }

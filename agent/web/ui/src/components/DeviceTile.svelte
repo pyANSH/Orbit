@@ -5,6 +5,7 @@
   // tiles. What it says and does is lib/devicecell.svelte.ts, shared with Home's other styles.
   import Icon from './Icon.svelte';
   import OrbitRing from './OrbitRing.svelte';
+  import PhoneMore from './homepage/PhoneMore.svelte';
   import { deviceCell } from '../lib/devicecell.svelte';
   import { openDevice } from '../lib/ui.svelte';
   import type { Device } from '../lib/types';
@@ -41,6 +42,7 @@
       <Icon name={c.actionIcon} size={15} />
     </button>
   {/if}
+  {#if c.phone}<PhoneMore {c} />{/if}
   {#if c.drop}<span class="dropl"><Icon name="upload" size={16} />Drop to send</span>{/if}
 </article>
 

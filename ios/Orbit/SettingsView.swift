@@ -2,16 +2,6 @@
 import SwiftUI
 
 struct SettingsView: View {
-    /// What the iPhone app can't do (README "iPhone (experimental)" lists the same, with the reasons).
-    static let iPhoneLimits = [
-        "Runs only while open: no background status, widgets or rings while closed",
-        "No notification mirroring, SMS or calls from your PCs (iOS doesn't let apps read them)",
-        "No automatic clipboard sync: send it with Send, receive with Copy",
-        "No files yet",
-        "No left-behind alerts, location sharing or accessory battery",
-        "No Orbit Notes yet",
-    ]
-
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var showPermissions = false
@@ -70,36 +60,21 @@ struct SettingsView: View {
                     LabeledContent("Orbit ID", value: store.phoneId)
                     LabeledContent("Version", value: Store.version)
                 }
-                Section("About") {
-                    HStack {
-                        Text("Orbit for iPhone")
-                        Spacer()
-                        Text("Experimental")
-                            .font(.caption.weight(.semibold))
-                            .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(Capsule().fill(Color.orange.opacity(0.18)))
-                            .foregroundStyle(.orange)
-                            .accessibilityLabel("Experimental")
-                    }
-                    Text("While it is open it shows your devices with battery and online state, runs lock, sleep, media, volume, power, wake, ring and shortcuts, sends text and links to your PCs, shows what they send you, and answers your AI agents' questions.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Not available on iPhone").font(.footnote.weight(.semibold))
-                        ForEach(SettingsView.iPhoneLimits, id: \.self) { l in
-                            Label(l, systemImage: "minus.circle").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    // Licence: Orbit's own code only (the iPhone app has no third-party code); a Markdown link in Text.
-                    Text("Copyright © Ayan Shrivastava (@pyANSH) and the Orbit contributors. Orbit is free software under the GNU GPL, version 3 or later, and comes with no warranty. [Licence](https://www.gnu.org/licenses/gpl-3.0.html) · [App Store permission](https://github.com/pyANSH/Orbit/blob/main/LICENSE-APPSTORE.md) · [Source code](https://github.com/pyANSH/Orbit)")
-                        .font(.footnote).foregroundStyle(.secondary)
-                    // Privacy: the privacy page (PRIVACY.md in the repository), in the browser.
-                    Link(destination: URL(string: "https://github.com/pyANSH/Orbit/blob/main/PRIVACY.md")!) {
-                        Label("Privacy", systemImage: "hand.raised")
-                    }
+                Section {
+                    // Links only: each opens in the browser.
+                    Link("Take the tour", destination: URL(string: "https://orbit-agents.netlify.app/")!)
+                    Link("Licence", destination: URL(string: "https://www.gnu.org/licenses/gpl-3.0.html")!)
+                    Link("App Store permission", destination: URL(string: "https://github.com/pyANSH/Orbit/blob/main/LICENSE-APPSTORE.md")!)
+                    Link("Privacy", destination: URL(string: "https://github.com/pyANSH/Orbit/blob/main/PRIVACY.md")!)
+                    Link("Source code", destination: URL(string: "https://github.com/pyANSH/Orbit")!)
+                } header: {
+                    Text("About")
+                } footer: {
+                    Text("Copyright © Ayan Shrivastava (@pyANSH) and the Orbit contributors. Free software under the GNU GPL, version 3 or later, with no warranty.")
                 }
             }
             .navigationDestination(item: $openFeature) { id in
-                if let f = FeaturesSection.list.first(where: { $0.id == id }) { FeaturePageView(feature: f) }
+                if let f = SetupTour.step(id, in: SetupFile.steps) { FeaturePageView(step: f) }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

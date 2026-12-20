@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
 
 /**
  * Pictures written inside notes (docs/NOTES.md 1 and 4): a bitmap the size it is shown. The bytes come from the phone
- * when it has them — this cache, or the file's copy in Downloads/Orbit from an earlier "open" — else from a paired PC
+ * when it has them — this cache, or the file's copy in the Download folder from an earlier "open" — else from a paired PC
  * through the vault's file route (`GET /api/vault/file`, this phone's sign-in, the PC that answers). Everything runs
  * off the main thread; a few decoded pictures stay in memory, fetched files (up to [DISK] bytes) in the app's cache.
  */
@@ -77,7 +77,7 @@ class NotesPictures private constructor(private val app: Context) {
             file.setLastModified(System.currentTimeMillis())
             decode(path, width, maxSide, file = file)?.let { memory.put(mk, it); return@withContext Result.Ok(it) }
         }
-        // Opened before with "Open": its copy in Downloads/Orbit.
+        // Opened before with "Open": its copy in the Download folder.
         if (entry != null) vault.recent(entry)?.let { r ->
             decode(path, width, maxSide, uri = r.uri.toUri())?.let { memory.put(mk, it); return@withContext Result.Ok(it) }
         }

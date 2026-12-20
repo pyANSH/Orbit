@@ -26,6 +26,7 @@
   // side for a fresh page ({op:"reset"}, which needs no session; open: show it right away).
   import { onMount, tick } from 'svelte';
   import Icon from './Icon.svelte';
+  import ClaudeAnswer from './ClaudeAnswer.svelte';
   import PaletteList from './PaletteList.svelte';
   import { api, post, type ApiError } from '../lib/api';
   import { copyClip } from '../lib/clips';
@@ -62,7 +63,7 @@
   });
 
   type Note = { msg: string; error?: boolean; undo?: NonNullable<Toast['undo']>; unseen?: boolean };
-  let input = $state<HTMLInputElement>(), listEl = $state<HTMLElement>(), root: HTMLElement;
+  let input = $state<HTMLInputElement>(), listEl = $state<HTMLElement>(), ansEl = $state<HTMLElement>(), root: HTMLElement;
   let busy = $state(''); // the item whose run is on its way
   // the footer's message: a failure (kept until the next run or open; unseen = it landed while hidden) or an Undo.
   // raw: the Undo timer compares it by identity (a $state proxy would never equal the object it was given)
@@ -116,6 +117,7 @@
     const it = pal.pick(i);
     if (!it) return;
     setNote(null);
+    if (it.stay) { it.run(); return; } // Claude's answer shows here
     const mark = toastState.cur?.id ?? 0, g = gen;
     let r: unknown;
     try { r = it.run(); } catch (e) { outcome(mark, g, (e as Error).message || 'That didn’t work'); return; }
@@ -228,11 +230,11 @@
       if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); if (session.view === 'dead') reset(e.key === 'Enter'); else hide(); }
       return;
     }
-    if (pal.nav(e, listEl)) return;
-    if (e.key === 'Enter') { e.preventDefault(); enter(); }
+    if (pal.nav(e, pal.ask.open ? ansEl : listEl)) return;
+    if (e.key === 'Enter') { e.preventDefault(); if (!pal.ask.open) enter(); }
     else if (e.key === 'Escape') {
       e.preventDefault();
-      if (lv.listening) { lv.cancel(); hide(); } else if (pal.q || pal.clipMode) { pal.q = ''; pal.clipMode = false; pal.typed(); } else hide();
+      if (pal.ask.open) { pal.ask.close(); input?.select(); } else if (lv.listening) { lv.cancel(); hide(); } else if (pal.q || pal.clipMode) { pal.q = ''; pal.clipMode = false; pal.typed(); } else hide();
     } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && note?.undo) { e.preventDefault(); undo(); }
   }
   // a key while the field isn't focused (a click on the footer, the list): back to the field, and it counts there
@@ -319,7 +321,7 @@
     raf = requestAnimationFrame(measureNow);
   }
   // what changes the natural height (the root's box may not change while the window clamps it)
-  $effect(() => { void session.view; void session.lockView; void pal.items.length; void lockRows.length; void note; measure(); });
+  $effect(() => { void session.view; void session.lockView; void pal.items.length; void lockRows.length; void note; void pal.ask.open; void pal.ask.turn; void pal.ask.view; void pal.ask.err; measure(); });
   $effect(() => { if (session.view !== 'boot') input?.focus(); });
 
   onMount(() => {
@@ -360,7 +362,9 @@
     {/if}
     <kbd>Esc</kbd>
   </div>
-  {#if session.view === 'app'}
+  {#if session.view === 'app' && pal.ask.open}
+    <ClaudeAnswer a={pal.ask} lg bind:box={ansEl} />
+  {:else if session.view === 'app'}
     <PaletteList {pal} id="lr-list" opt="lo" lg {busy} bind:list={listEl} onrun={runAt}
       empty={pal.q.trim() ? `Nothing matches “${pal.q.trim()}”.` : 'Try “set a timer for 25 minutes”, “lock my laptop”, “sleep desk in 30” or “clip”.'} />
   {:else if locked}
@@ -385,6 +389,8 @@
       {#if note.undo}<button type="button" class="btn sm press" onclick={undo} aria-keyshortcuts="Control+Z Meta+Z"><Icon name="undo" size={13} />Undo</button><kbd>{mod}</kbd><kbd>Z</kbd>{/if}
     {:else if session.view === 'app' && lv.listening}
       <span>Say what you want, no “Orbit” needed</span><span>Type to search instead</span><span><kbd>Esc</kbd> cancel</span>
+    {:else if session.view === 'app' && pal.ask.open}
+      <span>Type to ask something else</span><span><kbd>Esc</kbd> back</span>
     {:else if session.view === 'app'}
       <span><kbd>↑</kbd><kbd>↓</kbd> choose</span><span><kbd>Enter</kbd> run</span><span><kbd>Esc</kbd> close</span>
       <span class="r">{pal.clipQ != null ? 'Enter copies it · ' : pal.hint ? `${pal.hint} · ` : ''}{#if host.mac}<kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd>{:else}<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>V</kbd>{/if} {pal.clipQ != null ? 'back' : 'clips'}</span>

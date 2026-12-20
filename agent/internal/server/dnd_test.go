@@ -75,7 +75,12 @@ func TestDNDOn(t *testing.T) {
 		{"synced", config.Config{Sync: config.Sync{DND: true}}, at(12, 0), true, true},
 		{"sync off", config.Config{}, at(12, 0), true, false},
 	} {
-		if got := dndActive(c.cfg, c.now, c.synced); got != c.want {
+		e := newEnv(t, func(o *Options, _ *registry.Options) { o.Now = func() time.Time { return c.now } })
+		e.cfg.Update(func(cc *config.Config) error { cc.Popups, cc.Sync = c.cfg.Popups, c.cfg.Sync; return nil })
+		if c.synced {
+			e.srv.sync.follow = &dndFollow{device: "android-1"}
+		}
+		if got := e.srv.dndOn(); got != c.want {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}

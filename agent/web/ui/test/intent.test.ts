@@ -113,9 +113,9 @@ describe('plain sentences', () => {
     rows[0].run();
     expect(x.ask).toHaveBeenCalledWith('what’s the weather like');
     expect(saidItems(ans('what’s the weather', null), ctx(), x)).toEqual([]);
-    // a one-word search keeps its results without the row; nothing found, or a sentence, gets it
+    // whatever isn't one of Orbit's commands can go to Claude, at the end
     const found = palItems('laptop', ctx());
-    expect(withSaid(found, saidItems(ans('laptop', null, { claude: true }), ctx(), x)).some((i) => i.k === 'Claude')).toBe(false);
+    expect(withSaid(found, saidItems(ans('laptop', null, { claude: true }), ctx(), x)).at(-1)!.k).toBe('Claude');
     expect(withSaid([], saidItems(ans('zzz', null, { claude: true }), ctx(), x))).toHaveLength(1);
     expect(withSaid(found, rows).at(-1)!.k).toBe('Claude');
   });

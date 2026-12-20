@@ -51,6 +51,7 @@ type Config struct {
 	Devices        []Device            `json:"devices"`             // paired devices (PROTOCOL 19.2)
 	Labs           Labs                `json:"labs"`                // experimental features (docs/V3-API.md 5)
 	Modules        Modules             `json:"modules"`             // optional modules (docs/V3-API.md 5)
+	Defaults       int                 `json:"defaults,omitempty"`  // which defaults this file was written with (defaultsVersion); absent: from before 5.2
 	LANAuto        bool                `json:"lanAuto"`             // home network transport on by itself on the networks confirmed as home, with or without Tailscale (default true; the Home network switch)
 	LeftHomeNotice bool                `json:"leftHomeNotice"`      // notify when one phone leaves home while this PC is on a trusted home network (PROTOCOL 26.5)
 	Island         Island              `json:"island"`              // media island (docs/SYNC.md 1, 2)
@@ -71,10 +72,13 @@ type Config struct {
 	Rules []Rule `json:"rules"` // this PC's rules (rules.go), at most MaxRules
 	// --- end PROTOCOL 26 ---
 	// --- developer flow (PROTOCOL 28) ---
-	WatchDownloads bool `json:"watchDownloads,omitempty"` // tell phones when a long download finishes (default off)
+	WatchDownloads bool `json:"watchDownloads"` // tell phones when a long download finishes (default on)
 	// --- end PROTOCOL 28 ---
+	// FilesFolder is where received files, and screenshots without a folder of their own, are saved; "" = the defaults
+	// (Downloads\Orbit, Pictures\Orbit Screenshots). PROTOCOL 60.4.
+	FilesFolder string      `json:"filesFolder,omitempty"`
 	Screenshots Screenshots `json:"screenshots"`         // screenshots from phones (PROTOCOL 29, screenshots.go)
-	PCShots     PCShots     `json:"pcShots"`             // this PC's screenshots to phones and PCs (PROTOCOL 31, pcshots.go)
+	PCShots     PCShots     `json:"pcShots"`             // this PC's screenshots to the devices' clipboards (PROTOCOL 31, pcshots.go)
 	AgentLink   *AgentLink  `json:"agentLink,omitempty"` // Orbit's own MCP server, allowed to use this Orbit (docs/PROTOCOL.md 40); never sent anywhere
 	// RemoteAgents are the machines whose AI agents reach the user through this PC (PROTOCOL 46); never sent anywhere.
 	RemoteAgents []RemoteAgent `json:"remoteAgents,omitempty"`
@@ -98,6 +102,10 @@ type Config struct {
 	// Onboarded: setup (the dashboard's first-run pages) was finished on this PC. Kept here, not in the browser, so
 	// every Orbit window and browser on this PC knows (boot JSON "onboarded", PUT /api/config).
 	Onboarded bool `json:"onboarded,omitempty"`
+	// AdvancedSettings: Settings → About → "Advanced settings": the dashboard shows every setting (tuning numbers,
+	// per-place overrides, developer rows). Off (the default) hides those rows only; their values keep applying.
+	// GET and PUT /api/config, the config event. Never synced.
+	AdvancedSettings bool `json:"advancedSettings,omitempty"`
 	// SetupBar: Home's "Set up Orbit" bar after setup (docs/ONBOARDING.md 5), kept here so it survives restarts and
 	// every window and browser on this PC follows it (GET and PUT /api/config "setupBar"). Never synced.
 	SetupBar SetupBar `json:"setupBar,omitzero"`
@@ -495,12 +503,15 @@ type LAN struct {
 	// Labels: the user's own names for entries of Networks (PROTOCOL 20.1); a label never changes which network an
 	// entry matches.
 	Labels map[string]string `json:"labels,omitempty"`
-	// Full: "Everything on the home network" (PROTOCOL 20.8, optional): the transport runs on trusted networks even
-	// while this PC has Tailscale, and paired devices coming in over it get every "ask" permission as allow.
-	Full bool `json:"full,omitempty"`
+	// Full: "Everything on the home network" (PROTOCOL 20.8): paired phones coming in over a home network the user
+	// confirmed (never one that only AnyNetwork lets in) get every "ask" permission as allow; a deny stays denied. On by default since 5.2 (migrateHomeFull).
+	Full bool `json:"full"`
 	// NotHome: networks the user answered "Not here" for (the "Is this your home network?" question is asked once per
 	// network, PROTOCOL 20.1). Asking only: a network is served only when it is in Networks.
 	NotHome []string `json:"notHome,omitempty"`
+	// Carried: entries of Networks the user never confirmed by name (the old "Ethernet" entry became the wired network
+	// the PC was on). Served as before, but Full doesn't apply there until the user answers the home question.
+	Carried []string `json:"carried,omitempty"`
 	// Allowed: the user let Orbit through the Windows firewall for it (the dashboard's "Allow Orbit on your home
 	// network?"). lanAuto never raises that UAC prompt by itself; switching the transport on (Enabled) does.
 	Allowed bool `json:"allowed,omitempty"`
@@ -551,6 +562,40 @@ func migrateRingTaskbar(raw map[string]json.RawMessage, c *Config) (migrated boo
 		c.Island.Bar, c.Island.PopUp = false, false
 	}
 	return true
+}
+
+// migratePCShots: before 5.2 an off switch wasn't stored, and neither was the default, off. Devices picked without the
+// switch on mean it was turned off by hand: it stays off. Anything else takes the default, on.
+func migratePCShots(raw map[string]json.RawMessage, p *PCShots) {
+	var keys map[string]json.RawMessage
+	json.Unmarshal(raw["pcShots"], &keys)
+	if _, set := keys["on"]; !set && (len(p.Targets) > 0 || p.Phone != "") {
+		p.On = false
+	}
+}
+
+// before52: raw was written by an Orbit before 5.2, whose defaults were others (Config.Defaults).
+func before52(raw map[string]json.RawMessage) bool {
+	_, ok := raw["defaults"]
+	return !ok
+}
+
+// migrateHomeFull: before 5.2 an off lan.full wasn't stored, and neither was the default, off: it takes the new
+// default, on, except where the home network itself is off (full alone would turn it on). One switched on before 5.2
+// had the user's yes to the firewall prompt, which the default doesn't.
+func migrateHomeFull(raw map[string]json.RawMessage, c *Config) {
+	if !before52(raw) {
+		return
+	}
+	var lan map[string]json.RawMessage
+	json.Unmarshal(raw["lan"], &lan)
+	_, full := lan["full"]
+	switch {
+	case full && c.LAN.Full:
+		c.LAN.Allowed = true
+	case !full && !c.LANAuto && !c.LAN.Enabled:
+		c.LAN.Full = false
+	}
 }
 
 // DefaultLANPort is the home network TLS (and UDP discovery) port.
@@ -650,6 +695,10 @@ type Lock struct {
 // Locked reports whether the dashboard needs a PIN or Windows Hello before it gets the key.
 func (c Config) Locked() bool { return c.Lock.Mode == LockPIN || c.Lock.Mode == LockHello }
 
+// defaultsVersion is Config.Defaults since 5.2, which changed some defaults (lan.full, pcShots.on, watchDownloads, the
+// island's look) and stores their "off"; migrations for older files read it (before52).
+const defaultsVersion = 52
+
 // quietIsland: the Windows island keeps nothing on screen by default (4.9): no tucked-away bar, no pop-up on a new
 // song — the battery ring is in the taskbar, and the island comes out for questions, calls and meetings.
 // The Mac keeps its defaults (it has no bar). A variable for tests.
@@ -658,8 +707,9 @@ var quietIsland = runtime.GOOS == "windows"
 // defaults are the values of keys missing from config.json; unmarshalling over them keeps them.
 func defaults() Config {
 	return Config{Notify: true, Location: true, ClipboardSync: true, Screen: true, Lock: Lock{Mode: LockOff},
-		WalkAwayLock: WalkAway{GraceSec: DefaultGraceSec}, LAN: LAN{Port: DefaultLANPort},
+		WalkAwayLock: WalkAway{GraceSec: DefaultGraceSec}, LAN: LAN{Port: DefaultLANPort, Full: true},
 		Bluetooth: Bluetooth{Enabled: true}, Modules: Modules{Remote: true}, LANAuto: true, ShareMouse: ShareMouse{Clipboard: true, Accept: true},
+		PCShots: PCShots{On: true}, WatchDownloads: true, Voice: Voice{Dictation: VoiceDictation{Copy: true, Pointer: true}},
 		Island: Island{Media: true, ThisPC: true, HideAfter: DefaultHideAfter, Bar: !quietIsland, Reveal: true, PopUp: !quietIsland,
 			Shortcuts: true, Opening: DefaultOpening, Side: DefaultSide, Width: DefaultWidth, BatteryRingAt: RingTaskbar},
 		CodingMode: codingmode.Defaults()}
@@ -808,6 +858,9 @@ func Load(path string) (s *Store, created bool, err error) {
 			legacy = migrateModules(raw, &s.c) || legacy
 			legacy = migrateRingTaskbar(raw, &s.c) || legacy
 			legacy = migrateFocus(raw, &s.c) || legacy
+			migrateHomeFull(raw, &s.c)
+			migrateIslandLook(raw, &s.c.Island)
+			migratePCShots(raw, &s.c.PCShots)
 		}
 	}
 	if s.c.fillDefaults(created) || created || legacy {
@@ -832,6 +885,9 @@ func Read(path string) (Config, error) {
 		migrateAgentLink(raw, &c)
 		migrateRingTaskbar(raw, &c)
 		migrateFocus(raw, &c)
+		migrateHomeFull(raw, &c)
+		migrateIslandLook(raw, &c.Island)
+		migratePCShots(raw, &c.PCShots)
 	}
 	c.PCShots.fix()
 	if c.Port == 0 || c.Port == model.LegacyPort {
@@ -870,6 +926,9 @@ func (s *Store) Get() Config {
 func (s *Store) ID() string   { s.mu.RLock(); defer s.mu.RUnlock(); return s.c.ID }
 func (s *Store) Name() string { s.mu.RLock(); defer s.mu.RUnlock(); return s.c.Name }
 func (s *Store) Port() int    { s.mu.RLock(); defer s.mu.RUnlock(); return s.c.Port }
+
+// Trial is a copy of the settings that is never saved and tells nobody: changes are tried on it first.
+func (s *Store) Trial() *Store { return &Store{c: s.Get()} }
 
 // Update applies fn to a copy, saves it and only then makes it current. fn may abort with an error. Watchers
 // run after it, outside the lock.
@@ -989,7 +1048,8 @@ func (c *Config) fillDefaults(created bool) (changed bool) {
 		}
 	}
 	set(c.ID == "", func() { c.ID = RandomHex(8) })
-	set(created, c.Island.newLook) // a new install's island: the Notch and the Card (docs/SYNC.md 2f)
+	set(c.Defaults != defaultsVersion, func() { c.Defaults = defaultsVersion })
+	set(created, c.Island.newLook) // a new install's island: one look per OS (docs/SYNC.md 2f)
 	set(strings.TrimSpace(c.Name) == "", func() {
 		if c.Name = platform.Hostname(); c.Name == "" {
 			c.Name = "Orbit"
@@ -1178,6 +1238,7 @@ func (c Config) clone() Config {
 	}
 	out.LAN.Networks = slices.Clone(c.LAN.Networks)
 	out.LAN.NotHome = slices.Clone(c.LAN.NotHome)
+	out.LAN.Carried = slices.Clone(c.LAN.Carried)
 	out.Adb = maps.Clone(c.Adb)
 	out.PhoneVia = maps.Clone(c.PhoneVia)
 	out.Devices = make([]Device, len(c.Devices))
@@ -1208,6 +1269,7 @@ func (c Config) clone() Config {
 	// PROTOCOL 49: the lists are edited in Update (a learned phrase replaces an older one)
 	out.Voice.Aliases, out.Voice.Off = slices.Clone(c.Voice.Aliases), slices.Clone(c.Voice.Off)
 	out.Voice.Custom = slices.Clone(c.Voice.Custom)
+	out.Voice.Languages = slices.Clone(c.Voice.Languages)
 	out.Voice.Mid = cloneBool(c.Voice.Mid)
 	// PROTOCOL 49.7
 	out.Voice.Claude = c.Voice.Claude.clone()

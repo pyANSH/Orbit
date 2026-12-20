@@ -30,6 +30,7 @@ import dev.orbit.shared.HomeCommand
 import dev.orbit.shared.HomeView
 import dev.orbit.shared.MediaControl
 import dev.orbit.shared.OrbitOff
+import dev.orbit.shared.PcDeck
 import dev.orbit.shared.Quick
 import dev.orbit.shared.QuickAction
 import dev.orbit.shared.RunCommands
@@ -44,7 +45,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -61,6 +65,8 @@ internal object DeckHost {
     @Volatile private var watchUntil = 0L
     /** Each PC's Home as last fetched while watched (PC id → view). */
     private val homes = MutableStateFlow<List<Pair<String, HomeView>>>(emptyList())
+    /** Each online PC's agent limits and work as last fetched while watched (PC id → its answer). */
+    internal val decks = MutableStateFlow<Map<String, PcDeck>>(emptyMap())
     private val poke = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     @Volatile private var lastJson: String? = null
 
@@ -101,6 +107,7 @@ internal object DeckHost {
             accent = accent,
             glance = glance,
             needs = HomeGlance.deckNeeds(attention) { dev.orbit.shared.Format.clock(it) },
+            decks = if (Features.isOn(Features.AGENTS)) decks.value else emptyMap(),
         )
         return Now(input, pins)
     }
@@ -156,6 +163,16 @@ internal object DeckHost {
                     launch { repo.state.collect { poke.tryEmit(Unit) } }
                     launch { inbox.state.collect { poke.tryEmit(Unit) } }
                     launch { homes.collect { poke.tryEmit(Unit) } }
+                    // Limits and work: at once when a PC comes into reach, then every so often.
+                    launch {
+                        repo.state.map { st -> st.devices.filter { it.agent && it.online }.map { it.id }.toSet() }.distinctUntilChanged().collectLatest {
+                            while (true) {
+                                refreshDecks(ctx)
+                                delay(DECK_POLL_MS)
+                            }
+                        }
+                    }
+                    launch { decks.collect { poke.tryEmit(Unit) } }
                     launch { OrbitPower.off.collect { poke.tryEmit(Unit) } }
                     // Settings (pins, the app lock, the accent) have no single flow: looked at every few seconds.
                     while (true) {
@@ -195,6 +212,25 @@ internal object DeckHost {
         // A PC that didn't answer this once keeps what it said; one that is gone or offers no Home is dropped.
         val kept = homes.value.filter { (id, _) -> id in pcs && got.none { it.first == id } }
         homes.value = (got + kept).sortedBy { pcs.indexOf(it.first) }
+    }
+
+    /** `GET /api/deck` of every paired PC in reach. One that doesn't know it (404: an older Orbit) has nothing to show. */
+    private suspend fun refreshDecks(ctx: Context) {
+        val repo = OrbitRepository.get(ctx)
+        if (OrbitOff.off) { decks.value = emptyMap(); return }
+        val st = repo.state.value
+        val pcs = repo.settings.snapshot().agents.map { it.id }.filter { st.device(it)?.online == true }
+        val demo = if (BuildConfig.DEBUG) repo.demo else null
+        val got = coroutineScope {
+            pcs.map { id -> async { id to (demo?.deck(id)?.let { ApiResult.Ok(it, 0) } ?: repo.agentClient(id, DECK_TIMEOUT_MS)?.deck()) } }.awaitAll()
+        }
+        decks.value = got.mapNotNull { (id, r) ->
+            when {
+                r is ApiResult.Ok -> id to r.value
+                r is ApiResult.Err && r.code in 400..499 -> null
+                else -> decks.value[id]?.let { id to it } // didn't answer this once: what it said still stands
+            }
+        }.toMap()
     }
 
     // ---- presses ----
@@ -300,4 +336,6 @@ internal object DeckHost {
     private val MEDIA_ACTIONS = setOf(MediaControl.PLAY_PAUSE, MediaControl.NEXT, MediaControl.PREVIOUS)
     private const val POLL_MS = 10_000L
     private const val SETTLE_MS = 5_000L
+    private const val DECK_POLL_MS = 15_000L
+    private const val DECK_TIMEOUT_MS = 6000
 }

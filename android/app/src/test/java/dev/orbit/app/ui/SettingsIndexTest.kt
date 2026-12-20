@@ -12,8 +12,8 @@ class SettingsIndexTest {
     private val others = SettingsCats.page(dev.orbit.shared.Features.OTHER_NOTIFICATIONS)
 
     @Test fun findsNotificationsFromOtherDevices() {
-        assertEquals(listOf(others to "Notifications from other devices"), labels("in orbit only"))
-        assertEquals(listOf(others to "Allowed to pop up"), labels("allowlist"))
+        // Which apps pop up is decided on a notification itself; there is no row to find.
+        assertTrue(labels("allowlist").isEmpty())
         assertEquals(listOf(others to "Notifications in Orbit"), labels("inbox"))
     }
 
@@ -26,35 +26,42 @@ class SettingsIndexTest {
     @Test fun groupsFollowTheDesktop() {
         val order = SettingsCats.GROUPS.flatMap { g -> SettingsCats.ALL.filter { it.group == g }.map { it.id } }
         assertEquals(SettingsCats.ALL.map { it.id }, order)
-        assertEquals(SettingsCats.GROUPS.indexOf("Privacy & security"), SettingsCats.GROUPS.indexOf(SettingsCats.cat(SettingsCats.LOCK)!!.group))
-        assertEquals("Advanced", SettingsCats.cat(SettingsCats.CONN)!!.group)
+        assertEquals(SettingsCats.GROUPS.indexOf("Privacy & security"), SettingsCats.GROUPS.indexOf(SettingsCats.cat(SettingsCats.PERMS)!!.group))
+        assertEquals("Devices", SettingsCats.cat(SettingsCats.CONN)!!.group)
     }
 
     @Test fun oldIdsStillOpenTheirCategory() {
-        // Follow-up: "Use this phone from your PC" moved to Connections; the old ids open it there, at that row.
-        assertEquals(SettingsCats.CONN, SettingsCats.catOf("labs"))
-        assertEquals(SettingsCats.CONN, SettingsCats.catOf("screen"))
-        assertEquals("Use this phone from your PC", SettingsCats.rowOf("screen"))
-        assertEquals("Use this phone from your PC", SettingsCats.rowOf("labs"))
+        // "Control from your PC" is with the screen feature; the old ids open it there, at that row.
+        val screen = SettingsCats.page(dev.orbit.shared.Features.SCREEN)
+        assertEquals(screen, SettingsCats.catOf("labs"))
+        assertEquals(screen, SettingsCats.catOf("screen"))
+        assertEquals("Control from your PC", SettingsCats.rowOf("screen"))
+        assertEquals("Control from your PC", SettingsCats.rowOf("labs"))
         assertEquals(null, SettingsCats.rowOf("alerts"))
         assertEquals(SettingsCats.GENERAL, SettingsCats.catOf("phone"))
         assertEquals(SettingsCats.PAIRED, SettingsCats.catOf("pcs"))
         assertEquals(SettingsCats.page(dev.orbit.shared.Features.ALERTS), SettingsCats.catOf("alerts"))
         // FEATPAGES: a section that's gone opens the one page that took its rows, or Features when several did.
         assertEquals(SettingsCats.FEATURES, SettingsCats.catOf("modules"))
-        assertEquals(SettingsCats.FEATURES, SettingsCats.catOf("sync"))
-        assertEquals(SettingsCats.FEATURES, SettingsCats.catOf("clips"))
-        assertEquals(SettingsCats.FEATURES, SettingsCats.catOf("media"))
+        assertEquals(SettingsCats.MISC, SettingsCats.catOf("sync"))
+        val shots = SettingsCats.page(dev.orbit.shared.Features.SCREENSHOTS)
+        assertEquals(shots, SettingsCats.catOf("clips"))
+        assertEquals(shots, SettingsCats.catOf("media"))
         assertEquals(SettingsCats.page(dev.orbit.shared.Features.CALENDAR), SettingsCats.catOf("calendar"))
         assertEquals(SettingsCats.page(dev.orbit.shared.Features.AGENTS), SettingsCats.catOf("agent-calls"))
         SettingsCats.GONE.forEach { assertTrue(it, SettingsCats.cat(SettingsCats.catOf(it)) != null) }
-        SettingsCats.FEATURE_PAGES.forEach { assertEquals(it.id, SettingsCats.catOf(it.id)) }
+        // Every feature page opens itself, but Sync's: its one row is Do Not Disturb's, in Miscellaneous.
+        SettingsCats.FEATURE_PAGES.forEach {
+            assertEquals(it.id, if (it.id == SettingsCats.page(dev.orbit.shared.Features.SYNC)) SettingsCats.MISC else it.id, SettingsCats.catOf(it.id))
+        }
         assertEquals(null, SettingsCats.catOf("nowhere"))
     }
 
     @Test fun synonymsFindMovedSettings() {
-        assertEquals(listOf(SettingsCats.CONN to "Use this phone from your PC"), labels("adb"))
-        assertEquals(listOf(SettingsCats.page(dev.orbit.shared.Features.SYNC) to "Home Wi-Fi"), labels("smart triggers"))
+        // Wireless debugging is no setting: it shows on the phone's own page while it's on.
+        assertTrue(labels("adb").isEmpty())
+        assertEquals(listOf(SettingsCats.page(dev.orbit.shared.Features.SCREEN) to "Control from your PC"), labels("mirror screen"))
+        assertEquals(listOf(SettingsCats.TRIGGERS to "Your triggers", SettingsCats.CONN to "Home Wi-Fi"), labels("smart triggers"))
         assertEquals(listOf(SettingsCats.page(dev.orbit.shared.Features.REMOTE) to "Remote control"), labels("trackpad"))
     }
 

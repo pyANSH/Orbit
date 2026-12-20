@@ -32,8 +32,9 @@ import (
 
 const (
 	agentMaxKept     = 300
-	agentMaxBody     = 64 << 10 // reports
-	agentMaxText     = 4 << 10  // alerts and questions
+	agentKeep        = 30 * 24 * time.Hour // then a message deletes itself; an open question never does
+	agentMaxBody     = 64 << 10            // reports
+	agentMaxText     = 4 << 10             // alerts and questions
 	agentMaxOptions  = 6
 	agentDefaultWait = 10 * time.Minute
 	agentMaxWait     = 24 * time.Hour
@@ -143,6 +144,14 @@ func (s *Server) agentLocked() *agentMsgs {
 			go s.agentStopRing(m)
 		}
 	}
+	if n := len(a.list); n > 0 {
+		a.list = slices.DeleteFunc(a.list, func(m *AgentMsg) bool {
+			return m.State != "open" && now.Sub(m.Created) > agentKeep && now.Sub(m.AnsweredAt) > agentKeep
+		})
+		if len(a.list) != n {
+			s.agentSaveLocked()
+		}
+	}
 	return a
 }
 
@@ -209,6 +218,7 @@ func init() {
 		s.mux.Handle("POST /api/agent/messages/{id}/answer", s.dev(auth.PermNotify, s.agentAnswer))
 		s.mux.Handle("POST /api/agent/messages/{id}/dismiss", s.dev(auth.PermNotify, s.agentDismiss))
 		s.mux.Handle("POST /api/agent/messages/read", s.dev(auth.PermNotify, s.agentRead))
+		s.mux.Handle("DELETE /api/agent/messages", s.dev(auth.PermNotify, s.agentDeleteAll))
 		s.mux.Handle("DELETE /api/agent/messages/{id}", s.dev(auth.PermNotify, s.agentDelete))
 	})
 }
@@ -745,6 +755,29 @@ func (s *Server) agentRead(w http.ResponseWriter, r *http.Request) {
 	ok(w)
 }
 
+// agentDeleteAll: DELETE /api/agent/messages empties the inbox except the questions still open → {ok, deleted}.
+func (s *Server) agentDeleteAll(w http.ResponseWriter, r *http.Request) {
+	s.amsg.mu.Lock()
+	a := s.agentLocked()
+	var gone []string
+	a.list = slices.DeleteFunc(a.list, func(m *AgentMsg) bool {
+		if m.State == "open" {
+			return false
+		}
+		gone = append(gone, m.ID)
+		return true
+	})
+	if len(gone) > 0 {
+		s.agentSaveLocked()
+	}
+	s.amsg.mu.Unlock()
+	for _, id := range gone {
+		s.HideCard("agent:" + id)
+	}
+	s.events.PublishPerm("agentmsg", auth.PermNotify, nil)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "deleted": len(gone)})
+}
+
 func (s *Server) agentDelete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	s.amsg.mu.Lock()
@@ -943,6 +976,7 @@ func (s *Server) agentGetSettings(w http.ResponseWriter, r *http.Request) {
 // agentPutSettings: PUT /api/agent/settings. Absent members stay as they are; "quiet" replaces the hours and the
 // pause together (no "until" = not paused).
 func (s *Server) agentPutSettings(w http.ResponseWriter, r *http.Request) {
+	st := s.cfgFor(r)
 	var in struct {
 		Calls         *bool                     `json:"calls"`
 		Priority      *bool                     `json:"priority"`
@@ -1018,7 +1052,7 @@ func (s *Server) agentPutSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	c, err := s.cfg.Update(func(c *config.Config) error {
+	c, err := st.Update(func(c *config.Config) error {
 		if in.Calls != nil {
 			c.AgentCalls.Off = !*in.Calls
 		}
@@ -1079,6 +1113,10 @@ func (s *Server) agentPutSettings(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if trial(r) {
+		ok(w)
 		return
 	}
 	s.agentQuietEnd() // the quiet time may have ended or moved

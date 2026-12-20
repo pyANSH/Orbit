@@ -297,7 +297,8 @@ func (s *Server) wakeGet(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) wakePut(w http.ResponseWriter, r *http.Request) {
-	in := s.cfg.Get().Wake()
+	st := s.cfgFor(r)
+	in := st.Get().Wake()
 	if !decode(w, r, &in) {
 		return
 	}
@@ -305,13 +306,17 @@ func (s *Server) wakePut(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, msg)
 		return
 	}
-	c, err := s.cfg.Update(func(c *config.Config) error {
+	c, err := st.Update(func(c *config.Config) error {
 		v := in
 		c.MeetingWake = &v
 		return nil
 	})
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if trial(r) {
+		ok(w)
 		return
 	}
 	s.meetWake()

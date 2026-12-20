@@ -3,6 +3,7 @@
   // One line of Home's device table (Console): name, state, connection, battery, its one action. An accessory's
   // line is indented under its host. Click → the device view; files dropped on a phone or computer are sent to it.
   import Icon from '../Icon.svelte';
+  import PhoneMore from './PhoneMore.svelte';
   import { deviceCell } from '../../lib/devicecell.svelte';
   import { openDevice } from '../../lib/ui.svelte';
   import type { Device } from '../../lib/types';
@@ -38,6 +39,7 @@
       <button type="button" class="act press" class:wake={c.action === 'wake'} class:on={c.action === 'ring_stop'} aria-busy={c.busy} disabled={c.actionOff}
         title={c.notHome ? c.notHomeWhy : c.findHub ? 'Open Find Hub' : undefined} onclick={c.tap} aria-label={`${c.actionLabel} ${c.name}`}><Icon name={c.actionIcon} size={13} /><span>{c.actionLabel}</span></button>
     {/if}
+    {#if c.phone}<PhoneMore {c} size={14} />{/if}
   </span>
   {#if c.drop}<span class="dropl"><Icon name="upload" size={14} />Drop to send</span>{/if}
 </div>

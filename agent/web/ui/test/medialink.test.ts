@@ -4,7 +4,7 @@
 import { expect, test } from 'vitest';
 import {
   LINK_OFF, absPath, cableHint, camConfig, isDefaultFolder, linkBody, linkStateOf, linkStep, linkText, normRotation, otherFacing, pollEvery,
-  pcShotHint, pcShotPrefsOf, rotatedSize, rotationTransform, shotPrefsOf, snapshotName, unavailable, type LinkEv, type LinkInfo, type LinkUi,
+  folderPrefsOf, rotatedSize, rotationTransform, snapshotName, unavailable, type LinkEv, type LinkInfo, type LinkUi,
 } from '../src/lib/medialink';
 import { videoParser, type VRec } from '../src/screen/stream';
 
@@ -146,37 +146,13 @@ test('snapshotName: safe file names', () => {
   expect(snapshotName('Pixel\u202egnp.exe', at)).toBe('Pixel gnp.exe camera 2026-11-05 09-04-03.png');
 });
 
-test('screenshot settings', () => {
-  expect(shotPrefsOf(null)).toEqual({ on: false, clipboard: true, save: true, folder: '', defaultFolder: '' });
-  const p = shotPrefsOf({ on: true, clipboard: false, save: true, folder: 'C:\\Users\\a\\Pictures\\Orbit Screenshots', defaultFolder: 'C:\\Users\\a\\Pictures\\Orbit Screenshots' });
-  expect(p).toMatchObject({ on: true, clipboard: false, save: true });
+test('where files are saved', () => {
+  expect(folderPrefsOf(null)).toEqual({ folder: '', defaultFolder: '' });
+  const p = folderPrefsOf({ folder: 'C:\\Users\\a\\Downloads\\Orbit', defaultFolder: 'C:\\Users\\a\\Downloads\\Orbit', on: true });
+  expect(p).toEqual({ folder: 'C:\\Users\\a\\Downloads\\Orbit', defaultFolder: 'C:\\Users\\a\\Downloads\\Orbit' });
   expect(isDefaultFolder(p)).toBe(true);
   expect(isDefaultFolder({ ...p, folder: 'D:\\Shots' })).toBe(false);
   expect(isDefaultFolder({ ...p, folder: '' })).toBe(true);
   expect(['C:\\Shots', 'd:/x', '\\\\nas\\share\\x', '/home/a', 'Shots', '..\\x', ''].map(absPath)).toEqual([true, true, true, true, false, false, false]);
 });
 
-test('pcShotPrefsOf: this PC\'s screenshots to phones and PCs (PROTOCOL 31.1 / 31.4)', () => {
-  expect(pcShotPrefsOf(null)).toEqual({ on: false, targets: [], devices: [], clipboard: false, folders: [] });
-  const p = pcShotPrefsOf({ on: true, targets: ['px', 'lap', 'px', 'gone', 7],
-    devices: [{ id: 'px', name: 'Pixel 8', kind: 'phone', status: 'Off on Pixel 8' }, { id: 'lap', name: 'Laptop', kind: 'pc', error: "Couldn't reach Laptop" },
-      { id: 'q', kind: 'tablet' }, null, { name: 'no id' }, { id: 'px', name: 'dup' }, { id: 'x'.repeat(65) }],
-    clipboard: true, folders: ['C:\\Users\\a\\Pictures\\Screenshots', 4], phone: 'px', status: 'old' });
-  expect(p).toEqual({ on: true, targets: ['px', 'lap'], clipboard: true, folders: ['C:\\Users\\a\\Pictures\\Screenshots'],
-    devices: [
-      { id: 'px', name: 'Pixel 8', kind: 'phone', status: 'Off on Pixel 8', error: '' },
-      { id: 'lap', name: 'Laptop', kind: 'pc', status: '', error: "Couldn't reach Laptop" },
-      { id: 'q', name: 'q', kind: 'phone', status: '', error: '' },
-    ] });
-  // targets that aren't paired devices (unpaired) are dropped; none left reads as off
-  expect(pcShotPrefsOf({ on: true, targets: ['gone'], devices: [{ id: 'px' }] })).toMatchObject({ on: false, targets: [] });
-  expect(pcShotPrefsOf({ on: false, targets: ['px'], devices: [{ id: 'px' }] })).toMatchObject({ on: false, targets: ['px'] });
-  // at most 8 targets, at most 32 devices
-  const many = Array.from({ length: 40 }, (_, i) => ({ id: `d${i}`, kind: 'pc' }));
-  const m = pcShotPrefsOf({ on: true, targets: many.map((d) => d.id), devices: many });
-  expect(m.devices).toHaveLength(32);
-  expect(m.targets).toEqual(['d0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7']);
-  expect(pcShotPrefsOf({ targets: ['d35'], devices: many }).targets).toEqual([]);
-  expect(pcShotHint(p)).toBe('New screenshots in C:\\Users\\a\\Pictures\\Screenshots, and snips you copy with Win+Shift+S');
-  expect(pcShotHint({ ...p, clipboard: false, folders: [] })).toBe('New screenshots');
-});

@@ -16,6 +16,8 @@ data class RoutineApp(val key: String, val pkg: String, val category: Int = -1)
  * Everything one decision is made from. [now] is the local time; [moving], [headphones] and [place] (the hashed id of
  * the Wi-Fi network, or null) are what the phone noticed while the launcher came on screen. [hidden] are the apps
  * kept out of all suggestions, [pinned] the apps pinned to home (they stay pinned and are left out of the row).
+ * [homeSeen] is when the phone was last seen on a Home Wi-Fi (local minutes, 0 never); [phoneApps] the phone's own
+ * calling and texting apps (the default dialer and SMS app), which Out and about recommends like its own list.
  */
 data class RoutineInput(
     val now: LocalDateTime,
@@ -29,7 +31,15 @@ data class RoutineInput(
     val hidden: Set<String> = emptySet(),
     val pinned: Set<String> = emptySet(),
     val self: String = "",
-)
+    val homeSeen: Long = 0,
+    val phoneApps: Set<String> = emptySet(),
+) {
+    /** Away from home: a Home Wi-Fi is marked and the phone is on none of the marked networks (Home, Work, Study place). */
+    val away: Boolean get() = settings.places.any { it.kind == PlaceKind.Home } && settings.places.none { it.id == place }
+
+    /** Left home within [Routine.JUST_LEFT] minutes: the phone was on the Home Wi-Fi a moment ago and isn't now. */
+    val justLeft: Boolean get() = away && homeSeen > 0 && localMinutes(now) - homeSeen in 0..Routine.JUST_LEFT
+}
 
 /** The moment on home now, with up to [Routine.SIZE] apps in the order to show them, and every candidate's score. */
 data class Shown(val moment: Moment, val apps: List<String>, val scores: Map<String, Double>)
@@ -38,9 +48,11 @@ data class Shown(val moment: Moment, val apps: List<String>, val scores: Map<Str
  * Which moment the home page makes room for, and with which apps, worked out on the device without Android: the
  * same input always gives the same answer.
  *
- * A moment is on when the person turned it on and its condition holds: walking ([Moment.Move]), headphones
- * ([Moment.Listen]), or its hours ([Schedule], plus learned hours for Study and Freelance; Work also looks
- * at the marked networks, [atPlace]). Move wins, then a scheduled moment, then Listen. Of two scheduled moments at once, the
+ * A moment is on when the person turned it on and its condition holds: away from every marked Wi-Fi with a Home
+ * marked ([Moment.Out]), walking ([Moment.Move]), headphones ([Moment.Listen]), or its hours ([Schedule], plus learned
+ * hours for Study and Freelance; Work also looks at the marked networks, [atPlace]). Out and about wins in the first
+ * [JUST_LEFT] minutes after leaving home (pay, call, get a ride); then Move, then a scheduled moment, then Out and
+ * about, then Listen. Of two scheduled moments at once, the
  * one whose apps were opened more within an hour of now (on any day of the log) wins; a tie goes Work, Study,
  * Freelance. A moment with no apps to show is passed over.
  *
@@ -51,6 +63,8 @@ data class Shown(val moment: Moment, val apps: List<String>, val scores: Map<Str
  */
 object Routine {
     const val SIZE = 5
+    /** Minutes after the Home Wi-Fi was last seen in which Out and about comes before every other moment. */
+    const val JUST_LEFT = 45L
     /** Learned hours: opens of the moment's apps in an hour on this many different days of the last [LEARN_DAYS]. */
     const val LEARN_DAYS = 28
     const val LEARN_MIN_DAYS = 4
@@ -114,6 +128,7 @@ object Routine {
     /** Whether [moment] is on and its condition holds now. */
     fun inWindow(moment: Moment, input: RoutineInput, learned: Set<Int> = learnedHours(moment, input)): Boolean = when {
         !input.settings.on(moment) -> false
+        moment == Moment.Out -> input.away
         moment == Moment.Move -> input.moving
         moment == Moment.Listen -> input.headphones
         else -> covers(moment, input.now.toLocalDate(), input.now.hour, input.settings, learned) && atPlace(moment, input)
@@ -180,6 +195,7 @@ object Routine {
 
     /** Whether a counter of the log was in [moment]'s conditions. */
     private fun inConditions(moment: Moment, cell: Cell, input: RoutineInput, learned: Set<Int>): Boolean = when (moment) {
+        Moment.Out -> cell.away
         Moment.Move -> cell.moving
         Moment.Listen -> cell.headphones
         else -> covers(moment, LocalDate.ofEpochDay(cell.day), cell.hour, input.settings, learned)
@@ -232,8 +248,9 @@ object Routine {
         val ev = evidence(moment, input, learned)
         val tied = if (moment.scheduled) tied(moment, input, learned) else emptySet()
         val picks = setting.picks.filter { p -> usable.any { it.key == p } }.take(SIZE)
+        fun prior(a: RoutineApp) = if (moment == Moment.Out && a.pkg in input.phoneApps) 0.95 else Catalogue.prior(moment, a.pkg, a.category)
         val candidates = usable.filter { a ->
-            val prior = Catalogue.prior(moment, a.pkg, a.category)
+            val prior = prior(a)
             val e = ev[a.key] ?: 0.0
             a.key in picks || if (moment.scheduled) {
                 !Catalogue.distraction(a.pkg, a.category) && (Catalogue.listed(moment, a.pkg) || a.key in tied || (prior > 0 && e > 0))
@@ -243,7 +260,7 @@ object Routine {
         val scores = LinkedHashMap<String, Double>()
         for (a in candidates) {
             val e = ev[a.key] ?: 0.0
-            scores[a.key] = e / (e + EVIDENCE_SOFT) + Catalogue.prior(moment, a.pkg, a.category) * PRIOR_WEIGHT * PRIOR_FADE / (PRIOR_FADE + total)
+            scores[a.key] = e / (e + EVIDENCE_SOFT) + prior(a) * PRIOR_WEIGHT * PRIOR_FADE / (PRIOR_FADE + total)
         }
         val rest = Suggest.top(scores.filterKeys { it !in picks }, previous.filter { it !in picks }, SIZE - picks.size)
         return Shown(moment, picks + rest, scores)
@@ -261,10 +278,13 @@ object Routine {
             if (snoozed(m, input) || quieted(m, input)) return null
             return apps(m, input, previous?.takeIf { it.moment == m }?.apps.orEmpty()).takeIf { it.apps.isNotEmpty() }
         }
+        val out = inWindow(Moment.Out, input)
+        if (out && input.justLeft) build(Moment.Out)?.let { return it }
         if (inWindow(Moment.Move, input)) build(Moment.Move)?.let { return it }
         val scheduled = Moment.SCHEDULED.filter { inWindow(it, input) }.mapNotNull { build(it) }
             .sortedWith(compareByDescending<Shown> { nearNow(it.apps, input) }.thenBy { TIE.indexOf(it.moment) })
         scheduled.firstOrNull()?.let { return it }
+        if (out) build(Moment.Out)?.let { return it }
         if (inWindow(Moment.Listen, input)) build(Moment.Listen)?.let { return it }
         return null
     }

@@ -17,7 +17,7 @@ import dev.orbit.app.R
 import dev.orbit.app.control.ControlState
 import dev.orbit.shared.ControlRules
 
-// "Control from your PC" (CTRL-CONTRACT): the row in Settings → Connections → Use this phone from your PC, and the help
+// "Control from your PC" (CTRL-CONTRACT): the row on Screens and control's page, and the help
 // for Android 13+'s "restricted setting". The Permissions page has the same row ("control"); both open Android's
 // Accessibility settings only after the prominent disclosure (Disclosure.CONTROL).
 
@@ -41,7 +41,7 @@ fun ControlPanel() {
                 ControlRules.Service.ON -> "On · your PC's mouse, keyboard and Phone screen work here"
                 ControlRules.Service.STARTING -> "On · Android is starting it…"
                 ControlRules.Service.NOT_RUNNING -> "On, but Android hasn't started it · turn it off and on again in Android's settings"
-                ControlRules.Service.OFF -> "Off · turn it on to use this phone from your PC without Wireless debugging"
+                ControlRules.Service.OFF -> "Off · turn it on to use this phone from your PC"
             },
             icon = R.drawable.ic_pc,
             subtitleColor = when (status) {
@@ -64,10 +64,6 @@ fun ControlPanel() {
             )
             ControlRestrictedHelp()
         }
-        Hint(
-            "On your PC, open this phone in Orbit and choose how it controls it: Orbit app (this) or Wireless debugging " +
-                "(below; it also brings this phone's sound to Phone screen).",
-        )
     }
 }
 

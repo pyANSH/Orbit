@@ -5,7 +5,6 @@ package server
 import (
 	"encoding/json"
 	"net/http"
-	"strings"
 
 	"orbit/internal/config"
 	"orbit/internal/model"
@@ -22,65 +21,6 @@ func init() {
 		s.mux.Handle("GET /api/phonecontrol", s.localOnly(s.getPhoneControl))
 		s.mux.Handle("PUT /api/phonecontrol", s.localOnly(s.putPhoneControl))
 	})
-}
-
-// phoneVia is the way in force for phone id, and whether it is the default (nothing stored): Wireless debugging
-// when this PC already has an endpoint for the phone, else the Orbit app.
-func phoneVia(c config.Config, id string) (via string, def bool) {
-	if v := c.PhoneVia[id]; v == config.PhoneViaApp || v == config.PhoneViaAdb {
-		return v, false
-	}
-	if c.Adb[id] != "" {
-		return config.PhoneViaAdb, true
-	}
-	return config.PhoneViaApp, true
-}
-
-// viaApp reports whether this PC controls the phone through the Orbit app.
-func (s *Server) viaApp(id string) bool {
-	v, _ := phoneVia(s.cfg.Get(), id)
-	return v == config.PhoneViaApp
-}
-
-// appStatus: ready | off (Control from your PC is off on the phone) | update (its app says nothing about control) |
-// offline.
-func appStatus(d model.Device) string {
-	switch {
-	case !d.Online || d.Off:
-		return "offline"
-	case d.Control == nil:
-		return "update"
-	case !d.Control.On:
-		return "off"
-	}
-	return "ready"
-}
-
-// adbStatusOf: ready | setup (no Wireless debugging link on this PC) | offline.
-func (s *Server) adbStatusOf(c config.Config, d model.Device) string {
-	switch {
-	case c.Adb[d.ID] == "" || s.adbClient().Path == "":
-		return "setup"
-	case !d.Online || d.Off:
-		return "offline"
-	}
-	return "ready"
-}
-
-// controlPhones lists the owner's Android phones (paired, never an iPhone or an accessory).
-func (s *Server) controlPhones() []model.Device {
-	cfg := s.cfg.Get()
-	var out []model.Device
-	for _, d := range s.reg.Snapshot(false) {
-		if d.Kind != "phone" || !strings.EqualFold(d.OS, "android") || d.Source == "accessory" || d.Source == "self" || d.ParentID != "" {
-			continue
-		}
-		if _, paired := cfg.Device(d.ID); !paired && !s.opt.Demo {
-			continue
-		}
-		out = append(out, d)
-	}
-	return out
 }
 
 type phoneControlJSON struct {

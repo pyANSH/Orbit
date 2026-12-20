@@ -49,6 +49,9 @@ object ShotTargets {
     fun resolve(keys: List<String>, pcIds: Set<String>, phoneIds: Set<String>): List<Target> =
         clean(keys).mapNotNull { parse(it) }.filter { if (it.isPhone) it.id in phoneIds else it.id in pcIds }
 
+    /** Every paired PC, then every linked phone: where screenshots go while nobody picked. */
+    fun all(pcIds: Collection<String>, phoneIds: Collection<String>): List<String> = clean(pcIds.map(::pc) + phoneIds.map(::phone))
+
     /** [key] added (at the end) or removed. */
     fun toggle(keys: List<String>, key: String, on: Boolean): List<String> {
         val cur = clean(keys)

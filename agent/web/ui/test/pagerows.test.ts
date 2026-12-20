@@ -5,19 +5,11 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { ANCHOR_CAT, ANCHOR_FEAT, CATS, PARTS, WIN_ONLY, catOff, featureAnchors, featurePage, heirs, hereOf, homeOf, itemOff, keyShown, movedAnchors, offAnchors, offPlace, pageFeature, pageMarks, pagePlan, pageParts,
+import { ANCHOR_CAT, RENAMED, CATS, PARTS, WIN_ONLY, catOff, featureAnchors, featurePage, heirs, hereOf, homeOf, itemOff, keyShown, movedAnchors, offAnchors, offPlace, pageFeature, pageMarks, pagePlan, pageParts,
   partSwitches, placeOf, searchPages, searchSettings, sectionGone, sectionPage, settingsItems, switchAnchors, type SettingsHost, type SettingsItem } from '../src/lib/settings';
-import { partsOf, shownHere, shownOf } from '../src/lib/featuregroups';
+import { ALWAYS_ON, WHOLE, partsOf, shownHere, shownOf } from '../src/lib/featuregroups';
 import { FEATURES, FEATURE_ICON, FEATURE_UI, featuresHere } from '../src/lib/features';
 import { FIRST, HIDE, markRows, type RowEl } from '../src/lib/pagerows';
-import { CLAUDE_KEY_ACTIONS } from '../src/lib/claudekeys';
-import { DICT_ROLES } from '../src/lib/dictate';
-import { createRawSnippet } from 'svelte';
-import { render } from 'svelte/server';
-import IslandLook from '../src/components/IslandLook.svelte';
-import { choicesOf, lookCache } from '../src/lib/islandlook';
-import { islandOf } from '../src/lib/sync';
-import served from './islandlook.fixture.json';
 
 const WIN: SettingsHost = { mac: false, Here: 'This PC', login: 'Start with Windows', hello: 'Windows Hello' };
 const MAC: SettingsHost = { mac: true, Here: 'This Mac', login: 'Open at Login', hello: 'Touch ID' };
@@ -39,15 +31,16 @@ function renderTree(): string[] {
 }
 // the "s-<anchor>" element ids those files render; {r} / {a} in an id are the values its {#each} runs over
 const EACH: Record<string, string[]> = {
-  's-voice-dictate-{r}': DICT_ROLES, 's-voice-claude-key-{a}': CLAUDE_KEY_ACTIONS, 's-voice-meeting-key-{a}': ['meeting', 'record'],
   's-feature-{f.id}': shownHere('windows').map((f) => f.id), // Settings → Features, a row per shown feature here
   's-part-{p}': partSwitches('windows').map((p) => p.id), // a part's own switch on the page of a feature of several
 };
+// how a row's id is written: an attribute, the first argument of a row snippet, or one of two ids a condition picks
+const ROW_ID = /(?:id|hoursId|pauseId)=["']s-([a-z][a-z0-9-]*(?:\{[\w.]+\})?)["']|'s-([a-z][a-z0-9-]*)'\)\}|\? undefined : 's-([a-z][a-z0-9-]*)'\}|row\('s-([a-z][a-z0-9-]*)'|\? 's-([a-z][a-z0-9-]*)' :|(?<=\? 's-[a-z0-9-]+' : )'s-([a-z][a-z0-9-]*)'\}/g;
 function pageIds(): Map<string, string> {
   const ids = new Map<string, string>();
   for (const f of renderTree()) {
-    for (const m of readFileSync(f, 'utf8').matchAll(/(?:id|hoursId|pauseId)=["']s-([a-z][a-z0-9-]*(?:\{[\w.]+\})?)["']|'s-([a-z][a-z0-9-]*)'\)\}|\? undefined : 's-([a-z][a-z0-9-]*)'\}/g)) {
-      const id = m[1] || m[2] || m[3];
+    for (const m of readFileSync(f, 'utf8').matchAll(ROW_ID)) {
+      const id = m.slice(1).find(Boolean)!;
       const each = EACH[`s-${id}`];
       if (id.includes('{') && !each) throw new Error(`${f}: no values for s-${id}`);
       for (const x of each ? each.map((v) => id.replace(/\{[\w.]+\}/, v)) : [id]) ids.set(x, f.split('/src/')[1]);
@@ -71,7 +64,9 @@ describe('one index, no second list', () => {
     expect([...anchors].filter((a) => !ids.has(a!))).toEqual([]);
   });
   test('a Mac’s index is Windows’ less what a Mac doesn’t have', () => {
-    expect(mac.map((i) => i.anchor)).toEqual(win.filter((i) => !i.anchor || !WIN_ONLY.has(i.anchor)).map((i) => i.anchor));
+    // the Features page lists each computer's own features: a Mac has no Music screen (Windows only)
+    const macHas = (a?: string) => !a?.startsWith('feature-') || shownHere('darwin').some((f) => `feature-${f.id}` === a);
+    expect(mac.map((i) => i.anchor)).toEqual(win.filter((i) => (!i.anchor || !WIN_ONLY.has(i.anchor)) && macHas(i.anchor)).map((i) => i.anchor));
     expect(mac.filter((i) => i.anchor && WIN_ONLY.has(i.anchor))).toEqual([]);
     expect([...WIN_ONLY].filter((a) => !win.some((i) => i.anchor === a))).toEqual([]);
   });
@@ -82,7 +77,7 @@ describe('search', () => {
   test('searches every setting', () => {
     expect(marks('tailscale')).toEqual(['agents', 'n-remote', 'c-ts']);
     expect(marks('dark')).toEqual(['theme']);
-    expect(marks('dictation')).toEqual(expect.arrayContaining(['voice-dictate', 'voice-dictate-hold', 'voice-dictate-toggle', 'voice-dictate-clean']));
+    expect(marks('dictation')).toEqual(expect.arrayContaining(['voice-dictate', 'voice-dictate-words', 'voice-dictate-clean', 'keys']));
   });
   // Shared mouse and keyboard: what to allow first, found by this system's words (SHAREX-CONTRACT 3)
   test('finds what a Mac or Linux must allow for the shared mouse', () => {
@@ -110,15 +105,15 @@ describe('deep links land', () => {
     return [...out].sort();
   };
   test('the callers are the ones checked here', () => {
-    expect(callers()).toEqual(['conn', 'features', 'hm-devices', 'island', 'lock', 'modules', 'n-gaming-auto', 'pair', 'paired', 'pause', 'perms', 'privacy', 'saver', 'screen-view', 'voice-claude', 'voice-meeting']);
+    expect(callers()).toEqual(['conn', 'features', 'hm-devices', 'island', 'keys', 'lock', 'look', 'misc', 'modules', 'n-gaming-auto', 'pair', 'paired', 'pause', 'perms', 'privacy', 'saver', 'screen-view', 'voice-meeting', 'voice-record-on']);
   });
   // Where each lands now that a feature's settings are on its page (lib/settings.ts placeOf): an old section that's
   // gone opens the feature page that took its rows, or the Features list when they went to several.
   test('each opens where its setting is now', () => {
     const lands = Object.fromEntries(callers().map((to) => [to, placeOf(to, win, here).page]));
     expect(lands).toEqual({
-      conn: 'conn', features: 'features', 'hm-devices': 'feature:home', island: 'feature:island', lock: 'lock', modules: 'features', 'n-gaming-auto': 'feature:agents', pair: 'pair',
-      paired: 'paired', pause: 'privacy', perms: 'perms', privacy: 'privacy', saver: 'saver', 'screen-view': 'feature:screen', 'voice-claude': 'feature:voice', 'voice-meeting': 'feature:meetings',
+      conn: 'conn', features: 'features', 'hm-devices': 'feature:home', island: 'feature:island', keys: 'keys', lock: 'perms', look: 'look', misc: 'misc', modules: 'features', 'n-gaming-auto': 'feature:agents', pair: 'pair',
+      paired: 'paired', pause: 'privacy', perms: 'perms', privacy: 'privacy', saver: 'feature:coding', 'screen-view': 'feature:screen', 'voice-meeting': 'feature:meetings', 'voice-record-on': 'feature:voice',
     });
   });
   // The links no literal names: the rows a feature's setup opens
@@ -129,11 +124,11 @@ describe('deep links land', () => {
   test('the other links and old aliases', () => {
     const at = (to: string) => { const p = placeOf(to, win, here); return `${p.page}#${p.anchor}`; };
     expect(['pc', 'dev', 'conn', 'c-full', 'popups', '', 'nope'].map(at)).toEqual([
-      'general#pc', 'feature:downloads#dev-downloads', 'conn#', 'conn#c-full', 'feature:notifications#popups', '#', '#',
+      'general#pc', 'features#', 'conn#', 'conn#c-lan', 'feature:notifications#', '#', '#',
     ]);
-    // Focus went in 5.1: its links open Do Not Disturb's block, which took its exceptions
+    // everything about Do Not Disturb opens its one place
     expect(['focus', 'f-calls', 'f-apps', 'leave', 'extensions'].map(at)).toEqual([
-      'feature:notifications#dnd', 'feature:notifications#dnd-calls', 'feature:notifications#dnd-apps', '#', '#',
+      'misc#dnd', 'misc#dnd', 'misc#dnd', '#', '#',
     ]);
   });
 });
@@ -254,20 +249,23 @@ describe('features turned off', () => {
   test('offAnchors, itemOff and catOff read the index', () => {
     const off = new Set(['voice', 'dictation', 'meetings', 'claude', 'downloads', 'coding', 'home', 'commands']);
     const anchors = offAnchors(win, off);
-    expect(anchors.has('voice')).toBe(true);
-    expect(anchors.has('voice-dictate')).toBe(true);
+    expect(anchors.has('cm-awake')).toBe(true);
+    expect(anchors.has('voice-meeting')).toBe(true);
+    expect(anchors.has('voice')).toBe(false); // Voice's table turns each use on, so its rows work while they're off
     expect(anchors.has('theme')).toBe(false);
-    expect(itemOff(win.find((i) => i.anchor === 'voice')!, off)).toBe(true);
+    expect(itemOff(win.find((i) => i.anchor === 'cm-awake')!, off)).toBe(true);
+    expect(itemOff(win.find((i) => i.anchor === 'voice')!, off)).toBe(false);
     expect(itemOff(win.find((i) => i.anchor === 'theme')!, off)).toBe(false);
-    expect(catOff('integrations', win, off)).toBe(true); // voice, dictation, meetings, Ask Claude, Downloads, Coding mode, Home, Commands
+    expect(catOff('integrations', win, off)).toBe(false); // Voice's table stays
+    expect(catOff('sync', win, new Set(['automation', 'calendar', 'alerts']))).toBe(true);
     expect(catOff('integrations', win, new Set(['voice']))).toBe(false);
     expect(catOff('general', win, new Set(FEATURES.map((f) => f.id)))).toBe(false); // has rows of no feature
     expect(catOff('features', win, new Set(FEATURES.map((f) => f.id)))).toBe(false); // the page never hides
   });
   test('search still finds a row that is off, to say it’s turned off in Features', () => {
     const off = new Set(['island']);
-    const hits = searchSettings('island screen share', win).flatMap((h) => h.items);
-    expect(hits.map((i) => i.anchor)).toEqual(['i-share']);
+    const hits = searchSettings('hide at rest', win).flatMap((h) => h.items);
+    expect(hits.map((i) => i.anchor)).toEqual(['i-rest']);
     expect(hits.map((i) => itemOff(i, off))).toEqual([true]);
   });
   test('search finds the Features page', () => {
@@ -276,7 +274,8 @@ describe('features turned off', () => {
       expect(hit?.cat.id, q).toBe('features');
       expect(hit.items.some((i) => i.label === 'Turn features on or off'), q).toBe(true);
     }
-    expect(searchSettings('downloads watcher', win)[0].items.map((i) => i.anchor)).toContain('feature-downloads');
+    expect(searchSettings('quick search', win)[0].items.map((i) => i.anchor)).toContain('feature-quick-search');
+    expect(win.some((i) => i.anchor === 'feature-downloads')).toBe(false); // always on
   });
   test('the Features page lists this computer’s features, by the shared list', () => {
     const rows = (items: SettingsItem[]) => items.filter((i) => i.cat === 'features' && i.anchor?.startsWith('feature-')).map((i) => i.anchor);
@@ -294,8 +293,8 @@ describe('features turned off', () => {
 const settingsSrc = readFileSync(join(src, 'components/Settings.svelte'), 'utf8');
 function idsIn(text: string, f: string): Set<string> {
   const ids = new Set<string>();
-  for (const m of text.matchAll(/(?:id|hoursId|pauseId)=["']s-([a-z][a-z0-9-]*(?:\{[\w.]+\})?)["']|'s-([a-z][a-z0-9-]*)'\)\}|\? undefined : 's-([a-z][a-z0-9-]*)'\}/g)) {
-    const id = m[1] || m[2] || m[3];
+  for (const m of text.matchAll(ROW_ID)) {
+    const id = m.slice(1).find(Boolean)!;
     const each = EACH[`s-${id}`];
     if (id.includes('{') && !each) throw new Error(`${f}: no values for s-${id}`);
     for (const x of each ? each.map((v) => id.replace(/\{[\w.]+\}/, v)) : [id]) ids.add(x);
@@ -319,7 +318,7 @@ function snippetBody(name: string): string {
   }
   throw new Error(`snippet ${name} never ends`);
 }
-const compFile = (name: string) => join(src, 'components', `${name}.svelte`);
+const compFile = (name: string) => join(src, 'components', ...(name === 'HomeLook' ? ['homepage'] : []), `${name}.svelte`);
 function partIds(key: string, seen = new Set<string>()): Set<string> {
   if (/^[A-Z]/.test(key)) return componentIds(compFile(key));
   if (seen.has(key)) return new Set();
@@ -412,9 +411,9 @@ describe.each([['Windows', WIN, win], ['Mac', MAC, mac], ['Linux', LINUX, linux]
     const exists = (pg: string) => pg === 'features' || pages.includes(pg);
     for (const c of CATS) expect(exists(placeOf(c.id, items, here).page), c.id).toBe(true);
     for (const a of Object.keys(ANCHOR_CAT)) expect(exists(placeOf(a, items, here).page), a).toBe(true); // old one-page anchors: their section
-    for (const a of Object.keys(ANCHOR_FEAT)) { // an alias on a feature's page lands on that page, at what's there of it
+    for (const a of Object.keys(RENAMED)) { // an alias on a feature's page lands on that page, at what's there of it
       const p = placeOf(a, items, here);
-      expect(exists(p.page) && rendered(p.page).has(p.anchor), `${a} on ${p.page} at ${p.anchor}`).toBe(true);
+      expect(exists(p.page) && (!p.anchor || p.page === 'features' || rendered(p.page).has(p.anchor)), `${a} on ${p.page} at ${p.anchor}`).toBe(true);
     }
     for (const a of anchorsOf(items)) {
       const p = placeOf(a, items, here);
@@ -424,6 +423,7 @@ describe.each([['Windows', WIN, win], ['Mac', MAC, mac], ['Linux', LINUX, linux]
     // an old part's page and its old Features row: its feature's page, at the part's switch when there are several
     for (const f of FEATURES) {
       const p = placeOf(featurePage(f.id), items, here);
+      if (ALWAYS_ON.includes(f.id)) { expect(p, f.id).toEqual({ page: 'features', anchor: '' }); continue; } // no page of its own
       const has = partsOf(shownOf(f.id)).some((x) => here.has(x)); // Media on a PC: its sync part is here
       expect(p.page, f.id).toBe(has ? featurePage(shownOf(f.id)) : 'features');
       if (has) expect(placeOf(`feature-${f.id}`, items, here).page, f.id).toBe(f.id === shownOf(f.id) ? 'features' : p.page);
@@ -435,7 +435,7 @@ describe.each([['Windows', WIN, win], ['Mac', MAC, mac], ['Linux', LINUX, linux]
 // launcher) names that setting's row (FEATURE_UI.master). On the feature's page the row is drawn once, as the page's
 // top switch (FeaturePage gives it the row's anchor), and the row's component leaves it out there (onPage).
 const goFeatures = readFileSync(join(src, '../../../internal/server/features.go'), 'utf8');
-const NO_ROW = ['clipboard', 'sharemouse', 'coding', 'home']; // their switch has no row of its own on the dashboard: the page's switch is all of it
+const NO_ROW = ['clipboard', 'clip-history', 'screenshots', 'pc-shots', 'remote', 'screen', 'downloads', 'sharemouse', 'coding', 'home']; // their switch has no row of its own on the dashboard: the page's switch is all of it
 const MASTER = Object.entries(FEATURE_UI).filter(([, u]) => u.master).map(([f, u]) => [f, u.master!] as const);
 // the {#if}s around a point of a Svelte file: their conditions, and whether the point is in their {:else}
 function ifsAt(text: string, at: number): { c: string; inElse: boolean }[] {
@@ -462,9 +462,11 @@ describe('one switch per page', () => {
     expect(page).toContain('onclick={() => (on && sw ? sw.flip() : onflip(!on))}');
     expect(settingsSrc).toContain('anchor={FEATURE_UI[one]?.master} sw={masters[one]}');
   });
+  // Voice is one feature of several uses (WHOLE): the page's switch is the whole feature's and takes no row's anchor, so
+  // each use keeps its own check box in the table.
   test('a feature’s master row is rendered exactly once on its page: as the page switch, never by its own component', () => {
     const bad: string[] = [];
-    for (const [f, a] of MASTER) {
+    for (const [f, a] of MASTER.filter(([x]) => !WHOLE.has(shownOf(x)) || partsOf(shownOf(x)).length === 1)) {
       let found = 0;
       for (const file of renderTree()) {
         const text = readFileSync(file, 'utf8'), name = file.split('/src/')[1];
@@ -492,31 +494,36 @@ describe('one switch per page', () => {
 // Voice 5, Meetings 3). The control screen then moved to a page of its own in This PC with its look,
 // alerts, blocks and takeover (18 rows), and gained the desk clock, its night and "in this window" (3 rows). The music
 // screen's captions left it (4 rows: the source, Live Captions' status and its auto start, the speech model backup).
+// 5.3 moved and merged pages: one switch for Clipboard, Files and photos, Media and Screens and control, one island
+// look, Do Not Disturb in Miscellaneous, the power saver with Coding mode; the Settings file has the rows that went. Then Automations took every built-in
+// (Find my devices 0), all shortcuts went to one page (2 rows), and Voice (41 to 16), Meetings (18 to 7), Coding and
+// power (38 to 13), Notes and AI agents kept the few rows people use.
 const COUNTS = {
-  features: 19, general: 3, control: 30, look: 2, privacy: 3, saver: 4, lock: 1, perms: 2, pair: 3, paired: 2, conn: 5, about: 7,
-  'feature:clipboard': 3, 'feature:files': 3, 'feature:notifications': 11, 'feature:find': 3, 'feature:media': 2, 'feature:remote': 9,
-  'feature:screen': 5, 'feature:voice': 42, 'feature:automation': 5, 'feature:calls': 1, 'feature:island': 16, 'feature:quick-search': 2,
-  'feature:notes': 4, 'feature:meetings': 18, 'feature:agents': 22,
-  'feature:downloads': 1, 'feature:coding': 33, 'feature:home': 13, 'feature:commands': 4,
+  features: 18, general: 4, control: 21, look: 3, privacy: 4, perms: 3, misc: 3, keys: 2, file: 3, pair: 3, paired: 2, conn: 4, about: 4,
+  'feature:clipboard': 1, 'feature:files': 1, 'feature:notifications': 2, 'feature:find': 0, 'feature:media': 0,
+  'feature:screen': 6, 'feature:voice': 16, 'feature:automation': 5, 'feature:calls': 1, 'feature:island': 3, 'feature:quick-search': 2,
+  'feature:notes': 2, 'feature:meetings': 7, 'feature:agents': 16,
+  'feature:music': 4, 'feature:coding': 13, 'feature:home': 12, 'feature:commands': 4,
 };
 describe('feature pages: what moved (Windows)', () => {
   test('the sections that are gone, and where their ids open', () => {
     const gone = CATS.filter((c) => sectionGone(c.id, win, here)).map((c) => `${c.id} → ${sectionPage(c.id, win, here)}`);
     expect(gone).toEqual([
-      'screen → feature:screen', 'modules → features', 'island → feature:island', 'sync → feature:media',
-      'clips → features', 'notes → feature:notes', 'ai → feature:agents', 'integrations → features', 'labs → feature:agents',
+      'saver → feature:coding', 'screen → feature:screen', 'modules → features', 'island → feature:island', 'sync → feature:automation',
+      'clips → features', 'notes → feature:notes', 'ai → feature:agents', 'integrations → features',
     ]);
-    expect(heirs('modules', win, here)).toEqual(['calls', 'notifications', 'remote']);
-    expect(heirs('integrations', win, here)).toEqual(['voice', 'meetings', 'downloads', 'coding', 'home', 'commands']); // shown features: Voice took voice, dictation and Ask Claude
+    expect(heirs('modules', win, here)).toEqual(['calls', 'notifications']);
+    expect(heirs('integrations', win, here)).toEqual(['voice', 'meetings', 'coding', 'home', 'commands']); // shown features: Voice took voice, dictation and Ask Claude
   });
   test('the sections that stay keep only rows of no feature', () => {
     const stay = win.filter((i) => homeOf(i, here) === i.cat);
     const left = Object.fromEntries(CATS.filter((c) => c.id !== 'features' && !sectionGone(c.id, win, here)).map((c) => [c.id, stay.filter((i) => i.cat === c.id && i.anchor).map((i) => i.anchor).join(' ')]));
     expect(left).toEqual({
-      general: 'name type login', look: 'theme colour', privacy: 'privacy-mode privacy-auto pause', saver: 'saver saver-auto saver-list saver-waiting', lock: 'lock', perms: 'perms-os perms-devices',
-      pair: 'pair agents agents-lan', paired: 'paired paired hidden', conn: 'c-lan c-ts c-bt c-full c-trust',
-      control: 'control control-display control-open control-startup control-here control-preview control-desk control-night music music-on music-mood music-control deskclock deskclock-on deskclock-place deskclock-size deskclock-display control-theme control-accent control-clock control-density control-blocks control-portrait control-idle control-takeover control-alerts control-sound control-edge control-film control-layout',
-      about: 'version guide setup keys log licences privacy-page',
+      general: 'name type login setup', look: 'theme colour home-look', privacy: 'privacy-mode privacy-auto pause i-share', perms: 'lock perms-os perms-devices',
+      misc: 'dnd popups-quiet popups-pause', keys: 'keys quick-opens', file: 'file-export file-import file-prompt',
+      pair: 'pair agents agents-lan', paired: 'paired paired hidden', conn: 'c-lan c-ts c-bt c-trust',
+      control: 'control control-display control-window control-open control-startup control-here control-preview control-desk deskclock deskclock-on deskclock-place deskclock-size deskclock-display control-clock control-blocks control-portrait control-idle control-takeover control-alerts control-film control-layout',
+      about: 'version guide licences privacy-page',
     });
   });
   // How many settings each page shows (Windows); a part's own switch row counts on its feature's page. A change here is
@@ -535,11 +542,12 @@ describe('feature pages: what moved (Windows)', () => {
     expect(sum(Object.values(counts))).toBe(anchorsOf(win.filter(shown)).length);
   });
   test('a feature’s page puts the section with most of its rows first', () => {
-    expect(pageParts('feature:island', win, here)).toEqual(['island', 'islandShare']);
-    expect(pageParts('feature:notifications', win, here)).toEqual(['modules', 'clipboard']);
-    expect(pageParts('feature:agents', win, here)).toEqual(['AgentSettings', 'labs']);
-    expect(pageParts('feature:files', win, here)).toEqual(['ScreenshotSettings']);
-    expect(pageParts('feature:find', win, here)).toEqual(['leftHome']); // a phone that left home: the left-behind alerts
+    expect(pageParts('feature:island', win, here)).toEqual(['island']);
+    expect(pageParts('feature:notifications', win, here)).toEqual(['modules']);
+    expect(pageParts('feature:agents', win, here)).toEqual(['AgentSettings']);
+    expect(pageParts('feature:files', win, here)).toEqual(['FilesSettings']);
+    expect(pageParts('feature:find', win, here)).toEqual([]); // its switch is all of it; the left-behind alerts are Automations' built-ins
+    expect(pageParts('feature:automation', win, here)).toEqual(['Automations']);
     expect(pageParts('conn', win, here)).toEqual(['connections']);
     expect(pageParts('general', win, here)).toEqual(['general']);
     expect(pageParts('control', win, here)).toEqual(['ControlScreenSettings']);
@@ -556,15 +564,16 @@ describe('feature pages: what moved (Windows)', () => {
     expect(sectionGone('island', linux, lh)).toBe(false);
     expect(sectionGone('integrations', linux, lh)).toBe(false);
     expect(placeOf('island', linux, lh).page).toBe('island');
-    expect(placeOf('i-share', linux, lh).page).toBe('privacy');
-    expect(placeOf('dev-downloads', linux, lh).page).toBe('feature:downloads');
+    expect(placeOf('i-share', linux, lh).page).toBe(''); // no island, so no row for it
+    expect(placeOf('dev-downloads', linux, lh).page).toBe('features');
+    expect(placeOf('saver', linux, lh).page).toBe('saver'); // no Coding mode, so the power saver is a section
     expect(placeOf('feature:island', linux, lh)).toEqual({ page: 'features', anchor: 'feature-island' });
   });
   test('search finds every setting, on the page it is on now', () => {
     const at = (q: string) => searchPages(q, win, here).map((h) => `${h.page}: ${h.items.map((i) => i.anchor || i.cat).join(' ')}`);
-    expect(at('quiet hours')).toEqual(['feature:notifications: popups-quiet', 'feature:agents: n-quiet']);
+    expect(at('quiet hours')).toEqual(['misc: popups-quiet']);
     expect(at('tailscale')).toEqual(['pair: agents', 'feature:agents: n-remote', 'conn: c-ts']);
-    expect(at('island')[2]).toMatch(/^feature:island: i-share i-media /); // the old section's name still finds its rows
+    expect(at('island').find((x) => x.startsWith('feature:island'))).toMatch(/^feature:island: i-media /); // the old section's name still finds its rows
     expect(at('meeting reminders')).toEqual(['feature:automation: i-meet']);
     expect(at('modules')).toEqual(['features: ']); // an old section's own words open where its rows went (several features: the list)
     expect(at('rules triggers')).toEqual(['feature:automation: triggers']);
@@ -618,18 +627,17 @@ describe('feature pages: the page keeps its own rows', () => {
 // ---- shown features of several parts (lib/featuregroups.ts): one page for all of a feature's parts ----
 describe('a feature of several parts', () => {
   test('its page: each part’s own switch above that part’s rows (Settings draws one of a part with a settings row only while it’s off)', () => {
-    expect(pagePlan('feature:clipboard', win, here)).toEqual(['sw:clipboard', 'clipboard', 'sw:clip-history']);
-    expect(pagePlan('feature:files', win, here)).toEqual(['sw:files', 'sw:screenshots', 'ScreenshotSettings', 'sw:pc-shots']);
-    expect(pagePlan('feature:find', win, here)).toEqual(['sw:find', 'sw:alerts', 'leftHome']);
-    expect(pagePlan('feature:remote', win, here)).toEqual(['sw:remote', 'modules', 'sw:sharemouse', 'ShareMouse']);
-    expect(pagePlan('feature:screen', win, here)).toEqual(['sw:phone-screen', 'PhoneControlSettings', 'PhoneAppSettings', 'sw:screen', 'screenSharing']);
-    expect(pagePlan('feature:voice', win, here)).toEqual(['sw:voice', 'VoiceSettings', 'sw:dictation', 'sw:claude']);
-    expect(pagePlan('feature:automation', win, here)).toEqual(['sw:automation', 'triggers', 'sw:calendar', 'meetings']);
-    expect(pagePlan('feature:media', win, here)).toEqual(['syncing']); // a PC has only its sync part: a page of one
-    expect(pagePlan('feature:island', win, here)).toEqual(['island', 'islandShare']);
+    expect(pagePlan('feature:clipboard', win, here)).toEqual(['clipboard']);
+    expect(pagePlan('feature:files', win, here)).toEqual(['FilesSettings']);
+    expect(pagePlan('feature:find', win, here)).toEqual([]); // its switch is all of it
+    expect(pagePlan('feature:screen', win, here)).toEqual(['PhoneAppSettings', 'screenSharing', 'ShareMouse']); // one switch for all of it;
+    expect(pagePlan('feature:voice', win, here)).toEqual(['VoiceSettings']);
+    expect(pagePlan('feature:automation', win, here)).toEqual(['Automations']);
+    expect(pagePlan('feature:media', win, here)).toEqual([]); // its switch is all of it
+    expect(pagePlan('feature:island', win, here)).toEqual(['island']);
   });
   test('the part switches of parts with no settings row of their own are the index’s part-<id> rows, and Settings draws them', () => {
-    expect(partSwitches('windows').map((p) => p.id)).toEqual(['clipboard', 'files', 'find', 'alerts', 'sharemouse', 'phone-screen', 'automation', 'calendar']);
+    expect(partSwitches('windows').map((p) => p.id)).toEqual([]); // every feature of several parts has the one switch now (WHOLE)
     expect(partSwitches('darwin').map((p) => p.id)).not.toContain('voice');
     for (const p of partSwitches('windows')) expect(win.find((i) => i.anchor === `part-${p.id}`)?.feat, p.id).toBe(p.id);
     expect(snippetBody('partSwitch')).toContain('id="s-part-{p}"');
@@ -637,36 +645,34 @@ describe('a feature of several parts', () => {
     expect(settingsSrc).toContain("{#if k.startsWith('sw:')}{#if !FEATURE_UI[k.slice(3)]?.master || off.has(k.slice(3))}{@render partSwitch(k.slice(3))}");
   });
   test('each part’s switch shows while that part is off; a page of one part has none', () => {
-    expect(switchAnchors('voice', here)).toEqual(['part-voice', 'part-dictation', 'part-claude']);
-    expect(switchAnchors('remote', here)).toEqual(['part-remote', 'part-sharemouse']);
-    expect(switchAnchors('files', here)).toEqual(['part-files', 'part-screenshots', 'part-pc-shots']);
+    expect(switchAnchors('voice', here)).toEqual([]);
+    expect(switchAnchors('find', here)).toEqual([]);
+    for (const one of ['clipboard', 'files', 'screen']) expect(switchAnchors(one, here), one).toEqual([]); // one switch for every part
     expect(switchAnchors('island', here)).toEqual([]);
     expect(switchAnchors('media', here)).toEqual([]);
   });
   test('a component of parts that are all off here isn’t rendered (their switches are drawn apart)', () => {
-    expect(keyShown('ShareMouse', 'feature:remote', here, new Set(['sharemouse']))).toBe(false);
-    expect(keyShown('modules', 'feature:remote', here, new Set(['remote']))).toBe(false); // its calls and notifications rows are other pages’
-    expect(keyShown('modules', 'feature:remote', here, new Set(['sharemouse']))).toBe(true);
-    expect(keyShown('ScreenshotSettings', 'feature:files', here, new Set(['screenshots', 'pc-shots']))).toBe(false);
-    expect(keyShown('ScreenshotSettings', 'feature:files', here, new Set(['screenshots']))).toBe(true);
+    expect(keyShown('ShareMouse', 'feature:screen', here, new Set(['sharemouse']))).toBe(false);
+    expect(keyShown('modules', 'feature:notifications', here, new Set(['notifications']))).toBe(false); // its calls row is another page’s
+    expect(keyShown('modules', 'feature:notifications', here, new Set(['calls']))).toBe(true);
     expect(keyShown('general', 'general', here, new Set(['quick-search']))).toBe(true);
   });
   test('old part pages, old Features rows and row anchors land on the feature’s page, at the part', () => {
     const at = (to: string) => { const p = placeOf(to, win, here); return `${p.page}#${p.anchor}`; };
     expect(['feature:clip-history', 'feature-clip-history', 'feature:dictation', 'feature-dictation', 'feature:sharemouse', 'feature:phone-screen',
       'feature:alerts', 'feature:calendar', 'feature:sync', 'feature:screenshots', 'feature:pc-shots', 'feature:clipboard', 'feature-clipboard'].map(at)).toEqual([
-      'feature:clipboard#clip-history', 'feature:clipboard#clip-history', 'feature:voice#voice-dictate', 'feature:voice#voice-dictate',
-      'feature:remote#part-sharemouse', 'feature:screen#part-phone-screen', 'feature:find#part-alerts', 'feature:automation#part-calendar',
-      'feature:media#', 'feature:files#shots', 'feature:files#pcshots', 'feature:clipboard#', 'features#feature-clipboard',
+      'feature:clipboard#', 'feature:clipboard#', 'feature:voice#', 'feature:voice#',
+      'feature:screen#', 'feature:screen#', 'feature:find#', 'feature:automation#',
+      'feature:media#', 'feature:files#', 'feature:files#', 'feature:clipboard#', 'features#feature-clipboard',
     ]);
     expect(['share-how', 'phone-apps', 'c-left', 'i-meet', 'voice-dictate-hold', 'clip-images', 'y-dnd', 'sync', 'clips', 'screen'].map(at)).toEqual([
-      'feature:remote#share-how', 'feature:screen#phone-apps', 'feature:find#c-left', 'feature:automation#i-meet', 'feature:voice#voice-dictate-hold',
-      'feature:clipboard#clip-images', 'feature:media#y-dnd', 'feature:media#', 'features#', 'feature:screen#',
+      'feature:screen#share-how', 'feature:screen#phone-apps', 'feature:automation#c-left', 'feature:automation#i-meet', 'keys#',
+      'feature:clipboard#', 'misc#dnd', 'feature:automation#', 'features#', 'feature:screen#',
     ]);
   });
   test('a row of a part that is off opens its feature’s page at that part’s switch', () => {
-    expect(offPlace('sharemouse', here)).toEqual({ page: 'feature:remote', anchor: 'part-sharemouse' });
-    expect(offPlace('dictation', here)).toEqual({ page: 'feature:voice', anchor: 'part-dictation' }); // its settings row hides with it
+    expect(offPlace('sharemouse', here)).toEqual({ page: 'feature:screen', anchor: '' });
+    expect(offPlace('dictation', here)).toEqual({ page: 'feature:voice', anchor: '' });
     expect(offPlace('island', here)).toEqual({ page: 'feature:island', anchor: '' });
     expect(offPlace('island', hereOf(LINUX))).toEqual({ page: 'features', anchor: 'feature-island' });
   });
@@ -679,11 +685,12 @@ describe('a feature of several parts', () => {
     };
     has('clipboard history', 'feature:clipboard', ['clip-history']);
     has('dictation', 'feature:voice', ['voice-dictate']);
-    has('shared mouse', 'feature:remote', ['part-sharemouse']);
-    has('phone screen', 'feature:screen', ['part-phone-screen']);
-    has('battery alerts', 'feature:find', ['part-alerts']);
-    has('calendar', 'feature:automation', ['part-calendar', 'i-meet']);
-    expect(at('smart triggers')).toContain('feature:automation: part-automation triggers');
+    has('shared mouse', 'feature:screen', ['share-arrange']);
+    has('phone screen', 'feature:screen', []);
+    has('battery alerts', 'feature:find', []);
+    expect(at('battery alerts')).toContain('feature:automation: b-left');
+    has('calendar', 'feature:automation', ['i-meet']);
+    expect(at('smart triggers')).toContain('feature:automation: triggers');
   });
 });
 
@@ -691,97 +698,18 @@ describe('a feature of several parts', () => {
 // "left out"; these run the page's real hiding code over its rows, so a row hidden by mistake fails here) ----
 describe('rows that follow another row', () => {
   test('a row after one that has no anchor of its own isn’t hidden with it', () => {
-    const voice = readFileSync(join(src, 'components/VoiceSettings.svelte'), 'utf8');
-    expect(voice).toMatch(/data-anchor="voice-claude-engine"><span class="grow"><small>Natural voice downloaded/);
-    expect(voice).toMatch(/<div class="row" data-anchor="voice-claude"><Icon name="shield" \/>/);
+    const claude = readFileSync(join(src, 'components/ClaudeCodeSettings.svelte'), 'utf8');
+    const use = row('voice-claude'), key = row(), where = row('voice-claude-where');
+    expect(claude).toContain('s-voice-claude-where');
+    markRows(page([group([use, key, where])]), new Set(['voice-claude']));
+    expect([use.hidden, key.hidden, where.hidden]).toEqual([true, true, false]); // a nameless row goes with the one before it, no further
   });
 });
 
-// The Island page as it renders, with the island on: IslandLook's real markup (server-rendered with the agent's look
-// choices, test/islandlook.fixture.json), between the island part's own rows and its screen-share row, as
-// Settings.svelte lays them out (checked against its source below). The page's real hiding code runs over it.
-const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
-// html: what svelte/server renders, as the little DOM markRows needs (tags, id, class, data-anchor, text)
-function parseHTML(html: string): El[] {
-  const top = new El('ROOT', '', ''), stack: { el: El; text: string[] }[] = [{ el: top, text: [] }];
-  const attr = (a: string, n: string) => new RegExp(`\\s${n}="([^"]*)"`).exec(a)?.[1] ?? '';
-  let h = html;
-  for (let was = ''; was !== h;) { was = h; h = h.replace(/<!--[\s\S]*?-->/g, ''); } // till none is left
-  for (const m of h.matchAll(/<(\/?)([a-zA-Z][\w:-]*)((?:\s+[^\s=>\/]+(?:="[^"]*")?)*)\s*(\/?)>|([^<]+)/g)) {
-    if (m[5] !== undefined) { for (const s of stack) s.text.push(m[5]); continue; }
-    const [, close, tag, attrs, self] = m;
-    if (close) {
-      const done = stack.pop()!;
-      Object.assign(done.el, { textContent: done.text.join('') });
-      if (done.el.tagName !== tag.toUpperCase()) throw new Error(`</${tag}> closes <${done.el.tagName}>`);
-      continue;
-    }
-    const anchor = attr(attrs, 'data-anchor');
-    const el = new El(tag.toUpperCase(), attr(attrs, 'id'), attr(attrs, 'class'), [], anchor ? { 'data-anchor': anchor } : {});
-    stack[stack.length - 1].el.children.push(el);
-    if (!self && !VOID.has(tag.toLowerCase())) stack.push({ el, text: [] });
-  }
-  if (stack.length !== 1) throw new Error('unclosed tags');
-  return top.children;
-}
-const ringRow = createRawSnippet(() => ({ render: () => '<div class="row" id="s-i-batt"><span class="grow">Battery ring</span></div>' })); // Settings.svelte ringRow
-function islandLook(mac: boolean): El[] {
-  lookCache.choices = choicesOf(served);
-  try {
-    const isl = islandOf({ island: { media: true } } as any);
-    return parseHTML(render(IslandLook, { props: { isl, mac, win: !mac, set: () => {}, ring: mac ? undefined : ringRow } }).body);
-  } finally { lookCache.choices = null; }
-}
-function islandPage(mac: boolean) {
-  const own = (n: number) => Array.from({ length: n }, () => row('', [], { 'data-anchor': 'i-media' }));
-  return page([
-    group([...own(2), row('i-hide'), row('i-snooze')]), // the island: Include this PC and Pop up on new songs (i-media is the page's switch), Hide after, Snooze
-    ...islandLook(mac),
-    h3('i-place'), group([row(), row()]), // Placement
-    h3(), group([row('i-calls')]), // Cards
-    h3(), group([row('i-share')]), // Screen shares (Privacy's row, on the island's page)
-  ]);
-}
-const all = (e: El): El[] => [e, ...e.children.flatMap(all)];
-const rowsOf = (p: El) => all(p).filter((e) => e.classList.contains('row') || e.tagName === 'H3');
-describe('the Island page, rendered', () => {
-  test('Settings lays out the island’s part and its screen-share row as this test does', () => {
-    expect([...idsIn(snippetBody('island'), 'island')]).toEqual(['i-media', 'i-hide', 'i-snooze', 'i-batt', 'i-place', 'i-calls']);
-    expect(snippetBody('island')).toContain('<IslandLook {isl} mac={host.mac} win={host.win} set={setIsland} ring={host.win ? ringRow : undefined} />');
-    expect([...idsIn(snippetBody('islandShare'), 'islandShare')]).toEqual(['i-share']);
-    expect(pagePlan('feature:island', win, here)).toEqual(['island', 'islandShare']);
-  });
-  test.each([['Windows', WIN, win], ['Mac', MAC, mac]] as const)('on %s, with the island on, every row of it shows', (_, host, items) => {
-    const p = islandPage(host.mac), ids = all(p).map((e) => e.id).filter(Boolean).map((x) => x.slice(2));
-    // what IslandLook rendered: its look rows (a Mac has no status, listen or battery rows)
-    expect(ids).toEqual(expect.arrayContaining(['i-look', 'i-rest', 'i-player', 'i-shortcuts', 'i-answers', 'i-width', 'i-colour']));
-    expect(['i-status', 'i-listen', 'i-batt'].filter((a) => ids.includes(a))).toEqual(host.mac ? [] : ['i-status', 'i-listen', 'i-batt']);
-    const m = pageMarks('feature:island', items, here, new Set(), host.mac ? 'darwin' : 'windows');
-    markRows(p, m.off, m.keep, m.title);
-    const hidden = rowsOf(p).filter((e) => e.hidden).map((e) => e.id || (e.textContent || '').trim().slice(0, 40));
-    expect(hidden).toEqual([]);
-    for (const a of anchorsOf(items.filter((i) => i.feat === 'island'))) if (a !== 'i-media') expect(ids, a).toContain(a); // every island row of the index is on it
-    expect(rowsOf(p).map((e) => (e.textContent || '').trim())).toEqual(expect.arrayContaining([expect.stringMatching(/^Show the time/), expect.stringMatching(/^How it opens/),
-      expect.stringMatching(/^Accent/), expect.stringMatching(/^Corners/)])); // rows of no anchor of their own, under the look's headings
-  });
-  test('the island turned off hides all of it (the check above can fail)', () => {
-    const p = islandPage(false), m = pageMarks('feature:island', win, here, new Set(['island']), 'windows');
-    markRows(p, m.off, m.keep, m.title);
-    expect(rowsOf(p).filter((e) => !e.hidden).map((e) => e.id || (e.textContent || '').trim().slice(0, 30))).toEqual([]);
-  });
-  test('How it opens stays with At rest, not with the battery ring drawn above it', () => {
-    const p = islandPage(false);
-    markRows(p, new Set(['i-batt']));
-    const opens = rowsOf(p).find((e) => (e.textContent || '').trim().startsWith('How it opens'))!;
-    expect([opens.hidden, rowsOf(p).find((e) => e.id === 's-i-batt')!.hidden]).toEqual([false, true]);
-  });
-});
-
-// Settings hides rows only through pageMarks: no second list of rows to hide in the page.
 describe('one place hides rows', () => {
   test('Settings hands markRows what pageMarks says, and nothing else', () => {
     expect([...settingsSrc.matchAll(/markRows\(([^)]*)\)/g)].map((m) => m[1])).toEqual(['pb, m.off, m.keep, m.title']);
-    expect(settingsSrc).toContain('const m = pageMarks(shown, items, here, offNow(), host.os);');
+    expect(settingsSrc).toContain('const m = pageMarks(shown, allItems, here, offNow(), host.os);');
     for (const f of renderTree()) if (!f.endsWith('Settings.svelte')) expect(readFileSync(f, 'utf8'), f).not.toMatch(/from '[./]*lib\/pagerows'|data-hide/);
   });
   // A row drawn only on Windows is in WIN_ONLY, so a Mac's and Linux's search don't offer it; its markup says "win",

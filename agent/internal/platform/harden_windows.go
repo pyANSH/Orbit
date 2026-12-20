@@ -101,12 +101,15 @@ func within(p, root string) bool {
 	return p == root || strings.HasPrefix(p, strings.TrimSuffix(root, `\`)+`\`)
 }
 
-// openSaved opens a file or folder that Orbit saved under DownloadsDir (toast "open:" activation, which any
-// local process can trigger): the path is resolved first, links are refused, and the resolved target must
-// still be inside the (resolved) Downloads\Orbit folder.
+// openSaved opens a file or folder that Orbit saved under DownloadsDir or the folder the user chose
+// (SavedDir; toast "open:" activation, which any local process can trigger): the path is resolved first, links are
+// refused, and the resolved target must still be inside that (resolved) folder.
 func openSaved(p string) error {
 	p = filepath.Clean(p)
 	dir := DownloadsDir()
+	if !within(p, dir) && SavedDir != nil {
+		dir = SavedDir()
+	}
 	if !within(p, dir) {
 		return errors.New("not an Orbit download")
 	}

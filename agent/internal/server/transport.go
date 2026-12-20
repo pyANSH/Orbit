@@ -261,6 +261,11 @@ func (s *Server) syncLAN(c config.Config) {
 				var list []string
 				nc, err := s.cfg.Update(func(c *config.Config) error {
 					list, _ = migrateEthernet(c.LAN.Networks, nets)
+					for _, n := range list { // nobody confirmed these by name: no full access there (onConfirmedHome)
+						if !slices.Contains(c.LAN.Networks, n) {
+							c.LAN.Carried = append(c.LAN.Carried, n)
+						}
+					}
 					c.LAN.Networks = list
 					return nil
 				})
@@ -310,8 +315,8 @@ func (s *Server) syncLAN(c config.Config) {
 	if len(ips) == 0 {
 		return
 	}
-	if s.alt.fwPort != c.LAN.Port && !c.LAN.Enabled && !c.LAN.Full && !c.LAN.Allowed {
-		// Turned on by lanAuto alone: never raise the firewall's UAC prompt unasked. The dashboard asks first
+	if s.alt.fwPort != c.LAN.Port && !c.LAN.Enabled && !c.LAN.Allowed {
+		// Turned on by lanAuto or full, the defaults: never raise the firewall's UAC prompt unasked. The dashboard asks first
 		// ("lanPrompt" in the config event, docs/V3-API.md 5) and POST /api/connections/lan/allow says yes.
 		s.alt.lanErr, prompt = lanAskFirst, true
 		return
@@ -948,7 +953,7 @@ func (s *Server) getConnections(w http.ResponseWriter, r *http.Request) {
 	st.LAN.Legacy = legacyNetworks(c.LAN.Networks)
 	st.LAN.Networks = homeNets(c.LAN, s.opt.LANNets())
 	st.LAN.Port = c.LAN.Port
-	st.LAN.Auto = !c.LAN.Enabled && !c.LAN.Full && s.lanOn(c)
+	st.LAN.Auto = !c.LAN.Enabled && c.LANAuto
 	st.LAN.Full = c.LAN.Full
 	st.LAN.On = s.lanOn(c)
 	if q, ok := s.homeQuestion(c); ok {

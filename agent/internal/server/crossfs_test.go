@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"orbit/internal/auth"
+	"orbit/internal/compat"
 	"orbit/internal/config"
 	"orbit/internal/model"
 )
@@ -33,14 +34,20 @@ func TestCrossJunk(t *testing.T) {
 	}
 }
 
+// What a Windows PC and a Mac get from this PC (their pairs' compat profiles).
+var (
+	crossToWindows = compat.Lookup(compat.Mac, compat.Windows).Files
+	crossToMac     = compat.Lookup(compat.Windows, compat.Mac).Files
+)
+
 func TestCrossNames(t *testing.T) {
 	for in, want := range map[string]string{`A:B test`: `A／B test`, `Plan "B"?`: `Plan ＂B＂？`, `x<y>|*\z`: `x＜y＞｜＊＼z`,
 		`ends.`: `ends．`, `plain.txt`: `plain.txt`, `...`: `...`} {
-		got := crossNameTo(in, "windows")
+		got := crossNameTo(in, crossToWindows)
 		if got != want {
 			t.Errorf("to windows %q = %q, want %q", in, got, want)
 		}
-		if crossNameTo(in, "darwin") != in {
+		if crossNameTo(in, crossToMac) != in {
 			t.Errorf("to a Mac %q changed", in)
 		}
 		if runtime.GOOS == "darwin" && in != "..." {
@@ -49,28 +56,28 @@ func TestCrossNames(t *testing.T) {
 			}
 		}
 	}
-	if got := crossRelTo("Q: notes/sub?/a.txt", "windows"); got != "Q／ notes/sub？/a.txt" {
+	if got := crossRelTo("Q: notes/sub?/a.txt", crossToWindows); got != "Q／ notes/sub？/a.txt" {
 		t.Errorf("rel %q", got)
 	}
 }
 
 func TestCrossLink(t *testing.T) {
 	webloc := []byte(`<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>URL</key><string>https://example.com/a?b=1&amp;c=2</string></dict></plist>`)
-	rel, b, ok := crossLink("Links/Site.webloc", webloc, "windows")
+	rel, b, ok := crossLink("Links/Site.webloc", webloc, crossToWindows)
 	if !ok || rel != "Links/Site.url" || !strings.Contains(string(b), "URL=https://example.com/a?b=1&c=2\r\n") {
 		t.Fatalf("webloc → url: %v %q %q", ok, rel, b)
 	}
-	rel, b, ok = crossLink("Site.url", b, "darwin")
+	rel, b, ok = crossLink("Site.url", b, crossToMac)
 	if !ok || rel != "Site.webloc" || weblocURL(b) != "https://example.com/a?b=1&c=2" {
 		t.Fatalf("url → webloc: %v %q %q", ok, rel, b)
 	}
-	if _, _, ok := crossLink("x.webloc", webloc, "darwin"); ok {
+	if _, _, ok := crossLink("x.webloc", webloc, crossToMac); ok {
 		t.Error("a webloc going to a Mac was changed")
 	}
-	if _, _, ok := crossLink("run.url", []byte("[InternetShortcut]\r\nURL=file:///C:/Windows/System32/calc.exe\r\n"), "darwin"); ok {
+	if _, _, ok := crossLink("run.url", []byte("[InternetShortcut]\r\nURL=file:///C:/Windows/System32/calc.exe\r\n"), crossToMac); ok {
 		t.Error("a link that runs a file was turned into one")
 	}
-	if _, _, ok := crossLink("bad.webloc", []byte("not a plist"), "windows"); ok {
+	if _, _, ok := crossLink("bad.webloc", []byte("not a plist"), crossToWindows); ok {
 		t.Error("a broken webloc was turned into a link")
 	}
 }
@@ -123,7 +130,7 @@ func TestShareFilesCrossSystems(t *testing.T) {
 	if err != nil || n != 4 {
 		t.Fatalf("sent %d: %v", n, err)
 	}
-	if !slices.Equal(names, []string{crossNameTo("Trip: day 1", "windows")}) {
+	if !slices.Equal(names, []string{crossNameTo("Trip: day 1", crossToWindows)}) {
 		t.Fatalf("roots %q", names)
 	}
 	var got []string
@@ -137,7 +144,7 @@ func TestShareFilesCrossSystems(t *testing.T) {
 	})
 	slices.Sort(got)
 	// This test's receiver is this machine: on a Mac the Windows names are the Mac's own again.
-	dir, q := crossNameHere(crossNameTo("Trip: day 1", "windows")), crossNameHere(crossNameTo("what?.txt", "windows"))
+	dir, q := crossNameHere(crossNameTo("Trip: day 1", crossToWindows)), crossNameHere(crossNameTo("what?.txt", crossToWindows))
 	want := []string{dir + "/.notes", dir + "/Site.url", dir + "/photo.jpg", dir + "/" + q}
 	slices.Sort(want)
 	if !slices.Equal(got, want) {

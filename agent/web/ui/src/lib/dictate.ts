@@ -103,8 +103,8 @@ export function dictLine(d: Dictation): { text: string; tone: '' | 'ok' | 'err' 
   if (d.error) return { text: d.error, tone: 'err' };
   if (!d.installed) return { text: `Needs a one-time ${mb(d.downloadBytes)} download. Recognition then runs offline.`, tone: d.on ? 'err' : '' };
   if (!d.on) return { text: 'Speak and the words are typed into the app you’re in.', tone: '' };
-  if (!d.mic) return { text: 'Choose a microphone above.', tone: 'err' };
-  if (!d.hold && !d.toggle) return { text: 'Pick a shortcut below.', tone: '' };
+  if (!d.mic) return { text: 'Choose a microphone on this page.', tone: 'err' };
+  if (!d.hold && !d.toggle) return { text: 'Pick a shortcut on the Keyboard shortcuts page.', tone: '' };
   const keys = [d.hold, d.toggle].filter(Boolean).map((id) => nameOf(d, id)).join(' or ');
   return { text: `On: ${keys} from any app.`, tone: 'ok' };
 }

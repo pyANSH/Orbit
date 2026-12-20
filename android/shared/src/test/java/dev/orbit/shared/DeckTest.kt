@@ -132,6 +132,8 @@ class DeckTest {
             "on", "brightness", "scenes", "agents", "agent", "body", "options", "allowText", "urgent", "expiresAt", "agentsWaiting", "accentDark", "accentLight",
             // after v5.2: the launcher's home and glance page (names, counts, handles and words only)
             "glance", "lowestName", "lowestLevel", "needs", "unread", "reports", "reportsUnread", "working", "text",
+            // the sideways deck: limits in percent (their ids are words like "5h", see limitsMergeAcrossPcs)
+            "limits", "agentsWorking",
         ))
         Regex("\"id\":\"([^\"]*)\"").findAll(json).forEach { assertTrue(Deck.isHandle(it.groupValues[1]), it.value) }
     }
@@ -292,6 +294,59 @@ class DeckTest {
         assertEquals("" to null, old.shortcuts[0].run to old.shortcuts[0].exit)
         val newer = Deck.snapshot("""{"v":1,"state":"ok","shortcuts":[{"id":"0123456789abcdef","title":"Deploy","run":"failed","exit":3,"later":"x"}]}""")!!
         assertEquals(RunCommands.FAILED to 3, newer.shortcuts[0].run to newer.shortcuts[0].exit)
+    }
+
+    // ---- The sideways deck: limits, work, sound levels ----
+
+    private val at = now.epochSecond
+    private fun limit(agent: String, heard: Long, used: Int, name: String = agent, resets: Long = at + 7800) =
+        DeckLimit(agent, name, heard, listOf(DeckWindow("5h", "5 hours", used, resets)))
+
+    @Test fun limitsMergeAcrossPcs() {
+        val a = PcDeck(listOf(limit("codex", at - 10, 10), limit("claude", at - 100, 62, "Claude Code")), working = 2)
+        val b = PcDeck(listOf(limit("claude", at - 5, 64, "Claude Code")), working = 1)
+        val s = DeckBuild.snapshot(input().copy(decks = mapOf(desk.id to a, laptop.id to b)))
+        assertEquals(listOf("claude" to 64, "codex" to 10), s.limits.map { it.agent to it.windows.single().used }) // the newest word per agent
+        assertEquals(3, s.agentsWorking)
+        assertEquals(s, Deck.snapshot(Deck.encode(s)))
+        val json = Deck.encode(s)
+        listOf(desk.id, laptop.id).forEach { assertFalse(json.contains(it)) }
+        // nothing known, or an Orbit that doesn't say: no limits
+        assertTrue(DeckBuild.snapshot(input()).limits.isEmpty())
+        assertEquals(0, Deck.snapshot("""{"v":1,"state":"ok"}""")!!.agentsWorking)
+    }
+
+    @Test fun limitsFromAPcAreCheckedAndCut() {
+        val odd = DeckLimit("claude", "Claude\n" + "x".repeat(90), at + 99_999, listOf(
+            DeckWindow("5h", "", 340, at + 60), DeckWindow("week", "Week", -4, at + 9_999_999_999), DeckWindow("old", "Old", 50, at - 1),
+            DeckWindow("<b>", "Markup", 5, at + 60), DeckWindow("open", "No date", 5, 0),
+        ))
+        val l = DeckLimits.clean(odd, at)!!
+        assertEquals(listOf("5h", "week", "open"), l.windows.map { it.id }) // a reset that has passed and a bad id are gone
+        assertEquals(listOf(100, 0, 5), l.windows.map { it.used })
+        assertEquals(listOf(at + 60, 0L, 0L), l.windows.map { it.resetsAt })
+        assertEquals("5h", l.windows[0].label)
+        assertTrue(l.name.length <= 24 && '\n' !in l.name)
+        assertEquals(at, l.at) // a clock that runs ahead doesn't win for ever
+        assertNull(DeckLimits.clean(limit("claude", at, 5, resets = at - 1), at)) // nothing left to show
+        assertNull(DeckLimits.clean(limit("../x", at, 5), at))
+        assertEquals(Deck.MAX_LIMITS, DeckLimits.merge(listOf(PcDeck((1..9).map { limit("a$it", at, 1) })), at).size)
+        assertEquals(DeckLimits.MAX_WORKING, DeckLimits.working(listOf(PcDeck(working = 5000), PcDeck(working = -3))))
+    }
+
+    @Test fun thePcsAnswerAsTheContractWritesIt() {
+        val p = decodeJsonOrNull<PcDeck>("""{"limits":[{"agent":"claude","name":"Claude Code","at":1797300000,"windows":[{"id":"5h","label":"5 hours","used":62,"resetsAt":1797307800}],"later":1}],"working":2,"bands":true}""")!!
+        assertEquals(62, p.limits.single().windows.single().used)
+        assertEquals(2 to true, p.working to p.bands)
+    }
+
+    @Test fun bandFrames() {
+        val hex = "00ff80" + "00".repeat(13)
+        val f = DeckBands.parse(hex)!!
+        assertEquals(16, f.size)
+        assertEquals(listOf(0f, 1f), f.take(2))
+        assertEquals(hex, DeckBands.encode(f))
+        listOf(null, "", "00", "FF".repeat(16), "zz".repeat(16), "00".repeat(17), "0".repeat(31)).forEach { assertNull(DeckBands.parse(it), "$it") }
     }
 
     // ---- After v5.2: the launcher's home and glance page ----

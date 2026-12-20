@@ -8,12 +8,13 @@
   import { onDestroy, tick, untrack } from 'svelte';
   import Icon from '../components/Icon.svelte';
   import BaseView from './BaseView.svelte';
+  import NoteBook from './NoteBook.svelte';
   import Menu, { type MenuItem } from './Menu.svelte';
   import { api, ApiError } from '../lib/api';
   import { continueList, indentLines, relPath, renderMarkdown, splitEmbeds, toggleTask, wordCount, wrapSelection, type TextEdit } from '../lib/markdown';
   import { hereWay, markBroken, paperHtml, pdfMenuItem, savePdf } from '../lib/notepdf';
   import { nextSpeed, speedLabel } from '../lib/fileview';
-  import { baseName, cellText, fmtWhen, joinPath, noteFile, parentOf, propText, shownProps, vault, vaultLive, type Note } from '../lib/notes.svelte';
+  import { askReveal, baseName, canReveal, cellText, copyPath, fmtWhen, joinPath, noteFile, parentOf, propText, reveal, revealName, shownProps, vault, vaultLive, type Note } from '../lib/notes.svelte';
   import { host } from '../lib/session.svelte';
   import { toast } from '../lib/ui.svelte';
 
@@ -22,7 +23,7 @@
     { path: string; edit?: boolean; onopen: (p: string, edit?: boolean) => void; ontag: (t: string) => void; ongone: (newPath?: string) => void; ask: AskFn } = $props();
 
   const pref = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
-  let note = $state<Note | null>(null), err = $state(''), mode = $state<'read' | 'edit'>(untrack(() => (edit ? 'edit' : 'read')));
+  let note = $state<Note | null>(null), err = $state(''), mode = $state<'read' | 'book' | 'edit'>(untrack(() => (edit ? 'edit' : 'read')));
   let text = $state(''), saving = $state(false), conflict = $state(false), stale = $state(false), offline = $state(false);
   let mono = $state(pref('orbit.notes.mono', '0') === '1'), menu = $state(false);
   let saveT = 0, area = $state<HTMLTextAreaElement>();
@@ -78,7 +79,7 @@
   function typed() { clearTimeout(saveT); if (!conflict) saveT = window.setTimeout(() => save(), offline ? 4000 : 900); }
   onDestroy(() => { clearTimeout(saveT); clearTimeout(savedT); if (note && text !== note.content && !conflict) vault.save(note.path, text, note.hash).catch(() => toast(`Couldn’t save ${note!.title}`, { error: true })); });
 
-  async function setMode(m: 'read' | 'edit') { if (m === 'read' && !offline) await save(); mode = m; }
+  async function setMode(m: 'read' | 'book' | 'edit') { if (m !== 'edit' && !offline) await save(); mode = m; }
 
   // apply: an edit through the browser's own editing, so Ctrl Z still undoes it
   function apply(ed: TextEdit, select = false) {
@@ -172,6 +173,8 @@
   const items = $derived<MenuItem[]>([
     { id: 'rename', label: 'Rename or move…', icon: 'edit' },
     { id: 'copy', label: 'Copy link to this note', icon: 'link' },
+    { id: 'agent', label: 'Copy path for agent', icon: 'sparkles' },
+    ...(canReveal.ok ? [{ id: 'reveal', label: `Reveal in ${revealName(host)}`, icon: 'folder' }] : []),
     ...pdfMenuItem(way),
     { id: 'mono', label: 'Monospace editor', icon: 'type', checked: mono },
     { id: 'delete', label: 'Delete', icon: 'trash', danger: true, sep: true },
@@ -194,6 +197,8 @@
     if (id === 'rename') rename();
     else if (id === 'delete') remove();
     else if (id === 'pdf') pdf();
+    else if (id === 'agent') copyPath(note!.path);
+    else if (id === 'reveal') reveal(note!.path);
     else if (id === 'mono') { mono = !mono; try { localStorage.setItem('orbit.notes.mono', mono ? '1' : '0'); } catch { /* private mode */ } }
     else if (id === 'copy' && note) navigator.clipboard?.writeText(`[[${note.path.replace(/\.md$/i, '')}]]`).then(() => toast('Link copied'), () => toast('Couldn’t copy', { error: true }));
   }
@@ -221,11 +226,12 @@
         {:else}{fmtWhen(note.mtime)}{/if}
       </span>
       <div class="seg" role="radiogroup" aria-label="View">
-        <button type="button" role="radio" aria-checked={mode === 'read'} onclick={() => setMode('read')} title={`Read · ${mod} E`}><Icon name="book" size={14} /><span>Read</span></button>
+        <button type="button" role="radio" aria-checked={mode === 'read'} onclick={() => setMode('read')} title={`Read · ${mod} E`}><Icon name="note" size={14} /><span>Read</span></button>
+        <button type="button" role="radio" aria-checked={mode === 'book'} onclick={() => setMode('book')} disabled={!note.content.trim()} title="Book: pages that turn"><Icon name="book" size={14} /><span>Book</span></button>
         <button type="button" role="radio" aria-checked={mode === 'edit'} onclick={() => setMode('edit')} title={`Edit · ${mod} E`}><Icon name="pen" size={14} /><span>Edit</span></button>
       </div>
       <div class="mw">
-        <button type="button" class="ib sm press" class:on={menu} onclick={() => (menu = !menu)} aria-label="More" aria-haspopup="menu" aria-expanded={menu} title="More"><Icon name="ellipsis" size={17} /></button>
+        <button type="button" class="ib sm press" class:on={menu} onclick={() => (menu = !menu)} onpointerenter={askReveal} onfocus={askReveal} aria-label="More" aria-haspopup="menu" aria-expanded={menu} title="More"><Icon name="ellipsis" size={17} /></button>
         {#if menu}<Menu label="Note" {items} onpick={act} onclose={() => (menu = false)} />{/if}
       </div>
     </div>
@@ -252,6 +258,8 @@
       <textarea class="src" class:mono bind:this={area} bind:value={text} oninput={typed} onkeydown={edKey} spellcheck="true" aria-label={`Edit ${note.title}`}
         placeholder={'# Title\n\nWrite in Markdown. [[Links]] to other notes, #tags, - [ ] tasks.'}></textarea>
       <p class="hint keys"><span>Markdown · saves by itself</span><span><kbd>{mod}</kbd> <kbd>B</kbd> bold</span><span><kbd>{mod}</kbd> <kbd>I</kbd> italic</span><span><kbd>{mod}</kbd> <kbd>S</kbd> save now</span><span><kbd>Esc</kbd> read</span><span class="wc">{words} word{words === 1 ? '' : 's'}</span></p>
+    {:else if mode === 'book'}
+      <NoteBook title={note.title} {html} {path} onclose={() => (mode = 'read')} onclick={click} />
     {:else}
       {#if propList.length || note.tags.length}
         <dl class="props">

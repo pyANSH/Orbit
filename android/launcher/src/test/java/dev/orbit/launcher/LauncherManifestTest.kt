@@ -42,7 +42,7 @@ class LauncherManifestTest {
     @Test fun itListsOnlyWhatALauncherLists() {
         val queries = Regex("<queries>(.*?)</queries>", RegexOption.DOT_MATCHES_ALL).find(xml)!!.groupValues[1].replace(Regex("\\s+"), " ").trim()
         assertEquals(
-            """<intent> <action android:name="android.intent.action.MAIN" /> <category android:name="android.intent.category.LAUNCHER" /> </intent> <package android:name="${Deck.ORBIT_PACKAGE}" />""",
+            """<intent> <action android:name="android.intent.action.MAIN" /> <category android:name="android.intent.category.LAUNCHER" /> </intent> <intent> <action android:name="android.appwidget.action.APPWIDGET_UPDATE" /> </intent> <package android:name="${Deck.ORBIT_PACKAGE}" />""",
             queries,
         )
     }

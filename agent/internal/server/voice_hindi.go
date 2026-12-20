@@ -47,7 +47,7 @@ func (v *voiceState) heavyQuestion() voice.Transcriber {
 	if eng == nil || id != c.Speech() {
 		return nil
 	}
-	return heavyCommand{v: v, eng: eng, wait: heavyWait(id), lang: voice.LangHindiEnglish, model: id}
+	return heavyCommand{v: v, eng: eng, wait: heavyWait(id), lang: c.ReadLang(), model: id}
 }
 
 // langReader is a model that reads in a choice of languages (voice.Engine).
@@ -72,10 +72,18 @@ func (v *voiceState) heavyReadIn(ctx context.Context, eng heavyReader, samples [
 // claudePrompt is what Orbit adds to Claude Code's system prompt: claudecode.Prompt, and with Hindi and English chosen
 // how to read and answer a question in them.
 func (v *voiceState) claudePrompt() string {
-	if v.s.cfg.Get().Voice.Lang() == config.SpeechHindiEnglish {
+	c := v.s.cfg.Get().Voice
+	switch {
+	case c.ReadLang() == config.SpeechHindiEnglish:
 		return claudecode.Prompt + claudecode.PromptHindiEnglish
+	case c.ReadLang() == config.SpeechEnglish:
+		return claudecode.Prompt
 	}
-	return claudecode.Prompt
+	var names []string
+	for _, id := range c.Langs() {
+		names = append(names, config.SpeechLanguageName(id))
+	}
+	return claudecode.Prompt + claudecode.PromptLanguages(names)
 }
 
 // hindiView is Hindi and English's part of GET /api/voice (Settings → Voice → Speech model).

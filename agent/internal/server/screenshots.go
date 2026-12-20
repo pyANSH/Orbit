@@ -152,10 +152,14 @@ func shotName(raw, ext string, now time.Time) string {
 
 func (s *Server) defaultShotFolder() string { return filepath.Join(shotPictures(), shotFolderDir) }
 
-// shotFolder is where screenshots go: the configured folder, else the default.
+// shotFolder is where screenshots go: their own folder (chosen before there was one for all files), else the one files
+// are saved to (PROTOCOL 60.4), else the default.
 func (s *Server) shotFolder(c config.Screenshots) string {
 	if c.Folder != "" && config.ValidScreenshotsFolder(c.Folder) { // a hand-edited UNC path falls back too
 		return c.Folder
+	}
+	if dir := s.filesFolder(); dir != "" {
+		return dir
 	}
 	return s.defaultShotFolder()
 }
@@ -429,6 +433,7 @@ func (s *Server) getScreenshots(w http.ResponseWriter, r *http.Request) {
 // putScreenshots: PUT /api/phone/screenshots (local) with any subset of on / clipboard / save / folder ("" = the
 // default; else an absolute path, created on first use).
 func (s *Server) putScreenshots(w http.ResponseWriter, r *http.Request) {
+	st := s.cfgFor(r)
 	var in struct {
 		On        *bool   `json:"on"`
 		Clipboard *bool   `json:"clipboard"`
@@ -440,19 +445,13 @@ func (s *Server) putScreenshots(w http.ResponseWriter, r *http.Request) {
 	}
 	folder := ""
 	if in.Folder != nil {
-		folder = strings.TrimSpace(*in.Folder)
-		if folder != "" {
-			folder = filepath.Clean(folder)
-		}
-		if !config.ValidScreenshotsFolder(folder) {
+		var good bool
+		if folder, good = cleanSaveFolder(*in.Folder, s.defaultShotFolder()); !good {
 			writeErr(w, http.StatusBadRequest, "the folder must be a full path")
 			return
 		}
-		if folder == filepath.Clean(s.defaultShotFolder()) {
-			folder = ""
-		}
 	}
-	c, err := s.cfg.Update(func(c *config.Config) error {
+	c, err := st.Update(func(c *config.Config) error {
 		sc := &c.Screenshots
 		if in.On != nil {
 			sc.Off = !*in.On
@@ -470,6 +469,10 @@ func (s *Server) putScreenshots(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "couldn't save settings: "+err.Error())
+		return
+	}
+	if trial(r) {
+		ok(w)
 		return
 	}
 	s.syncShotPin("") // saving off or another folder: Orbit's Quick Access pin goes (PROTOCOL 31.3)

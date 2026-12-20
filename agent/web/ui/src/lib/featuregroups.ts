@@ -5,7 +5,8 @@
 // older PCs depend on them); a shown feature is only how they are presented here. Both tables are in the shared file
 // so every device shows the same features in the same groups: "shownFeatures" (id, words, parts, the main parts) and
 // "featureGroups" (id, words, the shown features in order). test/featuregroups.test.ts and the agent's
-// features_test.go hold them: every part in exactly one shown feature, every shown feature in exactly one group.
+// features_test.go hold them: every part in exactly one shown feature (or in "alwaysOn": parts that
+// simply work and aren't offered as a feature anywhere), every shown feature in exactly one group.
 //
 // A shown feature is on while any of its parts this computer has is on. Its switch turns on its main parts here (when
 // none of its main parts is here, the parts here that need no setup) and turns off every part. A feature none of whose
@@ -21,12 +22,14 @@ export interface ShownFeature {
 }
 export interface FeatureGroup { id: string; name: string; line: string; icon: string; features: string[] }
 
-const file = data as { shownFeatures: ShownFeature[]; featureGroups: Omit<FeatureGroup, 'icon'>[] };
+const file = data as { alwaysOn: string[]; shownFeatures: ShownFeature[]; featureGroups: Omit<FeatureGroup, 'icon'>[] };
 export const SHOWN: ShownFeature[] = file.shownFeatures;
+// ALWAYS_ON: the parts no page offers (the downloads watcher): their switch keeps its value and its API.
+export const ALWAYS_ON: string[] = file.alwaysOn;
 
 // The dashboard's own icons (lib/icons.ts): the phones draw their own.
 const GROUP_ICON: Record<string, string> = { everyday: 'sparkles', phone: 'phone', screens: 'monitor', desk: 'app_window', notes: 'note', voice: 'mic', dev: 'terminal', home: 'home' };
-const SHOWN_ICON: Record<string, string> = { media: 'music', remote: 'mouse', screen: 'monitor', automation: 'list_checks' };
+const SHOWN_ICON: Record<string, string> = { media: 'music', screen: 'monitor', automation: 'list_checks' };
 
 // Dashboard order. Everyday is on from the start and "Always useful" in setup.
 export const FEATURE_GROUPS: FeatureGroup[] = file.featureGroups.map((g) => ({ ...g, icon: GROUP_ICON[g.id] || 'other' }));
@@ -36,6 +39,12 @@ export const EVERYDAY = 'everyday';
 export const shownOf = (id: string) => (SHOWN.find((s) => s.id === id) || SHOWN.find((s) => s.parts.includes(id)))?.id || id;
 // partsOf: a shown feature's parts (every device's); a part or an unknown id is its only part.
 export const partsOf = (id: string) => SHOWN.find((s) => s.id === id)?.parts || [id];
+
+// WHOLE: the features of several parts that are one thing to people: their page has the one switch at its top and no
+// switch per part. A part left off by itself (a phone or an older Orbit can) is named there with a way to turn it on.
+export const WHOLE = new Set(['automation', 'clipboard', 'files', 'find', 'media', 'notifications', 'screen', 'voice']);
+// missingOf: the main parts of a feature that is on which are off by themselves.
+export const missingOf = (f: ShownHere, off: Set<string>) => (isOn(f, off) ? f.main.filter((x) => off.has(x)) : []);
 
 export interface ShownHere { id: string; name: string; line: string; icon: string; parts: string[]; main: string[] }
 export type GroupFeature = ShownHere;
@@ -90,7 +99,6 @@ export const NOTES: Record<string, FeatureNote[]> = {
   sharemouse: [{ text: 'Asks for Accessibility and Input Monitoring', on: ['mac'] }], // ShareMouse.svelte "needs"
   voice: [{ text: 'Downloads a speech model once' }, { text: 'Uses about 300 MB of memory while on' }], // lib/voice.ts COST
   claude: [{ text: 'Needs Claude Code on this computer' }, { text: 'Questions go to your own Claude account' }], // docs/FEATURES.md, FirstPerms
-  'pc-shots': [{ text: 'You pick a device to send them to' }], // ScreenshotSettings: needs a target
 };
 export const setupNote = 'Sets itself up when you turn it on';
 

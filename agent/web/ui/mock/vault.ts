@@ -43,10 +43,15 @@ function pdf(title: string, n: number): Buffer {
   return Buffer.from(out, 'latin1');
 }
 
+// a long note, for the Book view: chapters of text, lists, code, a table and a picture
+const PARA = 'The router sits in the hall, on the shelf above the meter, because that is the middle of the flat and the walls there are thin. It hands out addresses, keeps the guest network apart from ours, and restarts itself on the first Sunday of the month. When something is slow, look at the light on its front before anything else. ';
+const LONG = '# Home network\n\n' + PARA + '\n\n' + ['Cabling', 'Wi-Fi', 'Addresses', 'Storage', 'Backups', 'When it breaks', 'Cameras', 'Guests'].map((t, i) => `## ${t}\n\n${PARA}${PARA}\n\n${i % 3 === 0 ? '| Room | Device | Address |\n|---|---|---|\n| Hall | Router | 192.168.1.1 |\n| Study | NAS | 192.168.1.20 |\n| Study | Printer | 192.168.1.31 |\n| Kitchen | Screen | 192.168.1.44 |\n\n' : i % 3 === 1 ? '```sh\n# who is on the network\nip neigh show | sort\nping -c 3 192.168.1.1\nssh admin@192.168.1.20 "df -h /volume1 && uptime"\nrsync -a --delete ~/Photos/ nas:/volume1/photos/\n```\n\n' : '![The shelf](Files/beach.png)\n\n'}### What to check\n\n- The cable from the wall is in port 1.\n- The switch under the desk has power.\n- [ ] Label the two spare cables\n- [x] Write down the admin name\n\n${PARA}See [[Ideas]] for what is next.\n\n> Nothing here is urgent. Make tea first.\n\n${PARA}\n`).join('\n');
+
 function seed(): Map<string, Item> {
   const m = new Map<string, Item>();
   const put = (p: string, content: string, ago: number) => m.set(p, { content, mtime: now - ago * 60000 });
   put('Welcome.md', `# Welcome to Orbit Notes\n\nYour notes live in a plain folder on this PC and stay in sync with your other PCs. Open the same folder in **Obsidian** and it just works.\n\n- [[Ideas]] — a scratchpad\n- [[Projects/Orbit launch|Orbit launch]] — a project page\n- Files you drop in **Shared files** reach every PC\n\n> [!tip] For AI agents\n> Claude Code and other agents can search, read and write these notes with Orbit's MCP tools.\n\n#orbit #start\n`, 300);
+  put('Guides/Home network.md', LONG, 300);
   put('Ideas.md', `---\ntags: [ideas]\n---\n# Ideas\n\n- [ ] Notes widget on the island\n- [x] Sync the vault between PCs\n- [ ] ==Daily review== routine for agents\n\nSee also [[Welcome]] and [[Not written yet]].\n`, 40);
   put('Projects/Orbit launch.md', `---\nstatus: doing\nowner: Alex\ndue: 2026-11-30\n---\n# Orbit launch\n\n| Step | Owner | Done |\n|---|---|:-:|\n| Landing page | Alex | ✓ |\n| Release notes | Claude | |\n\n\`\`\`bash\n./build.sh --release\n\`\`\`\n\n![[Files/screenshot.png]]\n`, 15);
   put('Inbox/2026-11-14.md', `- 09:12 call the bank about the card #todo\n- 11:40 Claude: build passed on teams-concept\n`, 5);
@@ -264,6 +269,7 @@ export function vaultMock(publish: (type: string, data?: unknown) => void) {
       return json(res, 200, { hits: ks.map((k) => hit(k, tag ? '' : q.replace(/"/g, '').split(/\s+/)[0] || '')).sort((a, x) => x.mtime - a.mtime) }), true;
     }
     if (r === '/tags') { const c = new Map<string, number>(); for (const it of v.values()) if (it.content) for (const t of tagsOf(it.content)) c.set(t, (c.get(t) || 0) + 1); return json(res, 200, { tags: [...c].map(([tag, count]) => ({ tag, count })).sort((a, x) => x.count - a.count) }), true; }
+    if (r === '/reveal') return json(res, b.path ? 200 : 400, b.path ? { ok: true } : { error: 'which note?' }), true;
     if (r === '/recent') return json(res, 200, { hits: [...v.keys()].filter((k) => k.endsWith('.md')).map((k) => hit(k)).sort((a, x) => x.mtime - a.mtime).slice(0, Number(url.searchParams.get('limit')) || 12) }), true;
     if (r === '/file' && m === 'GET') {
       const k = find(path); if (!k) return json(res, 404, { error: 'not found' }), true;

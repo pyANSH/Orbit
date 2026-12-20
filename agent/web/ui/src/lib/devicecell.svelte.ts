@@ -4,12 +4,14 @@
 // once. Call deviceCell() while a component sets up (it holds $derived state).
 import { away } from './away.svelte'; // 5.1: a phone not at home while away is off
 import { batteryState, own } from './core';
-import { ACT, FIND_HUB_URL, actLabel, canSend, hostLabel, isAcc, isFindHub, isSelf, kindIcon, leftBehind, metaLine, nameOf, pendingText, primaryOf, spotMap } from './devices';
+import { ACT, FIND_HUB_URL, actLabel, can, canMirror, canSend, hostLabel, isAcc, isFindHub, isSelf, kindIcon, leftBehind, metaLine, nameOf, pendingText, primaryOf, spotMap } from './devices';
 import { NOT_HOME, NOT_HOME_WHY, notAtHome } from './homefirst';
 import { ringOf } from './ring';
 import { countLine, countOf } from './setupbar';
 import { host as thisHost } from './session.svelte';
 import { byId, extra, media, now, openUrl, ringOfAction, run, selfId, sendDropTo } from './store.svelte';
+import { featureOn } from './features.svelte';
+import { openSheet } from './ui.svelte';
 import type { Device } from './types';
 
 export function deviceCell(get: () => Device) {
@@ -28,7 +30,10 @@ export function deviceCell(get: () => Device) {
   const base = $derived(pend || lost?.text || (notHome ? NOT_HOME : metaLine(d, now(), hostLabel(host, selfId(), thisHost.here))));
   const primary = $derived(primaryOf(d, selfId()));
   const ringing = $derived(!!own(extra.ringing, d.id));
-  const shown = $derived(primary === 'ring' && ringing ? 'ring_stop' : primary);
+  // a phone's button is its screen, with the rest (ring, files, photos) in its menu (homepage/PhoneMore.svelte); while
+  // it rings, Stop
+  const phone = $derived(!acc && !self && !fh && d.kind === 'phone' && d.source === 'report');
+  const shown = $derived(primary === 'ring' ? (ringing ? 'ring_stop' : phone ? (d.online && featureOn('phone-screen') && canMirror(d) ? 'mirror' : '') : 'ring') : primary);
   const playing = $derived(d.media?.state === 'playing');
   const sendable = $derived(canSend(d, selfId()));
   // another PC's "9 of 14 features on" (its status says, lib/setupbar.ts countOf); this PC has Home's chip, and a
@@ -40,6 +45,8 @@ export function deviceCell(get: () => Device) {
   return {
     get d() { return d; },
     get name() { return nameOf(d); },
+    get phone() { return phone; },
+    get canRing() { return can(d, 'ring', selfId()); },
     get icon() { return kindIcon(d); },
     get self() { return self; },
     get acc() { return acc; },
@@ -66,8 +73,8 @@ export function deviceCell(get: () => Device) {
     get notHomeWhy() { return NOT_HOME_WHY; },
     /** the one primary action: '' when there is none */
     get action() { return shown; },
-    get actionLabel() { return shown === 'play_pause' ? (playing ? 'Pause' : 'Play') : shown === 'ring_stop' ? 'Stop' : actLabel(d, shown); },
-    get actionIcon() { return shown === 'play_pause' ? (playing ? 'pause' : 'play') : fh ? 'radar' : acc ? (ringing ? 'stop' : 'bell') : ACT[shown]?.[1] || 'other'; },
+    get actionLabel() { return shown === 'play_pause' ? (playing ? 'Pause' : 'Play') : shown === 'ring_stop' ? 'Stop' : shown === 'mirror' ? 'Phone screen' : actLabel(d, shown); },
+    get actionIcon() { return shown === 'play_pause' ? (playing ? 'pause' : 'play') : shown === 'mirror' ? 'phone' : fh ? 'radar' : acc ? (ringing ? 'stop' : 'bell') : ACT[shown]?.[1] || 'other'; },
     get ringing() { return ringing; },
     get busy() { return rs === 'busy'; },
     get actionOff() { return (rs === 'busy' && shown !== 'ring_stop') || notHome; },
@@ -78,6 +85,7 @@ export function deviceCell(get: () => Device) {
       ev?.stopPropagation();
       if (shown === 'play_pause') return media(d, 'play_pause'); // the media session, on PCs and phones alike
       if (shown === 'find') return openUrl(FIND_HUB_URL); // Orbit can't ring these; Google's Find Hub can
+      if (shown === 'mirror') return openSheet('mirror', d.id);
       if (shown) run(d, shown);
     },
     showSpot(ev?: Event) { ev?.stopPropagation(); if (spot) openUrl(spot); },

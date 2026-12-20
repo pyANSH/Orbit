@@ -71,6 +71,9 @@ func (s *Server) shareFilesOut(dev model.Device) (files bool) {
 	if !s.cfg.Get().ShareMouse.Clipboard || s.opt.Demo {
 		return false
 	}
+	if !s.shareClipOn(dev, true) { // not for this pair of systems: nor are the files' names
+		return shareHasFiles()
+	}
 	seq := clipSeq()
 	paths, _ := clipFiles()
 	if len(paths) == 0 {
@@ -162,10 +165,10 @@ func (s *Server) shareFilesSend(ctx context.Context, dev model.Device, paths []s
 		}
 	}
 	batch := config.RandomHex(8)
-	goos := crossOS(dev.OS) // each file as that system has its own (crossfs.go)
+	to := peerProfile(dev.Kind, dev.OS).Files // each file as that system has its own (crossfs.go)
 	sent := make([]clipEntry, 0, len(files)+len(dirs))
 	for _, d := range dirs {
-		rel := crossRelTo(d.Rel, goos)
+		rel := crossRelTo(d.Rel, to)
 		q := url.Values{"batch": {batch}, "rel": {rel}, "dir": {"1"}}
 		if platform.FileHidden(d.abs) {
 			q.Set("h", "1")
@@ -180,12 +183,12 @@ func (s *Server) shareFilesSend(ctx context.Context, dev model.Device, paths []s
 		if err != nil {
 			return 0, 0, nil, fmt.Errorf("couldn't read %s: %w", path.Base(f.Rel), err)
 		}
-		rel, body, size := crossRelTo(f.Rel, goos), io.Reader(io.LimitReader(fh, f.Size)), f.Size
+		rel, body, size := crossRelTo(f.Rel, to), io.Reader(io.LimitReader(fh, f.Size)), f.Size
 		if ext := strings.ToLower(path.Ext(f.Rel)); f.Size <= crossLinkMax && (ext == ".webloc" || ext == ".url") {
 			if b, rerr := io.ReadAll(body); rerr == nil {
 				body, size = bytes.NewReader(b), int64(len(b))
-				if r2, b2, ok := crossLink(f.Rel, b, goos); ok {
-					rel, body, size = crossRelTo(r2, goos), bytes.NewReader(b2), int64(len(b2))
+				if r2, b2, ok := crossLink(f.Rel, b, to); ok {
+					rel, body, size = crossRelTo(r2, to), bytes.NewReader(b2), int64(len(b2))
 				}
 			}
 		}
@@ -259,7 +262,7 @@ func (s *Server) shareFilesPeer(w http.ResponseWriter, r *http.Request) (*auth.P
 	switch {
 	case !in && !out:
 		writeErr(w, http.StatusForbidden, "these two PCs share no mouse")
-	case !cfg.ShareMouse.Clipboard:
+	case !cfg.ShareMouse.Clipboard || !s.clipPair(p.DeviceID).MouseFiles:
 		writeErr(w, http.StatusForbidden, "this PC doesn't share its clipboard with the mouse")
 	case !s.clipAllowed(p.DeviceID, false):
 		writeErr(w, http.StatusForbidden, permMessage(p, auth.PermClipboard))

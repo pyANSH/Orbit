@@ -122,6 +122,12 @@ object AgentMsgs {
 
     fun unread(items: List<AgentItem>): Int = items.count { !it.msg.read }
 
+    /** What "Delete all" removes: everything but the questions still open on their PC. */
+    fun deletable(items: List<AgentItem>): List<AgentItem> = items.filter { it.msg.state != AgentMsg.OPEN }
+
+    /** This answer to `DELETE /api/agent/messages` is an older PC's, which only deletes one message at a time. */
+    fun noDeleteAll(code: Int): Boolean = code == 404 || code == 405
+
     /** A question that still takes an answer (the PC marks it expired a little later than its time). */
     fun isOpen(m: AgentMsg, now: Instant = Instant.now()): Boolean =
         m.isQuestion && m.state == AgentMsg.OPEN && (m.expiresAt?.isAfter(now) ?: true)

@@ -78,6 +78,7 @@ struct NoteView: View {
                         Button { UIPasteboard.general.string = note?.text; store.toast = "Copied" } label: {
                             Label("Copy the note's text", systemImage: "doc.on.doc")
                         }
+                        Button { download() } label: { Label("Download", systemImage: "arrow.down.circle") }
                         Button { newName = note?.displayTitle ?? ""; renaming = true } label: {
                             Label("Rename", systemImage: "character.cursor.ibeam")
                         }
@@ -134,6 +135,23 @@ struct NoteView: View {
             } else {
                 store.toast = "There's no file called “\(p)” yet"
             }
+        }
+    }
+
+    /// The note as a file in Files › On My iPhone › Orbit.
+    @MainActor private func download() {
+        guard let text = note?.text else { return }
+        let name = Transfers.safeFileName(path.split(separator: "/").last.map(String.init) ?? "Note.md")
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        do {
+            try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+            let file = tmp.appendingPathComponent(name)
+            try Data(text.utf8).write(to: file)
+            try TransferCenter.keep(file)
+            store.toast = "Saved in Files › Orbit"
+        } catch {
+            store.toast = "Couldn’t save the note"
         }
     }
 

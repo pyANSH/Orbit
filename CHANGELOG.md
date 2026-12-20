@@ -13,6 +13,24 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 - **Back to your agent's chat.** A message, question or report from an agent running in T3 Code has an
   **Open in T3 Code** button on the island, the toast and in the Agent inbox: your PC wakes its screen and opens
   that very chat (after you sign in, if it was locked).
+- **Your phone is a deck when you turn it sideways.** On Orbit Launcher's home, lay the phone on its side: music
+  with an equalizer on the left, up to 12 of your shortcuts and commands as keys in the middle, and how much of
+  your Claude Code and Codex limits is used, with how many agents are working, on the right. An agent's question
+  shows there with its answers. Put a GIF, a photo or a pixel loop on any key. Settings → **Open the deck when
+  turned sideways** turns it off.
+- **Far fewer settings, on every device.** Each feature is one row in Settings with one switch and one short page.
+  Files, photos and screenshots are together, so are screens, mouse and keyboard (*Screens and control*), and coding
+  mode with the power saver (*Coding and power*). All keyboard shortcuts are on one page that warns when two clash.
+  What you had set keeps working, also where its row is gone.
+- **Settings file.** Settings → Settings file exports your settings as JSON and shows what would change before it
+  imports one. *Copy prompt for an AI agent* gives an agent what it needs to write that file with you. Pairings,
+  permissions, tokens and anything that runs a program are never in it.
+- **On by default now:** full access for your own devices on the network you confirmed as home (a permission you set to
+  Deny stays denied), PC screenshots to your devices' clipboard, the download watcher, and dictation that copies and
+  shows at the pointer.
+- **Notes read like a book.** A reading view with pages that turn, *Reveal* in the file manager and *Copy path for
+  agent*. Phones have **Download** on notes and files.
+- **Agent inbox:** **Delete all**, and messages delete themselves after 30 days. Open questions stay.
 - **AI agents (5.1.5).** The phone's call screen scrolls whole and keeps a red **Decline**, **Type** and **Speak**
   (check and edit what was heard before it goes) always in reach; a typed answer works next to the buttons too. Calls
   and the island show the project folder, git branch, a one-line summary and the command. Agents can say what they

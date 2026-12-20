@@ -50,11 +50,17 @@ func Network() model.Network {
 			}
 		}
 		if n.Type == "wifi" {
+			known := false // whether macOS said how the network is secured
 			if out, err := tool(3*time.Second, "/usr/sbin/ipconfig", "getsummary", iface); err == nil {
 				n.SSID = parseSSID(out)
+				n.Open, known = parseWifiSecurity(out)
 			}
-			if n.SSID == "" {
-				n.SSID = wifiSSID(iface)
+			if n.SSID == "" || !known {
+				ssid, open := wifiSSID(iface)
+				n.SSID = cmp.Or(n.SSID, ssid)
+				if !known {
+					n.Open = open
+				}
 			}
 		}
 	} else if err != nil && !strings.Contains(err.Error(), "not in table") {

@@ -52,7 +52,7 @@
   import { agentsLeast, attention, cards, normMonitor, sessionOf, type Ringing } from '../../lib/controlagents';
   import { filmNow, sources } from '../../lib/controlalert';
   import { GIVE, giveWay } from '../../lib/controlfit';
-  import { clockFace, columnParts, densityScale, gridColumns, hasBlock, portraitOrder, resting, themeOf, themeVars, type Block } from '../../lib/controllayout';
+  import { clockFace, columnParts, densityScale, gridColumns, hasBlock, portraitOrder, resting, themeOf, themeVars, windowLook, type Block } from '../../lib/controllayout';
   import { mon, seen, tick } from '../../lib/controlmon.svelte';
   import { unlockSound } from '../../lib/controlsound';
   import { safeArt } from '../../lib/core';
@@ -86,7 +86,8 @@
   });
 
   let vw = $state(globalThis.innerWidth || 0), vh = $state(globalThis.innerHeight || 0);
-  const layout = $derived(ctl.layout);
+  const own = $derived(!session.deskHere && !session.desk); // the control screen's own window
+  const layout = $derived(own ? windowLook(ctl.layout, ctl.view?.onTop) : ctl.layout);
   // the desk clock: the layout's, or the display's when the controls don't fit it (lib/controldesk.ts)
   const fits = $derived(fullFits(vw, vh));
   const deskOn = $derived(deskShows(layout.desk.on, vw, vh));
@@ -215,7 +216,7 @@
   {/if}
 {/snippet}
 
-<main class="ctl look-{theme.look.back} tile-{theme.look.tile} corner-{theme.look.corner} font-{theme.look.font}" class:ondesk={!!session.desk} class:light class:rest class:portrait class:film
+<main class="ctl look-{theme.look.back} tile-{theme.look.tile} corner-{theme.look.corner} font-{theme.look.font}" class:ondesk={!!session.desk || (own && ctl.view?.onTop === false)} class:light class:rest class:portrait class:film
   aria-label="Control screen" style:--dens={densityScale(layout.density)}
   style:--bg={vars['--bg']} style:--surface={vars['--surface']} style:--raised={vars['--raised']} style:--raised-hover={vars['--raised-hover']}
   style:--line={vars['--line']} style:--text={vars['--text']} style:--muted={vars['--muted']} style:--faint={vars['--faint']}

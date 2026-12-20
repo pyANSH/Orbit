@@ -215,7 +215,7 @@ func (e *Engine) Transcribe(samples []float32) (string, error) {
 	return e.TranscribeLang(samples, LangEnglish)
 }
 
-// TranscribeLang is Transcribe in the languages lang (LangEnglish or LangHindiEnglish). With LangHindiEnglish a model
+// TranscribeLang is Transcribe in the languages lang (LangEnglish, LangHindiEnglish or whisperLanguage's codes). With LangHindiEnglish a model
 // that can read Hindi (Model.Hindi) tells for each clip whether it is English or Hindi, and only those two: Whisper
 // picks the language from the clip's start and writes it all in that one (Hindi in Devanagari, the English words in it
 // as Whisper heard them, usually in Latin letters), never in a third. Any other model reads English as before.
@@ -227,14 +227,16 @@ func (e *Engine) TranscribeLang(samples []float32, lang string) (string, error) 
 	if e.rec == 0 {
 		return "", errors.New("the speech model is closed")
 	}
-	hindi := e.hindi && lang == LangHindiEnglish
+	if !e.hindi { // it reads only English
+		lang = LangEnglish
+	}
 	if e.longest == 0 || len(samples) <= e.longest {
-		return e.read(samples, hindi, nil)
+		return e.read(samples, lang, nil)
 	}
 	n := (len(samples) + e.longest - 1) / e.longest
 	var parts []string
 	for i := range n {
-		t, err := e.read(samples[i*len(samples)/n:(i+1)*len(samples)/n], hindi, nil)
+		t, err := e.read(samples[i*len(samples)/n:(i+1)*len(samples)/n], lang, nil)
 		if err != nil {
 			return "", err
 		}
@@ -275,17 +277,17 @@ func (e *Engine) TranscribeWords(samples []float32) (string, []WordAt, error) {
 		return "", nil, errors.New("the speech model is closed")
 	}
 	if e.longest > 0 && len(samples) > e.longest {
-		t, err := e.read(samples, false, nil)
+		t, err := e.read(samples, LangEnglish, nil)
 		return t, nil, err
 	}
 	var words []WordAt
-	t, err := e.read(samples, false, &words)
+	t, err := e.read(samples, LangEnglish, &words)
 	return t, words, err
 }
 
-// read reads one clip (e.lock held); hindi: in English or Hindi, whichever the clip is (a Whisper that can); words, if
-// set, gets the words and where each starts.
-func (e *Engine) read(samples []float32, hindi bool, words *[]WordAt) (string, error) {
+// read reads one clip (e.lock held) in the languages lang (TranscribeLang; only English unless e.hindi); words, if set,
+// gets the words and where each starts.
+func (e *Engine) read(samples []float32, lang string, words *[]WordAt) (string, error) {
 	st := call("SherpaOnnxCreateOfflineStream", e.rec)
 	if st == 0 {
 		return "", errors.New("the speech model failed")
@@ -293,10 +295,10 @@ func (e *Engine) read(samples []float32, hindi bool, words *[]WordAt) (string, e
 	defer call("SherpaOnnxDestroyOfflineStream", st)
 	if e.whisper {
 		tokens := whisperTokens
-		if hindi {
+		if lang != LangEnglish {
 			tokens = whisperTokensHindi
 		}
-		for _, o := range append([][2]string{{"max_tokens_per_second", tokens}}, whisperLanguage(hindi)...) {
+		for _, o := range append([][2]string{{"max_tokens_per_second", tokens}}, whisperLanguage(lang)...) {
 			key, _ := cstr(o[0])
 			val, _ := cstr(o[1])
 			call("SherpaOnnxOfflineStreamSetOption", st, uintptr(unsafe.Pointer(key)), uintptr(unsafe.Pointer(val)))

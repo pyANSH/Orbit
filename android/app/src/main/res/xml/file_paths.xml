@@ -9,6 +9,4 @@
     <cache-path name="clip" path="clip/" />
     <!-- an image received by clipboard sync (PROTOCOL 41): the latest one only, on the clipboard -->
     <cache-path name="clipimg" path="clipimg/" />
-    <!-- a file of Orbit Notes handed to another app ("Open with another app", docs/NOTES.md 4): the app's own cache -->
-    <cache-path name="vaultfiles" path="vault-files/" />
 </paths>

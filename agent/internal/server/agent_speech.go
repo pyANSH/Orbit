@@ -172,7 +172,7 @@ func (v *voiceState) speechAnswer(samples []float32) (text string, read speechRe
 			defer free()
 			h := heavyCommand{v: v, eng: r, wait: heavyWait(id), model: id, use: useDictation}
 			if hindi {
-				h.lang, read.lang = voice.LangHindiEnglish, config.SpeechHindiEnglish
+				h.lang, read.lang = c.DictReadLang(), c.DictReadLang()
 			}
 			read.model = id
 			final = &speechPieces{t: h, read: &read}
@@ -188,13 +188,9 @@ func (v *voiceState) speechAnswer(samples []float32) (text string, read speechRe
 // first ("" = the light model alone). The language is the one the user set: Dictation's own, else the voice
 // commands', in Hindi only with a model that can read it. loaded says whether a model is in memory now.
 func speechPick(c config.Voice, loaded func(id string) bool) (id string, hindi bool) {
-	lang := c.Dictation.Language
-	if lang != config.SpeechEnglish && lang != config.SpeechHindiEnglish {
-		lang = c.Lang()
-	}
 	for _, m := range []string{c.DictSpeech(), c.Speech()} {
 		if m != "" && m != config.SpeechLight && loaded(m) {
-			return m, lang == config.SpeechHindiEnglish && slices.Contains(config.SpeechHindiModels, m)
+			return m, c.DictReadLang() != config.SpeechEnglish && slices.Contains(config.SpeechHindiModels, m)
 		}
 	}
 	return "", false

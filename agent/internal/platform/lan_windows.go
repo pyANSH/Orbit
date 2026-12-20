@@ -37,7 +37,7 @@ func LANNets() []LANNet {
 		}
 		return a.metric < b.metric
 	})
-	var ssids map[string]string
+	var ssids map[string]wlanNet
 	var out []LANNet
 	for _, n := range nics {
 		if !n.up || n.virtual() || (n.ifType != ifTypeEthernet && n.ifType != ifTypeWiFi) {
@@ -57,7 +57,8 @@ func LANNets() []LANNet {
 			if ssids == nil {
 				ssids = wlanSSIDs()
 			}
-			ln.Name = ssids[strings.ToUpper(n.guid)]
+			w := ssids[strings.ToUpper(n.guid)]
+			ln.Name, ln.Open = w.ssid, w.open
 		} else {
 			ln.Name = profileName(n.network, n.gateway)
 		}

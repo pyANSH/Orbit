@@ -60,7 +60,7 @@ final class FeaturePagesTests: XCTestCase {
         }
         XCTAssertEqual(SettingsIndex.shown("phone").map(\.id), ["name", "orbit-id", "version"])
         XCTAssertEqual(SettingsIndex.shown("connections").map(\.id), ["home-network"])
-        XCTAssertEqual(SettingsIndex.items.count, 13)
+        XCTAssertEqual(SettingsIndex.items.count, 14)
         XCTAssertEqual(Set(SettingsIndex.items.map(\.id)).count, SettingsIndex.items.count, "ids are unique")
     }
 }

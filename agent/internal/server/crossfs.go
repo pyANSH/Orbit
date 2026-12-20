@@ -10,6 +10,8 @@ import (
 	"path"
 	"runtime"
 	"strings"
+
+	"orbit/internal/compat"
 )
 
 // Files and folders that go from a Mac to Windows or back, with the mouse or a paste, land as that system's own:
@@ -47,10 +49,10 @@ func crossJunk(name string, dir bool) bool {
 // crossTwins: a character Windows forbids in a name, and its full-width twin. ':' is the '/' Finder shows.
 var crossTwins = [][2]rune{{':', '／'}, {'<', '＜'}, {'>', '＞'}, {'"', '＂'}, {'|', '｜'}, {'?', '？'}, {'*', '＊'}, {'\\', '＼'}}
 
-// crossNameTo is the name one element of a path should have on goos's PC ("windows": no forbidden characters, and
-// no dot at the end, which Windows drops).
-func crossNameTo(name, goos string) string {
-	if goos != "windows" {
+// crossNameTo is the name one element of a path should have on a PC with these files' ways (f.WindowsNames: no
+// forbidden characters, and no dot at the end, which Windows drops).
+func crossNameTo(name string, f compat.Files) string {
+	if !f.WindowsNames {
 		return name
 	}
 	name = strings.Map(func(r rune) rune {
@@ -86,11 +88,11 @@ func crossNameHere(name string) string {
 	}, name)
 }
 
-// crossRelTo is a relative path ("Folder/sub/file") with each element named for goos's PC.
-func crossRelTo(rel, goos string) string {
+// crossRelTo is a relative path ("Folder/sub/file") with each element named for the peer (crossNameTo).
+func crossRelTo(rel string, f compat.Files) string {
 	parts := strings.Split(rel, "/")
 	for i, p := range parts {
-		parts[i] = crossNameTo(p, goos)
+		parts[i] = crossNameTo(p, f)
 	}
 	return strings.Join(parts, "/")
 }
@@ -98,17 +100,17 @@ func crossRelTo(rel, goos string) string {
 // crossLinkMax: a link file bigger than this is no link file.
 const crossLinkMax = 64 << 10
 
-// crossLink turns a web link file named rel into goos's kind: the new name and what it holds, or ok false when it
-// isn't one (or is already that system's).
-func crossLink(rel string, b []byte, goos string) (string, []byte, bool) {
+// crossLink turns a web link file named rel into the peer's kind (f.LinkExt): the new name and what it holds, or ok
+// false when it isn't one (or is already that system's, or the peer has none).
+func crossLink(rel string, b []byte, f compat.Files) (string, []byte, bool) {
 	ext := strings.ToLower(path.Ext(rel))
 	stem := strings.TrimSuffix(rel, path.Ext(rel))
 	switch {
-	case ext == ".webloc" && goos == "windows":
+	case ext == ".webloc" && f.LinkExt == ".url":
 		if u := weblocURL(b); u != "" {
 			return stem + ".url", []byte("[InternetShortcut]\r\nURL=" + u + "\r\n"), true
 		}
-	case ext == ".url" && goos == "darwin":
+	case ext == ".url" && f.LinkExt == ".webloc":
 		if u := urlFileURL(b); u != "" {
 			return stem + ".webloc", []byte(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -122,15 +124,6 @@ func crossLink(rel string, b []byte, goos string) (string, []byte, bool) {
 		}
 	}
 	return "", nil, false
-}
-
-// crossOS is a device's system as runtime.GOOS names it.
-func crossOS(os string) string {
-	switch strings.ToLower(os) {
-	case "macos", "mac", "darwin":
-		return "darwin"
-	}
-	return strings.ToLower(os)
 }
 
 // weblocURL is the URL of a .webloc (an XML property list; a binary one isn't read).

@@ -3,6 +3,7 @@
 // agent's tests and the phones), the dashboard's table of what each feature hides, and the lookups Quick search, Home
 // shortcuts use. The agent's half is server/features_test.go.
 import { describe, expect, test } from 'vitest';
+import { ALWAYS_ON, partsOf, shownOf } from '../src/lib/featuregroups';
 import { FEATURES, FEATURE_UI, featuresHere, offOf, palFeature, platformOf, shortcutFeature } from '../src/lib/features';
 import { settingsItems } from '../src/lib/settings';
 import { BUILTIN, normShortcuts } from '../src/lib/prefs';
@@ -78,7 +79,8 @@ describe('the dashboard table', () => {
     const feats = new Set(win.map((i) => i.feat).filter(Boolean));
     for (const f of feats) expect(Object.keys(FEATURE_UI), f).toContain(f);
     // every feature a PC has hides something here (Settings rows or Home cards), so turning one off shows
-    for (const id of Object.keys(FEATURE_UI)) expect(feats.has(id) || !!FEATURE_UI[id].home?.length, id).toBe(true);
+    // (a part of a merged page may have no row of its own: one switch is all of it; "downloads" is always on; Media is one switch and nothing else)
+    for (const id of Object.keys(FEATURE_UI)) if (!ALWAYS_ON.includes(id) && id !== 'sync') expect(partsOf(shownOf(id)).some((p) => feats.has(p) || !!FEATURE_UI[p]?.home?.length), id).toBe(true);
   });
 });
 

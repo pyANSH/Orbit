@@ -122,6 +122,7 @@ segments, control or bidi characters, `<>:"|?*`, a trailing space or dot, or a W
 | POST | `/api/vault/base/from-db?path=` | | `{path}`: writes `<database folder>/<name>.base` for the database (section 9); 409 if it exists |
 | GET | `/api/vault/settings` | | `{dir, defaultDir, sync, checklistDays, dirWarning?}` (dashboard only). `dirWarning`: the folder chosen before v5.1.1 is one `dir` now refuses; it keeps working, the text asks to move it |
 | PUT | `/api/vault/settings` | `{dir?, sync?, checklistDays?}` | same (dashboard only). `checklistDays`: 1, 3, 7, 30, or 0 = until deleted (section 8). `dir` (also `/api/vault/relocate`) may not be a drive's root, the home folder or above, a Startup folder, a hidden folder in the home folder (`.config`, `.local`, `.ssh`…), `AppData` (Windows), `~/Library` (macOS; its iCloud and Google Drive folders are fine), the system's settings and cache folders, or Documents or Desktop themselves (400) |
+| POST | `/api/vault/reveal` | `{path}` | `{ok}` show the note or file in this computer's file manager (dashboard only); 400 for an empty path |
 | POST | `/api/vault/sync` | | `{ok}` sync with every peer now (dashboard only) |
 | POST | `/api/app/pdf` | `{title}` or `{show: true}` | Download as PDF in Orbit's window on Windows (dashboard only; docs/PROTOCOL.md "A note as a PDF"): `{ok, native, name}` |
 

@@ -238,6 +238,15 @@ export async function deleteMsg(id: string) {
   try { await api(`/api/agent/messages/${enc(id)}`, { method: 'DELETE' }); } catch (e) { agents.list = before; agents.unread = unreadCount(before); throw e; }
 }
 
+// deleteAllMsgs: every message but the open questions (the agent keeps those too).
+export async function deleteAllMsgs() {
+  const before = agents.list;
+  agents.list = before.filter((m) => waiting(m, Date.now()));
+  agents.unread = unreadCount(agents.list);
+  for (const m of before) if (!agents.list.includes(m)) leavePage(m.id);
+  try { await api('/api/agent/messages', { method: 'DELETE' }); } catch (e) { agents.list = before; agents.unread = unreadCount(before); throw e; }
+}
+
 // ---- live sessions (docs/PROTOCOL.md 42): agents Orbit heard from through hooks or MCP — "Running now" ----
 export type SessionState = 'idle' | 'working' | 'needs' | 'done';
 // A step: a tool that ran (its one line: the command, the file) or what the user asked (PROTOCOL 42.4).

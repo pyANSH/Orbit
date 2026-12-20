@@ -27,7 +27,7 @@ describe('the shortcut opens voice', () => {
     const k = keyOf(raw)!;
     expect(launcherHint(k).text).toContain('Press Alt+Space and say what you want');
     expect(launcherHint({ ...k, launcher: 'search' }).text).toContain('opens the search box');
-    expect(launcherHint({ ...k, mic: false })).toEqual({ text: 'Choose a microphone in Settings → Voice.', tone: 'err' });
+    expect(launcherHint({ ...k, mic: false })).toEqual({ text: 'Choose a microphone on the Voice page.', tone: 'err' });
     expect(launcherHint({ ...k, installed: false }).tone).toBe('err');
     expect(launcherHint({ ...k, installing: true, progress: 0.42 }).text).toContain('42%');
     expect(launcherHint({ ...k, key: '' }).text).toContain('Press The shortcut');

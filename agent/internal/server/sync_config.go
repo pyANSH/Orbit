@@ -148,10 +148,12 @@ func (p *islandPut) apply(c *config.Island) {
 	if p == nil {
 		return
 	}
-	setBool(&c.Media, p.Media)
+	if p.Media != nil {
+		c.SetShown(*p.Media)
+	}
+	bar := c.Bar
 	setBool(&c.ThisPC, p.ThisPC)
 	setBool(&c.Bar, p.Bar)
-	setBool(&c.Reveal, p.Reveal)
 	setBool(&c.PopUp, p.PopUp)
 	setBool(&c.Shortcuts, p.Shortcuts)
 	setBool(&c.InShare, p.InShare)
@@ -212,6 +214,10 @@ func (p *islandPut) apply(c *config.Island) {
 		}
 		c.Design, c.Layout = *id, platform.LegacyLayoutOf(c.Look())
 	}
+	if c.Bar != bar { // hidden at rest there is nothing at the edge to open; showing again, there is
+		c.Reveal = c.Bar
+	}
+	setBool(&c.Reveal, p.Reveal)
 	setBool(&c.ShowTime, p.ShowTime)
 	setBool(&c.ShowDate, p.ShowDate)
 	if p.BatteryRing != nil {

@@ -605,6 +605,12 @@ func (s *Server) voiceRun(intent string) (string, error) {
 		}
 		return "Do Not Disturb for an hour", nil
 	case voice.DNDOff:
+		if s.cfg.Get().Sync.DND && s.dndOn() { // one Do Not Disturb for every device
+			if err := s.stopDND(); err != nil {
+				return "", err
+			}
+			return "Do Not Disturb off", nil
+		}
 		if !s.dndPaused() {
 			if s.dndOn() {
 				return "Do Not Disturb stays on for your quiet hours or another device", nil
@@ -722,8 +728,11 @@ type voiceView struct {
 	Meeting  meetView              `json:"meeting"` // over config.Voice's own (PROTOCOL 49.8)
 	Setup    voiceSetupView        `json:"setup"`   // one-click setup (voice_setup.go)
 	// what questions are said in (en | hi-en), and what Hindi and English needs here (49.15)
-	Language string    `json:"language"`
-	Hindi    hindiView `json:"hindi"`
+	Language string `json:"language"`
+	// … in full: the languages chosen, and all there are to choose from (they need a model of hindi.models)
+	Languages []string                `json:"languages"`
+	CanSpeak  []config.SpeechLanguage `json:"languageChoices"`
+	Hindi     hindiView               `json:"hindi"`
 	// how voice listens (PROTOCOL 49.22): live (always for "Orbit, …") | demand (only when a shortcut asks)
 	Listen string `json:"listen"`
 }
@@ -787,7 +796,7 @@ func (s *Server) voiceView() voiceView {
 	}
 	models := s.voice().modelViews()
 	return voiceView{Voice: c, Aliases: c.Aliases, Off: c.Off, Custom: c.Custom, Mid: c.MidOn(), Model: c.Speech(), Models: models, Heavy: heavyOf(models),
-		Language: c.Lang(), Hindi: s.voice().hindiView(),
+		Language: c.Lang(), Languages: c.Langs(), CanSpeak: config.SpeechLanguages, Hindi: s.voice().hindiView(),
 		Targets: ts, Status: s.voice().status(), Commands: voice.Commands, Prompts: voice.Prompts, Download: voice.DownloadSize(), Claude: cl,
 		Meeting: s.voice().meetView(), Setup: s.voice().setupView(), Listen: listenName(c)}
 }
@@ -847,11 +856,14 @@ type voicePut struct {
 	} `json:"meeting"` // listening to a meeting (PROTOCOL 49.8)
 	// what questions are said in: en | hi-en (PROTOCOL 49.15)
 	Language *string `json:"language"`
+	// … or any of config.SpeechLanguages, one or more (it replaces language)
+	Languages *[]string `json:"languages"`
 	// how voice listens: live | demand (PROTOCOL 49.22)
 	Listen *string `json:"listen"`
 }
 
 func (s *Server) putVoice(w http.ResponseWriter, r *http.Request) {
+	st := s.cfgFor(r)
 	var in voicePut
 	if !decode(w, r, &in) {
 		return
@@ -870,7 +882,7 @@ func (s *Server) putVoice(w http.ResponseWriter, r *http.Request) {
 		for _, t := range s.voiceTargets() {
 			labels[t.ID] = t.Label
 		}
-		old := s.cfg.Get().Voice.Custom
+		old := st.Get().Voice.Custom
 		for _, cu := range *in.Custom {
 			ph := strings.Join(strings.Fields(cu.Phrase), " ")
 			l, ok := labels[cu.Target]
@@ -949,6 +961,10 @@ func (s *Server) putVoice(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "the language is en or hi-en")
 		return
 	}
+	if l := in.Languages; l != nil && !new(config.Voice).SetLangs(*l) {
+		writeErr(w, http.StatusBadRequest, fmt.Sprintf("languages: 1 to %d of the ones Orbit can read", config.MaxSpeechLanguages))
+		return
+	}
 	if run := s.voice().meetNow(); in.Model != nil && *in.Model != config.SpeechLight && run != nil && run.heavy != nil &&
 		run.model != *in.Model { // one model besides the light one in memory: the meeting's stays till it ends
 		writeErr(w, http.StatusConflict, "stop the meeting first: it is read with "+modelName(run.model))
@@ -980,16 +996,19 @@ func (s *Server) putVoice(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var bad string
-	_, err := s.cfg.Update(func(c *config.Config) error {
+	_, err := st.Update(func(c *config.Config) error {
 		v := c.Voice
 		if m := in.Model; m != nil { // one may be chosen before it's installed: the light one reads till then
 			v.Model, v.Meeting.Model = *m, ""
 		}
 		if l := in.Language; l != nil {
-			v.Language = *l
+			v.Language, v.Languages = *l, nil
 			if *l == config.SpeechEnglish { // the default: unset, as in older configs
 				v.Language = ""
 			}
+		}
+		if l := in.Languages; l != nil {
+			v.SetLangs(*l)
 		}
 		if m := in.Meeting; m != nil {
 			switch {
@@ -1138,6 +1157,8 @@ func (s *Server) putVoice(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, bad)
 	case err != nil:
 		writeErr(w, http.StatusInternalServerError, err.Error())
+	case trial(r):
+		ok(w)
 	default:
 		voicePoke(s.voice().changed)
 		writeJSON(w, http.StatusOK, s.voiceView())

@@ -123,6 +123,12 @@ fun AgentScreen(openKey: String?, onBack: () -> Unit, onNote: (String) -> Unit) 
             AgentInbox.toast(context, r.text, long = !r.ok)
         }
     }
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) ConfirmDialog(
+        "Delete all messages?", "Delete all",
+        { confirmDelete = false; scope.launch { inbox.deleteAll()?.let { AgentInbox.toast(context, it, long = true) } } }, { confirmDelete = false },
+        text = "They go on every device. Questions still waiting for you stay. Orbit deletes messages itself after 30 days.",
+    )
     Column(Modifier.fillMaxSize().background(c.bg).navigationBarsPadding().imePadding()) {
         val waiting = remember(state.items, now.epochSecond / 5) { AgentMsgs.waiting(state.items, now).size }
         val status = when {
@@ -142,6 +148,7 @@ fun AgentScreen(openKey: String?, onBack: () -> Unit, onNote: (String) -> Unit) 
         }
         NotesHeader(if (shownKey != null && shown != null) AgentMsgs.kindLabel(shown.msg) else "Agents", status, dot, onBack = { if (shownKey != null) shownKey = null else onBack() }) {
             if (shownKey == null && state.unread > 0) IconBtn(R.drawable.ic_check, "Mark everything read", { scope.launch { inbox.markRead() } }, tint = c.text)
+            if (shownKey == null && AgentMsgs.deletable(state.items).isNotEmpty()) IconBtn(R.drawable.ic_trash, "Delete all messages", { confirmDelete = true }, tint = c.text)
         }
         ProgressLine(state.loading && !state.loaded)
         AnimatedContent(

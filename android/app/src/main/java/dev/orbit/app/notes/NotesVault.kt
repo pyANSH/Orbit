@@ -727,7 +727,7 @@ class NotesVault private constructor(private val app: Context) {
 
     class Download(val uri: android.net.Uri?, val mime: String, val canOpen: Boolean, val error: String?)
 
-    /** Fetches a file of the vault to Downloads/Orbit from the PC that works, and remembers where it went. */
+    /** Fetches a file of the vault to the Download folder from the PC that works, and remembers where it went. */
     suspend fun download(e: VaultEntry): Download {
         load()
         val order = order()

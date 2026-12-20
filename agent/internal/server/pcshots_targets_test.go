@@ -4,17 +4,14 @@ package server
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -24,55 +21,7 @@ import (
 	"orbit/internal/platform"
 )
 
-// PROTOCOL 31.4: screenshots to any of the paired devices, Copy first.
-
-func TestPCShotsTargetsSettings(t *testing.T) {
-	e := newPCShotEnv(t) // ph1 (phone) and peer1 (PC) paired
-	e.pair(t, "w1", "watch", "100.64.9.60")
-	for _, bad := range []string{`{"targets":["w1"]}`, `{"targets":["ph1","nope"]}`, `{"on":true,"targets":[]}`, `{"targets":[1]}`} {
-		if code, _ := e.put(bad); code != 400 {
-			t.Errorf("%s: %d", bad, code)
-		}
-	}
-	code, v := e.put(`{"on":true,"targets":["ph1"," peer1 ","ph1",""]}`)
-	if code != 200 || !v.On || strings.Join(v.Targets, ",") != "ph1,peer1" {
-		t.Fatalf("PUT: %d %+v", code, v)
-	}
-	kinds := map[string]string{}
-	for _, d := range v.Devices {
-		kinds[d.ID] = d.Kind
-	}
-	if len(kinds) != 2 || kinds["ph1"] != "phone" || kinds["peer1"] != "pc" { // the watch isn't offered
-		t.Fatalf("devices %+v", v.Devices)
-	}
-	// at most 8
-	ids := []string{}
-	for i := range 9 {
-		id := fmt.Sprint("pc", i)
-		e.pair(t, id, "pc", fmt.Sprintf("100.64.3.%d", i+1))
-		ids = append(ids, id)
-	}
-	many, _ := json.Marshal(map[string]any{"targets": ids})
-	if code, _ := e.put(string(many)); code != 400 {
-		t.Fatalf("9 targets: %d", code)
-	}
-	many, _ = json.Marshal(map[string]any{"targets": ids[:8]})
-	if code, v := e.put(string(many)); code != 200 || len(v.Targets) != 8 {
-		t.Fatalf("8 targets: %d %+v", code, v)
-	}
-	// an empty list alone is off
-	if code, v := e.put(`{"targets":[]}`); code != 200 || v.On || len(v.Targets) != 0 || e.cfg.Get().PCShots.On {
-		t.Fatalf("empty list: %d %+v", code, v)
-	}
-	// one target unpaired: the other stays
-	e.put(`{"on":true,"targets":["ph1","peer1"]}`)
-	if w := e.req("DELETE", "/api/paired/peer1", local, "session", ""); w.Code != 200 {
-		t.Fatalf("unpair: %d %s", w.Code, w.Body)
-	}
-	if v := e.srv.pcShotsView(e.cfg.Get()); !v.On || strings.Join(v.Targets, ",") != "ph1" {
-		t.Fatalf("after unpairing peer1: %+v", v)
-	}
-}
+// PROTOCOL 31.4: screenshots from other devices, Copy first; the switch of this PC's own in config.json.
 
 func TestPCShotsMigratePhone(t *testing.T) {
 	c := config.Memory(config.Config{ID: "self1", PCShots: config.PCShots{On: true, Phone: "ph1"}}).Get()
@@ -94,162 +43,29 @@ func TestPCShotsMigratePhone(t *testing.T) {
 	}
 }
 
-func TestPCShotFanout(t *testing.T) {
-	e := newPCShotEnv(t)
-	for i := 1; i <= 6; i++ {
-		e.pair(t, fmt.Sprint("pc", i), "pc", fmt.Sprintf("100.64.2.%d", i))
-	}
-	var mu sync.Mutex
-	inFlight, maxIn := 0, 0
-	calls := map[string]int{}
-	release := make(chan struct{})
-	old := shotPostTo
-	shotPostTo = func(_ *Server, _ context.Context, d config.Device, name string, data []byte, mime string) (int, string) {
-		mu.Lock()
-		inFlight++
-		maxIn = max(maxIn, inFlight)
-		calls[d.ID]++
-		mu.Unlock()
-		defer func() { mu.Lock(); inFlight--; mu.Unlock() }()
-		switch d.ID {
-		case "pc1": // hangs, then fails
-			<-release
-			return 0, "Couldn't reach Dev pc1"
-		case "pc2":
-			return http.StatusConflict, "off"
+// On is the default; what was turned off by hand stays off.
+func TestPCShotsDefault(t *testing.T) {
+	for raw, on := range map[string]bool{
+		`{"id":"self1"}`:                                         true, // before 4.0
+		`{"id":"self1","pcShots":{}}`:                            true, // never turned on: the old default wasn't stored
+		`{"id":"self1","pcShots":{"on":true,"targets":["pc1"]}}`: true,
+		`{"id":"self1","pcShots":{"targets":["pc1"]}}`:           false, // devices picked, switched off
+		`{"id":"self1","pcShots":{"on":false}}`:                  false,
+	} {
+		path := filepath.Join(t.TempDir(), "config.json")
+		os.WriteFile(path, []byte(raw), 0o600)
+		c, err := config.Read(path)
+		if err != nil || c.PCShots.On != on {
+			t.Errorf("read %s: on %v, %v", raw, c.PCShots.On, err)
 		}
-		time.Sleep(20 * time.Millisecond)
-		return http.StatusOK, ""
-	}
-	t.Cleanup(func() { shotPostTo = old })
-	if code, v := e.put(`{"on":true,"targets":["ph1","pc1","pc2","pc3","pc4","pc5","pc6"]}`); code != 200 || len(v.Targets) != 7 {
-		t.Fatalf("PUT %d %+v", code, v)
-	}
-	_, data, _ := testShot()
-	e.srv.deliverPCShot("Screenshot 1.png", data, "png", "k1")
-	count := func(ids ...string) (n int) {
-		mu.Lock()
-		defer mu.Unlock()
-		for _, id := range ids {
-			n += calls[id]
+		st, _, err := config.Load(path)
+		if err != nil || st.Get().PCShots.On != on {
+			t.Fatalf("%s: on %v, %v", raw, st.Get().PCShots.On, err)
 		}
-		return n
-	}
-	for end := time.Now().Add(3 * time.Second); time.Now().Before(end) && count("pc2", "pc3", "pc4", "pc5", "pc6") < 5; {
-		time.Sleep(10 * time.Millisecond)
-	}
-	if n := count("pc2", "pc3", "pc4", "pc5", "pc6"); n != 5 {
-		t.Fatalf("pc1 hanging held up the others: %v", calls)
-	}
-	if msgs := e.waitInbox(t, 2, time.Second); len(msgs) != 2 {
-		t.Fatalf("the phone: %+v", msgs)
-	}
-	mu.Lock()
-	if maxIn > shotFanout {
-		t.Errorf("%d PCs at once", maxIn)
-	}
-	mu.Unlock()
-	// the same screenshot again goes nowhere; a new one waits behind pc1's first (one at a time per PC)
-	e.srv.deliverPCShot("Screenshot 1 copy.png", data, "png", "k1")
-	e.srv.deliverPCShot("Screenshot 2.png", data, "png", "k2")
-	for end := time.Now().Add(3 * time.Second); time.Now().Before(end) && count("pc3", "pc4", "pc5", "pc6") < 8; {
-		time.Sleep(10 * time.Millisecond)
-	}
-	if count("pc1") != 1 || count("pc3", "pc4", "pc5", "pc6") != 8 {
-		t.Fatalf("calls %v", calls)
-	}
-	close(release)
-	e.srv.bg.Wait()
-	if count("pc1") != 2 {
-		t.Fatalf("pc1's second: %v", calls)
-	}
-	byID := map[string]pcShotDevJSON{}
-	for _, d := range e.srv.pcShotsView(e.cfg.Get()).Devices {
-		byID[d.ID] = d
-	}
-	if byID["pc1"].Error != "Couldn't reach Dev pc1" || byID["pc2"].Status != "Off on Dev pc2" || byID["pc3"] != (pcShotDevJSON{ID: "pc3", Name: "Dev pc3", Kind: "pc"}) {
-		t.Fatalf("statuses %+v", byID)
-	}
-	n := 0
-	for _, c := range e.srv.Cards() {
-		if c.ID == "pcshot:off:pc2" {
-			n++
+		st.Update(func(c *config.Config) error { c.PCShots.On = false; c.WatchDownloads = false; return nil })
+		if st, _, _ = config.Load(path); st.Get().PCShots.On || st.Get().WatchDownloads {
+			t.Errorf("%s: turned off, on after a restart", raw)
 		}
-	}
-	if n != 1 {
-		t.Fatalf("%d off cards for pc2", n)
-	}
-	e.put(`{"on":true}`) // saving clears them
-	for _, d := range e.srv.pcShotsView(e.cfg.Get()).Devices {
-		if d.Status != "" || d.Error != "" {
-			t.Fatalf("kept %+v", d)
-		}
-	}
-}
-
-// postShotTo goes through the agent client to the other PC's POST /api/shots/in with this PC's token.
-func TestPostShotTo(t *testing.T) {
-	const out = "out-token-for-lap1-0123456789abcdefghijkl"
-	var mu sync.Mutex
-	var got []*http.Request
-	var bodies [][]byte
-	answer := http.StatusOK
-	port, auths := fakeRemote(t, func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/api/ping":
-			json.NewEncoder(w).Encode(model.Ping{App: "orbit", ID: "lap1", Name: "Laptop"})
-		case "/api/status":
-			json.NewEncoder(w).Encode(model.Status{ID: "lap1", Name: "Laptop"})
-		case "/api/shots/in":
-			var b bytes.Buffer
-			b.ReadFrom(r.Body)
-			mu.Lock()
-			got, bodies = append(got, r), append(bodies, b.Bytes())
-			code := answer
-			mu.Unlock()
-			if code == http.StatusOK {
-				w.Write([]byte(`{"ok":true}`))
-				return
-			}
-			writeErr(w, code, "Screenshots from phones is off on Laptop")
-		default:
-			http.NotFound(w, r)
-		}
-	})
-	e := newEnv(t, onTailnet(port))
-	e.pairAgent(t, "lap1", "127.0.0.1", port, out)
-	e.reg.RefreshNow(context.Background())
-	d, _ := e.cfg.Get().Device("lap1")
-	_, data, _ := testShot()
-	if code, msg := e.srv.postShotTo(context.Background(), d, "Screenshot 1+2 50%.png", data, "image/png"); code != 200 || msg != "" {
-		t.Fatalf("post: %d %q", code, msg)
-	}
-	mu.Lock()
-	r := got[0]
-	if !bytes.Equal(bodies[0], data) || r.Header.Get("Content-Type") != "image/png" || r.Header.Get("X-Orbit-From-Kind") != "pc" ||
-		shotName(r.Header.Get(nameHeader), "png", time.Now()) != "Screenshot 1+2 50%.png" {
-		t.Fatalf("request %v", r.Header)
-	}
-	answer = http.StatusConflict
-	mu.Unlock()
-	found := false
-	for _, a := range auths() {
-		found = found || a == "/api/shots/in Bearer "+out
-	}
-	if !found {
-		t.Fatalf("auths %v", auths())
-	}
-	if code, _ := e.srv.postShotTo(context.Background(), d, "a.png", data, "image/png"); code != http.StatusConflict {
-		t.Fatalf("off: %d", code)
-	}
-	mu.Lock()
-	answer = http.StatusNotFound
-	mu.Unlock()
-	if code, msg := e.srv.postShotTo(context.Background(), d, "a.png", data, "image/png"); code != 404 || !strings.Contains(msg, "Update Orbit on") {
-		t.Fatalf("old PC: %d %q", code, msg)
-	}
-	if code, msg := e.srv.postShotTo(context.Background(), config.Device{ID: "ghost", Name: "Ghost"}, "a.png", data, "image/png"); code != 0 || msg != "Couldn't reach Ghost" {
-		t.Fatalf("unknown: %d %q", code, msg)
 	}
 }
 

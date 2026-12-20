@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -91,8 +90,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.orbit.app.R
-import dev.orbit.app.msg.FileSaver
-import dev.orbit.app.notes.NotesFiles
 import dev.orbit.app.notes.NotesPicker
 import dev.orbit.app.notes.NotesVault
 import dev.orbit.shared.ApiResult
@@ -203,7 +200,7 @@ fun NotesScreen(preferredPc: String?, openNote: String? = null, onBack: () -> Un
         scope.launch { refreshing = true; vault.sync(preferredPc); now = Instant.now(); refreshing = false }
     }
 
-    // A tap on a file opens it here (docs/NOTES.md 4, NotesFileViewer.kt); nothing goes to Downloads unless "Save to phone".
+    // A tap on a file opens it here (docs/NOTES.md 4, NotesFileViewer.kt); nothing goes to Downloads unless "Download".
     fun openFile(e: VaultEntry) {
         when (VaultFiles.kind(e.path)) {
             VaultFiles.Kind.PICTURE -> viewing = e.path to ""
@@ -211,7 +208,7 @@ fun NotesScreen(preferredPc: String?, openNote: String? = null, onBack: () -> Un
             else -> opened = e
         }
     }
-    // Save to phone and Open with another app (also Meetings' sound player): vaultFileActions below.
+    // Download (also Meetings' sound player): vaultFileActions below.
     val fileActions = remember { vaultFileActions(context, vault, scope) { text, action, run -> snack = text?.let { Snack(it, action, run) } } }
     fun open(path: String, terms: List<String> = emptyList()) {
         val file = state.entries.firstOrNull { it.path == path }
@@ -323,9 +320,10 @@ fun NotesScreen(preferredPc: String?, openNote: String? = null, onBack: () -> Un
                             IconBtn(R.drawable.ic_edit, "Edit as note", { push(NotesPage.Edit(page.path)) }, tint = c.text)
                             Box {
                                 var menu by remember { mutableStateOf(false) }
-                                IconBtn(R.drawable.ic_more, "More: keep longer, rename or remove", { menu = true }, tint = c.text)
+                                IconBtn(R.drawable.ic_more, "More: download, rename or remove", { menu = true }, tint = c.text)
                                 OrbitMenu(menu, { menu = false }) {
                                     if (list.expires != null) MenuItem("Keep longer", R.drawable.ic_pin) { menu = false; keeping = page.path }
+                                    MenuItem("Download", R.drawable.ic_download) { menu = false; state.notes[page.path]?.entry()?.let(fileActions.save) }
                                     MenuItem("Rename", R.drawable.ic_edit) { menu = false; renaming = state.notes[page.path]?.entry() }
                                     MenuItem("Remove", R.drawable.ic_trash, danger = true) { menu = false; deleting = state.notes[page.path]?.entry() }
                                 }
@@ -342,8 +340,9 @@ fun NotesScreen(preferredPc: String?, openNote: String? = null, onBack: () -> Un
                             IconBtn(R.drawable.ic_edit, "Edit", { push(NotesPage.Edit(page.path)) }, tint = c.text)
                             Box {
                                 var menu by remember { mutableStateOf(false) }
-                                IconBtn(R.drawable.ic_more, "More: rename or delete", { menu = true }, tint = c.text)
+                                IconBtn(R.drawable.ic_more, "More: download, rename or delete", { menu = true }, tint = c.text)
                                 OrbitMenu(menu, { menu = false }) {
+                                    MenuItem("Download", R.drawable.ic_download) { menu = false; state.notes[page.path]?.entry()?.let(fileActions.save) }
                                     MenuItem("Rename", R.drawable.ic_edit) { menu = false; renaming = state.notes[page.path]?.entry() }
                                     MenuItem("Delete", R.drawable.ic_trash, danger = true) { menu = false; deleting = state.notes[page.path]?.entry() }
                                 }
@@ -439,6 +438,7 @@ fun NotesScreen(preferredPc: String?, openNote: String? = null, onBack: () -> Un
             Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 24.dp)) {
                 Text(e.label, style = MaterialTheme.typography.headlineSmall, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 8.dp, bottom = 8.dp).semantics { heading() })
+                if (!e.isFolder) SheetRow(R.drawable.ic_download, "Download", "To this phone's Download folder") { acting = null; fileActions.save(e) }
                 SheetRow(R.drawable.ic_edit, "Rename", if (e.isNote) "Links to it in other notes follow" else "On all your PCs") { acting = null; renaming = e }
                 SheetRow(R.drawable.ic_trash, "Delete", "To the vault's trash on your PCs") { acting = null; deleting = e }
             }
@@ -529,44 +529,23 @@ fun NotesScreen(preferredPc: String?, openNote: String? = null, onBack: () -> Un
     }
 }
 
-/** The largest file "Open with another app" copies into the app's cache first (Save to phone takes any size). */
-private const val OPEN_WITH_MAX = VaultFiles.CACHE_MAX
-
 /**
- * What a vault file's player and viewers offer (FileActions): Save to phone (to Downloads/Orbit, the person's own copy,
- * used first from then on) and Open with another app (the phone's copy, or one fetched into the app's cache, handed
- * over read-only). [say] shows a line with an optional action, or clears it (null). Notes and Meetings use the same.
+ * What a vault file's player and viewers offer (FileActions): Download, into the phone's own Download folder (the
+ * person's copy, used first from then on). [say] shows a line with an optional action, or clears it (null). Notes and
+ * Meetings use the same.
  */
 internal fun vaultFileActions(
     context: Context, vault: NotesVault, scope: kotlinx.coroutines.CoroutineScope, say: (String?, String?, (() -> Unit)?) -> Unit,
 ): FileActions = FileActions(
-    openWith = { e ->
-        scope.launch {
-            val files = NotesFiles.get(context)
-            say("Getting ${e.name}…", null, null)
-            val uri = when (val g = files.copy(vault, e, OPEN_WITH_MAX)) {
-                is NotesFiles.Got.Ok -> when (val s = g.source) {
-                    is NotesFiles.Source.Saved -> s.uri
-                    is NotesFiles.Source.Cached -> runCatching { files.shareUri(s.file) }.getOrNull()
-                    is NotesFiles.Source.Stream -> null
-                }
-                NotesFiles.Got.Away -> { say("The PC isn't reachable. ${e.name} isn't on this phone.", null, null); return@launch }
-                is NotesFiles.Got.Failed -> { say(g.why, null, null); return@launch }
-                is NotesFiles.Got.TooBig -> { say("${e.name} is ${Format.bytes(g.size)}. Save it to the phone instead.", null, null); return@launch }
-            }
-            say(null, null, null)
-            if (uri == null || !viewFile(context, uri, FileSaver.mimeOf(e.name))) say("No app on this phone opens ${e.name}", null, null)
-        }
-    },
     save = { e ->
         scope.launch {
-            say("Saving ${e.name}…", null, null)
+            say("Downloading ${e.name}…", null, null)
             val d = vault.download(e)
             when {
                 d.error != null -> say(d.error, null, null)
-                d.canOpen && d.uri != null && d.mime == Vault.APK_MIME -> say("${e.name} is in Downloads/Orbit", "Install") { viewFile(context, d.uri, d.mime) }
-                d.canOpen && d.uri != null -> say("${e.name} is in Downloads/Orbit", "Open") { viewFile(context, d.uri, d.mime) }
-                else -> say("${e.name} is in Downloads/Orbit", null, null)
+                d.canOpen && d.uri != null && d.mime == Vault.APK_MIME -> say("${e.name} is in your Download folder", "Install") { viewFile(context, d.uri, d.mime) }
+                d.canOpen && d.uri != null -> say("${e.name} is in your Download folder", "Open") { viewFile(context, d.uri, d.mime) }
+                else -> say("${e.name} is in your Download folder", null, null)
             }
         }
     },
@@ -782,7 +761,7 @@ private fun EntryRow(e: VaultEntry, state: NotesVault.State, counts: Map<String,
         VaultBases.isBase(e.path) -> NotesRow(
             R.drawable.ic_layout, e.name.removeSuffix(VaultBases.EXT), "Base", meta = ago(e.mtime), onClickLabel = "Open", onLongClick = more, onClick = onClick,
         )
-        else -> NotesRow(R.drawable.ic_file, e.name, Format.bytes(e.size), meta = ago(e.mtime), onClickLabel = "Download and open", onLongClick = more, onClick = onClick)
+        else -> NotesRow(R.drawable.ic_file, e.name, Format.bytes(e.size), meta = ago(e.mtime), onClickLabel = "Open", onLongClick = more, onClick = onClick)
     }
 }
 
