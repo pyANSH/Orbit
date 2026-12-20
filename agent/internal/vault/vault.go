@@ -1065,6 +1065,9 @@ func (v *Vault) keepLocked(o Origin, it *item, newHash string) (undo func(), err
 	return func() { _ = os.Rename(dst, fp) }, nil
 }
 
+// WaitPrune waits for the PruneTrash a delete started, if one runs (for tests, before they remove the folder).
+func (v *Vault) WaitPrune() { v.pruning.Wait() }
+
 // PruneTrash removes from .trash Orbit's dated folders older than trashKeep, counted from the time in trashSinceFile
 // at the earliest (written the first time it runs: what an older Orbit kept for ever gets 30 days from the update).
 // Entries that aren't Orbit's dated folders (another app's) are left alone. It lists without v.mu, so a long trash
