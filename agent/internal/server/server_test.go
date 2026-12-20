@@ -174,6 +174,15 @@ func newEnv(t *testing.T, mod func(*Options, *registry.Options)) *env {
 	e.srv = New(opt)
 	// a call's pause/resume runs in the background: it ends with its test, never later against the next test's mediaNow
 	t.Cleanup(func() { waitFor(t, "call media", e.srv.calls.media.idle) })
+	// a delete's background prune of .trash ends before the notes folder is removed
+	t.Cleanup(func() {
+		e.srv.vlt.mu.Lock()
+		v := e.srv.vlt.v
+		e.srv.vlt.mu.Unlock()
+		if v != nil {
+			v.WaitPrune()
+		}
+	})
 	return e
 }
 
