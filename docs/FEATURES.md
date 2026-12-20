@@ -397,6 +397,13 @@ so at the top. Windows, macOS and Linux each share their own mouse and keyboard 
   desktops that allow input capture); on a Wayland desktop that doesn't, **Ctrl+Alt and an arrow key** move it to the
   device on that side, and the page says so instead.
 
+- A Mac's keyboard on a Windows PC: Command is Ctrl, Option is Alt, Control is the Windows key; Command+Shift+4 opens
+  the snipping overlay [Mac → Windows].
+- UAC prompts and windows run as administrator on a Windows PC, once its admin password was typed on the page (Orbit
+  keeps a key made from it, not the password); without it the mouse comes home while one is open [PC → Windows].
+- While the mouse is on a PC whose sound plays here, the volume keys turn only that sound up and down [Mac].
+- A program recording on a PC whose sound plays here, a call or a dictation, hears this PC's microphone while it
+  records, up to 15 s after; a notification says so once. `shareMouse.micOff` in config.json turns it off [PC ↔ PC].
 - Set up on the PC only: the page draws this PC's screens to scale (numbered when there are two or more) and each of
   your other PCs and Android phones as a tile of its size on the side it's on. Drag a tile (mouse or touch) along a
   side or to another side or screen; it always lands on a free spot (never where another screen touches that side,

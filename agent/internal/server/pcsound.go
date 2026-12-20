@@ -83,6 +83,7 @@ func (s *Server) pcListenStream(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusForbidden, permMessage(p, auth.PermListen))
 		return
 	}
+	defer s.pcMicFollow(r.Context(), p)() // programs here hear that PC's microphone meanwhile (pcmic.go)
 	s.listenServe(w, r, linkPCListen, false, r.URL.Query().Get("mute") == "1")
 }
 
@@ -323,12 +324,14 @@ func (s *Server) pcSoundPlay(ctx context.Context, dev model.Device) (state strin
 	buf := make([]byte, pcSoundReadBytes)
 	var part []byte // a frame split between reads
 	total := 0
+	gain := 1.0 // the last gain applied (sharevolume.go)
 	for {
 		n, err := resp.Body.Read(buf)
 		if n > 0 {
 			idle.Reset(pcSoundIdle)
 			b := append(part, buf[:n]...)
 			whole := len(b) / pcSoundFrame * pcSoundFrame
+			volApply(b[:whole], &gain, s.pcVolGain(dev.ID))
 			player.Write(b[:whole])
 			part = append([]byte(nil), b[whole:]...)
 			total += whole

@@ -23,9 +23,10 @@ export type Via = 'app' | 'adb';
 // free: another PC, which lies on the plane instead of on one side (lib below, "the plane"): displays are its
 // displays from the top left of the box round them (this PC's pixels; tile is that box), spot is where that top left
 // lies on this PC's desktop (missing: not placed).
-// sound: this PC plays that PC's sound (missing: it doesn't): how that goes now.
+// sound: this PC plays that PC's sound (missing: it doesn't): how that goes now. admin: this PC keeps that Windows PC's
+// admin password (its key), so the mouse works on UAC prompts there; adminCan: that PC's Orbit takes one.
 export type SoundState = 'playing' | 'waiting' | 'offline' | 'refused' | 'cant' | 'update' | 'nooutput';
-export interface ShareDevice { id: string; name: string; kind: 'pc' | 'phone'; os: string; tile: Size; state: ShareState; place?: Place; via?: Via; why?: Via; free?: boolean; displays?: Rect[]; spot?: Point; sound?: SoundState }
+export interface ShareDevice { id: string; name: string; kind: 'pc' | 'phone'; os: string; tile: Size; state: ShareState; place?: Place; via?: Via; why?: Via; free?: boolean; displays?: Rect[]; spot?: Point; sound?: SoundState; admin?: boolean; adminCan?: boolean }
 // how the mouse leaves this PC (SHAREX-CONTRACT 3): pushed off a side ("edge"), or Ctrl+Alt and an arrow key ("keys",
 // where the system doesn't let Orbit see the pointer reach a side). A need: something the person must allow first;
 // "open" = the agent opens the system page (POST /api/sharemouse/fix), "copy" = a command line to run.
@@ -87,6 +88,8 @@ export function normShare(v: unknown): Share {
       ...(free ? { free, displays: displays.length ? displays : [{ x: 0, y: 0, ...tile }] } : {}), ...(spot ? { spot } : {}),
       ...(d.kind === 'phone' && isVia(d.via) ? { via: d.via } : {}), ...(d.kind === 'phone' && d.state === 'setup' && isVia(d.why) ? { why: d.why } : {}),
       ...(d.kind !== 'phone' && SOUNDS.includes(d.sound) ? { sound: d.sound } : {}),
+      ...(d.kind !== 'phone' && d.admin === true ? { admin: true } : {}),
+      ...(d.kind !== 'phone' && d.adminCan === true ? { adminCan: true } : {}),
     };
   });
   // a need without words or a way to act on it is left out (an "open" one the page can't open, a "copy" with no command)

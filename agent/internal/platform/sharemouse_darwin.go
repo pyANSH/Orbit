@@ -585,7 +585,15 @@ func macTapEvent(proxy, typ, ev, info uintptr) (ret uintptr) {
 			touch()
 			return ev
 		}
-		outs, known := s.keys.event(int(t), uint16(ms.getInt(ev, fieldKeycode)), ms.getFlags(ev), s.ctrlForCmd)
+		code := uint16(ms.getInt(ev, fieldKeycode))
+		outs, known := s.keys.event(int(t), code, ms.getFlags(ev), s.ctrlForCmd)
+		if _, _, isMod := macModifierKind(code); isMod && t != macEvFlagsChanged {
+			// A modifier that comes as a plain key press was posted by a program, not typed. It goes over as the
+			// key it is by position (Command: the Windows key), and one left down there turns every letter into a
+			// shortcut, so each is said with where it came from.
+			flags, pid, n, hid := ms.getFlags(ev), ms.getInt(ev, fieldSourcePID), len(outs), info == macTapHID
+			go log.Printf("sharemouse: key code %#x (event type %d, flags %#x, from pid %d, keyboard tap %v) sent %d key event(s) over", code, t, flags, pid, hid, n)
+		}
 		if !known || len(outs) == 0 {
 			swallow = touch() // a key that isn't sent (Fn, JIS keys), or Command waiting for the next key
 			break

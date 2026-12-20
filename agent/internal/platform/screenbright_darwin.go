@@ -497,6 +497,9 @@ const (
 	sysSubtypeAuxKeys = 8  // the keyboard's special keys
 	nxBrightnessUp    = 2  // NX_KEYTYPE_BRIGHTNESS_UP
 	nxBrightnessDown  = 3
+	nxSoundUp         = 0 // NX_KEYTYPE_SOUND_UP
+	nxSoundDown       = 1
+	nxMute            = 7
 	nxKeyDown         = 0x0A
 )
 
@@ -600,6 +603,9 @@ func macBrightKeyEvent(proxy, typ, ev, info uintptr) (ret uintptr) {
 		return ev
 	}
 	key, down := (data1>>16)&0xFFFF, (data1>>8)&0xFF == nxKeyDown
+	if key == nxSoundUp || key == nxSoundDown || key == nxMute {
+		return macVolumeKey(ev, key, down)
+	}
 	if key != nxBrightnessUp && key != nxBrightnessDown {
 		return ev
 	}
@@ -618,5 +624,45 @@ func macBrightKeyEvent(proxy, typ, ev, info uintptr) (ret uintptr) {
 		return 0
 	}
 	k.taken[i].Store(false)
+	return ev
+}
+
+// The volume keys ride on the same tap (it runs while the brightness keys are watched): SetVolumeKeys says who is
+// asked at each press.
+var (
+	macVolumeTake  atomic.Pointer[func(step int) bool]
+	macVolumeTaken [3]atomic.Bool // up, down, mute: its press was taken, so its release is too
+)
+
+// SetVolumeKeys calls take at every press of a volume key (held: again and again) on the tap's thread: step +1 up,
+// -1 down, 0 mute. true takes the press from macOS; false leaves it to change this Mac's volume. take must not block.
+// nil stops asking. The keys are only seen while WatchBrightKeys watches.
+func SetVolumeKeys(take func(step int) bool) {
+	if take == nil {
+		macVolumeTake.Store(nil)
+		return
+	}
+	macVolumeTake.Store(&take)
+}
+
+func macVolumeKey(ev uintptr, key int, down bool) uintptr {
+	i, step := 0, 1
+	switch key {
+	case nxSoundDown:
+		i, step = 1, -1
+	case nxMute:
+		i, step = 2, 0
+	}
+	if !down {
+		if macVolumeTaken[i].Swap(false) {
+			return 0
+		}
+		return ev
+	}
+	if t := macVolumeTake.Load(); t != nil && (*t)(step) {
+		macVolumeTaken[i].Store(true)
+		return 0
+	}
+	macVolumeTaken[i].Store(false)
 	return ev
 }

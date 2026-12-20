@@ -30,6 +30,10 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   shows at the pointer.
 - **Notes read like a book.** A reading view with pages that turn, *Reveal* in the file manager and *Copy path for
   agent*. Phones have **Download** on notes and files.
+- **Shared mouse between a Mac and a Windows PC.** The Mac's keyboard is laid out for Windows there: Command is Ctrl,
+  Option is Alt, Control is the Windows key. Command+Shift+4 opens Windows' snipping overlay. UAC prompts and admin
+  windows take the Mac's mouse once you type that PC's admin password. The volume keys turn down only the other PC's
+  sound while the mouse is there, and a call or dictation on a PC whose sound plays here hears this PC's microphone.
 - **Agent inbox:** **Delete all**, and messages delete themselves after 30 days. Open questions stay.
 - **AI agents (5.1.5).** The phone's call screen scrolls whole and keeps a red **Decline**, **Type** and **Speak**
   (check and edit what was heard before it goes) always in reach; a typed answer works next to the buttons too. Calls

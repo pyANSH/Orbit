@@ -80,7 +80,7 @@ func TestBrightBarPicture(t *testing.T) {
 	}
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	img := image.NewRGBA(image.Rect(0, 0, 640, 420))
+	img := image.NewRGBA(image.Rect(0, 0, 640, 760))
 	for i := range img.Pix {
 		img.Pix[i] = 0x80
 		if i%4 == 3 {
@@ -89,10 +89,12 @@ func TestBrightBarPicture(t *testing.T) {
 	}
 	y := 20
 	for _, shot := range []struct {
-		dpi   uint32
-		level float64
-	}{{96, 0.15}, {96, 0.69}, {96, 1}, {144, 0.3}, {192, 0.05}} {
-		if !brightBarPaint(shot.dpi, shot.level) {
+		dpi        uint32
+		level      float64
+		vol, muted bool
+	}{{96, 0.15, false, false}, {96, 0.69, false, false}, {96, 1, false, false}, {144, 0.3, false, false}, {192, 0.05, false, false},
+		{96, 0.3, true, false}, {96, 0.8, true, false}, {144, 0.5, true, true}} {
+		if !brightBarPaint(shot.dpi, shot.level, shot.vol, shot.muted) {
 			t.Fatal("the bar couldn't be drawn")
 		}
 		c := &brightBar.canvas
