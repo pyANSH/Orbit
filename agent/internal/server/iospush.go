@@ -9,8 +9,6 @@ import (
 	"encoding/base64"
 	"net/http"
 	"os"
-	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -193,18 +191,6 @@ func (s *Server) getPush(w http.ResponseWriter, r *http.Request) {
 	}
 	s.ipush.mu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{"on": cfg.Labs.IOSPush, "phones": out})
-}
-
-// pushTargets lists the paired iPhones to push to (none while the Labs switch is off). An Android phone never
-// counts, even with a stray target.
-func (s *Server) pushTargets() []config.Device {
-	cfg := s.cfg.Get()
-	if !cfg.Labs.IOSPush || s.opt.Demo {
-		return nil
-	}
-	return slices.DeleteFunc(cfg.Devices, func(d config.Device) bool {
-		return d.Push == nil || d.Agent() || strings.EqualFold(d.OS, "android")
-	})
 }
 
 // agentPush sends m to every iPhone with a push target: kind "question" (an alert) or "call" (a PushKit call where

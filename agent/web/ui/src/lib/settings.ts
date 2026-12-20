@@ -5,8 +5,7 @@
 // feature is on that feature's page: "feature pages" below).
 
 import { FEATURE_UI, featureIds, featuresHere } from './features';
-import { partWords, partsOf, shownHere, shownOf } from './featuregroups';
-import { ADVANCED } from './advanced';
+import { ALWAYS_ON, WHOLE, partWords, partsOf, shownHere, shownOf } from './featuregroups';
 
 export interface SettingsHost { mac: boolean; Here: string; login: string; hello: string; osName?: string; os?: string }
 
@@ -14,8 +13,9 @@ export interface SettingsCat { id: string; label: string; icon: string; group: s
 
 // A setting the search finds. anchor = the row's element id without "s-"; none opens the category at its top.
 // feat: the feature the row belongs to (Settings → Features, lib/features.ts): the row is on that feature's page, and
-// while the feature is off the row is hidden and search says it's turned off in Features.
-export interface SettingsItem { cat: string; label: string; anchor?: string; words?: string; feat?: string }
+// while the feature is off the row is hidden and search says it's turned off in Features. always: the row works whatever
+// the feature's switch says (the power saver on Coding and power's page), so it shows while the feature is off too.
+export interface SettingsItem { cat: string; label: string; anchor?: string; words?: string; feat?: string; always?: boolean }
 
 // The sidebar's groups in order: Features, the devices, this computer ("pc": its label is the host's "This PC" /
 // "This Mac"), then "More" for a section that still has rows of its own on some computer (the sections whose rows
@@ -30,12 +30,17 @@ export const CATS: SettingsCat[] = [
   { id: 'general', label: 'General', icon: 'settings', group: 'pc', words: 'this pc this mac computer' },
   // the control screen (PROTOCOL 55, ControlScreenSettings.svelte): a page of its own (it was the end of General)
   { id: 'control', label: 'Control screen', icon: 'monitor', group: 'pc', words: 'control screen second monitor display small screen side screen agent monitor agents dashboard panel kiosk stream deck edge light alerts' },
-  { id: 'look', label: 'Appearance', icon: 'sun', group: 'pc', words: 'look theme colour color' },
+  { id: 'look', label: 'Appearance', icon: 'sun', group: 'pc', words: 'look theme colour color customise customize home blocks order background wallpaper' },
   { id: 'privacy', label: 'Privacy mode & pause', icon: 'hide', group: 'pc', words: 'private screen share sharing presenting meeting pause break' },
-  // Orbit power saver (PROTOCOL 18, SaverSettings.svelte): Orbit's own low-resource mode
-  { id: 'saver', label: 'Orbit power saver', icon: 'eco', group: 'pc', words: 'power saver eco save power battery saver energy low power' },
-  { id: 'lock', label: 'Lock Orbit', icon: 'lock', group: 'pc', words: 'security app lock' },
-  { id: 'perms', label: 'Permissions', icon: 'shield', group: 'pc', words: 'privacy access allow' },
+  // Orbit power saver (PROTOCOL 18, SaverSettings.svelte): part of Coding and power's page; a section only where this
+  // computer has no coding mode (Linux)
+  { id: 'saver', label: 'Power saver', icon: 'eco', group: 'pc', words: 'power saver eco save power battery saver energy low power' },
+  { id: 'perms', label: 'Permissions', icon: 'shield', group: 'pc', words: 'privacy access allow security app lock' },
+  // Do Not Disturb, the one place for it: phones, notifications and AI agents (MiscSettings.svelte)
+  { id: 'misc', label: 'Miscellaneous', icon: 'moon', group: 'pc', words: 'other misc do not disturb dnd quiet' },
+  { id: 'keys', label: 'Keyboard shortcuts', icon: 'keyboard', group: 'pc', words: 'keys hotkeys shortcut' },
+  // everything Orbit can be told, as one JSON file (SettingsFile.svelte)
+  { id: 'file', label: 'Settings file', icon: 'file', group: 'pc', words: 'json export import backup advanced every setting' },
   { id: 'pair', label: 'Add a phone or PC', icon: 'qr', group: 'devices', words: 'add a phone pair device new pc computer code qr' },
   { id: 'paired', label: 'Paired devices', icon: 'link', group: 'devices', words: 'trust unpair' },
   { id: 'screen', label: 'Screen sharing', icon: 'monitor', group: 'more', words: 'screen view control remote desktop phone' },
@@ -47,7 +52,6 @@ export const CATS: SettingsCat[] = [
   { id: 'ai', label: 'AI agents', icon: 'sparkles', group: 'more', words: 'mcp claude codex ai' },
   { id: 'conn', label: 'Connections', icon: 'wifi', group: 'devices', words: 'network' },
   { id: 'integrations', label: 'Integrations', icon: 'puzzle', group: 'more', words: 'developer voice speech microphone' },
-  { id: 'labs', label: 'Labs', icon: 'sparkles', group: 'more', words: 'experimental' },
   { id: 'about', label: 'About', icon: 'help', group: 'end', words: 'version' },
 ];
 
@@ -60,7 +64,7 @@ export const groupLabel = (id: string, h: { Here: string }) => (id === 'pc' ? h.
 // Settings only Windows has: their rows are drawn only there (the agent supports them on Windows only, or the markup
 // says host.win), so a Mac's and Linux's index leave them out and search doesn't offer them. Nothing else is left out of
 // any computer's index (test/settings.test.ts pins this list; test/pagerows.test.ts checks the markup's Windows-only rows).
-export const WIN_ONLY = new Set(['control-display', 'control-open', 'control-startup', 'music', 'music-on', 'music-mood', 'music-control', 'deskclock', 'deskclock-on', 'deskclock-place', 'deskclock-size', 'deskclock-display', 'n-gaming-auto', 'i-status', 'i-listen', 'i-batt', 'screen-admin', 'voice-claude-where', 'voice-claude-distro',
+export const WIN_ONLY = new Set(['control-display', 'control-open', 'control-startup', 'control-window', 'music', 'music-on', 'music-mood', 'music-control', 'deskclock', 'deskclock-on', 'deskclock-place', 'deskclock-size', 'deskclock-display', 'n-gaming-auto', 'i-status', 'screen-admin', 'voice-claude-where', 'voice-claude-distro',
   'voice-claude-wsldir', 'voice-record-shots']);
 
 export function settingsItems(h: SettingsHost): SettingsItem[] {
@@ -72,7 +76,7 @@ export function settingsItems(h: SettingsHost): SettingsItem[] {
 // of its settings' rows already (FEATURE_UI.master): Settings.svelte draws it ("s-part-<id>") above the part's rows.
 // Its index item names the part (feat), so search finds a part by its own name ("shared mouse", "phone screen").
 export function partSwitches(os: string): { id: string; name: string; line: string }[] {
-  return shownHere(os).filter((f) => f.parts.length > 1).flatMap((f) => f.parts.filter((p) => !FEATURE_UI[p]?.master).map((p) => ({ id: p, ...partWords(p, os) })));
+  return shownHere(os).filter((f) => f.parts.length > 1 && !WHOLE.has(f.id)).flatMap((f) => f.parts.filter((p) => !FEATURE_UI[p]?.master).map((p) => ({ id: p, ...partWords(p, os) })));
 }
 
 function allItems(h: SettingsHost): SettingsItem[] {
@@ -90,17 +94,19 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'general', label: 'Type', anchor: 'type', words: 'pc laptop kind' },
     { cat: 'general', label: h.login, anchor: 'login', words: 'autostart startup boot login' },
     { cat: 'general', label: 'Quick search', anchor: 'quick', words: 'hotkey shortcut launcher global keyboard', feat: 'quick-search' },
-    { cat: 'general', label: 'What the quick search shortcut opens', anchor: 'quick-opens', words: 'voice listen speak microphone mic sentence launcher shortcut search box', feat: 'quick-search' },
+    { cat: 'general', label: 'Run setup again', anchor: 'setup', words: 'onboarding firewall check' },
+    // what a phrase does, said or typed (OwnCommands.svelte): only where Orbit has voice, whose agent keeps the list
+    ...(names.has('voice') ? [{ cat: 'general', label: 'Your own commands', anchor: 'voice-own', words: 'own commands phrase phrases custom add remember voice say type', feat: 'quick-search' }] : []),
     // the control screen (PROTOCOL 55, ControlScreenSettings.svelte): its own page. Its own window on a display you pick is
     // Windows only (WIN_ONLY); every computer shows it in its Orbit window and as the desk clock (55.5)
     { cat: 'control', label: 'Control screen', anchor: 'control', words: 'control screen second monitor display small screen side screen dashboard panel kiosk stream deck agent monitor' },
     { cat: 'control', label: 'Control screen display', anchor: 'control-display', words: 'control screen monitor display pick second small side' },
+    { cat: 'control', label: 'Keep the control screen on top', anchor: 'control-window', words: 'control screen always on top window black see-through transparent behind back desktop look' },
     { cat: 'control', label: 'Open the control screen', anchor: 'control-open', words: 'control screen open now close' },
     { cat: 'control', label: 'Open the control screen when Orbit starts', anchor: 'control-startup', words: 'control screen startup start boot login always' },
     { cat: 'control', label: 'Show the control screen in this window', anchor: 'control-here', words: 'control screen desk clock this window full screen here mac linux laptop old tablet' },
     { cat: 'control', label: 'Control screen preview', anchor: 'control-preview', words: 'control screen preview look layout picture' },
     { cat: 'control', label: 'Desk clock', anchor: 'control-desk', words: 'desk clock bedside alarm clock small screen display panel big time clock only old tablet phone 3.5 5 7 inch' },
-    { cat: 'control', label: 'Desk clock dims at night', anchor: 'control-night', words: 'desk clock night dim red bedroom hours sleep' },
     // the music screen and the desktop clock (PROTOCOL 58, MusicSettings.svelte): Windows only
     { cat: 'control', label: 'Music screen', anchor: 'music', words: 'music screen songs visualizer bars spectrum equalizer now playing cover art mood theme party', feat: 'music' },
     { cat: 'control', label: 'Music screen on or off', anchor: 'music-on', words: 'music screen on off songs visualizer equalizer bars now playing mood colours', feat: 'music' },
@@ -111,30 +117,24 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'control', label: 'Desktop clock place', anchor: 'deskclock-place', words: 'desktop clock corner top left right bottom whole desktop full' },
     { cat: 'control', label: 'Desktop clock size', anchor: 'deskclock-size', words: 'desktop clock size small medium large' },
     { cat: 'control', label: 'Desktop clock display', anchor: 'deskclock-display', words: 'desktop clock display monitor every all main' },
-    { cat: 'control', label: 'Control screen theme', anchor: 'control-theme', words: 'control screen theme colours colors look graphite midnight aurora ember violet forest glass terminal dot matrix flip night paper' },
-    { cat: 'control', label: 'Control screen accent colour', anchor: 'control-accent', words: 'control screen accent colour color highlight' },
     { cat: 'control', label: 'Control screen clock', anchor: 'control-clock', words: 'control screen clock style seconds 12 24 hour digital thin mono dot matrix flip time' },
-    { cat: 'control', label: 'Control screen size of everything', anchor: 'control-density', words: 'control screen density size compact comfortable roomy larger smaller text' },
     { cat: 'control', label: 'Control screen blocks and their order', anchor: 'control-blocks', words: 'control screen blocks order columns arrange move show hide agents media shortcuts home phones notifications landscape' },
     { cat: 'control', label: 'Control screen on a display taller than wide', anchor: 'control-portrait', words: 'control screen portrait vertical tall rotated order blocks' },
     { cat: 'control', label: 'Control screen clock only when not used', anchor: 'control-idle', words: 'control screen clock idle rest sleep screensaver only clock time untouched' },
     { cat: 'control', label: 'What takes the whole control screen', anchor: 'control-takeover', words: 'control screen takeover full screen calls questions notifications' },
     { cat: 'control', label: 'Agent alerts on the control screen', anchor: 'control-alerts', words: 'control screen agent alerts edge light glow flash sound done your turn caution urgent level' },
-    { cat: 'control', label: 'Control screen alert sounds', anchor: 'control-sound', words: 'control screen alert sound sounds volume chime mallet arcade glass beep' },
-    { cat: 'control', label: 'Control screen edge light', anchor: 'control-edge', words: 'control screen edge light glow border thin medium wide' },
     { cat: 'control', label: 'Control screen film mode', anchor: 'control-film', words: 'control screen film mode movie video full screen quiet dim' },
     { cat: 'control', label: 'Control screen layout file', anchor: 'control-layout', words: 'control screen layout file import export reset json columns blocks customise customize edit' },
     { cat: 'look', label: 'Theme', anchor: 'theme', words: 'dark light system mode' },
     { cat: 'look', label: 'Colour', anchor: 'colour', words: 'color accent palette' },
+    { cat: 'look', label: 'Home page', anchor: 'home-look', words: 'customise customize home background wallpaper blocks order cards bubble tiles size' },
     { cat: 'privacy', label: 'Privacy mode', anchor: 'privacy-mode', words: 'private hide notifications texts sms codes clipboard previews island presenting' },
     { cat: 'privacy', label: 'Turn on while I share my screen', anchor: 'privacy-auto', words: 'automatic auto screen share sharing zoom teams meet presenting' },
     { cat: 'privacy', label: 'Pause Orbit', anchor: 'pause', words: 'pause break off stop resume hours' },
-    { cat: 'privacy', label: 'Show the island in screen shares', anchor: 'i-share', words: 'hide island screen share sharing screenshots', feat: 'island' },
-    { cat: 'saver', label: 'Orbit power saver', anchor: 'saver', words: 'power saver eco save power battery saver energy low power quiet voice' },
-    { cat: 'saver', label: 'Turn on by itself on battery', anchor: 'saver-auto', words: 'power saver automatic auto battery low charger percent' },
-    { cat: 'saver', label: 'What Orbit power saver turns down', anchor: 'saver-list', words: 'power saver voice meetings recordings shots scans clock seconds animations blur refresh media cover art' },
-    { cat: 'saver', label: 'Waiting for Orbit power saver to end', anchor: 'saver-waiting', words: 'power saver queue meetings recordings transcript notes later' },
-    { cat: 'lock', label: 'Lock Orbit', anchor: 'lock', words: `pin password ${h.hello}` },
+    ...(names.has('island') ? [{ cat: 'privacy', label: 'Show the island in screen shares', anchor: 'i-share', words: 'hide island screen share sharing screenshots' }] : []),
+    { cat: 'saver', label: 'Orbit power saver', anchor: 'saver', words: 'power saver eco save power battery saver energy low power quiet voice', feat: 'coding', always: true },
+    { cat: 'saver', label: 'Turn on by itself on battery', anchor: 'saver-auto', words: 'power saver automatic auto battery low charger percent', feat: 'coding', always: true },
+    { cat: 'perms', label: 'Lock Orbit', anchor: 'lock', words: `pin password ${h.hello}` },
     { cat: 'perms', label: 'Permissions', words: 'allow ask deny accessibility screen recording microphone notifications' },
     { cat: 'perms', label: `${os} permissions`, anchor: 'perms-os', words: 'system os' },
     { cat: 'perms', label: 'What each device may do', anchor: 'perms-devices', words: 'device phone trust level' },
@@ -144,10 +144,8 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'paired', label: 'Paired devices', anchor: 'paired', words: 'unpair remove rename label' },
     { cat: 'paired', label: 'Trust level', anchor: 'paired', words: 'trust full control ask' },
     { cat: 'paired', label: 'Hidden devices', anchor: 'hidden', words: 'hidden unhide show' },
-    { cat: 'screen', label: 'Screen view and control', anchor: 'screen-view', words: 'screen share remote desktop labs', feat: 'screen' },
     { cat: 'screen', label: 'Admin mode', anchor: 'screen-admin', words: 'administrator admin uac elevated prompts', feat: 'screen' },
     // how this PC controls each phone (components/PhoneControlSettings.svelte, CTRL-CONTRACT): the Orbit app or Wireless debugging
-    { cat: 'screen', label: 'Control your phones', anchor: 'phone-control', words: 'control phone phones android adb wireless debugging without adb orbit app accessibility control from your pc pair pairing usb mouse keyboard sound way how', feat: 'phone-screen' },
     { cat: 'screen', label: 'Phone apps open', anchor: 'phone-apps', words: 'phone screen android app apps window own separate mirror shortcut quick search', feat: 'phone-screen' },
     // Shared mouse and keyboard (components/ShareMouse.svelte, SHARE-CONTRACT): where the devices are around this PC's screens
     // what to allow first (SHAREX-CONTRACT 3 "needs"): its words are this system's
@@ -155,51 +153,31 @@ function allItems(h: SettingsHost): SettingsItem[] {
       words: `shared mouse keyboard permission permissions allow ${h.mac ? 'accessibility input monitoring privacy security system settings' : h.os === 'linux' ? 'input devices udev rule terminal command wayland x11 desktop' : ''}` },
     { cat: 'screen', label: 'How the mouse goes to a device', anchor: 'share-how', words: 'shared mouse cursor pointer move side edge arrow keys ctrl alt jump wayland', feat: 'sharemouse' },
     { cat: 'screen', label: 'Bring the mouse back', anchor: 'share-back', words: `shared mouse cursor pointer keyboard back return ctrl alt esc escape stuck shortcut${h.mac ? ' control option' : ''}`, feat: 'sharemouse' },
-    { cat: 'screen', label: 'Where your devices are', anchor: 'share-arrange', words: 'shared mouse cursor pointer keyboard arrange arrangement place position side drag screen monitor display phone pc move layout desk', feat: 'sharemouse' },
-    { cat: 'screen', label: 'Copy and paste across devices', anchor: 'share-clip', words: 'shared mouse cursor keyboard copy paste clipboard', feat: 'sharemouse' },
-    { cat: 'screen', label: 'Brightness keys follow the pointer', anchor: 'share-bright', words: 'shared mouse brightness keys monitor screen dim backlight external display', feat: 'sharemouse' },
-    { cat: 'screen', label: 'Let my other PCs use their mouse and keyboard here', anchor: 'share-accept', words: 'shared mouse cursor pointer keyboard allow accept other pc pcs control use', feat: 'sharemouse' },
+    { cat: 'screen', label: 'Where your devices are', anchor: 'share-arrange', words: 'control phone wireless debugging without adb orbit app accessibility how way copy paste brightness sound shared mouse cursor pointer keyboard arrange arrangement place position side drag screen monitor display phone pc move layout desk', feat: 'sharemouse' },
     { cat: 'modules', label: 'Calls', anchor: 'm-calls', words: 'phone call answer sms text reply', feat: 'calls' },
     { cat: 'modules', label: 'Notifications', anchor: 'm-notifs', words: 'mirror sms', feat: 'notifications' },
-    { cat: 'modules', label: 'Remote', anchor: 'm-remote', words: 'trackpad keyboard mouse', feat: 'remote' },
-    { cat: 'modules', label: 'Notifications from other devices', anchor: 'popups-inorbit', words: 'in orbit only popup toast banner island hide keep inside phone', feat: 'notifications' },
-    { cat: 'modules', label: `Pop up in ${os}`, anchor: 'popups', words: 'popup toast banner important', feat: 'notifications' },
-    { cat: 'modules', label: 'Apps allowed to pop up', anchor: 'popups-apps', words: 'allow allowlist approved always popup toast', feat: 'notifications' },
-    { cat: 'modules', label: 'Do Not Disturb', anchor: 'dnd', words: 'dnd quiet focus silence mute', feat: 'notifications' },
-    { cat: 'modules', label: 'Quiet hours', anchor: 'popups-quiet', words: 'do not disturb dnd night sleep schedule silence popup toast', feat: 'notifications' },
-    { cat: 'modules', label: 'Pause notifications', anchor: 'popups-pause', words: 'do not disturb dnd focus snooze quiet mute silence hour tomorrow popup toast', feat: 'notifications' },
-    { cat: 'modules', label: 'When your phone is on Do Not Disturb', anchor: 'dnd-phone', words: 'dnd sync follow quiet', feat: 'notifications' },
-    { cat: 'modules', label: 'Calls that get through Do Not Disturb', anchor: 'dnd-calls', words: 'dnd focus starred contacts repeat callers exceptions', feat: 'notifications' },
-    { cat: 'modules', label: 'Apps that get through Do Not Disturb', anchor: 'dnd-apps', words: 'dnd focus allow exceptions quiet', feat: 'notifications' },
+    { cat: 'misc', label: 'Do Not Disturb on every device', anchor: 'dnd', words: 'dnd quiet focus silence mute sync follow phone agents' },
+    { cat: 'misc', label: 'Quiet hours', anchor: 'popups-quiet', words: 'do not disturb dnd night sleep schedule silence notifications agents mcp claude' },
+    { cat: 'misc', label: 'Pause', anchor: 'popups-pause', words: 'do not disturb dnd focus snooze quiet mute silence hour tomorrow notifications agents' },
+    { cat: 'keys', label: 'Keyboard shortcuts', anchor: 'keys', words: 'keys hotkeys shortcut shortcuts change global dictation dictate hold hands-free meeting recording claude chat conversation terminal language quick search launcher opens voice conflict' },
+    { cat: 'keys', label: 'The shortcut opens', anchor: 'quick-opens', words: 'quick search shortcut opens listens voice search box push to talk' },
+    { cat: 'file', label: 'Export settings', anchor: 'file-export', words: 'settings file json save copy backup download' },
+    { cat: 'file', label: 'Import settings', anchor: 'file-import', words: 'settings file json load restore apply' },
+    { cat: 'file', label: 'Let an AI agent change settings', anchor: 'file-prompt', words: 'settings file json prompt claude codex copy instructions customise customize' },
     { cat: 'island', label: 'Show the island', anchor: 'i-media', words: 'media island now playing music song off include this pc pop up new songs', feat: 'island' },
-    { cat: 'island', label: 'Hide after', anchor: 'i-hide', words: 'tuck timeout', feat: 'island' },
-    { cat: 'island', label: 'Snooze', anchor: 'i-snooze', words: 'pause hide', feat: 'island' },
-    { cat: 'island', label: 'Island look', anchor: 'i-look', words: 'look style design preview try', feat: 'island' },
-    { cat: 'island', label: 'At rest', anchor: 'i-rest', words: 'shape notch pill line hidden bar tucked show the time clock date how it opens opening swell', feat: 'island' },
-    { cat: 'island', label: 'Player', anchor: 'i-player', words: 'layout compact card wide cover music', feat: 'island' },
-    { cat: 'island', label: 'Status on the right', anchor: 'i-status', words: 'dots bar icons beside', feat: 'island' },
-    { cat: 'island', label: 'Listen and record', anchor: 'i-listen', words: 'dictate dictation record meeting pause stop mic', feat: 'island' },
-    { cat: 'island', label: 'Answers stay', anchor: 'i-answers', words: 'claude answer seconds keep', feat: 'island' },
-    { cat: 'island', label: 'Width', anchor: 'i-width', words: 'wide narrow size', feat: 'island' },
-    { cat: 'island', label: 'Shortcuts on the island', anchor: 'i-shortcuts', words: 'buttons floating beside tiles icons shortcut style', feat: 'island' },
-    { cat: 'island', label: 'Battery ring', anchor: 'i-batt', words: 'battery level taskbar tray', feat: 'island' },
-    { cat: 'island', label: 'Island colour', anchor: 'i-colour', words: 'accent color background see-through glass outline ring glow corners round soft square', feat: 'island' },
-    { cat: 'island', label: 'Position', anchor: 'i-place', words: 'placement edge top notch centre center drag reset', feat: 'island' },
-    { cat: 'island', label: 'Call island', anchor: 'i-calls', words: 'calls fold', feat: 'island' },
-    { cat: 'island', label: 'Meeting reminders', anchor: 'i-meet', words: 'calendar meeting join', feat: 'calendar' },
-    { cat: 'island', label: 'Wake me before meetings', anchor: 'i-wake', words: 'calendar meeting call ready idle work', feat: 'calendar' },
-    { cat: 'sync', label: 'Sync media across devices', anchor: 'y-media', words: 'pause play music', feat: 'sync' },
-    { cat: 'sync', label: 'Sync Do Not Disturb', anchor: 'y-dnd', words: 'dnd quiet', feat: 'sync' },
+    { cat: 'island', label: 'Hide it at rest', anchor: 'i-rest', words: 'hidden hide line notch tucked away', feat: 'island' },
+    { cat: 'island', label: 'Status, listen and record', anchor: 'i-status', words: 'dots bar icons beside dictate dictation record meeting mic', feat: 'island' },
     { cat: 'sync', label: 'Your triggers', anchor: 'triggers', words: 'smart triggers rules automation automate bedtime leave home battery', feat: 'automation' },
+    // the built-in ones (BuiltIns.svelte), listed like triggers
+    ...(names.has('calendar') ? [{ cat: 'sync', label: 'Meeting reminder', anchor: 'i-meet', words: 'calendar meeting reminders join island built in', feat: 'calendar' },
+      { cat: 'sync', label: 'Meeting wake-up', anchor: 'i-wake', words: 'calendar meeting call ready idle work wake me before built in', feat: 'calendar' }] : []),
+    { cat: 'sync', label: 'Phone left home', anchor: 'c-left', words: 'left behind wifi away notice device leaves home tell me built in', feat: 'automation' },
+    { cat: 'sync', label: 'Left behind and low battery', anchor: 'b-left', words: 'left behind battery alerts low alert forget phone built in', feat: 'automation' },
     { cat: 'clips', label: 'Clipboard history', anchor: 'clip-history', words: 'clips copy paste', feat: 'clip-history' },
-    { cat: 'clips', label: 'Copied images', anchor: 'clip-images', words: 'image picture screenshot', feat: 'clipboard' },
-    { cat: 'clips', label: 'Show codes on the island', anchor: 'clip-codes', words: 'otp one-time code sms 2fa', feat: 'notifications' },
-    { cat: 'clips', label: `Screenshots from ${h.Here}`, anchor: 'pcshots', words: 'screenshot send', feat: 'pc-shots' },
-    { cat: 'clips', label: 'Screenshots from phones', anchor: 'shots', words: 'screenshot folder', feat: 'screenshots' },
-    { cat: 'notes', label: 'Vault folder', anchor: 'n-dir', words: 'notes folder location obsidian documents', feat: 'notes' },
-    { cat: 'notes', label: 'Google Drive', anchor: 'n-drive', words: 'notes drive backup cloud', feat: 'notes' },
-    { cat: 'notes', label: 'Sync notes with my PCs', anchor: 'n-sync', words: 'notes vault sync files share', feat: 'notes' },
-    { cat: 'notes', label: 'Keep checklists for', anchor: 'n-checklists', words: 'checklist checklists steps keep days remove delete expire short term ai agent', feat: 'notes' },
+    { cat: 'modules', label: 'Sync codes', anchor: 'clip-codes', words: 'otp one-time code sms 2fa island copy', feat: 'notifications' },
+    { cat: 'clips', label: 'Save files to', anchor: 'files-folder', words: 'folder downloads save where received photos screenshots taildrop drive change', feat: 'files' },
+    { cat: 'notes', label: 'Vault folder', anchor: 'n-dir', words: 'notes folder location obsidian documents google drive backup cloud', feat: 'notes' },
+    { cat: 'notes', label: 'Notes on my PCs', anchor: 'n-sync', words: 'notes vault sync files share', feat: 'notes' },
     { cat: 'ai', label: 'Connect an agent', anchor: 'n-ai', words: 'mcp claude codex agents notes databases setup', feat: 'agents' },
     { cat: 'ai', label: 'Orbit MCP connection', anchor: 'n-link', words: 'mcp agents allow revoke token connect claude codex', feat: 'agents' },
     { cat: 'ai', label: 'Agents on other machines', anchor: 'n-remote', words: 'remote server vm cloud laptop raspberry pi ssh tailscale agent-pair mcp claude codex agents', feat: 'agents' },
@@ -207,122 +185,54 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'ai', label: 'At my PC or away', anchor: 'n-presence', words: 'presence desk benchmark wifi bluetooth idle here', feat: 'agents' },
     { cat: 'ai', label: 'Agents can call me', anchor: 'n-calls', words: 'call ring phone agents', feat: 'agents' },
     { cat: 'ai', label: 'How often agents may call', anchor: 'n-pace', words: 'pace often rarely normal limit budget calls per hour day ring phone agents', feat: 'agents' },
-    { cat: 'ai', label: 'How far agents go', anchor: 'n-ladder', words: 'escalation ladder urgency low normal urgent island notification ring per agent', feat: 'agents' },
-    { cat: 'ai', label: 'Tell agents when I step away', anchor: 'n-presence-push', words: 'presence push away desk tell agents context', feat: 'agents' },
     { cat: 'ai', label: 'Daily digest', anchor: 'n-digest', words: 'digest daily summary routines reports morning time off', feat: 'agents' },
+    ...(names.has('island') ? [{ cat: 'ai', label: 'Answers stay', anchor: 'i-answers', words: 'claude answer seconds keep close island read', feat: 'agents' }] : []),
     { cat: 'ai', label: 'Agent hooks', anchor: 'n-hooks', words: 'hooks connect claude code codex cursor gemini opencode permission prompts', feat: 'agents' },
     { cat: 'ai', label: 'Ring through Silent', anchor: 'n-priority', words: 'priority break through silent do not disturb dnd', feat: 'agents' },
     { cat: 'ai', label: 'Alarm mode', anchor: 'n-bypass', words: 'alarm bypass repeat', feat: 'agents' },
-    { cat: 'ai', label: 'Open alerts and calls over everything', anchor: 'n-fullpage', words: 'full page alert call window interrupt agents mcp', feat: 'agents' },
-    { cat: 'ai', label: 'Quiet hours for AI agents', anchor: 'n-quiet', words: 'do not disturb dnd night sleep schedule silence agents mcp claude codex', feat: 'agents' },
-    { cat: 'ai', label: 'Pause AI agents', anchor: 'n-pause', words: 'snooze quiet mute silence hour tomorrow agents mcp claude codex', feat: 'agents' },
-    { cat: 'ai', label: 'Priority calls get through quiet time', anchor: 'n-quiet-priority', words: 'priority emergency sleep night quiet gaming calls agents', feat: 'agents' },
     { cat: 'ai', label: 'Gaming mode', anchor: 'n-gaming', words: 'game gaming play steam full screen silent quiet agents calls mcp meetings voice memory ram', feat: 'agents' },
     { cat: 'ai', label: 'Gaming mode during full-screen games', anchor: 'n-gaming-auto', words: 'game gaming automatic full screen agents', feat: 'agents' },
     { cat: 'ai', label: 'Muted agents', anchor: 'n-muted', words: 'mute silence block quiet agents mcp claude codex', feat: 'agents' },
-    { cat: 'ai', label: 'Usage', anchor: 'n-usage', words: 'usage spend spent cost price money dollars tokens claude calls wait counted', feat: 'agents' },
+    { cat: 'ai', label: 'Usage and limits', anchor: 'n-usage', words: 'usage limit limits left remaining week hours spend spent cost price money dollars tokens claude calls wait counted', feat: 'agents' },
     { cat: 'conn', label: 'Home network', anchor: 'c-lan', words: 'lan wifi local trusted home networks rename label remove forget several' },
     { cat: 'conn', label: 'Away from home', anchor: 'c-ts', words: 'tailscale vpn tailnet anywhere remote outside' },
     { cat: 'conn', label: 'Bluetooth', anchor: 'c-bt', words: 'bluetooth rfcomm nearby offline' },
-    { cat: 'conn', label: 'Full access on the home network', anchor: 'c-full', words: 'lan wifi trusted permissions everything' },
     { cat: 'conn', label: 'Is this your home network?', anchor: 'c-trust', words: 'lan wifi trusted home trust this network' },
-    { cat: 'conn', label: 'Tell me when a device leaves home', anchor: 'c-left', words: 'left behind wifi away notice', feat: 'alerts' },
-    { cat: 'integrations', label: 'Voice commands', anchor: 'voice', words: 'voice speech orbit say talk microphone mic wake word hey assistant offline', feat: 'voice' },
-    { cat: 'integrations', label: 'Microphone for voice commands', anchor: 'voice-mic', words: 'mic microphone headset earbuds voice', feat: 'voice' },
-    { cat: 'integrations', label: 'Teach Orbit your voice', anchor: 'voice-train', words: 'train learn voice pronunciation accent', feat: 'voice' },
-    { cat: 'integrations', label: 'Speech model', anchor: 'voice-model', words: 'speech model light heavy parakeet whisper accurate accuracy download transcription recognition memory', feat: 'voice' },
-    { cat: 'integrations', label: 'Languages you speak to Claude', anchor: 'voice-language', words: 'language languages hindi english hinglish mixed devanagari multilingual speech whisper claude question', feat: 'claude' },
-    { cat: 'integrations', label: 'Listening: Live or On demand', anchor: 'voice-listen', words: 'voice listen listening live on demand always wake word microphone mic shortcut push to talk privacy', feat: 'voice' },
-    { cat: 'integrations', label: 'Commands in the middle of speech', anchor: 'voice-mid', words: 'voice middle speech dictating dictation talking call wake word anywhere', feat: 'voice' },
-    { cat: 'integrations', label: 'Your voice commands', anchor: 'voice-own', words: 'own phrase phrases custom add remember', feat: 'voice' },
-    { cat: 'integrations', label: 'Dictation', anchor: 'voice-dictate', words: 'dictation dictate type typing speech to text', feat: 'dictation' },
-    { cat: 'integrations', label: 'Hold to dictate', anchor: 'voice-dictate-hold', words: 'dictation dictate shortcut hotkey key hold', feat: 'dictation' },
-    { cat: 'integrations', label: 'Hands-free dictation', anchor: 'voice-dictate-toggle', words: 'dictation dictate shortcut hotkey key toggle start stop', feat: 'dictation' },
-    { cat: 'integrations', label: 'Speech model for dictation', anchor: 'voice-dictate-speech', words: 'dictation dictate speech model whisper parakeet', feat: 'dictation' },
-    { cat: 'integrations', label: 'Dictation language', anchor: 'voice-dictate-language', words: 'dictation dictate language hindi english hinglish', feat: 'dictation' },
-    { cat: 'integrations', label: 'Cleanup model', anchor: 'voice-dictate-clean-model', words: 'dictation dictate cleanup claude model', feat: 'dictation' },
+    { cat: 'integrations', label: 'Voice commands', anchor: 'voice', words: 'voice speech orbit say talk microphone mic wake word hey assistant offline listen listening live on demand speech model parakeet whisper download memory', feat: 'voice', always: true },
+    { cat: 'integrations', label: 'Microphone for voice commands', anchor: 'voice-mic', words: 'mic microphone headset earbuds voice automatic', feat: 'voice', always: true },
+    { cat: 'integrations', label: 'Languages you speak', anchor: 'voice-language', words: 'language languages hindi english hinglish mixed devanagari multilingual speech whisper claude question dictation voice', feat: 'voice', always: true },
+    { cat: 'integrations', label: 'Dictation', anchor: 'voice-dictate', words: 'dictation dictate type typing speech to text model', feat: 'dictation', always: true },
+    ...(names.has('meetings') ? [{ cat: 'integrations', label: 'Listen to meetings', anchor: 'voice-use-meet', words: 'meeting meetings listen speech model whisper parakeet transcript', feat: 'voice', always: true },
+      { cat: 'integrations', label: 'Listen to meetings and record them', anchor: 'voice-record-on', words: 'record recording meeting audio notes notetaker minutes summary action items', feat: 'voice', always: true }] : []),
     { cat: 'integrations', label: 'Your words', anchor: 'voice-dictate-words', words: 'dictation dictate words names spelling correction vocabulary', feat: 'dictation' },
-    { cat: 'integrations', label: 'Ask Claude', anchor: 'voice-claude', words: 'claude code ai assistant question ask answer voice anthropic', feat: 'claude' },
-    { cat: 'integrations', label: 'Ask Claude chat', anchor: 'voice-claude-chat', words: 'claude chat conversation type reply continue resume terminal history', feat: 'claude' },
-    { cat: 'integrations', label: 'Ask Claude shortcuts', anchor: 'voice-claude-key-claude', words: 'claude shortcut shortcuts hotkey keyboard keys chat new conversation terminal language hindi english', feat: 'claude' },
-    { cat: 'integrations', label: 'Chat shortcut', anchor: 'voice-claude-key-claudeChat', words: 'claude chat shortcut hotkey keyboard', feat: 'claude' },
-    { cat: 'integrations', label: 'New conversation shortcut', anchor: 'voice-claude-key-claudeNew', words: 'claude new conversation shortcut hotkey keyboard', feat: 'claude' },
-    { cat: 'integrations', label: 'Terminal shortcut', anchor: 'voice-claude-key-claudeTerminal', words: 'claude terminal shortcut hotkey keyboard', feat: 'claude' },
-    { cat: 'integrations', label: 'Language shortcut', anchor: 'voice-claude-key-claudeLang', words: 'claude language hindi english shortcut hotkey keyboard', feat: 'claude' },
+    { cat: 'integrations', label: 'Ask Claude', anchor: 'voice-claude', words: 'claude code ai assistant question ask answer voice anthropic quick search resume terminal', feat: 'claude', always: true },
     { cat: 'integrations', label: 'Where Claude Code runs', anchor: 'voice-claude-where', words: 'claude code wsl linux ubuntu windows subsystem runs place', feat: 'claude' },
     { cat: 'integrations', label: 'WSL distribution for Claude Code', anchor: 'voice-claude-distro', words: 'claude code wsl linux ubuntu debian distribution distro', feat: 'claude' },
     { cat: 'integrations', label: 'Folder Claude works in, in WSL', anchor: 'voice-claude-wsldir', words: 'claude code wsl linux folder directory files working home path', feat: 'claude' },
     { cat: 'integrations', label: 'Folder Claude works in', anchor: 'voice-claude-dir', words: 'claude code folder directory files working', feat: 'claude' },
     { cat: 'integrations', label: 'Agent that answers', anchor: 'voice-claude-agent', words: 'claude code codex agent ai answer meeting notes', feat: 'claude' },
     { cat: 'integrations', label: 'Model Claude answers with', anchor: 'voice-claude-model', words: 'claude model opus fable sonnet haiku ai answer meeting notes', feat: 'claude' },
-    { cat: 'integrations', label: 'When Orbit isn’t sure', anchor: 'voice-fallback', words: 'claude fallback unsure', feat: 'voice' },
-    { cat: 'integrations', label: 'Model for what Orbit doesn’t know', anchor: 'voice-fallback-model', words: 'claude fallback model', feat: 'voice' },
-    { cat: 'integrations', label: 'Let Claude take what Orbit doesn’t know', anchor: 'voice-fallback-on', words: 'claude fallback did you mean unknown command understand sentence voice ai', feat: 'voice' },
-    { cat: 'integrations', label: 'Clean up dictation with Claude', anchor: 'voice-dictate-clean', words: 'dictation dictate cleanup clean punctuation scratch that correction claude typing', feat: 'dictation' },
-    { cat: 'integrations', label: 'Copy what you dictate', anchor: 'voice-dictate-copy', words: 'dictation dictate copy clipboard paste again typed', feat: 'dictation' },
-    { cat: 'integrations', label: 'Show dictation at the pointer', anchor: 'voice-dictate-pointer', words: 'dictation dictate pointer cursor mouse dots island listening', feat: 'dictation' },
-    { cat: 'integrations', label: 'Keep listening for a follow-up', anchor: 'voice-claude-follow', words: 'claude follow up question conversation listening', feat: 'claude' },
-    { cat: 'integrations', label: 'Read answers aloud', anchor: 'voice-claude-speak', words: 'claude read aloud speak speech voice text to speech tts narrator speed rate test', feat: 'claude' },
-    { cat: 'integrations', label: 'Voice that reads answers', anchor: 'voice-claude-engine', words: 'claude natural voice windows mac voice neural female male woman man download tts text to speech supertonic', feat: 'claude' },
-    { cat: 'integrations', label: 'Natural voice', anchor: 'voice-claude-natural', words: 'claude natural voice female male supertonic', feat: 'claude' },
-    { cat: 'integrations', label: 'System voice', anchor: 'voice-claude-voice', words: 'claude system voice windows mac narrator', feat: 'claude' },
-    { cat: 'integrations', label: 'Reading speed', anchor: 'voice-claude-rate', words: 'claude read aloud speed rate fast slow', feat: 'claude' },
+    { cat: 'integrations', label: 'Clean up dictation with Claude', anchor: 'voice-dictate-clean', words: 'dictation dictate model cleanup clean punctuation scratch that correction claude typing', feat: 'dictation' },
     { cat: 'integrations', label: 'Meetings', anchor: 'voice-meeting', words: 'meeting meetings call teams transcript transcription suggest answer reply what should i say claude', feat: 'meetings' },
     { cat: 'integrations', label: 'When a call starts', anchor: 'voice-meeting-auto', words: 'meeting call automatic automatically detect detected teams meet slack discord start listening cancel ask hotkey alt space record', feat: 'meetings' },
-    { cat: 'integrations', label: 'The Orbit hotkey answers during a meeting', anchor: 'voice-meeting-hotkey', words: 'meeting hotkey shortcut alt space answer that launcher quick search key', feat: 'meetings' },
-    { cat: 'integrations', label: 'Listen to this meeting', anchor: 'voice-meeting-listen', words: 'meeting listen start stop answer that transcript pc sound microphone', feat: 'meetings' },
-    { cat: 'integrations', label: 'Meeting shortcut', anchor: 'voice-meeting-key-meeting', words: 'meeting shortcut hotkey keyboard key start stop listen global', feat: 'meetings' },
-    { cat: 'integrations', label: 'Recording shortcut', anchor: 'voice-meeting-key-record', words: 'meeting record recording shortcut hotkey keyboard key start stop global', feat: 'meetings' },
-    { cat: 'integrations', label: 'Instructions for Claude in meetings', anchor: 'voice-meeting-instructions', words: 'meeting instructions claude prompt role context about me notes', feat: 'meetings' },
-    { cat: 'integrations', label: 'Claude model in meetings', anchor: 'voice-meeting-model', words: 'meeting claude model opus fable sonnet haiku answers notes', feat: 'meetings' },
-    { cat: 'integrations', label: 'Speech model in meetings', anchor: 'voice-meeting-speech', words: 'meeting speech model whisper parakeet heavy light transcription memory', feat: 'meetings' },
-    { cat: 'integrations', label: 'Claude Code’s MCP servers in meetings', anchor: 'voice-meeting-mcp', words: 'mcp servers tools claude code meeting allow github linear jira notion', feat: 'meetings' },
-    { cat: 'integrations', label: 'MCP servers outside meetings', anchor: 'voice-claude-mcp', words: 'mcp servers tools claude code ask chat all ticked none allow', feat: 'claude' },
     { cat: 'integrations', label: 'Recording', anchor: 'voice-record', words: 'record recording meeting saved folder', feat: 'meetings' },
-    { cat: 'integrations', label: 'Record meetings', anchor: 'voice-record-on', words: 'record recording meeting audio images notes notetaker minutes summary action items', feat: 'meetings' },
     { cat: 'integrations', label: 'Ask before recording', anchor: 'voice-record-ask', words: 'record recording ask before consent permission start skip', feat: 'meetings' },
     { cat: 'integrations', label: 'Consent message', anchor: 'voice-record-consent', words: 'consent message recording notetaker copy chat permission', feat: 'meetings' },
     { cat: 'integrations', label: 'Delete recordings after', anchor: 'voice-record-keep', words: 'delete recordings retention keep days audio images storage', feat: 'meetings' },
     { cat: 'integrations', label: 'Meeting screenshots', anchor: 'voice-record-shots', words: 'meeting recording screenshots screen window capture images shots whole screen off', feat: 'meetings' },
-    { cat: 'integrations', label: 'Read what was skipped after the meeting', anchor: 'voice-record-catch', words: 'meeting recording skipped behind catch up transcript', feat: 'meetings' },
-    { cat: 'integrations', label: 'Read side by side', anchor: 'voice-record-readers', words: 'meeting recording read again side by side parallel at once speed stretches processor', feat: 'meetings' },
     { cat: 'integrations', label: 'What you can say', anchor: 'voice-cmds', words: 'voice commands list phrases say', feat: 'voice' },
-    { cat: 'integrations', label: 'Tell my phones when a download finishes', anchor: 'dev-downloads', words: 'developer downloads watch finished', feat: 'downloads' },
     // Coding mode (PROTOCOL 53, components/CodingSettings.svelte): every setting on its page
     { cat: 'integrations', label: 'Coding mode now', anchor: 'cm-now', words: 'coding mode status on off test try 5 minutes preview changes dry run', feat: 'coding' },
     { cat: 'integrations', label: 'How hard it saves', anchor: 'cm-preset', words: 'coding mode preset light balanced aggressive strength how hard gentle strong tuning', feat: 'coding' },
     { cat: 'integrations', label: 'When it turns on', anchor: 'cm-schedule', words: 'coding mode schedule automatic auto manual by hand off', feat: 'coding' },
     { cat: 'integrations', label: 'Cheap power hours', anchor: 'cm-windows', words: 'coding mode cheap hours windows tariff discount electricity time of day night rate', feat: 'coding' },
-    { cat: 'integrations', label: 'Turn on when', anchor: 'cm-autoon', words: 'coding mode auto on idle outside cheap hours', feat: 'coding' },
-    { cat: 'integrations', label: 'Idle time before it turns on', anchor: 'cm-idle', words: 'coding mode idle minutes away', feat: 'coding' },
-    { cat: 'integrations', label: 'Turn off when I’m back', anchor: 'cm-exit', words: 'coding mode exit user active come back mouse keyboard', feat: 'coding' },
     { cat: 'integrations', label: 'System power saver', anchor: 'cm-saver', words: 'coding mode power saver power plan low power mode energy saver', feat: 'coding' },
     { cat: 'integrations', label: 'Keep the PC awake', anchor: 'cm-awake', words: 'coding mode keep awake sleep agents running', feat: 'coding' },
-    { cat: 'integrations', label: 'Screen off after', anchor: 'cm-screen', words: 'coding mode screen display timeout monitor off minutes', feat: 'coding' },
-    { cat: 'integrations', label: 'CPU boost', anchor: 'cm-boost', words: 'coding mode turbo boost processor performance', feat: 'coding' },
-    { cat: 'integrations', label: 'Highest CPU speed', anchor: 'cm-cpumax', words: 'coding mode cpu max processor throttle percent limit', feat: 'coding' },
     { cat: 'integrations', label: 'Ask for elevation when needed', anchor: 'cm-elevate', words: 'coding mode uac elevation permission cpu limit', feat: 'coding' },
-    { cat: 'integrations', label: 'Efficiency mode for busy apps', anchor: 'cm-eff', words: 'coding mode efficiency mode eco qos throttle browsers background', feat: 'coding' },
-    { cat: 'integrations', label: 'Apps to slow down', anchor: 'cm-eff-apps', words: 'coding mode apps list chrome edge browser teams discord spotify', feat: 'coding' },
-    { cat: 'integrations', label: 'Never slow down', anchor: 'cm-protect', words: 'coding mode protect protected terminal node python claude codex docker wsl', feat: 'coding' },
-    { cat: 'integrations', label: 'Agent programs', anchor: 'cm-agents', words: 'coding mode agents claude codex process names running', feat: 'coding' },
-    { cat: 'integrations', label: 'Agents can turn it off for builds', anchor: 'cm-heavy', words: 'coding mode heavy run build tests mcp', feat: 'coding' },
     { cat: 'integrations', label: 'Power hog watchdog', anchor: 'cm-watchdog', words: 'coding mode watchdog hog hogs cpu gpu runaway process busy', feat: 'coding' },
-    { cat: 'integrations', label: 'When a program is a hog', anchor: 'cm-limits', words: 'coding mode cpu gpu percent limit minutes sustained threshold', feat: 'coding' },
-    { cat: 'integrations', label: 'Watch only when I’m away', anchor: 'cm-wd-away', words: 'coding mode away presence at my pc', feat: 'coding' },
-    { cat: 'integrations', label: 'Tell me on', anchor: 'cm-notify', words: 'coding mode notify island phones notification card', feat: 'coding' },
-    { cat: 'integrations', label: 'Watts at full CPU load', anchor: 'cm-watts', words: 'coding mode watts estimate power cpu full load', feat: 'coding' },
-    { cat: 'integrations', label: 'Programs the watchdog ignores', anchor: 'cm-ignore', words: 'coding mode ignore list ignored always ignore', feat: 'coding' },
     { cat: 'integrations', label: 'Auto-kill', anchor: 'cm-autokill', words: 'coding mode auto kill close end stop process automatic', feat: 'coding' },
-    { cat: 'integrations', label: 'When auto-kill runs', anchor: 'cm-ak-when', words: 'coding mode auto kill automatic mode away only', feat: 'coding' },
-    { cat: 'integrations', label: 'Auto-kill timing', anchor: 'cm-ak-times', words: 'coding mode throttle first warning countdown grace seconds minutes', feat: 'coding' },
-    { cat: 'integrations', label: 'Closes per hour', anchor: 'cm-ak-max', words: 'coding mode max kills limit hour most', feat: 'coding' },
-    { cat: 'integrations', label: 'Close programs left behind', anchor: 'cm-ak-orphans', words: 'coding mode orphan orphaned leftover protected parent gone', feat: 'coding' },
-    { cat: 'integrations', label: 'Never close', anchor: 'cm-neverkill', words: 'coding mode never kill keep always keep list', feat: 'coding' },
-    { cat: 'integrations', label: 'Sleep at night', anchor: 'cm-sleep', words: 'coding mode night sleep idle agents running', feat: 'coding' },
     { cat: 'integrations', label: 'Power meter', anchor: 'cm-meter', words: 'coding mode meter tuya plug smart watts rate price unit kwh cost rupees currency', feat: 'coding' },
-    { cat: 'integrations', label: 'Recent activity', anchor: 'cm-log', words: 'coding mode log history activity kills what happened', feat: 'coding' },
-    { cat: 'integrations', label: 'Reset to defaults', anchor: 'cm-reset', words: 'coding mode reset defaults restore start over', feat: 'coding' },
+    { cat: 'integrations', label: 'What Coding mode did', anchor: 'cm-log', words: 'coding mode log history activity kills what happened', feat: 'coding' },
     // Home (smart devices and cameras, components/HomeSettings.svelte): every section on its page
     { cat: 'integrations', label: 'Smart devices', anchor: 'hm-devices', words: 'home smart devices lights bulbs plugs switches fans sensors on off brightness colour tuya smart life inverter ups power cut battery microtek', feat: 'home' },
     { cat: 'integrations', label: 'Tuya cloud account', anchor: 'hm-tuya', words: 'home tuya smart life cloud access id secret region sync devices iot', feat: 'home' },
@@ -336,19 +246,13 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'integrations', label: 'Recording', anchor: 'hm-recording', words: 'home recording seconds before after longest keep days storage gb space', feat: 'home' },
     { cat: 'integrations', label: 'Clips folder', anchor: 'hm-folder', words: 'home clips folder google drive desktop save where recordings camera', feat: 'home' },
     { cat: 'integrations', label: 'Google Drive backup', anchor: 'hm-drive', words: 'home google drive backup upload clips cloud oauth client sign in', feat: 'home' },
-    { cat: 'integrations', label: 'Screen off while coding', anchor: 'hm-screenoff', words: 'home screen off coding mode camera nobody there minutes', feat: 'home' },
     // Commands (PROTOCOL 57, components/CommandsSettings.svelte): saved commands a phone can run; every row on its page
     { cat: 'integrations', label: 'Commands', anchor: 'cmd-on', words: 'commands command run saved script scripts terminal shell remote execute phone', feat: 'commands' },
     { cat: 'integrations', label: 'New command', anchor: 'cmd-new', words: 'commands command paste add new save script terminal shell wsl powershell command prompt cmd bash linux run', feat: 'commands' },
     { cat: 'integrations', label: 'Your commands', anchor: 'cmd-list', words: 'commands command saved list run test try output script terminal wsl powershell cmd folder time limit timeout edit delete duplicate order', feat: 'commands' },
     { cat: 'integrations', label: 'Who can run commands', anchor: 'cmd-phones', words: 'commands command run phones phone allow permission who script terminal', feat: 'commands' },
-    { cat: 'labs', label: 'iPhone push', anchor: 'labs-iospush', words: 'ios iphone apns push relay notifications', feat: 'agents' },
     { cat: 'about', label: 'Version', anchor: 'version', words: 'update updates version which' },
-    { cat: 'about', label: 'Advanced settings', anchor: 'advanced', words: 'advanced more all every settings expert developer tuning hidden show options' },
-    { cat: 'about', label: 'Tour and what’s new', anchor: 'guide', words: 'tour quick start changelog help' },
-    { cat: 'about', label: 'Run setup again', anchor: 'setup', words: 'onboarding firewall check' },
-    { cat: 'about', label: 'Keyboard shortcuts', anchor: 'keys', words: 'keys hotkeys' },
-    { cat: 'about', label: 'Log', anchor: 'log', words: 'log file port' },
+    { cat: 'about', label: 'Website and tour', anchor: 'guide', words: 'tour quick start help website source code github' },
     { cat: 'about', label: 'Open-source licences', anchor: 'licences', words: 'license licence gpl source code notices third party' },
     { cat: 'about', label: 'Privacy', anchor: 'privacy-page', words: 'privacy policy data what leaves tracking analytics' },
   ];
@@ -358,9 +262,9 @@ function allItems(h: SettingsHost): SettingsItem[] {
 
 // offAnchors: the anchors of the rows whose feature is off.
 export const offAnchors = (items: SettingsItem[], off: Set<string>) =>
-  new Set(items.filter((i) => i.anchor && i.feat && off.has(i.feat)).map((i) => i.anchor!));
+  new Set(items.filter((i) => i.anchor && itemOff(i, off)).map((i) => i.anchor!));
 // itemOff: a search result whose feature is off ("Turned off in Features").
-export const itemOff = (i: SettingsItem, off: Set<string>) => !!i.feat && off.has(i.feat);
+export const itemOff = (i: SettingsItem, off: Set<string>) => !!i.feat && !i.always && off.has(i.feat);
 // catOff: every row of the section belongs to a feature that is off, so the section isn't listed.
 export function catOff(cat: string, items: SettingsItem[], off: Set<string>): boolean {
   const its = items.filter((i) => i.cat === cat);
@@ -370,7 +274,7 @@ export function catOff(cat: string, items: SettingsItem[], off: Set<string>): bo
 // Deep-link anchors that name no category and no search item (the old one-page sections). Rows that moved keep
 // their anchors in the items above (s-i-share was in Privacy, the n-* agent rows in AI agents), so catOf follows;
 // placeOf opens them where they are now.
-export const ANCHOR_CAT: Record<string, string> = { pc: 'general', dev: 'integrations' };
+export const ANCHOR_CAT: Record<string, string> = { pc: 'general' };
 
 // catOf: the category a deep link opens; '' when it names nothing.
 export function catOf(anchor: string, items: SettingsItem[] = []): string {
@@ -400,7 +304,7 @@ export const shownIn = (feat: string, here: Set<string>) => pagePartsHere(feat, 
 // partAnchor: where a part is on its feature's page: its switch row there (its master row, or "part-<id>"), or the
 // page's top when it is the page's only part here.
 export function partAnchor(part: string, here: Set<string>): string {
-  return pagePartsHere(part, here).length > 1 ? FEATURE_UI[part]?.master || `part-${part}` : '';
+  return !WHOLE.has(shownOf(part)) && pagePartsHere(part, here).length > 1 ? FEATURE_UI[part]?.master || `part-${part}` : '';
 }
 // switchAnchors: on a page of several parts, each part's own switch row ("part-<id>", Settings.svelte partSwitch). A
 // part with a master row shows that row while it's on, and this one only while it's off: the master row's switch is
@@ -408,7 +312,7 @@ export function partAnchor(part: string, here: Set<string>): string {
 // it hides with the part's other rows.
 export const switchAnchors = (feat: string, here: Set<string>) => {
   const ps = pagePartsHere(feat, here);
-  return ps.length > 1 ? ps.map((p) => `part-${p}`) : [];
+  return ps.length > 1 && !WHOLE.has(shownOf(feat)) ? ps.map((p) => `part-${p}`) : [];
 };
 
 // homeOf: the page a setting is on.
@@ -441,12 +345,35 @@ export function sectionPage(cat: string, items: SettingsItem[], here: Set<string
   return hs.includes(own) ? featurePage(own) : hs.length === 1 ? featurePage(hs[0]) : 'features';
 }
 
-// Aliases that live on a feature's page: "dev" is the Developer heading above the downloads watcher. On its page that
-// row is the page's own switch (FEATURE_UI.master), so the alias lands there.
-export const ANCHOR_FEAT: Record<string, string> = { dev: 'downloads' };
-
-// RENAMED: links to Focus (removed in 5.1) open its exceptions, now Do Not Disturb's on the Notifications page.
-const RENAMED: Record<string, string> = { focus: 'dnd', 'f-calls': 'dnd-calls', 'f-apps': 'dnd-apps' };
+// RENAMED: rows and pages that are gone or moved, and where their links open now: another row, a section, or the page
+// of the feature they belonged to. Their config keys and API stay (the settings file still changes them).
+export const RENAMED: Record<string, string> = {
+  focus: 'dnd', 'f-calls': 'dnd', 'f-apps': 'dnd', 'dnd-phone': 'dnd', 'dnd-calls': 'dnd', 'dnd-apps': 'dnd', 'y-dnd': 'dnd',
+  'n-quiet': 'popups-quiet', 'n-quiet-priority': 'popups-quiet', 'n-pause': 'popups-pause',
+  'y-media': 'feature:media', 'm-remote': 'feature:screen', 'screen-view': 'feature:screen', 'phone-control': 'share-arrange',
+  'share-clip': 'feature:screen', 'share-bright': 'feature:screen', 'share-accept': 'feature:screen',
+  'popups-inorbit': 'feature:notifications', popups: 'feature:notifications', 'popups-apps': 'feature:notifications', 'i-calls': 'feature:calls',
+  'i-hide': 'feature:island', 'i-snooze': 'feature:island', 'i-look': 'feature:island', 'i-player': 'feature:island', 'i-width': 'feature:island',
+  'i-shortcuts': 'feature:island', 'i-batt': 'feature:island', 'i-colour': 'feature:island', 'i-place': 'feature:island', 'i-listen': 'feature:island',
+  'clip-images': 'feature:clipboard', pcshots: 'feature:files', shots: 'feature:files',
+  'control-theme': 'control', 'control-accent': 'control', 'control-night': 'control-desk', 'control-density': 'control', 'control-sound': 'control-alerts', 'control-edge': 'control-alerts',
+  'c-full': 'c-lan', 'hm-screenoff': 'feature:home', 'labs-iospush': 'feature:agents', labs: 'feature:agents',
+  'part-alerts': 'b-left', 'part-find': 'feature:find', 'part-automation': 'feature:automation', 'part-calendar': 'feature:automation',
+  'voice-listen': 'voice', 'voice-model': 'voice', 'voice-mid': 'voice', 'voice-train': 'voice', 'voice-fallback': 'feature:voice', 'voice-fallback-model': 'feature:voice', 'voice-fallback-on': 'feature:voice',
+  'voice-dictate-speech': 'voice-dictate', 'voice-dictate-copy': 'voice-dictate', 'voice-dictate-pointer': 'voice-dictate', 'voice-dictate-language': 'voice-language', 'voice-dictate-clean-model': 'voice-dictate-clean',
+  'voice-claude-follow': 'voice-claude', 'voice-claude-speak': 'voice-claude', 'voice-claude-engine': 'voice-claude', 'voice-claude-natural': 'voice-claude', 'voice-claude-voice': 'voice-claude', 'voice-claude-rate': 'voice-claude',
+  'voice-claude-chat': 'voice-claude', 'voice-claude-mcp': 'voice-claude',
+  'voice-dictate-hold': 'keys', 'voice-dictate-toggle': 'keys', 'voice-claude-key-claude': 'keys', 'voice-claude-key-claudeChat': 'keys', 'voice-claude-key-claudeNew': 'keys', 'voice-claude-key-claudeTerminal': 'keys',
+  'voice-claude-key-claudeLang': 'keys', 'voice-meeting-key-meeting': 'keys', 'voice-meeting-key-record': 'keys', 'voice-meeting-hotkey': 'keys',
+  'voice-meeting-listen': 'feature:meetings', 'voice-meeting-instructions': 'feature:meetings', 'voice-meeting-mcp': 'feature:meetings', 'voice-meeting-model': 'voice-claude-model', 'voice-meeting-speech': 'voice-use-meet',
+  'voice-record-catch': 'voice-record', 'voice-record-readers': 'voice-record',
+  'n-ladder': 'feature:agents', 'n-presence-push': 'n-presence', 'n-fullpage': 'feature:agents',
+  'n-checklists': 'feature:notes', 'n-drive': 'n-dir', 'saver-list': 'saver', 'saver-waiting': 'saver',
+  'cm-autoon': 'cm-schedule', 'cm-idle': 'cm-schedule', 'cm-exit': 'cm-schedule', 'cm-screen': 'feature:coding', 'cm-boost': 'cm-preset', 'cm-cpumax': 'cm-preset', 'cm-eff': 'cm-preset', 'cm-eff-apps': 'cm-preset',
+  'cm-protect': 'cm-preset', 'cm-agents': 'feature:coding', 'cm-heavy': 'feature:coding', 'cm-limits': 'cm-watchdog', 'cm-wd-away': 'cm-watchdog', 'cm-notify': 'cm-watchdog', 'cm-watts': 'cm-watchdog', 'cm-ignore': 'cm-watchdog',
+  'cm-ak-when': 'cm-autokill', 'cm-ak-times': 'cm-autokill', 'cm-ak-max': 'cm-autokill', 'cm-ak-orphans': 'cm-autokill', 'cm-neverkill': 'cm-autokill', 'cm-sleep': 'feature:coding', 'cm-reset': 'feature:coding',
+  advanced: 'file', log: 'about', dev: 'features', 'dev-downloads': 'features', downloads: 'features',
+};
 
 // placeOf: where a deep link (ui.sheetArg, "settings:<x>") opens: { page, anchor } (anchor '' = the page's top).
 // It may name a page (a shown feature's, or an old part's: "feature:clip-history"), an old section, a row's anchor,
@@ -454,6 +381,7 @@ const RENAMED: Record<string, string> = { focus: 'dnd', 'f-calls': 'dnd-calls', 
 export function placeOf(to: string, items: SettingsItem[], here: Set<string>): { page: string; anchor: string } {
   const none = { page: '', anchor: '' };
   if (!to) return none;
+  if (pageFeature(to) && ALWAYS_ON.includes(pageFeature(to))) return { page: 'features', anchor: '' };
   to = RENAMED[to] || to;
   const part = pageFeature(to) || (to.startsWith('feature-') && !items.some((i) => i.anchor === to) ? to.slice(8) : '');
   if (part) {
@@ -464,73 +392,65 @@ export function placeOf(to: string, items: SettingsItem[], here: Set<string>): {
   if (CATS.some((c) => c.id === to)) return { page: sectionPage(to, items, here), anchor: '' };
   const it = items.find((i) => i.anchor === to);
   if (it) return { page: homeOf(it, here), anchor: to };
-  if (ANCHOR_FEAT[to] && here.has(ANCHOR_FEAT[to])) {
-    const f = ANCHOR_FEAT[to];
-    return { page: featurePage(shownOf(f)), anchor: (pagePartsHere(f, here).length > 1 ? partAnchor(f, here) : FEATURE_UI[f]?.master) || to };
-  }
   if (ANCHOR_CAT[to]) return { page: sectionPage(ANCHOR_CAT[to], items, here), anchor: to };
   return none;
 }
 // offPlace: where a row of a part that is off opens: its feature's page, at the part's switch (switchAnchors; a page
 // of one part: the page's top, which is that switch).
 export const offPlace = (feat: string, here: Set<string>) =>
-  (shownIn(feat, here) ? { page: featurePage(shownOf(feat)), anchor: pagePartsHere(feat, here).length > 1 ? `part-${feat}` : '' } : { page: 'features', anchor: `feature-${shownOf(feat)}` });
+  (shownIn(feat, here) ? { page: featurePage(shownOf(feat)), anchor: switchAnchors(feat, here).length ? `part-${feat}` : '' } : { page: 'features', anchor: `feature-${shownOf(feat)}` });
 
 // pageMarks: what Settings.svelte hands lib/pagerows.ts markRows for the page open, and so the only thing that hides a
 // row: off = the anchors that hide (the rows of a part that is off; on a section, the rows that moved to a feature's
-// page; on a feature's page, the other features' rows of the parts it shares; with Advanced settings off, the advanced
-// rows, lib/advanced.ts), keep = a feature's page's own anchors
-// (its rows, its parts' switches, an alias of one of its parts), title = a feature's page's name (a heading that only
+// page; on a feature's page, the other features' rows of the parts it shares), keep = a feature's page's own anchors
+// (its rows, its parts' switches), title = a feature's page's name (a heading that only
 // repeats it hides). test/pagerows.test.ts runs it over every page's rows on every computer.
-export function pageMarks(page: string, items: SettingsItem[], here: Set<string>, off: Set<string>, os: string, advanced = true): { off: Set<string>; keep: Set<string> | null; title: string } {
+export function pageMarks(page: string, items: SettingsItem[], here: Set<string>, off: Set<string>, os: string): { off: Set<string>; keep: Set<string> | null; title: string } {
   const f = pageFeature(page);
   const feature = f ? shownHere(os).find((x) => x.id === f) : undefined;
   const hide = offAnchors(items, off);
-  const keep = f ? new Set([...featureAnchors(items, f), ...switchAnchors(f, here), ...Object.keys(ANCHOR_FEAT).filter((a) => feature?.parts.includes(ANCHOR_FEAT[a]))]) : null;
+  const keep = f ? new Set([...featureAnchors(items, f), ...switchAnchors(f, here)]) : null;
   for (const a of movedAnchors(items, here)) if (!keep?.has(a)) hide.add(a); // other features' rows (and headings)
   if (f) for (const a of switchAnchors(f, here)) hide.delete(a); // a part's switch shows while it's off
-  if (!advanced) for (const a of ADVANCED) hide.add(a); // Advanced settings off: its rows hide too (lib/advanced.ts)
   return { off: hide, keep, title: feature?.name || '' };
 }
 
 // What each section renders, in order: Settings.svelte's snippets (lower case) and components (capitalised), with
 // the features of the rows each one holds ('' = rows of no feature). A section page renders the parts holding rows
 // that stay; a feature's page renders the parts holding its rows, and the page hides the other rows by the index
-// (lib/pagerows.ts markRows, keep). test/pagerows.test.ts reads the sources to hold this table to them.
-export interface SettingsPart { cat: string; key: string; feats: string[] }
+// (lib/pagerows.ts markRows, keep). always: its rows work whatever the feature's switch says. test/pagerows.test.ts reads the sources to hold this table to them.
+export interface SettingsPart { cat: string; key: string; feats: string[]; always?: boolean }
 export const PARTS: SettingsPart[] = [
   { cat: 'general', key: 'general', feats: [''] },
   { cat: 'general', key: 'quickSearch', feats: ['quick-search'] },
+  { cat: 'general', key: 'OwnCommands', feats: ['quick-search'] },
   { cat: 'control', key: 'ControlScreenSettings', feats: ['', 'music'] }, // the music screen's rows are MusicSettings', in it
   { cat: 'look', key: 'look', feats: [''] },
   { cat: 'privacy', key: 'privacy', feats: [''] },
-  { cat: 'privacy', key: 'islandShare', feats: ['island'] },
-  { cat: 'saver', key: 'SaverSettings', feats: [''] },
-  { cat: 'lock', key: 'lock', feats: [''] },
+  { cat: 'saver', key: 'SaverSettings', feats: ['coding'], always: true },
   { cat: 'perms', key: 'PermsSettings', feats: [''] },
+  { cat: 'perms', key: 'lock', feats: [''] },
+  { cat: 'misc', key: 'MiscSettings', feats: [''] },
+  { cat: 'keys', key: 'KeySettings', feats: [''] },
+  { cat: 'file', key: 'SettingsFile', feats: [''] },
   { cat: 'pair', key: 'pair', feats: [''] },
   { cat: 'paired', key: 'paired', feats: [''] },
   { cat: 'screen', key: 'screenSharing', feats: ['screen'] },
-  { cat: 'screen', key: 'PhoneControlSettings', feats: ['phone-screen'] },
   { cat: 'screen', key: 'PhoneAppSettings', feats: ['phone-screen'] },
   { cat: 'screen', key: 'ShareMouse', feats: ['sharemouse'] },
-  { cat: 'modules', key: 'modules', feats: ['calls', 'notifications', 'remote'] },
+  { cat: 'modules', key: 'modules', feats: ['calls', 'notifications'] },
   { cat: 'island', key: 'island', feats: ['island'] },
-  { cat: 'island', key: 'meetings', feats: ['calendar'] },
-  { cat: 'sync', key: 'syncing', feats: ['sync'] },
-  { cat: 'sync', key: 'triggers', feats: ['automation'] },
-  { cat: 'clips', key: 'clipboard', feats: ['clip-history', 'clipboard', 'notifications'] },
-  { cat: 'clips', key: 'ScreenshotSettings', feats: ['pc-shots', 'screenshots'] },
+  { cat: 'sync', key: 'Automations', feats: ['automation', 'calendar'] },
+  { cat: 'clips', key: 'clipboard', feats: ['clip-history'] },
+  { cat: 'clips', key: 'FilesSettings', feats: ['files'] },
   { cat: 'notes', key: 'NotesSettings', feats: ['notes'] },
   { cat: 'ai', key: 'AgentSettings', feats: ['agents'] },
   { cat: 'conn', key: 'connections', feats: [''] },
-  { cat: 'conn', key: 'leftHome', feats: ['alerts'] },
-  { cat: 'integrations', key: 'VoiceSettings', feats: ['voice', 'claude', 'dictation', 'meetings'] },
-  { cat: 'integrations', key: 'DevFlowSettings', feats: ['downloads'] },
+  { cat: 'integrations', key: 'VoiceSettings', feats: ['voice', 'claude', 'dictation'], always: true }, // its table turns each use on
+  { cat: 'integrations', key: 'MeetingSettings', feats: ['meetings'] },
   { cat: 'integrations', key: 'CodingSettings', feats: ['coding'] },
   { cat: 'integrations', key: 'HomeSettings', feats: ['home'] },
   { cat: 'integrations', key: 'CommandsSettings', feats: ['commands'] },
-  { cat: 'labs', key: 'labs', feats: ['agents'] },
   { cat: 'about', key: 'about', feats: [''] },
 ];
 
@@ -552,7 +472,7 @@ export function pagePlan(page: string, items: SettingsItem[], here: Set<string>)
   if (ps.length <= 1) return ps.length ? keysOf(ps[0]) : [];
   const out: string[] = [];
   for (const p of ps) {
-    out.push(`sw:${p}`);
+    if (!WHOLE.has(f)) out.push(`sw:${p}`);
     for (const k of keysOf(p)) if (!out.includes(k)) out.push(k);
   }
   return out;
@@ -563,7 +483,7 @@ export const pageParts = (page: string, items: SettingsItem[], here: Set<string>
 // would all hide (a page of several parts draws their switches apart, sw:; a page of one part draws none while off).
 export function keyShown(key: string, page: string, here: Set<string>, off: Set<string>): boolean {
   const f = pageFeature(page), part = PARTS.find((p) => p.key === key);
-  if (!f || !part) return true;
+  if (!f || !part || part.always) return true;
   const ps = pagePartsHere(f, here);
   return part.feats.filter((x) => ps.includes(x)).some((x) => !off.has(x));
 }
@@ -578,7 +498,9 @@ export function searchPages(query: string, items: SettingsItem[], here: Set<stri
     if (!h.items.length) at(sectionPage(h.cat.id, items, here));
     for (const i of h.items) at(homeOf(i, here)).items.push(i);
   }
-  return [...out.values()];
+  // a page whose own name is what was typed ("control screen") before one that only holds a setting like it
+  const q = words(query), named = (p: string) => { const c = CATS.find((x) => x.id === p); return !!c && hits(q, c.label) ? 0 : 1; };
+  return [...out.values()].sort((a, b) => named(a.page) - named(b.page));
 }
 
 const words = (s: string) => s.toLowerCase().replace(/[’']/g, '').split(/[^a-z0-9]+/).filter(Boolean);

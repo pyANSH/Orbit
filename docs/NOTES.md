@@ -114,8 +114,15 @@ segments, control or bidi characters, `<>:"|?*`, a trailing space or dot, or a W
 | POST | `/api/vault/dbs` | `{path, name, description?, fields}` | DB (creates or updates the schema) |
 | POST | `/api/vault/query` | `{path, where?, sort?, limit?, text?}` | `{db?: DB, rows: [{path, title, props, mtime, hash}]}` |
 | POST | `/api/vault/rows` | `{db, title, props?, body?}` | Note (the new row) |
+| GET | `/api/vault/bases` | | `{bases: [{path, name, views: [{name, type}]}]}` every `.base` (section 9); `name` is the file name without `.base` |
+| GET | `/api/vault/base?path=` | | `{path, name, hash, base}`: `base` is the file's YAML as JSON, every key kept, in order |
+| PUT | `/api/vault/base?path=` | `{base, ifHash?}` | same as GET. Writes `base` as the file's YAML (keys in the order sent). `ifHash` as for notes (409) |
+| POST | `/api/vault/base/query` | `{path?, base?, view?, text?, limit?, from?}` | Result (section 9). `base` instead of `path`: a ```` ```base ```` block of a note (its YAML text, or the tree as JSON), `from` that note's path |
+| POST | `/api/vault/base/row` | `{path, view?, title, props?, folder?}` | Note (the new row, section 9) |
+| POST | `/api/vault/base/from-db?path=` | | `{path}`: writes `<database folder>/<name>.base` for the database (section 9); 409 if it exists |
 | GET | `/api/vault/settings` | | `{dir, defaultDir, sync, checklistDays, dirWarning?}` (dashboard only). `dirWarning`: the folder chosen before v5.1.1 is one `dir` now refuses; it keeps working, the text asks to move it |
 | PUT | `/api/vault/settings` | `{dir?, sync?, checklistDays?}` | same (dashboard only). `checklistDays`: 1, 3, 7, 30, or 0 = until deleted (section 8). `dir` (also `/api/vault/relocate`) may not be a drive's root, the home folder or above, a Startup folder, a hidden folder in the home folder (`.config`, `.local`, `.ssh`…), `AppData` (Windows), `~/Library` (macOS; its iCloud and Google Drive folders are fine), the system's settings and cache folders, or Documents or Desktop themselves (400) |
+| POST | `/api/vault/reveal` | `{path}` | `{ok}` show the note or file in this computer's file manager (dashboard only); 400 for an empty path |
 | POST | `/api/vault/sync` | | `{ok}` sync with every peer now (dashboard only) |
 | POST | `/api/app/pdf` | `{title}` or `{show: true}` | Download as PDF in Orbit's window on Windows (dashboard only; docs/PROTOCOL.md "A note as a PDF"): `{ok, native, name}` |
 
@@ -189,8 +196,10 @@ from a temporary copy; nothing reaches the Files app unless the person shares it
 - `notes_list` (folder, recursive) — entries
 - `notes_move` (from, to), `notes_delete` (path)
 - `notes_update_props` (path, props) — merge properties
-- `db_list`, `db_create` (path, name, fields), `db_query` (path, where, sort, limit, text), `db_add_row` (db, title,
-  props, body), `db_update_row` (path, props, body)
+- `db_list`, `db_create` (path, name, fields), `db_query` (path, where, sort, limit, text; or a `.base` path and
+  `view`: that view's rows, section 9), `db_add_row` (db, title, props, body), `db_update_row` (path, props, body)
+- `base_list` — the bases and their views; `base_create` (path, filters, formulas, views) — a new `.base` (`.base` is
+  added to the path; default one table view; never replaces a file)
 - `files_put` (local path → vault path), `files_get` (vault path → local path): share files with every paired PC
   (`files_put` and `notes_import` follow links first and refuse what is then in a "." folder, in Orbit's own
   folders, in `~/.ssh`, in the per-user application folders: AppData on Windows, `~/Library` on a Mac, the OS
@@ -578,3 +587,93 @@ Do these in order. The backup must finish first.
   it, and an alert to every paired phone and PC (`alert` message, docs/PROTOCOL.md, with `note`: the checklist's
   path in the sending PC's vault, `deviceId`: that PC) that opens it. In the agents' quiet time, or for a muted
   agent, only the list entry (the answer says `quiet`); during Do Not Disturb no toast here.
+
+## 9. Bases
+
+A base is an Obsidian `.base` file (Obsidian 1.9 and later): YAML describing which notes to show (filters),
+computed properties (formulas) and views of them. The same file works in Orbit and in Obsidian. Databases
+(`_database.json`, section 2) keep working as they are; a base can be made for one (`from-db`).
+
+```yaml
+filters:                      # an expression, or and / or / not lists of filters, nested
+  and:
+    - file.inFolder("Databases/Tasks")
+    - 'status != "done"'
+formulas:
+  overdue: 'due < today() && status != "done"'
+properties:                   # display settings per property id
+  status: { displayName: Status }
+views:
+  - type: table               # Obsidian: table, cards. Orbit also: board, calendar
+    name: Open
+    limit: 100
+    filters: 'priority > 1'   # ANDed with the base's filters
+    order: [file.name, status, due, formula.overdue]   # the columns, in order
+    sort: [{property: due, direction: ASC}]
+    groupBy: {property: status, direction: ASC}         # board: its columns
+    image: note.cover         # cards
+    date: due                 # calendar
+```
+
+- **The file** is edited as an ordered tree: a write changes what it means to change and keeps every other key
+  (Obsidian-only settings, other view types, `columnSize`…) with its value, in order. Comments are dropped and
+  quoting may change. Read: block maps and lists, flow `[…]` and `{…}`, plain and quoted scalars, `|` and `>`
+  blocks. Written: two-space indents, lists under their key, single quotes where a value needs them, `|` for text
+  over several lines.
+- **Rows** are every note (`.md`) of the vault that the base's filters and the view's filters accept (names
+  starting with `.` are never seen). `not` holds when none of its filters do. `text` also requires words, as a
+  database query does. `limit`: the request's, else the view's, else 500; at most 5000. Without `sort`: by file
+  name. Empty values sort last either way.
+- **Property ids:** `file.name` (with its extension; `file.basename` without), `file.path`, `file.folder`,
+  `file.ext`, `file.mtime`, `file.ctime` (the same as `mtime`), `file.size`, `file.tags`, `file.links`; `x` or
+  `note.x` (`note["x y"]` for other names): a front matter property; `formula.x`; `this` (below). Ids are
+  answered without `note.`.
+- **Expressions** (filters and formulas): numbers, `"text"` or `'text'`, `true`, `false`, `null`, `[lists]`;
+  `== != > >= < <= && || !`, `+ - * / %`, parentheses; `if(c, a, b)`, `today()`, `now()`, `date("2026-12-01")`,
+  `number(x)`, `string(x)`, `list(x)`, `min(…)`, `max(…)`; `file.hasTag("a", "b")` (any; `a` also matches `a/b`),
+  `file.inFolder("x")` (subfolders too), `file.hasLink("Note")`, `file.hasProperty("x")`; `x.contains(y)`,
+  `containsAny(…)`, `containsAll(…)`, `isEmpty()`, `startsWith()`, `endsWith()`, `lower()`, `upper()`, `trim()`,
+  `toString()`, `join(sep)`; `.length` of text and lists; `.year`, `.month`, `.day`, `.hour`, `.minute` of dates.
+  Dates: a date ± `"7d"`, `"1w"`, `"1M"`, `"1y"`, `"3h"`, `"30m"` (or `"2 days"`…); date − date is milliseconds;
+  a date compared with a day compares days. Text contains is case-sensitive; `==` is as in database queries
+  (numbers numerically, text case-insensitive, a list equals a value it holds). A missing property is `null`;
+  arithmetic with `null` is `null`.
+- **Errors** belong to one expression: one that can't be read or evaluated is listed in `errors` (`{expr, error}`,
+  each once, at most 50), its filter is false for that note and its formula cell `null`; the rest of the query goes
+  on.
+- **Types** of columns: the fields of the database whose folder holds the base or that a `file.inFolder("…")` of
+  the filters names (`select` with its options, `url`…); else `.obsidian/types.json` (`text`, `number`, `date`,
+  `datetime` → `date`, `checkbox`, `multitext` / `tags` / `aliases` → `multi`); else guessed from the values.
+  Typed `date`, `number` and `checkbox` properties are read as such in expressions. `file.*` and `formula.*` columns
+  aren't editable; cells of note properties are edited with `PATCH /api/vault/props`.
+- **`this`** is the note holding a ```` ```base ```` block (`from`), else the `.base` file itself (no properties).
+
+Result of `POST /api/vault/base/query`:
+
+```json
+{ "view": {"name": "Open", "type": "table", "index": 0, "date": "due", "image": "cover"},
+  "views": [{"name": "Open", "type": "table"}],
+  "columns": [{"id": "file.name", "name": "Name", "type": "text", "editable": false},
+              {"id": "status", "name": "Status", "type": "select", "options": ["todo", "doing", "done"], "editable": true}],
+  "groupBy": "status",
+  "groups": [{"key": "todo", "rows": [0, 2]}, {"key": "", "rows": [1]}],
+  "rows": [{"path": "…", "title": "…", "props": {}, "values": {"file.name": "…", "status": "todo"}, "mtime": 0, "hash": "…"}],
+  "total": 3, "errors": [] }
+```
+
+`view.date` and `view.image` are there when the view sets them. `values` holds every property the view uses
+(columns, sort, group, date, image); dates as `2026-12-01` or `2026-12-01T09:30`. `total` counts the matching notes
+before `limit`. `groupBy` and `groups` only when the view groups: `groups` index into `rows`, `""` is the group of
+notes without a value (last); the options of a `select` field come first in their order, then other values in
+order; a board also gets an empty group for each option with no rows.
+
+**New rows** (`POST /api/vault/base/row`): a note named after `title` (a taken name gets " 2"…) in `folder`, else
+the first `file.inFolder("…")` of the filters (the base's, then the view's), else the base's folder. Its properties:
+`props`, plus what the filters need when they are simple ANDed conditions, `prop == "value"` (or `value == prop`)
+and `file.hasTag("x")` (added to `tags`), so the row shows in the view; `props` win. In a database folder values
+follow its fields' types.
+
+**From a database** (`from-db`): `<folder>/<name>.base` with filters `file.inFolder("<folder>")`,
+`file.ext == "md"` and `!file.name.startsWith("_")`; a **Table** view (`file.name` and the fields as `order`), a
+**Board** grouped by the first `select` field and a **Calendar** on the first `date` field, when there are such
+fields.

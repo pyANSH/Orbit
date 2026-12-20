@@ -37,6 +37,7 @@ class DeckProvider : ContentProvider() {
                 val result = if (action == null) DeckResult(ok = false, message = "Not a deck action.") else runBlocking { DeckHost.run(ctx, action) }
                 json(Deck.encode(result))
             }
+            Deck.BANDS -> json(if (off) "" else DeckSound.ask(ctx))
             Deck.WATCH -> { if (!off) DeckHost.watch(ctx); Bundle.EMPTY }
             Deck.UNWATCH -> { DeckHost.unwatch(); Bundle.EMPTY }
             else -> null

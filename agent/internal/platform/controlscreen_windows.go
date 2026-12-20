@@ -29,6 +29,9 @@ import (
 //     (unplugged, asleep on DisplayPort) the window hides — it never falls back onto the main screen, where a
 //     full-screen topmost window would be in the way — and it comes back when the display does (WM_DISPLAYCHANGE,
 //     and a check every ctlCheckMs in case that message was missed).
+//   - Or (SetControlOnTop(false)) behind every window and see-through, right above the desktop, as the desktop clock
+//     is (deskclock_windows.go): at HWND_BOTTOM whatever raises it, DWM's glass under a transparent page, and in front
+//     only while the desktop itself is (Win+D).
 
 const (
 	ctlClass   = "OrbitControlScreen"
@@ -51,6 +54,7 @@ var ctl struct {
 	shown   bool    // on its display now (false while that display isn't connected)
 	monitor string
 	launch  func() string
+	behind  bool // behind every window and see-through, not topmost
 }
 
 // Control-screen-window-thread-only state.
@@ -60,6 +64,8 @@ var (
 	ctlEmbedding bool
 	ctlCloseReq  bool
 	ctlIcons     webWindow // only hwnd and icons are used (setIcons)
+	ctlBehind    bool      // the window is behind the others now (ctlLook)
+	ctlDeskFront bool      // the desktop is the foreground window (Win+D): a window behind the others comes up with it
 )
 
 // ControlSupported: WebView2 is installed (the control screen can open).
@@ -133,6 +139,20 @@ func ResetControl() {
 	}
 }
 
+// SetControlOnTop puts the control screen in front of every window (the default), or behind them all and see-through;
+// an open one changes at once.
+func SetControlOnTop(top bool) {
+	ctl.Lock()
+	defer ctl.Unlock()
+	if ctl.behind == !top {
+		return
+	}
+	ctl.behind = !top
+	if ctl.hwnd != 0 {
+		procPostMessageW.Call(ctl.hwnd, wmCtl, ctlPlaceOp, 0)
+	}
+}
+
 // ControlShown: the control screen is open (it may be hidden while its display is away).
 func ControlShown() bool {
 	ctl.Lock()
@@ -162,12 +182,11 @@ func ctlThread() {
 
 var registerCtlClass = sync.OnceValue(func() error {
 	cursor, _, _ := procLoadCursorW.Call(0, 32512) // IDC_ARROW
-	brush, _, _ := procCreateSolidBrush.Call(bgColorRef)
 	wc := wndClassEx{
 		WndProc:    windows.NewCallback(ctlProc),
 		Instance:   moduleHandle(),
 		Cursor:     windows.Handle(cursor),
-		Background: windows.Handle(brush),
+		Background: windows.Handle(ctlBrushes()[0]),
 		ClassName:  wstr(ctlClass),
 	}
 	wc.Size = uint32(unsafe.Sizeof(wc))
@@ -190,7 +209,7 @@ func ctlURL() string {
 
 // runControl shows the control screen and returns when it is closed.
 func runControl() {
-	ctlEmbedding, ctlCloseReq = true, false
+	ctlEmbedding, ctlCloseReq, ctlBehind, ctlDeskFront = true, false, false, false
 	ctlIcons = webWindow{}
 	defer func() {
 		if r := recover(); r != nil { // go-webview2 dereferences nil if creation is interrupted
@@ -238,6 +257,9 @@ func runControl() {
 		messageLoop()
 		return
 	}
+	if hook, _, _ := dkSetWinEventHook.Call(dkEvForeground, dkEvForeground, 0, ctlForegroundCB(), 0, 0, 0); hook != 0 { // out of context
+		defer dkUnhookWinEvent.Call(hook)
+	}
 	ctlPlace(hwnd)
 	procSetTimer.Call(hwnd, idCtlCheck, ctlCheckMs, 0)
 
@@ -258,6 +280,7 @@ func runControl() {
 		procPostMessageW.Call(hwnd, wmClose, 0, 0)
 	} else {
 		guardWebView(c)
+		ctlBackground(c)
 		c.Resize()
 		c.Navigate(url) // no Focus(): the window never takes the keyboard
 	}
@@ -268,14 +291,15 @@ func runControl() {
 // thread).
 func ctlPlace(hwnd uintptr) {
 	ctl.Lock()
-	mon := ctl.monitor
+	mon, behind := ctl.monitor, ctl.behind
 	ctl.Unlock()
+	ctlLook(hwnd, behind)
 	for _, m := range islandMonitors() {
 		if m.Name != mon || mon == "" {
 			continue
 		}
 		b := m.Bounds
-		procSetWindowPos.Call(hwnd, hwndTopmost, uintptr(b.L), uintptr(b.T), uintptr(b.R-b.L), uintptr(b.B-b.T), swpNoActivate|swpShowWindow)
+		procSetWindowPos.Call(hwnd, ctlAfter(), uintptr(b.L), uintptr(b.T), uintptr(b.R-b.L), uintptr(b.B-b.T), swpNoActivate|swpShowWindow)
 		if ctlView != nil && !ctlEmbedding {
 			ctlView.Resize()
 			ctlView.NotifyParentWindowPositionChanged()
@@ -291,8 +315,90 @@ func ctlPlace(hwnd uintptr) {
 	ctl.Unlock()
 }
 
+// ctlAfter is where the window goes among the others.
+func ctlAfter() uintptr {
+	switch {
+	case !ctlBehind:
+		return hwndTopmost
+	case ctlDeskFront:
+		return 0 // HWND_TOP
+	}
+	return dkHwndBottom
+}
+
+// ctlLook makes the window see-through (behind the others) or opaque again (window thread).
+func ctlLook(hwnd uintptr, behind bool) {
+	if behind == ctlBehind {
+		return
+	}
+	ctlBehind = behind
+	brush := ctlBrushes()[0]
+	m := [4]int32{}
+	if behind { // black under DWM's glass shows what is behind (dkGlass)
+		brush = ctlBrushes()[1]
+		m = [4]int32{-1, -1, -1, -1}
+	}
+	procCtlSetClassLongPtr.Call(hwnd, gclpBackground, brush)
+	dkDwmExtendFrame.Call(hwnd, uintptr(unsafe.Pointer(&m)))
+	procInvalidateRect.Call(hwnd, 0, 1)
+	if ctlView != nil && !ctlEmbedding {
+		ctlBackground(ctlView)
+	}
+}
+
+// ctlBackground sets what the page's transparent parts show: what is behind the window, or Orbit's dark.
+func ctlBackground(c *edge.Chromium) {
+	ctrl := c.GetController()
+	if ctrl == nil {
+		return
+	}
+	c2 := ctrl.GetICoreWebView2Controller2()
+	if c2 == nil {
+		return
+	}
+	bg := edge.COREWEBVIEW2_COLOR{}
+	if !ctlBehind {
+		v := uint32(bgColorRef)
+		bg = edge.COREWEBVIEW2_COLOR{A: 255, R: uint8(v), G: uint8(v >> 8), B: uint8(v >> 16)}
+	}
+	c2.PutDefaultBackgroundColor(bg)
+}
+
+const gclpBackground = ^uintptr(9) // GCLP_HBRBACKGROUND, -10
+
+var procCtlSetClassLongPtr = user32.NewProc("SetClassLongPtrW")
+
+// ctlBrushes are the window's two backgrounds: Orbit's dark, and black for the glass.
+var ctlBrushes = sync.OnceValue(func() (b [2]uintptr) {
+	b[0], _, _ = procCreateSolidBrush.Call(bgColorRef)
+	b[1], _, _ = procCreateSolidBrush.Call(0)
+	return b
+})
+
+// ctlForeground follows the foreground window: the desktop in front (Win+D) brings a window behind the others up
+// with it.
+func ctlForeground(hook, event, hwnd uintptr, obj, child int32, thread, at uint32) uintptr {
+	c := windowClass(hwnd)
+	front := c == "WorkerW" || c == "Progman"
+	if front != ctlDeskFront {
+		ctlDeskFront = front
+		if ctlBehind && ctlIcons.hwnd != 0 {
+			procSetWindowPos.Call(ctlIcons.hwnd, ctlAfter(), 0, 0, 0, 0, swpNoActivate|swpNoMove|swpNoSize)
+		}
+	}
+	return 0
+}
+
+var ctlForegroundCB = sync.OnceValue(func() uintptr { return windows.NewCallback(ctlForeground) })
+
 func ctlProc(hwnd, msg, wp, lp uintptr) uintptr {
 	switch msg {
+	case dkWmPosing: // behind the others it stays there whatever raises it
+		if p := *(**windowPos)(unsafe.Pointer(&lp)); p != nil && ctlBehind && !ctlDeskFront {
+			p.insertAfter = dkHwndBottom
+			p.flags &^= swpNoZOrder
+			return 0
+		}
 	case wmSize:
 		if ctlView != nil && !ctlEmbedding { // mid-embed the controller is half built
 			ctlView.Resize()

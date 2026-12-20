@@ -131,7 +131,7 @@ class RoutineTest {
         val office = Place("eeeeeeeeeeeeeeee", PlaceKind.Work, "Work")
         val all = s.copy(places = s.places + office)
         assertEquals(Moment.Work, Routine.decide(input(s = all, place = office.id))?.moment)
-        assertNull(Routine.decide(input(s = all, place = null)))
+        assertEquals(Moment.Out, Routine.decide(input(s = all, place = null))?.moment) // not Work: away from every marked network
         // the person says the library counts for work too
         val both = s.copy(workPlaces = setOf(PlaceKind.Home, PlaceKind.Study))
         assertEquals(Moment.Work, Routine.decide(input(s = both, place = cafe.id))?.moment)
@@ -355,5 +355,56 @@ class RoutineTest {
         fun free(pinned: List<String>, suggested: List<String>, moment: List<String>) = dev.orbit.launcher.home.freePlaces(pinned, suggested, moment) { it }
         assertEquals(listOf("m1", "m2", "s1"), free(listOf("p"), listOf("s1", "m2"), listOf("p", "m1", "m2")))
         assertEquals(listOf("s1", "s2"), free(listOf("p1", "p2", "p3", "p4"), listOf("s1", "s2", "s3"), emptyList()))
+    }
+
+    // ---- Out and about
+
+    private val gpay = RoutineApp("com.google.android.apps.nbu.paisa.user/.Main#0", "com.google.android.apps.nbu.paisa.user")
+    private val dialer = RoutineApp("com.example.dialer/.Main#0", "com.example.dialer")
+    private val uber = RoutineApp("com.ubercab/.Main#0", "com.ubercab")
+    private val home = Place("aaaaaaaa", PlaceKind.Home, "Home")
+    private val office = Place("bbbbbbbb", PlaceKind.Work, "Work")
+
+    private fun outInput(place: String?, now: LocalDateTime = monday10.withHour(20), homeSeen: Long = 0, s: RoutineSettings = settings { it.copy(places = listOf(home, office)) },
+                         moving: Boolean = false) =
+        RoutineInput(now, s, apps + listOf(gpay, dialer, uber), moving = moving, place = place, self = "dev.orbit.launcher", homeSeen = homeSeen, phoneApps = setOf(dialer.pkg))
+
+    @Test fun outNeedsAHomeAndBeingOffEveryMarkedNetwork() {
+        assertFalse(outInput(place = null, s = settings()).away) // no Home marked: never out
+        assertTrue(outInput(place = null).away) // mobile data
+        assertTrue(outInput(place = "cccccccc").away) // a café
+        assertFalse(outInput(place = home.id).away)
+        assertFalse(outInput(place = office.id).away)
+        val shown = Routine.decide(outInput(place = null))
+        assertEquals(Moment.Out, shown?.moment)
+        // paying first, then the phone's own dialer, then a ride
+        assertEquals(listOf(gpay.key, dialer.key), shown!!.apps.take(2))
+        assertTrue(uber.key in shown.apps)
+        assertNull(Routine.decide(outInput(place = home.id)))
+    }
+
+    @Test fun justLeftHomeBeatsEveryOtherMoment() {
+        val t = monday10.withHour(20)
+        assertEquals(Moment.Move, Routine.decide(outInput(place = null, moving = true, homeSeen = localMinutes(t) - 300))?.moment)
+        assertEquals(Moment.Out, Routine.decide(outInput(place = null, moving = true, homeSeen = localMinutes(t) - 10))?.moment)
+        // Work's hours win over a plain Out and about, not over just leaving
+        val work = settings(Moment.Work) { it.copy(places = listOf(home)) }
+        assertEquals(Moment.Work, Routine.decide(outInput(place = null, now = monday10, s = work))?.moment)
+        assertEquals(Moment.Out, Routine.decide(outInput(place = null, now = monday10, s = work, homeSeen = localMinutes(monday10) - 5))?.moment)
+    }
+
+    @Test fun outLearnsFromWhatIsOpenedAway() {
+        var log = ActivityLog()
+        repeat(6) { d -> log = Activity.record(log, tool.key, monday10.withHour(20).minusDays(d.toLong() + 1), moving = false, headphones = false, away = true) }
+        val shown = Routine.decide(outInput(place = null).copy(log = log))!!
+        assertTrue(tool.key in shown.apps)
+        assertEquals(log, dev.orbit.launcher.routine.ActivityCodec.decode(dev.orbit.launcher.routine.ActivityCodec.encode(log), Routine.today(monday10)))
+    }
+
+    @Test fun widgetSlotsRoundTrip() {
+        val list = listOf(dev.orbit.launcher.home.WidgetSlot(5, 180), dev.orbit.launcher.home.WidgetSlot(9, 96))
+        assertEquals(list, dev.orbit.launcher.home.WidgetCodec.decode(dev.orbit.launcher.home.WidgetCodec.encode(list)))
+        assertEquals(listOf(dev.orbit.launcher.home.WidgetSlot(3, dev.orbit.launcher.home.WidgetCodec.MAX_HEIGHT)),
+            dev.orbit.launcher.home.WidgetCodec.decode("3 99999\n3 10\nx 5\n-1 100"))
     }
 }

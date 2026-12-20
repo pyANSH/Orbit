@@ -69,12 +69,7 @@ func (p dndPolicy) allowsCall(number string, starred bool, earlier []ringSeen, n
 // dndOn: Do Not Disturb is on for this PC now (see the top of this file).
 func (s *Server) dndOn() bool {
 	c := s.cfg.Get()
-	return dndActive(c, s.opt.Now(), s.followsDND(c))
-}
-
-// dndActive is dndOn for a config at local time now; synced: Do Not Disturb sync has this PC quiet (followsDND).
-func dndActive(c config.Config, now time.Time, synced bool) bool {
-	return c.Popups.Quiet.Active(now) || c.Sync.DND && synced
+	return s.quietNow(c, s.opt.Now()) || s.followsDND(c)
 }
 
 // followsDND: with Do Not Disturb sync on, another device's Do Not Disturb keeps this PC quiet, or this PC's own
@@ -195,14 +190,45 @@ func (s *Server) pauseDND(on bool) error {
 		}
 		return nil
 	})
+	if err == nil {
+		s.observeQuiet()
+	}
+	return err
+}
+
+// stopDND turns Do Not Disturb off by hand with Do Not Disturb sync on: here (the pause, today's quiet hours, the OS
+// switch where Orbit can) and, by telling them, on every device.
+func (s *Server) stopDND() error {
+	now := s.now()
+	st := &s.sync
+	st.mu.Lock()
+	own := dndSettable() && st.dnd
+	st.follow, st.quiet, st.dndAt = nil, false, now
+	if own {
+		st.appliedDND = now // said once, below
+	}
+	st.mu.Unlock()
+	s.endQuiet()
+	var err error
+	if own && !s.opt.Demo {
+		err = dndSet(false)
+	}
+	s.devicesChanged()
+	s.sendDND(s.cfg.Get(), false, now)
 	return err
 }
 
 // dndPaused: phone notifications are paused now (popups.quiet.until).
 func (s *Server) dndPaused() bool { return s.cfg.Get().Popups.Quiet.Paused(s.opt.Now()) }
 
-// ToggleDND is the Home / island shortcut "focus": pause Do Not Disturb for an hour, or end the pause.
-func (s *Server) ToggleDND() error { return s.pauseDND(!s.dndPaused()) }
+// ToggleDND is the Home / island shortcut "focus": Do Not Disturb for an hour, or end that. With Do Not Disturb sync
+// on it is one switch for every device: off when it's on here for any reason.
+func (s *Server) ToggleDND() error {
+	if s.cfg.Get().Sync.DND && s.dndOn() {
+		return s.stopDND()
+	}
+	return s.pauseDND(!s.dndPaused())
+}
 
 // getDNDApps: GET /api/dnd/apps (local) — the apps whose notifications reached this PC, for picking the exceptions.
 func (s *Server) getDNDApps(w http.ResponseWriter, r *http.Request) {

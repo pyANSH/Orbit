@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.orbit.launcher.deck
 
+import android.content.Context
 import android.os.SystemClock
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -23,6 +24,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +59,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.orbit.launcher.ui.Glyph
+import dev.orbit.launcher.ui.Haptics
 import dev.orbit.launcher.ui.iconByName
 import dev.orbit.launcher.ui.pressable
 import dev.orbit.launcher.ui.rememberHaptics
@@ -71,6 +75,7 @@ import dev.orbit.ui.MotionKind
 import dev.orbit.ui.Orbit
 import dev.orbit.ui.OrbitSprings
 import dev.orbit.ui.motion
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /** The shortcuts as rows of [columns] keys; a short last row keeps the keys' size. */
@@ -92,20 +97,26 @@ fun ShortcutGrid(shortcuts: List<DeckShortcut>, columns: Int, gapDp: Int, client
 }
 
 /**
- * One deck key (a Quick pin or a PC shortcut). It feels like a key: it gives under the finger, ticks, and tells
- * what came of the press in words where the press was. Its rules are [TileMachine]'s: a plain key runs on the tap,
- * one that can't be taken back fills a ring while held, one that can offers Undo.
+ * One key between the finger and Orbit: holds [TileMachine]'s state, sends what it decides and takes the answer. The
+ * deck's two looks ([ShortcutTile], the sideways deck's keys) draw it; the rules are here once.
  */
-@Composable
-fun ShortcutTile(s: DeckShortcut, client: DeckClient, modifier: Modifier = Modifier) {
-    val c = Orbit.colors
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val haptics = rememberHaptics()
-    val reduced = Orbit.reducedMotion
-    var state by remember { mutableStateOf<TileState>(TileState.Idle) }
-    var now by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
-    val press = remember { Animatable(1f) }
+@Stable
+class TileControl(first: DeckShortcut, private val client: DeckClient, private val context: Context, private val scope: CoroutineScope, private val haptics: Haptics) {
+    /** The latest word about this key, which the gestures read when they happen. */
+    var shortcut by mutableStateOf(first)
+        internal set
+    var state by mutableStateOf<TileState>(TileState.Idle)
+        private set
+    var now by mutableLongStateOf(SystemClock.uptimeMillis())
+        private set
+    private var lastRun = first.run
+
+    /** A tap opens the command in Orbit instead of starting it. */
+    val watching: Boolean get() = TileMachine.watching(state, shortcut.run)
+    /** Its command runs on the PC, and nothing newer is to be said. */
+    val runs: Boolean get() = shortcut.run == RunCommands.RUNNING && (state == TileState.Idle || state is TileState.Done)
+    /** Time only runs while the key is waiting on it (a hold, a message, the Undo window). */
+    val timed: Boolean get() = state !is TileState.Idle && state !is TileState.Running
 
     fun apply(step: TileMachine.Step) {
         state = step.state
@@ -113,43 +124,107 @@ fun ShortcutTile(s: DeckShortcut, client: DeckClient, modifier: Modifier = Modif
             TileEffect.Run, is TileEffect.Cancel -> {
                 haptics.confirm()
                 scope.launch {
-                    val action = if (e is TileEffect.Cancel) DeckAction(type = Deck.UNDO, ids = e.ids) else DeckAction(type = Deck.QUICK, id = s.id)
+                    val action = if (e is TileEffect.Cancel) DeckAction(type = Deck.UNDO, ids = e.ids) else DeckAction(type = Deck.QUICK, id = shortcut.id)
                     val r = client.run(action)
                     val next = TileMachine.result(state, r, SystemClock.uptimeMillis())
                     if (next.state is TileState.Failed) haptics.reject()
                     apply(next)
                 }
             }
-            TileEffect.OpenOrbit -> client.openOrbit(context, s.id)
+            TileEffect.OpenOrbit -> client.openOrbit(context, shortcut.id)
             null -> Unit
         }
     }
 
-    // A saved command's run, as the snapshot reports it: when it ends, the key says how for a while.
-    var lastRun by remember { mutableStateOf(s.run) }
-    LaunchedEffect(s.run, s.exit) {
-        val step = TileMachine.ran(state, lastRun, s.run, s.exit, SystemClock.uptimeMillis())
-        lastRun = s.run
+    fun down() = apply(TileMachine.down(state, shortcut.hold, SystemClock.uptimeMillis(), shortcut.run))
+    fun up(tap: Boolean) = apply(TileMachine.up(state, shortcut.hold, tap, SystemClock.uptimeMillis(), shortcut.run))
+    fun undo() = apply(TileMachine.undo(state))
+
+    /** What a screen reader's double-tap does: a key that wants a hold explains itself, any other runs. */
+    fun click() = when {
+        shortcut.hold && !watching -> state = TileState.Hint(SystemClock.uptimeMillis() + TileMachine.HINT_MS)
+        else -> apply(TileMachine.up(state, hold = false, tap = true, now = SystemClock.uptimeMillis(), run = shortcut.run))
+    }
+
+    /** A screen reader's double-tap-and-hold on a key that wants a hold. */
+    fun hold() = apply(TileMachine.Step(TileState.Running, TileEffect.Run))
+
+    internal fun tick() {
+        now = SystemClock.uptimeMillis()
+        val step = TileMachine.tick(state, now)
+        if (step.state != state || step.effect != null) apply(step)
+    }
+
+    /** A saved command's run, as the snapshot reports it: when it ends, the key says how for a while. */
+    internal fun ran() {
+        val step = TileMachine.ran(state, lastRun, shortcut.run, shortcut.exit, SystemClock.uptimeMillis())
+        lastRun = shortcut.run
         if (step.state != state) {
-            if (step.state is TileState.Ended && !(step.state as TileState.Ended).ok) haptics.reject() else haptics.confirm()
+            if ((step.state as? TileState.Ended)?.ok == false) haptics.reject() else haptics.confirm()
             apply(step)
         }
     }
-    val runs = s.run == RunCommands.RUNNING && (state == TileState.Idle || state is TileState.Done)
+
+    /** What the key has to say under, or instead of, its name. */
+    val line: String get() = when (val st = state) {
+        is TileState.Holding -> "Keep holding"
+        is TileState.Hint -> "Hold to run"
+        TileState.Running -> "Sending…"
+        is TileState.Done -> st.message.ifBlank { "Done" }
+        is TileState.Failed -> st.message
+        is TileState.Undo -> st.message
+        is TileState.Ended -> st.message
+        // a command's last run stands where its PC's name would: the name says less than how it went
+        TileState.Idle -> when {
+            shortcut.run == RunCommands.RUNNING -> "Running · tap to open"
+            shortcut.run.isNotEmpty() -> TileMachine.runLine(shortcut.run, shortcut.exit)
+            else -> shortcut.subtitle
+        }
+    }
+}
+
+/** The [TileControl] of [s], kept while its key is on screen. */
+@Composable
+fun rememberTile(s: DeckShortcut, client: DeckClient): TileControl {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
+    val tile = remember(s.id) { TileControl(s, client, context, scope, haptics) }
+    SideEffect { tile.shortcut = s }
+    LaunchedEffect(tile, s.run, s.exit) { tile.shortcut = s; tile.ran() }
+    LaunchedEffect(tile, tile.timed) { while (tile.timed) { withFrameMillis { }; tile.tick() } }
+    return tile
+}
+
+/** How a screen reader finds and presses the key. */
+fun Modifier.tileSemantics(tile: TileControl): Modifier = semantics(mergeDescendants = true) {
+    role = Role.Button
+    stateDescription = tile.line
+    liveRegion = LiveRegionMode.Polite
+    onClick(if (tile.watching) "Open in Orbit" else if (tile.shortcut.hold) "Hold to run" else "Run") { tile.click(); true }
+    // A double-tap explains, a double-tap-and-hold runs: the same two steps as a finger.
+    if (tile.shortcut.hold) onLongClick("Run") { tile.hold(); true }
+}
+
+/**
+ * One deck key (a Quick pin or a PC shortcut). It feels like a key: it gives under the finger, ticks, and tells
+ * what came of the press in words where the press was. Its rules are [TileMachine]'s: a plain key runs on the tap,
+ * one that can't be taken back fills a ring while held, one that can offers Undo.
+ */
+@Composable
+fun ShortcutTile(s: DeckShortcut, client: DeckClient, modifier: Modifier = Modifier) {
+    val c = Orbit.colors
+    val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
+    val reduced = Orbit.reducedMotion
+    val tile = rememberTile(s, client)
+    val state = tile.state
+    val now = tile.now
+    val press = remember { Animatable(1f) }
+    val runs = tile.runs
     val spin = remember { Animatable(0f) }
     LaunchedEffect(runs, reduced) {
         if (runs && !reduced) while (true) { spin.snapTo(0f); spin.animateTo(360f, androidx.compose.animation.core.tween(1100, easing = androidx.compose.animation.core.LinearEasing)) }
-    }
-
-    // Time only runs while the key is waiting on it (a hold, a message, the Undo window).
-    val timed = state is TileState.Holding || state is TileState.Hint || state is TileState.Done || state is TileState.Failed || state is TileState.Undo || state is TileState.Ended
-    LaunchedEffect(timed) {
-        while (timed) {
-            withFrameMillis { }
-            now = SystemClock.uptimeMillis()
-            val step = TileMachine.tick(state, now)
-            if (step.state != state || step.effect != null) apply(step)
-        }
     }
 
     val hold = TileMachine.holdProgress(state, now)
@@ -174,21 +249,7 @@ fun ShortcutTile(s: DeckShortcut, client: DeckClient, modifier: Modifier = Modif
         }, motion(MotionKind.Smooth), label = "edge",
     )
     val shape = RoundedCornerShape(20.dp)
-    val line = when (val st = state) {
-        is TileState.Holding -> "Keep holding"
-        is TileState.Hint -> "Hold to run"
-        TileState.Running -> "Sending…"
-        is TileState.Done -> st.message.ifBlank { "Done" }
-        is TileState.Failed -> st.message
-        is TileState.Undo -> st.message
-        is TileState.Ended -> st.message
-        // a command's last run stands where its PC's name would: the name says less than how it went
-        TileState.Idle -> when {
-            s.run == RunCommands.RUNNING -> "Running · tap to open"
-            s.run.isNotEmpty() -> TileMachine.runLine(s.run, s.exit)
-            else -> s.subtitle
-        }
-    }
+    val line = tile.line
     val lineColor = when (val st = state) {
         is TileState.Ended -> if (st.ok) c.live else c.bad
         TileState.Idle -> when (RunCommands.tone(s.run)) {
@@ -207,31 +268,18 @@ fun ShortcutTile(s: DeckShortcut, client: DeckClient, modifier: Modifier = Modif
         modifier
             .graphicsLayer { scaleX = press.value; scaleY = press.value; alpha = if (s.available || state != TileState.Idle) 1f else 0.5f }
             .clip(shape).background(bg, shape).border(1.dp, edge, shape)
-            .semantics(mergeDescendants = true) {
-                role = Role.Button
-                stateDescription = line
-                liveRegion = LiveRegionMode.Polite
-                if (s.hold) {
-                    // A screen reader's double-tap explains, its double-tap-and-hold runs: the same two steps as a finger.
-                    onClick(if (TileMachine.watching(state, s.run)) "Open in Orbit" else "Hold to run") {
-                        if (TileMachine.watching(state, s.run)) apply(TileMachine.up(state, s.hold, tap = true, now = SystemClock.uptimeMillis(), run = s.run))
-                        else state = TileState.Hint(SystemClock.uptimeMillis() + TileMachine.HINT_MS)
-                        true
-                    }
-                    onLongClick("Run") { apply(TileMachine.Step(TileState.Running, TileEffect.Run)); true }
-                } else onClick(if (TileMachine.watching(state, s.run)) "Open in Orbit" else "Run") { apply(TileMachine.up(state, hold = false, tap = true, now = SystemClock.uptimeMillis(), run = s.run)); true }
-            }
-            .pointerInput(s.id, s.hold) {
+            .tileSemantics(tile)
+            .pointerInput(tile, s.hold) {
                 touches(
                     onDown = {
-                        if (state is TileState.Undo) return@touches
+                        if (tile.state is TileState.Undo) return@touches
                         haptics.press()
                         if (!reduced) scope.launch { press.animateTo(Motion.pressScale, OrbitSprings.snappy()) }
-                        apply(TileMachine.down(state, s.hold, SystemClock.uptimeMillis(), s.run))
+                        tile.down()
                     },
                     onUp = { tap ->
                         scope.launch { press.animateTo(1f, if (reduced) OrbitSprings.reduced() else OrbitSprings.bouncy()) }
-                        apply(TileMachine.up(state, s.hold, tap, SystemClock.uptimeMillis(), s.run))
+                        tile.up(tap)
                     },
                 )
             },
@@ -256,7 +304,7 @@ fun ShortcutTile(s: DeckShortcut, client: DeckClient, modifier: Modifier = Modif
                     TileState.Running -> Busy(c.muted)
                     is TileState.Done -> Glyph(R.drawable.ic_check, c.live, 20.dp)
                     is TileState.Failed -> Glyph(R.drawable.ic_alert, c.bad, 20.dp)
-                    is TileState.Ended -> Glyph(if ((state as TileState.Ended).ok) R.drawable.ic_check else R.drawable.ic_alert, if ((state as TileState.Ended).ok) c.live else c.bad, 20.dp)
+                    is TileState.Ended -> Glyph(if (state.ok) R.drawable.ic_check else R.drawable.ic_alert, if (state.ok) c.live else c.bad, 20.dp)
                     else -> Glyph(iconByName(s.icon), if (danger) c.danger else c.text, if (hold > 0f || runs) 16.dp else 22.dp)
                 }
             }
@@ -276,7 +324,7 @@ fun ShortcutTile(s: DeckShortcut, client: DeckClient, modifier: Modifier = Modif
             val left = TileMachine.undoLeft(undo, now)
             Box(
                 Modifier.align(Alignment.TopEnd).padding(6.dp).heightIn(min = 48.dp)
-                    .pressable { apply(TileMachine.undo(state)) }
+                    .pressable { tile.undo() }
                     .semantics { role = Role.Button; contentDescription = "Undo ${s.title}" },
                 contentAlignment = Alignment.Center,
             ) {

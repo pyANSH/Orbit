@@ -28,7 +28,7 @@ export function controlMock(publish: (type: string, data?: unknown) => void, add
   const mon = controlAgentsMock();
   let tried = { level: '', n: 0 };
   const view = {
-    supported: true, open: true, enabled: true, monitor: '\\\\.\\DISPLAY2', label: '1024 × 600', present: true, dictating: false,
+    supported: true, open: true, enabled: true, onTop: true, monitor: '\\\\.\\DISPLAY2', label: '1024 × 600', present: true, dictating: false,
     displays: [
       { id: '\\\\.\\DISPLAY1', x: 0, y: 0, w: 2560, h: 1440, primary: true },
       { id: '\\\\.\\DISPLAY2', x: 2560, y: 0, w: 1024, h: 600, primary: false },
@@ -45,7 +45,7 @@ export function controlMock(publish: (type: string, data?: unknown) => void, add
     if (p === '/api/app/control') {
       if (m === 'GET') return json(res, 200, out());
       if (m === 'PUT') {
-        for (const k of ['enabled'] as const) if (typeof b?.[k] === 'boolean') view[k] = b[k];
+        for (const k of ['enabled', 'onTop'] as const) if (typeof b?.[k] === 'boolean') view[k] = b[k];
         for (const k of ['monitor', 'label'] as const) if (typeof b?.[k] === 'string') view[k] = b[k];
         if (b && 'layout' in b) {
           if (b.layout === null) view.layout = null;

@@ -2,35 +2,9 @@
 // Do Not Disturb (lib/dnd.ts): what still gets through (config.dnd, which took Focus's lists in 5.1), the app picker,
 // the shortcut's toggle, and the palette row. The agent's half is server/dnd_test.go.
 import { describe, expect, test, vi } from 'vitest';
-import { DND_CALLS, MAX_DND_APPS, dndPrefsOf, dndToggled, filterApps, normApps } from '../src/lib/dnd';
+import { dndToggled } from '../src/lib/dnd';
 import { meetingOf } from '../src/lib/calendar';
 import { palItems, type PalCtx } from '../src/lib/palette';
-
-describe('what gets through', () => {
-  test('dndPrefsOf: every call and repeat callers by default, cleaned lists', () => {
-    expect(dndPrefsOf({})).toEqual({ allowApps: [], calls: 'all', repeatCallers: true });
-    expect(dndPrefsOf(null)).toEqual({ allowApps: [], calls: 'all', repeatCallers: true });
-    expect(dndPrefsOf({ dnd: { allowApps: ['a', 'a', '', 3, 'b', 'sms'], calls: 'none', repeatCallers: false } })).toEqual({ allowApps: ['a', 'b', 'sms'], calls: 'none', repeatCallers: false });
-    expect(dndPrefsOf({ dnd: { calls: 'loud' } }).calls).toBe('all');
-    expect(dndPrefsOf({ dnd: { calls: 'starred' } }).calls).toBe('starred');
-    expect(dndPrefsOf({ dnd: { allowApps: Array.from({ length: 80 }, (_, i) => `p${i}`) } }).allowApps).toHaveLength(MAX_DND_APPS);
-    // Focus's old key means nothing here: the agent moved it to dnd when it loaded the config
-    expect(dndPrefsOf({ focus: { calls: 'none' } }).calls).toBe('all');
-    expect(DND_CALLS.map(([k]) => k)).toEqual(['all', 'starred', 'none']);
-  });
-  test('normApps: pkg required, the name falls back to it, deduped', () => {
-    expect(normApps([{ pkg: 'com.Slack', app: 'Slack' }, { pkg: 'x.y' }, { pkg: 'com.Slack', app: 'Dup' }, { app: 'no pkg' }, null])).toEqual([{ pkg: 'com.Slack', app: 'Slack' }, { pkg: 'x.y', app: 'x.y' }]);
-    expect(normApps(undefined)).toEqual([]);
-  });
-  test('filterApps: every word in name or package, chosen first, unknown chosen ones kept', () => {
-    const apps = [{ pkg: 'com.whatsapp', app: 'WhatsApp' }, { pkg: 'com.google.android.gm', app: 'Gmail' }, { pkg: 'com.Slack', app: 'Slack' }];
-    expect(filterApps(apps, '').map((a) => a.app)).toEqual(['Gmail', 'Slack', 'WhatsApp']);
-    expect(filterApps(apps, '', ['com.whatsapp']).map((a) => a.app)).toEqual(['WhatsApp', 'Gmail', 'Slack']);
-    expect(filterApps(apps, 'GOOGLE gm').map((a) => a.app)).toEqual(['Gmail']);
-    expect(filterApps(apps, 'slack x')).toEqual([]);
-    expect(filterApps(apps, 'old', ['org.old.app'])).toEqual([{ pkg: 'org.old.app', app: 'org.old.app' }]);
-  });
-});
 
 describe('the shortcut and the palette', () => {
   const now = Date.parse('2026-12-12T10:00:00Z');

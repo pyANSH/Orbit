@@ -67,6 +67,8 @@ platform code, and `cd agent/web/ui && npm run check` (svelte-check).
 - Keep the style of the code around you. Go: `gofmt`. Comments say why, not what.
 - New files start with `// SPDX-License-Identifier: GPL-3.0-or-later` (or the comment syntax of that language).
 - A change to the protocol updates [docs/PROTOCOL.md](docs/PROTOCOL.md) in the same pull request.
+- Behaviour that differs between this PC's system and a paired device's (Mac ↔ Windows, Windows ↔ Android, …) goes
+  through `agent/internal/compat`, one file per pair; see [docs/COMPAT.md](docs/COMPAT.md).
 - Anything Orbit changes on a user's computer (files, registry, firewall, autostart, permissions) must be listed in
   [docs/TRANSPARENCY.md](docs/TRANSPARENCY.md).
 - A change to what Orbit keeps or sends updates [PRIVACY.md](PRIVACY.md) and, where it applies,

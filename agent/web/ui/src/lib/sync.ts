@@ -62,7 +62,6 @@ const openingOf = (v: unknown): Opening => (OPENINGS.includes(v as Opening) ? (v
 // SIDES are where on the top edge the Mac Island can sit (island.side, config.Sides on the agent); the centre is the
 // default (the notch, where there is one).
 export const SIDES: readonly Side[] = ['center', 'left', 'right'];
-export const SIDE_TITLES: Record<Side, string> = { center: 'Centre', left: 'Left', right: 'Right' };
 const sideOf = (v: unknown): Side => (SIDES.includes(v as Side) ? (v as Side) : 'center');
 
 // WIDTHS are how wide the open island can be (island.width, config.Widths on the agent); Normal is the default.
@@ -72,14 +71,6 @@ const widthOf = (v: unknown): IslandWidth => (WIDTHS.includes(v as IslandWidth) 
 // LAYOUTS are how the Windows island can be built (island.layout, config.Layouts on the agent; each design builds on
 // one, SYNC 2f); Minimal is the default.
 export const LAYOUTS: readonly IslandLayout[] = ['minimal', 'compact', 'classic'];
-// The battery ring's three choices (SYNC 2e): island.batteryRing turns it off, island.batteryRingAt says where it
-// shows while on — so "Off" keeps the place, and an older dashboard's on/off switch brings it back there.
-export type RingChoice = RingPlace | 'off';
-export const RING_CHOICES: readonly (readonly [RingChoice, string])[] = [['taskbar', 'In the taskbar'], ['island', 'On the island'], ['off', 'Off']];
-export const ringChoice = (i: Pick<Island, 'batteryRing' | 'batteryRingAt'>): RingChoice => (i.batteryRing ? i.batteryRingAt : 'off');
-export const ringPatch = (c: RingChoice): Partial<Island> => (c === 'off' ? { batteryRing: false } : { batteryRing: true, batteryRingAt: c });
-export const RING_SAID: Record<RingChoice, string> = { island: 'Battery ring on the island', taskbar: 'Battery ring in the taskbar', off: 'Battery ring off' };
-
 const layoutOf = (v: unknown): IslandLayout => (LAYOUTS.includes(v as IslandLayout) ? (v as IslandLayout) : 'minimal');
 
 // secs: an island timeout — 0 or min..60 s, anything else the default.
@@ -102,23 +93,6 @@ export function snoozeUntil(kind: SnoozeKind, now = new Date()): string {
   return t.toISOString();
 }
 
-const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-
-// snoozeText: "Snoozed until 14:30" / "until tomorrow 07:00" / "until Fri 07:00" / "until you turn it back on";
-// '' when not snoozed (no snooze, or it has run out).
-export function snoozeText(until: string | null | undefined, now = new Date()): string {
-  const t = until ? Date.parse(until) : NaN;
-  if (Number.isNaN(t) || t <= now.getTime()) return '';
-  const d = new Date(t);
-  if (d.getUTCFullYear() >= 9000) return 'Snoozed until you turn it back on';
-  if (sameDay(d, now)) return `Snoozed until ${hm(d)}`;
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  if (sameDay(d, tomorrow)) return `Snoozed until tomorrow ${hm(d)}`;
-  const day = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-  return `Snoozed until ${day} ${hm(d)}`;
-}
-
 // dndOn: the device reports Do Not Disturb on.
 export const dndOn = (d: Device) => d.dnd === true;
 
@@ -127,35 +101,4 @@ export function dndLine(d: Device): string {
   if (typeof d.dnd !== 'boolean') return '';
   if (d.dnd && typeof d.dndFollowing === 'string' && d.dndFollowing) return `Do Not Disturb · following ${d.dndFollowing} (Orbit stays quiet here)`;
   return d.dnd ? 'Do Not Disturb is on' : 'Do Not Disturb is off';
-}
-
-// dndNote: per-device capability note under the "Sync Do Not Disturb" switch.
-// A Mac (os "darwin") can't read or switch Focus, so it only follows: Orbit silences its own notifications there.
-export function dndNote(d: Device, self: boolean, name: string): string {
-  const pc = !!d.agent || self;
-  if (pc && d.os === 'darwin') return self
-    ? 'macOS doesn’t let Orbit read or switch Focus (Do Not Disturb) on this Mac — Orbit only silences its own notifications here'
-    : 'macOS doesn’t let Orbit switch Focus there — Orbit only silences its own notifications';
-  if (typeof d.dnd !== 'boolean') return pc ? `Update Orbit on ${name} to sync it` : `Update Orbit on ${name} to sync it, or it’s offline`;
-  if (d.dndSettable === true) return 'Switches automatically';
-  const os = d.os === 'linux' ? 'Linux' : 'Windows';
-  if (pc) return self
-    ? `${os} can’t switch Do Not Disturb automatically on this PC — Orbit only silences its own notifications here, and still tells your other devices when you switch it`
-    : `${os} can’t switch it automatically there — Orbit only silences its own notifications`;
-  return `Allow Do Not Disturb access in Orbit on ${name} to sync it`;
-}
-
-// mediaNote: per-device note under the "Sync media" switch.
-export function mediaNote(d: Device, self: boolean): string {
-  if (d.os === 'darwin' && (self || d.agent)) return self ? 'Pauses Music or Spotify on this Mac when another device starts playing' : 'Pauses its Music or Spotify';
-  const os = d.os === 'linux' ? '' : 'Windows ';
-  if (self) return `Pauses ${os}media when another device starts playing`;
-  if (d.agent) return `Pauses its ${os}media`;
-  return 'Pauses its media — needs Orbit for Android with media sync';
-}
-
-// syncDevices: the devices the notes are about — this PC, paired PCs and phones (no accessories, no plain
-// Tailscale or manual entries).
-export function syncDevices(devs: Device[], selfId: string): Device[] {
-  return devs.filter((d) => d && (d.id === selfId || d.source === 'self' || d.source === 'agent' || d.source === 'report') && !d.hidden && d.note !== 'not paired');
 }

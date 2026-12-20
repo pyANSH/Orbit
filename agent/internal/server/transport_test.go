@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net"
+	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"slices"
@@ -26,6 +27,9 @@ import (
 func (e *env) viaReq(via, method, target, remote, key, body string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(method, "https://192.168.1.20:17801"+target, strings.NewReader(body))
 	r = r.WithContext(context.WithValue(r.Context(), viaKey{}, via))
+	if via == viaLAN { // as http.Server sets it
+		r = r.WithContext(context.WithValue(r.Context(), http.LocalAddrContextKey, net.Addr(&net.TCPAddr{IP: net.IPv4(192, 168, 1, 20), Port: 17801})))
+	}
 	r.RemoteAddr = remote
 	if key != "" {
 		r.Header.Set("Authorization", "Bearer "+key)

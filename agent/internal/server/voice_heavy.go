@@ -209,7 +209,7 @@ type heavyCommand struct {
 
 func (c heavyCommand) Transcribe(samples []float32) (string, error) {
 	wait := c.wait + time.Duration(max(0, len(samples)-heavyLong))*heavyPer/voice.Rate
-	if c.lang == voice.LangHindiEnglish {
+	if c.lang != "" && c.lang != voice.LangEnglish {
 		wait = hindiWait(c.wait, len(samples))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), wait)

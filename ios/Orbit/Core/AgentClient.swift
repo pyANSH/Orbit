@@ -149,6 +149,12 @@ struct AgentClient {
         try await send("POST", "/api/agent/messages/\(Self.segment(id))/dismiss", body: [String: String]())
     }
 
+    /// Deletes every message of this PC's inbox but the questions still open (PROTOCOL 59). A PC older than 5.2 answers 404/405.
+    func clearAgentMessages() async throws {
+        struct Cleared: Decodable { var ok: Bool? }
+        let _: Cleared = try await send("DELETE", "/api/agent/messages")
+    }
+
     /// Percent-encodes one path segment (device ids look like "acc:bt:F8DF15A1B2C3").
     static func segment(_ s: String) -> String {
         var allowed = CharacterSet.alphanumerics.intersection(CharacterSet(charactersIn: Unicode.Scalar(0)..<Unicode.Scalar(128)))

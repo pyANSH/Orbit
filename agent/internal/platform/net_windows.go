@@ -389,28 +389,36 @@ func wlanInfo(adapterGUID string) (ssid string, signal int) {
 	if pick == nil {
 		return "", 0
 	}
-	return wlanQuery(h, &pick.guid)
+	w := wlanQuery(h, &pick.guid)
+	return w.ssid, w.signal
 }
 
-// wlanSSIDs maps the adapter GUID ("{…}", upper case) of every connected WLAN interface to its SSID.
-func wlanSSIDs() map[string]string {
+// wlanSSIDs maps the adapter GUID ("{…}", upper case) of every connected WLAN interface to its network.
+func wlanSSIDs() map[string]wlanNet {
 	h, ifs := wlanInterfaces()
 	if h == 0 {
 		return nil
 	}
 	defer procWlanCloseHandle.Call(uintptr(h), 0)
-	out := map[string]string{}
+	out := map[string]wlanNet{}
 	for i := range ifs {
 		if ifs[i].state == wlanStateConnected {
-			ssid, _ := wlanQuery(h, &ifs[i].guid)
-			out[strings.ToUpper(ifs[i].guid.String())] = ssid
+			out[strings.ToUpper(ifs[i].guid.String())] = wlanQuery(h, &ifs[i].guid)
 		}
 	}
 	return out
 }
 
-// wlanQuery reads SSID and signal of one WLAN interface.
-func wlanQuery(h windows.Handle, guid *windows.GUID) (ssid string, signal int) {
+// wlanNet is the network a WLAN interface is on. open: Windows says it has no security (bSecurityEnabled false;
+// "enhanced open" has it on); false too while Windows doesn't answer.
+type wlanNet struct {
+	ssid   string
+	signal int
+	open   bool
+}
+
+// wlanQuery reads SSID, signal and security of one WLAN interface.
+func wlanQuery(h windows.Handle, guid *windows.GUID) (n wlanNet) {
 	var size, valueType uint32
 	var data unsafe.Pointer
 	r, _, _ := procWlanQueryInterface.Call(uintptr(h), uintptr(unsafe.Pointer(guid)), wlanOpcodeCurrentConn, 0,
@@ -419,24 +427,25 @@ func wlanQuery(h windows.Handle, guid *windows.GUID) (ssid string, signal int) {
 		if size >= uint32(unsafe.Sizeof(wlanConnectionAttributes{})) {
 			a := (*wlanConnectionAttributes)(data)
 			if a.State == wlanStateConnected {
-				ssid = ssidString(a.SSID[:min(a.SSIDLen, 32)])
-				signal = int(min(a.SignalQuality, 100))
+				n.open = a.SecurityAttrs[0] == 0 // bSecurityEnabled
+				n.ssid = ssidString(a.SSID[:min(a.SSIDLen, 32)])
+				n.signal = int(min(a.SignalQuality, 100))
 			}
 		}
 		procWlanFreeMemory.Call(uintptr(data))
 	}
-	if signal == 0 {
+	if n.signal == 0 {
 		data = nil
 		r, _, _ = procWlanQueryInterface.Call(uintptr(h), uintptr(unsafe.Pointer(guid)), wlanOpcodeRSSI, 0,
 			uintptr(unsafe.Pointer(&size)), uintptr(unsafe.Pointer(&data)), uintptr(unsafe.Pointer(&valueType)))
 		if r == 0 && data != nil {
 			if size >= 4 {
-				signal = rssiQuality(*(*int32)(data))
+				n.signal = rssiQuality(*(*int32)(data))
 			}
 			procWlanFreeMemory.Call(uintptr(data))
 		}
 	}
-	return ssid, signal
+	return n
 }
 
 func ssidString(b []byte) string {

@@ -14,7 +14,7 @@ const INTENT_ARG = /^[A-Za-z0-9._:-]{1,64}$/;
 
 // The sheets an intent may open in the Orbit window: what the palette opens. screen / mirror / camera need a device.
 const INTENT_SHEETS = new Set<Sheet>(['settings', 'shortcuts', 'rules', 'clips', 'player', 'screen', 'mirror', 'camera', 'photos',
-  'claude', // the Ask Claude chat: the island's Reply on an answer opens it (PROTOCOL 49.14)
+  'claude', // Claude's last answer in the palette: the island's Reply opens it (PROTOCOL 49.14)
   'meetings']); // the Meetings page (PROTOCOL 49.9)
 export const DEVICE_SHEETS = new Set<Sheet>(['screen', 'mirror', 'camera', 'photos']);
 

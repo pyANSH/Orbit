@@ -264,7 +264,7 @@ func (s *Server) shareDevices() []shareDevice {
 		switch {
 		case d.Agent && auth.IsPC(d.Kind):
 			out = append(out, shareDevice{dev: d})
-		case d.Kind == "phone" && strings.EqualFold(d.OS, "android"):
+		case d.Kind == "phone" && peerProfile(d.Kind, d.OS).ShareMouse.PhoneTarget:
 			out = append(out, shareDevice{dev: d, phone: true})
 		}
 	}
@@ -524,6 +524,7 @@ func shareRefuse(w http.ResponseWriter, code, msg string) {
 // putShareMouse: PUT /api/sharemouse {"clipboard"?, "accept"?, "places"?} → the GET body, or 400 {"error","code"}.
 // places replaces the whole arrangement; this PC judges it (sharemouse.Check) and clamps each at.
 func (s *Server) putShareMouse(w http.ResponseWriter, r *http.Request) {
+	st := s.cfgFor(r)
 	var in struct {
 		Clipboard *bool               `json:"clipboard"`
 		Accept    *bool               `json:"accept"`
@@ -555,7 +556,7 @@ func (s *Server) putShareMouse(w http.ResponseWriter, r *http.Request) {
 	}
 	var places []config.SharePlace
 	var spots []config.ShareSpot
-	cfg := s.cfg.Get()
+	cfg := st.Get()
 	if in.Spots != nil {
 		if !s.shareCan() {
 			shareRefuse(w, sharemouse.CodeBad, "This PC can't share its mouse and keyboard yet.")
@@ -606,7 +607,7 @@ func (s *Server) putShareMouse(w http.ResponseWriter, r *http.Request) {
 			places = append(places, config.SharePlace{ID: p.ID, Screen: p.Screen, Edge: string(p.Edge), At: p.At})
 		}
 	}
-	if _, err := s.cfg.Update(func(c *config.Config) error {
+	if _, err := st.Update(func(c *config.Config) error {
 		if in.Clipboard != nil {
 			c.ShareMouse.Clipboard = *in.Clipboard
 		}
@@ -635,6 +636,10 @@ func (s *Server) putShareMouse(w http.ResponseWriter, r *http.Request) {
 		return nil
 	}); err != nil {
 		writeErr(w, http.StatusInternalServerError, "couldn't save settings: "+err.Error())
+		return
+	}
+	if trial(r) {
+		ok(w)
 		return
 	}
 	for _, sp := range spots { // the other PCs take what a person just arranged here
@@ -795,11 +800,7 @@ func (s *Server) shareReconcile(ctx context.Context, kicked bool) {
 		if state != "ready" && state != "ask" {
 			continue
 		}
-		os := strings.ToLower(d.dev.OS)
-		if d.phone && os == "" {
-			os = "android"
-		}
-		t := sharemouse.Target{Link: l, Sink: osSink{Sink: sink, os: os}, State: state}
+		t := sharemouse.Target{Link: l, Sink: osSink{Sink: sink, keys: shareKeys(d.dev)}, State: state}
 		if pc, ok := sink.(*pcLink); ok && state == "ask" {
 			t.Knock = pc.knock
 		}
@@ -1085,9 +1086,9 @@ const maxShareClip = 16384
 
 // shareClipOut is this PC's clipboard for a device the mouse is arriving on: text only, never what the system marks
 // sensitive, nothing when clipboard sync already carried it (its hash is the last one sent or received).
-func (s *Server) shareClipOut() (string, bool) {
+func (s *Server) shareClipOut(dev model.Device) (string, bool) {
 	cfg := s.cfg.Get()
-	if !cfg.ShareMouse.Clipboard || s.opt.Demo {
+	if !s.shareClipOn(dev, false) || s.opt.Demo {
 		return "", false
 	}
 	text, sensitive, err := s.opt.Desktop.ClipboardSnapshot()
@@ -1103,8 +1104,9 @@ func (s *Server) shareClipOut() (string, bool) {
 }
 
 // shareClipIn takes the device's clipboard when the mouse comes back, if it changed while the mouse was there.
-func (s *Server) shareClipIn(text, fromID, fromName string) {
-	if !s.cfg.Get().ShareMouse.Clipboard || strings.TrimSpace(text) == "" || len(text) > maxClipboard {
+func (s *Server) shareClipIn(text string, dev model.Device) {
+	fromID, fromName := dev.ID, dev.Name
+	if !s.shareClipOn(dev, false) || strings.TrimSpace(text) == "" || len(text) > maxClipboard {
 		return
 	}
 	h := clipHash(text)
@@ -1122,71 +1124,4 @@ func clampShareText(t string) string {
 		return string(r[:maxShareClip])
 	}
 	return t
-}
-
-// osSink tells this PC's capture which kind of device the mouse just went onto (platform.ShareTargetOS), so a
-// Mac sends Command as Command to another Mac and as Ctrl everywhere else. A comparable value: the machine finds
-// the current target again by comparing sinks.
-type osSink struct {
-	sharemouse.Sink
-	os string
-}
-
-// Gesture hands a trackpad gesture to a sink that takes them.
-func (o osSink) Gesture(g string, v float64) {
-	if gs, ok := o.Sink.(sharemouse.Gesturer); ok {
-		gs.Gesture(g, v)
-	}
-}
-
-// WheelFine hands smooth scrolling to a sink that takes it, and as plain wheel movement to one that doesn't.
-func (o osSink) WheelFine(dx, dy float64) {
-	if fw, ok := o.Sink.(sharemouse.FineWheeler); ok {
-		fw.WheelFine(dx, dy)
-		return
-	}
-	o.Sink.Wheel(dx, dy)
-}
-
-// EnterDrag is Enter with files under the held button, for a sink that takes them (sharemouse.DragTaker); any other
-// refuses, and the mouse stays here as it does with any held button.
-func (o osSink) EnterDrag(pos sharemouse.FPoint) bool {
-	dt, ok := o.Sink.(sharemouse.DragTaker)
-	if !ok {
-		return false
-	}
-	platform.ShareTargetOS(o.os)
-	if !dt.EnterDrag(pos) {
-		platform.ShareTargetOS("")
-		return false
-	}
-	return true
-}
-
-// LeaveDrag is Leave with the left button coming home held on files it drags there, for a sink that sends them
-// after the mouse (sharemouse.DragBacker); any other is left with the button released there.
-func (o osSink) LeaveDrag(held []sharemouse.Key) {
-	if db, ok := o.Sink.(sharemouse.DragBacker); ok {
-		db.LeaveDrag(held)
-		return
-	}
-	o.Sink.Leave(held, 1)
-}
-
-// The machine asks a target's sink for these by type: a wrapper that lacks one hides it from the machine, and the
-// mouse then stays at the side with the files (as it did on the way home).
-var (
-	_ sharemouse.DragTaker   = osSink{}
-	_ sharemouse.DragBacker  = osSink{}
-	_ sharemouse.Gesturer    = osSink{}
-	_ sharemouse.FineWheeler = osSink{}
-)
-
-func (o osSink) Enter(pos sharemouse.FPoint) bool {
-	platform.ShareTargetOS(o.os)
-	if !o.Sink.Enter(pos) {
-		platform.ShareTargetOS("")
-		return false
-	}
-	return true
 }

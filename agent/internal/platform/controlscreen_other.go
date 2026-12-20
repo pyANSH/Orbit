@@ -18,6 +18,9 @@ func CloseControl() {}
 // ResetControl: nothing to reload.
 func ResetControl() {}
 
+// SetControlOnTop: no window to move.
+func SetControlOnTop(top bool) {}
+
 // ControlShown: never.
 func ControlShown() bool { return false }
 

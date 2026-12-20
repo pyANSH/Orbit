@@ -51,14 +51,14 @@ export interface FeatureUI { home?: string[]; setup?: string; master?: string }
 export const FEATURE_UI: Record<string, FeatureUI> = {
   calls: { home: ['calls'], master: 'm-calls' },
   notifications: { master: 'm-notifs' },
-  remote: { master: 'm-remote' },
-  screen: { master: 'screen-view' },
+  remote: {}, // with the other ways to see and control, one switch at the top of its page (Screens and control)
+  screen: {},
   'phone-screen': {},
   sharemouse: {}, // its page is ShareMouse.svelte; off until turned on (the agent's default)
   clipboard: {},
-  'clip-history': { master: 'clip-history' },
-  screenshots: { master: 'shots' },
-  'pc-shots': { setup: 'pcshots', master: 'pcshots' },
+  'clip-history': {},
+  screenshots: {},
+  'pc-shots': {},
   files: { home: ['transfers'] },
   find: {},
   island: { master: 'i-media' },
@@ -73,7 +73,7 @@ export const FEATURE_UI: Record<string, FeatureUI> = {
   claude: { setup: 'voice-claude', master: 'voice-claude' },
   agents: {},
   'quick-search': { master: 'quick' },
-  downloads: { master: 'dev-downloads' },
+  downloads: {}, // always on: no row and no feature of its own (shared/features.json "alwaysOn")
   coding: {}, // its switch has no row: the page's switch is all of it (off until turned on, the agent's default)
   home: {}, // Home (smart devices and cameras): its switch has no row either; the page's switch is all of it (off by default)
   // Commands (PROTOCOL 57, CommandsSettings.svelte): off by default; turning it on opens its page, which says what it
@@ -110,8 +110,15 @@ export function palFeature(id: string): string {
   return id === 'x|latest-shot' ? 'screenshots' : '';
 }
 
-// offOf: the features off on this computer, from the config event's "offFeatures" (an older Orbit: none).
-export function offOf(cfg: { offFeatures?: unknown } | null | undefined): Set<string> {
+// partsOff: the agent's switches that are off on this computer, from the config event's "offFeatures" (an older Orbit:
+// none). offOf: what is off to people: the same, and the media half of the agent's "sync" switch while only Do Not
+// Disturb uses it (config.sync.media off; lib/features.svelte.ts putSync).
+export function offOf(cfg: { offFeatures?: unknown; sync?: unknown } | null | undefined): Set<string> {
+  const off = partsOff(cfg), s = cfg?.sync;
+  if (s && typeof s === 'object' && (s as { media?: unknown }).media === false) off.add('sync');
+  return off;
+}
+export function partsOff(cfg: { offFeatures?: unknown } | null | undefined): Set<string> {
   const v = cfg?.offFeatures;
   return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 }

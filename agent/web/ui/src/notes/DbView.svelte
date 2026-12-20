@@ -3,17 +3,19 @@
   // A database as a table (docs/NOTES.md 2): one row per note in its folder, one column per field. Click a column
   // to sort, a cell to change it, a title to open the row's page. A change shows at once and is saved as the note's
   // property behind it; if the save fails the cell goes back to what it was. Select options are colored chips,
-  // dates have a date picker, checkboxes toggle, and the last line adds a row.
+  // dates have a date picker, checkboxes toggle, and the last line adds a row. "Convert to base" writes an
+  // Obsidian .base file over the same folder (docs/NOTES.md 9) and opens it; the database stays as it is.
   import { onDestroy, tick, untrack } from 'svelte';
   import Icon from '../components/Icon.svelte';
   import DbEdit from './DbEdit.svelte';
   import { ApiError } from '../lib/api';
+  import { bases } from '../lib/bases';
   import { safeHref } from '../lib/markdown';
   import { FIELD_ICON, cellText, chipHue, fmtDate, fmtWhen, parseCell, sortRows, vault, vaultLive, type DB, type Field, type Row } from '../lib/notes.svelte';
   import { toast } from '../lib/ui.svelte';
 
   type AskFn = (o: { title: string; text?: string; value?: string; ok?: string; danger?: boolean; field?: boolean }) => Promise<string | null>;
-  let { path, onopen, ongone, ask }: { path: string; onopen: (p: string, edit?: boolean) => void; ongone: (newPath?: string) => void; ask: AskFn } = $props();
+  let { path, onopen, ongone, onbase, ask }: { path: string; onopen: (p: string, edit?: boolean) => void; ongone: (newPath?: string) => void; onbase?: (p: string) => void; ask: AskFn } = $props();
 
   const sortKey = untrack(() => `orbit.notes.sort.${path}`);
   const savedSort = (): { field: string; desc: boolean } => { try { const s = JSON.parse(localStorage.getItem(sortKey) || 'null'); if (s && typeof s.field === 'string') return { field: s.field, desc: !!s.desc }; } catch { /* none */ } return { field: 'title', desc: false }; };
@@ -130,6 +132,17 @@
   }
   const startAdd = () => { adding = true; };
   const addFocus = (el: HTMLInputElement) => { el.focus(); el.scrollIntoView({ block: 'nearest' }); };
+  let converting = $state(false);
+  async function toBase() {
+    if (!db || !onbase || converting) return;
+    converting = true;
+    try { const r = await bases.fromDb(path); toast('Base made — the same rows, with table, board and calendar views'); onbase(r.path); }
+    catch (e) {
+      if ((e as ApiError).status !== 409) { toast((e as Error).message, { error: true }); return; }
+      const b = (await bases.list().catch(() => [])).find((x) => x.path.toLowerCase().startsWith(`${path.toLowerCase()}/`)); // there is one already: open it
+      if (b) onbase(b.path); else toast('This folder has a base already', { error: true });
+    } finally { converting = false; }
+  }
   async function remove() {
     if (!db) return;
     const v = await ask({ title: `Delete ${db.name} and its ${rows.length} row${rows.length === 1 ? '' : 's'}?`, text: 'The folder moves to the vault’s .trash on this PC, and is deleted on your other PCs.', ok: 'Delete', danger: true, field: false });
@@ -143,6 +156,7 @@
 <div class="dv nview">
   <div class="bar">
     <h1><Icon name="database" size={20} /><span>{db?.name || path.slice(path.lastIndexOf('/') + 1)}</span></h1>
+    {#if onbase}<button type="button" class="btn sm ghost press" onclick={toBase} disabled={!db || converting} title="Make an Obsidian base (.base) over this database: table, board and calendar views">{#if converting}<span class="spin"></span>{:else}<Icon name="dashboard" size={14} />{/if}Convert to base</button>{/if}
     <button type="button" class="ib sm press" onclick={() => (editing = true)} disabled={!db} aria-label="Edit name and fields" title="Edit name and fields"><Icon name="settings" size={16} /></button>
     <button type="button" class="ib sm press" onclick={remove} disabled={!db} aria-label="Delete database" title="Delete database"><Icon name="trash" size={16} /></button>
   </div>

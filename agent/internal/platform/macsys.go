@@ -118,15 +118,33 @@ func portType(port string) string {
 // parseSSID reads the "SSID : …" line of `ipconfig getsummary <wifi interface>`. macOS 14.4+ prints <redacted>
 // unless the caller has location access: that is "" (unknown), not a network name.
 func parseSSID(out string) string {
+	v := summaryField(out, "SSID")
+	if v == "<redacted>" {
+		return ""
+	}
+	return v
+}
+
+// parseWifiSecurity reads its "Security : …" line, which needs no Location access: open for a network without
+// encryption; known false when there is no such line (older macOS).
+func parseWifiSecurity(out string) (open, known bool) {
+	switch strings.ToUpper(summaryField(out, "Security")) {
+	case "":
+		return false, false
+	case "NONE", "OPEN":
+		return true, true
+	}
+	return false, true
+}
+
+// summaryField is the first "<key> : <value>" of `ipconfig getsummary`, "" without one.
+func summaryField(out, key string) string {
 	for line := range strings.Lines(out) {
 		k, v, ok := strings.Cut(strings.TrimSpace(line), " : ")
-		if !ok || strings.TrimSpace(k) != "SSID" {
+		if !ok || strings.TrimSpace(k) != key {
 			continue
 		}
-		if v = strings.TrimSpace(v); v == "<redacted>" {
-			return ""
-		}
-		return v
+		return strings.TrimSpace(v)
 	}
 	return ""
 }

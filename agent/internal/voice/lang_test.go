@@ -9,12 +9,18 @@ import (
 )
 
 func TestWhisperLanguage(t *testing.T) {
-	if o := whisperLanguage(false); o != nil {
+	if o := whisperLanguage(LangEnglish); o != nil {
 		t.Errorf("English: %v, want none (the language it was loaded with)", o)
 	}
 	want := [][2]string{{"language", ""}, {"language_candidates", "en,hi"}}
-	if o := whisperLanguage(true); !reflect.DeepEqual(o, want) {
+	if o := whisperLanguage(LangHindiEnglish); !reflect.DeepEqual(o, want) {
 		t.Errorf("Hindi and English: %v, want %v", o, want)
+	}
+	if o := whisperLanguage("de"); !reflect.DeepEqual(o, [][2]string{{"language", "de"}}) {
+		t.Errorf("German alone: %v", o)
+	}
+	if o := whisperLanguage("en,de,fr"); !reflect.DeepEqual(o, [][2]string{{"language", ""}, {"language_candidates", "en,de,fr"}}) {
+		t.Errorf("three: %v", o)
 	}
 	for _, m := range Models {
 		if want := m.ID == "whisper-turbo" || m.ID == "whisper-large"; m.Hindi != want {

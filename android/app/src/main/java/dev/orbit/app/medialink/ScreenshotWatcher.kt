@@ -77,7 +77,7 @@ object ScreenshotWatcher {
         scope.launch {
             runCatching { OrbitSettings.get(app).migrateShotTargets() }
             // Turn Orbit off: the observer goes with it and comes back with it.
-            combine(OrbitSettings.get(app).data.map { it.shotTargets.isNotEmpty() }, dev.orbit.app.service.OrbitPower.off, dev.orbit.app.data.FeatureSwitches.off) { on, off, f -> on && !off && dev.orbit.shared.Features.SCREENSHOTS !in f }
+            combine(OrbitSettings.get(app).data.map { it.shotsEverywhere || it.shotTargets.isNotEmpty() }, dev.orbit.app.service.OrbitPower.off, dev.orbit.app.data.FeatureSwitches.off) { on, off, f -> on && !off && dev.orbit.shared.Features.SCREENSHOTS !in f }
                 .distinctUntilChanged().collect { apply(app, it) }
         }
     }
@@ -85,7 +85,7 @@ object ScreenshotWatcher {
     /** Photo access was just granted / revoked (Settings). */
     fun permissionChanged(ctx: Context) {
         val app = ctx.applicationContext
-        scope.launch { apply(app, OrbitSettings.get(app).snapshot().shotTargets.isNotEmpty() && !dev.orbit.shared.OrbitOff.off && dev.orbit.shared.Features.isOn(dev.orbit.shared.Features.SCREENSHOTS)) }
+        scope.launch { apply(app, OrbitSettings.get(app).snapshot().let { it.shotsEverywhere || it.shotTargets.isNotEmpty() } && !dev.orbit.shared.OrbitOff.off && dev.orbit.shared.Features.isOn(dev.orbit.shared.Features.SCREENSHOTS)) }
     }
 
     private suspend fun apply(app: Context, on: Boolean) = withContext(Dispatchers.Main) {
@@ -117,7 +117,8 @@ object ScreenshotWatcher {
     private suspend fun targets(app: Context): List<ShotTargets.Target> {
         val s = OrbitSettings.get(app).snapshot()
         val phones = PhoneStore.get(app).value.phones.map { it.id }.toSet()
-        return ShotTargets.resolve(s.shotTargets, s.agents.map { it.id }.toSet(), phones)
+        val pcs = s.agents.map { it.id }.toSet()
+        return ShotTargets.resolve(if (s.shotsEverywhere) ShotTargets.all(pcs, phones) else s.shotTargets, pcs, phones)
     }
 
     private suspend fun scan(app: Context) {

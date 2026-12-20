@@ -26,7 +26,7 @@ describe('the control screen page', () => {
     expect(rows.length).toBeGreaterThanOrEqual(18);
     for (const a of rows) expect(page, a).toContain(`id="s-${a}"`);
     // only the window of its own on a display you pick, the music screen and the desktop clock are Windows only
-    expect(rows.filter((a) => WIN_ONLY.has(a))).toEqual(['control-display', 'control-open', 'control-startup', 'music', 'music-on', 'music-mood', 'music-control', 'deskclock', 'deskclock-on', 'deskclock-place', 'deskclock-size', 'deskclock-display']);
+    expect(rows.filter((a) => WIN_ONLY.has(a))).toEqual(['control-display', 'control-window', 'control-open', 'control-startup', 'music', 'music-on', 'music-mood', 'music-control', 'deskclock', 'deskclock-on', 'deskclock-place', 'deskclock-size', 'deskclock-display']);
   });
   test.each(['control screen', 'second monitor', 'agent monitor', 'edge light', 'small screen', 'kiosk', 'alert sound', 'portrait', 'dot matrix', 'film mode', 'desk clock', 'bedside'])(
     'search “%s” leads to it', (q) => {
@@ -36,8 +36,11 @@ describe('the control screen page', () => {
     });
   test('old deep links land on it', () => {
     expect(placeOf('control', win, here)).toEqual({ page: 'control', anchor: '' });
-    for (const a of ['control-display', 'control-open', 'control-startup', 'control-theme', 'control-idle', 'control-layout', 'control-alerts', 'control-edge'])
+    for (const a of ['control-display', 'control-open', 'control-startup', 'control-window', 'control-idle', 'control-layout', 'control-alerts'])
       expect(placeOf(a, win, here), a).toEqual({ page: 'control', anchor: a });
+    // rows that went: the look follows the window, sound and edge light are on or off per alert
+    expect(placeOf('control-theme', win, here)).toEqual({ page: 'control', anchor: '' });
+    expect(placeOf('control-edge', win, here)).toEqual({ page: 'control', anchor: 'control-alerts' });
   });
   test('a Mac lists it without the rows of a window of its own, and finds the desk clock', () => {
     expect(sectionGone('control', mac, macHere)).toBe(false);

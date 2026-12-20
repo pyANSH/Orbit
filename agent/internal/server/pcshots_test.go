@@ -13,6 +13,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -74,31 +75,6 @@ func TestShotDedupe(t *testing.T) {
 	}
 }
 
-func TestDebounce(t *testing.T) {
-	type pending struct {
-		f       func()
-		stopped bool
-	}
-	var ps []*pending
-	after := func(_ time.Duration, f func()) func() bool {
-		p := &pending{f: f}
-		ps = append(ps, p)
-		return func() bool { p.stopped = true; return true }
-	}
-	var d debounce
-	n := 0
-	for range 3 {
-		d.trigger(after, pcShotClipWait, func() { n++ })
-	}
-	if len(ps) != 3 || !ps[0].stopped || !ps[1].stopped || ps[2].stopped {
-		t.Fatalf("burst not collapsed: %+v", ps)
-	}
-	ps[2].f()
-	if n != 1 || d.stop != nil {
-		t.Fatalf("ran %d times", n)
-	}
-}
-
 // testShot is a small opaque image; the same pixels as a PNG and as a 32-bit DIB with alpha 0 (as tools copy it).
 func testShot() (*image.RGBA, []byte, []byte) {
 	img := image.NewRGBA(image.Rect(0, 0, 5, 3))
@@ -154,10 +130,11 @@ func newPCShotEnv(t *testing.T) *pcShotEnv {
 	pcShotPoll = 10 * time.Millisecond
 	pcShotIsSystem = func(p string) bool { return strings.HasSuffix(p, ".png") }
 	t.Cleanup(func() {
-		e.cfg.Update(func(c *config.Config) error { c.PCShots = config.PCShots{}; return nil })
+		e.cfg.Update(func(c *config.Config) error { c.PCShots = config.PCShots{}; return nil }) // stops the watchers
 		pcShotDirs, pcShotPoll, pcShotIsSystem = oldD, oldP, oldS
 	})
 	e.phone(t, "ph1")
+	e.cfg.Update(func(c *config.Config) error { c.ClipboardSync = true; return nil })
 	return e
 }
 
@@ -168,155 +145,139 @@ func (e *pcShotEnv) put(body string) (int, pcShotsView) {
 	return w.Code, v
 }
 
+// One switch, "on"; the devices are all that take images, whatever was picked before.
 func TestPCShotsSettings(t *testing.T) {
 	e := newPCShotEnv(t)
-	e.pair(t, "ph2", "phone", "100.64.9.50")
 	if w := e.req("GET", "/api/pc/screenshots", tsPeer, testKey, ""); w.Code != 403 {
 		t.Fatalf("a paired PC read the settings: %d", w.Code)
 	}
 	if w := e.asPhone(t, "ph1", "PUT", "/api/pc/screenshots", `{"on":false}`); w.Code != 403 {
 		t.Fatalf("a phone changed the settings: %d", w.Code)
 	}
-	for _, bad := range []string{`{"on":true}`, `{"on":true,"targets":["nope"]}`, `{"targets":["ph1","self1"]}`, `{"on":"yes"}`, `{"targets":"ph1"}`} {
-		if code, _ := e.put(bad); code != 400 {
-			t.Errorf("%s: %d", bad, code)
-		}
+	if code, _ := e.put(`{"on":"yes"}`); code != 400 {
+		t.Errorf("on as text: %d", code)
 	}
-	code, v := e.put(`{"on":true,"targets":["ph1"]}`)
-	if code != 200 || !v.On || strings.Join(v.Targets, ",") != "ph1" || len(v.Devices) != 3 || len(v.Folders) != 1 { // ph1, ph2, peer1
+	code, v := e.put(`{"on":true}`)
+	if code != 200 || !v.On || !slices.Contains(v.Targets, "ph1") || !slices.Contains(v.Targets, "peer1") || len(v.Folders) != 1 {
 		t.Fatalf("PUT: %d %+v", code, v)
 	}
-	if c := e.cfg.Get().PCShots; !c.On || strings.Join(c.Targets, ",") != "ph1" {
-		t.Fatalf("not saved: %+v", c)
+	e.cfg.Update(func(c *config.Config) error { c.PCShots.Targets = []string{"ph1"}; return nil })
+	if code, v = e.put(`{"targets":[]}`); code != 200 || !v.On || len(v.Targets) < 2 || len(e.cfg.Get().PCShots.Targets) != 1 {
+		t.Fatalf("picked devices: %d %+v, stored %+v", code, v, e.cfg.Get().PCShots)
 	}
-	// the phone unpaired: the setting reads off, and a PUT clears it instead of failing
-	if w := e.req("DELETE", "/api/paired/ph1", local, "session", ""); w.Code != 200 {
-		t.Fatalf("unpair: %d %s", w.Code, w.Body)
+	if !e.cfg.Get().PCShots.On || !e.srv.featureOn("pc-shots") {
+		t.Fatal("not on")
 	}
-	w := e.req("GET", "/api/pc/screenshots", local, "session", "")
-	json.Unmarshal(w.Body.Bytes(), &v)
-	if v.On || len(v.Targets) != 0 {
-		t.Fatalf("after unpairing: %+v", v)
+	// Part of "Files and photos": with files off, the phones see pc-shots off and nothing is watched.
+	e.cfg.Update(func(c *config.Config) error { c.FeaturesOff = []string{"files"}; return nil })
+	watching := func() bool { st := e.srv.pcs(); st.mu.Lock(); defer st.mu.Unlock(); return st.stop != nil }
+	if off := e.srv.offFeatures(e.cfg.Get()); !slices.Contains(off, "pc-shots") || watching() {
+		t.Fatalf("files off: off features %v, watching %v", off, watching())
 	}
-	if code, v := e.put(`{"on":false}`); code != 200 || len(v.Targets) != 0 || e.cfg.Get().PCShots.Targets != nil {
-		t.Fatalf("PUT after unpairing: %d %+v", code, v)
+	e.cfg.Update(func(c *config.Config) error { c.FeaturesOff = nil; return nil })
+	if !e.srv.featureOn("pc-shots") || !watching() {
+		t.Fatal("files back on")
+	}
+	if code, v := e.put(`{"on":false}`); code != 200 || v.On || e.cfg.Get().PCShots.On || watching() {
+		t.Fatalf("off: %d %+v", code, v)
 	}
 }
 
-// waitInbox collects ph1's messages until n arrived (or d passed).
-func (e *pcShotEnv) waitInbox(t *testing.T, n int, d time.Duration) []model.Msg {
+// waitClips collects the clips for ph1 until n arrived (or d passed); nothing may come as a file.
+func (e *pcShotEnv) waitClips(t *testing.T, n int, d time.Duration) []model.Msg {
 	t.Helper()
 	var got []model.Msg
 	for end := time.Now().Add(d); time.Now().Before(end) && len(got) < n; time.Sleep(20 * time.Millisecond) {
 		for _, m := range e.inbox(t, "ph1") {
-			if m.Type == model.MsgPCShot || m.Type == model.MsgShare {
+			switch m.Type {
+			case model.MsgClipboard:
 				got = append(got, m)
+			case model.MsgPCShot, model.MsgShare:
+				t.Errorf("a screenshot went as a file: %+v", m)
 			}
 		}
 	}
 	return got
 }
 
+// A new screenshot lands on every device's clipboard as a copied image: once, never as a file.
 func TestPCShotDelivery(t *testing.T) {
 	e := newPCShotEnv(t)
-	if code, _ := e.put(`{"on":true,"targets":["ph1"]}`); code != 200 {
+	if code, _ := e.put(`{"on":true}`); code != 200 {
 		t.Fatal(code)
 	}
 	time.Sleep(50 * time.Millisecond) // the first listing
 	_, data, _ := testShot()
 	os.WriteFile(filepath.Join(e.watch, "Screenshot 2026-11-05 013210.png"), data, 0o600)
 	os.WriteFile(filepath.Join(e.watch, "notes.txt"), []byte("x"), 0o600)
-	msgs := e.waitInbox(t, 2, 3*time.Second)
-	if len(msgs) != 2 || msgs[0].Type != model.MsgPCShot || msgs[1].Type != model.MsgShare {
-		t.Fatalf("want pc_shot then share, got %+v", msgs)
+	msgs := e.waitClips(t, 1, 3*time.Second)
+	if len(msgs) != 1 {
+		t.Fatalf("want one clip, got %+v", msgs)
 	}
-	var shot model.PCShotBody
-	var share model.ShareBody
-	json.Unmarshal(msgs[0].Body, &shot)
-	json.Unmarshal(msgs[1].Body, &share)
+	var b model.ClipboardBody
+	json.Unmarshal(msgs[0].Body, &b)
 	sum := sha256.Sum256(data)
-	if shot.Name != "Screenshot 2026-11-05 013210.png" || shot.Size != int64(len(data)) || shot.SHA256 != hex.EncodeToString(sum[:]) ||
-		shot.Mime != "image/png" || shot.Via != "self1" || shot.FileID == "" {
-		t.Fatalf("pc_shot %+v", shot)
+	if b.Image == nil || !b.Auto || b.Image.Size != int64(len(data)) || b.Image.SHA256 != hex.EncodeToString(sum[:]) || b.Image.Via != "self1" ||
+		b.Hash != mustKey(t, data) {
+		t.Fatalf("clip %+v %+v", b, b.Image)
 	}
-	if share.Kind != "file" || share.Name != shot.Name || share.Size != shot.Size || share.FileID != shot.FileID || share.Via != "self1" {
-		t.Fatalf("share %+v vs %+v", share, shot)
-	}
-	staged, err := os.ReadFile(filepath.Join(e.srv.filesDir(), shot.FileID+"-"+shot.Name))
-	if err != nil || !bytes.Equal(staged, data) {
-		t.Fatalf("staged file: %v", err)
+	if w := e.asPhone(t, "ph1", "GET", "/api/files/"+b.Image.FileID, ""); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), data) {
+		t.Fatalf("fetching it: %d", w.Code)
 	}
 	// the same pixels again (the Snipping Tool's copy, another name) within 10 min: not sent again
 	img, _ := png.Decode(bytes.NewReader(data))
 	var again bytes.Buffer
 	(&png.Encoder{CompressionLevel: png.NoCompression}).Encode(&again, img)
 	os.WriteFile(filepath.Join(e.watch, "copy.png"), again.Bytes(), 0o600)
-	if m := e.waitInbox(t, 1, 400*time.Millisecond); len(m) != 0 {
+	if m := e.waitClips(t, 1, 400*time.Millisecond); len(m) != 0 {
 		t.Fatalf("a duplicate went: %+v", m)
+	}
+	// one that clipboard sync already carried (copied, then saved) isn't sent twice
+	shot := func(w int) []byte {
+		var ob bytes.Buffer
+		png.Encode(&ob, image.NewRGBA(image.Rect(0, 0, w, 2)))
+		return ob.Bytes()
+	}
+	e.srv.clip.remember(mustKey(t, shot(7)))
+	os.WriteFile(filepath.Join(e.watch, "copied.png"), shot(7), 0o600)
+	if m := e.waitClips(t, 1, 400*time.Millisecond); len(m) != 0 {
+		t.Fatalf("a copied one went twice: %+v", m)
 	}
 	// a link in the folder is never followed
 	outside := filepath.Join(t.TempDir(), "secret.png")
-	other := image.NewRGBA(image.Rect(0, 0, 2, 2))
-	var ob bytes.Buffer
-	png.Encode(&ob, other)
-	os.WriteFile(outside, ob.Bytes(), 0o600)
+	os.WriteFile(outside, shot(2), 0o600)
 	if os.Symlink(outside, filepath.Join(e.watch, "link.png")) == nil {
-		if m := e.waitInbox(t, 1, 400*time.Millisecond); len(m) != 0 {
+		if m := e.waitClips(t, 1, 400*time.Millisecond); len(m) != 0 {
 			t.Fatalf("followed a link: %+v", m)
 		}
 	}
+	// clipboard sync off: nothing goes, though the setting stays on
+	e.cfg.Update(func(c *config.Config) error { c.ClipboardSync = false; return nil })
+	e.srv.sendShotFile(outside)
+	if m := e.waitClips(t, 1, 200*time.Millisecond); len(m) != 0 || !e.srv.featureOn("pc-shots") {
+		t.Fatalf("sent with clipboard sync off: %+v", m)
+	}
+	e.cfg.Update(func(c *config.Config) error { c.ClipboardSync = true; return nil })
 	// off: nothing more goes
 	e.put(`{"on":false}`)
-	time.Sleep(50 * time.Millisecond)
-	os.WriteFile(filepath.Join(e.watch, "later.png"), ob.Bytes(), 0o600)
-	if m := e.waitInbox(t, 1, 400*time.Millisecond); len(m) != 0 {
+	os.WriteFile(filepath.Join(e.watch, "later.png"), shot(3), 0o600)
+	if m := e.waitClips(t, 1, 400*time.Millisecond); len(m) != 0 {
 		t.Fatalf("sent while off: %+v", m)
 	}
 }
 
+// A phone's old "off there" answer (PROTOCOL 31.1 until 5.2) is taken and does nothing.
 func TestPCShotRefusedMsg(t *testing.T) {
 	e := newPCShotEnv(t)
-	e.phoneAuth(t, "ph2")
-	e.put(`{"on":true,"targets":["ph1"]}`)
-	refuse := func(phone string) {
-		raw, _ := json.Marshal(map[string]any{"sha256": "ab", "name": "x.png", "status": 409, "error": "Off on Phone"})
-		m, _ := json.Marshal(model.Msg{ID: "r" + phone + time.Now().Format("150405.000000000"), Type: model.MsgPCShot, To: "self1", Body: raw})
-		if w := e.asPhone(t, phone, "POST", "/api/msg", string(m)); w.Code != 200 {
-			t.Fatalf("msg: %d %s", w.Code, w.Body)
-		}
-		e.srv.bg.Wait()
-	}
-	status := func() string {
-		w := e.req("GET", "/api/pc/screenshots", local, "session", "")
-		var v pcShotsView
-		json.Unmarshal(w.Body.Bytes(), &v)
-		out := ""
-		for _, d := range v.Devices {
-			out += d.Status
-		}
-		return out
-	}
-	refuse("ph2") // not a phone screenshots go to
-	if s := status(); s != "" {
-		t.Fatalf("another phone set the status: %q", s)
-	}
-	refuse("ph1")
-	refuse("ph1")
-	if s := status(); s != "Off on Dev ph1" {
-		t.Fatalf("status %q", s)
-	}
-	n := 0
-	for _, c := range e.srv.Cards() {
-		if c.ID == "pcshot:off:ph1" {
-			n++
-		}
-	}
-	if n != 1 {
-		t.Fatalf("%d cards", n)
-	}
 	e.put(`{"on":true}`)
-	if s := status(); s != "" {
-		t.Fatalf("saving the settings keeps %q", s)
+	raw, _ := json.Marshal(map[string]any{"sha256": "ab", "name": "x.png", "status": 409, "error": "Off on Phone"})
+	m, _ := json.Marshal(model.Msg{ID: "r1", Type: model.MsgPCShot, To: "self1", Body: raw})
+	if w := e.asPhone(t, "ph1", "POST", "/api/msg", string(m)); w.Code != 200 {
+		t.Fatalf("msg: %d %s", w.Code, w.Body)
+	}
+	e.srv.bg.Wait()
+	if n := len(e.srv.Cards()); n != 0 || !e.cfg.Get().PCShots.On {
+		t.Fatalf("%d cards, on %v", n, e.cfg.Get().PCShots.On)
 	}
 }
 

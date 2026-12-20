@@ -34,6 +34,7 @@ type Network struct {
 	LanIP       string `json:"lanIp,omitempty"`
 	TailscaleIP string `json:"tailscaleIp,omitempty"`
 	LatencyMs   int    `json:"latencyMs,omitempty"`
+	Open        bool   `json:"-"` // Wi-Fi the OS says is unencrypted; false: encrypted, wired or unknown
 }
 
 type WakeInfo struct {
@@ -747,6 +748,19 @@ type AlertBody struct {
 	// Camera: a Home camera on DeviceID (a PC) the alert opens when tapped (PROTOCOL 54), live view from
 	// GET /api/home/cameras/{id}/live. Older phones ignore it.
 	Camera string `json:"camera,omitempty"`
+	// Open: the AI agent's chat to go back to ("Open in T3 Code", PROTOCOL 42.6): the phone shows Label as a button
+	// and asks DeviceID to open it (POST /api/agent/open with kind, env, thread). Older phones ignore it.
+	Open *AgentOpen `json:"open,omitempty"`
+}
+
+// AgentOpen is where an AI agent's chat is (PROTOCOL 42.6): ids the agent sent (Kind, Env, Thread), and what the PC
+// adds from its own table (Label, and Web for an app with a hosted version). Never a link from the agent.
+type AgentOpen struct {
+	Kind   string `json:"kind"`
+	Env    string `json:"env,omitempty"`
+	Thread string `json:"thread"`
+	Label  string `json:"label,omitempty"`
+	Web    string `json:"web,omitempty"`
 }
 
 // AlertApp is AlertBody.Kind for an app-like notification (PROTOCOL 33).

@@ -1,14 +1,17 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
   // Now playing on one device (PROTOCOL 22): art, title, previous / play-pause / next, a seek bar (click or
-  // arrows when the track can seek) and the output (PCs: pick from a menu; phones: opens the switcher there).
+  // arrows when the track can seek) and where it plays: one menu with this
+  // computer's speakers, then the other devices ("Play on Pixel 8": a phone link, PROTOCOL 29).
   import Icon from './Icon.svelte';
-  import Menu from './Menu.svelte';
+  import Menu, { type Item } from './Menu.svelte';
   import { fmtMs, mediaPos, safeArt, seekTo } from '../lib/core';
   import { saver } from '../lib/saver.svelte'; // Orbit power saver (PROTOCOL 18)
-  import { isSelf, nameOf } from '../lib/devices';
-  import { api, enc } from '../lib/api';
-  import { extra, live, media, selfId } from '../lib/store.svelte';
+  import { isAcc, isSelf, nameOf } from '../lib/devices';
+  import { api, enc, post } from '../lib/api';
+  import { LINK_OFF, active, linkBody, linkStateOf, linkStep, type LinkKind } from '../lib/medialink';
+  import { host } from '../lib/session.svelte';
+  import { devices, extra, live, media, selfId } from '../lib/store.svelte';
   import { toast } from '../lib/ui.svelte';
   import type { Device } from '../lib/types';
 
@@ -36,20 +39,49 @@
     if (!e.repeat) media(d, 'seek', { positionMs: v });
   }
 
-  let outs = $state<{ id: string; name: string; default?: boolean }[] | null>(null), outBtn = $state<HTMLElement>();
+  // ---- where it plays ----
+  type Out = { id: string; name: string; default?: boolean };
+  let menu = $state<Item[] | null>(null), outBtn = $state<HTMLElement>(), opening = $state(false);
+  const own = $derived(isSelf(d, selfId()));
+  const fail = (e: unknown) => toast((e as Error).message, { error: true });
+  const linkOn = (id: string, k: LinkKind) => api(`/api/devices/${enc(id)}/link`, { timeout: 4000 }).then((r) => active(linkStep(LINK_OFF, { t: 'server', info: linkStateOf(r).links[k], phone: '', kind: k }))).catch(() => false);
+  const link = (id: string, k: LinkKind, on: boolean) => on
+    ? post(`/api/devices/${enc(id)}/link`, linkBody(k, 'start'), { timeout: 15000 }) : api(`/api/devices/${enc(id)}/link/${k}`, { method: 'DELETE' });
+
   async function output() {
-    if (d.source === 'report') return media(d, 'output_picker');
-    const path = isSelf(d, selfId()) ? '/api/audio/outputs' : `/api/devices/${enc(d.id)}/audio/outputs`;
-    try {
-      const r = await api(path);
-      outs = (Array.isArray(r.outputs) ? r.outputs : []).filter((o: { id?: unknown }) => typeof o.id === 'string');
-      if (!outs!.length) { outs = null; toast(`No outputs to choose on ${nameOf(d)}`, { error: true }); }
-    } catch (e) { toast((e as Error).message, { error: true }); }
+    if (opening) return;
+    opening = true;
+    try { menu = d.source === 'report' ? await phoneMenu() : await pcMenu(); }
+    catch (e) { fail(e); }
+    opening = false;
+    if (menu && !menu.length) { menu = null; toast(`No outputs to choose on ${nameOf(d)}`, { error: true }); }
   }
-  async function pick(id: string) {
-    outs = null;
-    const path = isSelf(d, selfId()) ? '/api/audio/output' : `/api/devices/${enc(d.id)}/audio/output`;
-    try { await api(path, { method: 'PUT', body: { id } }); toast(`Output changed on ${nameOf(d)}`); } catch (e) { toast((e as Error).message, { error: true }); }
+  // a phone's music: on this computer, or whatever the phone itself offers
+  async function phoneMenu(): Promise<Item[]> {
+    const here = await linkOn(d.id, 'speakers');
+    return [
+      { head: host.Here, label: `${host.Here}’s speakers`, icon: here ? 'check' : 'speaker', run: () => { if (!here) link(d.id, 'speakers', true).then(() => toast(`Allow it on ${nameOf(d)}`)).catch(fail); } },
+      { head: nameOf(d), label: here ? `Play on ${nameOf(d)}` : 'Choose on the phone', icon: here ? 'phone' : 'external', run: () => { if (here) link(d.id, 'speakers', false).catch(fail); else media(d, 'output_picker'); } },
+    ];
+  }
+  // a computer's music: its speakers, then (for this one) the paired phones that are online
+  async function pcMenu(): Promise<Item[]> {
+    const phones = own ? devices().filter((x) => x.kind === 'phone' && x.source === 'report' && x.online && !isAcc(x)) : [];
+    const [r, on] = await Promise.all([api(own ? '/api/audio/outputs' : `/api/devices/${enc(d.id)}/audio/outputs`), Promise.all(phones.map((p) => linkOn(p.id, 'listen')))]);
+    const outs: Out[] = (Array.isArray(r.outputs) ? r.outputs : []).filter((o: { id?: unknown }) => typeof o.id === 'string');
+    const away = phones.filter((_, i) => on[i]);
+    const here = async (o: Out) => {
+      try {
+        await Promise.all(away.map((p) => link(p.id, 'listen', false)));
+        await api(own ? '/api/audio/output' : `/api/devices/${enc(d.id)}/audio/output`, { method: 'PUT', body: { id: o.id } });
+        toast(`Plays on ${o.name || nameOf(d)}`);
+      } catch (e) { fail(e); }
+    };
+    return [
+      ...outs.map((o, i) => ({ ...(i ? {} : { head: own ? host.Here : nameOf(d) }), label: o.name || o.id, icon: o.default && !away.length ? 'check' : 'speaker', run: () => here(o) })),
+      ...phones.map((p, i) => ({ ...(i ? {} : { head: 'Other devices' }), label: `Play on ${nameOf(p)}`, icon: on[i] ? 'check' : 'phone',
+        run: () => { if (!on[i]) link(p.id, 'listen', true).then(() => toast(`Starting on ${nameOf(p)}`)).catch(fail); } })),
+    ];
   }
 </script>
 
@@ -81,14 +113,13 @@
     </div>
   {/if}
   {#if big || m.output}
-    <button type="button" class="out press" bind:this={outBtn} onclick={output} aria-haspopup={d.source === 'report' ? undefined : 'menu'}
-      title={d.source === 'report' ? 'Opens the output switcher on the phone' : 'Change output'}>
-      <Icon name="speaker" size={13} /><span>{m.output || 'Output'}</span>
+    <button type="button" class="out press" bind:this={outBtn} onclick={output} aria-haspopup="menu" aria-expanded={!!menu} aria-busy={opening} title="Where it plays">
+      <Icon name="speaker" size={13} /><span>{m.output || 'Output'}</span><Icon name="chevron_down" size={12} />
     </button>
   {/if}
 </div>
-{#if outs && outBtn}
-  <Menu anchor={outBtn} onclose={() => (outs = null)} items={outs.map((o) => ({ label: o.name || o.id, icon: o.default ? 'check' : 'speaker', run: () => pick(o.id) }))} />
+{#if menu && outBtn}
+  <Menu anchor={outBtn} onclose={() => (menu = null)} items={menu} />
 {/if}
 
 <style>

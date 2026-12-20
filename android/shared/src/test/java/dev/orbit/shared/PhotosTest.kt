@@ -212,7 +212,7 @@ class PhotosTest {
         val pcs = setOf("pc-1")
         assertNull(Photos.refusal(pcs, "pc-1", "Desk", "Pixel", localOrigin = true, relayed = false, hasPermission = true))
         assertEquals(403, Photos.refusal(pcs, "pc-2", "Laptop", "Pixel", true, false, true)?.status)
-        assertTrue(Photos.refusal(emptySet(), "pc-1", "Desk", "Pixel", true, false, true)!!.error.contains("Share photos with"))
+        assertTrue(Photos.refusal(emptySet(), "pc-1", "Desk", "Pixel", true, false, true)!!.error.contains("Features → Files and photos"))
         // An agent's automation on the PC (origin remote) or a message another PC relayed never browses photos.
         assertEquals(403, Photos.refusal(pcs, "pc-1", "Desk", "Pixel", localOrigin = false, relayed = false, hasPermission = true)?.status)
         assertEquals(403, Photos.refusal(pcs, "pc-1", "Desk", "Pixel", localOrigin = true, relayed = true, hasPermission = true)?.status)

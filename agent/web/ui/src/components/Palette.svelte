@@ -3,9 +3,10 @@
   // Command palette: Ctrl+K or start typing anywhere. ↑/↓ choose, Enter runs, Esc closes. "in 30" delays power
   // actions; actions that can't be undone ask for a second Enter. With the calls module on, "call mom" searches
   // the phone's contacts.
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { fade, scale } from 'svelte/transition';
   import Icon from './Icon.svelte';
+  import ClaudeAnswer from './ClaudeAnswer.svelte';
   import PaletteList from './PaletteList.svelte';
   import { copyClip, type Clip } from '../lib/clips'; // PROTOCOL 27
   import { hotkeyKeys } from '../lib/host';
@@ -18,7 +19,7 @@
   const pal = new PaletteState({
     device: openDevice, sheet: openSheet, copy: copyFromPalette,
   }, ui.paletteInit);
-  let input: HTMLInputElement, listEl = $state<HTMLElement>();
+  let input: HTMLInputElement, listEl = $state<HTMLElement>(), ansEl = $state<HTMLElement>();
   // the quick launcher's hotkey (PROTOCOL 23.4), when it works: "Alt+Space opens this from anywhere"
   const quick = $derived(hotkeyKeys(quickKey.name));
 
@@ -26,20 +27,21 @@
   function runAt(i: number) {
     const it = pal.pick(i);
     if (!it) return;
-    close();
+    if (!it.stay) close(); // Claude's answer shows here
     it.run();
   }
   function key(e: KeyboardEvent) {
-    if (pal.nav(e, listEl)) return;
-    if (e.key === 'Enter') { e.preventDefault(); if (pal.items.length) runAt(pal.sel); else pal.settle().then(() => runAt(pal.sel)); } // a sentence typed fast waits for its row (PROTOCOL 49.11)
-    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    if (pal.nav(e, pal.ask.open ? ansEl : listEl)) return;
+    if (e.key === 'Enter') { e.preventDefault(); if (pal.ask.open) return; if (pal.items.length) runAt(pal.sel); else pal.settle().then(() => runAt(pal.sel)); } // a sentence typed fast waits for its row (PROTOCOL 49.11)
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (pal.ask.open) { pal.ask.close(); input.select(); } else close(); }
   }
+  $effect(() => { if (ui.paletteAsk) { ui.paletteAsk = false; untrack(() => { pal.ask.last(); }); } }); // the island's Reply on an answer
   onMount(() => {
     const from = document.activeElement as HTMLElement | null;
     input.focus();
     input.setSelectionRange(pal.q.length, pal.q.length);
     loadQuickKey();
-    return () => { if (from?.isConnected) from.focus({ preventScroll: true }); };
+    return () => { pal.ask.close(); if (from?.isConnected) from.focus({ preventScroll: true }); };
   });
 </script>
 
@@ -52,10 +54,11 @@
         autocomplete="off" spellcheck="false" placeholder={pal.phone ? 'Search or run… lock laptop, call mom' : 'Search or run… lock laptop, sleep desk in 30'} />
       <kbd>Esc</kbd>
     </div>
-    <PaletteList {pal} id="pal-list" opt="po" bind:list={listEl} onrun={runAt}
-      empty={pal.q.trim() ? `Nothing matches “${pal.q.trim()}”.` : 'Type a device, an action or a contact.'} />
-    <p class="foot"><kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> run · {pal.clipQ != null ? 'Enter copies it here · Ctrl+Shift+V back' : pal.hint || 'add “in 30” to delay power actions · Ctrl+Shift+V clips'}
-      {#if quick.length && pal.clipQ == null && !pal.hint}<span class="qk">{#each quick as k, i (i)}<kbd>{k}</kbd>{/each} opens this from anywhere</span>{/if}</p>
+    {#if pal.ask.open}<ClaudeAnswer a={pal.ask} bind:box={ansEl} />
+    {:else}<PaletteList {pal} id="pal-list" opt="po" bind:list={listEl} onrun={runAt}
+      empty={pal.q.trim() ? `Nothing matches “${pal.q.trim()}”.` : 'Type a device, an action or a contact.'} />{/if}
+    <p class="foot">{#if pal.ask.open}Type to ask something else · <kbd>Esc</kbd> back{:else}<kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> run · {pal.clipQ != null ? 'Enter copies it here · Ctrl+Shift+V back' : pal.hint || 'add “in 30” to delay power actions · Ctrl+Shift+V clips'}
+      {#if quick.length && pal.clipQ == null && !pal.hint}<span class="qk">{#each quick as k, i (i)}<kbd>{k}</kbd>{/each} opens this from anywhere</span>{/if}{/if}</p>
   </div>
 </div>
 

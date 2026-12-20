@@ -35,6 +35,11 @@ object Deck {
     const val WATCH = "watch"
     /** The deck left the screen: stop at once. */
     const val UNWATCH = "unwatch"
+    /**
+     * → the last frame of sound levels as [DeckBands] writes it, empty while there is none. Orbit reads the levels from
+     * the PC only while a launcher keeps asking.
+     */
+    const val BANDS = "bands"
     const val KEY_JSON = "json"
 
     /** A watch nobody renewed ends by itself, so nothing stays live after a launcher that died. */
@@ -74,6 +79,8 @@ object Deck {
     const val MAX_NAMES = 8
     const val MAX_REPORTS = 3
     const val MAX_NEEDS = 4
+    const val MAX_LIMITS = 4
+    const val MAX_WINDOWS = 4
     const val TEXT = 80
     const val BODY = 400
     /** Album art is at most [MediaControl.ART_MAX_BYTES] as a base64 data URI; only the first media item carries it. */
@@ -148,6 +155,11 @@ data class DeckSnapshot(
     val working: List<String> = emptyList(),
     /** What else needs the user, as Orbit's "Needs you" says it (a power action about to run, left behind, low battery). */
     val needs: List<DeckNeed> = emptyList(),
+    // ---- The sideways deck (added fields again) ----
+    /** How much of each coding agent's limits is used, from whichever PC heard last. Empty when no PC knows. */
+    val limits: List<DeckLimit> = emptyList(),
+    /** Agent sessions at work right now, over all PCs. */
+    val agentsWorking: Int = 0,
 ) {
     val ok: Boolean get() = state == Deck.OK
 }
@@ -169,6 +181,64 @@ data class DeckGlance(
 /** An agent's report the user hasn't read. [level]: info | success | warn | error. */
 @Serializable
 data class DeckReport(val id: String, val agent: String = "", val pc: String = "", val title: String = "", val level: String = "")
+
+/** One agent's usage limits as a PC heard them [at] (epoch seconds). [agent] is a short word ("claude"), [name] what to show. */
+@Serializable
+data class DeckLimit(val agent: String, val name: String = "", val at: Long = 0, val windows: List<DeckWindow> = emptyList())
+
+/** One limit: [used] percent of it, until it starts over at [resetsAt] (epoch seconds; 0 = not known). */
+@Serializable
+data class DeckWindow(val id: String, val label: String = "", val used: Int = 0, val resetsAt: Long = 0)
+
+/** A PC's `GET /api/deck` (PROTOCOL 60): its agents' [limits], how many sessions are [working], whether it can stream sound levels. */
+@Serializable
+data class PcDeck(val limits: List<DeckLimit> = emptyList(), val working: Int = 0, val bands: Boolean = false)
+
+/** Limits from several PCs to the ones a deck shows. Everything a PC sent is checked and cut here. */
+object DeckLimits {
+    private val WORD = Regex("[a-z0-9][a-z0-9_-]{0,15}")
+    /** Agents people know come first; any other follows by name. */
+    private val FIRST = listOf("claude", "codex")
+    const val MAX_WORKING = 99
+    /** No limit runs longer than this: a date further off is a mistake, not a reset. */
+    private const val FAR = 400L * 86_400
+
+    /** [l] fit to show at [now] (epoch seconds): limits whose reset has passed are gone; null when nothing is left. */
+    fun clean(l: DeckLimit, now: Long): DeckLimit? {
+        if (!WORD.matches(l.agent)) return null
+        val windows = l.windows.filter { WORD.matches(it.id) && (it.resetsAt <= 0 || it.resetsAt > now) }.distinctBy { it.id }.take(Deck.MAX_WINDOWS)
+            .map { w -> DeckWindow(w.id, Deck.clip(w.label, 20).ifEmpty { w.id }, w.used.coerceIn(0, 100), w.resetsAt.takeIf { it in 1..now + FAR } ?: 0) }
+        if (windows.isEmpty()) return null
+        // A PC whose clock is ahead must not win over the others for ever.
+        return DeckLimit(l.agent, Deck.clip(l.name, 24).ifEmpty { l.agent }, l.at.coerceIn(0, now), windows)
+    }
+
+    fun clean(list: List<DeckLimit>, now: Long): List<DeckLimit> = list.mapNotNull { clean(it, now) }
+
+    /** An account's limits are the same on every PC, so per agent the newest word counts. */
+    fun merge(decks: Collection<PcDeck>, now: Long): List<DeckLimit> =
+        decks.flatMap { clean(it.limits.take(16), now) }.groupBy { it.agent }.map { (_, same) -> same.maxBy { it.at } }
+            .sortedWith(compareBy({ FIRST.indexOf(it.agent).let { i -> if (i < 0) FIRST.size else i } }, { it.name }))
+            .take(Deck.MAX_LIMITS)
+
+    fun working(decks: Collection<PcDeck>): Int = decks.sumOf { it.working.coerceIn(0, MAX_WORKING) }.coerceAtMost(MAX_WORKING)
+}
+
+/** One frame of sound levels: 16 bands, low to high, one byte each, as 32 lowercase hex characters. Levels only, never sound. */
+object DeckBands {
+    const val COUNT = 16
+    /** A frame older than this is not what is heard now. */
+    const val STALE_MS = 500L
+    /** The launcher stopped asking: Orbit stops reading the PC's levels. */
+    const val ASK_MS = 3_000L
+
+    fun valid(hex: String?): Boolean = hex != null && hex.length == COUNT * 2 && hex.all { it in '0'..'9' || it in 'a'..'f' }
+
+    /** The bands as 0..1, or null for anything that is not exactly one frame. */
+    fun parse(hex: String?): FloatArray? = if (!valid(hex)) null else FloatArray(COUNT) { i -> hex!!.substring(i * 2, i * 2 + 2).toInt(16) / 255f }
+
+    fun encode(levels: FloatArray): String = (0 until COUNT).joinToString("") { i -> "%02x".format((levels.getOrElse(i) { 0f }.coerceIn(0f, 1f) * 255).toInt()) }
+}
 
 /** One line of "Needs you" that isn't an agent's question. [kind]: pending | left | battery. */
 @Serializable
@@ -323,6 +393,8 @@ data class DeckInput(
     /** "At a glance" and the rest of "Needs you", worked out by the app's own Home rules. */
     val glance: DeckGlance? = null,
     val needs: List<DeckNeed> = emptyList(),
+    /** Each PC's agent limits and work, by PC id, as it last answered. */
+    val decks: Map<String, PcDeck> = emptyMap(),
     val now: Instant = Instant.now(),
 )
 
@@ -364,6 +436,8 @@ object DeckBuild {
             reportsUnread = reports.size,
             working = working(i.devices),
             needs = i.needs.take(Deck.MAX_NEEDS).map { DeckNeed(Deck.clip(it.kind, 16), Deck.clip(it.text, 80)) },
+            limits = DeckLimits.merge(i.decks.values, i.now.epochSecond),
+            agentsWorking = DeckLimits.working(i.decks.values),
         )
     }
 

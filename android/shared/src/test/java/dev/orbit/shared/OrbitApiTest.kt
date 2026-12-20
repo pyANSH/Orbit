@@ -8,6 +8,7 @@ import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -23,26 +24,24 @@ class OrbitApiTest {
     /** The next this-many requests are read in full, then the connection is closed without an answer. */
     @Volatile private var drops = 0
 
-    init {
-        thread(isDaemon = true) {
-            while (!server.isClosed) {
-                val s = runCatching { server.accept() }.getOrNull() ?: break
-                s.use { sock ->
-                    val input = sock.getInputStream().bufferedReader()
-                    val (method, path) = input.readLine().split(' ')
-                    val headers = generateSequence { input.readLine()?.takeIf { it.isNotEmpty() } }
-                        .associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
-                    val len = headers["content-length"]?.toInt() ?: 0
-                    val body = CharArray(len).also { var n = 0; while (n < len) n += input.read(it, n, len - n) }.concatToString()
-                    val req = Req(method, path, headers, body)
-                    synchronized(requests) { requests += req }
-                    if (drops > 0) { drops--; return@use }
-                    val (code, resp) = handler(req)
-                    val bytes = resp.encodeToByteArray()
-                    sock.getOutputStream().apply {
-                        write("HTTP/1.1 $code X\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\n${extraHeaders}Connection: close\r\n\r\n".encodeToByteArray())
-                        write(bytes); flush()
-                    }
+    private val serving = thread(isDaemon = true) {
+        while (!server.isClosed) {
+            val s = runCatching { server.accept() }.getOrNull() ?: break
+            s.use { sock ->
+                val input = sock.getInputStream().bufferedReader()
+                val (method, path) = input.readLine().split(' ')
+                val headers = generateSequence { input.readLine()?.takeIf { it.isNotEmpty() } }
+                    .associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
+                val len = headers["content-length"]?.toInt() ?: 0
+                val body = CharArray(len).also { var n = 0; while (n < len) n += input.read(it, n, len - n) }.concatToString()
+                val req = Req(method, path, headers, body)
+                synchronized(requests) { requests += req }
+                if (drops > 0) { drops--; return@use }
+                val (code, resp) = handler(req)
+                val bytes = resp.encodeToByteArray()
+                sock.getOutputStream().apply {
+                    write("HTTP/1.1 $code X\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\n${extraHeaders}Connection: close\r\n\r\n".encodeToByteArray())
+                    write(bytes); flush()
                 }
             }
         }
@@ -82,6 +81,16 @@ class OrbitApiTest {
         assertEquals("456789", reqs[1].body) // exactly the length asked for, never more
         assertEquals("""{"sha256":"${"c".repeat(64)}"}""", reqs[2].body)
         assertEquals("bytes=5-", reqs[3].headers["range"])
+    }
+
+    // PROTOCOL 42: clearing the agent inbox, and one message at a time on a PC without that route.
+    @Test fun deletesAgentMessages() = runBlocking {
+        handler = { r -> if (r.path == "/api/agent/messages") 405 to "" else 200 to """{"ok":true}""" }
+        val all = api().agentDeleteAll()
+        assertIs<ApiResult.Err>(all)
+        assertTrue(AgentMsgs.noDeleteAll(all.code))
+        assertIs<ApiResult.Ok<Unit>>(api().agentDelete("a/1"))
+        assertEquals(listOf("DELETE" to "/api/agent/messages", "DELETE" to "/api/agent/messages/a%2F1"), requests.map { it.method to it.path })
     }
 
     @Test fun pingIsUnauthenticated() = runBlocking {
@@ -158,6 +167,8 @@ class OrbitApiTest {
         assertIs<ApiResult.Err>(api().status())
         val port = server.localPort
         server.close()
+        serving.join(5000) // a thread still in accept() can take one more connection after close()
+        assertFalse(serving.isAlive)
         val down = OrbitApi("127.0.0.1", port, null, 1000, loopback).ping()
         assertIs<ApiResult.Err>(down); assertEquals(0, down.code)
     }

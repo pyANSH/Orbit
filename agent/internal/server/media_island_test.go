@@ -3,6 +3,7 @@
 package server
 
 import (
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -269,7 +270,8 @@ func TestMediaIslandFeed(t *testing.T) {
 	})
 
 	def := platform.DefaultIslandPrefs
-	def.Batteries = false // the ring is in the taskbar by default (4.9)
+	def.Batteries = false                                                                    // the ring is in the taskbar by default (4.9)
+	def.Look, def.Opening = platform.DefaultLookOn(runtime.GOOS), e.cfg.Get().Island.Opening // one look per system (5.2)
 	if !prefsNow(func(p platform.IslandPrefs) bool { return p == def }) {
 		t.Fatalf("default prefs: %+v", prefs.p)
 	}

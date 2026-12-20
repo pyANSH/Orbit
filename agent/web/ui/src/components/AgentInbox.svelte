@@ -8,7 +8,7 @@
   import { flip } from 'svelte/animate';
   import { fade, fly, slide } from 'svelte/transition';
   import Icon from './Icon.svelte';
-  import { AGENT_FILTERS, agents, deleteMsg, filterMsgs, forgetSession, kindIcon, levelOf, loadAgentMsgs, loadSessions, markRead, sessionLabel, sessions, showMsg, stateLabel, stepLine, when, type AgentFilter, type AgentMsg } from '../lib/agentmsg.svelte';
+  import { AGENT_FILTERS, agents, deleteAllMsgs, deleteMsg, filterMsgs, forgetSession, kindIcon, levelOf, loadAgentMsgs, loadSessions, markRead, openInApp, sessionLabel, sessions, showMsg, stateLabel, stepLine, when, waiting, type AgentFilter, type AgentMsg } from '../lib/agentmsg.svelte';
   import { excerpt } from '../lib/markdown';
   import { reduced, toast } from '../lib/ui.svelte';
 
@@ -17,6 +17,7 @@
   let stepsOpen = $state<Record<string, boolean>>({}); // the sessions whose steps are shown
   const shown = $derived(filterMsgs(agents.list, filter));
   const counts = $derived(Object.fromEntries(AGENT_FILTERS.map((f) => [f.id, filterMsgs(agents.list, f.id).length])) as Record<AgentFilter, number>);
+  const clearable = $derived(agents.list.some((m) => !waiting(m, agents.now))); // an open question stays until it's answered
   const close = () => { agents.inbox = false; };
 
   onMount(() => {
@@ -38,6 +39,7 @@
     <header>
       <h2 id="ai-h">Agent inbox</h2>
       {#if agents.unread}<button type="button" class="btn sm ghost press" onclick={() => run(markRead())}><Icon name="check" size={14} />Mark all read</button>{/if}
+      {#if clearable}<button type="button" class="btn sm ghost press" onclick={() => run(deleteAllMsgs())}><Icon name="trash" size={14} />Delete all</button>{/if}
       <button type="button" class="ib press" onclick={close} aria-label="Close" title="Close · Esc"><Icon name="close" /></button>
     </header>
     {#if sessions.list.length}
@@ -104,10 +106,12 @@
                 <span class="sc {s.tone}">{s.text}</span>
               </span>
             </button>
+            {#if m.open}<button type="button" class="btn sm ghost press app" onclick={() => run(openInApp(m.id).then((t) => toast(t)))} title={`${m.open.label} on this PC`}>{m.open.label}</button>{/if}
             <button type="button" class="ib sm press x" onclick={() => run(deleteMsg(m.id))} aria-label={`Delete “${m.title}”`} title="Delete"><Icon name="trash" size={14} /></button>
           </li>
         {/each}
       </ul>
+      {#if shown.length}<p class="hint pad">Messages delete themselves after 30 days. A question you haven’t answered stays.</p>{/if}
     </div>
   </div>
 </div>
@@ -145,6 +149,7 @@
   .sc.error { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); color: color-mix(in srgb, var(--danger) 70%, var(--text)); }
   .sc.info { background: color-mix(in srgb, hsl(215 85% 58%) 14%, var(--surface)); color: color-mix(in srgb, hsl(215 85% 50%) 65%, var(--text)); }
   .x { position: absolute; top: 8px; right: 6px; opacity: 0; }
+  .app { position: absolute; bottom: 8px; right: 8px; }
   .it:hover .x, .x:focus-visible, .open:focus-visible + .x { opacity: 1; }
   @media (hover: none) { .x { opacity: .7; } }
   .empty { display: grid; justify-items: center; gap: 6px; padding: 48px 16px; color: var(--muted); text-align: center; }

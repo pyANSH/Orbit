@@ -103,9 +103,6 @@ export const runCommand = (dev: string, name: string, onChunk: (s: string) => vo
   stream(`/api/devices/${enc(dev)}/commands/${enc(name)}/run`, undefined, onChunk, signal, (h) => { const j = h.get('X-Orbit-Job'); if (j && onJob) onJob(j); });
 export const stopCommand = (dev: string, job: string) => post(`/api/devices/${enc(dev)}/commands/jobs/${enc(job)}/stop`);
 
-export interface DevFlowSettings { watchDownloads: boolean }
-export const getDevFlow = () => api<DevFlowSettings>('/api/devflow');
-export const putDevFlow = (v: Partial<DevFlowSettings>) => api<DevFlowSettings>('/api/devflow', { method: 'PUT', body: v });
 
 // ---- watch a process (28.3) ----
 

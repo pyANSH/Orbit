@@ -16,7 +16,7 @@ class UiPrefs private constructor(private val prefs: SharedPreferences) {
     val reduceMotion: StateFlow<Boolean> = _reduceMotion.asStateFlow()
     init {
         // Settings' Simple / Advanced view is gone: a choice an earlier build saved goes too.
-        if (prefs.contains(OLD_SETTINGS_VIEW)) prefs.edit { remove(OLD_SETTINGS_VIEW) }
+        OLD_SETTINGS_VIEWS.filter(prefs::contains).forEach { k -> prefs.edit { remove(k) } }
     }
     private val _saver = MutableStateFlow(prefs.getBoolean(SAVER, false))
     /** Orbit power saver on this phone, the switch itself (PhoneSaver: also on with Battery Saver or a PC's). */
@@ -27,13 +27,6 @@ class UiPrefs private constructor(private val prefs: SharedPreferences) {
     private val _homeLayout = MutableStateFlow(HomeLayout.read(prefs.getString(HOME_LAYOUT, null), prefs.getString(HOME_STYLE, null)))
     /** Home's look, its sections and the accent (HomeLayout); the accent colours the whole app (OrbitTheme). */
     val homeLayout: StateFlow<HomeLayout> = _homeLayout.asStateFlow()
-    private val _advanced = MutableStateFlow(prefs.getBoolean(ADVANCED, false))
-    /**
-     * About → Advanced settings (off by default): shows the tuning, test and developer rows (SettingsCats.ADVANCED).
-     * Hidden rows keep their values and keep applying.
-     */
-    val advanced: StateFlow<Boolean> = _advanced.asStateFlow()
-
     fun setTheme(value: String) {
         prefs.edit { putString(THEME, value) }
         _theme.value = value
@@ -47,16 +40,6 @@ class UiPrefs private constructor(private val prefs: SharedPreferences) {
     fun setSaver(on: Boolean) {
         prefs.edit { putBoolean(SAVER, on) }
         _saver.value = on
-    }
-
-    fun setSaverFollow(on: Boolean) {
-        prefs.edit { putBoolean(SAVER_FOLLOW, on) }
-        _saverFollow.value = on
-    }
-
-    fun setAdvanced(on: Boolean) {
-        prefs.edit { putBoolean(ADVANCED, on) }
-        _advanced.value = on
     }
 
     /** Saves [layout] at once: Home and the theme follow it. The old "Home style" key goes with the first save. */
@@ -90,9 +73,8 @@ class UiPrefs private constructor(private val prefs: SharedPreferences) {
         private const val SAVER = "orbit_saver"
         private const val SAVER_FOLLOW = "orbit_saver_battery_saver"
         private const val SEEN_VERSION = "seen_version"
-        private const val ADVANCED = "advanced_settings"
-        /** Settings' old Simple / Advanced choice: removed on start. */
-        private const val OLD_SETTINGS_VIEW = "settings_advanced"
+        /** Settings' old Simple / Advanced choices: removed on start. */
+        private val OLD_SETTINGS_VIEWS = listOf("settings_advanced", "advanced_settings")
 
         @Volatile private var instance: UiPrefs? = null
         fun get(context: Context): UiPrefs = instance ?: synchronized(this) {

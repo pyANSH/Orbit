@@ -187,6 +187,7 @@ func (s *Server) getPrivacy(w http.ResponseWriter, r *http.Request) {
 
 // putPrivacy: {"on":bool,"auto":bool}, either may be left out.
 func (s *Server) putPrivacy(w http.ResponseWriter, r *http.Request) {
+	st := s.cfgFor(r)
 	var in struct {
 		On   *bool `json:"on"`
 		Auto *bool `json:"auto"`
@@ -194,7 +195,7 @@ func (s *Server) putPrivacy(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	if _, err := s.cfg.Update(func(c *config.Config) error {
+	if _, err := st.Update(func(c *config.Config) error {
 		if in.On != nil {
 			c.Privacy.On = *in.On
 			if !*in.On && in.Auto == nil && !c.Privacy.AutoOff && s.sharingWith() != "" {
@@ -207,6 +208,10 @@ func (s *Server) putPrivacy(w http.ResponseWriter, r *http.Request) {
 		return nil
 	}); err != nil {
 		writeErr(w, http.StatusInternalServerError, "couldn't save settings: "+err.Error())
+		return
+	}
+	if trial(r) {
+		ok(w)
 		return
 	}
 	if in.Auto != nil && !*in.Auto { // forget what the last look found

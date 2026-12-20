@@ -310,7 +310,7 @@ func (s *Server) syncClipImage(cfg config.Config) {
 		return
 	}
 	s.recordClipImage(data, fit, cfg.ID, cfg.Name)
-	to := clipRecipients(cfg)
+	to := s.clipImageTakers(cfg, int64(len(data)))
 	if len(to) == 0 { // nobody may take it: nothing staged
 		return
 	}
@@ -325,8 +325,8 @@ func (s *Server) sendClipImage(origin string, to []string, data []byte, img imag
 	var ids []string
 	for _, t := range to {
 		if t == model.MsgToAll {
-			ids = append(ids, clipRecipients(s.cfg.Get())...)
-		} else {
+			ids = append(ids, s.clipImageTakers(s.cfg.Get(), int64(len(data)))...)
+		} else if c := s.clipPair(t); c.Images && int64(len(data)) <= c.ImageMax {
 			ids = append(ids, t)
 		}
 	}
@@ -422,7 +422,7 @@ func (s *Server) receiveClipImage(b model.ClipboardBody, fromID, relayedBy, from
 		return
 	}
 	if ref.Via == cfg.ID { // the PCs this message is relayed to fetch it here
-		s.grantClip(ref.FileID, slices.DeleteFunc(clipRecipients(cfg), func(d string) bool { return d == fromID }))
+		s.grantClip(ref.FileID, slices.DeleteFunc(s.clipImageTakers(cfg, ref.Size), func(d string) bool { return d == fromID }))
 		s.opt.After(clipImageTTL, func() { s.dropStaged(ref.FileID) })
 	}
 	if s.opt.Demo || cfg.ClipImagesOff || s.imageClip() == nil || b.Auto && !cfg.ClipboardSync {

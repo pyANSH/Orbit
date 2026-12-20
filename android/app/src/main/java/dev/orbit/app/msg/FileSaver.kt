@@ -37,7 +37,7 @@ import java.io.OutputStream
 
 /**
  * Received `share` files (PROTOCOL 10, 43): `GET /api/files/{fileId}` from agent `via` (resumed with Range after a
- * drop), saved to Downloads/Orbit (MediaStore on Android 10+, the app's own Download/Orbit folder + FileProvider
+ * drop), saved to the Download folder (MediaStore on Android 10+, the app's own Download/Orbit folder + FileProvider
  * before), a folder send's files into their folder there, then a notification that opens it.
  */
 object FileSaver {
@@ -135,7 +135,7 @@ object FileSaver {
     /**
      * Downloads at most [size] bytes (the announced size, ≤ [Msgs.MAX_FILE]) of [fileId] from paired agent [via]
      * (PROTOCOL 43.2): into a private partial file first, resumed with a Range request after a drop (and by Save /
-     * Retry later, for 24 h), checked against its SHA-256 when the sender knows it, then saved to Downloads/Orbit —
+     * Retry later, for 24 h), checked against its SHA-256 when the sender knows it, then saved to the Download folder —
      * into its folder there for a folder send.
      */
     suspend fun download(context: Context, via: String, fileId: String, label: String, size: Long, from: String, tag: String, share: ShareBody? = null) {
@@ -216,7 +216,7 @@ object FileSaver {
         val key = "folder:${b.batch}"
         val n = folderCounts.merge(key, 1, Int::plus) ?: 1
         val of = b.count?.takeIf { it > 0 }
-        val text = listOfNotNull(from.takeIf { it.isNotBlank() }?.let { "From $it" }, if (of != null) "$n of $of files" else "$n files", "Downloads/Orbit/$folder")
+        val text = listOfNotNull(from.takeIf { it.isNotBlank() }?.let { "From $it" }, if (of != null) "$n of $of files" else "$n files", "Download/$folder")
             .joinToString(" · ")
         val notif = Notifier.builder(context, Notifier.CH_RECEIVED)
             .setContentTitle(folder)
@@ -230,7 +230,7 @@ object FileSaver {
     }
 
     /**
-     * Orbit Notes (docs/NOTES.md): saves vault file [path] of paired PC [via] to Downloads/Orbit, with the usual
+     * Orbit Notes (docs/NOTES.md): saves vault file [path] of paired PC [via] to the Download folder, with the usual
      * "received" notification (it opens the file). Returns null when it worked, else why not.
      */
     suspend fun downloadVault(
@@ -292,7 +292,7 @@ object FileSaver {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, name)
                 put(MediaStore.Downloads.MIME_TYPE, mime)
-                put(MediaStore.Downloads.RELATIVE_PATH, (listOf(Environment.DIRECTORY_DOWNLOADS, "Orbit") + sub).joinToString("/"))
+                put(MediaStore.Downloads.RELATIVE_PATH, (listOf(Environment.DIRECTORY_DOWNLOADS) + sub).joinToString("/"))
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IOException("Can't create the file")
@@ -363,9 +363,9 @@ object FileSaver {
         val open = canOpen(s.name, mime)
         val n = Notifier.builder(context, Notifier.CH_RECEIVED)
             .setContentTitle(s.name)
-            .setContentText(listOfNotNull(from.takeIf { it.isNotBlank() }?.let { "From $it" }, Format.bytes(s.size), "Downloads/Orbit").joinToString(" · "))
+            .setContentText(listOfNotNull(from.takeIf { it.isNotBlank() }?.let { "From $it" }, Format.bytes(s.size), "Download folder").joinToString(" · "))
             .setAutoCancel(true)
-            // Web pages and app packages are never opened from here: the user finds them in Downloads/Orbit.
+            // Web pages and app packages are never opened from here: the user finds them in the Download folder.
             .setContentIntent(if (open) Notifier.view(context, s.uri, mime) else Notifier.openDownloads(context))
             .build()
         Notifier.post(context, tag, Notifier.ID_ITEM, n)

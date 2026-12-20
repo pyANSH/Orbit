@@ -44,9 +44,12 @@ internal fun homeNames(v: HomeView?) = Routines.Names { id ->
         ?: v?.scenes?.firstOrNull { it.id == id }?.name
 }
 
-/** [open]: a rule id to show at once (from the app's Home screen): the list loads and that routine opens. */
+/**
+ * [open]: a rule id to show at once (from the app's Home screen): the list loads and that routine opens. [title] and
+ * [one] name the list: "Routines" on the Home screen; a PC's name and "trigger" in Settings → Automations.
+ */
 @Composable
-internal fun SmartHomeRoutines(m: SmartHomeModel, open: String? = null) {
+internal fun SmartHomeRoutines(m: SmartHomeModel, open: String? = null, title: String = "Routines", one: String = "routine") {
     val c = Orbit.colors
     val context = LocalContext.current
     val repo = remember { OrbitRepository.get(context) }
@@ -63,6 +66,7 @@ internal fun SmartHomeRoutines(m: SmartHomeModel, open: String? = null) {
     var pending by remember { mutableStateOf(open) }
     LaunchedEffect(m.pcId, asked) {
         if (asked == 0) return@LaunchedEffect
+        if (m.view == null) m.refresh(withClips = false) // the devices' names, when the Home screen hasn't read them
         val r = repo.agentClient(m.pcId, 8000)?.rulesJson()
         if (r is ApiResult.Ok) rules = Routines.parse(r.value) else if (r is ApiResult.Err) problem = r.message
     }
@@ -88,27 +92,28 @@ internal fun SmartHomeRoutines(m: SmartHomeModel, open: String? = null) {
     }
 
     val list = rules ?: run {
-        SectionLabel("Routines") { if (asked == 0 || problem != null) TextBtn("Show", { problem = null; asked++ }, c.accent) }
+        SectionLabel(title) { if (asked == 0 || problem != null) TextBtn("Show", { problem = null; asked++ }, c.accent) }
         problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.bad, modifier = Modifier.padding(4.dp)) }
         return
     }
-    SectionLabel("Routines") { TextBtn("New", { editing = Routines.newRule("", Routines.trigger(Routines.LEAVE_HOME)) }, c.accent) }
+    SectionLabel(title) { TextBtn("New", { editing = Routines.newRule("", Routines.trigger(Routines.LEAVE_HOME)) }, c.accent) }
     problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.bad, modifier = Modifier.padding(4.dp)) }
+    val named = one.replaceFirstChar { it.uppercase() }
     if (list.isEmpty()) {
-        Text("No routines yet. For example: when you leave home, arm the cameras.", style = MaterialTheme.typography.bodySmall,
+        Text("No ${one}s yet. For example: when you leave home, arm the cameras.", style = MaterialTheme.typography.bodySmall,
             color = c.muted, modifier = Modifier.padding(4.dp))
     } else Panel {
         list.forEachIndexed { i, r ->
             if (i > 0) Divider()
-            SettingRow(Routines.name(r).ifEmpty { "Routine" }, Routines.summary(r, names), { editing = r }) {
-                NamedSwitch(Routines.enabled(r), Routines.name(r).ifEmpty { "Routine" }) { on ->
+            SettingRow(Routines.name(r).ifEmpty { named }, Routines.summary(r, names), { editing = r }) {
+                NamedSwitch(Routines.enabled(r), Routines.name(r).ifEmpty { named }) { on ->
                     save(Routines.put(list, Routines.id(r), Routines.withEnabled(r, on)))
                 }
             }
         }
     }
     editing?.let { r ->
-        RoutineEditor(r, m.view, saving, problem,
+        RoutineEditor(r, m.view, one, saving, problem,
             onSave = { edited -> save(Routines.put(list, Routines.id(r), edited)) { editing = null } },
             onDelete = if (Routines.id(r).isEmpty()) null else { { save(Routines.remove(list, Routines.id(r))) { editing = null } } },
             onDismiss = { editing = null })
@@ -118,7 +123,7 @@ internal fun SmartHomeRoutines(m: SmartHomeModel, open: String? = null) {
 /** One routine's editor: name, trigger, conditions and actions. Parts it can't make are listed and kept. */
 @Composable
 private fun RoutineEditor(
-    start: JsonObject, v: HomeView?, saving: Boolean, problem: String?,
+    start: JsonObject, v: HomeView?, one: String, saving: Boolean, problem: String?,
     onSave: (JsonObject) -> Unit, onDelete: (() -> Unit)?, onDismiss: () -> Unit,
 ) {
     val c = Orbit.colors
@@ -150,7 +155,7 @@ private fun RoutineEditor(
                 TextBtn("Cancel", onDismiss, c.muted)
             }
         },
-        title = { Text(if (Routines.id(start).isEmpty()) "New routine" else "Routine", style = MaterialTheme.typography.titleLarge) },
+        title = { Text(if (Routines.id(start).isEmpty()) "New $one" else one.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Field(name, { name = it.take(60) }, "Name", placeholder = Routines.triggerLabel(t, names))

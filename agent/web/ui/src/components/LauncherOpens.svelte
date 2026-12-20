@@ -30,3 +30,8 @@
       {#each LAUNCHER_OPENS as o (o.id)}<option value={o.id}>{o.label}</option>{/each}
     </select></div>
 {/if}
+
+<style>
+  .row > select.input { flex: 0 0 230px; width: auto; min-width: 0; }
+  @media (max-width: 480px) { .row > select.input { flex-basis: 182px; padding-left: 10px; } }
+</style>

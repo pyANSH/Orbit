@@ -32,13 +32,14 @@ func (s *Server) getDevFlow(w http.ResponseWriter, r *http.Request) {
 
 // putDevFlow: PUT /api/devflow {"watchDownloads"?} → the settings as GET.
 func (s *Server) putDevFlow(w http.ResponseWriter, r *http.Request) {
+	st := s.cfgFor(r)
 	var in struct {
 		WatchDownloads *bool `json:"watchDownloads"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	_, err := s.cfg.Update(func(c *config.Config) error {
+	_, err := st.Update(func(c *config.Config) error {
 		if in.WatchDownloads != nil {
 			c.WatchDownloads = *in.WatchDownloads
 		}
@@ -46,6 +47,10 @@ func (s *Server) putDevFlow(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if trial(r) {
+		ok(w)
 		return
 	}
 	writeJSON(w, http.StatusOK, s.devFlowSettings())

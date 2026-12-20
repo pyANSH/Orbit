@@ -40,7 +40,7 @@ type clipState struct {
 // clipboard at all. Config changes call it.
 func (s *Server) syncClipWatch() {
 	cfg := s.cfg.Get()
-	want := (cfg.ClipboardSync || !cfg.ClipHistoryOff || pcShotsClip(cfg)) && !s.opt.Demo // pcShotsClip: PROTOCOL 31.1
+	want := (cfg.ClipboardSync || !cfg.ClipHistoryOff) && !s.opt.Demo
 	c := &s.clip
 	c.watchMu.Lock()
 	defer c.watchMu.Unlock()
@@ -133,7 +133,6 @@ func (c *clipState) takeOwn(hash string) bool {
 
 // clipboardChanged is the clipboard listener callback; bursts of changes collapse into one sync.
 func (s *Server) clipboardChanged() {
-	s.pcShotClipChanged() // a Snipping Tool image for the phone (PROTOCOL 31.1, pcshots.go)
 	s.clip.mu.Lock()
 	defer s.clip.mu.Unlock()
 	if s.clip.timer != nil {

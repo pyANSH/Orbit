@@ -62,6 +62,13 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(body.actionId.count, 24)
     }
 
+    func testClearingTheAgentInbox() async throws {
+        let t = FakeTransport([.success((200, #"{"ok":true,"deleted":3}"#))])
+        try await client(t).clearAgentMessages()
+        XCTAssertEqual(t.sent.first?.httpMethod, "DELETE")
+        XCTAssertEqual(t.sent.first?.url?.path, "/api/agent/messages")
+    }
+
     func testDeviceActionPathAndValue() async throws {
         let t = FakeTransport([.success((200, #"{"ok":true}"#))])
         _ = try await client(t).action("volume_set", device: "acc:bt:AA", value: 40)

@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -101,10 +100,10 @@ import java.util.concurrent.Executors
 
 // Orbit Notes: a file of the vault opened inside Orbit (docs/NOTES.md 4). Sound plays in a player docked under the note
 // (the note stays readable and scrolls), video and PDF and text open full screen, anything else gets a sheet with its
-// name, size, "Open with another app" and "Save to phone". Nothing is written to Downloads unless "Save to phone".
+// name, size and "Download". Nothing is written to the phone's Download folder unless "Download".
 
 /** What the person can do with a file instead of looking at it here. */
-internal class FileActions(val openWith: (VaultEntry) -> Unit, val save: (VaultEntry) -> Unit)
+internal class FileActions(val save: (VaultEntry) -> Unit)
 
 /** Fetching a file: what the screen says meanwhile and after. */
 private sealed interface Load {
@@ -233,7 +232,7 @@ private fun Trouble(l: Load, player: NotesPlayer.State?, entry: VaultEntry, acti
         away -> "The PC isn't reachable" to "${entry.name} isn't on this phone. It opens when one of your PCs is in reach."
         l is Load.TooBig -> "Too big to show here" to "${entry.name} is ${Format.bytes(l.size)}."
         l is Load.Failed -> "Couldn't open ${entry.name}" to l.why
-        else -> "This phone can't play ${entry.name}" to "Another app may."
+        else -> "This phone can't play ${entry.name}" to "Download it to open it in another app."
     }
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, style = MaterialTheme.typography.titleMedium, color = fg, textAlign = TextAlign.Center)
@@ -242,10 +241,7 @@ private fun Trouble(l: Load, player: NotesPlayer.State?, entry: VaultEntry, acti
         Spacer(Modifier.height(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (away || l is Load.Failed) PrimaryButton("Try again", onRetry, icon = R.drawable.ic_refresh)
-            else {
-                if (FileSheetRules.canOpenWith(entry)) GhostButton("Open with another app", { actions.openWith(entry) }, icon = R.drawable.ic_external)
-                GhostButton("Save to phone", { actions.save(entry) }, icon = R.drawable.ic_download)
-            }
+            else GhostButton("Download", { actions.save(entry) }, icon = R.drawable.ic_download)
         }
     }
 }
@@ -316,15 +312,14 @@ internal fun VideoViewer(entry: VaultEntry, actions: FileActions, onClose: () ->
     }
 }
 
-/** The top of a full-screen viewer: Close, the file's name, Open with another app, Save to phone. */
+/** The top of a full-screen viewer: Close, the file's name, Download. */
 @Composable
 private fun ViewerBar(title: String, fg: Color, bg: Color, actions: FileActions, entry: VaultEntry, onClose: () -> Unit) {
     Row(Modifier.fillMaxWidth().background(bg).statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconBtn(R.drawable.ic_close, "Close", onClose, tint = fg)
         Text(title, style = MaterialTheme.typography.titleMedium, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(horizontal = 4.dp).semantics { heading() })
-        if (FileSheetRules.canOpenWith(entry)) IconBtn(R.drawable.ic_external, "Open with another app", { actions.openWith(entry) }, tint = fg)
-        IconBtn(R.drawable.ic_download, "Save to phone", { actions.save(entry) }, tint = fg)
+        IconBtn(R.drawable.ic_download, "Download", { actions.save(entry) }, tint = fg)
     }
 }
 
@@ -525,12 +520,7 @@ internal fun TextViewer(entry: VaultEntry, actions: FileActions, onClose: () -> 
 
 // ---- anything else ---------------------------------------------------------------------------------------------------
 
-internal object FileSheetRules {
-    /** Another app may be handed it: never an app package or a web page (FileSaver.canOpen decides, as for downloads). */
-    fun canOpenWith(e: VaultEntry): Boolean = dev.orbit.app.msg.FileSaver.canOpen(e.name, dev.orbit.app.msg.FileSaver.mimeOf(e.name))
-}
-
-/** A file Orbit doesn't show: its name, size and age, Open with another app, Save to phone. */
+/** A file Orbit doesn't show: its name, size and folder, and Download. */
 @Composable
 internal fun FileSheet(entry: VaultEntry, actions: FileActions, onDismiss: () -> Unit) {
     val c = Orbit.colors
@@ -546,11 +536,7 @@ internal fun FileSheet(entry: VaultEntry, actions: FileActions, onDismiss: () ->
             Spacer(Modifier.height(8.dp))
             Text("Orbit can't show this kind of file.", style = MaterialTheme.typography.bodyMedium, color = c.muted)
             Spacer(Modifier.height(16.dp))
-            if (FileSheetRules.canOpenWith(entry)) {
-                PrimaryButton("Open with another app", { onDismiss(); actions.openWith(entry) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_external)
-                Spacer(Modifier.height(8.dp))
-            }
-            GhostButton("Save to phone", { onDismiss(); actions.save(entry) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), icon = R.drawable.ic_download)
+            PrimaryButton("Download", { onDismiss(); actions.save(entry) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_download)
         }
     }
 }

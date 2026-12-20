@@ -8,13 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -27,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,84 +33,22 @@ import dev.orbit.shared.Format
 import dev.orbit.shared.OtherDevicePopups
 import java.time.Instant
 
-// "Notifications from other devices" (PROTOCOL 33): Pop up or In Orbit only, the apps allowed to pop up anyway, and
-// the in-app list where kept notifications live (the Inbox's notifications and alerts).
+// Notifications from other devices (PROTOCOL 33): the in-app list where kept notifications live (the Inbox's
+// notifications and alerts). Whether they pop up is kept as it was chosen before; an app that stays quiet can be
+// allowed from its card.
 
 /** The Inbox kinds the Notifications list shows. */
 private val LISTED = setOf(Inbox.NOTIFICATION, Inbox.ALERT)
 
-/** Settings → Modules: the rows, shown whatever the Notifications module is (they're about receiving). */
+/** Other devices' notifications: the list of what they sent, its one row. */
 @Composable
-fun OtherNotificationsPanel(vm: MainViewModel, settings: SettingsData, onAllowed: () -> Unit, onList: () -> Unit) {
-    val c = Orbit.colors
-    val items by Inbox.items.collectAsStateWithLifecycle()
-    val listed = items.count { it.kind in LISTED }
-    val inOrbit = settings.otherNotificationsInOrbit
-    Column {
-        SettingRow(
-            "Notifications from other devices",
-            if (inOrbit) "In Orbit only: kept in Orbit's list. Texts, calls, codes, Orbit's alerts and allowed apps still pop up."
-            else "Pop up: shown as notifications on this phone",
-        )
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.weight(1f)) { TextChip("Pop up", selected = !inOrbit) { vm.setOtherNotificationsInOrbit(false) } }
-            Box(Modifier.weight(1f)) { TextChip("In Orbit only", selected = inOrbit) { vm.setOtherNotificationsInOrbit(true) } }
-        }
-        if (inOrbit) {
-            Divider()
-            SettingRow("Allowed to pop up", if (settings.popupApps.isEmpty()) "No apps" else "${settings.popupApps.size} apps",
-                onAllowed, trailing = { Glyph(R.drawable.ic_chevron_right, c.muted, 16.dp) })
-        }
-        Divider()
-        SettingRow("Notifications in Orbit", if (listed == 0) "None" else "$listed from your other devices",
-            onList, icon = R.drawable.ic_bell, trailing = { Glyph(R.drawable.ic_chevron_right, c.muted, 16.dp) })
-    }
-}
-
-/** An app the allowlist can name: its key and what to call it. */
-private data class PopupApp(val key: String, val label: String)
-
-/** The allowlist: apps seen recently in the list, plus the allowed ones, with a switch each. */
-@Composable
-fun PopupAppsDialog(vm: MainViewModel, settings: SettingsData, onDismiss: () -> Unit) {
-    val c = Orbit.colors
+fun OtherNotificationsPanel(onList: () -> Unit) {
     val context = LocalContext.current
     LaunchedEffect(Unit) { Inbox.load(context) }
     val items by Inbox.items.collectAsStateWithLifecycle()
-    val apps = remember(items, settings.popupApps) {
-        val seen = items.mapNotNull { i -> i.appKey?.takeIf { it.isNotBlank() }?.let { PopupApp(it, i.app ?: it) } }
-        (seen + settings.popupApps.map { PopupApp(it, it) }).distinctBy { it.key }
-            .filter { it.key !in OtherDevicePopups.SMS_APPS } // texts always pop up
-            .sortedWith(compareBy({ it.key !in settings.popupApps }, { it.label.lowercase() }))
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = { TextBtn("Done", onDismiss) },
-        title = { Text("Allowed to pop up", style = MaterialTheme.typography.titleLarge) },
-        text = {
-            if (apps.isEmpty()) {
-                Text("No apps yet: apps show up here once another device has sent a notification from them.",
-                    style = MaterialTheme.typography.bodyMedium, color = c.muted)
-            } else LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                items(apps, key = { it.key }) { a ->
-                    val on = a.key in settings.popupApps
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, role = Role.Switch) { vm.setPopupApp(a.key, it) },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(a.label, style = MaterialTheme.typography.bodyMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (a.label != a.key) Text(a.key, style = MaterialTheme.typography.bodySmall, color = c.faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        OrbitSwitch(on, null)
-                    }
-                }
-            }
-        },
-        containerColor = c.panel, titleContentColor = c.text, textContentColor = c.muted,
-        shape = MaterialTheme.shapes.medium, tonalElevation = 0.dp,
-    )
+    val listed = items.count { it.kind in LISTED }
+    SettingRow("Notifications in Orbit", if (listed == 0) "None" else "$listed from your other devices",
+        onList, icon = R.drawable.ic_bell, trailing = { Glyph(R.drawable.ic_chevron_right, Orbit.colors.muted, 16.dp) })
 }
 
 /**

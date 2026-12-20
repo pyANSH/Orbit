@@ -175,13 +175,14 @@ func (s *Server) authenticate(w http.ResponseWriter, r *http.Request, allowLocke
 		s.authMu.Unlock()
 	}
 	p := peerFor(d)
-	if via == viaLAN && !d.Agent() && s.cfg.Get().LAN.Full { // PCs keep their table, as over Tailscale (PROTOCOL 20.1a)
+	// PCs keep their table, as over Tailscale (PROTOCOL 20.1a)
+	if c := s.cfg.Get(); via == viaLAN && !d.Agent() && c.LAN.Full && s.onConfirmedHome(r, c) {
 		homeFull(p)
 	}
 	return p, true
 }
 
-// homeFull: "Everything on the home network" (lan.full, PROTOCOL 20.8) — a paired phone on a trusted home network
+// homeFull: "Everything on the home network" (lan.full, PROTOCOL 20.8) — a paired phone on a confirmed home network
 // gets every permission its table asks for as allow. An explicit deny stays (the user chose it; relay is denied for
 // phones, where it means nothing). PCs never get it (authenticate).
 func homeFull(p *auth.Peer) {

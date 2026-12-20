@@ -4,6 +4,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { crc32, deflateSync, inflateRawSync } from 'node:zlib';
 import { liveChecklists, parseChecklist } from '../src/lib/checklist.ts';
+import { filterChips, filterText, groupRows, parseCond, valueOf } from '../src/lib/bases.ts';
 
 type Item = { content?: string; bytes?: Buffer; mtime: number };
 const now = Date.now();
@@ -42,10 +43,15 @@ function pdf(title: string, n: number): Buffer {
   return Buffer.from(out, 'latin1');
 }
 
+// a long note, for the Book view: chapters of text, lists, code, a table and a picture
+const PARA = 'The router sits in the hall, on the shelf above the meter, because that is the middle of the flat and the walls there are thin. It hands out addresses, keeps the guest network apart from ours, and restarts itself on the first Sunday of the month. When something is slow, look at the light on its front before anything else. ';
+const LONG = '# Home network\n\n' + PARA + '\n\n' + ['Cabling', 'Wi-Fi', 'Addresses', 'Storage', 'Backups', 'When it breaks', 'Cameras', 'Guests'].map((t, i) => `## ${t}\n\n${PARA}${PARA}\n\n${i % 3 === 0 ? '| Room | Device | Address |\n|---|---|---|\n| Hall | Router | 192.168.1.1 |\n| Study | NAS | 192.168.1.20 |\n| Study | Printer | 192.168.1.31 |\n| Kitchen | Screen | 192.168.1.44 |\n\n' : i % 3 === 1 ? '```sh\n# who is on the network\nip neigh show | sort\nping -c 3 192.168.1.1\nssh admin@192.168.1.20 "df -h /volume1 && uptime"\nrsync -a --delete ~/Photos/ nas:/volume1/photos/\n```\n\n' : '![The shelf](Files/beach.png)\n\n'}### What to check\n\n- The cable from the wall is in port 1.\n- The switch under the desk has power.\n- [ ] Label the two spare cables\n- [x] Write down the admin name\n\n${PARA}See [[Ideas]] for what is next.\n\n> Nothing here is urgent. Make tea first.\n\n${PARA}\n`).join('\n');
+
 function seed(): Map<string, Item> {
   const m = new Map<string, Item>();
   const put = (p: string, content: string, ago: number) => m.set(p, { content, mtime: now - ago * 60000 });
   put('Welcome.md', `# Welcome to Orbit Notes\n\nYour notes live in a plain folder on this PC and stay in sync with your other PCs. Open the same folder in **Obsidian** and it just works.\n\n- [[Ideas]] — a scratchpad\n- [[Projects/Orbit launch|Orbit launch]] — a project page\n- Files you drop in **Shared files** reach every PC\n\n> [!tip] For AI agents\n> Claude Code and other agents can search, read and write these notes with Orbit's MCP tools.\n\n#orbit #start\n`, 300);
+  put('Guides/Home network.md', LONG, 300);
   put('Ideas.md', `---\ntags: [ideas]\n---\n# Ideas\n\n- [ ] Notes widget on the island\n- [x] Sync the vault between PCs\n- [ ] ==Daily review== routine for agents\n\nSee also [[Welcome]] and [[Not written yet]].\n`, 40);
   put('Projects/Orbit launch.md', `---\nstatus: doing\nowner: Alex\ndue: 2026-11-30\n---\n# Orbit launch\n\n| Step | Owner | Done |\n|---|---|:-:|\n| Landing page | Alex | ✓ |\n| Release notes | Claude | |\n\n\`\`\`bash\n./build.sh --release\n\`\`\`\n\n![[Files/screenshot.png]]\n`, 15);
   put('Inbox/2026-11-14.md', `- 09:12 call the bank about the card #todo\n- 11:40 Claude: build passed on teams-concept\n`, 5);
@@ -55,6 +61,7 @@ function seed(): Map<string, Item> {
   put('Databases/Tasks/Ship Notes.md', `---\nstatus: doing\ndue: 2026-11-20\npriority: 1\nlabels: [orbit, notes]\nurgent: true\nlink: https://github.com/orbit/notes\n---\nThe vault, sync and MCP tools.\n`, 20);
   put('Databases/Tasks/Write release notes.md', `---\nstatus: todo\ndue: 2026-11-25\npriority: 2\nlabels: [orbit]\n---\n`, 60);
   put('Databases/Tasks/Renew domain.md', `---\nstatus: done\npriority: 3\n---\n`, 2000);
+  put('Projects/Board.md', `# Board\n\nThe open tasks, live:\n\n\`\`\`base\nfilters: 'file.inFolder("Databases/Tasks")'\nviews:\n  - type: table\n    name: Open\n\`\`\`\n\nThat's all.\n`, 10);
   m.set('Files/screenshot.png', { bytes: PNG, mtime: now - 90 * 60000 });
   m.set('Files/Trip/beach.png', { bytes: BEACH, mtime: now - 200 * 60000 });
   m.set('Files/Trip/map.png', { bytes: MAP, mtime: now - 210 * 60000 });
@@ -133,6 +140,16 @@ const linksOf = (c: string) => [...new Set([...fm(c).body.matchAll(/!?\[\[([^\]|
 
 export function vaultMock(publish: (type: string, data?: unknown) => void) {
   const v = seed();
+  // bases (docs/NOTES.md 9): kept as JSON here (the agent writes YAML); queries understand file.inFolder and simple
+  // `prop op value` filters, sort by the first rule, and group — just enough for the demo
+  const bmap = new Map<string, { base: any; mtime: number }>([['Databases/Tasks/Tasks.base', { mtime: now - 30 * 60000, base: {
+    filters: { and: ['file.inFolder("Databases/Tasks")'] }, formulas: { late: 'due < today() && status != "done"' }, properties: { status: { displayName: 'Status' } },
+    views: [
+      { type: 'table', name: 'All', order: ['file.name', 'status', 'due', 'priority', 'labels', 'urgent'], sort: [{ property: 'due', direction: 'ASC' }] },
+      { type: 'board', name: 'Board', order: ['file.name', 'due', 'labels'], groupBy: { property: 'status', direction: 'ASC' } },
+      { type: 'calendar', name: 'Calendar', date: 'due', order: ['file.name'] },
+      { type: 'cards', name: 'Cards', order: ['file.name', 'status', 'due'], image: 'cover' },
+    ] } }]]);
   let sync = true, dir = '', checklistDays = 7;
   const hash = (p: string) => `${p.length}-${v.get(p)?.mtime}`;
   const changed = () => publish('vault', {});
@@ -175,7 +192,52 @@ export function vaultMock(publish: (type: string, data?: unknown) => void) {
         sync: { on: sync, peers: sync ? [{ id: 'pc2', name: 'Laptop', lastSync: new Date(Date.now() - 40000).toISOString() }, { id: 'pc3', name: 'Studio Mac', lastSync: new Date(Date.now() - 200000).toISOString() }] : [] } }), true;
     }
     if (r === '/checklists') return json(res, 200, { checklists: liveChecklists([...v.keys()].filter((k) => k.endsWith('.md')).map(entry) as { checklist?: ReturnType<typeof checklist> }[]) }), true;
-    if (r === '/tree') return json(res, 200, { entries: [...[...folders()].map((f) => ({ path: f, kind: 'folder' })), ...[...v.keys()].map(entry)] }), true;
+    if (r === '/tree') return json(res, 200, { entries: [...[...folders()].map((f) => ({ path: f, kind: 'folder' })), ...[...v.keys()].map(entry), ...[...bmap].map(([k, x]) => ({ path: k, kind: 'file', size: 300, mtime: x.mtime }))] }), true;
+    if (r.startsWith('/base')) {
+      const bname = (k: string) => base(k).replace(/\.base$/i, '');
+      const bfile = (k: string) => ({ path: k, name: bname(k), hash: `b${bmap.get(k)!.mtime}`, base: bmap.get(k)!.base });
+      if (r === '/bases') return json(res, 200, { bases: [...bmap].map(([k, x]) => ({ path: k, name: bname(k), views: (x.base.views || []).map((w: any) => ({ name: w.name, type: w.type })) })) }), true;
+      if (r === '/base' && m === 'GET') return bmap.has(path) ? json(res, 200, bfile(path)) : json(res, 404, { error: 'not found' }), true;
+      if (r === '/base' && m === 'PUT') {
+        if (b.ifHash && bmap.has(path) && b.ifHash !== `b${bmap.get(path)!.mtime}`) return json(res, 409, { error: 'changed since it was read' }), true;
+        bmap.set(path, { base: b.base, mtime: Date.now() }); changed(); return json(res, 200, bfile(path)), true;
+      }
+      if (r === '/base/from-db') {
+        const k = `${path}/${base(path)}.base`;
+        if (bmap.has(k)) return json(res, 409, { error: `${k} already exists` }), true;
+        const d = dbs().find((x) => x.path === path), f = d?.fields || [];
+        const views: any[] = [{ type: 'table', name: 'Table', order: ['file.name', ...f.map((x: any) => x.name)] }];
+        const sel = f.find((x: any) => x.type === 'select'), date = f.find((x: any) => x.type === 'date');
+        if (sel) views.push({ type: 'board', name: 'Board', order: ['file.name'], groupBy: { property: sel.name, direction: 'ASC' } });
+        if (date) views.push({ type: 'calendar', name: 'Calendar', order: ['file.name'], date: date.name });
+        bmap.set(k, { mtime: Date.now(), base: { filters: { and: [`file.inFolder("${path}")`] }, views } }); changed();
+        return json(res, 200, { path: k }), true;
+      }
+      const bq = b.path ? bmap.get(b.path)?.base : typeof b.base === 'string' ? { filters: /inFolder\("([^"]+)"\)/.exec(b.base) ? { and: [`file.inFolder("${/inFolder\("([^"]+)"\)/.exec(b.base)![1]}")`] } : undefined, views: [{ type: /type:\s*(\w+)/.exec(b.base)?.[1] || 'table', name: 'Embedded' }] } : null;
+      if (!bq) return json(res, 404, { error: 'not found' }), true;
+      const vi = typeof b.view === 'number' && b.view < (bq.views || []).length ? b.view : 0, vw = (bq.views || [])[vi] || { type: 'table', name: 'Table' };
+      const folder = /inFolder\("([^"]+)"\)/.exec(filterText(bq.filters))?.[1] || parent(b.path || '');
+      if (r === '/base/row') {
+        let p2 = `${folder}/${String(b.title).replace(/[\\/:*?"<>|]/g, ' ')}.md`; for (let i = 2; find(p2); i++) p2 = `${folder}/${b.title} ${i}.md`;
+        write(p2, render(b.props || {}, [], '')); return json(res, 200, note(p2)), true;
+      }
+      const fields: any[] = dbs().find((x) => x.path === folder)?.fields || [];
+      const today = new Date().toISOString().slice(0, 10);
+      let rs = rows(folder).map((x) => ({ ...x, values: { 'file.name': x.title, 'formula.late': !!x.props.due && String(x.props.due) < today && x.props.status !== 'done', ...x.props } as Record<string, unknown> }));
+      for (const c of filterChips(vw.filters).chips) {
+        const k = c.cond; if (!k) continue;
+        const key = k.prop.replace(/^note\./, '');
+        rs = rs.filter((x) => { const y = x.props[key]; return k.op === '==' ? y === k.value : k.op === '!=' ? y !== k.value : k.op === 'contains' ? JSON.stringify(y ?? '').includes(String(k.value)) : k.op === '>' ? (y as any) > (k.value as any) : k.op === '<' ? (y as any) < (k.value as any) : true; });
+      }
+      if (b.text) rs = rs.filter((x) => `${x.title} ${JSON.stringify(x.props)}`.toLowerCase().includes(String(b.text).toLowerCase()));
+      const s0 = vw.sort?.[0];
+      if (s0) { const d = String(s0.direction).toUpperCase() === 'DESC' ? -1 : 1; rs.sort((a, x) => { const p1 = valueOf(a, s0.property), p2 = valueOf(x, s0.property); return p1 == null ? 1 : p2 == null ? -1 : String(p1).localeCompare(String(p2), undefined, { numeric: true }) * d; }); }
+      const order: string[] = vw.order?.length ? vw.order : ['file.name', ...fields.map((f) => f.name)];
+      const columns = order.map((id) => { const f = fields.find((x) => x.name === id.replace(/^note\./, '')); return { id, name: id === 'file.name' ? 'Name' : bq.properties?.[id]?.displayName || id.replace(/^(note|formula)\./, ''), type: f?.type || (id === 'formula.late' ? 'checkbox' : 'text'), options: f?.options, editable: !/^(file|formula)\./.test(id) }; });
+      const g = vw.groupBy?.property;
+      const groups = g ? groupRows(rs.map((_, i) => i), (i) => valueOf(rs[i], g), [], false).map((x) => ({ key: x.key, rows: x.rows })) : undefined;
+      return json(res, 200, { view: { name: vw.name, type: vw.type, index: vi, date: vw.date, image: vw.image }, views: (bq.views || []).map((w: any) => ({ name: w.name, type: w.type })), columns, groupBy: g, groups, rows: rs, total: rs.length, errors: [] }), true;
+    }
     if (r === '/note' && m === 'GET') { const k = find(path); return k ? json(res, 200, note(k)) : json(res, 404, { error: 'not found' }), true; }
     if (r === '/note' && m === 'PUT') {
       const k = find(path);
@@ -207,6 +269,7 @@ export function vaultMock(publish: (type: string, data?: unknown) => void) {
       return json(res, 200, { hits: ks.map((k) => hit(k, tag ? '' : q.replace(/"/g, '').split(/\s+/)[0] || '')).sort((a, x) => x.mtime - a.mtime) }), true;
     }
     if (r === '/tags') { const c = new Map<string, number>(); for (const it of v.values()) if (it.content) for (const t of tagsOf(it.content)) c.set(t, (c.get(t) || 0) + 1); return json(res, 200, { tags: [...c].map(([tag, count]) => ({ tag, count })).sort((a, x) => x.count - a.count) }), true; }
+    if (r === '/reveal') return json(res, b.path ? 200 : 400, b.path ? { ok: true } : { error: 'which note?' }), true;
     if (r === '/recent') return json(res, 200, { hits: [...v.keys()].filter((k) => k.endsWith('.md')).map((k) => hit(k)).sort((a, x) => x.mtime - a.mtime).slice(0, Number(url.searchParams.get('limit')) || 12) }), true;
     if (r === '/file' && m === 'GET') {
       const k = find(path); if (!k) return json(res, 404, { error: 'not found' }), true;

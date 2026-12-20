@@ -82,7 +82,7 @@ internal enum class Disclosure(
         "The notifications that appear on this phone (app name, title and text) and what's playing in media apps.",
         "Shows this phone's notifications on your PCs (and lets you dismiss them there), shows and controls what's " +
             "playing, and pauses media during calls. Only apps you haven't excluded are sent.",
-        "Settings → Features → Phone notifications, or Android's Settings → Notification access → Orbit.",
+        "Settings → Features → Notifications, or Android's Settings → Notification access → Orbit.",
     ),
     SMS(
         "SMS",
@@ -90,7 +90,7 @@ internal enum class Disclosure(
         "Your text messages: Orbit reads your SMS conversations, is told when a new SMS arrives, and sends the texts " +
             "you write on your PCs (a text asked for from anywhere but that PC's own screen is confirmed here first).",
         "Lets you read, get notified about and reply to your texts from your PCs: cross-device SMS sync.",
-        "Settings → Features → Calls and texts (turn off “Share calls & SMS with my devices”), or Android's Settings → Apps → " +
+        "Settings → Features → Calls and texts, or Android's Settings → Apps → " +
             "Orbit → Permissions → SMS.",
     ),
     CALLS(
@@ -110,7 +110,7 @@ internal enum class Disclosure(
             "selected. Nothing else on the screen is read, and nothing is recorded or logged.",
         "Orbit uses Android's Accessibility service so a PC you paired can use this phone with its mouse and keyboard: " +
             "Orbit draws the PC's pointer here, taps, drags and scrolls where you click, types, copies and pastes, and Phone " +
-            "screen works, all without Wireless debugging. It does nothing unless a paired PC is controlling this phone, " +
+            "screen works. It does nothing unless a paired PC is controlling this phone, " +
             "and a notification then shows which one, with Stop.",
         "Android's Settings → Accessibility → Control from your PC, or Orbit's Settings → Permissions → Control from your PC.",
     ),

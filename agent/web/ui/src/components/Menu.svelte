@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts" module>
-  export interface Item { label: string; icon?: string; danger?: boolean; sep?: boolean; run: () => void }
+  export interface Item { label: string; icon?: string; danger?: boolean; sep?: boolean; head?: string; run: () => void }
 </script>
 
 <script lang="ts">
@@ -47,6 +47,7 @@
   transition:scale={{ start: 0.92, duration: reduced() ? 0 : 160, opacity: 0 }}>
   {#each items as it, i (i)}
     {#if it.sep}<hr />{/if}
+    {#if it.head}<p class="mh" role="presentation">{it.head}</p>{/if}
     <button type="button" role="menuitem" class:danger={it.danger} onclick={() => { close(); it.run(); }}>
       {#if it.icon}<Icon name={it.icon} size={15} />{/if}<span>{it.label}</span>
     </button>
@@ -62,6 +63,7 @@
   button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 9px; font-size: 13px; color: var(--text); }
   button:hover, button:focus-visible { background: var(--raised-hover); outline: none; }
   button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mh { padding: 6px 10px 3px; font-size: 11px; font-weight: 500; color: var(--muted); }
   .danger { color: var(--danger); }
   hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
 </style>

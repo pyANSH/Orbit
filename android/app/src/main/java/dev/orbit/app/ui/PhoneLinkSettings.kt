@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -133,8 +134,8 @@ private fun PhoneRow(vm: MainViewModel, state: OrbitState, p: PairedPhone, error
         if (open) Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp).clip(CardShape).background(c.raised)) {
             Text("What ${p.name} may do on this phone", style = MaterialTheme.typography.bodySmall, color = c.muted,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
-            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PhoneTrust.LEVELS.forEach { t -> Box(Modifier.weight(1f)) { TextChip(trustLabel(t), selected = p.trust == t) { vm.setPhoneTrust(p.id, t) } } }
+            FlowRow(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PhoneTrust.LEVELS.forEach { t -> TextChip(trustLabel(t), selected = p.trust == t) { vm.setPhoneTrust(p.id, t) } }
             }
             Hint(when (p.trust) {
                 PhoneTrust.FULL -> "Sync, sending you links, text and files, and seeing your location if you share it."

@@ -16,7 +16,7 @@ export type Sheet = '' | 'settings' | 'shortcuts' | 'player' | 'onboarding' | 's
   | 'meetings' // the Meetings page (PROTOCOL 49.9), arg = a meeting's id or a vault path of one
   | 'appwin' // a phone app's viewer in the Orbit window (no native app window here), arg = screen/appwin.ts appWinArg
   | 'phoneapps' // a phone's apps, each opened in a window of its own (the device page's Phone apps), arg = device id
-  | 'claude'; // the Ask Claude chat (PROTOCOL 49.14)
+  | 'claude'; // no sheet: the palette with Claude's last answer (openSheet, PROTOCOL 49.14)
 
 export const ui = $state({
   device: '' as string, // device view open (id)
@@ -24,9 +24,9 @@ export const ui = $state({
   sheetArg: '' as string,
   palette: false,
   paletteInit: '',
+  paletteAsk: false, // open the palette on Claude's last answer
   notifs: false,
   wide: false, // ≥ 820 px: two columns
-  customise: false, // Customise Home is open, in the device panel's place (lib/homelook.ts)
 });
 
 // reduced: no motion (the system asks for less, or Orbit power saver is on: lib/saver.svelte.ts).
@@ -90,12 +90,12 @@ export async function morph(change: () => void, shared = '') {
   vt.finished.catch(() => {}).finally(clear);
 }
 
-export const openDevice = (id: string) => morph(() => { ui.device = id; ui.customise = false; }, ui.wide ? '' : id); // a device takes the panel Customise Home stood in
+export const openDevice = (id: string) => morph(() => { ui.device = id; }, ui.wide ? '' : id);
 export const closeDevice = () => { const id = ui.device; return morph(() => { ui.device = ''; }, ui.wide ? '' : id); };
-export const openSheet = (s: Sheet, arg = '') => morph(() => { ui.sheet = s; ui.sheetArg = arg; });
-// Customise Home: a panel beside the page (over it in a narrow window), so every change shows at once
-export const openCustomise = () => morph(() => { ui.sheet = ''; ui.sheetArg = ''; ui.customise = true; });
-export const closeCustomise = () => morph(() => { ui.customise = false; });
+// 'claude' (the island's Reply, the "last answer" shortcut): Quick search's palette with Claude's last answer, no window of its own
+export const openSheet = (s: Sheet, arg = '') => s === 'claude' ? (ui.paletteAsk = true, Promise.resolve(openPalette())) : morph(() => { ui.sheet = s; ui.sheetArg = arg; });
+// Customise Home: Settings → Appearance, at the Home page part (the same page its sidebar opens)
+export const openCustomise = () => openSheet('settings', 'look');
 export const closeSheet = () => morph(() => { ui.sheet = ''; ui.sheetArg = ''; });
 
 // easing: a motion token's CSS easing (linear() spring) for WAAPI, which can't read var().

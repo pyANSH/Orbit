@@ -44,6 +44,8 @@ data class AgentCallBody(
     val command: String = "",
     /** What the agent does if nobody answers before [expires]. */
     val fallback: String = "",
+    /** Where the agent's chat is (PROTOCOL 42.6), when the PC sends it with the call; else the inbox's copy is used. */
+    val open: AgentOpen? = null,
 ) {
     /** "api · feat/billing · T3 Code", "" when there's no context. */
     val where: String get() = listOf(project, branch, app).filter { it.isNotBlank() }.joinToString(" · ")
@@ -52,7 +54,7 @@ data class AgentCallBody(
     val expiresAt: Instant? get() = Times.parse(expires)
     /** The call as the question it is, for the inbox's answer / dismiss. */
     fun question(): AgentMsg = AgentMsg(id, AgentMsg.QUESTION, agent, title, body, options = options, allowText = allowText || options.isEmpty(),
-        state = AgentMsg.OPEN, expires = expires, speech = speech)
+        state = AgentMsg.OPEN, expires = expires, speech = speech, open = open)
 }
 
 /** `agent_call_end`: [state] answered | dismissed | expired. */

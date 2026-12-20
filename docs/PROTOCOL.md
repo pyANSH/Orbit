@@ -1050,7 +1050,9 @@ an option for reaching devices that aren't home, the left-behind alerts and agen
   runs while the PC is on a wired network with a real profile name: it is replaced by that name (the first wired
   network seen after the upgrade stays trusted, no other one does; a trust added meanwhile is kept). It is never
   migrated onto an `"Ethernet {<guid>}"` name, nor onto a macOS / Linux gateway name; until then it matches nothing
-  (unless a profile really is named "Ethernet").
+  (unless a profile really is named "Ethernet"). Nobody confirmed that name, so it is also kept in `lan.carried`:
+  the network is served as before, but `lan.full` doesn't apply there and `lan.ask` asks about it; "Yes" takes it out
+  of `carried`, "Not here" out of `networks` too. `PUT /api/config` never changes `carried` itself.
 - Listener: HTTPS on `port` on each private address of the trusted adapters (RFC1918 IPv4, `fc00::/7`; never a
   wildcard, never Tailscale or loopback). TLS 1.3 only; a client certificate is requested, never required (only PCs
   send one, 20.1b; phones don't). Remote address must be private
@@ -1072,16 +1074,23 @@ trusted adapter's subnet). Client sends
   `{"orbit":"here","v":1,"id":"<agentId>","port":17801,"pin":"<pin>"}` (unicast, ≤ 1 reply per source per second).
   Clients use answers only for agent ids they are paired with **and** whose pin equals the stored pin.
 
-### 20.1a Everything on the home network (optional, `lan.full`)
-- Config `"lan": {…, "full": true}` (PUT `/api/config` replaces `lan` whole; default off). Dashboard: Settings →
-  Connections → "Everything on the home network", plus "Trust this network" for the current network when it isn't in
-  `networks`.
+### 20.1a Everything on the home network (`lan.full`, on by default since 5.2)
+- Config `"lan": {…, "full": true}` (PUT `/api/config` replaces `lan` whole). Default **on** since 5.2 and stored either
+  way, without a row in the dashboard. Before 5.2 neither the default (off) nor an off was stored, so the two can't be
+  told apart: an older config gets the new default, except where the Home network switch is off.
 - The home network listener then runs whenever the PC is on a **trusted** network (`networks`), also while it has
   Tailscale (without it, `lanAuto` starts the listener only on PCs without Tailscale). Switching it on counts as the
   user's OK for the firewall prompt, like `enabled`.
 - A paired phone authenticated over the home network gets every permission its table has as `ask` as `allow` (no
   consent prompt: clipboard, power, files, screen, commands, mic, listen…). `deny` stays (relay stays denied
-  for phones). Tailscale and Bluetooth requests keep the table as it is. PC tokens follow 20.1b, never `full`.
+  for phones, `run_saved` unless the person allows it). Tailscale and Bluetooth requests keep the table as it is. PC
+  tokens follow 20.1b, never `full`. An unpaired device gets 401 before any of this.
+- **Only on a network the person confirmed** (`onConfirmedHome`, asked for every request and not taken from the
+  listener): the address the connection came in on belongs now to an adapter whose network is in `lan.networks` and
+  not in `lan.carried` (20.1), and the phone's address is in that adapter's subnet. So `lan.anyNetwork` lets a phone
+  connect on any network but gives it no more than its table there, and a connection left from the network before
+  counts for nothing on the next one (the PC's networks are read again at most every 2 s). A network is confirmed only
+  in this PC's dashboard: the answer "Yes" (20.9) or `lan.networks` in `PUT /api/config`, both local only.
 - `GET /api/connections` adds `lan.full`.
 - The phone still needs its own "Home network" switch on (20.4) and the PC's pin, learnt over Tailscale or pairing.
 
@@ -1136,7 +1145,7 @@ trusted adapter's subnet). Client sends
   (12 hex characters, the answer's id) and `lan.wired` (a cable: "this network"). Answers are the setup fixes
   `POST /api/setup/fix/lan.trust.<tag>` (adds it to `networks`, removes it from `notHome`, sets `enabled` and
   `allowed`: the click is the consent for the firewall prompt) and `POST /api/setup/fix/lan.nothome.<tag>` (adds
-  it to `notHome`; serves nothing). Both answer only for the network the PC is on now; local session only.
+  it to `notHome`; serves nothing; a `carried` entry leaves `networks`). Both answer only for the network the PC is on now; local session only.
 - **Away from home**: one rule, `hasTailscale` (this PC has a Tailscale address: the listener's, else the adapter's).
   `GET /api/connections`' `tailscale.active` and `GET /api/setup`'s `away` are that rule (`tailscale.ip` only while
   it holds). Without it the dashboard shows, once each and in place: a phone that isn't reachable as "Not at home"
@@ -2079,6 +2088,11 @@ While it is on, nothing pops up on this PC (toasts, the call island, AI agents' 
 - a one-time code (PROTOCOL 27) and a phone's call notification;
 - what the exceptions let through (below).
 
+With `sync.dnd` on (the one Do Not Disturb row of the dashboard), it is one switch for all devices: this PC's quiet
+hours beginning and ending, a pause and its own Do Not Disturb are all sent as `dnd_sync` (docs/SYNC.md 3), and another
+device's on or off counts here whatever this PC's own settings are. An "off" from anywhere also ends this PC's pause and
+today's quiet hours; they begin again the next day.
+
 Everything else still lands in Orbit's Notifications, silently. AI agents keep their own quiet hours
 (`agents.quiet`, docs/NOTES.md 6) as before; a priority agent call still rings and an agent's question still shows.
 
@@ -2380,7 +2394,7 @@ old `bridge` config key or `bridge` permission is ignored.
   answers `ok`, `not ready`, `empty`, `bad`. Orbit.exe is a GUI-subsystem program, so `cmd.exe` and PowerShell don't wait for it:
   use `start /wait Orbit.exe done -- …` (cmd) or `Orbit.exe done -- … | Out-Default` (PowerShell) to keep the prompt
   until the command ends.
-- Downloads (config `watchDownloads`, default off): polls the user's Downloads folder every 5 s; a download is a
+- Downloads (config `watchDownloads`, default on since 5.2): polls the user's Downloads folder every 5 s; a download is a
   `.crdownload` / `.part` / `.partial` / `.download` / `.tmp` name that goes away after ≥ 30 s while the file appears
   (same name without the extension, else a file that just appeared) → "Downloaded <file>". Cancelled downloads say
   nothing. File names only, never contents. Local dashboard: `GET /api/devflow` → `{"watchDownloads":bool}`;
@@ -2589,6 +2603,14 @@ The Home Assistant (MQTT) bridge added in v3.9 was removed; it is superseded by 
 ## 31. PC screenshots: to the phone, grabbed from the phone, quick access (v4.0)
 
 <!-- §31 pc-shots: start -->
+**Since 5.2** a new PC screenshot is a copied image: it goes to the clipboard of every device that takes images (41,
+docs/COMPAT.md `Clipboard.Images`), nobody picks devices. `pcShots.on` is **on** by default. It needs clipboard sync and
+its images on. `GET|PUT /api/pc/screenshots` (local) → `{"on","targets","devices","clipboard","folders"}` as in 31.4,
+where `targets` and `devices` are now simply the devices it goes to and `status` and `error` are always `""`; PUT takes
+`{"on"}`, and a `targets` from an older dashboard is ignored. Receiving is unchanged: `pc_shot` (31.1) and
+`POST /api/shots/in` (31.4) from older PCs still work. How new screenshots are found is as below; what 31.1 and 31.4 say
+about picking devices and delivering to them is how it was before 5.2.
+
 ### 31.1 PC screenshots → phone (auto)
 - PC setting `pcShots: {"on":false,"phone":"<phone id>"|""}` (GET|PUT `/api/pc/screenshots`, local only; `phone` must be
   a paired phone — 400 otherwise, and `on:true` without a phone is 400). GET (and PUT's answer) →
@@ -3018,6 +3040,9 @@ an event with a link, marked busy, or a work meeting; never all-day events. `age
   possible at 14:32 (in 7 min). Wait for the answer with get_answer (id "…")." Call times are kept in
   `agent-calls.json` and survive a restart. During Do Not Disturb on this PC an alert or notification answers
   `dnd: true` and the tools say "Kept in Orbit's Notifications: Do Not Disturb is on."
+- **Clearing the inbox** (5.2): `DELETE /api/agent/messages` (perm `notify`) → `{"ok":true,"deleted":n}` deletes every
+  message but the open questions. By itself Orbit deletes a message 30 days after it came (a question: after it was
+  answered), never an open question.
 - **Speaking an answer** (after 5.0): `GET /api/agent/messages` lists an open question with `speech: true`, and
   `agent_call` carries `speech` (bool), when this PC can write down speech: voice runs on its OS (Windows, macOS) and
   its runtime, light model and voice detector are installed (Settings → Voice), whether or not voice commands or
@@ -3352,6 +3377,60 @@ args?, text?, status?, permission?, patterns?, title?}`. `args` keeps only `comm
 tool_done; `permission.asked` / `permission.updated` → needs, kind permission; `session.idle` → stop;
 `session.error` → stop "Stopped: an error"; `session.deleted` → end. It uses opencode 1.x's plugin API: opencode 2
 runs 2.x plugins only, and 1.x's `permission.ask` plugin hook is never called, so permissions stay in opencode.
+
+### 42.6 Back to the agent's app ("Open in T3 Code")
+
+An agent message (40: alert, question, report; also a hook's permission question, 42.2) may say where the agent's
+chat is, so the user can go back to it from Orbit. Code: `cmd/orbit/hook_open.go` (agent side),
+`server/agentopen.go` (PC side).
+
+**Sent by the agent** (`Orbit hook`, every hook event; `Orbit mcp`, every `POST /api/x/v1/agent/messages` and its
+session events): `open: {kind, env?, thread}`, **ids only, never a link**. Each id matches `[A-Za-z0-9:_-]{1,128}`.
+Kinds Orbit knows (the PC's own table, `openKinds`; anything else is dropped and logged, the message still goes out):
+
+| kind | Recognised by | env | thread | Opened on the PC | `web` |
+|---|---|---|---|---|---|
+| `t3code` | `T3CODE_THREAD_ID` in the agent's environment | trimmed `<T3 home>/userdata/environment-id`; T3 home = `$T3CODE_HOME`, else `$HOME/.t3`, else `%USERPROFILE%\.t3` (required) | `T3CODE_THREAD_ID` (a UUID, or `thread:subagent:<hex>`) | `t3code://threads/<env>/<thread>` | `https://app.t3.codes/threads/<env>/<thread>` |
+| `cursor`, `vscode` | not built yet: reserved rows of the same table | | | | |
+
+Also sent by `Orbit mcp` on `POST /api/x/v1/notify` (40) and the checklist tool's post: those have no agent message,
+so their toast button carries the checked ids (`orbit:agent-app:<kind>/<env>/<thread>`, checked again when pressed)
+and their phone alert (`AlertBody.open`, like a hook session's alerts) carries `open`.
+
+**Under WSL** the agent's `Orbit.exe` (Windows) sees Linux variables only through `WSLENV`; it needs
+`T3CODE_THREAD_ID:HOME/p:WSL_DISTRO_NAME` there, added to the `WSLENV` already set (T3 Code sets
+`WSLENV=T3CODE_DESKTOP_HOST_SCOPE`; never replaced). `HOME/p` arrives as `\\wsl.localhost\<distro>\home\<you>` (or
+`\\wsl$\…`), and the environment id is read from `%HOME%\.t3\userdata\environment-id` over that path (HOME is tried
+before `%USERPROFILE%`). Orbit writes this itself (`cmd/orbit/hook_wsl.go`) wherever it launches `/mnt/…/Orbit.exe`:
+
+- Hook commands (Claude Code, Codex, Gemini, Cursor…): `WSLENV="${WSLENV:+$WSLENV:}T3CODE_THREAD_ID:HOME/p:WSL_DISTRO_NAME" /mnt/c/…/Orbit.exe hook`.
+  Recognised as Orbit's with or without the prefix; running `hook install <agent> --write` again adds it to an older line.
+- opencode's plugin: the spawned `Orbit.exe` gets the same `WSLENV` appended.
+- Claude Code's MCP server: `hook install claude --write` (with `--exe /mnt/…/Orbit.exe`) also sets `env.WSLENV` to
+  `${WSLENV:-}:T3CODE_THREAD_ID:HOME/p:WSL_DISTRO_NAME` on each `Orbit.exe mcp` server in `~/.claude.json` next to the
+  settings file (user and per-project servers; one already naming `T3CODE_THREAD_ID` is left alone; an existing value
+  gets the names appended; the file is backed up first). By hand:
+  `claude mcp add --scope user orbit -e 'WSLENV=${WSLENV:-}:T3CODE_THREAD_ID:HOME/p:WSL_DISTRO_NAME' -- /mnt/c/…/Orbit.exe mcp`.
+- Not covered: Copilot's hooks run `Orbit.exe` without a shell (no prefix possible); set `WSLENV` in the shell that starts it.
+
+Without them no `open` is sent. The Windows Orbit opens the link (T3 Code's desktop app runs on Windows).
+
+**In the message JSON** (`GET /api/agent/messages`, the `agentmsg` event, the post's answer): `open: {kind, env,
+thread, label, web?}`; `label` is the button's text ("Open in T3 Code"), `web` only for kinds with a hosted app
+(always `https://`). A hook session keeps the last valid `open` it was sent; its permission questions carry it.
+
+**Opening it**: `POST /api/agent/messages/{id}/open` `{}` (perm `notify`, like `/answer`: the local dashboard and
+paired devices; a phone sends it to the PC whose list it read the message from, as with `/answer`) → `200 {ok: true,
+locked?: true, text}`: the PC turns its screen on (as the other wake features, `platform.WakeDisplay`) and hands the
+link built from its table to the system (Windows `ShellExecute`, macOS `open`, Linux `xdg-open`). A locked PC is
+not unlocked: `locked: true`, `text: "Opens after you sign in"`; otherwise `text: "Opened in T3 Code"`. Errors
+`{error}`: 404 no such message, 409 `this message has no app to open`, 500 the system couldn't open it, 403 no
+`notify` permission. The island card (alerts, and questions with at most one answer button: it holds 3), the toast
+(button, `orbit:agent-open:<id>`), a hook session's island status card and the dashboard (full page and inbox) offer
+the same as a button labelled `label`.
+
+`POST /api/agent/open` `{kind, env, thread}` (perm `notify`) opens a reference without a message (a notify or
+checklist alert on a phone): checked against the table as above, same answer; 400 for an unknown kind or a bad id.
 
 ## 43. Better file transfers: resume, folders, 8 GB, offline queue (v4.9)
 
@@ -5465,7 +5544,16 @@ sheets) and keeps the card.
 All local only, like the other `/api/voice` routes. The page polls `GET` (every 400 ms while `busy`, 3 s otherwise);
 no event is pushed.
 
-### 49.15 Hindi and English
+### 49.15 Languages: Hindi, English and others
+
+**Since 5.2** several languages can be chosen. `GET /api/voice` adds `languages` (ids, e.g. `["en","hi"]`; `["en"]` when
+nothing is set) and `languageChoices` `[{id, name}]`; `PUT /api/voice` `{languages: [1 to 8 ids]}` sets them (400 for an
+unknown one or none). One language is fixed; with several the model picks among just those for each question
+(`language_candidates`). `language` stays for older clients: `en` and `hi-en` are the lists `["en"]` and `["en","hi"]`
+and are stored as before (`voice.language`); any other list is stored in `voice.languages`, and a PUT of `language`
+clears it. What follows for Hindi holds for every language but English: a multilingual Whisper reads it, commands stay
+English, Claude is told which languages to expect.
+
 
 Questions for Claude can be said in Hindi, English or both in one sentence ("Orbit, ask Claude, कल मौसम कैसा रहेगा?",
 "Orbit, ask Claude, mail icon पर click कैसे करें?"). Config `voice.language`: `en` (unset, the default; older configs
@@ -5781,7 +5869,7 @@ and its uses, **Change**, **Delete**, **Delete all** (asks first).
 
 | Method | Path | |
 |---|---|---|
-| GET | `/api/voice/dictation` | (local) `{supported, on, hold, toggle, keys:[{id, name}], suggest:{hold, toggle}, holdError?, toggleError?, mic, installed, installing, progress?, error?, language, hindi, hindiModels, clean, cleanModel, fastModel, found, copy, pointer, pointerSupported}` (`clean` … `found`: 49.20; `copy`: what was typed also goes on the clipboard, marked private; `pointer`: Dictation shows at the mouse pointer instead of on the island, `pointerSupported` false off Windows); `supported` false off Windows; `hindi`: the model reading dictations can read Hindi; `hindiModels`: the names of those that can; also `speech` (`""` = the commands' model), `commandsSpeech` (its id) and `speechModels: [{id, name, memoryBytes, hindi}]` (the light model and those downloaded, 49.20) |
+| GET | `/api/voice/dictation` | (local) `{supported, on, hold, toggle, keys:[{id, name}], suggest:{hold, toggle}, holdError?, toggleError?, mic, installed, installing, progress?, error?, language, hindi, hindiModels, clean, cleanModel, fastModel, found, copy, pointer, pointerSupported}` (`clean` … `found`: 49.20; `copy`: what was typed also goes on the clipboard, marked private; both on by default since 5.2; `pointer`: Dictation shows at the mouse pointer instead of on the island, `pointerSupported` false off Windows); `supported` false off Windows; `hindi`: the model reading dictations can read Hindi; `hindiModels`: the names of those that can; also `speech` (`""` = the commands' model), `commandsSpeech` (its id) and `speechModels: [{id, name, memoryBytes, hindi}]` (the light model and those downloaded, 49.20) |
 | PUT | `/api/voice/dictation` | (local) `{on?, hold?, toggle?, language?, clean?, cleanModel?, speech?, copy?, pointer?}` → the same; 400 off Windows, for an unknown preset, a clash, turning on without `voice.mic`, an unknown language, `"hi-en"` with a model that can't read Hindi ("Hindi needs … to read dictations"), or a `speech` that is unknown ("no such speech model") or not downloaded ("… isn’t downloaded: download it under Speech model above"). Turning on without the speech model starts voice commands' download (`status.installing` and `progress` in GET `/api/voice` too) |
 
 GET `/api/voice` also carries `dictation` as stored. Settings shows the switch, the line "Uses the microphone chosen
@@ -7526,6 +7614,7 @@ The provider serves no rows: `query`, `insert`, `update`, `delete` and `getType`
 | `run` | action | result | one press |
 | `watch` | – | – | "a deck is on screen": the Orbit app keeps the snapshot live for 90 s; the launcher renews every 40 s |
 | `unwatch` | – | – | the deck left the screen: live updates stop |
+| `bands` | – | 32 hex characters, or empty | the sound levels of the first player right now (56.6) |
 
 While watched, the Orbit app calls `notifyChange` on `content://dev.orbit.deck/state` whenever the snapshot differs
 from the last one it announced, and the launcher reads `state` again. The launcher holds an unstable provider client
@@ -7559,7 +7648,10 @@ know. A change that old readers can ignore adds a field; anything else raises `v
   "glance": { "online": 3, "total": 4, "lowestName": "Buds", "lowestLevel": 12, "needs": 2, "unread": 5 },
   "reports": [ { "id": "…", "agent": "Codex", "pc": "Desk PC", "title": "Tests pass", "level": "success" } ],
   "reportsUnread": 1, "working": ["Desk PC"],
-  "needs": [ { "kind": "battery", "text": "Buds is at 12%" } ] }
+  "needs": [ { "kind": "battery", "text": "Buds is at 12%" } ],
+  "limits": [ { "agent": "claude", "name": "Claude Code", "at": 1790000000,
+                "windows": [ { "id": "5h", "label": "5 hours", "used": 62, "resetsAt": 1790007800 } ] } ],
+  "agentsWorking": 2 }
 ```
 
 After v5.2 the snapshot also carries what the launcher's home and glance page show (added fields, so `v` stays 1: an
@@ -7568,6 +7660,15 @@ of total without accessories or this phone, the lowest battery, what needs the u
 `reports` the agents' unread reports, newest first (at most 3; none while `locked`, `reportsUnread` still counts
 them; a report's handle opens it in Orbit through the same `dev.orbit.deck.FINISH`); `working` the online PCs in
 Coding mode; `needs` the rest of Orbit Home's "Needs you" in its own words (`pending`, `left`, `battery`; at most 4).
+
+For the launcher's sideways deck it carries two more, added the same way: `limits`, how much of each coding agent's
+usage limits is used, and `agentsWorking`, the agent sessions at work over all PCs (at most 99). Both come from
+`GET /api/deck`, which the Orbit app asks every online PC for about every 15 s, only while a deck is on screen and
+the Agents feature is on; a PC that answers 404 has none. An account's limits are the same on every PC, so for each
+agent the entry with the newest `at` counts. The Orbit app checks and cuts what a PC says: at most 4 agents with 4
+windows each, ids of at most 16 characters of `a-z 0-9 _ -`, names 24 and labels 20 characters, `used` 0..100. Times are epoch seconds,
+`resetsAt` 0 when unknown; a window whose reset has passed is dropped, by the launcher too. They are numbers about
+an account and not what an agent does, so they stay while `locked`.
 
 `state` is `ok`, or why there is no deck: `unpaired` (no PC paired), `off` (Orbit is switched off, section 49) or
 `unreachable`; `message` then says it in one sentence. Shortcuts are the Quick pins followed by the PCs' multi-step
@@ -7626,6 +7727,16 @@ page for an agent's question.
   shortcut) has `hold: true`. The launcher runs it only after a 600 ms hold; a tap says "Hold to run".
 - **Undo**: shutdown and restart are `undoable`: sent with the delay, and the key offers Undo for `undoMs`.
 - Shortcuts that need a choice or a typed value have `needsOrbit: true` from the start.
+
+### 56.6 Sound levels for the equalizer
+
+`bands` answers one frame: 16 bands from low to high, one byte each, as 32 lowercase hex characters. Levels only,
+never sound. The launcher asks about eleven times a second while its sideways deck is on screen and something plays.
+The first call makes the Orbit app open `GET /api/deck/bands` on the PC of the first player, if that is a PC that
+plays and says it can (`bands` in its `GET /api/deck`); every call keeps the stream open, and 3 s without one closes
+it. A stream that fails is tried again after 3 s, one the PC refuses with 404 or 503 after a minute. The answer is
+empty while there is no frame younger than 500 ms, and always while Orbit is off; the launcher then draws an
+animation of its own.
 
 ## 57. Commands saved on a PC, run from a phone (after v5.2)
 
@@ -7842,3 +7953,119 @@ saver). Every 2 s the host looks at the windows in front: a window whose clock i
 its page hidden (`ICoreWebView2Controller.IsVisible` false: it stops drawing, as in a minimised window) until it can
 be seen again; `hidden` counts them, `paused` says why when all are. The desktop coming in front (Win+D) shows them
 at once.
+
+## 59. The settings file (5.2)
+
+This PC's settings as one JSON document: to keep, to edit, or to have an AI agent write (Go: `server/settingsfile.go`,
+the list of settings in `settingskeys.go`). All three are local only (the signed-in dashboard on this PC):
+
+- `GET /api/settings/file` → `{"orbit":"settings","version":1,"settings":{"island.media":true,"theme.mode":"dark",…}}`.
+- `PUT /api/settings/file` with that document, whole or in part (≤ 256 KB; a key that isn't there stays as it is;
+  `{"island":{"media":true}}` is the same as `{"island.media":true}`) →
+  `{"ok":true,"changes":[{"key","from","to"}],"skipped":[{"key","why"}]}`. `?dryRun=1` says the same and applies
+  nothing. A setting that moves another one with it (the island's line and its edge) lists both.
+- `GET /api/settings/prompt` → `{"prompt":"…"}`: the text to paste to an AI agent: ask the person first, then give back
+  one such file; every key with what it takes, what it does and, unless the person wrote it, its value now.
+
+**One wrong value and nothing is applied**: 400 `{"error"}`. Every change goes through the handler of the setting's own
+page (`PUT /api/config`, `/api/voice`, `/api/agent/settings`, …), first on a copy of the settings, then for real: the same
+checks, the same effects.
+
+**Never in the file, in either direction**: tokens, keys and ids, paired devices and their permissions, the home network,
+Bluetooth and pairing, `lan.full`, what lets another device see or control this PC (`shareMouse.accept`,
+`features.screen`, `features.remote`, `features.sharemouse`), the app lock, agents on other machines and the agent link, commands and anything else
+that runs a program, screen administrator, the update source, paths (WSL, adb, folders), and the home's and cameras'
+credentials. Those keys, unknown ones, and what this PC can't do (a shortcut another system has) are in `skipped` with the
+reason; they are never an error.
+
+A setting without a row in the dashboard keeps its key, its API and its effect; this file is where it is changed.
+
+## 60. The deck from a PC, a status line, and the dashboard's last pieces (after v5.2)
+
+Go: `server/deck.go`, `server/deck_codex.go`, `server/music.go`, `cmd/orbit/statusline.go`, `server/filesfolder.go`.
+
+### 60.1 The deck
+
+What a phone's launcher shows of a PC, and the dashboard's AI agents page: how much of the agents' usage limits is gone,
+how many agent sessions work now, and the sound as 16 bars.
+
+```
+GET /api/deck →
+{"limits":[{"agent":"claude","name":"Claude Code","at":1797300000,
+            "windows":[{"id":"5h","label":"5 hours","used":62,"resetsAt":1797307800},{"id":"week","label":"Week","used":81,"resetsAt":1797700000}]},
+           {"agent":"codex","name":"Codex","at":1797300000,"windows":[{"id":"primary","label":"Month","used":10,"resetsAt":1797368896}]}],
+ "working":2,"bands":true}
+```
+
+- Permission **notify**: the numbers belong to the agents' notifications. "Ask" counts as no (403) and never brings up a
+  question, for a launcher polls on its own. The signed-in dashboard on this PC may read it too. An older PC answers 404.
+- `used` is a whole number 0 to 100; `at` and `resetsAt` are epoch seconds. A window whose `resetsAt` has passed is left
+  out, and so is an agent with no window; `limits` is `[]` when nothing is known.
+- **claude**: only what Claude Code hands its status line (60.2); kept in memory, so nothing is known after Orbit starts
+  until the next answer in a Claude Code with Orbit's status line. Within a window only a higher share counts: an idle
+  session repeats old numbers.
+- **codex**: the newest `rate_limits` of the account in the last 1 MB of the newest
+  `<CODEX_HOME or ~/.codex>/sessions/YYYY/MM/DD/*.jsonl` (`primary`, `secondary`), looked at every 30 s at most; the label
+  is made of `window_minutes`. A Codex in WSL writes in its own home: an Orbit on Windows doesn't see it.
+- No credentials are read and nobody's API is called for either.
+- `working`: the sessions on this PC the agents' hooks (42) say are working, each until 30 min without a word. When no
+  hook session is known: the processes named as in Coding mode's `agents.processNames`, a child of one not counted (Windows
+  only; these may be waiting for the user). Agents on other machines (46) don't count. Feature `agents` off: `[]` and 0.
+- `bands`: `GET /api/deck/bands` works now for the device that asks.
+
+`GET /api/deck/bands` (permission **media**, "ask" as above) → `text/event-stream`, at most 15 events a second:
+`data: <32 lowercase hex digits>`, 16 bands, one byte each, low to high. Nothing plays or silence: no events, a comment
+`: hb` every 8 s. Only these numbers leave the PC, never audio. 404 when the PC can't hear itself (also macOS, which would
+ask for the screen recording permission first), 503 in Orbit power saver, 429 past 4 streams or 2 of one device. The
+stream ends when power saver comes on, Orbit is paused, the device is unpaired or any of its permissions change: connect
+again and see. The loopback is the music screen's (58): one, running while something plays and the music screen is on or
+somebody reads this.
+
+### 60.2 `orbit statusline`
+
+Claude Code gives its `statusLine` command a JSON object on stdin. `orbit statusline` takes `rate_limits.five_hour` and
+`rate_limits.seven_day` (`used_percentage`, `resets_at`; either may be absent), prints `5h 62% · week 81%`, sends those
+numbers to the Orbit on this PC and always exits 0, within 3 s whatever happens. It uses the agents' existing connection (40)
+and never asks for one: without hooks or the MCP server connected it only prints. `Orbit.exe` run from a WSL shell
+reaches the Orbit on Windows.
+
+`POST /api/x/v1/agent/limits` (the connected agent of this PC; not agents on other machines)
+`{"windows":{"five_hour":{"used":61.6,"resetsAt":1797307800},"seven_day":{…}}}` → `{"ok":true}`. A window that is over,
+resets later than it can (6 h, 8 days) or isn't a share is ignored.
+
+```
+orbit statusline install   [--write] [--exe PATH] [--settings FILE]
+orbit statusline uninstall [--write] [--settings FILE]
+```
+
+Without `--write` it only prints. It changes `statusLine` in `~/.claude/settings.json` and nothing else, keeping the file
+before as a backup. A status line that isn't Orbit's is never replaced (exit 1) nor taken out. Under WSL `--settings` must
+say which Claude Code is meant.
+
+### 60.3 `lan.full` and open Wi-Fi
+
+The home network's full access (20.1a) doesn't apply while this PC is on a Wi-Fi its system says is unencrypted, though
+the user confirmed that network: the connection works, and "ask" asks. A cable is never held back. Not known: as before.
+
+- **Windows**: `wlanapi`'s `bSecurityEnabled` of the current connection, where the SSID comes from too.
+- **Linux**: the flags of NetworkManager's active access point, else `nmcli`'s SECURITY; up to 15 s old. Without
+  NetworkManager: not known.
+- **macOS**: `ipconfig getsummary`'s Security line; without it CoreWLAN, only where the SSID is readable already. No
+  permission is asked for.
+
+WEP counts as encrypted, and so does enhanced open (OWE).
+
+### 60.4 Where files are saved
+
+`GET /api/files/folder` (local) → `{"folder","defaultFolder"}`; `PUT` `{"folder"}` → the same. One folder for what other
+devices send: files, photos and screenshots. `""` (or the default's own path) is the default: `Downloads\Orbit`, and
+`Pictures\Orbit Screenshots` for screenshots. The path must be a full one on this PC's own disk, as in
+`PUT /api/phone/screenshots` (29.3), else 400; it is made on first use, and while it can't be (a drive that is gone) files go
+to the default. A screenshots folder set earlier through 29.3 keeps working until a folder is set here. Not in the
+settings file (59).
+
+### 60.5 The control screen behind the windows
+
+`GET /api/app/control` (55) adds `onTop`, always there; `PUT` takes it. True (the default): in front of every window. False:
+at the bottom of the windows and see-through where the page is transparent, as the desktop clock (58.6), in front only
+while the desktop itself is (Win+D). An open control screen changes at once. In the settings file it is `control.onTop`.

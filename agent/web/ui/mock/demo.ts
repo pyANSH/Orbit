@@ -85,7 +85,7 @@ export function demo() {
       { id: 's:9c1d', name: 'Goodnight', icon: 'moon', steps: [{ deviceId: '5e6f7a8b9c0d1e2f', action: 'shutdown', delaySec: 60 }, { deviceId: selfId, action: 'sleep' }] },
       { id: 's:4e2a', name: 'Movie', icon: 'film', steps: [{ deviceId: selfId, action: 'volume_set', value: 60 }, { deviceId: selfId, action: 'keep_awake_on' }] },
     ],
-    config: { id: selfId, name: 'Desk PC', kind: 'pc', autostart: true, advancedSettings: !!process.env.ORBIT_MOCK_ADVANCED, lanAuto: true, leftHomeNotice: true, bluetooth: { enabled: true }, lan: { enabled: false, port: 17801, networks: [], anyNetwork: false, full: false }, lanPrompt: !!process.env.ORBIT_LAN_PROMPT, labs: { screen: false }, modules: { calls: true, notifications: true, remote: true }, lock: { mode: 'off' },
+    config: { id: selfId, name: 'Desk PC', kind: 'pc', autostart: true, lanAuto: true, leftHomeNotice: true, bluetooth: { enabled: true }, lan: { enabled: false, port: 17801, networks: [], anyNetwork: false, full: false }, lanPrompt: !!process.env.ORBIT_LAN_PROMPT, labs: { screen: false }, modules: { calls: true, notifications: true, remote: true }, lock: { mode: 'off' },
       island: { media: true, thisPc: true, snoozeUntil: null, snoozedDevices: [], pos: null, hideAfter: 10, callHideAfter: 0, bar: true, reveal: true, popUp: true }, sync: { media: false, dnd: false } } as Record<string, any>,
     // phone ↔ PC media (PROTOCOL 29.3): this PC has VB-CABLE (ORBIT_NO_CABLE=1 shows the install hint) and loopback
     link: { cable: process.env.ORBIT_NO_CABLE ? '' : 'CABLE Input', loopback: true } as { cable: string; loopback: boolean },

@@ -7,6 +7,7 @@
   import Icon from '../Icon.svelte';
   import OrbitRing from '../OrbitRing.svelte';
   import AccRow from './AccRow.svelte';
+  import PhoneMore from './PhoneMore.svelte';
   import { deviceCell } from '../../lib/devicecell.svelte';
   import type { Host } from '../../lib/homedevices';
   import { openDevice } from '../../lib/ui.svelte';
@@ -38,6 +39,7 @@
         <Icon name={c.actionIcon} size={15} />{c.actionLabel}
       </button>
     {/if}
+    {#if c.phone}<PhoneMore {c} />{/if}
   </div>
   {#if host.kids.length}
     <ul class="acc" aria-label={`With ${c.name}`}>
@@ -86,10 +88,11 @@
   .act[aria-busy='true'] { opacity: .6; }
   .acc { list-style: none; padding: 8px 0 0; margin-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 2px; }
   .acc li { min-width: 0; }
-  /* a narrow card: the action under the name, full width */
-  @container (max-width: 300px) {
-    .head { flex-direction: column; align-items: stretch; }
-    .act { width: 100%; }
+  /* a narrow card: the action under the name, with the phone's other actions beside it */
+  @container (max-width: 345px) {
+    .head { flex-wrap: wrap; }
+    .head:has(.act) .open { flex-basis: 100%; }
+    .act { flex: 1; }
   }
 
   /* this computer: a band, its accessories beside it once there is room */

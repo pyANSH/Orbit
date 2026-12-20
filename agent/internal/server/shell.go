@@ -167,6 +167,10 @@ func (s *Server) putShell(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if trial(r) {
+		ok(w)
+		return
+	}
 	if in.HotkeyOn != nil {
 		s.opt.Shell.SetHotkey(*in.HotkeyOn)
 	}

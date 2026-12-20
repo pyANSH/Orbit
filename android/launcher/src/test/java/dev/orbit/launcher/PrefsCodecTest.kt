@@ -23,6 +23,32 @@ class PrefsCodecTest {
         assertEquals(PrefsCodec.DEFAULT_SECTIONS, PrefsCodec.sections(""))
     }
 
+    @Test fun theSidewaysDeckIsOnFromTheStart() {
+        val p = LauncherPrefs()
+        assertTrue(p.sidewaysDeck)
+        assertTrue(p.deckAwake)
+        assertTrue(p.keyPictures.isEmpty())
+    }
+
+    @Test fun keyPictures() {
+        val a = "0123456789abcdef"
+        val b = "fedcba9876543210"
+        val file = "$b-lz3k9q.img"
+        val map = mapOf(a to "warp", b to file)
+        assertEquals(map, PrefsCodec.keyPictures(PrefsCodec.keyPictures(map)))
+        assertTrue(PrefsCodec.keyPictures(null as String?).isEmpty())
+        // junk, unknown loops and anything that could be a path are dropped, the rest stays
+        assertEquals(mapOf(a to "rain"), PrefsCodec.keyPictures("\nnonsense\n$a rain\n$b ../../prefs\n$b lava\nshort warp\n$a  fire\n"))
+        // a new choice is the latest, and taking one off leaves the others
+        assertEquals(listOf(b, a), PrefsCodec.withPicture(map, a, "fire").keys.toList())
+        assertEquals(mapOf(b to file), PrefsCodec.withPicture(map, a, null))
+        // the longest set goes first once there are too many
+        val many = (0 until PrefsCodec.MAX_PICTURES + 2).associate { "%016x".format(it) to "code" }
+        val kept = PrefsCodec.keyPictures(PrefsCodec.keyPictures(many))
+        assertEquals(PrefsCodec.MAX_PICTURES, kept.size)
+        assertEquals("%016x".format(2), kept.keys.first())
+    }
+
     @Test fun sectionsKeepOrderAndHiddenOnes() {
         val s = PrefsCodec.sections("playing,-agents,home,shortcuts")
         assertEquals(listOf(DeckSection.Playing, DeckSection.Agents, DeckSection.Home, DeckSection.Shortcuts), s.map { it.section })

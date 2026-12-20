@@ -4,7 +4,6 @@ package dev.orbit.app.notes
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
-import androidx.core.content.FileProvider
 import dev.orbit.shared.ApiResult
 import dev.orbit.shared.RangeReader
 import dev.orbit.shared.VaultEntry
@@ -21,14 +20,14 @@ import kotlin.coroutines.coroutineContext
 
 /**
  * Files of the vault opened inside Orbit (docs/NOTES.md 4). Where the bytes come from, in this order: the copy the
- * person saved to the phone themselves (Save to phone, Downloads/Orbit), then this app's own cache
+ * person saved to the phone themselves (Download), then this app's own cache
  * (`cacheDir/vault-files`, at most [VaultFiles.CACHE_MAX], the files looked at longest ago go first), then a paired PC
  * through `GET /api/vault/file` with this phone's sign-in in the header. Sound and video play straight from the PC a
  * range at a time when it answers Range requests, else from a copy in the cache. Nothing goes to Downloads here.
  */
 class NotesFiles private constructor(private val app: Context) {
     sealed interface Source {
-        /** The person's own saved copy (Downloads/Orbit). */
+        /** The person's own saved copy (the Download folder). */
         class Saved(val uri: Uri) : Source
         /** A copy in this app's cache. */
         class Cached(val file: File) : Source
@@ -107,9 +106,6 @@ class NotesFiles private constructor(private val app: Context) {
             is ApiResult.Err -> throw IOException(if (r.code == 0) AWAY else r.message)
         }
     }
-
-    /** A content link to a cached file another app may read (FileProvider, read-only, for that app only). */
-    fun shareUri(file: File): Uri = FileProvider.getUriForFile(app, "${app.packageName}.files", file)
 
     private fun key(e: VaultEntry): String {
         val ext = e.name.substringAfterLast('.', "").lowercase().filter { it in 'a'..'z' || it in '0'..'9' }.take(8)

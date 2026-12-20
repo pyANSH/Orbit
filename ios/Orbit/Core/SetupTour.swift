@@ -102,6 +102,19 @@ enum SetupTour {
     /// A step is on while any of its parts is on.
     static func isOn(_ s: Step, partOn: (String) -> Bool) -> Bool { s.parts.contains(where: partOn) }
 
+    /// What the switch of a whole step (Settings → Features) turns on: its parts, without those that start off because
+    /// they need a permission or send by themselves (`startsOff`); those have their own switch on the step's page. A
+    /// step of nothing else turns on all of it. Off turns every part off.
+    static func partsToTurnOn(_ s: Step, startsOff: (String) -> Bool) -> [String] {
+        let plain = s.parts.filter { !startsOff($0) }
+        return plain.isEmpty ? s.parts : plain
+    }
+
+    /// The step a page id opens: a step's own id, or the step that has that part ("push" is on Notifications).
+    static func step(_ id: String, in steps: [Step]) -> Step? {
+        steps.first { $0.id == id } ?? steps.first { $0.parts.contains(id) }
+    }
+
     /// How many steps are on, of how many.
     static func count(_ steps: [Step], partOn: (String) -> Bool) -> SetupCount {
         SetupCount(on: steps.filter { isOn($0, partOn: partOn) }.count, total: steps.count)

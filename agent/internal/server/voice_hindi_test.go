@@ -82,7 +82,8 @@ func TestVoiceLanguage(t *testing.T) {
 	me := newMeetEnv(t, nil)
 	me.cfg.Update(func(c *config.Config) error { c.Voice.Enabled = false; return nil })
 	w := me.req("GET", "/api/voice", local, testKey, "")
-	if !strings.Contains(w.Body.String(), `"language":"en","hindi":{"models":["whisper-turbo","whisper-large"],"voice":""}`) {
+	if !strings.Contains(w.Body.String(), `"hindi":{"models":["whisper-turbo","whisper-large"],"voice":""}`) ||
+		!strings.Contains(w.Body.String(), `"language":"en","languages":["en"],"languageChoices":[{"id":"en","name":"English"},`) {
 		t.Fatalf("GET %s", w.Body)
 	}
 	if w := me.req("PUT", "/api/voice", local, testKey, `{"language":"fr"}`); w.Code != 400 || me.cfg.Get().Voice.Language != "" {
@@ -99,6 +100,33 @@ func TestVoiceLanguage(t *testing.T) {
 	}
 	if w := me.req("PUT", "/api/voice", local, testKey, `{"language":"en"}`); w.Code != 200 || me.cfg.Get().Voice.Language != "" {
 		t.Fatalf("en: %d %q", w.Code, me.cfg.Get().Voice.Language)
+	}
+}
+
+// Any number of languages (5.2): one is fixed, more are told apart by the model; English, and English with Hindi, stay
+// in "language", where an older Orbit looks.
+func TestVoiceLanguages(t *testing.T) {
+	me := newMeetEnv(t, nil)
+	me.cfg.Update(func(c *config.Config) error { c.Voice.Enabled, c.Voice.Model = false, "whisper-turbo"; return nil })
+	for _, x := range []struct{ put, lang, list, read string }{
+		{`{"languages":["de"]}`, "en", `["de"]`, "de"},
+		{`{"languages":["en","de","fr","de"]}`, "en", `["en","de","fr"]`, "en,de,fr"},
+		{`{"languages":["hi","en"]}`, "hi-en", `["en","hi"]`, "hi-en"},
+		{`{"languages":["fr","en"]}`, "en", `["fr","en"]`, "fr,en"},
+		{`{"language":"hi-en"}`, "hi-en", `["en","hi"]`, "hi-en"},
+		{`{"languages":["en"]}`, "en", `["en"]`, "en"},
+	} {
+		w := me.req("PUT", "/api/voice", local, testKey, x.put)
+		c := me.cfg.Get().Voice
+		if w.Code != 200 || !strings.Contains(w.Body.String(), `"language":"`+x.lang+`","languages":`+x.list+`,`) ||
+			c.ReadLang() != x.read || c.DictReadLang() != x.read || c.Hindi() != (x.read != "en") {
+			t.Fatalf("%s: %d %+v", x.put, w.Code, c)
+		}
+	}
+	for _, bad := range []string{`[]`, `["xx"]`, `["en","hi","ar","bg","ca","zh","hr","cs","da"]`} {
+		if w := me.req("PUT", "/api/voice", local, testKey, `{"languages":`+bad+`}`); w.Code != 400 {
+			t.Fatalf("%s: %d %s", bad, w.Code, w.Body)
+		}
 	}
 }
 

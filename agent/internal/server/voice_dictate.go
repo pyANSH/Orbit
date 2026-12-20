@@ -684,7 +684,7 @@ func (v *voiceState) dictFinal(c config.Voice, m *dictModels) voice.Transcriber 
 	}
 	h := heavyCommand{v: v, eng: m.read, wait: heavyWait(m.heavy), model: m.heavy, use: useDictation}
 	if c.DictHindi() {
-		h.lang = voice.LangHindiEnglish
+		h.lang = c.DictReadLang()
 	}
 	return h
 }
@@ -805,8 +805,14 @@ func (v *voiceState) dictLangChip() string {
 	switch {
 	case !slices.Contains(config.SpeechHindiModels, c.DictSpeech()):
 		return ""
-	case c.DictHindi():
+	case c.DictHindi() && c.DictReadLang() == config.SpeechHindiEnglish:
 		return "Hindi + English"
+	case c.DictHindi():
+		names := make([]string, len(c.Languages))
+		for i, id := range c.Languages {
+			names[i] = config.SpeechLanguageName(id)
+		}
+		return strings.Join(names, " + ")
 	}
 	return "English"
 }
@@ -834,6 +840,8 @@ func (v *voiceState) dictAct(act string) {
 		if _, err := v.s.cfg.Update(func(c *config.Config) error {
 			if c.Voice.DictHindi() {
 				c.Voice.Dictation.Language = config.SpeechEnglish
+			} else if len(c.Voice.Languages) > 0 {
+				c.Voice.Dictation.Language = "" // the languages chosen for voice
 			} else {
 				c.Voice.Dictation.Language = config.SpeechHindiEnglish
 			}
@@ -1054,6 +1062,7 @@ func (s *Server) getDictation(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) putDictation(w http.ResponseWriter, r *http.Request) {
+	st := s.cfgFor(r)
 	var in struct {
 		On       *bool   `json:"on"`
 		Hold     *string `json:"hold"`
@@ -1081,7 +1090,7 @@ func (s *Server) putDictation(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	cur := s.cfg.Get().Voice
+	cur := st.Get().Voice
 	next := cur // with the speech model asked for (the language follows it)
 	if m := in.Speech; m != nil {
 		if why := dictSpeechWhyNot(*m); why != "" {
@@ -1140,8 +1149,12 @@ func (s *Server) putDictation(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "Choose a microphone above first")
 		return
 	}
-	if _, err := s.cfg.Update(func(c *config.Config) error { c.Voice.Dictation = d; return nil }); err != nil {
+	if _, err := st.Update(func(c *config.Config) error { c.Voice.Dictation = d; return nil }); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if trial(r) {
+		ok(w)
 		return
 	}
 	if d.Pointer != cur.Dictation.Pointer {

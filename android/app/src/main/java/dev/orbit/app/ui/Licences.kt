@@ -34,13 +34,16 @@ import dev.orbit.app.R
 // third-party notices. The texts are the repo's THIRD_PARTY_NOTICES.md, docs/DEPENDENCY_LICENSES.md (the Android
 // libraries) and LICENSE, copied into the assets (licences/) by app/build.gradle.kts at build time.
 
-private const val SOURCE_URL = "https://github.com/pyANSH/Orbit"
+internal const val SOURCE_URL = "https://github.com/pyANSH/Orbit"
 
 /** Settings → About → Privacy: the privacy page (PRIVACY.md in the repository), opened in the browser. */
 internal const val PRIVACY_URL = "https://github.com/pyANSH/Orbit/blob/main/PRIVACY.md"
 
-internal fun openPrivacy(context: Context) {
-    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, PRIVACY_URL.toUri())) }
+internal fun openPrivacy(context: Context) = openWeb(context, PRIVACY_URL)
+
+/** Opens a web page in the browser (Settings → About's links). */
+internal fun openWeb(context: Context, url: String) {
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
 }
 
 private val LICENCE_TEXTS = listOf(

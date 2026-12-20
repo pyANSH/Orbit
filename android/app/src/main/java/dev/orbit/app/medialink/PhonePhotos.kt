@@ -40,7 +40,7 @@ import java.util.Base64
 
 /**
  * Your phone's photos on your PCs (PROTOCOL 45, phone side). A paired PC's dashboard sends `photos_req`; this phone
- * answers that PC directly (`POST /api/phone/photos/{req}` or `…/file`) only when "Share photos with" lists the PC,
+ * answers that PC directly (`POST /api/phone/photos/{req}` or `…/file`) only when the PC is one of those photos are shared with,
  * the request came from someone at that PC (origin local, not relayed) and photo access is granted. Pages are read
  * from MediaStore's Files collection (images and videos, newest first, [Photos.page]) with a small JPEG thumbnail
  * each; one photo goes as the original, or for viewing as a JPEG when a browser can't show it (HEIC, DNG…). Deleting

@@ -32,8 +32,9 @@ import (
 
 const (
 	agentMaxKept     = 300
-	agentMaxBody     = 64 << 10 // reports
-	agentMaxText     = 4 << 10  // alerts and questions
+	agentKeep        = 30 * 24 * time.Hour // then a message deletes itself; an open question never does
+	agentMaxBody     = 64 << 10            // reports
+	agentMaxText     = 4 << 10             // alerts and questions
 	agentMaxOptions  = 6
 	agentDefaultWait = 10 * time.Minute
 	agentMaxWait     = 24 * time.Hour
@@ -90,10 +91,12 @@ type AgentMsg struct {
 	Command string `json:"command,omitempty"`
 	// Fallback: what the agent does if nobody answers before the question expires (shown on the call). On expiry
 	// get_answer tells it to go ahead with it; a permission question's hook denies with it.
-	Fallback  string `json:"fallback,omitempty"`
-	pid       int    // questions from this PC's Orbit mcp: the agent's process (its parent), to wake it (agentwake.go)
-	delivered bool   // the agent read the answer (get_answer, or a wake)
-	askedCall bool   // a call was asked for (the escalation ladder: urgent), even if it didn't ring
+	Fallback string `json:"fallback,omitempty"`
+	// Open: the app's chat to go back to ("Open in T3 Code", agentopen.go): ids only, the link is built here
+	Open      *AgentOpen `json:"open,omitempty"`
+	pid       int        // questions from this PC's Orbit mcp: the agent's process (its parent), to wake it (agentwake.go)
+	delivered bool       // the agent read the answer (get_answer, or a wake)
+	askedCall bool       // a call was asked for (the escalation ladder: urgent), even if it didn't ring
 }
 
 type agentMsgs struct {
@@ -139,6 +142,14 @@ func (s *Server) agentLocked() *agentMsgs {
 			m.State = "expired"
 			s.agentWakeLocked(m.ID)
 			go s.agentStopRing(m)
+		}
+	}
+	if n := len(a.list); n > 0 {
+		a.list = slices.DeleteFunc(a.list, func(m *AgentMsg) bool {
+			return m.State != "open" && now.Sub(m.Created) > agentKeep && now.Sub(m.AnsweredAt) > agentKeep
+		})
+		if len(a.list) != n {
+			s.agentSaveLocked()
 		}
 	}
 	return a
@@ -207,6 +218,7 @@ func init() {
 		s.mux.Handle("POST /api/agent/messages/{id}/answer", s.dev(auth.PermNotify, s.agentAnswer))
 		s.mux.Handle("POST /api/agent/messages/{id}/dismiss", s.dev(auth.PermNotify, s.agentDismiss))
 		s.mux.Handle("POST /api/agent/messages/read", s.dev(auth.PermNotify, s.agentRead))
+		s.mux.Handle("DELETE /api/agent/messages", s.dev(auth.PermNotify, s.agentDeleteAll))
 		s.mux.Handle("DELETE /api/agent/messages/{id}", s.dev(auth.PermNotify, s.agentDelete))
 	})
 }
@@ -218,27 +230,28 @@ func init() {
 // (nextCall); in quiet time or for a muted agent it waits in the inbox (quiet).
 func (s *Server) linkAgentPost(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Kind      string   `json:"kind"`
-		Agent     string   `json:"agent"`
-		Title     string   `json:"title"`
-		Body      string   `json:"body"`
-		Level     string   `json:"level"`
-		Options   []string `json:"options"`
-		AllowText *bool    `json:"allowText"`
-		Timeout   int      `json:"timeout"` // seconds, questions
-		Devices   string   `json:"devices"`
-		Save      *bool    `json:"save"`     // reports: also a note (default true)
-		Urgent    bool     `json:"urgent"`   // same as call
-		Call      bool     `json:"call"`     // questions: ring the phones right away
-		Priority  *bool    `json:"priority"` // with call: through Silent / Do Not Disturb (default true)
-		Reason    string   `json:"reason"`   // why it calls
-		News      bool     `json:"news"`     // with call: news, nothing to answer but OK (reach_me while the user is away)
-		Session   string   `json:"session"`  // the posting session's id (Orbit mcp's "mcp-…"), as in its hook events
-		Fallback  string   `json:"fallback"` // questions: what the agent does if nobody answers in time
-		Project   string   `json:"project"`  // questions: the agent's folder (only its name is kept), its git branch, its app
-		Branch    string   `json:"branch"`
-		App       string   `json:"app"`
-		PID       int      `json:"pid"` // questions from this PC: the agent's process (Orbit mcp's parent), to wake it
+		Kind      string     `json:"kind"`
+		Agent     string     `json:"agent"`
+		Title     string     `json:"title"`
+		Body      string     `json:"body"`
+		Level     string     `json:"level"`
+		Options   []string   `json:"options"`
+		AllowText *bool      `json:"allowText"`
+		Timeout   int        `json:"timeout"` // seconds, questions
+		Devices   string     `json:"devices"`
+		Save      *bool      `json:"save"`     // reports: also a note (default true)
+		Urgent    bool       `json:"urgent"`   // same as call
+		Call      bool       `json:"call"`     // questions: ring the phones right away
+		Priority  *bool      `json:"priority"` // with call: through Silent / Do Not Disturb (default true)
+		Reason    string     `json:"reason"`   // why it calls
+		News      bool       `json:"news"`     // with call: news, nothing to answer but OK (reach_me while the user is away)
+		Session   string     `json:"session"`  // the posting session's id (Orbit mcp's "mcp-…"), as in its hook events
+		Fallback  string     `json:"fallback"` // questions: what the agent does if nobody answers in time
+		Project   string     `json:"project"`  // questions: the agent's folder (only its name is kept), its git branch, its app
+		Branch    string     `json:"branch"`
+		App       string     `json:"app"`
+		PID       int        `json:"pid"`  // questions from this PC: the agent's process (Orbit mcp's parent), to wake it
+		Open      *AgentOpen `json:"open"` // any kind: the app's chat to go back to (agentopen.go), ids only
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 2*agentMaxBody)
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
@@ -287,6 +300,7 @@ func (s *Server) linkAgentPost(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, `kind must be "alert", "question" or "report"`)
 		return
 	}
+	m.Open = agentOpenOf(in.Open, m.Agent)
 	if m.Title == "" {
 		writeErr(w, http.StatusBadRequest, "title is required")
 		return
@@ -432,7 +446,7 @@ func (s *Server) agentAnnounce(m *AgentMsg, all bool) (dnd bool) {
 		if m.Kind == "question" {
 			title = "Urgent · " + title
 		}
-		s.notify(platform.Note{Device: m.Agent, Title: title, Text: text, Args: platform.ToastPrefix + "agent:" + m.ID})
+		s.notify(platform.Note{Device: m.Agent, Title: title, Text: text, Args: platform.ToastPrefix + "agent:" + m.ID, Buttons: agentOpenButtons(m)})
 	}
 	// iPhones can't poll while suspended: a question reaches them by push when the user is away from this PC (a
 	// call pushes in agentRing). Off unless Labs → iPhone push is on (iospush.go).
@@ -447,7 +461,7 @@ func (s *Server) agentAnnounce(m *AgentMsg, all bool) (dnd bool) {
 	}
 	if all {
 		s.send(s.newMsg(model.MsgAlert, model.MsgToAll, model.AlertBody{Title: agentAlertTitle(m.Agent, verb+m.Title), Text: text,
-			DeviceID: s.cfg.ID()}))
+			DeviceID: s.cfg.ID(), Open: m.Open}))
 	}
 	return dnd
 }
@@ -481,11 +495,20 @@ func (s *Server) agentCard(m *AgentMsg) {
 			card.Buttons = append(card.Buttons, platform.IslandButton{ID: "a" + fmt.Sprint(i), Label: o})
 		}
 	}
+	if m.Open != nil && len(card.Buttons) <= 1 { // the island shows 3 buttons: Open in T3 Code only where it fits
+		card.Buttons = append(card.Buttons, platform.IslandButton{ID: "app", Label: m.Open.Label})
+	}
 	card.Buttons = append(card.Buttons, platform.IslandButton{ID: "open", Label: "Open", Primary: true})
 	id, opts := m.ID, slices.Clone(m.Options)
 	s.ShowCard(card, func(b string) {
-		if b == "open" {
+		switch b {
+		case "open":
 			s.agentOpen(id)
+			return
+		case "app":
+			if _, err := s.agentOpenMsg(id); err != nil {
+				logf("agents: open from the island: %v", err)
+			}
 			return
 		}
 		var i int
@@ -732,6 +755,29 @@ func (s *Server) agentRead(w http.ResponseWriter, r *http.Request) {
 	ok(w)
 }
 
+// agentDeleteAll: DELETE /api/agent/messages empties the inbox except the questions still open → {ok, deleted}.
+func (s *Server) agentDeleteAll(w http.ResponseWriter, r *http.Request) {
+	s.amsg.mu.Lock()
+	a := s.agentLocked()
+	var gone []string
+	a.list = slices.DeleteFunc(a.list, func(m *AgentMsg) bool {
+		if m.State == "open" {
+			return false
+		}
+		gone = append(gone, m.ID)
+		return true
+	})
+	if len(gone) > 0 {
+		s.agentSaveLocked()
+	}
+	s.amsg.mu.Unlock()
+	for _, id := range gone {
+		s.HideCard("agent:" + id)
+	}
+	s.events.PublishPerm("agentmsg", auth.PermNotify, nil)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "deleted": len(gone)})
+}
+
 func (s *Server) agentDelete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	s.amsg.mu.Lock()
@@ -902,7 +948,7 @@ func (s *Server) agentRing(m AgentMsg) {
 	}
 	if !quiet {
 		s.notify(platform.Note{Device: m.Agent, Title: "Calling: " + m.Title, Text: cmpOrStr(m.CallReason, "Needs your answer"),
-			Args: platform.ToastPrefix + "agent:" + m.ID})
+			Args: platform.ToastPrefix + "agent:" + m.ID, Buttons: agentOpenButtons(&m)})
 		s.agentCard(&m)
 		if s.cfg.Get().Agents.FullPage { // off (default): the island card and the toast; Open brings the page
 			s.agentOpen(m.ID)
@@ -930,6 +976,7 @@ func (s *Server) agentGetSettings(w http.ResponseWriter, r *http.Request) {
 // agentPutSettings: PUT /api/agent/settings. Absent members stay as they are; "quiet" replaces the hours and the
 // pause together (no "until" = not paused).
 func (s *Server) agentPutSettings(w http.ResponseWriter, r *http.Request) {
+	st := s.cfgFor(r)
 	var in struct {
 		Calls         *bool                     `json:"calls"`
 		Priority      *bool                     `json:"priority"`
@@ -1005,7 +1052,7 @@ func (s *Server) agentPutSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	c, err := s.cfg.Update(func(c *config.Config) error {
+	c, err := st.Update(func(c *config.Config) error {
 		if in.Calls != nil {
 			c.AgentCalls.Off = !*in.Calls
 		}
@@ -1066,6 +1113,10 @@ func (s *Server) agentPutSettings(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if trial(r) {
+		ok(w)
 		return
 	}
 	s.agentQuietEnd() // the quiet time may have ended or moved

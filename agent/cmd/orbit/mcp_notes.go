@@ -82,8 +82,11 @@ var mcpNoteTools = []map[string]any{
 				"items": map[string]any{"type": "object", "properties": map[string]any{"name": map[string]any{"type": "string"},
 					"type": map[string]any{"type": "string"}, "options": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}},
 					"required": []string{"name", "type"}}}}, "name", "fields")},
-	{"name": "db_query", "description": "Query a database's rows by field values (works on any folder of notes).",
-		"inputSchema": schema(map[string]any{"path": str("The database folder (see db_list)."), "where": filterSchema,
+	{"name": "db_query", "description": "Query a database's rows by field values (works on any folder of notes), or the rows of " +
+		"one view of a base (an Obsidian .base file: path ends in .base; where and sort are then the base's own).",
+		"inputSchema": schema(map[string]any{"path": str("The database folder (see db_list), or a .base file (see base_list)."),
+			"view":  str("For a .base: the view's name (default: its first view)."),
+			"where": filterSchema,
 			"sort":  map[string]any{"type": "array", "description": `e.g. [{"field":"due"},{"field":"priority","desc":true}]`, "items": map[string]any{"type": "object"}},
 			"text":  str("Also require these words in the row."),
 			"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 1000, "default": 50}}, "path")},
@@ -93,6 +96,19 @@ var mcpNoteTools = []map[string]any{
 	{"name": "db_update_row", "description": "Change a row's fields (null removes one) and optionally replace its page.",
 		"inputSchema": schema(map[string]any{"path": str("The row's note path (from db_query)."),
 			"props": map[string]any{"type": "object"}, "body": str("New page text (optional).")}, "path")},
+	{"name": "base_list", "description": "List the bases (Obsidian .base files: saved views over the notes, by filters) with their views.",
+		"inputSchema": schema(map[string]any{})},
+	{"name": "base_create", "description": "Create a base (an Obsidian .base file): notes matching filters, shown in views " +
+		"(table, cards, board, calendar). Query it with db_query. Expressions: status == \"todo\", file.inFolder(\"Tasks\"), " +
+		"file.hasTag(\"work\"), due < today(), priority > 2 && !done, x.contains(\"y\").",
+		"inputSchema": schema(map[string]any{"path": str(`Vault path, e.g. "Bases/Open tasks.base" (.base is added).`),
+			"filters": map[string]any{"description": `An expression, or {"and": [...]} / {"or": [...]} / {"not": [...]} of them.`},
+			"formulas": map[string]any{"type": "object", "description": `Computed properties, name → expression, e.g. {"late": "due < today()"}; ` +
+				"read as formula.<name>."},
+			"views": map[string]any{"type": "array", "description": `e.g. [{"type":"table","name":"All","order":["file.name","status","due"],` +
+				`"sort":[{"property":"due","direction":"ASC"}]},{"type":"board","name":"Board","groupBy":{"property":"status"}},` +
+				`{"type":"calendar","name":"Calendar","date":"due"}]. Default: one table.`, "items": map[string]any{"type": "object"}}},
+			"path", "filters")},
 	{"name": "files_put", "description": "Copy a file from this computer into the user's Orbit vault, which syncs it to all their PCs " +
 		"(and their phones can open it). Default folder: Files/.",
 		"inputSchema": schema(map[string]any{"local_path": str("Absolute path of the file on this computer."),
@@ -122,6 +138,7 @@ var mcpNoteHandlers = map[string]noteTool{
 	"notes_list": (*mcpServer).notesList, "notes_move": (*mcpServer).notesMove, "notes_delete": (*mcpServer).notesDelete,
 	"notes_update_props": (*mcpServer).notesProps, "db_list": (*mcpServer).dbList, "db_create": (*mcpServer).dbCreate,
 	"db_query": (*mcpServer).dbQuery, "db_add_row": (*mcpServer).dbAddRow, "db_update_row": (*mcpServer).dbUpdateRow,
+	"base_list": (*mcpServer).baseList, "base_create": (*mcpServer).baseCreate,
 	"files_put": (*mcpServer).filesPut, "files_get": (*mcpServer).filesGet, "notes_import": (*mcpServer).notesImport,
 }
 
@@ -518,6 +535,9 @@ func (s *mcpServer) dbQuery(ctx context.Context, raw json.RawMessage) (string, e
 	if err := args(raw, &a); err != nil {
 		return "", err
 	}
+	if p, _ := a["path"].(string); strings.EqualFold(path.Ext(strings.TrimSpace(p)), ".base") {
+		return s.baseQuery(ctx, a) // no default limit: the view's own limit applies
+	}
 	if _, ok := a["limit"]; !ok {
 		a["limit"] = 50
 	}
@@ -530,6 +550,74 @@ func (s *mcpServer) dbQuery(ctx context.Context, raw json.RawMessage) (string, e
 	}
 	json.Unmarshal(b, &r)
 	return fmt.Sprintf("%d row(s): %s", len(r.Rows), compact(b)), nil
+}
+
+// baseQuery runs one view of a .base (docs/NOTES.md 9).
+func (s *mcpServer) baseQuery(ctx context.Context, a map[string]any) (string, error) {
+	q := map[string]any{"path": a["path"]}
+	for _, k := range []string{"view", "text", "limit"} {
+		if v, ok := a[k]; ok {
+			q[k] = v
+		}
+	}
+	b, err := s.notesJSON(ctx, "db_query", http.MethodPost, "/base/query", q)
+	if err != nil {
+		return "", err
+	}
+	var r struct {
+		Rows  []json.RawMessage `json:"rows"`
+		Total int               `json:"total"`
+	}
+	json.Unmarshal(b, &r)
+	return fmt.Sprintf("%d row(s) of %d: %s", len(r.Rows), r.Total, compact(b)), nil
+}
+
+func (s *mcpServer) baseList(ctx context.Context, raw json.RawMessage) (string, error) {
+	b, err := s.notesJSON(ctx, "base_list", http.MethodGet, "/bases", nil)
+	if err != nil {
+		return "", err
+	}
+	return compact(b), nil
+}
+
+func (s *mcpServer) baseCreate(ctx context.Context, raw json.RawMessage) (string, error) {
+	var a struct {
+		Path     string          `json:"path"`
+		Filters  json.RawMessage `json:"filters"`
+		Formulas json.RawMessage `json:"formulas"`
+		Views    json.RawMessage `json:"views"`
+	}
+	if err := args(raw, &a); err != nil {
+		return "", err
+	}
+	p := strings.Trim(strings.TrimSpace(strings.ReplaceAll(a.Path, "\\", "/")), "/")
+	if p == "" {
+		return "", errors.New("path is required")
+	}
+	if !strings.EqualFold(path.Ext(p), ".base") {
+		p += ".base"
+	}
+	if len(a.Views) == 0 || string(a.Views) == "null" {
+		a.Views = json.RawMessage(`[{"type":"table","name":"Table"}]`)
+	}
+	// in this order in the file: filters, formulas, views (raw, so the agent's key order stays)
+	base := struct {
+		Filters  json.RawMessage `json:"filters,omitempty"`
+		Formulas json.RawMessage `json:"formulas,omitempty"`
+		Views    json.RawMessage `json:"views"`
+	}{a.Filters, a.Formulas, a.Views}
+	if string(base.Formulas) == "null" {
+		base.Formulas = nil
+	}
+	b, err := s.notesJSON(ctx, "base_create", http.MethodPut, "/base?path="+vq(p), map[string]any{"base": base, "ifHash": "new"})
+	if err != nil {
+		return "", err
+	}
+	var f struct {
+		Path string `json:"path"`
+	}
+	json.Unmarshal(b, &f)
+	return fmt.Sprintf("Base created: %s. Query it with db_query (path %q).", f.Path, f.Path), nil
 }
 
 func (s *mcpServer) dbAddRow(ctx context.Context, raw json.RawMessage) (string, error) {

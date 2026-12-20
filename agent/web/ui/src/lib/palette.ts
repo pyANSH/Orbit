@@ -10,6 +10,7 @@ export interface PalItem {
   k: 'Action' | 'Device' | 'Shortcut' | 'Settings' | 'Call' | 'Contact' | 'Clip' | 'Claude'; // Clip: clipboard history (lib/clips.ts); Claude: Ask Claude (lib/intent.ts)
   id: string; label: string; sub?: string; icon: string; text: string; hold?: boolean; boost?: number; score?: number;
   run: () => unknown; // a promise when it does something async (the launcher waits for it, Launcher.svelte)
+  stay?: boolean; // the search stays open: Claude's answer shows there (ClaudeAnswer.svelte)
 }
 
 export interface Contact { name?: string; starred?: boolean; numbers: { number: string; label?: string }[] }

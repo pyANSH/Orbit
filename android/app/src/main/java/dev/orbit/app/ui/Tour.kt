@@ -163,10 +163,6 @@ internal fun tourIcon(name: String): Int = when (name) {
     else -> R.drawable.ic_orbit
 }
 
-/** Full-screen tour (What Orbit can do + Quick start) over whatever opened it. */
-@Composable
-fun TourDialog(onDismiss: () -> Unit, onPermissions: (() -> Unit)? = null) = GuideDialog(emptyList(), onDismiss, onPermissions)
-
 /**
  * The guide over whatever opened it: "New in X" for each of [releases] (newest first; empty = none), then What Orbit
  * can do, then Quick start, whose "Set up permissions" calls [onPermissions] (hidden when null).
@@ -319,7 +315,7 @@ private fun QuickStartPage(onPermissions: (() -> Unit)?, active: Boolean) {
                         if (st.done) "Notifications and staying connected are allowed"
                         else "$missing of ${perms.size} still off · the rest is asked when you turn a feature on"
                     Guide.Step.MODULES -> "Turn on Calls or Notifications" to
-                        if (st.done) "On" else "Settings → Features → Your phone on your PC"
+                        if (st.done) "On" else "Settings → Features"
                 }
                 SettingRow(title, sub, icon = if (st.done) R.drawable.ic_check else R.drawable.ic_chevron_right)
             }

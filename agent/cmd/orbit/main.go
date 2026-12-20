@@ -60,6 +60,8 @@ Commands:
   mcp                            MCP server on stdin/stdout: AI agents (Claude Code…) notify you through Orbit
   hook                           an AI agent's hook (Claude Code, Codex): status, and approvals from the island or phone
   hook install claude|codex      print the hooks to add (--write: merge them into ~/.claude/settings.json)
+  statusline                     Claude Code's status line: shows its usage limits and tells Orbit (JSON on stdin)
+  statusline install             print the setting to add (--write: put it in ~/.claude/settings.json); uninstall too
   agent-pair <pc> <code>         let the AI agents on this machine reach you through Orbit on that PC (Tailscale);
                                  then: mcp --remote <pc>, hook --remote <pc>
   version                        print the version
@@ -82,6 +84,9 @@ func run(args []string) int {
 	}
 	if len(args) > 0 && args[0] == "hook" { // an AI agent's hook (Claude Code, Codex): like mcp, before anything else (hook.go)
 		return runHook(args[1:])
+	}
+	if len(args) > 0 && args[0] == "statusline" { // Claude Code's status line: like hook (statusline.go)
+		return runStatusline(args[1:])
 	}
 	if len(args) > 0 && args[0] == "screen-admin" { // the elevated screen helper: setup, the task, the helper (PROTOCOL 48.4)
 		return screenhelper.Main(args[1:])

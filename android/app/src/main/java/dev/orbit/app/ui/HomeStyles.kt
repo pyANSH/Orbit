@@ -71,7 +71,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.orbit.app.R
 import dev.orbit.app.tags.OwnTags
 import dev.orbit.shared.Device
@@ -100,7 +99,7 @@ internal fun HomeBar(unread: Int, showPlaces: Boolean, onCustomise: () -> Unit, 
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconBtn(R.drawable.ic_search, "Search and commands", cb.palette, tint = c.text)
         Spacer(Modifier.weight(1f))
-        // Same screen as Settings → Appearance → Home.
+        // Opens Settings → Appearance.
         IconBtn(R.drawable.ic_layout, "Customise Home", onCustomise, tint = c.text)
         if (showPlaces && dev.orbit.shared.Features.isOn(dev.orbit.shared.Features.AGENTS)) {
             Box {
@@ -656,17 +655,4 @@ internal suspend fun LazyListState.scrollToKey(key: Any, reduced: Boolean) {
         if (!canScrollForward) return
         scrollBy(layoutInfo.viewportSize.height * 0.8f)
     }
-}
-
-/** Settings → Appearance: Home's look and accent; opens the same Customise sheet as Home's bar. */
-@Composable
-internal fun HomeLookRow(prefs: UiPrefs) {
-    val c = Orbit.colors
-    val layout by prefs.homeLayout.collectAsStateWithLifecycle()
-    var open by remember { mutableStateOf(false) }
-    SettingRow(
-        "Home look", listOf(layout.look.label + if (layout.customised) " (changed)" else "", layout.accent.label).joinToString(" · "),
-        { open = true }, icon = R.drawable.ic_layout,
-    ) { Glyph(R.drawable.ic_chevron_right, c.faint, 18.dp) }
-    if (open) HomeCustomise(prefs) { open = false }
 }

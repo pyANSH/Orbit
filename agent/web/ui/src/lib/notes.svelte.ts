@@ -3,6 +3,8 @@
 import { ApiError, api, enc, hooks, post } from './api';
 import type { ChecklistInfo } from './checklist';
 import { fileKind } from './fileview';
+import type { Host } from './host';
+import { toast } from './ui.svelte';
 
 export type Kind = 'note' | 'file' | 'folder';
 export interface Entry { path: string; kind: Kind; size?: number; mtime?: number; title?: string; tags?: string[]; checklist?: ChecklistInfo } // checklist: lib/checklist.ts
@@ -376,9 +378,36 @@ export function fileIcon(e: Pick<Entry, 'kind' | 'path'>): string {
   if (e.kind === 'folder') return 'folder';
   if (e.kind === 'note') return 'note';
   const x = extOf(e.path);
+  if (x === 'base') return 'dashboard'; // an Obsidian base (lib/bases.ts)
   if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'svg'].includes(x)) return 'image';
   if (isVideo(e.path)) return 'film';
   if (isMedia(e.path)) return 'music';
   if (['zip', '7z', 'rar', 'gz', 'tar'].includes(x)) return 'archive';
   return 'file';
+}
+
+// ---- a note as a file on this computer (a note's "…" menu) ----
+export const revealName = (h: Pick<Host, 'os'>) => (h.os === 'darwin' ? 'Finder' : h.os === 'linux' ? 'Files' : 'File Explorer');
+export const canReveal = $state({ ok: false, asked: false }); // ok: this Orbit has /api/vault/reveal
+// askReveal: once per window: an Orbit with the route refuses an empty path in its own words, one without says 404.
+export async function askReveal() {
+  if (canReveal.asked) return;
+  canReveal.asked = true;
+  try { await post('/api/vault/reveal', { path: '' }); canReveal.ok = true; } catch (e) {
+    const er = e as ApiError;
+    canReveal.ok = er.status === 400 || er.status === 422;
+    if (er.network || er.timeout) canReveal.asked = false;
+  }
+}
+export const reveal = (path: string) => post('/api/vault/reveal', { path }).catch((e) => toast((e as Error).message, { error: true }));
+// absPath: the vault's folder and a path in it, in the way of that folder's system (C:\\Notes\\a.md, /home/me/Notes/a.md).
+export function absPath(root: string, path: string): string {
+  const win = /^[a-z]:|^\\\\/i.test(root) || (root.includes('\\') && !root.startsWith('/')), sep = win ? '\\' : '/';
+  return root.replace(/[\\/]+$/, '') + sep + (win ? path.replace(/\//g, '\\') : path);
+}
+export async function copyPath(path: string) {
+  try {
+    await navigator.clipboard.writeText(absPath((await vault.info()).root, path));
+    toast('Path copied');
+  } catch (e) { toast((e as ApiError).status ? (e as Error).message : 'Couldn’t copy', { error: true }); }
 }

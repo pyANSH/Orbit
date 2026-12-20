@@ -55,6 +55,6 @@ describe('words', () => {
 describe('search finds the choice', () => {
   const win = settingsItems({ mac: false, Here: 'This PC', login: 'Start with Windows', hello: 'Windows Hello' });
   test.each(['adb', 'wireless debugging', 'accessibility', 'control phone', 'without adb', 'orbit app'])('%s', (q) => {
-    expect(searchSettings(q, win).flatMap((h) => h.items.map((i) => i.anchor))).toContain('phone-control');
+    expect(searchSettings(q, win).flatMap((h) => h.items.map((i) => i.anchor))).toContain('share-arrange');
   });
 });

@@ -90,6 +90,7 @@ type musicHub struct {
 	state   musicState
 	frame   musicFrame
 	subs    map[chan any]struct{}
+	deck    map[*deckReader]struct{} // who reads the bars alone (deck.go): they keep the watcher going too
 	mood    music.MoodTracker
 	feat    music.Features
 	trackID string
@@ -101,7 +102,7 @@ func (s *Server) musicHub() *musicHub {
 	if h, ok := musicOf.Load(s); ok {
 		return h.(*musicHub)
 	}
-	h, _ := musicOf.LoadOrStore(s, &musicHub{subs: map[chan any]struct{}{}})
+	h, _ := musicOf.LoadOrStore(s, &musicHub{subs: map[chan any]struct{}{}, deck: map[*deckReader]struct{}{}})
 	return h.(*musicHub)
 }
 
@@ -109,16 +110,26 @@ func (s *Server) musicHub() *musicHub {
 // and whenever their settings change).
 func (s *Server) StartMusic() {
 	s.syncDeskClock()
+	s.syncMusic()
+}
+
+// syncMusic runs the watcher while the music screen is on or somebody reads the bars (deck.go), and only then: one
+// watcher and one loopback, whoever wants them.
+func (s *Server) syncMusic() {
 	c := s.cfg.Get()
 	h := s.musicHub()
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	want := c.Music.Enabled && musicSupported() && !s.opt.Demo // the demo's player plays nothing to hear
+	want := (c.Music.Enabled && musicSupported() || len(h.deck) > 0) && !s.opt.Demo // the demo's player plays nothing to hear
 	switch {
 	case want && h.watch == nil:
+		before := h.watched
 		h.watch, h.watched = make(chan struct{}), make(chan struct{})
 		go func(quit, done chan struct{}) {
 			defer close(done)
+			if before != nil {
+				<-before // the last one lets go of the loopback first
+			}
 			s.musicWatch(quit)
 		}(h.watch, h.watched)
 	case !want && h.watch != nil:
@@ -259,6 +270,12 @@ func (s *Server) musicAnalyse(r *musicRun) {
 			default:
 			}
 		}
+		for d := range h.deck {
+			select {
+			case d.ch <- f.Bands:
+			default:
+			}
+		}
 		h.mu.Unlock()
 	}
 	for {
@@ -325,6 +342,9 @@ func (s *Server) musicPublish() {
 	h.state.Roles = roles
 	h.state.Control = roles["control"]
 	st := h.state
+	if !s.cfg.Get().Music.Enabled { // analysed for the deck only
+		st = musicState{}
+	}
 	for ch := range h.subs {
 		select {
 		case ch <- st:
@@ -342,7 +362,9 @@ func (s *Server) musicView() musicView {
 		Control: nonEmpty(c.Control, "on")}
 	h := s.musicHub()
 	h.mu.Lock()
-	v.State = h.state
+	if c.Enabled { // else it is analysed for the deck only, if at all
+		v.State = h.state
+	}
 	h.mu.Unlock()
 	return v
 }
@@ -352,6 +374,7 @@ func (s *Server) getMusic(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) putMusic(w http.ResponseWriter, r *http.Request) {
+	st := s.cfgFor(r)
 	var in struct {
 		Enabled *bool   `json:"enabled"`
 		Mood    *string `json:"mood"`
@@ -371,7 +394,7 @@ func (s *Server) putMusic(w http.ResponseWriter, r *http.Request) {
 		return v, nil
 	}
 	var err error
-	_, uerr := s.cfg.Update(func(c *config.Config) error {
+	_, uerr := st.Update(func(c *config.Config) error {
 		m := &c.Music
 		if in.Enabled != nil {
 			if *in.Enabled && !musicSupported() {
@@ -393,6 +416,10 @@ func (s *Server) putMusic(w http.ResponseWriter, r *http.Request) {
 	})
 	if uerr != nil {
 		writeErr(w, http.StatusBadRequest, uerr.Error())
+		return
+	}
+	if trial(r) {
+		ok(w)
 		return
 	}
 	s.StartMusic()

@@ -14,7 +14,8 @@
   // top, each with Open settings (the agent opens the system page) or its command with Copy; the page refetches on
   // focus, so coming back from the settings clears it. Until then the mouse stays here. "how": "keys" (Linux on
   // Wayland) says Ctrl+Alt and an arrow key instead of pushing the mouse off the side. On a system that can't share
-  // at all ("can" false) only the "accept" row shows.
+  // at all ("can" false) only the phones and how they are controlled show. Copy and paste across devices and the
+  // brightness keys are always on (the settings file has them).
   // A phone's row also carries how this PC controls it (the Orbit app or Wireless debugging, PhoneControl.svelte,
   // CTRL-CONTRACT 3), and its "setup" line says which of the two needs setting up ("why").
   // There's no limit on how many devices are placed: only room beside the screens.
@@ -22,7 +23,7 @@
   import { onMount } from 'svelte';
   import Icon from './Icon.svelte';
   import PhoneControl from './PhoneControl.svelte';
-  import { DIFF, stateOf } from '../lib/phonecontrol';
+  import { DIFF, stateOf, twoWays } from '../lib/phonecontrol';
   import { pc, watchPhoneControl } from '../lib/phonecontrol.svelte';
   import { dragDone, fixNeed, loadShare, moveScreen, setDevices, setOption, setSound, sm } from '../lib/sharemouse.svelte';
   import { host } from '../lib/session.svelte';
@@ -57,7 +58,8 @@
   const listed = $derived(share ? [...placed, ...share.devices.filter((d) => !placed.includes(d))] : []);
   // a phone's way of control, when the agent offers the choice
   const ctlOf = (d: ShareDevice) => (d.kind === 'phone' && pc.known ? pc.list.find((p) => p.id === d.id) : undefined);
-  const anyCtl = $derived(listed.some((d) => !!ctlOf(d)));
+  const anyCtl = $derived(listed.some((d) => twoWays(ctlOf(d))));
+  const restPhones = $derived(pc.known ? pc.list.filter((p) => !share?.can || !share.devices.some((d) => d.id === p.id)) : []);
   const besideWord = $derived(many ? 'your screens' : 'your screen');
 
   const px = (r: Rect) => toPx(v!, r);
@@ -375,8 +377,7 @@
             {#if d.state !== 'ready' && !ctlSays}<small class="st {d.state}">{st.line}</small>{/if}
             {#if !isPlaced(share, d) && !roomFor[d.id]}<small>No free spot beside {besideWord} for it. Move a device along its side, or take one off, to make room.</small>{/if}
             {#if d.state === 'setup' && !ctlSays}
-              {#if d.why === 'adb'}<button type="button" class="link press" onclick={() => openSheet('mirror', d.id)}>Set up Wireless debugging</button>
-              {:else if !d.why}<button type="button" class="link press" onclick={() => openSheet('settings', 'feature:phone-screen')}>Open Phone screen</button>{/if}
+              <button type="button" class="link press" onclick={() => openSheet('mirror', d.id)}>Open Phone screen</button>
             {/if}
           </span>
           {#if isPlaced(share, d)}
@@ -398,28 +399,34 @@
     {#if anyCtl}<p class="hint sub diff">{DIFF}</p>{/if}
   {/if}
 
+  {#if share.devices.some((d) => d.kind === 'pc')}
   <div class="group">
-    <div class="row" id="s-share-clip"><Icon name="clipboard" /><span class="grow">Copy and paste across devices
-      <small>Copy on one device and paste on the one the mouse is on. Between two PCs this carries files too, and a file dragged from a Mac to the side of its screen goes on to the PC there.</small></span>
-      <button type="button" class="switch" role="switch" aria-checked={share.clipboard} aria-label="Copy and paste across devices" onclick={() => setOption('clipboard', !share.clipboard)}></button></div>
-    <div class="row" id="s-share-bright"><Icon name="sun" /><span class="grow">Brightness keys follow the pointer
-      <small>A Mac’s brightness keys change the screen the pointer is on: an external monitor, or the screen of the PC the mouse went to. A monitor whose cable carries no brightness commands is dimmed in software.</small></span>
-      <button type="button" class="switch" role="switch" aria-checked={share.bright} aria-label="Brightness keys follow the pointer" onclick={() => setOption('bright', !share.bright)}></button></div>
     {#each share.devices.filter((d) => d.kind === 'pc') as d (d.id)}
       <div class="row" id={`s-share-sound-${d.id}`}><Icon name="speaker" /><span class="grow">Play {d.name}’s sound on {host.here}
         <small>{soundLine(d, host.here)}</small></span>
         <button type="button" class="switch" role="switch" aria-checked={!!d.sound} aria-label={`Play ${d.name}’s sound on ${host.here}`} onclick={() => setSound(d.id, !d.sound)}></button></div>
     {/each}
   </div>
+  {/if}
   {@render accept()}
 {/if}
 
 {#snippet accept()}
+  {#if restPhones.length}<!-- phones the drawing doesn't list: how this PC controls them -->
+    <h3 class="label">Your phones</h3>
+    <div class="group devs">
+      {#each restPhones as p (p.id)}
+        <div class="row dev"><Icon name="phone" /><span class="grow">{p.name}</span><div class="via"><PhoneControl {p} /></div></div>
+      {/each}
+    </div>
+  {/if}
+  {#if share && !share.accept}<!-- part of the page's one switch; off alone only when it was turned off before -->
   <div class="group">
-    <div class="row" id="s-share-accept"><Icon name="pc" /><span class="grow">Let my other PCs use their mouse and keyboard here
-      <small>{share?.accept ? `When their mouse comes over to ${host.here}, it works here.` : 'Their mouse stops at the side of their screen.'}</small></span>
-      <button type="button" class="switch" role="switch" aria-checked={share?.accept} aria-label="Let my other PCs use their mouse and keyboard here" onclick={() => share && setOption('accept', !share.accept)}></button></div>
+    <div class="row"><Icon name="pc" /><span class="grow">Your other PCs can’t use their mouse and keyboard here
+      <small>Their mouse stops at the side of their screen.</small></span>
+      <button type="button" class="btn sm press" onclick={() => setOption('accept', true)}>Allow</button></div>
   </div>
+  {/if}
 {/snippet}
 
 <style>

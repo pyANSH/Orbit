@@ -72,10 +72,20 @@ var (
 	IslandCornerStyles   = []string{CornersRound, CornersSoft, CornersSquare}
 )
 
-// DefaultIslandLook is a new install's look: Notch, Card, Follows the music, Thin line, Round, the shortcuts as
+// DefaultIslandLook was every new install's look before 5.2, and is the Mac's (DefaultLookOn): Notch, Card, Follows the music, Thin line, Round, the shortcuts as
 // icons and Orbit's accent.
 var DefaultIslandLook = IslandLook{Rest: RestNotch, Player: PlayerCard, Background: BgArt, Outline: OutlineThin,
 	Corners: CornersRound}
+
+// DefaultLookOn is the one look Orbit gives the island on goos since 5.2 (the dashboard no longer picks one): on the Mac
+// DefaultIslandLook, which hangs from the notch; elsewhere a line at rest and a compact, see-through, soft island
+// without an outline.
+func DefaultLookOn(goos string) IslandLook {
+	if goos == "darwin" {
+		return DefaultIslandLook
+	}
+	return IslandLook{Rest: RestLine, Player: PlayerCompact, Background: BgGlass, Outline: OutlineNone, Corners: CornersSoft}
+}
 
 // pick is v when it is one of vals, else def.
 func pick(v string, vals []string, def string) string {

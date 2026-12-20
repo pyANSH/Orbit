@@ -66,7 +66,7 @@ export const callQuery = (a: IntentAnswer | null) => {
 export function saidItems(a: IntentAnswer | null, c: PalCtx, x: SaidCtx): PalItem[] {
   if (!a || !a.q) return [];
   const it = a.intent;
-  if (!it) return a.claude ? [{ k: 'Claude', id: 'i|claude', label: `Ask Claude: ${a.q}`, sub: 'Sends this to Claude Code', icon: 'message', text: a.q, run: () => x.ask(a.q) }] : [];
+  if (!it) return a.claude ? [{ k: 'Claude', id: 'i|claude', label: `Ask Claude: ${a.q}`, sub: 'The answer shows here', icon: 'message', text: a.q, stay: true, run: () => x.ask(a.q) }] : [];
   const row = (r: Omit<PalItem, 'k' | 'label' | 'text'> & { label?: string }): PalItem => ({ k: 'Action', label: it.text, text: a.q, ...r });
   const dev = (id = it.device) => c.devices.find((d) => d.id === id) || null;
   const sub = (d: Device) => [isSelf(d, c.selfId) ? c.here || 'This PC' : KIND_LABEL[d.kind || ''] || 'Device', metaLine(d)].join(' · ');
@@ -126,14 +126,14 @@ export function saidItems(a: IntentAnswer | null, c: PalCtx, x: SaidCtx): PalIte
   return [];
 }
 
-// withSaid: the palette's results with what was understood on top, and Ask Claude at the end only when nothing else
-// was found or the text reads like a sentence (3 words or more). A row the terse search already found keeps its place
+// withSaid: the palette's results with what was understood on top, and Ask Claude at the end: whatever isn't one of
+// Orbit's commands can go to Claude. A row the terse search already found keeps its place
 // (terse searches rank as they always did: "lock" still puts the device locked most often first).
 export function withSaid(items: PalItem[], said: PalItem[]): PalItem[] {
   const claude = said.find((s) => s.k === 'Claude');
   const top = said.filter((s) => s.k !== 'Claude' && !items.some((i) => i.id === s.id));
   const out = [...top, ...items].slice(0, 10);
-  if (claude && (!out.length || claude.text.trim().split(/\s+/).length >= 3)) out.push(claude);
+  if (claude) out.push(claude);
   return out;
 }
 

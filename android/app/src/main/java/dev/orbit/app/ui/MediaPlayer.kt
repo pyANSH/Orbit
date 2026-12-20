@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -57,6 +58,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -153,18 +155,6 @@ private fun PlayHereButton(d: Device) {
         { PcMedia.toggleListen(ctx, d.id, d.name) }, tint = if (here) Orbit.colors.accent else Orbit.colors.text)
 }
 
-/** The full player's labelled form of [PlayHereButton]. */
-@Composable
-private fun PlayHereChip(d: Device) {
-    if (!PcMedia.canListen(d)) return
-    val ctx = LocalContext.current
-    val running by PcMedia.running.collectAsState()
-    val here = running[MediaLinks.LISTEN]?.pcId == d.id
-    TextChip(if (here) "Back to ${d.name}" else "Play on this phone", selected = here, icon = R.drawable.ic_headphones) {
-        PcMedia.toggleListen(ctx, d.id, d.name)
-    }
-}
-
 @Composable
 private fun FullPlayer(
     d: Device, players: List<Device>, isSelf: Boolean, busy: Set<String>, cb: MediaCallbacks,
@@ -196,7 +186,6 @@ private fun FullPlayer(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { Transport(d, m, busy, cb, small = false) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutputChip(m.output ?: "Output") { if (d.agent) outputsOpen = true else cb.phoneOutput(d) }
-            if (!isSelf) PlayHereChip(d)
         }
         if (players.size > 1) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -226,7 +215,6 @@ fun MediaCard(d: Device, isSelf: Boolean, busy: Set<String>, cb: MediaCallbacks)
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutputChip(m.output ?: "Output", Modifier.weight(1f, fill = false)) { if (d.agent) outputsOpen = true else cb.phoneOutput(d) }
             Spacer(Modifier.weight(1f))
-            if (!isSelf) PlayHereButton(d)
             Transport(d, m, busy, cb, small = true)
         }
     }
@@ -306,33 +294,55 @@ private fun OutputChip(label: String, modifier: Modifier = Modifier, onClick: ()
     }
 }
 
-/** PROTOCOL 22.3: `GET /api/audio/outputs` of a PC, the current one checked; a tap sets it. */
+/**
+ * Where a PC's media plays: one list, one tap. The PC's own speakers first (PROTOCOL 22.3, `GET /api/audio/outputs`),
+ * then the other devices: this phone, when the PC can send it its sound (29.5).
+ */
 @Composable
 private fun AudioOutputSheet(d: Device, cb: MediaCallbacks, onDismiss: () -> Unit) {
     val c = Orbit.colors
+    val ctx = LocalContext.current
+    val running by PcMedia.running.collectAsState()
+    val here = running[MediaLinks.LISTEN]?.pcId == d.id
     var result by remember { mutableStateOf<ApiResult<AudioOutputs>?>(null) }
     LaunchedEffect(d.id) { result = cb.outputs(d) }
     OrbitSheet(onDismiss, null) {
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
-            Text("Output · ${d.name}", style = MaterialTheme.typography.titleMedium, color = c.text)
-            Spacer(Modifier.height(12.dp))
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
+            Text("Play on", style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.semantics { heading() })
+            SectionLabel(d.name)
             when (val r = result) {
                 null -> Text("Loading…", style = MaterialTheme.typography.bodySmall, color = c.muted)
                 is ApiResult.Err -> Text(
-                    if (r.code == 404) "Update Orbit on ${d.name} to switch outputs" else r.message,
+                    if (r.code == 404) "Update Orbit on ${d.name} to switch speakers" else r.message,
                     style = MaterialTheme.typography.bodySmall, color = c.bad,
                 )
                 is ApiResult.Ok -> if (r.value.outputs.isEmpty()) {
-                    Text("No outputs found", style = MaterialTheme.typography.bodySmall, color = c.muted)
+                    Text("No speakers found", style = MaterialTheme.typography.bodySmall, color = c.muted)
                 } else Panel {
                     r.value.outputs.forEachIndexed { i, o ->
                         if (i > 0) Divider()
-                        SettingRow(o.name.ifBlank { o.id }, onClick = { cb.setOutput(d, o); onDismiss() }, icon = R.drawable.ic_speaker) {
-                            if (o.default) Glyph(R.drawable.ic_check, c.live, 18.dp, description = "Current")
+                        OutputRow(o.name.ifBlank { o.id }, R.drawable.ic_speaker, current = o.default && !here) {
+                            if (here) PcMedia.toggleListen(ctx, d.id, d.name)
+                            cb.setOutput(d, o)
+                            onDismiss()
                         }
+                    }
+                }
+            }
+            if (PcMedia.canListen(d)) {
+                SectionLabel("Other devices")
+                Panel {
+                    OutputRow("This phone", R.drawable.ic_phone, current = here) {
+                        if (!here) PcMedia.toggleListen(ctx, d.id, d.name)
+                        onDismiss()
                     }
                 }
             }
         }
     }
 }
+
+/** One place to play on: picked with one tap, the current one checked (and said). */
+@Composable
+private fun OutputRow(name: String, icon: Int, current: Boolean, onClick: () -> Unit) =
+    SettingRow(name, onClick = onClick, icon = icon) { if (current) Glyph(R.drawable.ic_check, Orbit.colors.live, 18.dp, description = "Playing here") }

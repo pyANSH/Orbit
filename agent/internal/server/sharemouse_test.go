@@ -518,22 +518,23 @@ func TestSharePCLinkEndToEnd(t *testing.T) {
 func TestShareClipRules(t *testing.T) {
 	useShareHost(t, &fakeShareHost{}, nil)
 	f := newShareFeat(t, &fakeScreen{})
+	dev := model.Device{ID: "pc-b", Name: "B", Kind: "pc", OS: "windows"}
 	f.desk.snap, f.desk.priv = "hunter2", true
-	if _, ok := f.srv.shareClipOut(); ok {
+	if _, ok := f.srv.shareClipOut(dev); ok {
 		t.Fatal("a sensitive clip went over")
 	}
 	f.desk.priv = false
 	f.srv.clip.remember(clipHash("hunter2")) // clipboard sync already sent it
-	if _, ok := f.srv.shareClipOut(); ok {
+	if _, ok := f.srv.shareClipOut(dev); ok {
 		t.Fatal("sent twice")
 	}
 	f.desk.snap = "new text"
-	if text, ok := f.srv.shareClipOut(); !ok || text != "new text" {
+	if text, ok := f.srv.shareClipOut(dev); !ok || text != "new text" {
 		t.Fatal("not sent")
 	}
 	f.cfg.Update(func(c *config.Config) error { c.ShareMouse.Clipboard = false; return nil })
 	f.desk.snap = "newer"
-	if _, ok := f.srv.shareClipOut(); ok {
+	if _, ok := f.srv.shareClipOut(dev); ok {
 		t.Fatal("sent with copy and paste off")
 	}
 }
@@ -647,10 +648,17 @@ func TestShareMouseCrossAndBack(t *testing.T) {
 	h.filter.Mouse(sharemouse.Event{Kind: sharemouse.EvMove, DX: 3, DY: -5}, false, now) // up, into B
 	h.filter.Key(sharemouse.Key{VK: sharemouse.VKLControl, Scan: 0x1D}, false, false, now)
 	h.filter.Key(sharemouse.Key{VK: sharemouse.VKLMenu, Scan: 0x38}, false, false, now)
-	waitUntil(t, func() bool { return len(kinds(fsB.all())) >= 3 })
+	// The arrival's move and this one may come as one (mergeLine): wait for the keys, not for a number of events.
+	reached := func(want ...string) func() bool {
+		return func() bool {
+			got := kinds(fsB.all())
+			return !slices.ContainsFunc(want, func(k string) bool { return !slices.Contains(got, k) })
+		}
+	}
+	waitUntil(t, reached("vk:162", "vk:164"))
 	h.filter.Key(sharemouse.Key{VK: sharemouse.VKEscape, Scan: 0x01}, false, false, now)
 	waitUntil(t, func() bool { ph, _ := st.m.Where(); return ph == sharemouse.Home })
-	waitUntil(t, func() bool { got := kinds(fsB.all()); return len(got) >= 6 })
+	waitUntil(t, reached("vk:164:up", "vk:162:up"))
 	got := kinds(fsB.all())
 	for _, k := range got {
 		if k == "vk:27" {

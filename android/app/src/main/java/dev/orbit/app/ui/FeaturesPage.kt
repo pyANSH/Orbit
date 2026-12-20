@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -26,24 +27,28 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.orbit.app.R
 import dev.orbit.app.agent.AgentCallCenter
 import dev.orbit.app.data.FeatureSwitches
+import dev.orbit.app.data.OrbitSettings
 import dev.orbit.app.find.Ringer
 import dev.orbit.app.medialink.LinkService
+import dev.orbit.app.medialink.ScreenshotWatcher
+import dev.orbit.app.notify.OrbitNotificationListener
 import dev.orbit.shared.MediaLinks
 import dev.orbit.app.data.SettingsData
 import dev.orbit.shared.Feature
 import dev.orbit.shared.FeatureGroup
 import dev.orbit.shared.Features
+import dev.orbit.shared.PermFeatures
 import dev.orbit.shared.ShownFeature
+import kotlinx.coroutines.launch
 
-// Settings → Features: the shown features (features.json "shownFeatures") under their seven groups ("featureGroups"),
-// one row each (icon, name, what you get, a switch, an arrow), as the dashboard has them (lib/featuregroups.ts). A
-// shown feature is one or more of this phone's switches, its parts (features.json "features"); it is on while any part
-// here is on. Its switch turns on its main parts (each part through the flow it always had: a module's disclosure and
-// permissions, the calendar's permission, so turning on asks only for what those parts need) and turns off all of them.
-// The row opens its page (SettingsScreen): a feature of one part here opens that part's page (its switch, its line,
-// every setting whose index item names it: SettingsBlocks.kt); one of several parts opens its own page with a switch
-// per part, each part's settings under its switch while it's on. Off hides the part's settings, its Home blocks and
-// its Quick search results; its settings are kept for when it comes back.
+// Settings → Features: the shown features (features.json "shownFeatures") under their groups ("featureGroups"), one row
+// each (icon, name, what you get, a switch, an arrow), as the dashboard has them (lib/featuregroups.ts). A shown feature
+// is one or more of this phone's switches, its parts (features.json "features"); it is on while any part here is on. Its
+// switch turns on its main parts (each part through the flow it always had: a module's disclosure and permissions, the
+// calendar's permission, so turning on asks only for what those parts need) and turns off all of them. The row opens
+// its page (SettingsScreen): how it stands, the settings of its parts, and what is still missing. Off hides the part's
+// settings, its Home blocks and its Quick search results; its settings are kept for when it comes back. A switch in
+// features.json "alwaysOn" (Downloads) has no row.
 
 internal fun featuresJson(context: Context): String? =
     runCatching { context.assets.open("features.json").bufferedReader().use { it.readText() } }.getOrNull()
@@ -72,6 +77,8 @@ fun rememberFeatureSetter(vm: MainViewModel): (String, Boolean) -> Unit {
     val notifications = rememberModuleSetter(vm, ModuleIds.NOTIFICATIONS, "Notifications")
     val remote = rememberModuleSetter(vm, ModuleIds.REMOTE, "Remote control")
     val calendar = rememberCalendarSetter()
+    val ask = rememberRowAsker { permissionsChanged(context, vm) }
+    val scope = rememberCoroutineScope()
     return { id, on ->
         when (id) {
             Features.CALLS -> calls(on)
@@ -80,9 +87,20 @@ fun rememberFeatureSetter(vm: MainViewModel): (String, Boolean) -> Unit {
             Features.CLIPBOARD -> vm.setClipboardSync(on)
             Features.CALENDAR -> calendar(on)
             Features.OTHER_NOTIFICATIONS -> vm.setShowOtherNotifications(on)
+            // "Pause the others" is shared by every device (docs/SYNC.md §1): turned on here it is on everywhere. Media off
+            // stops it on this phone alone, so turning the part off changes nothing for the others.
+            Features.SYNC -> if (on) {
+                FeatureSwitches.set(context, id, true)
+                vm.setSyncMedia(true)
+                if (!OrbitNotificationListener.isEnabled(context)) ask(PermFeatures.LISTENER)
+            }
             else -> if (id in Features.NEW_ON_ANDROID) {
                 FeatureSwitches.set(context, id, on)
                 if (!on) stopNow(context, id)
+                if (on && id == Features.SCREENSHOTS) {
+                    scope.launch { OrbitSettings.get(context).filesAllOn() }
+                    if (!ScreenshotWatcher.hasPermission(context)) ask(PermFeatures.PHOTOS)
+                }
             }
         }
     }
@@ -90,21 +108,18 @@ fun rememberFeatureSetter(vm: MainViewModel): (String, Boolean) -> Unit {
 
 /** The words of a feature's page. */
 object FeatureText {
-    const val TURN_ON = "Turn it on to see its settings."
     /** A feature's page while it's off: Features is the one place with its switch. */
     const val OFF_HERE = "Off — turn on in Features"
     const val NOTHING_TO_SET = "Nothing to set here: it works by itself while it’s on."
     const val INTRO = "Turn off what you don’t use. Its settings are kept for when you turn it back on."
-    /** A feature of several parts while it's off: its page has a switch per part below. */
-    const val SOME_PARTS = "Turn it all on here, or only what you want below."
 
     /**
      * A part's name on its feature's page, when its own would repeat the feature's (the dashboard's partWords): what it
      * does instead.
      */
-    private val PART_NAME = mapOf(Features.FIND to "Ring a lost device", Features.MEDIA to "Control what’s playing")
+    private val PART_NAME = mapOf(Features.FIND to "Ring a lost device", Features.MEDIA to "Control what’s playing", Features.SYNC to "Pause the others")
 
-    fun partName(part: Feature, shown: ShownFeature): String = PART_NAME[part.id]?.takeIf { part.name == shown.name } ?: part.name
+    fun partName(part: Feature, shown: ShownFeature): String = PART_NAME[part.id]?.takeIf { part.name == shown.name || part.id == Features.SYNC } ?: part.name
 }
 
 /**
@@ -174,21 +189,20 @@ private fun FeatureRow(name: String, line: String, icon: Int?, on: Boolean, onOp
     }
 }
 
+/** The row title of feature [id]'s switch when that switch was a setting before (Calls & SMS, Notifications, Calendar…). */
+internal fun masterTitle(id: String): String? =
+    FeatureTable.row(id)?.master?.let { m -> SettingsCats.ITEMS.firstOrNull { it.id == m }?.target }
+
 /**
- * The top of a feature's page: what you get and its switch (the same switch as its row in Features). A feature whose
- * switch was a setting before (Calls & SMS, Notifications, Calendar…) is that setting: its search result lands here.
+ * The top of a feature's page: what you get and how it stands (its switch is its row in Features). A feature whose
+ * switch was a setting before is that setting: its search result lands here.
  */
 @Composable
-fun FeatureTop(
-    id: String, page: SettingsCat, line: String?, on: Boolean, title: String = page.label, switch: Boolean = true,
-    onSwitch: (Boolean) -> Unit,
-) {
-    val master = FeatureTable.row(id)?.master?.let { m -> SettingsCats.ITEMS.firstOrNull { it.id == m }?.target }
+fun FeatureTop(id: String, page: SettingsCat, line: String?, on: Boolean) {
+    val master = masterTitle(id)
     Panel {
         Box(if (master != null) settingHighlight(master) else Modifier) {
-            // [switch] = false: a feature's own page, whose on/off is its row in Features (the one master switch).
-            if (switch) SettingRow(title, line, { onSwitch(!on) }, icon = page.icon) { OrbitSwitch(on, onSwitch) }
-            else SettingRow(title, line, icon = page.icon) { FeatureState(on) }
+            SettingRow(page.label, line, icon = page.icon) { FeatureState(on) }
         }
     }
 }
@@ -209,7 +223,7 @@ fun FeatureOffNote(onFeatures: () -> Unit) {
     }
 }
 
-/** The one quiet line of a feature's page: off ("Turn it on…") or nothing to set. */
+/** The one quiet line of a feature's page: off or nothing to set. */
 @Composable
 fun FeatureNote(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = Orbit.colors.muted, modifier = Modifier.padding(start = 4.dp, top = 12.dp))

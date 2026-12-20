@@ -3,6 +3,7 @@
 package config
 
 import (
+	"encoding/json"
 	"fmt"
 	"runtime"
 	"slices"
@@ -142,9 +143,50 @@ func (i *Island) followLook() {
 	i.Design, i.Layout = platform.LegacyDesignOf(l), platform.LegacyLayoutOf(l)
 }
 
-// newLook is a new install's look: the Notch, showing (DefaultIslandLook).
+// newLook is a new install's look (platform.DefaultLookOn), showing, and how it opens.
 func (i *Island) newLook() {
-	i.SetLook(platform.DefaultIslandLook)
+	i.SetLook(platform.DefaultLookOn(islandOS))
+	i.Opening = defaultOpeningOn(islandOS)
+}
+
+// defaultOpeningOn is the opening of a new install on goos: Snappy, on the Mac DefaultOpening.
+func defaultOpeningOn(goos string) string {
+	if goos == "darwin" {
+		return DefaultOpening
+	}
+	return "snappy"
+}
+
+// migrateIslandLook gives an island whose look nobody chose the 5.2 one. A look was always stored, so "nobody chose"
+// is a stored look that is one of the defaults Orbit had: 5.0's, or the one an island from before 5.0 moved to. Any
+// other look stays, and one picked later (the settings file) is never touched: it runs on files from before 5.2 only.
+func migrateIslandLook(raw map[string]json.RawMessage, i *Island) {
+	if !before52(raw) || islandOS == "darwin" {
+		return
+	}
+	l := i.Look()
+	if slices.Contains(Rests, i.Rest) {
+		l.Rest = i.Rest // the shape, also while the bar is off (4.9's default on Windows)
+	}
+	old, _ := platform.IslandLookOfDesign(defaultDesignOn(islandOS))
+	fresh := i.Rest == "" && i.DesignName() == defaultDesignOn(islandOS)
+	if !fresh && l != platform.DefaultIslandLook && l != old {
+		return
+	}
+	opening := i.Opening
+	i.newLook()
+	if ValidOpening(opening) && opening != DefaultOpening {
+		i.Opening = opening
+	}
+}
+
+// SetShown shows the island or turns it off (island.media). Turned on again it starts over: back in its place, and
+// opened from the screen's edge.
+func (i *Island) SetShown(on bool) {
+	if on && !i.Media {
+		i.Pos, i.Side, i.Reveal = nil, DefaultSide, i.Bar
+	}
+	i.Media = on
 }
 
 // fixLook fills in the look's choices of a config written before them (no island.rest) from its design, so the

@@ -166,6 +166,8 @@ fun DeviceScreen(
                 }
                 if (children.isNotEmpty()) Accessories(children, state, cb.open)
                 FindSection(d, state, settings, cb)
+                // Developer: only on this phone's page, and only while it is in use.
+                if (isSelf) WirelessDebugging(state)
                 if (d.online && Actions.SHUTDOWN in d.actions) {
                     Spacer(Modifier.height(8.dp))
                     SlideToConfirm("Slide to shut down", { cb.run(d, Actions.SHUTDOWN) })

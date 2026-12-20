@@ -24,7 +24,8 @@ class FeatureGroupsTest {
             // Every switch of this phone is in exactly one shown feature, and nothing else is.
             val inShown = shown.flatMap { it.parts }
             assertEquals(inShown.size, inShown.toSet().size, "$p: a part in two shown features")
-            assertEquals(parts.toSet(), inShown.toSet(), p)
+            // but the ones that are always on (Downloads), which no phone lists.
+            assertEquals(parts.toSet() - Features.alwaysOn(json()), inShown.toSet(), p)
             shown.forEach { f ->
                 assertTrue(f.main.isNotEmpty() && f.parts.containsAll(f.main), "$p ${f.id}: main ${f.main} of ${f.parts}")
                 assertEquals(emptyList(), Features.problems(Feature(f.id, f.name, f.line)), "$p ${f.id}")
@@ -34,12 +35,13 @@ class FeatureGroupsTest {
 
     @Test fun androidShowsOnlyItsOwnPartsWithItsOwnWords() {
         val shown = Features.groups(json()).flatMap { it.features }.associateBy { it.id }
-        // Screens' main part (Phone screen) is the PCs': on the phone its switch turns on what it has here.
-        assertEquals(listOf(Features.SCREEN), shown.getValue("screen").parts)
-        assertEquals(listOf(Features.SCREEN), shown.getValue("screen").main)
-        // Media's switch turns on media, not Do Not Disturb sync, which stays a part of its own.
+        // Screens and control: Phone screen and Shared mouse are the PCs'; the phone has the screen and the mouse.
+        val screen = shown.getValue("screen")
+        assertEquals("Screens and control", screen.name)
+        assertEquals(setOf(Features.SCREEN, Features.REMOTE), screen.parts.toSet())
+        // One switch for each: it turns on everything the feature has here.
         assertEquals(listOf(Features.MEDIA, Features.SYNC), shown.getValue("media").parts)
-        assertEquals(listOf(Features.MEDIA), shown.getValue("media").main)
+        shown.values.forEach { assertEquals(it.parts.toSet(), it.main.toSet(), it.id) }
         // Automations is only the calendar here, in the phone's words.
         assertEquals(listOf(Features.CALENDAR), shown.getValue("automation").parts)
         assertEquals("Calendar", shown.getValue("automation").name)
@@ -48,6 +50,23 @@ class FeatureGroupsTest {
         // The PCs' own features aren't on the phone.
         listOf("island", "quick-search", "voice", "downloads").forEach { assertNull(shown[it], it) }
         assertTrue(Features.groups(json()).none { g -> g.features.isEmpty() })
+    }
+
+    @Test fun downloadsAreAlwaysOnAndNeverListed() {
+        assertEquals(setOf("downloads"), Features.alwaysOn(json()))
+        assertEquals(emptySet(), Features.alwaysOn(null))
+        // An always-on switch is in no list and no count, also from a file that still shows it.
+        val file = sample.replaceFirst("{", """{"alwaysOn":["a"],""")
+        assertEquals(listOf("b"), Features.shown(file).first { it.id == "ab" }.parts)
+        assertTrue(Features.groups(file).flatMap { it.features }.none { "a" in it.parts })
+        assertNull(Features.pcCount(file, on = setOf("a"), off = emptySet()))
+    }
+
+    @Test fun aPartThatIsOffAloneIsOffered() {
+        val f = ShownFeature("files", "Files", "Line.", listOf("files", "screenshots", "x"), listOf("files", "screenshots"))
+        assertEquals(listOf("screenshots"), Features.missing(f, setOf("screenshots", "x")), "only main parts")
+        assertEquals(emptyList(), Features.missing(f, emptySet()))
+        assertEquals(emptyList(), Features.missing(f, f.parts.toSet()), "all off: the switch turns them on")
     }
 
     private val sample = """{

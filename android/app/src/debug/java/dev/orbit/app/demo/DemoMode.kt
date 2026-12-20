@@ -59,6 +59,8 @@ import java.time.Instant
  *   adb shell am broadcast -n dev.orbit/dev.orbit.app.demo.DemoReceiver --es op offline    # every PC and phone offline (online = back)
  *   adb shell am broadcast -n dev.orbit/dev.orbit.app.demo.DemoReceiver --es op pcs:1      # only Desk PC (pcs:all = every PC)
  *   adb shell am broadcast -n dev.orbit/dev.orbit.app.demo.DemoReceiver --es op loading    # the first sync never ends (loaded = back)
+ *   adb shell am broadcast -n dev.orbit/dev.orbit.app.demo.DemoReceiver --es op deck       # as `on`, with a full launcher deck (11 keys, limits, agents at work, sound levels)
+ *   adb shell am broadcast -n dev.orbit/dev.orbit.app.demo.DemoReceiver --es op ask|noask  # an agent's question on the deck, or none
  *   adb shell am broadcast -n dev.orbit/dev.orbit.app.demo.DemoReceiver --es op off
  *
  * Survives process restarts (marker file, re-installed by [DemoInit]).
@@ -139,14 +141,17 @@ object DemoMode {
     suspend fun handle(ctx: Context, op: String) {
         val s = OrbitSettings.get(ctx)
         when (op) {
-            "on", "onboarding" -> {
+            "on", "onboarding", "deck" -> {
                 marker(ctx).writeText("1")
                 s.setPhoneName("Galaxy S24")
                 s.setRunInBackground(false)
                 s.setInboxSeenAt(System.currentTimeMillis() - 86_400_000L)
-                if (op == "on") {
+                if (op != "onboarding") {
                     pairAll(s)
                     s.setQuickPins(listOf("dev:${Actions.LOCK}:$LAPTOP", "scene:goodnight", "dev:${Actions.PLAY_PAUSE}:$DESK", "dev:${Actions.RING}:$BUDS"))
+                    if (op == "deck") s.setQuickPins(listOf(
+                        "dev:${Actions.LOCK}:$DESK", "dev:${Actions.SCREEN_OFF}:$DESK", "dev:${Actions.MUTE}:$DESK", "dev:${Actions.SLEEP}:$DESK", "dev:${Actions.HIBERNATE}:$DESK",
+                    ))
                     s.setCardPins(DESK, listOf(Actions.SHUTDOWN, Actions.LOCK, Actions.SLEEP))
                     s.setOnboardingDone(true)
                 } else {
@@ -157,6 +162,7 @@ object DemoMode {
                 install(ctx)
             }
             "pair" -> pairAll(s)
+            "ask", "noask" -> seedAgents(ctx, question = op == "ask")
             "nopc" -> s.editAgents { emptyList() }
             "offline", "online" -> offline = op == "offline"
             "pcs:1", "pcs:all" -> onePc = op == "pcs:1"
@@ -190,11 +196,11 @@ object DemoMode {
     }
 
     /** Home's Agents section: a question waiting and a report (AgentInbox keeps them like a PC out of reach). */
-    private fun seedAgents(ctx: Context) {
+    private fun seedAgents(ctx: Context, question: Boolean = true) {
         val now = Instant.now()
-        dev.orbit.app.agent.AgentInbox.get(ctx).demoSeed(DESK, "Desk PC", listOf(
+        dev.orbit.app.agent.AgentInbox.get(ctx).demoSeed(DESK, "Desk PC", listOfNotNull(
             AgentMsg("q1", AgentMsg.QUESTION, "Claude Code", "Deploy the release build to staging?", options = listOf("Yes", "No"),
-                state = AgentMsg.OPEN, expires = Times.format(now.plusSeconds(1800)), created = Times.format(now.minusSeconds(240))),
+                state = AgentMsg.OPEN, expires = Times.format(now.plusSeconds(1800)), created = Times.format(now.minusSeconds(240))).takeIf { question },
             AgentMsg("r1", AgentMsg.REPORT, "Claude Code", "Nightly tests passed", level = "success", created = Times.format(now.minusSeconds(3600)), read = true),
             AgentMsg("a1", AgentMsg.ALERT, "Backup", "Backup finished", level = "success", created = Times.format(now.minusSeconds(7200))),
         ))
@@ -451,6 +457,27 @@ private class DemoBackend(private val ctx: Context) : OrbitRepository.Demo {
         val r = demoRuns[runId] ?: return false
         if (r.stopped == 0L) r.stopped = System.currentTimeMillis()
         return true
+    }
+
+    /** What the launcher's sideways deck shows beside its keys (PROTOCOL 60). */
+    override suspend fun deck(pcId: String): dev.orbit.shared.PcDeck? {
+        if (DemoMode.offline) return null
+        if (pcId != DESK) return dev.orbit.shared.PcDeck()
+        val now = System.currentTimeMillis() / 1000
+        fun window(id: String, label: String, used: Int, inMinutes: Long) = dev.orbit.shared.DeckWindow(id, label, used, limitsFrom + inMinutes * 60)
+        return dev.orbit.shared.PcDeck(listOf(
+            dev.orbit.shared.DeckLimit("claude", "Claude Code", now, listOf(window("5h", "5 hours", 62, 130), window("week", "Week", 81, 4 * 1440 + 300))),
+            dev.orbit.shared.DeckLimit("codex", "Codex", now, listOf(window("primary", "Month", 10, 19 * 1440))),
+        ), working = 2, bands = true)
+    }
+    private val limitsFrom = System.currentTimeMillis() / 1000
+
+    override fun bands(pcId: String): String {
+        val t = System.currentTimeMillis() / 90f
+        return dev.orbit.shared.DeckBands.encode(FloatArray(dev.orbit.shared.DeckBands.COUNT) { i ->
+            val beat = kotlin.math.abs(kotlin.math.sin(t * .31f + i * .9f) * kotlin.math.sin(t * .17f + i * .4f))
+            (.25f + .75f * beat) * (1 - i * .028f)
+        })
     }
 
     override suspend fun scene(sceneId: String): ActionOutcome {

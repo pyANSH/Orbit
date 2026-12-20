@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -131,7 +132,7 @@ private val PERM_TEXTS = listOf(
         "Left-behind alerts, AI agents' calls and call confirmations over the lock screen. Without it, a plain notification.", R.drawable.ic_bell),
     PermText(PermFeatures.DND, "Do Not Disturb access",
         "Do Not Disturb follows your PCs, and AI agents' priority calls ring through it. Without it, neither works here.", R.drawable.ic_bell_off),
-    PermText(PermFeatures.LOCATION, "Location", "Wi-Fi name, where you left your earbuds, Locate, how far away your devices are. Without it, none of these.", R.drawable.ic_map_pin),
+    PermText(PermFeatures.LOCATION, "Location", "Where you left your earbuds, Locate, and how far away your devices are. Without it, none of these.", R.drawable.ic_map_pin),
     PermText(PermFeatures.BG_LOCATION, "Location all the time",
         "Left-behind alerts and Locate with Orbit closed (choose “Allow all the time”). Without it, only while Orbit is open.", R.drawable.ic_radar),
     PermText(PermFeatures.BLUETOOTH, "Nearby devices",
@@ -140,14 +141,14 @@ private val PERM_TEXTS = listOf(
         "Use this phone as a PC's microphone, and speak your answers to AI agents. Without it, neither.", R.drawable.ic_mic),
     PermText(PermFeatures.CAMERA, "Camera",
         "Scan the pairing code, and use this phone as a PC's camera when you say yes. Without it, neither.", R.drawable.ic_camera),
-    PermText(PermFeatures.PHOTOS, "Photos", "Send new screenshots, browse your photos from a PC. Without it, both stay off.", R.drawable.ic_file),
-    // PROTOCOL 45: videos too, for "Share photos with"
+    PermText(PermFeatures.PHOTOS, "Photos", "Your new screenshots and your photos on your PCs. Without it, neither shows there.", R.drawable.ic_file),
+    // PROTOCOL 45: videos too
     PermText(PermFeatures.VIDEOS, "Videos", "Browse your videos from a PC. Without it, photos only.", R.drawable.ic_file),
     PermText(PermFeatures.CONTACTS, "Contacts", "Caller names, and calling a contact from a PC. Without it, numbers only.", R.drawable.ic_phone),
     PermText(PermFeatures.CALENDAR, "Calendar", "Your next meetings on your PCs. Without it, they can't show.", R.drawable.ic_bell),
     // CTRL-CONTRACT: the Accessibility service; its disclosure first (Disclosure.CONTROL)
     PermText(PermFeatures.CONTROL, "Control from your PC",
-        "Your PC's mouse, keyboard and Phone screen work on this phone. Without it, only through Wireless debugging.", R.drawable.ic_pc),
+        "Your PC's mouse, keyboard and Phone screen work on this phone. Without it, they don't.", R.drawable.ic_pc),
 )
 
 /** First run's one line per basic: what it is for, nothing about what's missing (nothing is yet). */
@@ -218,13 +219,14 @@ internal fun featuresOn(context: Context, s: SettingsData, off: Set<String>, sha
         fun on(feature: String) = feature !in off
         if (on(Features.CALLS)) add(PermFeatures.CALLS)
         if (on(Features.NOTIFICATIONS)) add(PermFeatures.NOTIFICATION_MIRROR)
-        if (on(Features.SCREENSHOTS) && s.shotTargets.isNotEmpty()) add(PermFeatures.SCREENSHOTS)
+        if (on(Features.SCREENSHOTS) && (s.shotsEverywhere || s.shotTargets.isNotEmpty())) add(PermFeatures.SCREENSHOTS)
         if (on(Features.SCREENSHOTS) && s.photoPcs.isNotEmpty()) add(PermFeatures.SHARE_PHOTOS)
         if (on(Features.MEDIA) && s.syncMedia) add(PermFeatures.SYNC_MEDIA)
         val accessories = PermFeatures.BLUETOOTH in granted || bluetoothInUse(context, s)
         if (accessories) add(PermFeatures.ACCESSORIES)
         if (on(Features.ALERTS) && s.leftBehindAll && accessories) add(PermFeatures.LEFT_BEHIND)
-        if (on(Features.SYNC) && s.syncDnd) add(PermFeatures.SYNC_DND)
+        if (Features.isOn(Features.SYNC) && s.syncDnd) // its own switch, not Media's part (FeatureTable)
+            add(PermFeatures.SYNC_DND)
         if (on(Features.CALENDAR)) add(PermFeatures.CALENDAR_SYNC)
         if (on(Features.AGENTS)) add(PermFeatures.AGENTS)
         if (on(Features.PHONE_MIC)) add(PermFeatures.PHONE_MIC)
@@ -379,7 +381,7 @@ fun PermissionsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
 }
 
 /**
- * Settings → Permissions; [focus]: a row id to scroll to and highlight (a feature's "Permissions" notice);
+ * Settings → Permissions, Lock Orbit on it; [focus]: a row id (or [LOCK_FOCUS]) to scroll to and highlight;
  * [onOpenSetting]: opens a Settings page by id, for the features that are off (null: they aren't links).
  */
 @Composable
@@ -394,6 +396,7 @@ fun PermissionsScreen(vm: MainViewModel, focus: String? = null, onOpenSetting: (
             ScreenHeader("Permissions", "$allowed of $total allowed", onBack = onBack)
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                 PermissionsBody(vm, focus, onOpenSetting)
+                if (onOpenSetting != null) LockSection(vm, focus == LOCK_FOCUS)
                 DevicePermissions(vm)
                 Spacer(Modifier.height(8.dp))
                 Panel { SettingRow("App info", "Everything Android lists for Orbit", { openAppInfo(context) }, icon = R.drawable.ic_settings) }
@@ -403,6 +406,60 @@ fun PermissionsScreen(vm: MainViewModel, focus: String? = null, onOpenSetting: (
         }
         ToastHost(toast, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
+}
+
+/** Lock Orbit (PROTOCOL 15) on the Permissions page; [lit]: scrolled to and tinted, as a search's pick. */
+@Composable
+private fun LockSection(vm: MainViewModel, lit: Boolean) {
+    val context = LocalContext.current
+    val settings by remember { OrbitSettings.get(context).data }.collectAsStateWithLifecycle(null)
+    val s = settings ?: return
+    val target = remember(lit) { if (lit) SettingTarget(LOCK_ROW, 1) else null }
+    CompositionLocalProvider(LocalSettingTarget provides target) {
+        SectionLabel("Privacy")
+        Panel { LockPanel(vm, s) }
+    }
+}
+
+/** What a feature needs from Android, asked on its own page while missing (PermFeatures rows). */
+private val FEATURE_NEEDS: Map<String, List<String>> = mapOf(
+    Features.CALLS to listOf(PermFeatures.PHONE, PermFeatures.ANSWER, PermFeatures.CALL_LOG, PermFeatures.SMS, PermFeatures.CONTACTS),
+    Features.NOTIFICATIONS to listOf(PermFeatures.LISTENER),
+    Features.MEDIA to listOf(PermFeatures.LISTENER),
+    Features.SCREENSHOTS to listOf(PermFeatures.PHOTOS, PermFeatures.VIDEOS),
+)
+
+/**
+ * On a feature's page: each permission its parts ([features], the ones that are on) still miss, once, with Allow. True
+ * when it says something.
+ */
+@Composable
+internal fun missingPermissions(vm: MainViewModel, features: List<String>): Boolean {
+    val c = Orbit.colors
+    val context = LocalContext.current
+    var tick by remember { mutableIntStateOf(0) }
+    val resume = rememberResumeTick()
+    val ask = rememberRowAsker { tick++; permissionsChanged(context, vm) }
+    val ids = features.flatMap { FEATURE_NEEDS[it].orEmpty() }.distinct()
+    val noPhone = Features.CALLS in features && remember { !Tel.hasFeature(context) }
+    val missing = remember(ids, tick, resume) { if (ids.isEmpty()) emptyList() else permissionEntries(context).filter { it.id in ids && !it.granted } }
+    if (missing.isEmpty() && !noPhone) return false
+    SectionLabel("Needs")
+    Panel {
+        if (noPhone) SettingRow("No phone service", "This device can't send texts or make calls", icon = R.drawable.ic_phone)
+        missing.forEachIndexed { i, e ->
+            if (i > 0 || noPhone) Divider()
+            SettingRow(e.title, e.spec.why, icon = e.spec.icon, subtitleColor = c.warn) { TextBtn("Allow", { ask(e.id) }) }
+        }
+        if (Build.VERSION.SDK_INT >= 33 && missing.any { it.id in RESTRICTED && it.asked }) {
+            Row(Modifier.padding(start = 14.dp, end = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Refused without asking? Open App info → ⋮ → Allow restricted settings, then Allow here again.",
+                    style = MaterialTheme.typography.bodySmall, color = c.faint, modifier = Modifier.weight(1f))
+                TextBtn("App info", { openAppInfo(context) }, c.muted)
+            }
+        }
+    }
+    return true
 }
 
 /** The page's content (the caller scrolls it): the privacy card, Basics, a group per feature that is on, the rest. */
@@ -687,8 +744,8 @@ private fun DevicePermissions(vm: MainViewModel) {
             phones.phones.forEachIndexed { i, p ->
                 if (i > 0 || s.agents.isNotEmpty()) Divider()
                 SettingRow(p.name, "What ${p.name} may do on this phone", icon = R.drawable.ic_phone)
-                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PhoneTrust.LEVELS.forEach { t -> Box(Modifier.weight(1f)) { TextChip(trustLabel(t), selected = p.trust == t) { vm.setPhoneTrust(p.id, t) } } }
+                FlowRow(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PhoneTrust.LEVELS.forEach { t -> TextChip(trustLabel(t), selected = p.trust == t) { vm.setPhoneTrust(p.id, t) } }
                 }
             }
         }

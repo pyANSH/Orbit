@@ -49,10 +49,12 @@ func localFolder(f string) bool {
 	return true
 }
 
-// PCShots sends the screenshots taken on this PC to paired phones and PCs (PROTOCOL 31.1, 31.4). Off by default.
+// PCShots puts the screenshots taken on this PC on every paired device's clipboard (PROTOCOL 31.1). On by default
+// (a config.json without "on", migratePCShots).
 type PCShots struct {
-	On      bool     `json:"on,omitempty"`
-	Targets []string `json:"targets,omitempty"` // paired phones' and PCs' ids, at most MaxShotTargets
+	On bool `json:"on"`
+	// Targets are the devices picked before 5.2, when screenshots were sent as files: kept, no longer read.
+	Targets []string `json:"targets,omitempty"`
 	// Phone is the one phone of 4.0 previews: read once as Targets = [Phone] (fix) and never written again.
 	Phone string `json:"phone,omitempty"`
 }

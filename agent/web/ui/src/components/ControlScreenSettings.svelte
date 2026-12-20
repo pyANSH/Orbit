@@ -2,7 +2,7 @@
 <script lang="ts">
   // Settings → Control screen (PROTOCOL 55), a page of its own in "This PC": pick a display (usually a small second
   // monitor), open the control screen there now, and whether it opens when Orbit starts; a drawing of the layout;
-  // then the layout's options (55.2, lib/controllayout.ts) grouped: how it looks, how agents alert (the edge light
+  // then the layout's options (55.2, lib/controllayout.ts) grouped: the clock, how agents alert (the edge light
   // and the sound per level, with a "Try it" that plays on the open screen), which blocks show in what order (wide
   // and tall displays), when it rests and what takes it over, and the whole layout as a file to export, edit and
   // import. Where the agent can't open the screen (GET /api/app/control "supported" false: no WebView2, not
@@ -16,9 +16,9 @@
   import Icon from './Icon.svelte';
   import { closeControl, displayName, getControl, openControl, pickDefault, putControl, sizeLabel, tryControl, type ControlView } from '../lib/control';
   import {
-    ACCENTS, BLOCKS, BLOCK_HELP, BLOCK_NAMES, CLOCK_NAMES, CLOCK_STYLES, DENSITIES, DENSITY_NAMES, EDGE_NAMES, EDGE_SIZES, FILM_MODES, FILM_NAMES, IDLE_CHOICES,
-    LEVELS, LEVEL_HELP, LEVEL_NAMES, SOUND_NAMES, SOUND_SETS, THEMES, blockOn, exportLayout, inkOn, moveBlock, movePortrait, normLayout, parseLayout, portraitOrder,
-    toggleBlock, type Block, type Layout, type Level,
+    BLOCKS, BLOCK_HELP, BLOCK_NAMES, CLOCK_NAMES, CLOCK_STYLES, FILM_MODES, FILM_NAMES, IDLE_CHOICES,
+    LEVELS, LEVEL_HELP, LEVEL_NAMES, blockOn, exportLayout, moveBlock, movePortrait, normLayout, parseLayout, portraitOrder,
+    toggleBlock, windowLook, type Block, type Layout, type Level,
   } from '../lib/controllayout';
   import { LEVEL_COLORS, LEVEL_ICONS } from '../lib/controlalert';
   import { openDeskHere } from '../lib/control.svelte';
@@ -57,26 +57,15 @@
   const layout = $derived(draft || normLayout(v?.layout));
   $effect(() => { void v; draft = null; }); // what the agent has wins once it answers
   function save(l: Layout, msg = '') { draft = l; step(() => putControl({ layout: l }), msg); }
-  // a theme brings its own colours, so single colours from a file go
-  const setTheme = (id: string) => save({ ...layout, theme: id, colors: {} });
-  const setAccent = (c: string) => {
-    const { accent: _a, accentText: _t, ...rest } = layout.colors;
-    void _a; void _t;
-    save({ ...layout, colors: c ? { ...rest, accent: c, accentText: inkOn(c) } : rest });
-  };
   const setIdle = (after: number) => save({ ...layout, idle: { after } });
   const idleOther = $derived(IDLE_CHOICES.some(([n]) => n === layout.idle.after) ? 0 : layout.idle.after);
   const setClock = (c: Partial<Layout['clock']>) => save({ ...layout, clock: { ...layout.clock, ...c } });
   const setEdge = (lv: Level, on: boolean) => save({ ...layout, alerts: { ...layout.alerts, edge: { ...layout.alerts.edge, [lv]: on } } });
   const setSound = (lv: Level, on: boolean) => save({ ...layout, alerts: { ...layout.alerts, sound: { ...layout.alerts.sound, [lv]: on } } });
-  let vol = $state<number | null>(null); // the slider while it moves (saved when let go)
-  const volume = $derived(vol ?? layout.alerts.sound.volume);
-  const saveVolume = () => { if (vol !== null) { const x = vol; vol = null; save({ ...layout, alerts: { ...layout.alerts, sound: { ...layout.alerts.sound, volume: x } } }); } };
   const lvColor = (l: Level) => LEVEL_COLORS[l].dark;
   async function tryIt(l: Level) {
     try { await tryControl(l); toast(`${LEVEL_NAMES[l]}: playing on the control screen`); } catch (e) { toast((e as Error).message, { error: true }); }
   }
-  const accent = $derived(layout.colors.accent || '');
 
   // blocks: what shows (landscape) in what order, and the portrait order
   const shown = $derived(layout.columns.flatMap((c, i) => c.blocks.map((b) => ({ b, col: i }))));
@@ -106,8 +95,6 @@
   }
   // the desk clock (55.5): on or off, and its night hours (the same hour twice: never)
   const setDesk = (d: Partial<Layout['desk']>) => save({ ...layout, desk: { ...layout.desk, ...d } });
-  const hour = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const nightOff = $derived(layout.desk.night.from === layout.desk.night.to);
   // show it here: Settings closes and this window becomes the control screen (full screen where it can)
   function showHere() { closeSheet(); openDeskHere(); }
   const resetLayout = () => { fileErr = ''; draft = null; step(() => putControl({ layout: null }), 'The control screen has its first layout again'); };
@@ -135,51 +122,26 @@
       <div class="row" id="s-control-startup"><span class="grow">Open when Orbit starts</span>
         <button type="button" class="switch" role="switch" aria-checked={v.enabled} aria-label="Open the control screen when Orbit starts" disabled={busy || (!v.enabled && !chosen)}
           onclick={() => setStartup(!v!.enabled)}></button></div>
+      {#if typeof v.onTop === 'boolean'}<!-- an agent that can keep it behind or in front; its look goes with it -->
+        <div class="row" id="s-control-window"><span class="grow">Always on top<small>{v.onTop ? 'In front of your other windows, on black.' : 'Behind your other windows, see-through, on the desktop.'}</small></span>
+          <button type="button" class="switch" role="switch" aria-checked={v.onTop} aria-label="Control screen always on top" disabled={busy} onclick={() => { const on = !v!.onTop; step(() => putControl({ onTop: on }), on ? 'The control screen stays on top' : 'The control screen sits behind your windows'); }}></button></div>
+      {/if}
     {/if}
     <div class="row" id="s-control-here"><Icon name="expand" /><span class="grow">Show it in this window<small>Full screen in this Orbit window, for a laptop or a spare screen. Esc or a hold on its close button brings you back.</small></span>
       <button type="button" class="btn press" onclick={showHere}>Show here</button></div>
-    <div class="pvrow" id="s-control-preview"><ControlPreview {layout} /></div>
+    <div class="pvrow" id="s-control-preview"><ControlPreview layout={windowLook(layout, v?.onTop)} /></div>
   </div>
 
   <h3 class="label">Desk clock</h3>
   <div class="group">
     <div class="row" id="s-control-desk"><Icon name="clock" /><span class="grow">Desk clock<small>The clock fills the screen, with the date, your next event, what’s playing and your agents around it. A tap brings the controls. A display under 800 × 480 shows it either way.</small></span>
       <button type="button" class="switch" role="switch" aria-checked={layout.desk.on} aria-label="Desk clock" disabled={busy} onclick={() => setDesk({ on: !layout.desk.on })}></button></div>
-    <div class="row wrap" id="s-control-night"><Icon name="moon" /><span class="grow">Dim at night<small>{nightOff ? 'Never dims.' : 'The desk clock turns a dim red, as the Night theme.'} The same hour twice: never.</small></span>
-      <span class="hours">
-        <select class="input" aria-label="Dim from" value={String(layout.desk.night.from)} disabled={busy} onchange={(e) => setDesk({ night: { ...layout.desk.night, from: Number(e.currentTarget.value) } })}>
-          {#each Array.from({ length: 24 }, (_, i) => i) as h (h)}<option value={String(h)}>{hour(h)}</option>{/each}
-        </select>
-        <span class="to">to</span>
-        <select class="input" aria-label="Dim until" value={String(layout.desk.night.to)} disabled={busy} onchange={(e) => setDesk({ night: { ...layout.desk.night, to: Number(e.currentTarget.value) } })}>
-          {#each Array.from({ length: 24 }, (_, i) => i) as h (h)}<option value={String(h)}>{hour(h)}</option>{/each}
-        </select>
-      </span>
-    </div>
   </div>
 
   <MusicSettings />
 
-  <h3 class="label">Look</h3>
+  <h3 class="label">Clock</h3>
   <div class="group">
-    <div class="row col" id="s-control-theme"><span class="grow">Theme<small>{THEMES.find((t) => t.id === layout.theme)?.about}</small></span>
-      <div class="themes" role="radiogroup" aria-label="Control screen theme">
-        {#each THEMES as t (t.id)}
-          <button type="button" class="th press" role="radio" aria-checked={layout.theme === t.id} disabled={busy} onclick={() => setTheme(t.id)}
-            style:--tb={t.colors.bg || 'var(--bg)'} style:--tt={t.colors.text || 'var(--text)'} style:--ta={t.colors.accent || 'var(--accent)'}>
-            <span class="sw" aria-hidden="true"><b>12:45</b><i></i></span><span class="tn">{t.label}</span>
-          </button>
-        {/each}
-      </div>
-    </div>
-    <div class="row" id="s-control-accent"><span class="grow">Accent colour<small>The one colour for what is switched on. Alerts keep their own colours.</small></span>
-      <div class="accents" role="radiogroup" aria-label="Accent colour">
-        <button type="button" class="ac own" role="radio" aria-checked={!accent} aria-label="The theme’s own" title="The theme’s own" disabled={busy} onclick={() => setAccent('')}></button>
-        {#each ACCENTS as a (a.color)}
-          <button type="button" class="ac" role="radio" aria-checked={accent === a.color} aria-label={a.label} title={a.label} disabled={busy} style:--c={a.color} onclick={() => setAccent(a.color)}></button>
-        {/each}
-      </div>
-    </div>
     <div class="row wrap" id="s-control-clock"><Icon name="clock" /><label class="grow" for="ctl-clock">Clock<small>Seconds, a 12- or 24-hour clock, and its face.</small></label>
       <div class="ctlrow">
         <select id="ctl-clock" class="input" value={layout.clock.style} disabled={busy} onchange={(e) => setClock({ style: e.currentTarget.value as Layout['clock']['style'] })}>
@@ -191,11 +153,6 @@
           <button type="button" aria-pressed={layout.clock.hour12 === false} onclick={() => setClock({ hour12: false })}>24 h</button>
         </div>
         <label class="inl"><button type="button" class="switch" role="switch" aria-checked={layout.clock.seconds} aria-label="Show seconds" disabled={busy} onclick={() => setClock({ seconds: !layout.clock.seconds })}></button>Seconds</label>
-      </div>
-    </div>
-    <div class="row" id="s-control-density"><span class="grow">Size of everything<small>Compact fits more on a small display; roomy reads from further away.</small></span>
-      <div class="seg" role="group" aria-label="Size of everything">
-        {#each DENSITIES as d (d)}<button type="button" aria-pressed={layout.density === d} onclick={() => save({ ...layout, density: d })}>{DENSITY_NAMES[d]}</button>{/each}
       </div>
     </div>
   </div>
@@ -215,21 +172,6 @@
         {/each}
       </div>
       {#if !v?.open}<small class="note">Try it plays on the open control screen.</small>{/if}
-    </div>
-    <div class="row wrap" id="s-control-sound"><Icon name="volume_up" /><label class="grow" for="ctl-sound">Sounds<small>Short tones made on the screen itself. A phone call that already rings on this PC gets no second sound.</small></label>
-      <div class="ctlrow">
-        <select id="ctl-sound" class="input" value={layout.alerts.sound.set} disabled={busy} onchange={(e) => save({ ...layout, alerts: { ...layout.alerts, sound: { ...layout.alerts.sound, set: e.currentTarget.value as Layout['alerts']['sound']['set'] } } })}>
-          {#each SOUND_SETS as s (s)}<option value={s}>{SOUND_NAMES[s]}</option>{/each}
-        </select>
-        <input class="vol" type="range" min="0" max="100" step="5" value={volume} aria-label="Alert volume" disabled={busy}
-          oninput={(e) => (vol = Number(e.currentTarget.value))} onchange={saveVolume} />
-        <span class="vn">{volume}</span>
-      </div>
-    </div>
-    <div class="row" id="s-control-edge"><span class="grow">Edge light width</span>
-      <div class="seg" role="group" aria-label="Edge light width">
-        {#each EDGE_SIZES as e (e)}<button type="button" aria-pressed={layout.alerts.edge.size === e} onclick={() => save({ ...layout, alerts: { ...layout.alerts, edge: { ...layout.alerts.edge, size: e } } })}>{EDGE_NAMES[e]}</button>{/each}
-      </div>
     </div>
     <div class="row" id="s-control-film"><Icon name="film" /><label class="grow" for="ctl-film">Film mode<small>Only urgent alerts make a sound, and the edges are dimmer. Do Not Disturb does the same.</small></label>
       <select id="ctl-film" class="input" value={layout.alerts.film} disabled={busy} onchange={(e) => save({ ...layout, alerts: { ...layout.alerts, film: e.currentTarget.value as Layout['alerts']['film'] } })}>
@@ -306,8 +248,6 @@
 
 <style>
   .btns { display: flex; gap: 6px; flex-wrap: wrap; }
-  .hours { display: flex; align-items: center; gap: 6px; }
-  .hours .to { color: var(--muted); }
   .row.col { display: grid; gap: 10px; } /* a column flex row that wraps (.st .row) grows its lines very tall */
   .row.wrap { flex-wrap: wrap; }
   .pvrow { border-top: 1px solid var(--line); }
@@ -315,21 +255,6 @@
   .inl { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
   .note { color: var(--faint); font-size: 12px; }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-
-  .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
-  .th { display: grid; gap: 5px; padding: 4px; border-radius: 12px; text-align: left; }
-  .th[aria-checked='true'] { box-shadow: 0 0 0 2px var(--live); }
-  .sw {
-    position: relative; display: flex; align-items: flex-end; height: 46px; padding: 6px 8px; border-radius: 9px; background: var(--tb); color: var(--tt);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tt) 14%, transparent); overflow: hidden;
-  }
-  .sw b { font-size: 16px; font-weight: 500; letter-spacing: -0.03em; }
-  .sw i { position: absolute; right: 8px; top: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--ta); }
-  .tn { font-size: 12px; color: var(--muted); padding: 0 2px; }
-  .accents { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
-  .ac { width: 24px; height: 24px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px color-mix(in srgb, #000 20%, transparent); }
-  .ac.own { background: conic-gradient(#4da3ff, #5eead4, #ffb020, #ff6b6b, #a78bfa, #4da3ff); }
-  .ac[aria-checked='true'] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--live); }
 
   .levels { display: grid; gap: 2px; }
   .lh, .lr { display: grid; grid-template-columns: minmax(0, 1fr) 76px 60px 84px; align-items: center; gap: 10px; }
@@ -339,8 +264,6 @@
   .ln > span:last-child { display: grid; min-width: 0; }
   .ln small { color: var(--muted); font-size: 12px; }
   .lg { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--lc); color: #0b0b0d; }
-  .vol { width: 140px; accent-color: var(--live); }
-  .vn { min-width: 2.5em; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
   .blist { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
   .blist li { display: flex; align-items: center; gap: 6px; padding: 6px 2px; border-top: 1px solid var(--line); }

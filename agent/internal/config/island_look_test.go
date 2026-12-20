@@ -85,20 +85,20 @@ func TestIslandLookMigration(t *testing.T) {
 	if !s.Bar || s.Look().Rest != "line" {
 		t.Fatalf("SetLook line: %+v", s)
 	}
-	// a new install: Notch, Card, Follows the music, Thin line, Round, showing at rest; stored in the file
+	// a new install: one look per OS, showing at rest; stored in the file
 	path := filepath.Join(t.TempDir(), "config.json")
 	st, _, err := Load(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if l := st.Get().Island.Look(); l != platform.DefaultIslandLook ||
-		(platform.IslandLook{Rest: "notch", Player: "card", Background: "art", Outline: "thin", Corners: "round"}) != l {
+	if l := st.Get().Island.Look(); l != platform.DefaultLookOn("windows") || st.Get().Island.Opening != "snappy" ||
+		(platform.IslandLook{Rest: "line", Player: "compact", Background: "glass", Outline: "none", Corners: "soft"}) != l {
 		t.Fatalf("new install: %+v", l)
 	}
 	data, _ := os.ReadFile(path)
 	var back struct{ Island map[string]any }
 	json.Unmarshal(data, &back)
-	if back.Island["rest"] != "notch" || back.Island["player"] != "card" || back.Island["design"] == nil {
+	if back.Island["rest"] != "line" || back.Island["player"] != "compact" || back.Island["design"] == nil {
 		t.Fatalf("new install stored: %v", back.Island)
 	}
 	// an older config is migrated on load and keeps its design for an older Orbit

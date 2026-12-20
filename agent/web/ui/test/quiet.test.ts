@@ -118,12 +118,12 @@ describe('settings search', () => {
   const items = settingsItems({ mac: false, Here: 'This PC', login: 'Start with Windows', hello: 'Windows Hello' });
   const anchors = (q: string) => searchSettings(q, items).flatMap((h) => h.items.map((i) => i.anchor));
   test('finds the quiet rows by the words people use', () => {
-    expect(anchors('quiet hours')).toEqual(expect.arrayContaining(['popups-quiet', 'n-quiet']));
-    expect(anchors('do not disturb')).toEqual(expect.arrayContaining(['popups-quiet', 'n-quiet']));
-    expect(anchors('snooze')).toEqual(expect.arrayContaining(['popups-pause', 'n-pause']));
-    expect(anchors('pause agents')).toEqual(['n-pause']);
+    expect(anchors('quiet hours')).toEqual(['popups-quiet']); // one place, for phones and agents alike
+    expect(anchors('do not disturb')).toEqual(expect.arrayContaining(['dnd', 'popups-quiet']));
+    expect(anchors('snooze')).toEqual(expect.arrayContaining(['popups-pause']));
+    expect(anchors('pause agents')).toContain('popups-pause');
     expect(anchors('mute')).toEqual(expect.arrayContaining(['n-muted']));
-    expect(anchors('full page')).toEqual(['n-fullpage']);
+    expect(anchors('full page')).toEqual([]); // the settings file's now (agents.fullPage)
     expect(anchors('gaming')).toEqual(expect.arrayContaining(['n-gaming', 'n-gaming-auto']));
   });
 });

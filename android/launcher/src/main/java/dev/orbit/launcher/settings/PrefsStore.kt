@@ -12,6 +12,8 @@ import dev.orbit.launcher.apps.DrawerMode
 import dev.orbit.launcher.apps.History
 import dev.orbit.launcher.home.Hand
 import dev.orbit.launcher.home.SearchTarget
+import dev.orbit.launcher.home.WidgetCodec
+import dev.orbit.launcher.home.WidgetSlot
 import dev.orbit.launcher.apps.HistoryCodec
 import dev.orbit.launcher.apps.Suggest
 import dev.orbit.launcher.routine.RoutineCodec
@@ -37,6 +39,9 @@ class PrefsStore private constructor(private val app: Context) {
         .map { p ->
             LauncherPrefs(
                 deckMode = p[DECK_MODE] ?: false,
+                sidewaysDeck = p[SIDEWAYS_DECK] ?: true,
+                deckAwake = p[DECK_AWAKE] ?: true,
+                keyPictures = PrefsCodec.keyPictures(p[KEY_PICTURES]),
                 sections = PrefsCodec.sections(p[SECTIONS]),
                 favourites = PrefsCodec.favourites(p[FAVOURITES]),
                 clock = PrefsCodec.clock(p[CLOCK]),
@@ -51,6 +56,7 @@ class PrefsStore private constructor(private val app: Context) {
                 search = SearchTarget.of(p[SEARCH]),
                 drawer = DrawerMode.of(p[DRAWER]),
                 meeting = p[MEETING] ?: true,
+                widgets = WidgetCodec.decode(p[WIDGETS]),
                 loaded = true,
             )
         }
@@ -61,6 +67,11 @@ class PrefsStore private constructor(private val app: Context) {
     }
 
     fun setDeckMode(on: Boolean) = write { it[DECK_MODE] = on }
+    fun setSidewaysDeck(on: Boolean) = write { it[SIDEWAYS_DECK] = on }
+    fun setDeckAwake(on: Boolean) = write { it[DECK_AWAKE] = on }
+
+    /** Puts [picture] on the deck key [key] (null takes it off), read and written in one step. */
+    fun setKeyPicture(key: String, picture: String?) = write { p -> p[KEY_PICTURES] = PrefsCodec.keyPictures(PrefsCodec.withPicture(PrefsCodec.keyPictures(p[KEY_PICTURES]), key, picture)) }
     fun setSections(list: List<SectionSetting>) = write { it[SECTIONS] = PrefsCodec.sections(list) }
     fun setFavourites(list: List<String>) = write { it[FAVOURITES] = PrefsCodec.favourites(list.take(PrefsCodec.MAX_FAVOURITES)) }
     fun setClock(style: ClockStyle) = write { it[CLOCK] = style.id }
@@ -69,6 +80,9 @@ class PrefsStore private constructor(private val app: Context) {
     fun setSearch(target: SearchTarget) = write { it[SEARCH] = target.id }
     fun setDrawer(mode: DrawerMode) = write { it[DRAWER] = mode.id }
     fun setMeeting(on: Boolean) = write { it[MEETING] = on }
+
+    /** Changes the glance page's widgets, read and written in one step. */
+    fun setWidgets(change: (List<WidgetSlot>) -> List<WidgetSlot>) = write { p -> p[WIDGETS] = WidgetCodec.encode(change(WidgetCodec.decode(p[WIDGETS]))) }
 
     fun setSuggest(on: Boolean) = write { it[SUGGEST] = on }
     fun setSuggestNotes(on: Boolean) = write { it[SUGGEST_NOTES] = on }
@@ -109,6 +123,9 @@ class PrefsStore private constructor(private val app: Context) {
 
     companion object {
         private val DECK_MODE = booleanPreferencesKey("deck_mode")
+        private val SIDEWAYS_DECK = booleanPreferencesKey("sideways_deck")
+        private val DECK_AWAKE = booleanPreferencesKey("deck_awake")
+        private val KEY_PICTURES = stringPreferencesKey("key_pictures")
         private val SECTIONS = stringPreferencesKey("sections")
         private val FAVOURITES = stringPreferencesKey("favourites")
         private val CLOCK = stringPreferencesKey("clock")
@@ -125,6 +142,7 @@ class PrefsStore private constructor(private val app: Context) {
         private val SEARCH = stringPreferencesKey("search")
         private val DRAWER = stringPreferencesKey("drawer")
         private val MEETING = booleanPreferencesKey("meeting")
+        private val WIDGETS = stringPreferencesKey("widgets")
 
         @Volatile private var instance: PrefsStore? = null
         fun get(context: Context): PrefsStore = instance ?: synchronized(this) {

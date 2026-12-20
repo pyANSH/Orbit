@@ -584,21 +584,6 @@
     {/if}
   </div>
 
-  <!-- ===== screen off while coding ===== -->
-  <h3 class="label" id="s-hm-screenoff">Screen off while coding</h3>
-  <div class="group">
-    {#if v.screenOff}
-      {@const so = v.screenOff}
-      <div class="row col"><Icon name="screen_off" /><span class="grow">Turn the screen off when nobody is there<small>When the camera sees nobody for this long. Only works while Coding mode is on.</small></span>
-        <button type="button" class="switch" role="switch" aria-checked={!!so.on} aria-label="Screen off while coding" disabled={busy || !v.cameras.length} onclick={() => screenSet({ on: !so.on, camera: so.camera || v.cameras[0]?.id || '' }, so.on ? 'Off' : 'On')}></button>
-        <div class="full nums">
-          <label>Camera<select class="input sel" value={so.camera || ''} disabled={busy || !v.cameras.length} onchange={(e) => screenSet({ camera: e.currentTarget.value }, 'Saved')}>
-            {#if !so.camera}<option value="">Pick a camera</option>{/if}
-            {#each v.cameras as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>
-          <label>After<input class="input n" type="number" min={SCREEN_MIN[0]} max={SCREEN_MIN[1]} value={so.minutes} disabled={busy} onchange={screenMin} />min</label>
-        </div></div>
-    {/if}
-  </div>
 {:else}
   <p class="hint lead">Loading…</p>
 {/if}

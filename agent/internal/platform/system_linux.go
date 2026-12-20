@@ -157,6 +157,10 @@ func nmNetwork() (model.Network, bool) {
 		ssid, _ := props["Ssid"].Value().([]byte)
 		n.SSID = ssidText(ssid)
 		n.Signal = int(vInt64(props["Strength"]))
+		_, f := props["Flags"]
+		_, w := props["WpaFlags"]
+		_, r := props["RsnFlags"]
+		n.Open = f && w && r && nmOpenAP(vInt64(props["Flags"]), vInt64(props["WpaFlags"]), vInt64(props["RsnFlags"]))
 	}
 	return n, true
 }
@@ -176,9 +180,9 @@ func kernelNetwork() model.Network {
 			n.Signal = wirelessSignal(string(w), iface)
 		}
 		if have("nmcli") {
-			if out, err := tool(3*time.Second, "nmcli", "-t", "-f", "ACTIVE,SIGNAL,SSID", "device", "wifi"); err == nil {
-				if ssid, sig := parseNmcliWifi(out); ssid != "" {
-					n.SSID, n.Signal = ssid, sig
+			if out, err := tool(3*time.Second, "nmcli", "-t", "-f", "ACTIVE,SIGNAL,SECURITY,SSID", "device", "wifi"); err == nil {
+				if ssid, sig, open := parseNmcliWifi(out); ssid != "" {
+					n.SSID, n.Signal, n.Open = ssid, sig, open
 				}
 			}
 		}

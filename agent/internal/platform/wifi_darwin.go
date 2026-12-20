@@ -13,9 +13,12 @@ import (
 // access: Orbit already asks for Location (the laptop's location, location_darwin.go), so once that is allowed the
 // name comes back. Without it, or when CoreWLAN is missing, "" (the Network line then leaves the name out, as before).
 // Off the main thread: CoreWLAN's client is thread-safe and the result is cached with the rest of Network.
-func wifiSSID(iface string) (ssid string) {
+//
+// open: CoreWLAN says the network has no security (kCWSecurityNone). Only believed along with a name: without Location
+// access its answers are empty, and 0 is also what "none" looks like.
+func wifiSSID(iface string) (ssid string, open bool) {
 	if cocoa.Load("CoreWLAN") == 0 {
-		return ""
+		return "", false
 	}
 	cocoa.Pool(func() {
 		cls := cocoa.Class("CWWiFiClient")
@@ -32,7 +35,8 @@ func wifiSSID(iface string) (ssid string) {
 		}
 		if ifc != 0 {
 			ssid = strings.TrimSpace(cocoa.GoString(cocoa.Send(ifc, "ssid")))
+			open = ssid != "" && cocoa.Send(ifc, "security") == 0
 		}
 	})
-	return ssid
+	return ssid, open
 }

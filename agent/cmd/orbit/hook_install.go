@@ -145,7 +145,7 @@ func copilotEntry(c hookCmd, e hookEventSpec) *jsonObj {
 // orbitHookRe recognises Orbit's own hook command: at the start, the program orbit / Orbit.exe (any folder, the
 // whole path quoted or not) followed by "hook". A command that only mentions it ("echo orbit hook",
 // "bash -c 'orbit hook'") is someone else's.
-var orbitHookRe = regexp.MustCompile(`(?i)^\s*(?:"(?:[^"]*[\\/])?orbit(?:\.exe)?"|'(?:[^']*[\\/])?orbit(?:\.exe)?'|(?:[^\s"']*[\\/])?orbit(?:\.exe)?)\s+hook(?:\s|$)`)
+var orbitHookRe = regexp.MustCompile(`(?i)^\s*(?:WSLENV=(?:"[^"]*"|'[^']*'|[^\s"']*)\s+)?(?:"(?:[^"]*[\\/])?orbit(?:\.exe)?"|'(?:[^']*[\\/])?orbit(?:\.exe)?'|(?:[^\s"']*[\\/])?orbit(?:\.exe)?)\s+hook(?:\s|$)`)
 
 var orbitExeRe = regexp.MustCompile(`(?i)(^|[\\/])orbit(\.exe)?$`)
 
@@ -268,6 +268,14 @@ func runHookInstall(verb string, args []string, out io.Writer) int {
 		msg += " Your ~/.codex/config.toml also runs Orbit as its notify program: take that line out, the Stop hook replaces it (else each finished turn shows twice)."
 	}
 	fmt.Fprintln(out, msg)
+	if agent == "claude" && verb == "install" && wslWindowsExe(prog) { // its MCP server needs the same (hook_wsl.go)
+		m, err := wslMCPEnv(claudeJSONFor(path), time.Now())
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "Orbit hook: MCP server:", err)
+		} else if m != "" {
+			fmt.Fprintln(out, m)
+		}
+	}
 	return 0
 }
 
@@ -311,7 +319,9 @@ func wslMessage(kind, verb string) string {
 	}
 	return head + "Say which with --settings, nothing is written without it. For Claude Code in WSL:\n  " + exe + " hook " + verb +
 		" claude --write --exe " + exe + " --settings \"$(wslpath -w ~/.claude/settings.json)\"\n" +
-		"For Claude Code on Windows (in PowerShell): Orbit.exe hook " + verb + " claude --write --settings \"$env:USERPROFILE\\.claude\\settings.json\""
+		"For Claude Code on Windows (in PowerShell): Orbit.exe hook " + verb + " claude --write --settings \"$env:USERPROFILE\\.claude\\settings.json\"\n" +
+		"Orbit's MCP server for Claude Code in WSL (install with --write also adds WSLENV to an existing one in ~/.claude.json):\n  " +
+		"claude mcp add --scope user orbit -e 'WSLENV=" + wslMCPEnvValue + "' -- " + exe + " mcp"
 }
 
 // wslMessageFor is wslMessage for any agent: the agent's file in WSL or on Windows.
@@ -332,12 +342,22 @@ func wslMessageFor(agent, kind, verb string) string {
 
 func settingsPath(p string) string { return cmpOr(p, defaultHookFile("claude")) }
 
-// hookCommand is the shell command for Claude Code: the program (quoted when it needs it) and "hook".
+// hookCommand is the shell command for Claude Code: the program (quoted when it needs it) and "hook". Orbit.exe
+// started from WSL gets the variables "Open in T3 Code" needs first (wslEnvPrefix, hook_wsl.go).
 func hookCommand(prog string) string {
+	pre := ""
+	if wslWindowsExe(prog) {
+		pre = wslEnvPrefix
+	}
+	return pre + shellProg(prog) + " hook"
+}
+
+// shellProg is a program's path for a shell command, quoted when it needs it.
+func shellProg(prog string) string {
 	if strings.ContainsAny(prog, " \\'\"$`&()[]{};|<>*?!#~") {
 		prog = `"` + strings.NewReplacer(`"`, `\"`, "$", `\$`, "`", "\\`").Replace(prog) + `"`
 	}
-	return prog + " hook"
+	return prog
 }
 
 func tomlLiteral(s string) string {
@@ -400,10 +420,28 @@ func writeHookFile(path string, t *hookTarget, c hookCmd, remove bool, now time.
 	return saveWithBackup(path, old, exists, next, now, remove, t.after)
 }
 
-// saveWithBackup writes next to path (its mode kept), the old content first copied next to it.
+// saveWithBackup is replaceFile for an agent's hooks, with what to tell the user.
 func saveWithBackup(path string, old []byte, exists bool, next []byte, now time.Time, remove bool, after string) (string, error) {
+	backup, err := replaceFile(path, old, exists, next, now)
+	if err != nil {
+		return "", err
+	}
+	what := "Added Orbit's hooks to " + path + "."
+	if remove {
+		what = "Took Orbit's hooks out of " + path + "."
+	}
+	if backup != "" {
+		what += " The previous file is kept as " + backup + "."
+	}
+	if !remove {
+		what += after
+	}
+	return what, nil
+}
+
+// replaceFile writes next to path (its mode kept), the old content first copied next to it (backup, "" for none).
+func replaceFile(path string, old []byte, exists bool, next []byte, now time.Time) (backup string, err error) {
 	mode := os.FileMode(0o600)
-	backup := ""
 	if exists {
 		if st, err := os.Stat(path); err == nil {
 			mode = st.Mode().Perm()
@@ -425,17 +463,7 @@ func saveWithBackup(path string, old []byte, exists bool, next []byte, now time.
 		return "", err
 	}
 	_ = os.Chmod(path, mode)
-	what := "Added Orbit's hooks to " + path + "."
-	if remove {
-		what = "Took Orbit's hooks out of " + path + "."
-	}
-	if backup != "" {
-		what += " The previous file is kept as " + backup + "."
-	}
-	if !remove {
-		what += after
-	}
-	return what, nil
+	return backup, nil
 }
 
 // unchangedSince: the file still holds old (read before Orbit changed it). Checked again just before writing, so a

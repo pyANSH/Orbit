@@ -46,21 +46,18 @@ export const LEVEL_HELP: Record<Level, string> = {
 
 export const DENSITIES = ['compact', 'comfortable', 'roomy'] as const;
 export type Density = (typeof DENSITIES)[number];
-export const DENSITY_NAMES: Record<Density, string> = { compact: 'Compact', comfortable: 'Comfortable', roomy: 'Roomy' };
 // densityScale: how much larger or smaller everything on the screen is drawn.
 export const densityScale = (d: Density) => (d === 'compact' ? 0.88 : d === 'roomy' ? 1.14 : 1);
 
 export const CLOCK_STYLES = ['theme', 'digital', 'thin', 'mono', 'dots', 'flip'] as const;
 export type ClockStyle = (typeof CLOCK_STYLES)[number];
 export type ClockFace = Exclude<ClockStyle, 'theme'>;
-export const CLOCK_NAMES: Record<ClockStyle, string> = { theme: 'As the theme has it', digital: 'Digital', thin: 'Thin', mono: 'Mono', dots: 'Dot matrix', flip: 'Flip' };
+export const CLOCK_NAMES: Record<ClockStyle, string> = { theme: 'Standard', digital: 'Digital', thin: 'Thin', mono: 'Mono', dots: 'Dot matrix', flip: 'Flip' };
 
 export const EDGE_SIZES = ['thin', 'medium', 'wide'] as const;
 export type EdgeSize = (typeof EDGE_SIZES)[number];
-export const EDGE_NAMES: Record<EdgeSize, string> = { thin: 'Thin', medium: 'Medium', wide: 'Wide' };
 export const SOUND_SETS = ['mallet', 'arcade', 'glass'] as const;
 export type SoundSet = (typeof SOUND_SETS)[number];
-export const SOUND_NAMES: Record<SoundSet, string> = { mallet: 'Soft mallet', arcade: 'Arcade', glass: 'Glass' };
 export const FILM_MODES = ['auto', 'on', 'off'] as const;
 export type FilmMode = (typeof FILM_MODES)[number];
 export const FILM_NAMES: Record<FilmMode, string> = { auto: 'When something is full screen', on: 'Always', off: 'Never' };
@@ -135,12 +132,6 @@ export const THEMES: Theme[] = [
 export const themeOf = (id: string) => THEMES.find((t) => t.id === id) || THEMES[0];
 // clockFace: the clock's style on the screen: the layout's own, or the theme's.
 export const clockFace = (l: Pick<Layout, 'theme' | 'clock'>): ClockFace => (l.clock.style === 'theme' ? themeOf(l.theme).look.clock : l.clock.style);
-
-// The accents Settings offers over a theme's own (colors.accent with the ink that reads on it).
-export const ACCENTS: { label: string; color: string }[] = [
-  { label: 'Blue', color: '#4da3ff' }, { label: 'Teal', color: '#5eead4' }, { label: 'Green', color: '#86efac' }, { label: 'Amber', color: '#ffb020' },
-  { label: 'Orange', color: '#ff8a4c' }, { label: 'Red', color: '#ff6b6b' }, { label: 'Pink', color: '#f472b6' }, { label: 'Violet', color: '#a78bfa' }, { label: 'White', color: '#f4f4f5' },
-];
 
 export const defaultAlerts = (): Alerts => ({
   edge: { done: true, turn: true, caution: true, urgent: true, size: 'medium' },
@@ -476,3 +467,7 @@ export function movePortrait(l: Layout, b: Block, dir: -1 | 1): Layout {
   [list[i], list[j]] = [list[j], list[i]];
   return { ...l, portrait: list };
 }
+
+// windowLook: the look goes with the control screen's window: always on top, black; behind the others, see-through
+// (ControlScreen.svelte "ondesk") in the layout's own colours. An agent without the choice: the layout as it is.
+export const windowLook = (l: Layout, onTop?: boolean): Layout => (onTop ? { ...l, theme: 'midnight', colors: {} } : l);

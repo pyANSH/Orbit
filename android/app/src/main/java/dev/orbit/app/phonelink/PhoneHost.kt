@@ -166,7 +166,7 @@ class PhoneHost private constructor(private val app: Context) : PhoneBackend {
      */
     suspend fun startPairing(): Pair<PhonePairInfo?, String?> {
         if (!PhoneTls.supported) return null to "Phone pairing needs Android 10 or newer"
-        if (!running) return null to "Turn on Settings → General → Background & battery → Run in background first"
+        if (!running) return null to "Turn on Settings → General → Run in background first"
         id = settings.phoneId()
         name = settings.snapshot().phoneName
         val issued = api.codes.issue()

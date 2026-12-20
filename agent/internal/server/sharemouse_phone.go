@@ -558,7 +558,7 @@ func (l *phoneLink) Enter(pos sharemouse.FPoint) bool {
 	// Every arrival wakes the app (contract note: a frozen app's socket goes quiet), reconnecting the pointer.
 	ps.point(x, y, true, now.Sub(ps.hiddenAt) >= phoneRewake)
 	go func() {
-		if text, ok := l.s.shareClipOut(); ok {
+		if text, ok := l.s.shareClipOut(l.dev); ok {
 			ps.clipMu.Lock()
 			defer ps.clipMu.Unlock()
 			b, _ := json.Marshal(clampShareText(text))
@@ -621,7 +621,7 @@ func (l *phoneLink) Leave(held []sharemouse.Key, buttons uint8) {
 	}
 	ps.point(ps.x, ps.y, false, false)
 	ps.hiddenAt = l.s.now()
-	if !l.s.cfg.Get().ShareMouse.Clipboard || ps.broken.Load() {
+	if !l.s.shareClipOn(l.dev, false) || ps.broken.Load() {
 		return
 	}
 	go func() {
@@ -639,7 +639,7 @@ func (l *phoneLink) Leave(held []sharemouse.Key, buttons uint8) {
 			}
 			var text string
 			if json.Unmarshal([]byte(rest), &text) == nil {
-				l.s.shareClipIn(text, l.dev.ID, l.dev.Name)
+				l.s.shareClipIn(text, l.dev)
 			}
 		case <-time.After(phoneClipWait):
 		}

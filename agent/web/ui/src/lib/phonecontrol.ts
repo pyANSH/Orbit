@@ -50,6 +50,10 @@ export const ADB_WORDS: Record<AdbState, { short: string; line: string; more?: s
 // stateOf: the state of one way for a phone, and its words.
 export const stateOf = (p: PhoneCtl, via: Via = p.via) => (via === 'app' ? { ready: p.app === 'ready', ...APP_WORDS[p.app] } : { ready: p.adb === 'ready', ...ADB_WORDS[p.adb] });
 
+// twoWays: offer the choice only for a phone that is connected through Wireless debugging; every other phone is
+// controlled through the Orbit app, and its Developer options can add the second way (PhoneControl.svelte).
+export const twoWays = (p?: PhoneCtl) => !!p && (p.via === 'adb' || p.adb === 'ready');
+
 // DIFF: the one line on what differs between the two ways.
 export const DIFF = 'The Orbit app needs only one switch on the phone. On Android 14 and later the phone asks each time its screen shows here (tap Start on the phone), and its sound stays on the phone. Wireless debugging asks nothing and brings the phone’s sound too, but needs pairing once.';
 

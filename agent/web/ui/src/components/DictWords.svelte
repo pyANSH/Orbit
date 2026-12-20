@@ -29,7 +29,7 @@
 
 {#if w}
   <div class="row" id="s-voice-dictate-words"><Icon name="book" /><span class="grow">Your words
-    <small>{w.words.length ? `${w.words.length} kept on this PC. Fix a dictation in its panel, say a correction while dictating, or add one here.` : 'Fix a dictation in its panel, say a correction while dictating (“ignite, I mean Ignyte”), or add one here.'}</small></span>
+    <small>{w.words.length ? `${w.words.length} kept. ` : ''}What you correct in the dictation panel, or by saying it (“ignite, I mean Ignyte”), is kept here by itself.</small></span>
     <button type="button" class="btn sm ghost press" aria-expanded={open} onclick={() => (open = !open)}>{open ? 'Hide' : 'Show'}</button></div>
   {#if open}
     <div class="row words">
@@ -53,7 +53,7 @@
         {:else}
           <small class="none">{q.trim() ? 'None match.' : 'None yet.'}</small>
         {/each}
-        <small>Kept up to {w.max}; past that the least used go first. They’re never synced, and watching what you change in other apps isn’t built.</small>
+        <small>Kept up to {w.max}; past that the least used go first. They stay on this PC. Orbit can’t see what you change in other apps after a dictation.</small>
         {#if w.words.length}
           <button type="button" class="btn sm ghost press danger" disabled={busy} onclick={removeAll}>Delete all</button>
         {/if}

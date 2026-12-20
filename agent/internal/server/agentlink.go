@@ -483,11 +483,12 @@ var linkNotifRe = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,64}$`)
 // when the agent is muted, only the entry in the list: the answer says "quiet" (agentquiet.go).
 func (s *Server) linkNotify(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Agent   string `json:"agent"` // the agent, as its messages name it (for muting)
-		Title   string `json:"title"`
-		Body    string `json:"body"`
-		ID      string `json:"id"`
-		Devices string `json:"devices"`
+		Agent   string     `json:"agent"` // the agent, as its messages name it (for muting)
+		Title   string     `json:"title"`
+		Body    string     `json:"body"`
+		ID      string     `json:"id"`
+		Devices string     `json:"devices"`
+		Open    *AgentOpen `json:"open"` // the agent's chat to go back to (PROTOCOL 42.6), ids only
 	}
 	if !decode(w, r, &in) {
 		return
@@ -514,17 +515,19 @@ func (s *Server) linkNotify(w http.ResponseWriter, r *http.Request) {
 	}
 	agent := cleanText(in.Agent, 60)
 	name := cmpOrStr(agent, caller.name)
+	open := agentOpenOf(in.Open, name)
 	it := s.addFeed(model.Msg{From: "x:" + caller.ext, FromName: name, Time: s.now()},
 		model.NotificationBody{Key: nid, App: name, Title: title, Text: body})
 	s.events.PublishLocal("notify", it)
 	hushed, _, until := s.agentHush(agent, caller.name, s.opt.Now())
 	dnd := s.dndOn()
 	if !dnd && !hushed { // quiet during Do Not Disturb (dnd.go)
-		s.notify(platform.Note{Device: name, Title: title, Text: body, Args: platform.ToastPrefix + "x:" + caller.ext + ":" + nid})
+		s.notify(platform.Note{Device: name, Title: title, Text: body, Args: platform.ToastPrefix + "x:" + caller.ext + ":" + nid,
+			Buttons: openRefButtons(open)})
 	}
 	if in.Devices == "all" && !hushed { // other PCs and phones show it as "<this PC>: <agent>: <title>"
 		s.send(s.newMsg(model.MsgAlert, model.MsgToAll, model.AlertBody{Title: agentAlertTitle(name, title), Text: body,
-			DeviceID: s.cfg.ID(), Kind: model.AlertApp, App: name})) // an app-like notification: "In Orbit only" applies (PROTOCOL 33)
+			DeviceID: s.cfg.ID(), Kind: model.AlertApp, App: name, Open: open})) // an app-like notification: "In Orbit only" applies (PROTOCOL 33)
 	}
 	s.okQuiet(w, hushed, until, dnd)
 }

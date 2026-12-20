@@ -107,7 +107,7 @@ fun RoutinesPage(
         Moment.entries.forEachIndexed { i, m ->
             if (i > 0) Hairline(Modifier.padding(horizontal = 20.dp))
             val ms = s.of(m)
-            SettingRow(m.title, summary(m, ms), onClick = { open = m.id }) {
+            SettingRow(m.title, summary(m, ms, s.places.any { it.kind == PlaceKind.Home }), onClick = { open = m.id }) {
                 Toggle(ms.on, "${m.title} on") { haptics.confirm(); store.setRoutine { it.with(m) { x -> x.copy(on = !x.on) } } }
                 IconButton48(R.drawable.ic_chevron_right, "Change ${m.title}", { open = m.id })
             }
@@ -375,10 +375,11 @@ private fun Label(text: String) {
     SectionLabel(text, Modifier.padding(horizontal = 20.dp, vertical = 6.dp).semantics { heading() })
 }
 
-private fun summary(m: Moment, ms: MomentSetting): String = when {
+private fun summary(m: Moment, ms: MomentSetting, hasHome: Boolean): String = when {
     !ms.on -> "Off"
     m.scheduled -> "${ms.schedule.daysText}, ${ms.schedule.hoursText}" + if (ms.picks.isNotEmpty()) ", ${ms.picks.size} picked" else ""
     m == Moment.Move -> "While you walk"
+    m == Moment.Out -> if (hasHome) "Away from home: pay, call, get a ride" else "Mark your home Wi-Fi under Places to start"
     else -> "While audio goes to headphones"
 }
 
@@ -386,6 +387,7 @@ private fun explain(m: Moment): String = when (m) {
     Moment.Study -> "Study apps in your study hours: never games, social apps or video unless you add them."
     Moment.Work -> "Work apps in your work hours, and on the networks that count for Work when you mark any."
     Moment.Freelance -> "Your freelance tools in the hours you set, and hours you often freelance."
+    Moment.Out -> "When you leave home, the apps you reach for outside: paying (UPI, wallets), calls and messages, maps and rides. On when a Home Wi-Fi is marked below and the phone is on none of your marked networks; right after you leave it comes before every other moment. Mobile data at home looks like being out."
     Moment.Move -> "While you walk, the apps you use on the way. The motion sensor is read for about two seconds when the launcher comes on screen, never in the background."
     Moment.Listen -> "When audio goes to headphones (wired, USB or Bluetooth), what you listen with. A Bluetooth speaker or car can look the same to the phone."
 }

@@ -91,7 +91,7 @@ export function meetingsMock(store: Map<string, Item>, changed: () => void) {
   const drop = (prefix: string) => { for (const k of [...store.keys()]) if (k === prefix || k.startsWith(`${prefix}/`)) store.delete(k); };
 
   return function handle(p: string, m: string, url: URL, b: any, res: ServerResponse): boolean {
-    if (p === '/api/voice' && m === 'GET') return json(res, 200, voice()), true;
+    if (p === '/api/voice' && m === 'GET' && on.on) return json(res, 200, voice()), true;
     if (!p.startsWith('/api/voice/meeting')) return false;
     if (p === '/api/voice/meeting/list') {
       const id = url.searchParams.get('id');

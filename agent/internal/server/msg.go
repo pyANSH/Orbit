@@ -349,7 +349,11 @@ func (s *Server) deliverFor(m model.Msg, hop bool, ttl time.Duration) {
 		rec, _ := cfg.Device(d.ID)
 		return peerFor(rec).Can(perm) == auth.Allow
 	}
+	takes := clipTaker(m)
 	for _, d := range devs {
+		if !takes(d) { // a clip this pair of systems doesn't carry (clippair.go)
+			continue
+		}
 		// Only paired phones have inboxes (PROTOCOL 19.3). A phone's contacts broadcast after a call is for the
 		// agents only.
 		if d.Off && ringMsg[m.Type] { // Orbit is off on that phone (PROTOCOL 11.1): nothing waits to ring it later
@@ -366,7 +370,7 @@ func (s *Server) deliverFor(m model.Msg, hop bool, ttl time.Duration) {
 	toAgent := byID[m.To].Source == "agent"
 	for _, d := range devs {
 		// Forward only to agents this PC is paired with (the transport adds their token).
-		if d.Source != "agent" || !d.Online || !paired(d, true) || d.ID == m.From || (toAgent && d.ID != m.To) {
+		if d.Source != "agent" || !d.Online || !paired(d, true) || d.ID == m.From || (toAgent && d.ID != m.To) || !takes(d) {
 			continue
 		}
 		s.goBG(func() { s.forwardMsg(d, m, ttl) })
@@ -543,8 +547,6 @@ func (s *Server) handle(m model.Msg) {
 		s.onP25Msg(m)
 	case model.MsgLeftBehindAlert: // PROTOCOL 32 (leftbehind.go)
 		s.onLeftBehindMsg(m)
-	case model.MsgPCShot: // the phone refused a PC screenshot (PROTOCOL 31.1, pcshots.go)
-		s.onPCShotMsg(m)
 	case model.MsgAlert:
 		var b model.AlertBody
 		if json.Unmarshal(m.Body, &b) == nil && (b.Title != "" || b.Text != "") {

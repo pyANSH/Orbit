@@ -444,6 +444,7 @@ func TestLANFullNotForPCs(t *testing.T) {
 	peer := func(tok string, pc bool) *auth.Peer {
 		r := httptest.NewRequest("GET", "https://192.168.1.20:17801/api/status", nil)
 		r = r.WithContext(context.WithValue(r.Context(), viaKey{}, viaLAN))
+		r = r.WithContext(context.WithValue(r.Context(), http.LocalAddrContextKey, net.Addr(&net.TCPAddr{IP: net.IPv4(192, 168, 1, 20), Port: 17801})))
 		r.RemoteAddr = "192.168.1.30:40000"
 		r.Header.Set("Authorization", "Bearer "+tok)
 		if pc {

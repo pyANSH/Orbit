@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import * as settings from '../src/lib/settings';
-import { CATS, DEFAULT_CAT, GROUPS, WIN_ONLY, catOf, catOff, featurePage, groupLabel, hereOf, homeOf, labelled, lanPCCode, pageMarks, placeOf, reflowText, searchPages, searchSettings, sectionGone,
+import { CATS, DEFAULT_CAT, GROUPS, RENAMED, WIN_ONLY, catOf, catOff, featurePage, groupLabel, hereOf, homeOf, labelled, lanPCCode, pageMarks, placeOf, reflowText, searchPages, searchSettings, sectionGone,
   settingsItems, trustedWith, withoutNetwork, type SettingsHost, type SettingsItem } from '../src/lib/settings';
 import { featuresPage, sidebar } from '../src/lib/featuregroups';
 
@@ -35,12 +35,12 @@ describe('the sidebar', () => {
     expect(sidebar(H)).toEqual([
       ['', ['Features']],
       ['Devices', ['Add a phone or PC', 'Paired devices', 'Connections']],
-      ['This PC', ['General', 'Control screen', 'Appearance', 'Privacy mode & pause', 'Orbit power saver', 'Lock Orbit', 'Permissions']],
+      ['This PC', ['General', 'Control screen', 'Appearance', 'Privacy mode & pause', 'Permissions', 'Miscellaneous', 'Keyboard shortcuts', 'Settings file']],
       ['', ['About']],
     ]);
   });
   test('a Mac says This Mac', () => {
-    expect(sidebar(M)[2]).toEqual(['This Mac', ['General', 'Control screen', 'Appearance', 'Privacy mode & pause', 'Orbit power saver', 'Lock Orbit', 'Permissions']]);
+    expect(sidebar(M)[2]).toEqual(['This Mac', ['General', 'Control screen', 'Appearance', 'Privacy mode & pause', 'Permissions', 'Miscellaneous', 'Keyboard shortcuts', 'Settings file']]);
     expect(sidebar(M).map(([g]) => g)).not.toContain('More');
   });
   test('Linux: the island’s section still has rows there, so More holds it', () => {
@@ -54,7 +54,8 @@ describe('the sidebar', () => {
     const items = settingsItems(H), here = hereOf(H);
     expect(placeOf('modules', items, here)).toEqual({ page: 'features', anchor: '' });
     expect(placeOf('island', items, here)).toEqual({ page: 'feature:island', anchor: '' });
-    expect(placeOf('i-hide', items, here)).toEqual({ page: 'feature:island', anchor: 'i-hide' });
+    expect(placeOf('i-hide', items, here)).toEqual({ page: 'feature:island', anchor: '' }); // its row went: the feature's page
+    expect(placeOf('i-rest', items, here)).toEqual({ page: 'feature:island', anchor: 'i-rest' });
     expect(placeOf('features', items, here)).toEqual({ page: 'features', anchor: '' });
     expect(placeOf('feature-notes', items, here)).toEqual({ page: 'features', anchor: 'feature-notes' });
     expect(placeOf('perms', items, here)).toEqual({ page: 'perms', anchor: '' });
@@ -65,16 +66,20 @@ describe('the sidebar', () => {
 describe('deep links', () => {
   test('the links other screens use still open the right category', () => {
     // QuickSteps, Home, the palette, the island menu ("settings:island"), the launcher ("settings:pair")
-    for (const [to, cat] of [['pair', 'pair'], ['paired', 'paired'], ['perms', 'perms'], ['modules', 'modules'], ['lock', 'lock'],
-      ['labs', 'labs'], ['island', 'island'], ['dev', 'integrations'],
-      ['pc', 'general'], ['quick', 'general'], ['look', 'look'], ['sync', 'sync'], ['dnd', 'modules'], ['clips', 'clips'],
-      ['shots', 'clips'], ['pcshots', 'clips'], ['conn', 'conn'], ['about', 'about'], ['notes', 'notes'], ['dnd-apps', 'modules'],
-      ['popups', 'modules'], ['popups-inorbit', 'modules'], ['popups-quiet', 'modules'], ['i-media', 'island'], ['i-meet', 'island'],
-      ['labs-iospush', 'labs'], ['m-calls', 'modules']]) expect(catOf(to, win), to).toBe(cat);
+    const at = (to: string) => { const p = placeOf(to, win, hereOf(HOSTS[0][1])); return p.anchor ? `${p.page}#${p.anchor}` : p.page; };
+    for (const [to, want] of [['pair', 'pair'], ['paired', 'paired'], ['perms', 'perms'], ['modules', 'features'], ['lock', 'perms#lock'], ['lock-orbit', ''],
+      ['labs', 'feature:agents'], ['island', 'feature:island'], ['dev', 'features'], ['pc', 'general#pc'], ['quick', 'feature:quick-search#quick'], ['look', 'look'],
+      ['dnd', 'misc#dnd'], ['dnd-apps', 'misc#dnd'], ['y-dnd', 'misc#dnd'], ['clips', 'features'], ['shots', 'feature:files'], ['pcshots', 'feature:files'], ['conn', 'conn'], ['about', 'about'],
+      ['notes', 'feature:notes'], ['popups', 'feature:notifications'], ['popups-inorbit', 'feature:notifications'], ['popups-quiet', 'misc#popups-quiet'],
+      ['i-media', 'feature:island#i-media'], ['i-meet', 'feature:automation#i-meet'], ['labs-iospush', 'feature:agents'], ['m-calls', 'feature:calls#m-calls']]) expect(at(to), to).toBe(want);
   });
   test('rows that moved still open where they live now', () => {
-    for (const [to, cat] of [['i-share', 'privacy'], ['n-dir', 'notes'], ['n-sync', 'notes'], ['n-ai', 'ai'], ['n-link', 'ai'], ['n-remote', 'ai'],
-      ['n-gaming', 'ai'], ['n-muted', 'ai'], ['n-quiet', 'ai'], ['screen-view', 'screen']]) expect(catOf(to, win), to).toBe(cat);
+    const at = (to: string) => { const p = placeOf(to, win, hereOf(HOSTS[0][1])); return p.anchor ? `${p.page}#${p.anchor}` : p.page; };
+    for (const [to, want] of [['i-share', 'privacy#i-share'], ['i-answers', 'feature:agents#i-answers'], ['n-ai', 'feature:agents#n-ai'], ['n-gaming', 'feature:agents#n-gaming'],
+      ['n-quiet', 'misc#popups-quiet'], ['n-pause', 'misc#popups-pause'], ['screen-view', 'feature:screen'], ['m-remote', 'feature:screen'], ['share-clip', 'feature:screen'],
+      ['phone-control', 'feature:screen#share-arrange'], ['saver', 'feature:coding'], ['advanced', 'file'], ['c-full', 'conn#c-lan']]) expect(at(to), to).toBe(want);
+    // each alias leads somewhere, and none shadows a row that is still there
+    for (const a of Object.keys(RENAMED)) { expect(at(a), a).not.toBe(''); expect(win.some((i) => i.anchor === a), a).toBe(false); }
   });
   test('the new rows', () => {
     for (const [to, cat] of [['privacy', 'privacy'], ['privacy-mode', 'privacy'], ['privacy-auto', 'privacy'], ['pause', 'privacy'],
@@ -93,9 +98,9 @@ describe('deep links', () => {
 describe('search', () => {
   test('finds a setting by its keywords and names its category', () => {
     expect(found('dark')).toEqual([['look', ['Theme']]]);
-    expect(found('pin')).toEqual([['lock', ['Lock Orbit']]]);
+    expect(found('pin')).toEqual([['perms', ['Lock Orbit']]]);
     expect(found('localhost')).toEqual([]);
-    expect(found('downloads')).toEqual([['features', ['Downloads watcher']], ['integrations', ['Tell my phones when a download finishes']]]); // Settings → Features
+    expect(found('downloads')).toEqual([['clips', ['Save files to']]]); // the watcher is always on
     expect(found('zoom')).toEqual([['privacy', ['Turn on while I share my screen']]]);
     expect(found('admin')).toEqual([['screen', ['Admin mode']]]);
   });
@@ -106,31 +111,29 @@ describe('search', () => {
     expect(anchors('island screen share')).toEqual(['i-share']);
   });
   test('every word has to match the start of a word', () => {
-    expect(found('scr rec')).toEqual([['perms', ['Permissions']], ['integrations', ['Meeting screenshots']]]);
+    expect(found('scr rec')).toEqual([['perms', ['Permissions']], ['clips', ['Save files to']], ['integrations', ['Meeting screenshots']]]);
     expect(found('ark')).toEqual([]);
   });
   test('a category name lists what is in it', () => {
-    expect(found('appearance')).toEqual([['look', ['Theme', 'Colour']]]);
+    expect(found('appearance')).toEqual([['look', ['Theme', 'Colour', 'Home page']]]);
   });
   test('words follow the host', () => {
     expect(found('touch')).toEqual([]);
-    expect(found('touch', mac)).toEqual([['lock', ['Lock Orbit']]]);
+    expect(found('touch', mac)).toEqual([['perms', ['Lock Orbit']]]);
     expect(found('open at login', mac)).toEqual([['general', ['Open at Login']]]);
   });
   test('case, apostrophes and blanks', () => {
     expect(found('  ')).toEqual([]);
-    expect(found('WHATS NEW')).toEqual([['about', ['Tour and what’s new']]]);
+    expect(found('WHAT LEAVES')).toEqual([['about', ['Privacy']]]);
   });
 });
 
 describe('notifications from other devices (PROTOCOL 33)', () => {
   const anchors = (q: string) => searchSettings(q, win).flatMap((h) => h.items.map((i) => i.anchor));
-  test('In Orbit only and its allowlist are found by the words people use', () => {
-    expect(anchors('in orbit only')).toEqual(['popups-inorbit']);
-    expect(anchors('notifications other devices')).toEqual(['popups-inorbit']);
-    expect(anchors('allow pop')).toEqual(['popups-apps']);
-    expect(anchors('approved')).toEqual(['popups-apps']);
-    expect(found('keep inside')).toEqual([['modules', ['Notifications from other devices']]]);
+  test('its one switch, and the sync codes, are found by the words people use', () => {
+    expect(anchors('notifications')).toContain('m-notifs');
+    expect(anchors('one-time code')).toContain('clip-codes');
+    expect(anchors('in orbit only')).toEqual([]); // only in the settings file now
   });
 });
 
@@ -201,7 +204,7 @@ describe.each(HOSTS)('every setting can be reached on %s, with every feature on'
     ...sidebar(host.os, none).flatMap((g) => g.features.map((f) => featurePage(f.id)))]);
   const featureList = new Set(featuresPage(host.os, none).on.flatMap((g) => g.features.map((f) => featurePage(f.id))));
   test('each is on one page, which the sidebar or the Features list opens', () => {
-    expect(rows.length).toBeGreaterThan(150);
+    expect(rows.length).toBeGreaterThan(130);
     expect(rows.filter((i) => !sidebarPages.has(homeOf(i, here)) && !featureList.has(homeOf(i, here))).map(name)).toEqual([]);
     for (const a of new Set(rows.map((i) => i.anchor))) expect(new Set(rows.filter((i) => i.anchor === a).map((i) => homeOf(i, here))).size, a).toBe(1);
   });
@@ -228,9 +231,7 @@ describe.each(HOSTS)('every setting can be reached on %s, with every feature on'
 
 // The island's own settings, by the words people use: on its page, shown there and found by search.
 describe('the island’s look and behaviour', () => {
-  const WANT: [string, string][] = [['island colour', 'i-colour'], ['accent', 'i-colour'], ['width', 'i-width'], ['hide after', 'i-hide'], ['battery ring', 'i-batt'],
-    ['at rest', 'i-rest'], ['show the time', 'i-rest'], ['player', 'i-player'], ['status on the right', 'i-status'], ['listen and record', 'i-listen'],
-    ['answers stay', 'i-answers'], ['island look', 'i-look'], ['shortcuts on the island', 'i-shortcuts'], ['position', 'i-place'], ['snooze', 'i-snooze'], ['call island', 'i-calls']];
+  const WANT: [string, string][] = [['show the island', 'i-media'], ['at rest', 'i-rest'], ['status', 'i-status'], ['listen and record', 'i-status']];
   test.each(HOSTS.filter(([, h]) => h.os !== 'linux'))('on %s', (_, host) => {
     const items = settingsItems(host), here = hereOf(host), m = pageMarks('feature:island', items, here, new Set(), host.os);
     for (const [q, a] of WANT) {
@@ -250,9 +251,9 @@ describe('no hidden rows', () => {
     expect(Object.keys(settings).filter((k) => /TRIM|LEFT_?OUT|HIDDEN|OMIT/i.test(k))).toEqual([]);
   });
   test('the Windows-only rows, exactly', () => {
-    expect([...WIN_ONLY].sort()).toEqual(['control-display', 'control-open', 'control-startup',
+    expect([...WIN_ONLY].sort()).toEqual(['control-display', 'control-open', 'control-startup', 'control-window',
       'deskclock', 'deskclock-display', 'deskclock-on', 'deskclock-place', 'deskclock-size',
-      'i-batt', 'i-listen', 'i-status', 'music', 'music-control', 'music-mood', 'music-on',
+      'i-status', 'music', 'music-control', 'music-mood', 'music-on',
       'n-gaming-auto', 'screen-admin', 'voice-claude-distro', 'voice-claude-where', 'voice-claude-wsldir',
       'voice-record-shots']);
   });
@@ -261,7 +262,7 @@ describe('no hidden rows', () => {
     const win = settingsItems(HOSTS[0][1]).map((i) => i.anchor).filter(own);
     for (const [n, h] of HOSTS.slice(1)) {
       const anchors = settingsItems(h).map((i) => i.anchor).filter(own);
-      expect(win.filter((a) => !anchors.includes(a)).sort(), n).toEqual([...WIN_ONLY].sort());
+      expect(win.filter((a) => !anchors.includes(a)).sort(), n).toEqual([...WIN_ONLY, ...(n === 'Linux' ? ['i-answers', 'i-share'] : [])].sort()); // no island on Linux, so none of these two on other pages
       expect(anchors.filter((a) => !win.includes(a)), n).toEqual([]);
     }
   });

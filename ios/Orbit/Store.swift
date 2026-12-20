@@ -562,6 +562,18 @@ final class Store: ObservableObject {
         }
     }
 
+    /// Delete all (the inbox): every PC deletes its messages, the open questions stay.
+    func clearAgentMessages() async {
+        var failed: (Error, PairedAgent)?
+        for a in agents where agentItems.contains(where: { $0.agentId == a.id && !$0.msg.isOpen }) {
+            do {
+                try await client(a).clearAgentMessages()
+                agentItems.removeAll { $0.agentId == a.id && !$0.msg.isOpen }
+            } catch { failed = (error, a) }
+        }
+        if let (e, a) = failed { show(e, from: a) }
+    }
+
     func loadAgentMessages() async {
         agentMsgsAt = .distantPast
         await refresh()

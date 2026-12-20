@@ -4,6 +4,7 @@ package server
 
 import (
 	"net/http"
+	"runtime"
 	"time"
 
 	"orbit/internal/platform"
@@ -31,7 +32,7 @@ const (
 // getIslandLook: {choices: {rest, player, shortcutsAt, shortcutStyle, background, outline, corners: [{id, name,
 // desc, preview}], openings, widths, sampleArt}, default: the look a new install has}.
 func (s *Server) getIslandLook(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"choices": platform.IslandLookChoices(), "default": platform.DefaultIslandLook})
+	writeJSON(w, http.StatusOK, map[string]any{"choices": platform.IslandLookChoices(), "default": platform.DefaultLookOn(runtime.GOOS)})
 }
 
 // postIslandTry shows a sample card on the island in its current look for a few seconds. 409 while the island

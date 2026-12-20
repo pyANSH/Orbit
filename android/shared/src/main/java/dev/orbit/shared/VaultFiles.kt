@@ -8,7 +8,7 @@ import java.nio.charset.CodingErrorAction
 /**
  * Files of Orbit Notes opened inside Orbit (docs/NOTES.md 4): what kind a file is decides how the phone shows it.
  * Pictures full screen, sound in a player over the note, video full screen, a PDF as pages, text as text; anything
- * else offers "Open with another app" and "Save to phone". The PC's Notes use the same table
+ * else offers "Download". The PC's Notes use the same table
  * (agent/web/ui/src/lib/fileview.ts).
  */
 object VaultFiles {

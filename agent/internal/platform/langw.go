@@ -49,6 +49,7 @@ func GatewayNetworkName(label string, mac net.HardwareAddr, subnet netip.Prefix)
 type gwIface struct {
 	Name    string
 	Wifi    bool
+	Open    bool           // Wi-Fi the OS says is unencrypted
 	Label   string         // the Wi-Fi SSID when known
 	Addrs   []netip.Prefix // private IPv4 addresses with their on-link prefix
 	Gateway netip.Addr     // its default route's gateway (zero = none: never identified)
@@ -77,7 +78,7 @@ func gatewayLANNets(ifs []gwIface) []LANNet {
 		}
 		n := LANNet{Type: "ethernet", Addrs: i.Addrs}
 		if i.Wifi {
-			n.Type = "wifi"
+			n.Type, n.Open = "wifi", i.Open
 		}
 		if i.Gateway.IsValid() {
 			subnet := i.Addrs[0].Masked()

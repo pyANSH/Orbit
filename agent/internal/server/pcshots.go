@@ -4,24 +4,17 @@ package server
 
 import (
 	"bytes"
-	"cmp"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"image"
 	"image/jpeg"
 	"image/png"
 	"io"
-	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -32,22 +25,18 @@ import (
 	"orbit/internal/platform"
 )
 
-// PC screenshots (PROTOCOL 31.1, 31.3, 31.4): screenshots taken on this PC go to the paired phones and PCs chosen
-// (new files in the system's screenshots folder; on Windows also the Snipping Tool's clipboard image), each once per
-// target (pixel dedupe, 10 min): to a phone as a pc_shot message whose bytes are staged like a shared file, to a PC
-// as POST /api/shots/in on it (at most 4 PCs at a time, one screenshot at a time per PC, a failing one holds up
-// nothing else). The latest screenshot received here (from a phone or a PC, or grabbed from another PC) is one
-// click away: GET /api/phone/screenshots/latest and …/open.
+// PC screenshots (PROTOCOL 31.1, 31.3): screenshots taken on this PC go onto the clipboard of every paired device, as
+// an image clip (PROTOCOL 41, clipimages.go): nothing is saved there unless it is pasted. They are part of "Files and
+// photos": off with the files feature, and with clipboard sync or its images off. The folder watch finds the saved
+// ones (new files in the system's screenshots folder); one only copied (Win+Shift+S) is a copied image like any
+// other. The latest screenshot received here (from a phone or a PC, or grabbed from another PC) is one click away:
+// GET /api/phone/screenshots/latest and …/open.
 
 const (
 	pcShotMax      = 25 << 20
 	pcShotAge      = 60 * time.Second
 	pcShotDedupe   = 10 * time.Minute
-	pcShotClipWait = 500 * time.Millisecond
 	maxShotListing = 4096 // files looked at per listing (a Desktop full of files)
-	shotFanout     = 4    // PCs sent to at the same time
-	shotQueue      = 4    // screenshots waiting per PC (more are dropped: it is far behind)
-	shotPostLimit  = consentWait + 5*time.Minute
 )
 
 // Injectable for tests.
@@ -55,11 +44,9 @@ var (
 	pcShotPoll     = time.Second
 	pcShotDirs     = platform.ScreenshotDirs
 	pcShotIsSystem = platform.IsSystemScreenshot
-	pcShotClipRead = platform.ClipboardShot
 	shotShow       = platform.ShowInFolder
 	shotPin        = platform.PinFolder
 	pinOS          = runtime.GOOS == "windows" // Explorer's Quick Access (macOS: the menu bar item instead)
-	shotPostTo     = (*Server).postShotTo
 )
 
 type latestShot struct {
@@ -67,32 +54,19 @@ type latestShot struct {
 	at         time.Time
 }
 
-// shotTarget is how sending to one target went: Status "Off on <device>" (it refused: receiving is off there),
-// Error the last failure ("" after a success).
-type shotTarget struct {
-	Status, Error string
-}
-
 type pcShotState struct {
-	mu      sync.Mutex
-	stop    context.CancelFunc // the folder watchers; nil = off
-	lastSeq uint32             // the clipboard sequence number last looked at
-	targets map[string]shotTarget
-	queued  map[string]int         // screenshots waiting or in flight per PC
-	sendMu  map[string]*sync.Mutex // one screenshot at a time per PC
-	sendSem chan struct{}          // shotFanout PCs at a time
-	latest  *latestShot
-	pinMu   sync.Mutex
-	dedupe  shotDedupe
-	clip    debounce
-	grabs   auth.Limiter // POST /api/screen/shot per device (screengrab.go)
+	mu     sync.Mutex
+	stop   context.CancelFunc // the folder watchers; nil = off
+	latest *latestShot
+	pinMu  sync.Mutex
+	dedupe shotDedupe
+	grabs  auth.Limiter // POST /api/screen/shot per device (screengrab.go)
 }
 
 var pcShotsOf sync.Map // *Server → *pcShotState
 
 func (s *Server) pcs() *pcShotState {
-	v, _ := pcShotsOf.LoadOrStore(s, &pcShotState{grabs: auth.Limiter{Window: time.Minute}, targets: map[string]shotTarget{},
-		queued: map[string]int{}, sendMu: map[string]*sync.Mutex{}, sendSem: make(chan struct{}, shotFanout)})
+	v, _ := pcShotsOf.LoadOrStore(s, &pcShotState{grabs: auth.Limiter{Window: time.Minute}})
 	return v.(*pcShotState)
 }
 
@@ -104,9 +78,8 @@ func init() {
 		s.mux.Handle("POST /api/phone/screenshots/latest/open", s.localOnly(s.openLatestShot))
 		if !s.opt.Demo {
 			s.cfg.Watch(func(old, new config.Config) {
-				if pcShotsOn(old) != pcShotsOn(new) || !slices.Equal(pcShotTargetIDs(old), pcShotTargetIDs(new)) {
+				if pcShotsGo(old) != pcShotsGo(new) {
 					s.syncPCShots()
-					s.syncClipWatch()
 				}
 			})
 			s.syncPCShots()
@@ -117,35 +90,21 @@ func init() {
 // shotTargetKind: screenshots go to paired phones (and tablets) and paired PCs.
 func shotTargetKind(d config.Device) bool { return isPhoneKind(d.Kind) || d.Agent() }
 
-// pcShotTargets are the paired devices screenshots go to, in the configured order (unpaired ones left out).
-func pcShotTargets(c config.Config) []config.Device {
-	var out []config.Device
-	for _, id := range c.PCShots.Targets {
-		if d, ok := c.Device(id); ok && shotTargetKind(d) {
-			out = append(out, d)
-		}
-	}
-	return out
+// pcShotsOn: the setting is on, and so is "Files and photos", which it is part of.
+func pcShotsOn(c config.Config) bool {
+	return c.PCShots.On && !slices.Contains(c.FeaturesOff, "files")
 }
 
-func pcShotTargetIDs(c config.Config) []string {
-	ids := []string{}
-	for _, d := range pcShotTargets(c) {
-		ids = append(ids, d.ID)
-	}
-	return ids
+// pcShotsGo: new screenshots go somewhere: the setting is on, this PC shares copied images, and a paired device takes
+// them.
+func pcShotsGo(c config.Config) bool {
+	return pcShotsOn(c) && c.ClipboardSync && !c.ClipImagesOff && len(clipRecipients(c)) > 0
 }
 
-// pcShotsOn: the setting is on and at least one of its targets is still paired.
-func pcShotsOn(c config.Config) bool { return c.PCShots.On && len(pcShotTargets(c)) > 0 }
-
-// pcShotsClip: the clipboard listener also looks for Snipping Tool images (Windows, setting on, a target paired).
-func pcShotsClip(c config.Config) bool { return runtime.GOOS == "windows" && pcShotsOn(c) }
-
-// syncPCShots runs the folder watchers while the setting is on and a target is paired.
+// syncPCShots runs the folder watchers while screenshots go somewhere.
 func (s *Server) syncPCShots() {
 	cfg := s.cfg.Get()
-	want := pcShotsOn(cfg) && !s.opt.Demo && !s.saverOn() // Orbit power saver: none sent by themselves (orbitsaver.go)
+	want := pcShotsGo(cfg) && !s.opt.Demo && !s.saverOn() // Orbit power saver: none sent by themselves (orbitsaver.go)
 	st := s.pcs()
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -228,16 +187,16 @@ func readImageFile(path string, max int64) ([]byte, error) {
 	return b, err
 }
 
-// sendShotFile sends a new screenshot file (PNG or JPEG by its bytes) to the targets.
+// sendShotFile sends a new screenshot file (PNG or JPEG by its bytes) to every device's clipboard, once: not again
+// within 10 minutes, nor when it was just copied too (the Snipping Tool does both: clipboard sync carried it).
 func (s *Server) sendShotFile(path string) {
 	data, err := readImageFile(path, pcShotMax)
 	if err != nil {
 		logf("pc screenshots: skipped one (%v)", err)
 		return
 	}
-	ext := sniffImage(data)
 	var img image.Image
-	switch ext {
+	switch sniffImage(data) {
 	case "png":
 		img, err = decodeBounded(data, png.DecodeConfig, png.Decode)
 	case "jpg":
@@ -245,11 +204,32 @@ func (s *Server) sendShotFile(path string) {
 	default:
 		return
 	}
-	key := byteKey(data)
-	if err == nil {
-		key = pixelKey(img)
+	if err != nil {
+		logf("pc screenshots: skipped one (%v)", err)
+		return
 	}
-	s.deliverPCShot(filepath.Base(path), data, ext, key)
+	cfg, key := s.cfg.Get(), pixelKey(img)
+	if !pcShotsGo(cfg) || !s.pcs().dedupe.first(key, s.opt.Now(), pcShotDedupe) || s.clip.isLast(key) {
+		return
+	}
+	if _, err := decodeClipImage(data); err != nil { // a JPEG, or a PNG deeper than a clip may be: as a plain PNG
+		b := img.Bounds()
+		img = scaleImage(img, b.Dx(), b.Dy())
+		var out bytes.Buffer
+		if err := (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(&out, img); err != nil {
+			return
+		}
+		data = out.Bytes()
+	}
+	data, fit, err := fitClipImage(data, img)
+	if err == nil {
+		s.clip.remember(key) // the same picture coming back from a device, or copied here next, isn't new
+		s.recordClipImage(data, fit, cfg.ID, cfg.Name)
+		err = s.sendClipImage(model.OriginLocal, []string{model.MsgToAll}, data, fit, true)
+	}
+	if err != nil {
+		logf("pc screenshots: one not sent: %v", err)
+	}
 }
 
 // decodeBounded decodes an image only when it is within the clipboard's pixel limit.
@@ -262,220 +242,6 @@ func decodeBounded(b []byte, cfg func(io.Reader) (image.Config, error), dec func
 		return nil, errors.New("image too large")
 	}
 	return dec(bytes.NewReader(b))
-}
-
-// pcShotClipChanged: the clipboard changed; a Snipping Tool image is looked for 500 ms after the last change.
-func (s *Server) pcShotClipChanged() {
-	if !pcShotsClip(s.cfg.Get()) || s.opt.Demo {
-		return
-	}
-	s.pcs().clip.trigger(s.opt.After, pcShotClipWait, s.pcShotFromClip)
-}
-
-func (s *Server) pcShotFromClip() {
-	if !pcShotsClip(s.cfg.Get()) {
-		return
-	}
-	img, seq, err := pcShotClipRead()
-	if err != nil {
-		if !errors.Is(err, platform.ErrUnsupported) {
-			logf("pc screenshots: clipboard: %v", err)
-		}
-		return
-	}
-	st := s.pcs()
-	st.mu.Lock()
-	same := seq != 0 && seq == st.lastSeq
-	st.lastSeq = seq
-	st.mu.Unlock()
-	if img == nil || same {
-		return
-	}
-	var b bytes.Buffer
-	if err := (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(&b, img); err != nil || b.Len() > pcShotMax {
-		return
-	}
-	s.deliverPCShot(pcShotName(s.opt.Now()), b.Bytes(), "png", pixelKey(img))
-}
-
-// deliverPCShot sends a screenshot to every target it didn't go to in the last 10 minutes: phones get pc_shot and
-// the bytes staged in this agent's uploads, PCs get POST /api/shots/in in the background.
-func (s *Server) deliverPCShot(name string, data []byte, ext, key string) {
-	cfg := s.cfg.Get()
-	if !cfg.PCShots.On || len(data) == 0 || len(data) > pcShotMax {
-		return
-	}
-	st := s.pcs()
-	now := s.opt.Now()
-	var phones, pcs []config.Device
-	for _, d := range pcShotTargets(cfg) {
-		if !st.dedupe.first(key+"\x00"+d.ID, now, pcShotDedupe) { // per target (PROTOCOL 31.4)
-			continue
-		}
-		if d.Agent() {
-			pcs = append(pcs, d)
-		} else {
-			phones = append(phones, d)
-		}
-	}
-	mime := "image/png"
-	if ext == "jpg" {
-		mime = "image/jpeg"
-	}
-	name = cleanName(name)
-	if len(phones) > 0 {
-		s.shotToPhones(phones, name, data, mime)
-	}
-	for _, d := range pcs {
-		s.queueShotToPC(d, name, data, mime)
-	}
-}
-
-// shotToPhones stages the bytes once and announces them to each phone (PROTOCOL 31.1).
-func (s *Server) shotToPhones(phones []config.Device, name string, data []byte, mime string) {
-	cfg := s.cfg.Get()
-	id, n, err := s.stageBytes(name, data)
-	if err != nil {
-		logf("pc screenshots: couldn't stage one: %v", err)
-		for _, d := range phones {
-			s.noteShotResult(d, 0, "Couldn't keep the screenshot for "+cleanLabel(d.Name, 32)+": "+err.Error())
-		}
-		return
-	}
-	sum := sha256.Sum256(data)
-	// The announcement first, then the file as a share: the phone pairs them by sender, name and size and checks the
-	// SHA-256 (PROTOCOL 31.1).
-	body := model.PCShotBody{Name: name, Size: n, SHA256: hex.EncodeToString(sum[:]), Mime: mime, FileID: id, Via: cfg.ID}
-	for _, d := range phones {
-		s.allowFetch(id, "", d.ID) // only these phones may fetch it (PROTOCOL 43.2)
-	}
-	for _, d := range phones {
-		s.send(withOrigin(s.newMsg(model.MsgPCShot, d.ID, body), model.OriginLocal))
-		s.send(withOrigin(s.newMsg(model.MsgShare, d.ID, model.ShareBody{Kind: "file", Name: name, Size: n, FileID: id, Via: cfg.ID}), model.OriginLocal))
-	}
-	logf("pc screenshots: one sent to %d phone(s) (%d bytes)", len(phones), n)
-}
-
-// queueShotToPC posts the screenshot to a paired PC in the background: one at a time per PC, shotFanout PCs at a
-// time, at most shotQueue waiting per PC.
-func (s *Server) queueShotToPC(d config.Device, name string, data []byte, mime string) {
-	st := s.pcs()
-	st.mu.Lock()
-	if st.queued[d.ID] >= shotQueue {
-		st.mu.Unlock()
-		logf("pc screenshots: %s is behind; one skipped", d.ID)
-		return
-	}
-	st.queued[d.ID]++
-	lk := st.sendMu[d.ID]
-	if lk == nil {
-		lk = &sync.Mutex{}
-		st.sendMu[d.ID] = lk
-	}
-	st.mu.Unlock()
-	done := func() {
-		st.mu.Lock()
-		if st.queued[d.ID]--; st.queued[d.ID] <= 0 {
-			delete(st.queued, d.ID)
-		}
-		st.mu.Unlock()
-	}
-	if !s.goBG(func() {
-		defer done()
-		lk.Lock()
-		defer lk.Unlock()
-		st.sendSem <- struct{}{}
-		defer func() { <-st.sendSem }()
-		if !pcShotsOn(s.cfg.Get()) || !slices.Contains(pcShotTargetIDs(s.cfg.Get()), d.ID) {
-			return // turned off or unpaired while waiting
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), shotPostLimit)
-		defer cancel()
-		code, msg := shotPostTo(s, ctx, d, name, data, mime)
-		s.noteShotResult(d, code, msg)
-	}) {
-		done()
-	}
-}
-
-// postShotTo posts one screenshot to a paired PC's POST /api/shots/in as this PC (its pairing token) → the HTTP
-// status (0: not reached) and, unless 200, what went wrong.
-func (s *Server) postShotTo(ctx context.Context, d config.Device, name string, data []byte, mime string) (int, string) {
-	label := cleanLabel(d.Name, 32)
-	if s.isOff() { // Orbit off (PROTOCOL 48.2): nothing goes out
-		return 0, s.pausedWord()
-	}
-	dev, found := s.reg.Device(d.ID)
-	if !found || !dev.Agent || dev.Host == "" {
-		return 0, "Couldn't reach " + label
-	}
-	u := url.URL{Scheme: "http", Host: net.JoinHostPort(dev.Host, strconv.Itoa(cmp.Or(dev.Port, model.DefaultPort))), Path: "/api/shots/in"}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(data))
-	if err != nil {
-		return 0, "Couldn't reach " + label
-	}
-	req.Header.Set("Content-Type", mime)
-	req.Header.Set(nameHeader, url.QueryEscape(name))
-	req.Header.Set("X-Orbit-From-Kind", "pc")
-	resp, err := s.opt.Client.Do(req) // the agent transport adds our token; the other PC names us from it
-	if err != nil {
-		return 0, "Couldn't reach " + label
-	}
-	defer resp.Body.Close()
-	var e struct {
-		Error string `json:"error"`
-	}
-	json.NewDecoder(io.LimitReader(resp.Body, 4<<10)).Decode(&e)
-	switch resp.StatusCode {
-	case http.StatusOK:
-		return http.StatusOK, ""
-	case http.StatusUnauthorized:
-		return resp.StatusCode, "this PC isn't paired with " + label + " — pair them again"
-	case http.StatusNotFound, http.StatusMethodNotAllowed:
-		return resp.StatusCode, "Update Orbit on " + label + " to send it screenshots"
-	}
-	return resp.StatusCode, cmp.Or(cleanLabel(e.Error, 200), label+" refused the screenshot")
-}
-
-// noteShotResult records how sending to a target went: 200 clears its status and error, 409 is "Off on <device>"
-// (the island says so once, not per screenshot), anything else is its last error.
-func (s *Server) noteShotResult(d config.Device, code int, msg string) {
-	label := cleanLabel(d.Name, 40)
-	st := s.pcs()
-	st.mu.Lock()
-	t := st.targets[d.ID]
-	before := t.Status
-	switch code {
-	case http.StatusOK:
-		t = shotTarget{}
-	case http.StatusConflict:
-		t = shotTarget{Status: "Off on " + label}
-	default:
-		t.Error = msg
-	}
-	if t == (shotTarget{}) {
-		delete(st.targets, d.ID)
-	} else {
-		st.targets[d.ID] = t
-	}
-	st.mu.Unlock()
-	switch {
-	case code == http.StatusConflict && before != t.Status:
-		logf("pc screenshots: %s has them off", d.ID)
-		s.shotOffCard(d)
-	case code != http.StatusOK && code != http.StatusConflict:
-		logf("pc screenshots: to %s: %s", d.ID, msg)
-	}
-}
-
-// shotOffCard: an island card, once, that a target has receiving screenshots off.
-func (s *Server) shotOffCard(d config.Device) {
-	icon, text := "phone", "Turn on “Receive PC screenshots” in Orbit on the phone"
-	if d.Agent() {
-		icon, text = "monitor", "Turn on “Screenshots from phones” in Orbit's settings on "+cleanLabel(d.Name, 32)
-	}
-	s.ShowCard(platform.IslandCard{ID: "pcshot:off:" + d.ID, Kind: "info", Icon: icon, Title: "Screenshots are off on " + cleanLabel(d.Name, 32),
-		Text: text, Until: time.Now().Add(shotCardTTL)}, nil)
 }
 
 // stageBytes stores data in this agent's uploads as POST /api/files would (files/<id>-<name>, 2 h, the total quota
@@ -522,35 +288,30 @@ type pcShotDevJSON struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
 	Kind   string `json:"kind"`   // phone | pc
-	Status string `json:"status"` // "" or "Off on <device>" (it refused one)
-	Error  string `json:"error"`  // "" or the last failure sending to it
+	Status string `json:"status"` // always "" (who refused one, before 5.2)
+	Error  string `json:"error"`  // always ""
 }
 
 type pcShotsView struct {
 	On        bool            `json:"on"`
-	Targets   []string        `json:"targets"`   // paired device ids, in order
-	Devices   []pcShotDevJSON `json:"devices"`   // paired phones and PCs to pick from
-	Clipboard bool            `json:"clipboard"` // Snipping Tool clips are sent too (Windows)
+	Targets   []string        `json:"targets"`   // the paired devices whose clipboard they go to: all that take images
+	Devices   []pcShotDevJSON `json:"devices"`   // the same, with their names
+	Clipboard bool            `json:"clipboard"` // ones only copied go too, as a copied image (Windows)
 	Folders   []string        `json:"folders"`   // where new screenshots are looked for
 }
 
 func (s *Server) pcShotsView(c config.Config) pcShotsView {
-	v := pcShotsView{On: pcShotsOn(c), Targets: pcShotTargetIDs(c), Devices: []pcShotDevJSON{}, Clipboard: runtime.GOOS == "windows",
+	v := pcShotsView{On: pcShotsOn(c), Targets: []string{}, Devices: []pcShotDevJSON{}, Clipboard: runtime.GOOS == "windows",
 		Folders: []string{}}
-	st := s.pcs()
-	st.mu.Lock()
-	for _, d := range c.Devices {
-		if !shotTargetKind(d) {
-			continue
-		}
+	for _, id := range s.clipImageTakers(c, 0) {
+		d, _ := c.Device(id)
 		kind := "phone"
 		if d.Agent() {
 			kind = "pc"
 		}
-		t := st.targets[d.ID]
-		v.Devices = append(v.Devices, pcShotDevJSON{ID: d.ID, Name: d.Name, Kind: kind, Status: t.Status, Error: t.Error})
+		v.Targets = append(v.Targets, id)
+		v.Devices = append(v.Devices, pcShotDevJSON{ID: id, Name: d.Name, Kind: kind})
 	}
-	st.mu.Unlock()
 	if !s.opt.Demo {
 		v.Folders = append(v.Folders, pcShotDirs()...)
 	}
@@ -562,9 +323,10 @@ func (s *Server) getPCShots(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.pcShotsView(s.cfg.Get()))
 }
 
-// putPCShots: PUT /api/pc/screenshots {"on"?, "targets"?} (local). Every target must be a paired phone or PC (at
-// most 8, duplicates dropped); on needs one; targets [] alone turns it off. Saving clears every target's status.
+// putPCShots: PUT /api/pc/screenshots {"on"} (local) → the GET body. "targets", the devices picked before 5.2, is
+// taken and left alone: they go to every device.
 func (s *Server) putPCShots(w http.ResponseWriter, r *http.Request) {
+	st := s.cfgFor(r)
 	var in struct {
 		On      *bool     `json:"on"`
 		Targets *[]string `json:"targets"`
@@ -572,86 +334,17 @@ func (s *Server) putPCShots(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	if in.Targets != nil && len(*in.Targets) > 4*config.MaxShotTargets {
-		writeErr(w, http.StatusBadRequest, errManyShotTargets.Error())
-		return
-	}
-	c, err := s.cfg.Update(func(c *config.Config) error {
-		pc := config.PCShots{On: c.PCShots.On, Targets: pcShotTargetIDs(*c)} // unpaired targets go; "phone" was migrated
-		if in.Targets != nil {
-			ids := []string{}
-			for _, id := range *in.Targets {
-				if id = strings.TrimSpace(id); id == "" || slices.Contains(ids, id) {
-					continue
-				}
-				if d, ok := c.Device(id); !ok || !shotTargetKind(d) {
-					return errBadShotTarget
-				}
-				ids = append(ids, id)
-			}
-			if len(ids) > config.MaxShotTargets {
-				return errManyShotTargets
-			}
-			pc.Targets = ids
-			if len(ids) == 0 && in.On == nil {
-				pc.On = false
-			}
+	if in.On != nil {
+		if _, err := st.Update(func(c *config.Config) error { c.PCShots.On = *in.On; return nil }); err != nil {
+			writeErr(w, http.StatusInternalServerError, "couldn't save settings: "+err.Error())
+			return
 		}
-		if in.On != nil {
-			pc.On = *in.On
-		}
-		if pc.On && len(pc.Targets) == 0 {
-			return errNoShotTarget
-		}
-		if len(pc.Targets) == 0 {
-			pc.Targets = nil
-		}
-		c.PCShots = pc
-		return nil
-	})
-	switch {
-	case errors.Is(err, errBadShotTarget), errors.Is(err, errNoShotTarget), errors.Is(err, errManyShotTargets):
-		writeErr(w, http.StatusBadRequest, err.Error())
-		return
-	case err != nil:
-		writeErr(w, http.StatusInternalServerError, "couldn't save settings: "+err.Error())
+	}
+	if trial(r) {
+		ok(w)
 		return
 	}
-	st := s.pcs()
-	st.mu.Lock()
-	clear(st.targets)
-	st.mu.Unlock()
-	writeJSON(w, http.StatusOK, s.pcShotsView(c))
-}
-
-var (
-	errBadShotTarget   = errors.New("that device isn't a phone or PC paired with this PC")
-	errNoShotTarget    = errors.New("pick a device first")
-	errManyShotTargets = errors.New("screenshots go to at most 8 devices")
-)
-
-// onPCShotMsg: a pc_shot back from a phone screenshots go to, {"sha256","name","status":409,"error"} = "Receive PC
-// screenshots" is off there: the settings say "Off on <phone>", and the island says so once (not per screenshot).
-func (s *Server) onPCShotMsg(m model.Msg) {
-	cfg := s.cfg.Get()
-	if m.To != cfg.ID {
-		return
-	}
-	i := slices.IndexFunc(pcShotTargets(cfg), func(d config.Device) bool { return d.ID == m.From })
-	if i < 0 {
-		return
-	}
-	phone := pcShotTargets(cfg)[i]
-	if !isPhoneKind(phone.Kind) {
-		return // a PC answers POST /api/shots/in directly
-	}
-	var b struct {
-		Status int `json:"status"`
-	}
-	if json.Unmarshal(m.Body, &b) != nil || b.Status != http.StatusConflict {
-		return
-	}
-	s.noteShotResult(phone, http.StatusConflict, "")
+	s.getPCShots(w, r)
 }
 
 // ---- latest received screenshot (local) ----

@@ -128,6 +128,19 @@ final class SetupTourTests: XCTestCase {
         XCTAssertNil(old.features)
     }
 
+    // Settings → Features: a whole step's switch leaves the parts that need a permission to their own switch.
+    func testAStepsSwitchAndItsPage() throws {
+        let steps = SetupTour.steps(try file())
+        let files = try XCTUnwrap(steps.first { $0.id == "files" })
+        XCTAssertEqual(files.parts, ["files", "screenshots"])
+        XCTAssertEqual(SetupTour.partsToTurnOn(files, startsOff: Features.startsOff), ["files"])
+        let clip = try XCTUnwrap(steps.first { $0.id == "clipboard" })
+        XCTAssertEqual(SetupTour.partsToTurnOn(clip, startsOff: Features.startsOff), ["clipboard"])
+        XCTAssertEqual(SetupTour.step("push", in: steps)?.id, "notifications")
+        XCTAssertEqual(SetupTour.step("files", in: steps)?.id, "files")
+        XCTAssertNil(SetupTour.step("nothing", in: steps))
+    }
+
     func testFooterWords() {
         XCTAssertTrue(Features.wordProblems(SetupTour.footer).isEmpty)
         XCTAssertTrue(SetupTour.footer.hasPrefix("Orbit has no cloud."))

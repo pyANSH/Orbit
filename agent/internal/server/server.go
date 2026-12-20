@@ -178,6 +178,9 @@ type Server struct {
 	launches map[string]launch    // launch token hash → expiry, unlocked
 	sessions map[string]*session  // session cookie hash → session
 	seenAt   map[string]time.Time // paired device id → last authenticated request
+	netsMu   sync.Mutex
+	nets     []platform.LANNet // this PC's networks as last read (netsNow)
+	netsAt   time.Time
 	btSeenAt map[string]time.Time // paired device id → last authenticated request over Bluetooth
 	refused  map[netip.Addr]time.Time
 	consents map[string]*consentCall

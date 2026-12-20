@@ -42,7 +42,7 @@ class FeatureTableTest {
         }
         SettingsCats.ITEMS.filter { it.feature != null }.forEach { assertTrue(it.id, it.feature in ids) }
         // Not features (pairing, permissions, lock, look, connections, about…) never hide.
-        val never = setOf(SettingsCats.PAIR, SettingsCats.PAIRED, SettingsCats.PERMS, SettingsCats.LOCK, SettingsCats.LOOK, SettingsCats.CONN, SettingsCats.ABOUT, SettingsCats.GENERAL)
+        val never = setOf(SettingsCats.PAIR, SettingsCats.PAIRED, SettingsCats.PERMS, SettingsCats.MISC, SettingsCats.LOOK, SettingsCats.CONN, SettingsCats.ABOUT, SettingsCats.GENERAL)
         SettingsCats.ITEMS.filter { it.cat in never }.forEach { assertEquals(it.id, null, it.feature) }
     }
 
@@ -50,19 +50,24 @@ class FeatureTableTest {
         // Defaults as a fresh read gives them, apart from what was always off by default (calendar; calls and
         // notifications as modules on a fresh install): the new switches start on.
         val off = FeatureTable.offIds(SettingsData(), emptySet())
-        assertTrue(off.none { it in Features.NEW_ON_ANDROID })
+        // Pausing the others was always off until turned on (syncMedia, every device's): its page offers it.
+        assertEquals(setOf(Features.SYNC), off.filter { it in Features.NEW_ON_ANDROID }.toSet())
+        assertFalse(Features.SYNC in FeatureTable.offIds(SettingsData(syncMedia = true), emptySet()))
+        assertTrue(Features.SYNC in FeatureTable.offIds(SettingsData(syncMedia = true), setOf(Features.MEDIA)))
         assertTrue(Features.CALENDAR in off) // calendarSync has always been off by default
     }
 
     @Test fun offHidesItsRowsEverywhereAndKeepsTheRest() {
-        val off = setOf(Features.CALENDAR, Features.MEDIA, Features.SYNC)
+        val off = setOf(Features.CALENDAR, Features.MEDIA, Features.AGENTS)
         val calendar = SettingsCats.page(Features.CALENDAR)
-        val media = SettingsCats.page(Features.MEDIA)
+        val agents = SettingsCats.page(Features.AGENTS)
         assertFalse(SettingsCats.catShown(calendar, off))
         assertTrue(SettingsCats.catShown(calendar))
-        assertFalse(SettingsCats.catShown(media, off))
-        assertTrue(SettingsCats.featureOff(media, "Sync media", off))
-        assertFalse(SettingsCats.featureOff(media, "Sync media", emptySet()))
+        assertFalse(SettingsCats.catShown(agents, off))
+        assertTrue(SettingsCats.featureOff(agents, "Full-screen calls", off))
+        assertFalse(SettingsCats.featureOff(agents, "Full-screen calls", emptySet()))
+        // Do Not Disturb isn't a feature's: it stays whatever is off.
+        assertTrue(SettingsCats.catShown(SettingsCats.MISC, Features.NEW_ON_ANDROID))
         // Another feature turned off never hides a page's own rows.
         assertFalse(SettingsCats.featureOff(SettingsCats.page(Features.NOTIFICATIONS), "Notifications", setOf(Features.OTHER_NOTIFICATIONS)))
     }

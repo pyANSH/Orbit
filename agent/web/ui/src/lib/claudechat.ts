@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The Ask Claude chat (PROTOCOL 49.14; components/ClaudeChat.svelte): the running conversation with Claude Code as
+// The Ask Claude chat (PROTOCOL 49.14; components/ClaudeAnswer.svelte): the running conversation with Claude Code as
 // Orbit saw it (spoken, Quick search and typed here), the earlier ones, and the line that continues one in a
 // terminal. The agent keeps the turns in memory only; earlier conversations keep their id, title, time and place.
 // Pure apart from the requests; covered by test/claudechat.test.ts.

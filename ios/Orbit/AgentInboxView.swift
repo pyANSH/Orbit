@@ -6,6 +6,7 @@ import SwiftUI
 /// The iPhone reads them while it is open; it can't be woken for a new one (iPhone push isn't built yet).
 struct AgentInboxView: View {
     @EnvironmentObject var store: Store
+    @State private var askDelete = false
 
     var body: some View {
         List {
@@ -16,13 +17,28 @@ struct AgentInboxView: View {
                     ForEach(open) { row($0) }
                 }
             }
-            Section(open.isEmpty ? "Messages" : "Earlier") {
+            Section {
                 if rest.isEmpty { Text("Nothing yet").foregroundStyle(.secondary) }
                 ForEach(rest.prefix(100)) { row($0) }
+            } header: {
+                Text(open.isEmpty ? "Messages" : "Earlier")
+            } footer: {
+                if !rest.isEmpty { Text("Messages delete themselves after 30 days.") }
             }
         }
         .listStyle(.insetGrouped)
         .navigationTitle("AI agents")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Delete all") { askDelete = true }
+                    .disabled(!store.agentItems.contains { !$0.msg.isOpen })
+            }
+        }
+        .confirmationDialog("Delete all messages?", isPresented: $askDelete, titleVisibility: .visible) {
+            Button("Delete all", role: .destructive) { Task { await store.clearAgentMessages() } }
+        } message: {
+            Text("They go from all your devices. Questions still waiting for you stay.")
+        }
         .refreshable { await store.loadAgentMessages() }
         .task { await store.loadAgentMessages() }
     }

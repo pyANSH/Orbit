@@ -4,6 +4,7 @@ package server
 
 import (
 	"encoding/json"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -15,6 +16,7 @@ import (
 	"orbit/internal/model"
 	"orbit/internal/platform"
 	"orbit/internal/registry"
+	"orbit/internal/voice"
 )
 
 // syncClock is a settable Options.Now.
@@ -327,6 +329,94 @@ func TestSyncDND(t *testing.T) {
 	}
 }
 
+// TestSyncDNDEverywhere: with Do Not Disturb sync on, a pause by hand, the quiet hours beginning or ending and an "off"
+// by hand reach every device; another device's "off" wins over this PC's pause and hours, and isn't sent back.
+func TestSyncDNDEverywhere(t *testing.T) {
+	oldR, oldS, oldOK := dndRead, dndSet, dndSettable
+	t.Cleanup(func() { dndRead, dndSet, dndSettable = oldR, oldS, oldOK })
+	var set []bool
+	dndRead = func() (bool, bool) { return false, true }
+	dndSet = func(on bool) error { set = append(set, on); return nil }
+	dndSettable = func() bool { return true }
+
+	e, clk := newSyncEnv(t, false, true)
+	e.phone(t, "android-1")
+	sent := func() (out []bool) {
+		e.srv.bg.Wait()
+		for _, m := range ofType(e.inbox(t, "android-1"), model.MsgDNDSync) {
+			var b model.DNDSyncBody
+			json.Unmarshal(m.Body, &b)
+			out = append(out, b.On)
+		}
+		return out
+	}
+	e.srv.observeDND(false, true)
+	e.srv.observeQuiet() // baselines
+	if err := e.srv.ToggleDND(); err != nil || !e.srv.dndOn() {
+		t.Fatalf("a pause by hand: %v", err)
+	}
+	if got := sent(); !slices.Equal(got, []bool{true}) {
+		t.Fatalf("a pause by hand sent %v", got)
+	}
+	clk.add(time.Minute)
+	if err := e.srv.ToggleDND(); err != nil || e.srv.dndOn() {
+		t.Fatalf("off by hand: %v", err)
+	}
+	e.srv.observeQuiet()
+	if got := sent(); !slices.Equal(got, []bool{false}) {
+		t.Fatalf("off by hand sent %v", got)
+	}
+	// the quiet hours begin (a routine) …
+	from := clk.now().Add(time.Hour)
+	e.cfg.Update(func(c *config.Config) error {
+		c.Popups.Quiet = config.Quiet{Hours: true, From: from.Format("15:04"), To: from.Add(8 * time.Hour).Format("15:04")}
+		return nil
+	})
+	if e.srv.observeQuiet() != nil {
+		t.Fatal("sent before the hours")
+	}
+	clk.add(2 * time.Hour)
+	if b := e.srv.observeQuiet(); b == nil || !b.On || !e.srv.dndOn() {
+		t.Fatalf("the hours beginning: %+v", b)
+	}
+	sent()
+	// … and a phone turns it off: that wins until the hours end, and isn't echoed
+	clk.add(time.Minute)
+	e.msg(t, model.Msg{ID: "x1", Type: model.MsgDNDSync, From: "android-1", To: "*",
+		Body: body(model.DNDSyncBody{On: false, Device: "android-1", At: clk.now()})}, nil)
+	if e.srv.dndOn() || e.srv.observeQuiet() != nil || len(sent()) != 0 {
+		t.Fatal("another device's off lost to this PC's quiet hours, or was sent back")
+	}
+	clk.add(24 * time.Hour) // the next night they count again
+	if !e.srv.dndOn() {
+		t.Fatal("the next day's hours don't count")
+	}
+	// on this PC's own switch, off by hand turns that off too, and says so once
+	e.cfg.Update(func(c *config.Config) error { c.Popups.Quiet = config.Quiet{}; return nil })
+	e.srv.observeQuiet()
+	e.srv.observeDND(true, true)
+	sent()
+	set = nil
+	if msg, err := e.srv.voiceRun(voice.DNDOff); err != nil || msg != "Do Not Disturb off" || !slices.Equal(set, []bool{false}) {
+		t.Fatalf("voice off: %q %v %v", msg, err, set)
+	}
+	if e.srv.observeDND(false, true) != nil || !slices.Equal(sent(), []bool{false}) {
+		t.Fatal("off by hand: not said once")
+	}
+	// sync switched on while this PC is quiet: the others are told at once
+	e.cfg.Update(func(c *config.Config) error { c.Sync.DND = false; return nil })
+	e.srv.pauseDND(true)
+	if got := sent(); len(got) != 0 {
+		t.Fatalf("sent with sync off: %v", got)
+	}
+	if w := e.req("PUT", "/api/config", local, "session", `{"sync":{"dnd":true}}`); w.Code != 200 {
+		t.Fatalf("sync on: %d %s", w.Code, w.Body)
+	}
+	if got := sent(); !slices.Equal(got, []bool{true}) {
+		t.Fatalf("sync switched on while quiet sent %v", got)
+	}
+}
+
 // TestSyncDNDSecurity: a "control" device (media but no notify) can't turn DND sync on — it would quiet this PC's
 // toasts — nor switch this PC's DND on; security toasts show even while following another device's DND.
 func TestSyncDNDSecurity(t *testing.T) {
@@ -461,14 +551,18 @@ func TestIslandConfigAPI(t *testing.T) {
 	if put(`{"island":{"hideAfter":0,"callHideAfter":10,"bar":false,"popUp":false}}`) != 200 {
 		t.Fatal("island prefs refused")
 	}
-	if c := e.cfg.Get().Island; c.HideAfter != 0 || c.CallHideAfter != 10 || c.Bar || !c.Reveal || c.PopUp {
+	if c := e.cfg.Get().Island; c.HideAfter != 0 || c.CallHideAfter != 10 || c.Bar || c.Reveal || c.PopUp {
 		t.Fatalf("island prefs %+v", c)
 	}
 	if put(`{"island":{"shortcuts":false}}`) != 200 || e.cfg.Get().Island.Shortcuts {
 		t.Fatal("island.shortcuts refused")
 	}
-	if o := e.cfg.Get().Island.Opening; o != "swell" {
-		t.Fatalf("island.opening defaults to %q, want swell", o)
+	opening := "snappy"
+	if runtime.GOOS == "darwin" { // the Mac Island keeps its own (config.DefaultOpening)
+		opening = config.DefaultOpening
+	}
+	if o := e.cfg.Get().Island.Opening; o != opening {
+		t.Fatalf("island.opening defaults to %q, want %s", o, opening)
 	}
 	for _, o := range []string{"classic", "bouncy", "snappy", "swell"} {
 		if put(`{"island":{"opening":"`+o+`"}}`) != 200 || e.cfg.Get().Island.Opening != o {

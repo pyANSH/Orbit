@@ -12,6 +12,7 @@ export interface ControlDisplay { id: string; x: number; y: number; w: number; h
 export interface ControlView {
   supported: boolean; open: boolean; enabled: boolean; monitor: string; label: string; present: boolean;
   displays: ControlDisplay[]; dictating: boolean;
+  onTop?: boolean; // in front of every window (its look: black) or behind them all (see-through); absent: an older agent
   layout?: unknown; // the screen's layout (PROTOCOL 55.2, lib/controllayout.ts normLayout); absent: the default one
   agents?: unknown; // the agent sessions and what keeps them quiet (PROTOCOL 55.3, lib/controlagents.ts normMonitor)
   film?: boolean; // something is full screen on this PC (a film, a game, a presentation)
@@ -20,7 +21,7 @@ export interface ControlView {
 
 export const getControl = () => api<ControlView>('/api/app/control');
 // layout: a whole layout (lib/controllayout.ts Layout) to keep, or null for the default one again
-export const putControl = (p: { enabled?: boolean; monitor?: string; label?: string; layout?: object | null }) => api<ControlView>('/api/app/control', { method: 'PUT', body: p });
+export const putControl = (p: { enabled?: boolean; onTop?: boolean; monitor?: string; label?: string; layout?: object | null }) => api<ControlView>('/api/app/control', { method: 'PUT', body: p });
 export const openControl = (d?: ControlDisplay) => post('/api/app/control', d ? { op: 'open', monitor: d.id, label: sizeLabel(d) } : { op: 'open' });
 // controlOff: GET /api/app/control/window — the PC has had no input for a while, so the screen goes dark (and, with
 // the app lock, locks). Raw: it needs no session, so a locked page still goes dark.

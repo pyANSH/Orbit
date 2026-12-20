@@ -18,7 +18,6 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dev.orbit.shared.HomeNet
 import dev.orbit.shared.Alerts
-import dev.orbit.shared.Battery
 import dev.orbit.shared.Location
 import dev.orbit.shared.DEFAULT_PORT
 import dev.orbit.shared.LeftBehindStyle
@@ -182,7 +181,7 @@ data class SettingsData(
     // ---- Smart triggers (PROTOCOL 26) ----
     /** "Left-behind alerts" master switch (paired PCs' smart triggers may switch it); off = no accessory/phone alerts. */
     val leftBehindAll: Boolean = true,
-    /** How a left-behind alert beeps and vibrates here, and for how long (Settings → Alerts → Left behind). */
+    /** How a left-behind alert beeps and vibrates here, and for how long (Settings → Automations). */
     val leftBehindStyle: LeftBehindStyle = LeftBehindStyle(),
     /** Home Wi-Fi networks (fingerprints, no SSID needed), at most [dev.orbit.shared.Rules.MAX_HOME_WIFI]. */
     val homeWifi: dev.orbit.shared.HomeWifiSet = dev.orbit.shared.HomeWifiSet(),
@@ -208,7 +207,9 @@ data class SettingsData(
      * off (the default). PCs no longer paired are left out here; linked phones are checked where it is used.
      */
     val shotTargets: List<String> = emptyList(),
-    /** "Share photos with" (PROTOCOL 45): the paired PCs whose dashboard may browse this phone's photos; empty = off (default). */
+    /** Nobody ever picked [shotTargets]: new screenshots go to every paired PC and phone. */
+    val shotsEverywhere: Boolean = false,
+    /** PROTOCOL 45: the paired PCs whose dashboard may browse this phone's photos: every one (Files and photos), unless an older version stored a pick; empty = off. */
     val photoPcs: Set<String> = emptySet(),
     /**
      * PROTOCOL 19.6, [dev.orbit.shared.PcGrants]: the paired PCs that may send texts, make calls and reply to
@@ -357,12 +358,9 @@ class OrbitSettings private constructor(private val app: Context) {
         p[CONTROL] = encodeJson(next.mapKeys { it.key.toString() })
     }
 
-    suspend fun setShowSsid(show: Boolean) = edit { it[SHOW_SSID] = show }
-
     suspend fun setRunInBackground(on: Boolean) = edit { it[RUN_BG] = on }
     suspend fun setSendNotifications(on: Boolean) = edit { it[SEND_NOTIF] = on }
     suspend fun setShowOtherNotifications(on: Boolean) = edit { it[SHOW_NOTIF] = on }
-    suspend fun setOtherNotificationsInOrbit(on: Boolean) = edit { it[NOTIF_IN_ORBIT] = on }
     suspend fun setPopupApp(key: String, allowed: Boolean) = edit { p ->
         val cur = p[POPUP_APPS].orEmpty()
         p[POPUP_APPS] = when {
@@ -371,11 +369,6 @@ class OrbitSettings private constructor(private val app: Context) {
             else -> cur + key
         }
     }
-    suspend fun setExcludedApp(pkg: String, excluded: Boolean) = edit { p ->
-        val cur = p[EXCLUDED].orEmpty()
-        p[EXCLUDED] = if (excluded) cur + pkg else cur - pkg
-    }
-    suspend fun setPauseOnCall(on: Boolean) = edit { it[PAUSE_CALL] = on }
     suspend fun setShareTelephony(on: Boolean) = edit { it[SHARE_TEL] = on }
     suspend fun setClipboardSync(on: Boolean) = edit { it[CLIP_SYNC] = on }
     /** The background clipboard reader was removed in v3: this only clears the old flag. */
@@ -384,7 +377,6 @@ class OrbitSettings private constructor(private val app: Context) {
     suspend fun setAppLock(on: Boolean) = edit { it[APP_LOCK] = on }
     suspend fun setLockActions(on: Boolean) = edit { it[LOCK_ACTIONS] = on }
     suspend fun setForwardOtp(on: Boolean) = edit { it[FORWARD_OTP] = on }
-    suspend fun setNotifActions(on: Boolean) = edit { it[NOTIF_ACTIONS] = on }
     /** [limit] null → off; else clamped to 50..100. */
     suspend fun setChargeLimit(deviceId: String, limit: Int?) = edit { p ->
         val cur = decodeJsonOrNull<Map<String, Int>>(p[CHARGE_LIMITS]).orEmpty()
@@ -437,7 +429,6 @@ class OrbitSettings private constructor(private val app: Context) {
         }
         return applied
     }
-    suspend fun setShowOtherMedia(on: Boolean) = edit { it[OTHER_MEDIA] = on }
     /** 0 = resume now. */
     suspend fun setOtherMediaSnooze(untilMs: Long) = edit { if (untilMs <= 0) it.remove(OTHER_MEDIA_SNOOZE) else it[OTHER_MEDIA_SNOOZE] = untilMs }
     // --- calendar (PROTOCOL 25.1) ---
@@ -457,14 +448,11 @@ class OrbitSettings private constructor(private val app: Context) {
     suspend fun forgetMediaFor(pcId: String) = edit { p ->
         p[MEDIA_ALLOW] = p[MEDIA_ALLOW].orEmpty().filterNot { dev.orbit.shared.MediaLinks.allowKeyParts(it)?.first == pcId }.toSet()
         p[LISTEN_NO_MUTE] = p[LISTEN_NO_MUTE].orEmpty() - pcId
-        p[PHOTO_PCS] = p[PHOTO_PCS].orEmpty() - pcId
+        p[PHOTO_PCS]?.let { p[PHOTO_PCS] = it - pcId }
         val targets = shotTargetsOf(p)
         val next = dev.orbit.shared.ShotTargets.without(targets, dev.orbit.shared.ShotTargets.PC, pcId)
         if (next != targets) putShotTargets(p, next)
     }
-    /** PROTOCOL 31.4: one target of "Send new screenshots to" on or off. */
-    suspend fun setShotTarget(key: String, on: Boolean) = edit { p -> putShotTargets(p, dev.orbit.shared.ShotTargets.toggle(shotTargetsOf(p), key, on)) }
-    suspend fun clearShotTargets() = edit { p -> putShotTargets(p, emptyList()) }
     /** PROTOCOL 19.6: "Let <PC> send texts, make calls and reply to notifications without asking" on or off. */
     suspend fun setTelGrant(pcId: String, on: Boolean) = edit { p ->
         val cur = p[TEL_GRANT_PCS].orEmpty()
@@ -484,9 +472,6 @@ class OrbitSettings private constructor(private val app: Context) {
         p[TEL_READ_PCS] = (p[TEL_READ_PCS] ?: agentIds(p).toSet()) - pcId
     }
     private fun agentIds(p: Preferences): List<String> = decodeJsonOrNull<List<AgentEntry>>(p[AGENTS]).orEmpty().map { it.id }
-    /** PROTOCOL 45: one PC of "Share photos with" on or off; [clearPhotoPcs] turns sharing off. */
-    suspend fun setPhotoPc(pcId: String, on: Boolean) = edit { p -> p[PHOTO_PCS] = dev.orbit.shared.Photos.toggle(p[PHOTO_PCS].orEmpty(), pcId, on) }
-    suspend fun clearPhotoPcs() = edit { it[PHOTO_PCS] = emptySet() }
     /** A linked phone was unpaired: it is no screenshot target any more. */
     suspend fun forgetShotPhone(phoneId: String) = edit { p ->
         val targets = shotTargetsOf(p)
@@ -504,8 +489,13 @@ class OrbitSettings private constructor(private val app: Context) {
         p[SHOT_TARGETS] = encodeJson(dev.orbit.shared.ShotTargets.clean(keys))
         p.remove(SCREENSHOTS_TO)
     }
+    /** Files and photos turned on: what was switched off one by one before it was one switch comes on too; picks stay. */
+    suspend fun filesAllOn() = edit { p ->
+        if (shotTargetsOf(p).isEmpty()) { p.remove(SHOT_TARGETS); p.remove(SCREENSHOTS_TO) }
+        if (p[PHOTO_PCS]?.isEmpty() == true) p.remove(PHOTO_PCS)
+        p.remove(RECEIVE_PC_SHOTS)
+    }
     // PROTOCOL 31: PC screenshots
-    suspend fun setReceivePcShots(on: Boolean) = edit { it[RECEIVE_PC_SHOTS] = on }
     suspend fun setLastShotPc(pcId: String) = edit { it[LAST_SHOT_PC] = pcId }
     // --- end phone ↔ PC media ---
 
@@ -661,8 +651,10 @@ class OrbitSettings private constructor(private val app: Context) {
         shotTargets = shotTargetsOf(p).filter { k ->
             dev.orbit.shared.ShotTargets.parse(k)?.let { t -> t.isPhone || agents.any { it.id == t.id } } == true
         },
+        shotsEverywhere = p[SHOT_TARGETS] == null && p[SCREENSHOTS_TO] == null,
         receivePcShots = p[RECEIVE_PC_SHOTS] ?: true, // PROTOCOL 31.1
-        photoPcs = p[PHOTO_PCS].orEmpty().filterTo(HashSet()) { id -> agents.any { it.id == id } }, // PROTOCOL 45
+        // Never picked: every paired PC.
+        photoPcs = (p[PHOTO_PCS] ?: agents.map { it.id }.toSet()).filterTo(HashSet()) { id -> agents.any { it.id == id } }, // PROTOCOL 45
         telGrantPcs = p[TEL_GRANT_PCS].orEmpty().filterTo(HashSet()) { id -> agents.any { it.id == id } }, // PROTOCOL 19.6
         telReadPcs = p[TEL_READ_PCS]?.filterTo(HashSet()) { id -> agents.any { it.id == id } },
         lastShotPc = p[LAST_SHOT_PC]?.takeIf { id -> agents.any { it.id == id } },

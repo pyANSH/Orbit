@@ -36,6 +36,15 @@ class AgentMsgTest {
         assertEquals("Answered “Yes” on Pixel", AgentMsgs.stateLabel(list.messages[2], now))
     }
 
+    @Test fun deleteAllKeepsTheOpenQuestions() {
+        val items = AgentMsgs.merge(mapOf("pc1" to ("Desk" to listOf(
+            q("1", "2026-11-14T09:59:00Z"), q("2", "2026-11-14T09:00:00Z", state = "answered"), alert("3", "2026-11-14T08:00:00Z").copy(state = "done"),
+        ))))
+        assertEquals(setOf("2", "3"), AgentMsgs.deletable(items).map { it.msg.id }.toSet())
+        // An older PC has no such route: its messages go one by one. A refusal or an unreachable PC is neither.
+        assertEquals(listOf(404, 405), listOf(0, 200, 401, 403, 404, 405, 500).filter(AgentMsgs::noDeleteAll))
+    }
+
     @Test fun mergesAcrossPcsNewestFirst() {
         val desk = listOf(q("1", "2026-11-14T09:59:00Z"), alert("2", "2026-11-14T08:00:00Z"), alert("2", "2026-11-14T08:00:00Z"))
         val laptop = listOf(alert("1", "2026-11-14T09:59:30+00:00"), alert("9", ""), q("3", "2026-11-14T11:30:00+02:00"))
@@ -149,5 +158,51 @@ class AgentMsgTest {
         val once = Markdown.toggleTask(note, 1)!!
         assertEquals(listOf(false, false, false), Markdown.parse(once).filterIsInstance<MdBlock.Item>().filter { it.checked != null }.map { it.checked })
         assertEquals(note, Markdown.toggleTask(once, 1))
+    }
+
+    // ---- PROTOCOL 42.6: back to the agent's app ----
+
+    private fun withOpen(open: String) = decodeJsonOrNull<AgentMsgList>("""{"messages":[{"id":"a1","kind":"question","open":$open}]}""")!!.messages.single()
+
+    @Test fun parsesAKnownOpen() {
+        val m = withOpen("""{"kind":"t3code","env":"c20f","thread":"1a11","label":"Open in T3 Code","web":"https://app.t3.codes/threads/c20f/1a11","later":1}""")
+        val o = m.openApp!!
+        assertEquals("t3code", o.kind)
+        assertEquals("Open in T3 Code", o.label)
+        assertEquals("https://app.t3.codes/threads/c20f/1a11", o.web)
+        assertEquals("1a11", o.thread)
+    }
+
+    @Test fun noOpenMeansNoButton() {
+        assertNull(decodeJsonOrNull<AgentMsgList>("""{"messages":[{"id":"a1"}]}""")!!.messages.single().openApp)
+    }
+
+    @Test fun ignoresAnUnknownKind() {
+        val m = withOpen("""{"kind":"cursor","thread":"x","label":"Open in Cursor","web":"https://cursor.example/x"}""")
+        assertTrue(m.open != null)
+        assertNull(m.openApp)
+        assertNull(withOpen("""{"thread":"x","label":"Open"}""").openApp)
+    }
+
+    @Test fun dropsAWebLinkThatIsNotHttps() {
+        listOf("http://app.t3.codes/x", "javascript:alert(1)", "t3code://threads/a/b", "", "https://", "https://a b").forEach { web ->
+            val o = withOpen("""{"kind":"t3code","thread":"x","label":"Open in T3 Code","web":"$web"}""").openApp!!
+            assertEquals("", o.web, web)
+            assertEquals("Open in T3 Code", o.label)
+        }
+    }
+
+    @Test fun aMissingLabelGetsTheKindsOwn() {
+        assertEquals("Open in T3 Code", withOpen("""{"kind":"t3code","thread":"x"}""").openApp!!.label)
+    }
+
+    @Test fun openedTextIsThePcsOwn() {
+        assertEquals("Opened in T3 Code", AgentMsgs.openedText(AgentOpenResult(true, text = "Opened in T3 Code"), "Desk", "Open in T3 Code"))
+        assertEquals("Opens after you sign in", AgentMsgs.openedText(AgentOpenResult(true, locked = true, text = "Opens after you sign in"), "Desk", "Open in T3 Code"))
+        assertEquals("Opens on Desk after you sign in", AgentMsgs.openedText(AgentOpenResult(true, locked = true), "Desk", "Open in T3 Code"))
+        assertEquals("Opened in T3 Code", AgentMsgs.openedText(AgentOpenResult(true), "Desk", "Open in T3 Code"))
+        assertEquals("T3 Code didn't open: boom", AgentMsgs.openErrorText(500, "T3 Code didn't open: boom", "Desk"))
+        assertEquals("That message is gone", AgentMsgs.openErrorText(404, "no such message", "Desk"))
+        assertTrue(AgentMsgs.openErrorText(409, "this message has no app to open", "Desk").contains("no app to open"))
     }
 }

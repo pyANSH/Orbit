@@ -57,9 +57,9 @@ import kotlinx.coroutines.launch
 
 /**
  * PC screenshots on the phone (PROTOCOL 31): a paired PC's `pc_shot` announces a screenshot whose bytes follow as a
- * `share` file — that file goes to MediaStore Pictures/Orbit (album "Orbit") instead of Downloads, checked against
- * the announced SHA-256 and image signature; and grabs (`POST /api/screen/shot`) from a PC's card or the "Screenshot
- * PC" tile. Notifications never show the picture on the lock screen (private, redacted public version).
+ * `share` file — that file goes to this phone's clipboard only (never the gallery or Downloads), checked against the
+ * announced SHA-256 and image signature; and grabs (`POST /api/screen/shot`) from a PC's card or the "Screenshot PC"
+ * tile, which the user asked for: saved to Pictures/Orbit. Notifications never show the picture on the lock screen (private, redacted public version).
  */
 object PcShotSaver {
     private const val CONNECT_TIMEOUT = 5000
@@ -135,8 +135,8 @@ object PcShotSaver {
     private val approved = LinkedHashMap<String, PcShots.Pending.Shot>()
 
     /**
-     * A `share` file from [m]: true when it is an announced screenshot of paired PC [pc] or of a linked phone (saved to
-     * Pictures/Orbit here, or dropped because the user refused it); false → a normal file (FileSaver, Downloads/Orbit).
+     * A `share` file from [m]: true when it is an announced screenshot of paired PC [pc] or of a linked phone (put on
+     * the clipboard here, or dropped because the user refused it); false → a normal file (FileSaver, the Download folder).
      */
     suspend fun claim(ctx: Context, m: Msg, b: ShareBody, pc: AgentEntry?): Boolean {
         if (pc != null && m.from != pc.id) return false
@@ -172,11 +172,12 @@ object PcShotSaver {
         val r = OrbitRepository.get(ctx).callAgentById(via, CONNECT_TIMEOUT) {
             downloadFile(fileId) { input, meta ->
                 if (meta.size != null && meta.size != shot.body.size) throw IOException("Not the expected screenshot")
-                save(ctx, name, shot.body.mime, input, shot.body.size, shot.body.sha256)
+                save(ctx, name, shot.body.mime, input, shot.body.size, shot.body.sha256, toClip = true)
             }
         }
         when (r) {
-            is ApiResult.Ok -> done(ctx, tag, r.value, fromName, fromId, received = true)
+            is ApiResult.Ok -> if (setClip(ctx, r.value.uri, r.value.mime)) received(ctx, tag, r.value, fromName)
+                else failed(ctx, tag, "Screenshot from $fromName", "Android didn't let Orbit copy it")
             is ApiResult.Err -> failed(ctx, tag, "Screenshot from $fromName", r.message)
         }
     }
@@ -197,7 +198,7 @@ object PcShotSaver {
         }
         return when (r) {
             is ApiResult.Ok -> {
-                done(ctx, "pcgrab:${r.value.uri}", r.value, pc.name, pc.id, received = false)
+                done(ctx, "pcgrab:${r.value.uri}", r.value, pc.name, pc.id)
                 ActionOutcome(true, "Screenshot of ${pc.name} saved")
             }
             is ApiResult.Err -> ActionOutcome(false, PcShots.grabError(r.code, pc.name, r.message))
@@ -208,9 +209,12 @@ object PcShotSaver {
 
     /**
      * Streams at most [cap] bytes of an image to Pictures/Orbit. The type comes from the bytes' signature (the name's
-     * extension is made to match it); [sha256] given → the content must hash to it, else the file is deleted.
+     * extension is made to match it); [sha256] given → the content must hash to it, else the file is deleted. [toClip]:
+     * to the clipboard's one file in this app's cache instead ([setClip] then puts it on the clipboard).
      */
-    private fun save(ctx: Context, name: String, announcedMime: String, input: InputStream, cap: Long, sha256: String?): Saved {
+    private fun save(
+        ctx: Context, name: String, announcedMime: String, input: InputStream, cap: Long, sha256: String?, toClip: Boolean = false,
+    ): Saved {
         val head = ByteArray(16)
         var n = 0
         while (n < head.size) { val k = input.read(head, n, head.size - n); if (k < 0) break; n += k }
@@ -231,6 +235,15 @@ object PcShotSaver {
             }
             if (sha256 != null && !Hashes.hex(digest.digest()).equals(sha256, ignoreCase = true)) throw IOException("The screenshot didn't arrive intact")
             return total
+        }
+        if (toClip) {
+            val tmp = File.createTempFile("shot", ".tmp", ctx.cacheDir)
+            try {
+                val size = tmp.outputStream().use { copy(it) }
+                return Saved(clipFile(ctx, tmp, fileName), fileName, mime, size)
+            } finally {
+                tmp.delete()
+            }
         }
         if (Build.VERSION.SDK_INT >= 29) {
             val values = ContentValues().apply {
@@ -268,13 +281,30 @@ object PcShotSaver {
         }
     }
 
+    /** "Screenshot from <device>" (PROTOCOL 31.4): it is on the clipboard. Silent, private on the lock screen. */
+    private fun received(ctx: Context, tag: String, s: Saved, from: String) {
+        val b = Notifier.builder(ctx, Notifier.CH_RECEIVED)
+            .setContentTitle("Screenshot from $from")
+            .setContentText("Copied · paste it anywhere")
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(Notifier.builder(ctx, Notifier.CH_RECEIVED).setContentTitle("Screenshot copied").setContentText("Unlock to see it").build())
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setContentIntent(Notifier.view(ctx, s.uri, s.mime))
+            .addAction(R.drawable.ic_send, "Share", share(ctx, s))
+        preview(ctx, s.uri)?.let { bmp -> b.setLargeIcon(bmp).setStyle(NotificationCompat.BigPictureStyle().bigPicture(bmp).bigLargeIcon(null as Bitmap?)) }
+        // One notification for the clipboard's one picture: the next screenshot takes its place.
+        Notifier.post(ctx, CLIP_TAG, Notifier.ID_ITEM, b.build())
+        if (tag != CLIP_TAG) Notifier.cancel(ctx, tag, Notifier.ID_ITEM)
+    }
+
     /**
-     * "Screenshot from <device>" (PROTOCOL 31.4) / "Screenshot of <PC>" (a grab): **Copy** first, then Open, Share.
-     * Private on the lock screen (a redacted public version, no picture).
+     * "Screenshot of <PC>" (a grab): **Copy** first, then Open, Share. Private on the lock screen (a redacted public
+     * version, no picture).
      */
-    private fun done(ctx: Context, tag: String, s: Saved, pcName: String, pcId: String, received: Boolean) {
-        val title = if (received) "Screenshot from $pcName" else "Screenshot of $pcName"
-        val public = Notifier.builder(ctx, Notifier.CH_RECEIVED).setContentTitle(if (received) "Screenshot received" else "Screenshot saved")
+    private fun done(ctx: Context, tag: String, s: Saved, pcName: String, pcId: String) {
+        val title = "Screenshot of $pcName"
+        val public = Notifier.builder(ctx, Notifier.CH_RECEIVED).setContentTitle("Screenshot saved")
             .setContentText("Unlock to see it").build()
         val b = Notifier.builder(ctx, Notifier.CH_RECEIVED)
             .setContentTitle(title)
@@ -318,13 +348,11 @@ object PcShotSaver {
      * Blocking (file copy): call off the main thread.
      */
     fun copy(ctx: Context, uri: Uri, tag: String?): Boolean {
-        val cm = ctx.getSystemService(ClipboardManager::class.java) ?: return false
         val r = ctx.contentResolver
-        val clip = runCatching {
+        val (shared, type) = runCatching {
             val name0 = r.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
-            val dir = File(ctx.cacheDir, CLIP_DIR).apply { mkdirs() }
-            dir.listFiles()?.forEach { it.delete() }
-            val tmp = File(dir, "copy.tmp")
+            val tmp = File.createTempFile("copy", ".tmp", ctx.cacheDir)
+            try {
             val head = ByteArray(16)
             var n = 0
             r.openInputStream(uri)?.use { input ->
@@ -342,20 +370,37 @@ object PcShotSaver {
                 }
             } ?: throw IOException("Can't read the screenshot")
             val mime = PcShots.sniff(head, n) ?: throw IOException("Not an image")
-            val f = File(dir, PcShots.fileName(name0, mime) ?: "Screenshot.${PcShots.extension(mime)}")
-            if (!tmp.renameTo(f)) throw IOException("Can't copy the screenshot")
-            val shared = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
-            ClipData(ClipDescription("Screenshot", arrayOf(mime)), ClipData.Item(shared)).apply {
-                if (Build.VERSION.SDK_INT >= 33) description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+            clipFile(ctx, tmp, PcShots.fileName(name0, mime) ?: "Screenshot.${PcShots.extension(mime)}") to mime
+            } finally {
+                tmp.delete()
             }
         }.getOrNull() ?: return false
-        ClipSync.markOwnWrite()
-        val ok = runCatching { cm.setPrimaryClip(clip) }.isSuccess
+        val ok = setClip(ctx, shared, type)
         if (ok && tag != null) Notifier.cancel(ctx, tag, Notifier.ID_ITEM)
         return ok
     }
 
+    /** [tmp] becomes the clipboard's one file (cache/clip, the one before it goes), as a content URI of our FileProvider. */
+    @Synchronized private fun clipFile(ctx: Context, tmp: File, name: String): Uri {
+        val dir = File(ctx.cacheDir, CLIP_DIR).apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val f = File(dir, name)
+        if (!tmp.renameTo(f)) throw IOException("Can't copy the screenshot")
+        return FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+    }
+
+    /** Image [uri] of our FileProvider on the clipboard, marked sensitive and as Orbit's own write (never sent back). */
+    private fun setClip(ctx: Context, uri: Uri, mime: String): Boolean {
+        val cm = ctx.getSystemService(ClipboardManager::class.java) ?: return false
+        val clip = ClipData(ClipDescription("Screenshot", arrayOf(mime)), ClipData.Item(uri)).apply {
+            if (Build.VERSION.SDK_INT >= 33) description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+        }
+        ClipSync.markOwnWrite()
+        return runCatching { cm.setPrimaryClip(clip) }.isSuccess
+    }
+
     private const val CLIP_DIR = "clip"
+    private const val CLIP_TAG = "pcshot:clip"
 
     private fun failed(ctx: Context, tag: String, title: String, why: String) {
         val n = Notifier.builder(ctx, Notifier.CH_RECEIVED)

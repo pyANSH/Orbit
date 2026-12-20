@@ -26,9 +26,10 @@ enum SettingsIndex {
         Item(id: "name", section: "phone", label: "Name"),
         Item(id: "orbit-id", section: "phone", label: "Orbit ID"),
         Item(id: "version", section: "phone", label: "Version"),
-        Item(id: "iphone-limits", section: "about", label: "Not available on iPhone"),
+        Item(id: "tour", section: "about", label: "Take the tour"),
         Item(id: "licences", section: "about", label: "Licence"),
         Item(id: "privacy-page", section: "about", label: "Privacy"),
+        Item(id: "source", section: "about", label: "Source code"),
     ]
 
     /// A feature's page: its switch, its line and the settings whose item names it.

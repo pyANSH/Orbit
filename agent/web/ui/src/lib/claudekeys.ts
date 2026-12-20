@@ -10,7 +10,7 @@ export type ClaudeKeyAction = 'claude' | 'claudeChat' | 'claudeNew' | 'claudeTer
 export const CLAUDE_KEY_ACTIONS: ClaudeKeyAction[] = ['claude', 'claudeChat', 'claudeNew', 'claudeTerminal', 'claudeLang'];
 
 export const CLAUDE_KEY_LABEL: Record<ClaudeKeyAction, string> = {
-  claude: 'Ask Claude shortcut', claudeChat: 'Chat shortcut', claudeNew: 'New conversation shortcut',
+  claude: 'Ask Claude shortcut', claudeChat: 'Last answer shortcut', claudeNew: 'New conversation shortcut',
   claudeTerminal: 'Terminal shortcut', claudeLang: 'Language shortcut',
 };
 
@@ -35,7 +35,7 @@ export function claudeKeyHint(a: ClaudeKeyAction, k: MeetKey): string {
     case 'claude':
       return key ? `${key} listens for your question, as if you said “Orbit, ask Claude”. Press it again to cancel, or to stop an answer being written.`
         : 'Ask Claude from any app without saying “Orbit, ask Claude”.';
-    case 'claudeChat': return key ? `${key} opens the chat, from any app.` : 'Open the chat from any app.';
+    case 'claudeChat': return key ? `${key} opens Quick search on Claude’s last answer.` : 'Open Quick search on Claude’s last answer.';
     case 'claudeNew': return key ? `${key} starts a new conversation. Your next question starts it.` : 'Start a new conversation from any app.';
     case 'claudeTerminal': return key ? `${key} continues this conversation in a terminal.` : 'Continue this conversation in a terminal from any app.';
     case 'claudeLang': return key ? `${key} switches questions between Hindi and English, and English only.` : 'Switch between Hindi and English, and English only, from any app.';

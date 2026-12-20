@@ -37,6 +37,12 @@ class ShotTargetsTest {
     }
 
     @Test
+    fun allIsEveryPairedDeviceOnce() {
+        assertEquals(listOf("pc:desk", "pc:lap", "phone:pixel"), ShotTargets.all(listOf("desk", "lap", "desk"), listOf("pixel")))
+        assertEquals(emptyList(), ShotTargets.all(emptyList(), emptyList()))
+    }
+
+    @Test
     fun toggleAndWithout() {
         var k = ShotTargets.toggle(emptyList(), "pc:a", true)
         k = ShotTargets.toggle(k, "phone:b", true)

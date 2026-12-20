@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
   // Orbit Notes (docs/NOTES.md): the vault — Markdown notes, shared files and databases — as a full-window sheet.
-  // Wide window: sidebar (search, tree, tags, databases, sync status) beside the open note. Narrow (the tray
+  // Wide window: sidebar (search, tree, tags, databases, bases, sync status) beside the open note. Narrow (the tray
   // column): the sidebar is a drawer. Everything refetches on the live "vault" event (edits on other PCs, by
   // agents, in Obsidian). Files and whole folders dropped anywhere are imported; "+" has the other ways in.
   // Keys: Ctrl/⌘ K or / search · Ctrl/⌘ N new note · ↑ ↓ Enter in the results and the tree.
@@ -10,6 +10,7 @@
   import { fade, fly } from 'svelte/transition';
   import Icon from '../components/Icon.svelte';
   import Ask from './Ask.svelte';
+  import BaseView from './BaseView.svelte';
   import ChecklistView from './ChecklistView.svelte';
   import DbEdit from './DbEdit.svelte';
   import DbView from './DbView.svelte';
@@ -20,18 +21,19 @@
   import NoteView from './NoteView.svelte';
   import Tree from './Tree.svelte';
   import { ApiError } from '../lib/api';
+  import { bases as basesApi, isBasePath, type BaseInfo } from '../lib/bases';
   import { goesWhen, liveChecklists, progressText } from '../lib/checklist';
   import { buildTree, fileIcon, fmtSize, fmtWhen, highlight, joinPath, noteFile, parentOf, stem, syncStatus, vault, vaultLive, type DB, type Entry, type Hit, type VaultInfo } from '../lib/notes.svelte';
   import { fromDrop, fromFileList, hasFiles, importArchive, importBusy, importFiles, importer, isZip, topFolder, type ImportItem } from '../lib/vaultImport.svelte';
   import { host } from '../lib/session.svelte';
   import { closeSheet, reduced, toast, ui } from '../lib/ui.svelte';
 
-  type View = { kind: 'home' | 'note' | 'file' | 'folder' | 'db'; path: string; edit?: boolean; raw?: boolean }; // raw: a checklist as a plain note
+  type View = { kind: 'home' | 'note' | 'file' | 'folder' | 'db' | 'base'; path: string; edit?: boolean; raw?: boolean }; // raw: a checklist as a plain note
   type ImportKind = 'files' | 'folder' | 'zip';
   const ms = (n: number) => (reduced() ? 0 : n);
   const mod = host.mac ? '⌘' : 'Ctrl';
 
-  let entries = $state<Entry[]>([]), dbs = $state<DB[]>([]), tags = $state<{ tag: string; count: number }[]>([]), recent = $state<Hit[]>([]);
+  let entries = $state<Entry[]>([]), dbs = $state<DB[]>([]), bases = $state<BaseInfo[]>([]), tags = $state<{ tag: string; count: number }[]>([]), recent = $state<Hit[]>([]);
   let info = $state<VaultInfo | null>(null), err = $state(''), loaded = $state(false), now = $state(Date.now());
   let view = $state<View>({ kind: 'home', path: '' }), back = $state<View[]>([]);
   let q = $state(''), hits = $state<Hit[] | null>(null), sel = $state(0), searching = $state(false), drawer = $state(false), open = $state<Record<string, boolean>>({});
@@ -46,7 +48,7 @@
   const wide = $derived(ui.wide);
   const sync = $derived(syncStatus(info, now));
   // where "+" puts things: the folder being looked at
-  const here = $derived(view.kind === 'folder' ? view.path : view.kind === 'note' || view.kind === 'file' ? parentOf(view.path) : view.kind === 'db' ? view.path : '');
+  const here = $derived(view.kind === 'folder' ? view.path : view.kind === 'note' || view.kind === 'file' || view.kind === 'base' ? parentOf(view.path) : view.kind === 'db' ? view.path : '');
 
   // ask: a promise around the Ask dialog (names, paths, confirmations)
   function ask(o: { title: string; text?: string; value?: string; ok?: string; danger?: boolean; field?: boolean }): Promise<string | null> {
@@ -55,8 +57,9 @@
 
   async function loadAll() {
     try {
-      const [e, d, t, r, i] = await Promise.all([vault.tree(), vault.dbs(), vault.tags(), vault.recent(8), vault.info()]);
-      entries = e; dbs = d; tags = t; recent = r; info = i; err = ''; loaded = true; now = Date.now();
+      // bases: an older Orbit has no such route; the rest works without them
+      const [e, d, t, r, i, b] = await Promise.all([vault.tree(), vault.dbs(), vault.tags(), vault.recent(8), vault.info(), basesApi.list().catch(() => [] as BaseInfo[])]);
+      entries = e; dbs = d; tags = t; recent = r; info = i; bases = b; err = ''; loaded = true; now = Date.now();
     } catch (e) { err = (e as ApiError).status === 404 ? 'Update Orbit on this PC to use Notes.' : (e as Error).message; loaded = true; }
   }
   let reloadT = 0;
@@ -78,6 +81,7 @@
   // kindOf: what a path is, from the tree (a database is a folder with _database.json)
   function kindOf(p: string): View['kind'] {
     if (!p) return 'home';
+    if (isBasePath(p)) return 'base';
     if (dbs.some((d) => d.path.toLowerCase() === p.toLowerCase())) return 'db';
     const e = byPath.get(p.toLowerCase());
     if (e) return e.kind;
@@ -289,6 +293,14 @@
               {:else}<p class="hint none">Tables of notes — tasks, reading lists, contacts.</p>{/each}
             {/if}
 
+            {#if bases.length}
+              <div class="sec"><h3 class="label">Bases</h3></div>
+              {#each bases as b (b.path)}
+                <button type="button" class="nav press" class:on={view.kind === 'base' && view.path === b.path} onclick={() => show({ kind: 'base', path: b.path })} title={b.path}>
+                  <Icon name="dashboard" size={15} /><span class="grow">{b.name}</span>{#if b.views?.length > 1}<small>{b.views.length} views</small>{/if}</button>
+              {/each}
+            {/if}
+
             <div class="sec"><h3 class="label">Vault</h3><button type="button" class="ib sm press" onclick={() => newItem('', 'folder')} aria-label="New folder" title="New folder"><Icon name="folder_plus" size={14} /></button></div>
             {#if !loaded}<span class="nsk row"></span><span class="nsk row w8"></span><span class="nsk row w9"></span><span class="nsk row w6"></span>
             {:else if !tree.length}<p class="hint none">Empty so far.</p>
@@ -327,7 +339,9 @@
         {:else if view.kind === 'folder'}
           {#key view.path}<FolderView path={view.path} {entries} {loaded} {now} dbs={dbs.map((d) => d.path)} drop={dragging ? dropAt : null} onopen={(p) => go(p)} onnew={newItem} onimport={(k) => pick(k, view.path)} ongone={gone} {ask} />{/key}
         {:else if view.kind === 'db'}
-          {#key view.path}<DbView path={view.path} onopen={(p, ed) => go(p, ed)} ongone={gone} {ask} />{/key}
+          {#key view.path}<DbView path={view.path} onopen={(p, ed) => go(p, ed)} ongone={gone} onbase={async (p) => { await loadAll(); show({ kind: 'base', path: p }); }} {ask} />{/key}
+        {:else if view.kind === 'base'}
+          {#key view.path}<BaseView path={view.path} onopen={(p, ed) => go(p, ed)} ontag={tag} ongone={gone} {ask} />{/key}
         {:else}
           <section class="hm nview">
             <form class="cap" onsubmit={captureIt}>
@@ -422,6 +436,7 @@
   .inner { max-width: 860px; margin: 0 auto; padding: 16px var(--pad) 96px; }
   .inner.note, .inner.file { max-width: 780px; }
   .inner.db { max-width: 1320px; }
+  .inner.base { max-width: 1680px; }
   .sr-box { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 10px; margin: 12px 10px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); transition: border-color 140ms ease-out, box-shadow 140ms ease-out; }
   .sr-box:focus-within { border-color: color-mix(in srgb, var(--live) 70%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 18%, transparent); }
   .si { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; color: var(--text); font-size: 13.5px; }

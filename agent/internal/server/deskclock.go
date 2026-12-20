@@ -93,6 +93,7 @@ func (s *Server) getDeskClock(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) putDeskClock(w http.ResponseWriter, r *http.Request) {
+	st := s.cfgFor(r)
 	var in struct {
 		Enabled *bool   `json:"enabled"`
 		Monitor *string `json:"monitor"`
@@ -102,7 +103,7 @@ func (s *Server) putDeskClock(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	_, err := s.cfg.Update(func(c *config.Config) error {
+	_, err := st.Update(func(c *config.Config) error {
 		d := &c.DeskClock
 		if in.Enabled != nil {
 			if *in.Enabled && !deskSupport() {
@@ -132,6 +133,10 @@ func (s *Server) putDeskClock(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if trial(r) {
+		ok(w)
 		return
 	}
 	s.StartMusic() // shows, moves or hides it (syncDeskClock), and the music's roles follow

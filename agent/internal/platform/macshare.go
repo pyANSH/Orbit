@@ -5,7 +5,6 @@ package platform
 import (
 	"image"
 	"math"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -231,29 +230,32 @@ func macFeedKeys(f *sharemouse.HookFilter, outs []macKeyOut, now time.Time) bool
 	return swallow
 }
 
-// shareTarget is the kind of device the mouse is on now ("" until said).
-var shareTarget atomic.Value
+// shareTarget is how the mouse's keys go to the device it is on now (nil until said, or when not known).
+var shareTarget atomic.Pointer[shareKeys]
 
-// ShareTargetOS tells a Mac's capture what the mouse is on now: "mac" (also "macos", "darwin", "ios"),
-// "windows", "linux", "android", or "" when unknown. On a Mac, Command stays Command for another Mac and becomes
-// Ctrl for the macCtrlShortcuts everywhere else (unknown included: most of the owner's devices are those). Other
-// systems ignore it.
-func ShareTargetOS(os string) { shareTarget.Store(strings.ToLower(strings.TrimSpace(os))) }
+type shareKeys struct{ ctrlForCmd, windows bool }
+
+// ShareTargetKeys tells a Mac's capture how its keys go to the device the mouse is on now (the pair's
+// compat.ShareMouse, server/peer_pc.go): ctrlForCmd, Command becomes Ctrl for the macCtrlShortcuts (the device isn't
+// a Mac); windows, the device is a Windows PC (its own shortcuts: the screenshot keys, the desktops). Other systems
+// ignore it.
+func ShareTargetKeys(ctrlForCmd, windows bool) {
+	shareTarget.Store(&shareKeys{ctrlForCmd: ctrlForCmd, windows: windows})
+}
+
+// ShareTargetUnknown forgets the device: Command becomes Ctrl, as for most of the owner's devices.
+func ShareTargetUnknown() { shareTarget.Store(nil) }
 
 // shareTargetWindows: the mouse is on a Windows PC (its own shortcuts: the screenshot keys, the desktops).
 func shareTargetWindows() bool {
-	os, _ := shareTarget.Load().(string)
-	return os == "windows"
+	k := shareTarget.Load()
+	return k != nil && k.windows
 }
 
-// shareCtrlForCmd: the Mac's shortcuts go as the other system's (the device isn't a Mac).
+// shareCtrlForCmd: the Mac's shortcuts go as the other system's (the device isn't a Mac, or isn't known).
 func shareCtrlForCmd() bool {
-	os, _ := shareTarget.Load().(string)
-	switch os {
-	case "mac", "macos", "darwin", "osx", "ios", "ipados":
-		return false
-	}
-	return true
+	k := shareTarget.Load()
+	return k == nil || k.ctrlForCmd
 }
 
 // macKeyExtra is the macOS key code (and modifier flag) for the Windows virtual keys a Mac receiving another PC's

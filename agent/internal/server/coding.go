@@ -1067,6 +1067,7 @@ func (s *Server) codingGet(w http.ResponseWriter, r *http.Request) {
 // codingPut: PUT /api/coding (dashboard) with the settings (a partial object changes those fields) or {"reset":true}
 // for the defaults → codingView with the values that were set back to their defaults in problems.
 func (s *Server) codingPut(w http.ResponseWriter, r *http.Request) {
+	st := s.cfgFor(r)
 	r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
 	var raw json.RawMessage
 	if err := json.NewDecoder(r.Body).Decode(&raw); err != nil {
@@ -1078,7 +1079,7 @@ func (s *Server) codingPut(w http.ResponseWriter, r *http.Request) {
 	}
 	json.Unmarshal(raw, &reset)
 	var problems []string
-	_, err := s.cfg.Update(func(c *config.Config) error {
+	_, err := st.Update(func(c *config.Config) error {
 		if reset.Reset {
 			c.CodingMode = codingmode.Defaults()
 			return nil
@@ -1091,10 +1092,17 @@ func (s *Server) codingPut(w http.ResponseWriter, r *http.Request) {
 			next.Meter.Tuya.LocalKey = c.CodingMode.Meter.Tuya.LocalKey
 		}
 		c.CodingMode, problems = codingmode.Validate(next)
+		if trial(r) && len(problems) > 0 { // the settings file: refused, where the dashboard's page puts it right itself
+			return errors.New(strings.Join(problems, "; "))
+		}
 		return nil
 	})
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, "couldn't save: "+err.Error())
+		return
+	}
+	if trial(r) {
+		ok(w)
 		return
 	}
 	if reset.Reset {

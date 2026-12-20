@@ -5,8 +5,6 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,14 +12,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -33,24 +29,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.orbit.app.R
 import dev.orbit.app.data.OrbitRepository
 import dev.orbit.app.data.OrbitSettings
-import dev.orbit.app.data.SettingsData
 import dev.orbit.app.medialink.MediaConsentActivity
 import dev.orbit.app.medialink.PcMedia
-import dev.orbit.app.medialink.PhonePhotos
-import dev.orbit.app.medialink.ScreenshotWatcher
-import dev.orbit.app.phonelink.PhoneStore
 import dev.orbit.shared.ApiResult
 import dev.orbit.shared.Device
 import dev.orbit.shared.MediaLinks
 import dev.orbit.shared.PhoneLinkCaps
-import dev.orbit.shared.Photos
-import dev.orbit.shared.ShotTargets
 import kotlinx.coroutines.launch
 
 /**
@@ -175,109 +163,5 @@ private fun LinkRow(
     SettingRow(title, sub, onClick = if (enabled) ({ onToggle(kind) }) else null, icon = icon,
         subtitleColor = if (unavailable != null && !mine) c.warn else c.muted) {
         OrbitSwitch(mine, if (enabled) ({ _ -> onToggle(kind) }) else null)
-    }
-}
-
-/**
- * Settings → PC media (PROTOCOL 29.5 + 31.4): "Send new screenshots to" — any of the paired PCs **and** linked phones
- * (off by default; asks for photo access when the first is picked) — and the PCs that may start the mic / camera
- * without asking ("Always allow", revocable here). The screenshot and photo rows are on Screenshots and photos' page,
- * Always allowed on Phone mic and camera's (SettingsBlocks.kt): each row hides where the index doesn't put it.
- */
-@Composable
-fun PcMediaSection(settings: SettingsData) {
-    val c = Orbit.colors
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var tick by remember { mutableIntStateOf(0) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++; ScreenshotWatcher.permissionChanged(context) }
-    val granted = remember(tick, settings.shotTargets) { ScreenshotWatcher.hasPermission(context) }
-    val linked by remember { PhoneStore.get(context) }.data.collectAsStateWithLifecycle()
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        tick++
-        ScreenshotWatcher.permissionChanged(context)
-        if (!ok) openAppInfo(context)
-    }
-    val setTarget: (String, Boolean) -> Unit = { key, on ->
-        scope.launch { OrbitSettings.get(context).setShotTarget(key, on) }
-        if (on && !ScreenshotWatcher.hasPermission(context)) ask.launch(ScreenshotWatcher.permission)
-    }
-    // PROTOCOL 45 "Share photos with": photos (+ videos on 13+) access asked when the first PC is picked.
-    val photosGranted = remember(tick, settings.photoPcs) { PhonePhotos.hasPermission(context) }
-    val askPhotos = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
-        tick++
-        ScreenshotWatcher.permissionChanged(context)
-        if (r.values.none { it } && !PhonePhotos.hasPermission(context)) openAppInfo(context)
-    }
-    val setPhotoPc: (String, Boolean) -> Unit = { id, on ->
-        scope.launch { OrbitSettings.get(context).setPhotoPc(id, on) }
-        if (on && !PhonePhotos.hasVideos(context)) askPhotos.launch(PhonePhotos.permissions)
-    }
-    if (settings.agents.isEmpty() && linked.phones.isEmpty()) return
-    // Every PC and linked phone, in that order; the chosen ones by the setting's (still paired) keys.
-    val choices = settings.agents.map { ShotTargets.pc(it.id) to it.name } + linked.phones.map { ShotTargets.phone(it.id) to it.name }
-    val chosen = ShotTargets.resolve(settings.shotTargets, settings.agents.map { it.id }.toSet(), linked.phones.map { it.id }.toSet())
-        .map { it.key }.toSet()
-    val names = choices.filter { it.first in chosen }.map { it.second }
-    val shots = settingShown("Send new screenshots to")
-    Column {
-        SectionLabel("PC media")
-        Panel {
-            if (shots) {
-            SettingRow("Send new screenshots to", if (names.isEmpty()) "Off" else "${ShotTargets.summary(names)} · each new one, once", icon = R.drawable.ic_send)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextChip("Off", selected = chosen.isEmpty()) { scope.launch { OrbitSettings.get(context).clearShotTargets() } }
-                choices.forEach { (key, name) -> TextChip(name, selected = key in chosen) { setTarget(key, key !in chosen) } }
-            }
-            if (chosen.isNotEmpty() && !granted) {
-                SettingRow("Allow photo access", "Needed to notice new screenshots", subtitleColor = c.warn, icon = R.drawable.ic_key) {
-                    TextBtn("Allow", { ask.launch(ScreenshotWatcher.permission) })
-                }
-            }
-            Hint("Pick any number of PCs and phones. Screenshots older than a minute are never sent. If a PC has “Screenshots from phones” off, they arrive there as a normal file; a phone needs a PC both are paired with to carry the file.")
-            }
-            IndexedRow("Receive screenshots") {
-            if (shots) Divider()
-            // PROTOCOL 31.1/31.4: screenshots a PC or phone sends here go to Pictures/Orbit; off → it hears "Off on <phone>".
-            val receive = settings.receivePcShots
-            val setReceive: (Boolean) -> Unit = { on -> scope.launch { OrbitSettings.get(context).setReceivePcShots(on) } }
-            SettingRow("Receive screenshots", if (receive) "Saved to Pictures/Orbit when a PC or phone sends them" else "Off · senders are told it's off",
-                onClick = { setReceive(!receive) }, icon = R.drawable.ic_camera) {
-                OrbitSwitch(receive, setReceive)
-            }
-            }
-            if (settings.agents.isNotEmpty() && settingShown("Share photos with")) {
-                Divider()
-                val photoNames = settings.agents.filter { it.id in settings.photoPcs }.map { it.name }
-                SettingRow("Share photos with", if (photoNames.isEmpty()) "Off" else "${Photos.summary(photoNames)} · browse, save, ask to delete",
-                    icon = R.drawable.ic_file)
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextChip("Off", selected = settings.photoPcs.isEmpty()) { scope.launch { OrbitSettings.get(context).clearPhotoPcs() } }
-                    settings.agents.forEach { pc -> TextChip(pc.name, selected = pc.id in settings.photoPcs) { setPhotoPc(pc.id, pc.id !in settings.photoPcs) } }
-                }
-                if (settings.photoPcs.isNotEmpty() && !photosGranted) {
-                    SettingRow("Allow photo access", "Needed to show your photos on your PCs", subtitleColor = c.warn, icon = R.drawable.ic_key) {
-                        TextBtn("Allow", { askPhotos.launch(PhonePhotos.permissions) })
-                    }
-                }
-                Hint("Only someone at a PC you pick can open your photos and videos there, from its Orbit window. Deleting from a PC always asks here first.")
-            }
-            IndexedRow("Always allowed") {
-            if (shots) Divider()
-            val allowed = settings.mediaAllow.mapNotNull { key -> MediaLinks.allowKeyParts(key)?.let { (pc, kind) -> settings.agent(pc)?.let { Triple(key, it.name, kind) } } }
-                .sortedBy { it.second }
-            if (allowed.isEmpty()) {
-                SettingRow("Always allowed", "No PC starts your mic or camera without asking", icon = R.drawable.ic_mic)
-            } else allowed.forEachIndexed { i, (key, pc, kind) ->
-                if (i > 0) Divider()
-                SettingRow("$pc · ${MediaLinks.label(kind)}", "Starts without asking while Orbit is open", icon = if (kind == MediaLinks.CAMERA) R.drawable.ic_camera else R.drawable.ic_mic) {
-                    TextBtn("Revoke", { scope.launch { OrbitSettings.get(context).setMediaAllow(key, false) } })
-                }
-            }
-            Hint("Every link shows a notification with Stop while it runs.")
-            }
-        }
     }
 }

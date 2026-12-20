@@ -4,7 +4,6 @@
   // flyout (the primary surface, ≤ 440 px), two columns from 820 px (up to 1640 px across: Home fills a wide window)
   // — plus sheets, palette, notifications, toast.
   import { onMount } from 'svelte';
-  import Customise from './components/homepage/Customise.svelte'; // Customise Home (lib/homelook.ts)
   import DeviceView from './components/DeviceView.svelte';
   import Gate from './components/Gate.svelte';
   import Home from './components/Home.svelte';
@@ -40,7 +39,7 @@
   import { go, shortcutList } from './lib/shortcuts.svelte';
   import { byId, conn, devices, extra, live, loadDevices, mods, selfId, startLive, stopLive } from './lib/store.svelte';
   import { applyTheme, sysAccent, themeOf, watchSystemAccent } from './lib/theme.svelte'; // PROTOCOL 34
-  import { closeCustomise, closeDevice, closeSheet, guide, markDone, openDevice, openGuide, openPalette, openSheet, runUndo, setOnboarded, ui } from './lib/ui.svelte';
+  import { closeDevice, closeSheet, guide, markDone, openDevice, openGuide, openPalette, openSheet, runUndo, setOnboarded, ui } from './lib/ui.svelte';
   import { featureOn } from './lib/features.svelte'; // Settings → Features
   import { applySaver } from './lib/saver.svelte'; // Orbit power saver (PROTOCOL 18)
   import { saverOf } from './lib/saver';
@@ -67,7 +66,6 @@
   const photos = $derived(ui.sheet === 'photos' ? import('./components/PhotosView.svelte') : null);
   // Orbit Notes (docs/NOTES.md): its own chunk
   const notes = $derived(ui.sheet === 'notes' ? import('./notes/Notes.svelte') : null);
-  const claude = $derived(ui.sheet === 'claude' ? import('./components/ClaudeChat.svelte') : null); // the Ask Claude chat (PROTOCOL 49.14)
   // the Meetings page (PROTOCOL 49.9): its own chunk; only where meetings exist and while the feature is on (an old
   // link, or the feature turned off while it's open, lands on Home)
   const meetOn = $derived(meetingsHere(host.os, featureOn('meetings')));
@@ -201,7 +199,6 @@
       if (ui.notifs) { ui.notifs = false; return; }
       if (agents.inbox) { agents.inbox = false; return; }
       if (ui.sheet && ui.sheet !== 'onboarding') { closeSheet(); return; }
-      if (ui.customise) { closeCustomise(); return; }
       if (ui.device && !ui.wide) { closeDevice(); return; }
       if (ui.device) ui.device = '';
       return;
@@ -268,19 +265,16 @@
   <LockScreen />
 {:else if session.view === 'app'}
   <div class="app" class:wide={ui.wide} class:dev={!!ui.device}>
-    <main class="col home" data-home hidden={!ui.wide && (!!ui.device || ui.customise)} inert={(!ui.wide && (!!ui.device || ui.customise)) || overlay}>
+    <main class="col home" data-home hidden={!ui.wide && !!ui.device} inert={(!ui.wide && !!ui.device) || overlay}>
       <Home />
     </main>
-    {#if ui.customise}
-      <!-- Customise Home stands in the device panel's place: Home beside it is the preview -->
-      <aside class="col side" inert={overlay}><Customise /></aside>
-    {:else if dev}
+    {#if dev}
       <aside class="col side" inert={overlay}>
         {#key ui.wide ? '' : dev.id}<DeviceView d={dev} />{/key}
       </aside>
     {/if}
   </div>
-  {#if !ui.sheet && (ui.wide || (!ui.device && !ui.customise))}<MiniPlayer />{/if}
+  {#if !ui.sheet && (ui.wide || !ui.device)}<MiniPlayer />{/if}
   {#if pill}<TourPill />{/if}
   {#if ui.sheet === 'settings'}<Settings />
   {:else if ui.sheet === 'shortcuts'}<ShortcutsEditor />
@@ -304,8 +298,6 @@
     {#await photos then m}{#key ui.sheetArg}<m.default id={ui.sheetArg} />{/key}{/await}
   {:else if notes}
     {#await notes then m}<m.default />{/await}
-  {:else if claude}
-    {#await claude then m}<m.default />{/await}
   {:else if meetings}
     {#await meetings then m}{#key ui.sheetArg}<m.default arg={ui.sheetArg} />{/key}{/await}
   {/if}

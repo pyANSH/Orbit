@@ -48,7 +48,7 @@ describe('dictation settings', () => {
   it('the status line', () => {
     const d = dictOf(raw)!;
     expect(dictLine(d).tone).toBe('');
-    expect(dictLine({ ...d, on: true }).text).toBe('Pick a shortcut below.');
+    expect(dictLine({ ...d, on: true }).text).toBe('Pick a shortcut on the Keyboard shortcuts page.');
     expect(dictLine({ ...d, on: true, mic: false }).tone).toBe('err');
     expect(dictLine({ ...d, on: true, installing: true, progress: 0.42 }).text).toBe('Downloading the speech model… 42%');
     expect(dictLine({ ...d, on: true, installed: false, error: 'Couldn\'t download the speech model: offline' }).tone).toBe('err');

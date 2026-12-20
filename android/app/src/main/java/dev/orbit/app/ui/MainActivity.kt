@@ -261,21 +261,6 @@ private fun OrbitRoot(vm: MainViewModel) {
         else -> null
     }
 
-    // Wi-Fi name needs location (its prominent disclosure first).
-    val disclose = rememberDisclosureGate()
-    val locLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
-        if (res.values.any { it }) vm.setShowSsid(true) else vm.toast("Allow location for Orbit to show the Wi-Fi name", false)
-    }
-    val onShowSsid: (Boolean) -> Unit = { on ->
-        when {
-            !on -> vm.setShowSsid(false)
-            hasLocation(context) -> vm.setShowSsid(true)
-            else -> disclose.request(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) {
-                if (it.isNotEmpty()) locLauncher.launch(it)
-            }
-        }
-    }
-
     // Pairing QR scan (QrScanner.kt): Orbit's own scanner needs the camera, asked here when it is missing (also on the
     // Permissions page). Refused: one sentence pointing to the other way to pair.
     var scanning by rememberSaveable { mutableStateOf(false) }
@@ -471,10 +456,10 @@ private fun OrbitRoot(vm: MainViewModel) {
                             NotesScreen(id.ifEmpty { null }) { route = if (id.isEmpty()) HOME else DEVICE + id }
                         }
                         screen == SETTINGS && s != null -> SettingsScreen(
-                            vm, state, s, onShowSsid, onBack = { route = HOME }, onScan = scan, onAdd = { addMode = AddMode.Menu },
+                            vm, state, s, onBack = { route = HOME }, onScan = scan, onAdd = { addMode = AddMode.Menu },
                             onRunSetup = { route = HOME; vm.setOnboarding(false) },
                             onTurnOff = { askOff = true },
-                            onPermissions = { permsFromSettings = true; permsFocus = null; route = PERMISSIONS },
+                            onPermissions = { row -> permsFromSettings = true; permsFocus = row; route = PERMISSIONS },
                             focus = settingsFocus, onFocused = { settingsFocus = null },
                         )
                         screen == PERMISSIONS -> PermissionsScreen(vm, permsFocus, onOpenSetting = { id -> route = SETTINGS; settingsFocus = id }) {

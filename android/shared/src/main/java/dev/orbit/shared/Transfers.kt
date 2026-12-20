@@ -75,7 +75,7 @@ object Transfers {
     }
 
     /**
-     * The folders a file of a folder send goes into under Downloads/Orbit: [folder] then [rel]'s folders, each made a
+     * The folders a file of a folder send goes into under the Download folder: [folder] then [rel]'s folders, each made a
      * safe name; null when it isn't a plain relative path (empty, ".", ".." or blank parts, backslashes, too deep or
      * too long) — the file is then refused. The last part of [rel] (the file's name) is not included. Same rule as the
      * PC's relParts: senders turn a backslash in a name into '_' ([senderRel]), so a backslash here is never a name.

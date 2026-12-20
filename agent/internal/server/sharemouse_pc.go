@@ -455,7 +455,7 @@ func (l *pcLink) Enter(pos sharemouse.FPoint) bool {
 		if l.s.shareFilesOut(l.dev) { // copied files go as files; their names aren't the clipboard
 			return
 		}
-		if text, ok := l.s.shareClipOut(); ok {
+		if text, ok := l.s.shareClipOut(l.dev); ok {
 			l.send(shareLine{T: "clip", Text: &text})
 		}
 	}()
@@ -545,7 +545,7 @@ func (l *pcLink) Leave(held []sharemouse.Key, buttons uint8) {
 	}
 	l.send(shareLine{T: "leave"})
 	l.entered.Store(false)
-	if !l.s.cfg.Get().ShareMouse.Clipboard {
+	if !l.s.shareClipOn(l.dev, false) && !l.s.shareClipOn(l.dev, true) {
 		return
 	}
 	l.mu.Lock()
@@ -553,7 +553,7 @@ func (l *pcLink) Leave(held []sharemouse.Key, buttons uint8) {
 	n := l.clipN
 	l.clipFor[n] = func(text string, ok bool) {
 		if ok {
-			l.s.shareClipIn(text, l.dev.ID, l.dev.Name)
+			l.s.shareClipIn(text, l.dev)
 		}
 	}
 	l.mu.Unlock()
@@ -964,7 +964,7 @@ func (in *shareInSession) handle(m shareLine) bool {
 		if s.clipAllowed(in.p.DeviceID, false) && !s.opt.Demo {
 			if dev, known := s.shareDevice(in.p.DeviceID); known && shareHasFiles() {
 				go s.shareFilesOut(dev) // files copied here follow the mouse back (sharefiles.go)
-			} else if text, sensitive, err := s.opt.Desktop.ClipboardSnapshot(); err == nil && !sensitive && text != "" && len(text) <= maxClipboard {
+			} else if text, sensitive, err := s.opt.Desktop.ClipboardSnapshot(); err == nil && !sensitive && text != "" && len(text) <= maxClipboard && s.clipPair(in.p.DeviceID).Mouse {
 				reply.Text = &text
 			}
 		}

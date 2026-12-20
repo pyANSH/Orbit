@@ -76,12 +76,15 @@ export interface VoiceSettings {
   custom: VoiceCustom[]; targets: VoiceTarget[]; claude: VoiceClaude; meeting: VoiceMeeting;
   status: VoiceStatus; commands: VoiceCommand[]; prompts: string[]; downloadBytes: number;
   listen?: VoiceListen; // how it listens (PROTOCOL 49.22); an older Orbit leaves it out: live
+  // every language spoken to Orbit (ids of languageChoices, 1 to LANGUAGES_MAX); missing from an older agent
+  languages?: string[]; languageChoices?: { id: string; name: string }[];
   launcher?: string; // what the quick launcher's shortcut opens: 'voice', else (left out) the search box (49.20)
 }
-export type VoicePatch = Partial<Pick<VoiceSettings, 'enabled' | 'mic' | 'micName' | 'allowSleep' | 'mid' | 'off' | 'aliases' | 'model' | 'language' | 'listen'>>
+export type VoicePatch = Partial<Pick<VoiceSettings, 'enabled' | 'mic' | 'micName' | 'allowSleep' | 'mid' | 'off' | 'aliases' | 'model' | 'language' | 'languages' | 'listen'>>
   & { custom?: { phrase: string; target: string }[]; claude?: Partial<Pick<VoiceClaude, 'enabled' | 'dir' | 'followUp' | 'model' | 'speak' | 'speakVoice' | 'speakRate' | 'speakEngine' | 'naturalVoice' | 'where' | 'distro' | 'wslDir' | 'mcpAsk'>>;
     meeting?: Partial<Pick<VoiceMeeting, 'auto' | 'autoMode' | 'hotkey' | 'record' | 'ask' | 'consent' | 'keepDays' | 'instructions' | 'shots' | 'catch' | 'readers'>> };
-export interface Mic { id: string; name: string }
+export const LANGUAGES_MAX = 8;
+export interface Mic { id: string; name: string; main?: boolean } // main: the one this computer uses by default
 export interface Sample { prompt: string; heard: string[]; intent: string }
 
 // fill makes the lists safe to use even if the agent leaves one out.
@@ -126,11 +129,13 @@ export const learnVoice = (samples: Sample[]) =>
 
 // mics are this PC's microphones (GET /api/audio's capture endpoints), by name.
 export async function getMics(): Promise<Mic[]> {
-  const r = await api<{ groups: { name: string; devices: { id: string; name: string; flow: string }[] }[] }>('/api/audio');
+  const r = await api<{ groups: { name: string; devices: { id: string; name: string; flow: string; default?: boolean; defaultComm?: boolean }[] }[] }>('/api/audio');
   const out: Mic[] = [];
-  for (const g of r.groups ?? []) for (const d of g.devices) if (d.flow === 'capture') out.push({ id: d.id, name: d.name || g.name });
+  for (const g of r.groups ?? []) for (const d of g.devices) if (d.flow === 'capture') out.push({ id: d.id, name: d.name || g.name, ...(d.default ? { main: true } : {}) });
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
+// mainMic: the microphone "Automatic" takes: this computer's default one, or the only one there is.
+export const mainMic = (mics: Mic[]): Mic | null => mics.find((m) => m.main) ?? (mics.length === 1 ? mics[0] : null);
 
 // promptIntent is the command a training sentence asks for ("Hey Orbit, next track" → "next").
 export function promptIntent(prompt: string, commands: VoiceCommand[]): string {
@@ -156,7 +161,7 @@ export const listenOf = (v: VoiceSettings | null): VoiceListen => (v?.listen ===
 export function listenHint(v: VoiceSettings, askKey: boolean): { text: string; tone: '' | 'err' } {
   const mode = listenOf(v), line = LISTEN.find((l) => l.id === mode)!.line + '.';
   if (mode === 'live' || v.launcher === 'voice' || (askKey && v.claude.enabled)) return { text: line, tone: '' };
-  return { text: `${line} No shortcut listens yet: set Quick search’s shortcut to open Voice (Settings → This PC → Quick search), or pick an Ask Claude shortcut below.`, tone: 'err' };
+  return { text: `${line} No shortcut listens yet: on the Keyboard shortcuts page, let Quick search’s shortcut open Voice, or pick an Ask Claude shortcut.`, tone: 'err' };
 }
 
 export function statusLine(v: VoiceSettings | null): { text: string; tone: '' | 'ok' | 'err' } {
@@ -253,7 +258,7 @@ export const recordHint = (mac: boolean) =>
 // systemVoice names the voices the system itself has (config speakEngine 'windows'): Windows’ own, or the Mac’s.
 export const systemVoice = (mac: boolean) => (mac ? 'Mac voice' : 'Windows voice');
 export const SYNC_WARNING = 'If your notes folder is in Google Drive, iCloud or another synced folder, that app uploads ' +
-  'the recordings, not Orbit. Orbit Notes also copies them to your other PCs while Notes sync is on.';
+  'the recordings, not Orbit. Orbit Notes also copies them to your other PCs.';
 export const INSTRUCTIONS_MAX = 4000;
 export const CONSENT_MAX = 500;
 

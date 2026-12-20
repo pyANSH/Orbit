@@ -47,6 +47,27 @@ object Catalogue {
         "com.strava", "com.google.android.apps.fitness", "com.sec.android.app.shealth", "com.fitbit.FitbitMobile", "com.nike.plusgps", "com.runtastic.android",
     )
 
+    /** Paying at a shop, a stall or a friend: UPI, wallets, tap to pay. */
+    val PAYMENTS = setOf(
+        "com.google.android.apps.nbu.paisa.user", "com.phonepe.app", "net.one97.paytm", "in.org.npci.upiapp", "com.dreamplug.androidapp",
+        "com.mobikwik_new", "com.google.android.apps.walletnfcrel", "com.samsung.android.spay",
+        "com.samsung.android.samsungpay.gear", "com.paypal.android.p2pmobile", "com.venmo", "com.squareup.cash", "com.revolut.revolut",
+        "com.zellepay.zelle", "com.bharatpe.app", "com.freecharge.android",
+    )
+    /** Calling and texting: the phone's own apps on common makers, and the big messengers. */
+    val CALLS = setOf(
+        "com.google.android.dialer", "com.samsung.android.dialer", "com.android.dialer", "com.android.contacts", "com.oneplus.dialer",
+        "com.asus.contacts", "com.android.incallui", "com.truecaller",
+        "com.google.android.apps.messaging", "com.samsung.android.messaging", "com.android.mms",
+        "com.whatsapp", "org.telegram.messenger", "org.thoughtcrime.securesms",
+    )
+    /** Getting somewhere: rides, transit, tickets. */
+    val RIDES = setOf(
+        "com.ubercab", "com.olacabs.customer", "com.rapido.passenger", "com.lyft.android", "ee.mtakso.client", "com.grabtaxi.passenger",
+        "in.redbus.android", "com.irctc.railconnect", "cris.org.in.prs.ima", "com.namma.yatri", "in.juspay.nammayatri", "com.citymapper.app.release",
+        "com.moovit.android",
+    )
+
     /** Never in Study, Work or Freelance unless the person picks them there. */
     val DISTRACTIONS = setOf(
         "com.instagram.android", "com.facebook.katana", "com.zhiliaoapp.musically", "com.ss.android.ugc.trill", "com.snapchat.android",
@@ -74,6 +95,14 @@ object Catalogue {
             category == CATEGORY_PRODUCTIVITY -> 0.25
             else -> 0.0
         }
+        Moment.Out -> when {
+            pkg in PAYMENTS -> 1.0
+            pkg in CALLS -> 0.95
+            pkg in MAPS || pkg in RIDES -> 0.85
+            pkg in MUSIC || pkg in PODCASTS -> 0.4
+            category == CATEGORY_MAPS -> 0.6
+            else -> 0.0
+        }
         Moment.Move -> when {
             pkg in MUSIC || pkg in PODCASTS -> 1.0
             pkg in FITNESS || pkg in MAPS -> 0.8
@@ -97,6 +126,7 @@ object Catalogue {
         Moment.Study -> pkg in STUDY || pkg in NOTES
         Moment.Work -> pkg in WORK
         Moment.Freelance -> pkg in FREELANCE
+        Moment.Out -> pkg in PAYMENTS || pkg in CALLS || pkg in MAPS || pkg in RIDES
         Moment.Move -> pkg in MUSIC || pkg in PODCASTS || pkg in FITNESS || pkg in MAPS
         Moment.Listen -> pkg in MUSIC || pkg in PODCASTS
     }

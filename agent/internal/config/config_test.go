@@ -226,6 +226,8 @@ func TestWatch(t *testing.T) {
 // TestIslandAndSync: docs/SYNC.md 1 — defaults for old and new configs, validation, deep copies and the helpers
 // the island window uses.
 func TestIslandAndSync(t *testing.T) {
+	defer func(o string) { islandOS = o }(islandOS)
+	islandOS = "windows"
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.json")
 	// a config from before the island: island on, this PC included, sync off
@@ -236,7 +238,7 @@ func TestIslandAndSync(t *testing.T) {
 	}
 	c := s.Get()
 	if !c.Island.Media || !c.Island.ThisPC || c.Island.SnoozeUntil != nil || c.Island.Pos != nil ||
-		c.Island.SnoozedDevices == nil || c.Sync.Media || c.Sync.DND || c.Island.Opening != "swell" ||
+		c.Island.SnoozedDevices == nil || c.Sync.Media || c.Sync.DND || c.Island.Opening != "snappy" ||
 		c.Island.Side != "center" {
 		t.Fatalf("defaults: %+v %+v", c.Island, c.Sync)
 	}
@@ -248,10 +250,10 @@ func TestIslandAndSync(t *testing.T) {
 	}
 	c = s.Get()
 	if !c.Island.Media || c.Island.ThisPC || len(c.Island.SnoozedDevices) != 1 || c.Island.Pos != nil || !c.Sync.Media ||
-		c.Island.Opening != "swell" || c.Island.Side != "center" {
+		c.Island.Opening != "snappy" || c.Island.Side != "center" {
 		t.Fatalf("partial: %+v %+v", c.Island, c.Sync)
 	}
-	if m := Memory(Config{}).Get(); !m.Island.Media || !m.Island.ThisPC || m.Island.Opening != "swell" || m.Island.Side != "center" {
+	if m := Memory(Config{}).Get(); !m.Island.Media || !m.Island.ThisPC || m.Island.Opening != "snappy" || m.Island.Side != "center" {
 		t.Fatalf("memory defaults %+v", m.Island)
 	}
 
@@ -260,7 +262,7 @@ func TestIslandAndSync(t *testing.T) {
 	os.WriteFile(sidePath, []byte(`{"id":"0123456789abcdef","name":"Desk","island":{"side":"left"}}`), 0o600)
 	if ss, _, err := Load(sidePath); err != nil {
 		t.Fatal(err)
-	} else if i := ss.Get().Island; i.Side != "left" || i.Opening != "swell" || !i.Media {
+	} else if i := ss.Get().Island; i.Side != "left" || i.Opening != "snappy" || !i.Media {
 		t.Fatalf("side left: %+v", i)
 	}
 	if m := Memory(Config{Island: Island{Side: "right"}}).Get(); m.Island.Side != "right" {
@@ -482,7 +484,8 @@ func TestIslandLayout(t *testing.T) {
 }
 
 // 4.9: the battery ring moves to the taskbar for configs without island.batteryRingAt, and on Windows the bar and
-// the song pop-up go off with it (quietIsland) — once; a config that has batteryRingAt keeps everything.
+// the song pop-up go off with it (quietIsland) — once; a config that has batteryRingAt keeps everything. 5.2 then gives
+// an island nobody chose a look for its own, which shows at rest (migrateIslandLook).
 func TestMigrateRingTaskbar(t *testing.T) {
 	defer func(q bool, o string) { quietIsland, islandOS = q, o }(quietIsland, islandOS)
 	islandOS = "windows" // the Mac's own migration (hidden at rest) is TestIslandLookMigration's
@@ -495,7 +498,7 @@ func TestMigrateRingTaskbar(t *testing.T) {
 			t.Fatal(err)
 		}
 		i := s.Get().Island
-		if i.BatteryRingPlace() != RingTaskbar || i.Bar == q || i.PopUp == q || !i.Reveal {
+		if i.BatteryRingPlace() != RingTaskbar || !i.Bar || i.Rest != "line" || i.PopUp == q || !i.Reveal {
 			t.Fatalf("quiet %v: migrated %+v", q, i)
 		}
 		if data, _ := os.ReadFile(path); !strings.Contains(strings.ReplaceAll(string(data), " ", ""), `"batteryRingAt":"taskbar"`) {
@@ -510,10 +513,10 @@ func TestMigrateRingTaskbar(t *testing.T) {
 		if s, _, _ = Load(path); s.Get().Island.BatteryRingPlace() != RingIsland || !s.Get().Island.Bar || !s.Get().Island.PopUp {
 			t.Fatalf("chosen place lost: %+v", s.Get().Island)
 		}
-		// a new install: the defaults, the notch showing at rest (5.0's look)
+		// a new install: the defaults, 5.2's look showing at rest
 		path = filepath.Join(t.TempDir(), "config.json")
 		if s, _, _ = Load(path); s.Get().Island.BatteryRingPlace() != RingTaskbar || !s.Get().Island.Bar || s.Get().Island.PopUp == q ||
-			s.Get().Island.Look() != platform.DefaultIslandLook {
+			s.Get().Island.Look() != platform.DefaultLookOn("windows") {
 			t.Fatalf("quiet %v: new install %+v", q, s.Get().Island)
 		}
 	}
