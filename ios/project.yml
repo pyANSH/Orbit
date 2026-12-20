@@ -9,7 +9,7 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "5.1.5" # keep equal to ../VERSION (ios/build.sh passes that file's version; this is for Xcode)
+    MARKETING_VERSION: "5.1.7" # keep equal to ../VERSION (ios/build.sh passes that file's version; this is for Xcode)
     CURRENT_PROJECT_VERSION: "50000"
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: ""
