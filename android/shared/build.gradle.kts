@@ -29,5 +29,6 @@ dependencies {
 // The tests read the dashboard's shared feature list (agent/web/ui/src/lib/shared/features.json): a change to it
 // reruns them instead of reusing an up-to-date result.
 tasks.withType<Test>().configureEach {
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } // CI keeps no report: the log says why
     inputs.file(rootProject.file("../agent/web/ui/src/lib/shared/features.json")).withPathSensitivity(PathSensitivity.NONE)
 }
