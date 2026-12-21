@@ -8147,7 +8147,8 @@ device's name. `state`:
 | `failed` | `reason` says why, in words. A message that was handed over and never confirmed says so: it may have arrived |
 | `cancelled` | taken back |
 
-Removing a device, or taking `agent_prompt` from it, stops its waiting messages.
+Removing a device, or taking `agent_prompt` from it, stops its waiting messages. While Orbithread is paused or off (48)
+they wait, for an open and for an ended session alike, and go on when the pause ends; those from the PC itself go on.
 
 ### 62.3 Code changes, output and replies
 

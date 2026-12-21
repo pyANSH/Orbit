@@ -912,7 +912,7 @@ func (s *Server) talkRunNext(key string) {
 	if !s.cfg.Get().Agents.Talk {
 		return
 	}
-	now := s.now()
+	now, paused := s.now(), s.paused()
 	t := s.talk()
 	t.mu.Lock()
 	x := t.sess[key]
@@ -928,7 +928,7 @@ func (s *Server) talkRunNext(key string) {
 	}
 	var p *AgentPrompt
 	for _, q := range x.prompts {
-		if q.State != talkWaiting {
+		if q.State != talkWaiting || paused && q.byID != "" { // paused: nothing from other devices (PROTOCOL 48)
 			continue
 		}
 		if why := s.talkRevoked(q); why != "" {
@@ -1050,16 +1050,26 @@ func (s *Server) talkRunEnded(key, id, why string) {
 	s.talkChanged(key)
 	s.talkRunNext(key)
 	if mine { // a place is free: another session's prompt may have waited for it
-		t.mu.Lock()
-		var others []string
-		for k, y := range t.sess {
-			if k != key && y.runID == "" && !y.ended.IsZero() && slices.ContainsFunc(y.prompts, func(p *AgentPrompt) bool { return p.State == talkWaiting }) {
-				others = append(others, k)
-			}
+		s.talkRunWaiting()
+	}
+}
+
+// talkRunWaiting starts what waits for an ended session: a place is free, or a pause is over (publishPrivacy).
+func (s *Server) talkRunWaiting() {
+	v, ok := talkStates.Load(s)
+	if !ok {
+		return
+	}
+	t := v.(*agentTalkState)
+	t.mu.Lock()
+	var keys []string
+	for k, x := range t.sess {
+		if x.runID == "" && !x.ended.IsZero() && slices.ContainsFunc(x.prompts, func(p *AgentPrompt) bool { return p.State == talkWaiting }) {
+			keys = append(keys, k)
 		}
-		t.mu.Unlock()
-		for _, k := range others {
-			s.talkRunNext(k)
-		}
+	}
+	t.mu.Unlock()
+	for _, k := range keys {
+		s.talkRunNext(k)
 	}
 }

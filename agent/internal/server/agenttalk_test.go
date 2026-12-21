@@ -393,6 +393,39 @@ func TestTalkResume(t *testing.T) {
 	h.noRun(t)
 }
 
+// Paused, Orbit starts nothing a device wrote before the pause; what this PC wrote runs. The end of the pause starts it.
+func TestTalkResumePaused(t *testing.T) {
+	h := newTalkEnv(t)
+	h.ev(t, "start", `,"talks":true`)
+	h.ev(t, "prompt", `,"text":"build it"`)
+	h.ev(t, "stop", "")
+	h.ev(t, "end", "")
+	h.send(t, "first", true)
+	r := h.run(t)
+	fromPhone := h.send(t, "second", true)
+	w := h.req("POST", "/api/agent/prompts", local, testKey, `{"session":"`+talkKey+`","text":"third","resume":true}`)
+	if w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	pause := func(on bool) {
+		h.cfg.Update(func(c *config.Config) error { c.Privacy.Off = on; return nil })
+		h.srv.publishPrivacy()
+	}
+	pause(true)
+	r.end <- nil
+	r = h.run(t)
+	if r.o.Prompt != "third" {
+		t.Fatalf("started while paused: %+v", r.o)
+	}
+	r.end <- nil
+	h.noRun(t)
+	pause(false)
+	if r = h.run(t); r.o.Mark != fromPhone.ID || r.o.Prompt != "second" {
+		t.Fatalf("%+v", r.o)
+	}
+	r.end <- nil
+}
+
 func TestTalkResumeFails(t *testing.T) {
 	h := newTalkEnv(t)
 	end := func() { h.ev(t, "start", `,"talks":true`); h.ev(t, "prompt", ""); h.ev(t, "end", "") }
