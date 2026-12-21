@@ -105,7 +105,7 @@ that needs it stays off. You can take any of them back in Android's settings.
 | Nearby devices (Bluetooth) | Your earbuds' battery, ringing a tag, knowing when your phone is near your PC |
 | Calendar | Your next meetings on your PCs, if you turn that on |
 | Photos and videos | New screenshots to your PC, and browsing your photos from your PC, if you turn those on |
-| Microphone | Your phone as your PC's microphone, while you use it |
+| Microphone | Your phone as your PC's microphone, while you use it; and your spoken answer to an AI agent, after you tap Speak (on a call it then listens a few seconds more for “yes, send”). An agent's question is read aloud by a voice on the phone, never one that needs the internet |
 | Camera | Scanning a PC's pairing code, and your phone's camera on your PC, while you use it |
 | Do Not Disturb access | Do Not Disturb and focus set from your PC |
 | Screen capture (asked each time) | Your phone's screen, or its sound, on your PC |

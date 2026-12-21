@@ -572,6 +572,10 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
 - Speak your answer: on an agent's call or an open question, tap Speak, say it, and the PC that asked writes it down
   with its own speech model (no internet, nothing kept); the text, or the answer it names, waits for you to send it.
   Without speech on that PC, the phone's on-device recognizer does it (Android 12+) [Android]
+- Agent calls read aloud: answer the call and the phone reads the question and its answers on the earpiece or your
+  headset (or the speaker), with an offline voice only. Speak your answer, then say "yes, send" or tap; approving a
+  command or a file edit always takes a tap. Settings → AI agents → Read questions aloud turns it off
+  ([PROTOCOL 40.1](PROTOCOL.md)) [Android]
 - `orbit hook`: Claude Code hooks without MCP. A short status when Claude finishes or needs you (island at the PC,
   phone when away), and tool permission prompts as Allow / Deny / Terminal on the island or a question on your phone;
   no answer in time = Claude asks in its terminal (Orbithread never allows by itself). Answering a tool prompt from

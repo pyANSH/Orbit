@@ -962,7 +962,8 @@ func (s *Server) agentRing(m AgentMsg) {
 		"reason": m.CallReason, "options": m.Options, "allowText": m.AllowText, "priority": m.Call == "priority", "alarm": m.Alarm,
 		"ring": max(m.Rings, 1), "expires": m.Expires, "speech": s.agentSpeechReady(), "news": m.News,
 		"waiting": s.agentWaiting(), // calls from other agents that ring after this one (agentbatch.go)
-		"project": m.Project, "branch": m.Branch, "app": m.App, "summary": m.Summary, "command": m.Command, "fallback": m.Fallback}
+		"project": m.Project, "branch": m.Branch, "app": m.App, "summary": m.Summary, "command": m.Command, "fallback": m.Fallback,
+		"approve": m.Tool != "" || s.codingQuestion(m.ID)} // the answer lets something run: a phone sends it only by a tap
 	for _, d := range s.phones() {
 		s.sendFor(s.newMsg(model.MsgAgentCall, d.ID, body), 30*time.Minute)
 	}

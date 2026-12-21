@@ -45,6 +45,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -82,7 +83,9 @@ import dev.orbit.app.ui.PrimaryButton
 import dev.orbit.app.ui.Tabular
 import dev.orbit.app.ui.markdownItems
 import dev.orbit.app.ui.readingStyle
+import dev.orbit.app.data.OrbitSettings
 import dev.orbit.shared.AgentCallBody
+import dev.orbit.shared.AgentCallVoice
 import dev.orbit.shared.AgentCalls
 import dev.orbit.shared.AgentSpeech
 import dev.orbit.shared.AgentMsgs
@@ -103,9 +106,14 @@ import java.time.Instant
  * the time left, and a dock that never scrolls away: Decline (red), Type, Speak and the leading answer. It closes by itself when the
  * call ends anywhere, rings out unanswered (a quiet "missed call" stays) or expires. On a securely locked phone it shows
  * who calls and the one-line question only ([AgentCalls.onLockScreen]), and an answer or Decline goes out only after
- * the phone is unlocked.
+ * the phone is unlocked. Answered ("Answer" on the notification, "Answer and listen" here; never while it only rings), the
+ * question is read aloud ([AgentCallReader]) unless Settings turned that off.
  */
 class AgentCallActivity : ComponentActivity() {
+    /** The call ([AgentCallCenter.key]) answered from its notification or with "Answer and listen"; touching or silencing isn't answering. */
+    private var answered by mutableStateOf<String?>(null)
+    private val reader by lazy { AgentCallReader(applicationContext) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -114,13 +122,16 @@ class AgentCallActivity : ComponentActivity() {
         else @Suppress("DEPRECATION") window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (AgentCallCenter.active.value == null) { finish(); return }
+        if (savedInstanceState == null) answerFrom(intent) else answered = savedInstanceState.getString(AgentCallCenter.EXTRA_ANSWERED)
         setContent {
             OrbitTheme {
                 val active by AgentCallCenter.active.collectAsState()
                 LaunchedEffect(active == null) { if (active == null) finish() }
-                // The screen is held on only while it rings: a call picked up and then left alone lets the phone sleep.
-                LaunchedEffect(active?.ringing == true) {
-                    if (active?.ringing == true) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                // The screen is held on only while it rings or is read aloud: a call picked up and then left alone lets the phone sleep.
+                val reading by reader.state.collectAsState()
+                val awake = active?.ringing == true || reading.reading
+                LaunchedEffect(awake) {
+                    if (awake) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
                 // The last call keeps showing while the screen closes.
@@ -129,6 +140,35 @@ class AgentCallActivity : ComponentActivity() {
                 shown[0]?.let { CallScreen(it) }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        answerFrom(intent)
+    }
+
+    /** "Answer" on the notification: this call, if it is still the one that shows. */
+    private fun answerFrom(intent: Intent?) {
+        val call = AgentCallCenter.active.value?.call ?: return
+        if (intent?.getStringExtra(AgentCallCenter.EXTRA_ANSWERED) != AgentCallCenter.key(call)) return
+        AgentCallCenter.silence(this)
+        answered = AgentCallCenter.key(call)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(AgentCallCenter.EXTRA_ANSWERED, answered)
+    }
+
+    /** Leaving the screen ends the reading. */
+    override fun onStop() {
+        reader.stop()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        reader.close()
+        super.onDestroy()
     }
 
     /**
@@ -202,8 +242,25 @@ class AgentCallActivity : ComponentActivity() {
             }
         }
 
+        // Read aloud once answered (PROTOCOL 40.1), exactly what the screen shows; a spoken answer may go by "yes, send".
+        val settings by remember { OrbitSettings.get(this@AgentCallActivity).data }.collectAsStateWithLifecycle(null)
+        val readOn = settings?.readAgentCalls == true
+        val key = AgentCallCenter.key(call)
+        val voice by reader.state.collectAsState()
+        var spoken by remember(call.id) { mutableStateOf(false) } // the answer that shows was just spoken, and not edited since
+        val tapOnly = remember(call) { AgentCallVoice.tapOnly(call) }
+        fun read() = reader.read(AgentCallVoice.script(shown, more = hidden), "${shown.title} ${shown.body}")
+        var begun by rememberSaveable(call.id) { mutableStateOf(false) }
+        LaunchedEffect(answered == key, readOn, a.over) {
+            if (a.over) reader.stop()
+            else if (answered == key && readOn && !begun) { begun = true; read() }
+        }
+        DisposableEffect(key) { onDispose { reader.stop() } }
+
         fun send(answer: String) {
             if (sending != null || answer.isBlank()) return
+            reader.stop()
+            spoken = false
             sending = answer
             problem = null
             afterUnlock({ sending = null; problem = notUnlocked }) {
@@ -217,6 +274,7 @@ class AgentCallActivity : ComponentActivity() {
         }
         fun dismiss() {
             if (sending != null) return
+            reader.stop()
             sending = ""
             problem = null
             afterUnlock({ sending = null; problem = "Unlock the phone to dismiss" }) {
@@ -321,7 +379,7 @@ class AgentCallActivity : ComponentActivity() {
                 problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.bad, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) }
                 if (canType && typing) NotesInput(
                     // Starting to type picks the call up: it stops ringing, so it isn't "missed" under the user's fingers.
-                    text, { text = it; if (a.ringing) AgentCallCenter.silence(this@AgentCallActivity) },
+                    text, { text = it; spoken = false; reader.stop(); if (a.ringing) AgentCallCenter.silence(this@AgentCallActivity) },
                     if (call.options.isEmpty()) "Type an answer" else "Type an answer instead", R.drawable.ic_edit, single = false, action = ImeAction.Default,
                     trailing = { IconBtn(R.drawable.ic_send, "Send the answer", { send(text) }, tint = c.text, enabled = text.isNotBlank() && sending == null) },
                 )
@@ -334,15 +392,32 @@ class AgentCallActivity : ComponentActivity() {
                         pick = (o as? AgentSpeech.Outcome.Pick)?.option
                         val heard = when (o) { is AgentSpeech.Outcome.Text -> o.text; is AgentSpeech.Outcome.Pick -> o.heard; else -> null }
                         if (heard != null && canType) { text = heard; typing = true }
+                        spoken = heard != null
                     },
                     start = speakTap, button = false, onAvailable = { canSpeak = it },
+                    onYesSend = if (readOn && !tapOnly) ({ send(pick ?: text) }) else null, awaiting = spoken && sending == null,
                 )
+                if (spoken && readOn && tapOnly) Text("Approving this needs a tap.", style = MaterialTheme.typography.bodySmall, color = c.muted)
+                if (readOn) {
+                    voice.problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                    if (answered != key) GhostButton("Answer and listen", { AgentCallCenter.silence(this@AgentCallActivity); answered = key },
+                        Modifier.fillMaxWidth(), icon = R.drawable.ic_headphones, enabled = sending == null)
+                    else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (voice.reading) GhostButton("Stop reading", { reader.stop() }, Modifier.weight(1f), icon = R.drawable.ic_pause)
+                        else GhostButton("Read again", { read() }, Modifier.weight(1f), icon = R.drawable.ic_play, enabled = sending == null)
+                        GhostButton(if (voice.speaker) "Speaker off" else "Speaker", {
+                            val waited = voice.problem == AgentCallVoice.NO_EARPIECE
+                            reader.setSpeaker(!voice.speaker)
+                            if (waited) read()
+                        }, Modifier.weight(1f), icon = R.drawable.ic_speaker)
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
                     DockButton(R.drawable.ic_close, if (sending == "") "Declining…" else "Decline", c.danger, androidx.compose.ui.graphics.Color.White,
                         enabled = sending == null, onClick = ::dismiss)
                     if (canType && call.options.isNotEmpty()) DockButton(R.drawable.ic_keyboard, if (typing) "Hide" else "Type", c.surface, c.text,
                         enabled = sending == null, selected = typing) { typing = !typing; if (a.ringing) AgentCallCenter.silence(this@AgentCallActivity) }
-                    if (canSpeak) DockButton(R.drawable.ic_mic, "Speak", c.surface, c.text, enabled = sending == null) { speakTap++ }
+                    if (canSpeak) DockButton(R.drawable.ic_mic, "Speak", c.surface, c.text, enabled = sending == null) { reader.stop(); speakTap++ }
                     if (a.ringing) DockButton(R.drawable.ic_bell_off, "Mute", c.surface, c.text) { AgentCallCenter.silence(this@AgentCallActivity) }
                     if (primary != null) DockButton(R.drawable.ic_check, primary, c.live, c.bg, enabled = sending == null) { send(primary) }
                 }

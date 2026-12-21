@@ -155,7 +155,7 @@ object SettingsCats {
         Features.ALERTS to listOf("low-battery", "full-battery", "left-behind", "location"),
         Features.CALENDAR to listOf("calendar"),
         Features.CLIPBOARD to listOf("clip-sync"),
-        Features.AGENTS to listOf("full-screen-calls", "priority-calls"),
+        Features.AGENTS to listOf("full-screen-calls", "priority-calls", "read-calls"),
     ).flatMap { (f, ids) -> ids.map { it to f } }.toMap()
 
     /** A feature's settings that are on a page of another kind: left-behind alerts are one of the built-in automations. */
@@ -207,6 +207,7 @@ object SettingsCats {
         item("clip-sync", CLIPS, "Clipboard sync", "copy paste"),
         item("full-screen-calls", AGENT_CALLS, "Full-screen calls", "lock screen"),
         item("priority-calls", AGENT_CALLS, "Priority calls through Do Not Disturb", "dnd silent alarm"),
+        item("read-calls", AGENT_CALLS, "Read questions aloud", "voice speak text to speech earpiece agent call yes send"),
         item("home-network", CONN, "Home network", "lan wifi local"),
         item("home-wifi", CONN, "Home Wi-Fi", "home away smart triggers wifi automation rules"),
         item("tailscale", CONN, "Away from home", "tailscale vpn tailnet anywhere remote"),

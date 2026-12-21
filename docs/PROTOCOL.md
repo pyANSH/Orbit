@@ -3066,6 +3066,30 @@ an event with a link, marked busy, or a work meeting; never all-day events. `age
   `SpeechRecognizer.createOnDeviceSpeechRecognizer`), never a cloud one; with neither, there is no Speak button.
   The microphone permission is asked for only at the first tap on Speak. The iPhone app doesn't use it yet.
 
+### 40.1 A call read aloud (Android)
+
+Once a call is answered, the phone reads its question aloud. Answered means *Answer* on the call's notification or
+*Answer and listen* on the call screen: a call that only rings, or that was silenced (a touch, Mute, a volume key),
+is never read. Nothing of it goes over the network and no PC takes part.
+
+- **What is read:** who asks, the question, its details (at most 700 characters; then "The rest is on the screen") and
+  its answers, taken from the call as the screen shows it. On a phone locked with a PIN, pattern or password that is
+  the question and its answers; the details wait for the unlock. Commands, code and tables are named, not read.
+- **Whose voice:** Android's text-to-speech, only with an installed voice that doesn't need the internet
+  (`Voice.isNetworkConnectionRequired` false): Hindi for text in Devanagari, else the phone's language, else English.
+  With only online voices nothing is read, and the screen says why.
+- **Where:** a connected headset, else the earpiece; *Speaker* switches. Without either, nothing is read until
+  *Speaker* is tapped. The speech is made into sound files in the app's cache, which the app plays itself and deletes.
+  It isn't read during a phone call, and stops when another call or app takes the sound, when the user speaks, types,
+  answers or declines, and when the screen is left.
+- **"Yes, send":** an answer that was spoken shows on the screen; the microphone then listens up to 6 more seconds and
+  a clear "yes, send" ("yes, send it", "haan bhejo"), said alone, sends it. Any other words send nothing and change
+  nothing; a tap sends as before. On a locked phone the answer still goes out only after the unlock.
+- **`approve`** (bool, on `agent_call`): an answer lets something run (an agent's tool prompt: a command, a file edit;
+  or a coding-mode question that acts on a process). Only a tap sends that answer, never "yes, send". A call from an
+  older PC counts as one when it has a `command` or an answer such as "Allow".
+- Settings → AI agents → **Read questions aloud** (on this phone, on by default) turns the reading and "yes, send" off.
+
 ## 41. Images in clipboard sync (v4.9)
 
 Copy an image on one device, paste it on the others. Images use the `clipboard` Msg of 15 with a reference instead

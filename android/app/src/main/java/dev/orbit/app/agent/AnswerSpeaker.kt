@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -101,13 +102,22 @@ class AnswerSpeaker(
     private var clock: Job? = null
     private var recognizer: SpeechRecognizer? = null
 
+    /** An answer was heard and waits to be sent: a clear "yes, send" now sends it ([Outcome.Confirm]). */
+    @Volatile var awaiting = false
+
+    private fun heard(text: String, named: String = ""): Event =
+        Event.Heard(AgentSpeech.heard(text, options, allowText, named, awaiting, _state.value.confirming))
+
     private fun on(e: Event): AgentSpeech.State = _state.updateAndGet { AgentSpeech.next(it, e) }
     private fun now() = System.currentTimeMillis()
 
-    /** Starts recording (the microphone permission is granted). */
-    fun start(via: AgentSpeech.Via) {
+    /**
+     * Starts recording (the microphone permission is granted). [confirming]: only for a "yes, send" after an answer,
+     * a few seconds at most; with nothing said, nothing is written down.
+     */
+    fun start(via: AgentSpeech.Via, confirming: Boolean = false) {
         if (_state.value.busy) return
-        on(Event.Start(now()))
+        on(Event.Start(now(), confirming))
         level = 0f
         if (via == AgentSpeech.Via.Pc) recordForPc() else if (Build.VERSION.SDK_INT >= 31) listenOnPhone() else on(Event.Failed(PHONE_FAILED))
         clock?.cancel()
@@ -115,7 +125,11 @@ class AnswerSpeaker(
         clock = scope.launch {
             while (_state.value.phase == Phase.Recording) {
                 delay(100)
-                if (on(Event.Level(level, now())).phase == Phase.Writing) endCapture()
+                when (on(Event.Level(level, now())).phase) {
+                    Phase.Writing -> endCapture()
+                    Phase.Idle -> { cancel(); return@launch } // listened for "yes, send" and heard nothing
+                    else -> {}
+                }
             }
         }
     }
@@ -157,8 +171,8 @@ class AnswerSpeaker(
             if (_state.value.phase != Phase.Writing) return@launch // cancelled
             val r = OrbitRepository.get(app).callAgentById(pcId, CONNECT_MS) { agentSpeech(msgId, pcm) }
             when (r) {
-                is ApiResult.Ok -> on(Event.Heard(AgentSpeech.outcome(r.value.text, options, allowText, r.value.option)))
-                is ApiResult.Err -> {
+                is ApiResult.Ok -> on(heard(r.value.text, r.value.option))
+                is ApiResult.Err -> if (r.code == 422 && _state.value.confirming) on(Event.Heard(Outcome.Nothing)) else {
                     val phone = r.code == 503 && onDeviceAvailable(app)
                     if (r.code == 503) _pcRefused.value = true
                     on(Event.Failed(AgentSpeech.errorText(r.code, r.message, pcName) + if (phone) ". Speak again: this phone writes it down." else ""))
@@ -223,8 +237,8 @@ class AnswerSpeaker(
                 SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> Event.Heard(Outcome.Nothing)
                 else -> Event.Failed(phoneError(error))
             })
-            override fun onResults(results: Bundle?) = done(Event.Heard(AgentSpeech.outcome(
-                results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty(), options, allowText)))
+            override fun onResults(results: Bundle?) = done(heard(
+                results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()))
             override fun onPartialResults(partialResults: Bundle?) {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
@@ -257,10 +271,13 @@ class AnswerSpeaker(
     }
 }
 
+/** The heard answer is seen for a moment before the microphone listens for "yes, send". */
+private const val CONFIRM_AFTER_MS = 600L
+
 /**
  * Speak on an open question or a call: tap, say the answer, tap again (or it stops at a minute), and the words land in
  * the answer field ([onHeard] with [Outcome.Text]) or pick one of the answers ([Outcome.Pick]) for the user to check
- * and send. Never sends anything itself. Hidden when neither [pcName] ([pcSpeech]) nor this phone can write it down.
+ * and send. Never sends anything itself, except on a call a clear "yes, send" said after the answer ([onYesSend]). Hidden when neither [pcName] ([pcSpeech]) nor this phone can write it down.
  * The microphone is asked for only on the first tap, after Orbit says what it is for. [onPickUp]: Speak was tapped
  * (a ringing call stops ringing).
  */
@@ -274,6 +291,10 @@ fun SpeakAnswer(
     button: Boolean = true,
     /** Whether speaking can be offered at all (the PC writes it down, or this phone can). */
     onAvailable: (Boolean) -> Unit = {},
+    /** An agent's call only: a clear spoken "yes, send" after an answer sends it. null = only a tap ever sends. */
+    onYesSend: (() -> Unit)? = null,
+    /** With [onYesSend]: the answer that was heard is still what would be sent (not edited, not on its way). */
+    awaiting: Boolean = false,
 ) {
     val c = Orbit.colors
     val context = LocalContext.current
@@ -285,7 +306,19 @@ fun SpeakAnswer(
     val via = AgentSpeech.via(pcSpeech, refused, onDevice)
     var explain by remember(msgId) { mutableStateOf(false) }
     var denied by remember(msgId) { mutableStateOf(false) }
-    LaunchedEffect(st.outcome) { st.outcome?.let(onHeard) }
+    val byVoice = onYesSend != null
+    SideEffect { speaker.awaiting = byVoice && awaiting }
+    LaunchedEffect(st.outcome) {
+        val o = st.outcome ?: return@LaunchedEffect
+        if (o is Outcome.Confirm) { if (o.yes && speaker.awaiting) onYesSend?.invoke() } else onHeard(o)
+    }
+    // The answer was heard and shows: a few seconds more for "yes, send" (the user already tapped Speak for this answer).
+    LaunchedEffect(st.outcome, awaiting, byVoice) {
+        if (byVoice && awaiting && (st.outcome is Outcome.Text || st.outcome is Outcome.Pick)) {
+            delay(CONFIRM_AFTER_MS)
+            via?.let { speaker.start(it, confirming = true) }
+        } else if (!awaiting && st.confirming && st.busy) speaker.cancel()
+    }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         denied = !ok
         if (ok) via?.let { speaker.start(it) }
@@ -334,7 +367,7 @@ fun SpeakAnswer(
             st.phase == Phase.Recording -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     Modifier.fillMaxWidth().clip(PillShape).background(c.surface).padding(horizontal = 14.dp, vertical = 10.dp)
-                        .semantics(mergeDescendants = true) { contentDescription = "Listening, ${AgentSpeech.clock(st.elapsedMs)}" },
+                        .semantics(mergeDescendants = true) { contentDescription = if (st.confirming) "Listening for “yes, send”" else "Listening, ${AgentSpeech.clock(st.elapsedMs)}" },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Glyph(R.drawable.ic_mic, c.live, 18.dp)
@@ -344,10 +377,10 @@ fun SpeakAnswer(
                         Box(Modifier.fillMaxHeight().fillMaxWidth(st.level.coerceIn(0.03f, 1f)).clip(PillShape).background(c.live))
                     }
                     Spacer(Modifier.width(10.dp))
-                    Text("${AgentSpeech.clock(st.elapsedMs)} / ${AgentSpeech.clock(AgentSpeech.MAX_SECONDS * 1000L)}",
+                    Text(if (st.confirming) "Say “yes, send”" else "${AgentSpeech.clock(st.elapsedMs)} / ${AgentSpeech.clock(AgentSpeech.MAX_SECONDS * 1000L)}",
                         style = MaterialTheme.typography.labelMedium.merge(Tabular), color = c.muted)
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!st.confirming) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PrimaryButton("Stop", speaker::stop, Modifier.weight(1f), icon = R.drawable.ic_mic)
                     GhostButton("Cancel", speaker::cancel, Modifier.weight(1f))
                 }
@@ -367,6 +400,7 @@ fun SpeakAnswer(
                 is Outcome.Pick -> "You said “${o.heard.take(80)}”. Tap “${o.option}” to send it."
                 is Outcome.NoMatch -> AgentSpeech.noMatchText(o.heard, options)
                 is Outcome.Text -> "Check the answer, then send it."
+                is Outcome.Confirm -> if (o.yes) null else "Not sent. Tap the answer to send it, or speak again."
                 else -> null
             }
         }
