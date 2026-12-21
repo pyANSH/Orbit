@@ -73,7 +73,7 @@ var features = []feature{
 	// path is the phones' one: this PC's own dashboard edits and tests commands while it is off.
 	{id: "commands", get: func(c config.Config) bool { return c.RunCommands.On },
 		set:   func(c *config.Config, on bool) { c.RunCommands.On = on && c.RunCommands.Warned },
-		paths: []string{runDevicePath}},
+		paths: []string{runDevicePath, jobsPath}},
 }
 
 var errNoShell = errors.New("not supported on this machine")

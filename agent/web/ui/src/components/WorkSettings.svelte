@@ -27,7 +27,7 @@
   <div class="group">
     {#each w.kinds as k (k.id)}
       {@const l = kindLine(k, host.here)}
-      <div class="row"><Icon name={k.id === 'dictation' ? 'mic' : k.id === 'meetings' ? 'phone' : 'message'} /><span class="grow">{KIND_LABEL[k.id]}{#if l.text}<small class:err={l.tone === 'err'}>{l.text}</small>{/if}</span>
+      <div class="row"><Icon name={k.id === 'dictation' ? 'mic' : k.id === 'meetings' ? 'call' : 'message'} /><span class="grow">{KIND_LABEL[k.id]}{#if l.text}<small class:err={l.tone === 'err'}>{l.text}</small>{/if}</span>
         <select class="input" aria-label="Where {KIND_LABEL[k.id].toLowerCase()} runs" value={k.where} disabled={busy}
           onchange={(e) => { const el = e.currentTarget as HTMLSelectElement, v = el.value; el.value = k.where; save({ where: { [k.id]: v } }, v ? `${KIND_LABEL[k.id]}: ${v === AUTO ? 'the best device each time' : w!.devices.find((d) => d.id === v)?.name ?? v}` : `${KIND_LABEL[k.id]}: on ${host.here}`); }}>
           {#each choicesOf(w, k, host.here) as c (c.id)}<option value={c.id} disabled={c.off}>{c.label}</option>{/each}
@@ -46,11 +46,11 @@
         {/if}</div>
     {/each}
     {#if w.noClaude !== null}
-      <div class="row"><Icon name="lock" /><span class="grow">Keep Claude out<small>Dictation and meetings send nothing to Claude: no cleanup, answers or notes, here or for another device.</small></span>
+      <div class="row" id="s-voice-work-claude"><Icon name="lock" /><span class="grow">Keep Claude out<small>Nothing is sent to Claude: no questions, dictation cleanup, meeting answers or notes, here or for another device.</small></span>
         <button type="button" class="switch" role="switch" aria-checked={w.noClaude} aria-label="Keep Claude out" disabled={busy}
           onclick={() => save({ noClaude: !w!.noClaude }, w!.noClaude ? 'Claude may be used again' : 'Claude is kept out')}></button></div>
     {/if}
-    <div class="row"><span class="grow"><small>Sound and text go straight to the device you choose, over your home network or Tailscale, never through a relay or the cloud, and it keeps neither. When it can’t be reached, {host.here} does the work.{#if w.kinds.some((k) => k.id === 'prompts')}{' '}Claude’s part goes to Anthropic whichever device runs it.{/if}</small></span></div>
+    <div class="row"><span class="grow"><small>Sound and text go straight to the device you choose, over your home network or Tailscale, encrypted all the way, and it keeps neither. Nothing is sent while Tailscale reports a relay on the way. When it can’t be reached, {host.here} does the work.{#if w.kinds.some((k) => k.id === 'prompts')}{' '}Claude’s part goes to Anthropic whichever device runs it; a question may read that device’s Orbithread Notes when it lets {host.here} use its files.{/if}</small></span></div>
   </div>
 {/if}
 

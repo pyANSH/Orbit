@@ -37,7 +37,7 @@ describe('permissions', () => {
     expect(phone.find((r) => r.name === 'power')!.value).toBe('allow');
     expect(phone.find((r) => r.name === 'files')!.value).toBe('');
     const other = phone.filter((r) => r.other).map((r) => r.name);
-    expect(other).toEqual(['relay', 'heavy_work']);
+    expect(other).toEqual(['relay', 'heavy_work', 'agent_jobs']);
     // saved commands start programs from a phone too, so phones list that permission with the rest
     expect(phone.find((r) => r.name === 'commands')!.other).toBe(false);
     expect(phone.slice(-other.length).map((r) => r.name)).toEqual(other);

@@ -24,6 +24,9 @@ describe('where heavy work runs', () => {
       ['', 'On this PC', false], ['a', 'Desk', false], ['b', 'Attic (not allowed there)', true], ['c', 'Mac (looking…)', true]]);
     const a = workOf({ ...raw, auto: true, kinds: [{ id: 'dictation', where: 'gone' }] })!;
     expect(choicesOf(a, a.kinds[0], 'this PC').map((c) => c.id)).toEqual(['', AUTO, 'a', 'b', 'c', 'gone']);
+    const p = workOf({ ...raw, noClaude: true, kinds: [{ id: 'prompts', where: '' }] })!;
+    expect(choicesOf(p, p.kinds[0], 'this PC')[1]).toEqual({ id: 'a', label: 'Desk (no Claude Code)', off: true });
+    expect(p.noClaude).toBe(true);
   });
   it('says what a device can do and how busy it is, or what to do about it', () => {
     const w = workOf(raw)!;
@@ -43,5 +46,15 @@ describe('where heavy work runs', () => {
     expect(moved(['a', 'b', 'c'], 'c', -1)).toEqual(['a', 'c', 'b']);
     expect(moved(['a', 'b', 'c'], 'a', -1)).toEqual(['a', 'b', 'c']);
     expect(moved(['a', 'b'], 'x', 1)).toEqual(['a', 'b']);
+  });
+});
+
+describe('with voice commands off', () => {
+  it('the settings stay: dictation and meetings work without them', async () => {
+    const { offAnchors, settingsItems } = await import('../src/lib/settings');
+    const hidden = offAnchors(settingsItems({ mac: false, Here: 'This PC', login: 'Start with Windows', hello: 'Windows Hello', osName: 'Windows' }), new Set(['voice']));
+    expect(hidden.has('voice-cmds')).toBe(true);
+    expect(hidden.has('voice-work')).toBe(false);
+    expect(hidden.has('voice-work-claude')).toBe(false);
   });
 });

@@ -34,7 +34,8 @@ func TestAllAgesEverywhere(t *testing.T) {
 	files, _ := filepath.Glob("*.go")
 	wrote := regexp.MustCompile(`(promptWrite|WriteFile)\((?:o\.Prompt|prompt),|claudeQuick\(ctx, "`)
 	known := map[string]int{"voice_claude.go": 1, "voice_claude_where.go": 1, "voice_claude_notes.go": 1, "voice_notes.go": 1,
-		"voice_quick.go": 1, "voice_clean.go": 1, "voice_fallback.go": 1, "meet_session.go": 1}
+		"voice_quick.go": 1, "voice_clean.go": 1, "voice_fallback.go": 1, "meet_session.go": 1,
+		"work_claude.go": 1} // another device's, with the rule added when it has none
 	for _, f := range files {
 		if strings.HasSuffix(f, "_test.go") {
 			continue

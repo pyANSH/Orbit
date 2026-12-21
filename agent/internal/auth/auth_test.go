@@ -205,19 +205,25 @@ func TestRunSavedPerm(t *testing.T) {
 	}
 }
 
-// Heavy work is off for every device, also one that has or asks for everything else, until the user turns it on.
+// Heavy work and agents' jobs are off for every device, also one that has or asks for everything else, until the user turns it on.
 func TestHeavyWorkPerm(t *testing.T) {
+	for _, perm := range []string{PermWork, PermJobs} {
+		testOwnPerm(t, perm)
+	}
+}
+
+func testOwnPerm(t *testing.T, perm string) {
 	for _, kind := range []string{"phone", "tablet", "pc", "laptop", "server"} {
-		if d := DefaultPerms(kind)[PermWork]; d != Deny {
+		if d := DefaultPerms(kind)[perm]; d != Deny {
 			t.Errorf("%s: a new one gets %s", kind, d)
 		}
 		for _, old := range []map[string]Decision{{PermPower: Allow, PermCommands: Allow}, {PermPower: Ask}} {
-			if d := FillPerms(old, kind)[PermWork]; d != Deny {
+			if d := FillPerms(old, kind)[perm]; d != Deny {
 				t.Errorf("%s: one paired earlier with %v gets %s", kind, old, d)
 			}
 		}
-		for level, want := range map[string]Decision{TrustFull: Deny, TrustControl: Deny, TrustAsk: Ask} {
-			if d := TrustPerms(level, kind)[PermWork]; d != want { // asking about everything asks about this too
+		for _, level := range TrustLevels {
+			if d := TrustPerms(level, kind)[perm]; d != Deny {
 				t.Errorf("%s %s: %s", kind, level, d)
 			}
 		}

@@ -61,12 +61,24 @@ send to it are saved in Files › On My iPhone › Orbithread.
 What one of your devices shares with another goes only to the devices you paired yourself, and only for the
 features you turned on: notifications, texts, calls, contacts' names, files, clipboard, notes, photos and videos,
 battery, location, the Wi-Fi name, your accessories' names and batteries, calendar, what's playing, the phone's
-microphone and camera, screen and sound. It travels:
+microphone and camera, screen and sound. If you choose another of your PCs under *Heavy work runs on* (below), that
+also means the sound of dictations and meetings, and the text of questions for Claude. It travels:
 
 - **over Tailscale**, encrypted end to end (WireGuard). Orbithread accepts only devices on your own Tailscale account;
 - **over your home Wi-Fi**, if you turn that on, encrypted (TLS 1.3, with keys checked at pairing). On it, Orbithread
   announces itself so your devices find each other; an unpaired device learns only that Orbithread is there;
 - **over Bluetooth**, between devices next to each other.
+
+**Heavy work on another of your PCs** is off until you choose it (Settings → Voice → *Heavy work runs on*) and allow it on
+the PC that does the work. The sound of a dictation or meeting, or the text for Claude, then goes to that paired PC, over
+your home network or Tailscale only, never Bluetooth and never while Tailscale reports a relay on the way. That PC keeps
+the sound in memory and deletes it, and any text and pictures, when the job ends or fails. The recording itself stays on
+the PC that made it. If the other PC can't be reached, your own PC does the work. Text for Claude still goes to Anthropic,
+from that PC's Claude Code and under the account signed in there. *Keep Claude out* stops that for dictation, meetings and
+questions.
+
+**Commands for your AI agents** are off until you mark a command on one PC and allow the other PC there. An agent then
+gets what that command prints, over the same two ways, and passes it to its own provider like anything else it reads.
 
 ## When something leaves your devices
 
@@ -76,11 +88,11 @@ Each of these is listed with what is sent and to whom. Everything not listed her
 |---|---|---|
 | **Tailscale** | Whenever you use Tailscale | Tailscale's service knows your devices' names and addresses, and relays traffic it can't send directly. That traffic stays end-to-end encrypted: Tailscale can't read it. [Tailscale's privacy policy](https://tailscale.com/privacy-policy) covers your Tailscale account. |
 | **Speech models** (PCs) | Only when you turn on voice commands or Dictation, or install another speech model or the natural voice | Orbithread downloads the files once from the sherpa-onnx project's releases on GitHub and checks each against a fingerprint built into Orbithread. On Windows and Mac this includes the speech runtime; the Linux package carries its own. GitHub sees the download, like any download. Your voice is never sent: speech is turned into text on your PC. |
-| **Ask Claude** (PCs) | Only with *Ask Claude* on, when you ask a question | The words you said after “Orbit, ask Claude” go, as text, to Claude Code on your PC, which sends them to Anthropic under your own Claude account. Claude Code may read the folder you chose and your Orbithread Notes, and search the web. Audio is never sent. |
-| **Claude for what Orbithread doesn't know** (PCs) | Only with *Let Claude take what Orbithread doesn't know* on, when Orbithread isn't sure what you said | That sentence, as text, and the names of the commands Orbithread offers go to your Claude Code, as above. Claude Code gets no tools and keeps no conversation. Audio is never sent. |
-| **Dictation cleanup** (PCs) | Only with *Clean up with Claude* on, after each dictation | The dictated text, with up to 150 of the words Dictation learned from you, goes to your Claude Code, as above. Audio is never sent. |
+| **Ask Claude** (PCs) | Only with *Ask Claude* on, when you ask a question | The words you said after “Orbit, ask Claude” go, as text, to Claude Code on your PC (or on the PC you chose for *Claude’s answers and notes*, above), which sends them to Anthropic under your own Claude account. Claude Code may read the folder you chose and your Orbithread Notes, and search the web. Audio is never sent to Anthropic. |
+| **Claude for what Orbithread doesn't know** (PCs) | Only with *Let Claude take what Orbithread doesn't know* on, when Orbithread isn't sure what you said | That sentence, as text, and the names of the commands Orbithread offers go to your Claude Code, as above. Claude Code gets no tools and keeps no conversation. Audio is never sent to Anthropic. |
+| **Dictation cleanup** (PCs) | Only with *Clean up with Claude* on, after each dictation | The dictated text, with up to 150 of the words Dictation learned from you, goes to your Claude Code, as above. Audio is never sent to Anthropic. |
 | **Meeting answers** (PCs) | Only when you ask for an answer during a meeting | The last few minutes of the meeting's transcript (at most about 8,000 characters) and your *Instructions for Claude in meetings* go to your Claude Code, as above. Until you ask, the transcript stays in memory on your PC. |
-| **Meeting notes** (PCs) | Only with *Record meetings* and *Ask Claude* on, after a recorded meeting | The whole transcript goes to your Claude Code, which may look at the meeting's screenshots and your notes to write the notes. The audio is never sent. |
+| **Meeting notes** (PCs) | Only with *Record meetings* and *Ask Claude* on, after a recorded meeting | The whole transcript goes to your Claude Code, which may look at the meeting's screenshots and your notes to write the notes. The audio is never sent to Anthropic. |
 | **AI agents you connect** | When an agent on your PC uses Orbithread (Orbithread MCP or hooks), or you answer an agent from your phone | What Orbithread gives that agent (your answers, notes it reads) goes wherever that agent sends it. Orbithread's hooks work with Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot CLI and opencode; each sends to its own provider (for Claude Code, Anthropic). Orbithread itself calls no AI service. |
 | **Home: Tuya's cloud** (PCs) | Only with *Home* on and a Tuya cloud project you set up | Requests signed with your project's key go to Tuya's cloud in the region you picked: your device list, device states and the commands you send. Tuya sees which devices are read or switched, and when. |
 | **Home: Hue discovery** (PCs) | Only when you press *Find bridges* with *Also ask Signify* ticked | One request with nothing of yours in it goes to Signify's `discovery.meethue.com`, which sees your network's public address. |

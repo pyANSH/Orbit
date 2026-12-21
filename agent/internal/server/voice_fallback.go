@@ -100,7 +100,7 @@ func fallbackAsksAct(a string) bool {
 // fallback hands a command Orbit isn't sure of to Claude (from command, off the listening loop; it waits for the
 // answer). false: it isn't Claude's (the setting is off, it was said in the middle of speech, a meeting is on).
 func (v *voiceState) fallback(heard string, c voice.Spoken) bool {
-	if !v.s.cfg.Get().Voice.Fallback.On || c.Mid || v.meetOn() || !voice.HasWords(c.Rest) {
+	if !v.s.cfg.Get().Voice.Fallback.On || v.claudeOut() || c.Mid || v.meetOn() || !voice.HasWords(c.Rest) {
 		return false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), fallbackWait)

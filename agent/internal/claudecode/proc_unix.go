@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+//go:build darwin || linux
+
 package claudecode
 
 import (
@@ -11,7 +13,7 @@ import (
 	"time"
 )
 
-// Find is Claude Code on this Mac: on the PATH, else where its installers put it (macCandidates). An app opened from
+// Find is Claude Code on this Mac or Linux computer (there only for heavy work, PROTOCOL 61): on the PATH, else where its installers put it (macCandidates). An app opened from
 // the Finder or at login has only the system's PATH, so the usual places are looked at too.
 func Find() (string, error) {
 	var cands []string

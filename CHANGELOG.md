@@ -14,6 +14,18 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   what you have: your pairings, permissions, notes and settings stay. The `orbit` command, the wake word
   (“Orbit, pause”), your data folders and `Orbit.exe` / `Orbit.app` on your PC or Mac keep their names, so your
   agents' settings and your shortcuts keep working.
+- **Heavy work on your strongest PC.** Dictation, meetings and Claude's prompts can run on another of your PCs: one you
+  pick, or *Automatic*, which takes the strongest one that is free. Off until you choose it in Settings → Voice → *Heavy
+  work runs on* and allow it on the other PC (*Do heavy work for this device*). It goes over your home network or
+  Tailscale only, the other PC keeps neither sound nor text, and when it can't be reached your PC does the work itself.
+  Text for Claude still goes to Anthropic, whichever PC runs it; *Keep Claude out* stops that.
+- **Your agents can use your strongest PC too.** An AI agent can start a test suite or build on another of your PCs: only
+  a command you saved there and marked for agents. Off until you allow it on that PC.
+- **Recordings notice when a meeting is over.** After 2 minutes without sound, when the call ends, or when you open the
+  laptop again, the island asks whether to stop, also for recordings you started by hand.
+- **See and change what a recording pictures.** The island shows the window's name and a small preview, with *Change*.
+- **Only a small icon on the island while you share your screen**, where the share could show it.
+- **Claude's answers are suitable for all ages.** What you dictate and what people say in a meeting stays as it was said.
 - **Back to your agent's chat.** A message, question or report from an agent running in T3 Code has an
   **Open in T3 Code** button on the island, the toast and in the Agent inbox: your PC wakes its screen and opens
   that very chat (after you sign in, if it was locked).

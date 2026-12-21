@@ -615,7 +615,11 @@ func (v *voiceState) dictLoad(m *dictModels, c config.Voice) error {
 
 // dictAway sets up the reading of dictations on another device when that is chosen (false: they're read here).
 func (v *voiceState) dictAway(m *dictModels, c config.Voice, model string) bool {
-	if len(v.s.workCan(config.WorkDictation)) == 0 {
+	ids := v.s.workCan(config.WorkDictation)
+	if len(ids) == 0 {
+		if c.Work.Dictation == config.WorkAuto {
+			v.s.workRan(config.WorkDictation, "", 0, "")
+		}
 		if m.far != nil {
 			m.far.Close()
 			m.far = nil
@@ -633,7 +637,7 @@ func (v *voiceState) dictAway(m *dictModels, c config.Voice, model string) bool 
 		m.far = &workReader{v: v, kind: config.WorkDictation, model: model, lang: lang, use: useDictation,
 			lost: func(why string) { v.dictSay(why+". Reading it here", "") }}
 	}
-	go m.far.warm()
+	m.far.begin(ids)
 	return true
 }
 
@@ -1077,7 +1081,7 @@ func (s *Server) dictView() dictView {
 	dv.Copy, dv.Pointer, dv.PointerOK = c.Dictation.Copy, c.Dictation.Pointer, pointerSupported()
 	dv.Clean, dv.CleanModel, dv.FastModel = c.Dictation.Clean, c.Dictation.CleanModel, config.ClaudeModelFast
 	if dv.Supported {
-		dv.Found, _ = v.claudeStatus()
+		dv.Found = v.claudeAny()
 	}
 	v.dict.mu.Lock()
 	dv.HoldErr, dv.ToggleErr = v.dict.errs[dictHold], v.dict.errs[dictToggle]

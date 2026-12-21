@@ -7,7 +7,7 @@
 import type { ServerResponse } from 'node:http';
 
 type Run = { id: string; command: string; name: string; state: string; exit: number; startedAt: string; ms: number; by: string; output: string; cut?: boolean; error?: string };
-type Cmd = { id: string; name: string; icon?: string; text: string; shell: string; distro?: string; dir?: string; timeoutSec: number; phones?: boolean; oneTap?: boolean; several?: boolean };
+type Cmd = { id: string; name: string; icon?: string; text: string; shell: string; distro?: string; dir?: string; timeoutSec: number; phones?: boolean; oneTap?: boolean; several?: boolean; agents?: boolean; pull?: boolean };
 
 const ago = (min: number) => new Date(Date.now() - min * 60e3).toISOString();
 
@@ -33,7 +33,7 @@ export function commandsMock(isOn: () => boolean, setOn: (on: boolean) => void) 
   const json = (res: ServerResponse, code: number, v: unknown) => { res.statusCode = code; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(v)); return true; };
   const view = () => ({
     on: isOn(), warned, os, shells: win ? ['cmd', 'powershell', 'pwsh', 'wsl'] : ['sh'], maxText: 8000, maxName: 40, maxCount: 40, maxTimeout: 3600,
-    allowed: ['Pixel 8'], asking: ['Galaxy Tab'],
+    allowed: ['Pixel 8'], asking: ['Galaxy Tab'], allowedPCs: ['Laptop'], askingPCs: [],
     commands: list.map((c) => { const l = last.get(c.id); return { ...c, running: l?.state === 'running', ...(l ? { last: { ...l, output: '' } } : {}) }; }),
   });
   const clean = (b: any, id: string): Cmd | string => {
@@ -41,7 +41,7 @@ export function commandsMock(isOn: () => boolean, setOn: (on: boolean) => void) 
     if (!text.trim()) return 'Paste or type the command first.';
     if (!name) return 'Give the command a name.';
     if (b.shell === 'cmd' && /[\r\n]/.test(text.trim())) return 'Command Prompt runs one line. Join the lines with && or choose PowerShell.';
-    return { id, name, icon: b.icon || '', text, shell: b.shell, distro: b.shell === 'wsl' ? b.distro || '' : '', dir: String(b.dir || '').trim(), timeoutSec: Number(b.timeoutSec) || 60, phones: !!b.phones, oneTap: !!b.oneTap, several: !!b.several };
+    return { id, name, icon: b.icon || '', text, shell: b.shell, distro: b.shell === 'wsl' ? b.distro || '' : '', dir: String(b.dir || '').trim(), timeoutSec: Number(b.timeoutSec) || 60, phones: !!b.phones, oneTap: !!b.oneTap, several: !!b.several, agents: !!b.agents, pull: !!b.pull };
   };
   // a pretend run: a few lines a second, then an exit code (a text with "fail" in it fails, one with "sleep" keeps going)
   function start(c: Cmd): Run {

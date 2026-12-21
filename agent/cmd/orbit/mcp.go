@@ -891,7 +891,7 @@ func (o *mcpOrbit) do(parent context.Context, method, path, bearer string, body 
 		case errors.As(err, &op) && op.Op == "dial":
 			return 0, nil, errMCPNotRunning
 		case ctx.Err() != nil, errors.As(err, &ne) && ne.Timeout():
-			return 0, nil, errors.New("Orbithread didn't answer in time. Try again in a moment.")
+			return 0, nil, errMCPTimeout
 		}
 		return 0, nil, fmt.Errorf("can't reach Orbithread: %v", err)
 	}
@@ -899,6 +899,8 @@ func (o *mcpOrbit) do(parent context.Context, method, path, bearer string, body 
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, mcpMaxAnswer))
 	return resp.StatusCode, b, nil
 }
+
+var errMCPTimeout = errors.New("Orbithread didn't answer in time. Try again in a moment.")
 
 func apiError(b []byte) string {
 	var e struct {

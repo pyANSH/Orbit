@@ -118,6 +118,9 @@ func (m *Manager) Run(c config.SavedCommand, by, byID string) (Run, error) {
 	if start == nil {
 		start = Start
 	}
+	if c.Pull {
+		start = pullFirst(start)
+	}
 	m.mu.Lock()
 	if m.runs == nil {
 		m.runs, m.byCmd = map[string]*run{}, map[string][]*run{}
@@ -135,6 +138,7 @@ func (m *Manager) Run(c config.SavedCommand, by, byID string) (Run, error) {
 		return Run{}, ErrFull
 	}
 	r := &run{Run: Run{ID: newRunID(), Command: c.ID, Name: c.Name, State: Running, StartedAt: m.now().UTC(), By: by, ByID: byID}}
+	r.out.Tail = c.Agents
 	m.runs[r.ID] = r
 	m.byCmd[c.ID] = append(m.byCmd[c.ID], r)
 	m.trim(c.ID)

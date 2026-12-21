@@ -74,6 +74,7 @@ func init() {
 		s.mux.Handle("GET "+workPath, s.workDev(s.workOfferHTTP))
 		s.mux.Handle("POST "+workPath+"/ready", s.workDev(s.workReadyHTTP))
 		s.mux.Handle("POST "+workPath+"/read", s.workDev(s.workReadHTTP))
+		s.mux.Handle("POST "+workPath+"/claude", s.workDev(s.workClaudeHTTP)) // work_claude.go
 		s.cfg.Watch(s.workConfig)
 	})
 }
@@ -86,6 +87,7 @@ type workState struct {
 	speed  map[string]int // speech model → ms for 10 s of sound (workNoted); nil: not read from its file yet
 	bench  map[string]bool
 	hold   workHold
+	claude workClaudeSeen
 	ask    workAsker
 }
 
@@ -97,8 +99,9 @@ type workGrant struct {
 }
 
 type workJob struct {
-	dev  string
-	stop context.CancelFunc
+	dev    string
+	claude bool // a question for Claude
+	stop   context.CancelFunc
 }
 
 var workStates sync.Map // *Server → *workState
@@ -112,18 +115,21 @@ func (s *Server) work() *workState {
 
 // workDev lets in only a paired PC with the permission, over the home network or Tailscale (see above). "ask" goes
 // through to the handler.
-func (s *Server) workDev(h http.HandlerFunc) http.Handler {
+func (s *Server) workDev(h http.HandlerFunc) http.Handler { return s.workDevFor(auth.PermWork, h) }
+
+// workDevFor is workDev for another permission (agents' jobs, work_jobs.go).
+func (s *Server) workDevFor(perm string, h http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ip, ok := remoteIP(r)
 		if via := viaOf(r); !ok || via != viaLAN && (via != "" || !IsTailscale(ip)) {
-			writeErr(w, http.StatusForbidden, "heavy work comes over the home network or Tailscale only")
+			writeErr(w, http.StatusForbidden, "work comes over the home network or Tailscale only")
 			return
 		}
-		s.devSoft(auth.PermWork, func(w http.ResponseWriter, r *http.Request) {
+		s.devSoft(perm, func(w http.ResponseWriter, r *http.Request) {
 			p := peerOf(r)
 			d, ok := s.cfg.Get().Device(p.DeviceID)
 			if p.Local || !ok || !d.Agent() || s.opt.Demo {
-				writeErr(w, http.StatusForbidden, "heavy work is for your paired computers only")
+				writeErr(w, http.StatusForbidden, "this is for your paired computers only")
 				return
 			}
 			h(w, r)
@@ -200,7 +206,7 @@ func (s *Server) workConfig(old, new config.Config) {
 	}
 	st.mu.Lock()
 	for j := range st.jobs {
-		if gone(j.dev) {
+		if gone(j.dev) || j.claude && new.Voice.Work.NoClaude {
 			j.stop()
 		}
 	}
@@ -242,7 +248,7 @@ func (s *Server) workBegin(w http.ResponseWriter, r *http.Request) (ctx context.
 		return nil, nil, false
 	}
 	ctx, stop := context.WithCancel(r.Context())
-	j := &workJob{dev: p.DeviceID, stop: stop}
+	j := &workJob{dev: p.DeviceID, claude: r.URL.Path == workPath+"/claude", stop: stop}
 	st.jobs[j] = struct{}{}
 	return ctx, func() {
 		stop()
@@ -261,6 +267,7 @@ type workOffer struct {
 	Why     string      `json:"why,omitempty"` // … why not
 	Asks    bool        `json:"asks,omitempty"`
 	Models  []workModel `json:"models"` // the speech models on it
+	Claude  bool        `json:"claude"` // Claude Code is on it, and not kept out
 	Cores   int         `json:"cores"`
 	CPU     float64     `json:"cpu"` // how much of the processor is in use, 0..1 (-1: not known)
 	MemFree int64       `json:"memFree,omitempty"`
@@ -295,6 +302,7 @@ func (s *Server) workHere() workOffer {
 	if s.reg != nil {
 		o.Battery = workPowerOf(s.reg.SelfStatus().Battery)
 	}
+	o.Claude = s.workClaudeHas()
 	st := s.work()
 	for _, id := range workModels() {
 		o.Models = append(o.Models, workModel{ID: id, Name: modelName(id), Hindi: slices.Contains(config.SpeechHindiModels, id),
@@ -325,7 +333,9 @@ func (s *Server) workOfferHTTP(w http.ResponseWriter, r *http.Request) {
 	if why := s.workRest(); why != "" {
 		o.Allowed, o.Why = false, why
 	} else if o.Allowed {
-		s.workMeasure()
+		if ids := workModels(); len(ids) > 0 {
+			s.workMeasure(ids[0])
+		}
 	}
 	writeJSON(w, http.StatusOK, o)
 }
@@ -379,14 +389,13 @@ func (s *Server) workNoted(id string, n int, took time.Duration) {
 	}
 }
 
-// workMeasure times the best speech model here once, in the background, when its speed isn't known yet: 10 s of
-// made-up sound, nobody's voice.
-func (s *Server) workMeasure() {
-	ids := workModels()
-	if len(ids) == 0 || s.workMs(ids[0]) > 0 {
+// workMeasure times speech model id here once, in the background, when its speed isn't known yet: 10 s of made-up
+// sound, nobody's voice.
+func (s *Server) workMeasure(id string) {
+	if !slices.Contains(workModels(), id) || s.workMs(id) > 0 {
 		return
 	}
-	id, st := ids[0], s.work()
+	st := s.work()
 	st.mu.Lock()
 	busy := st.bench[id]
 	st.bench[id] = true

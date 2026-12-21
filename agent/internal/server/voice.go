@@ -793,6 +793,7 @@ func (s *Server) voiceView() voiceView {
 	cl.MCPAsk = c.Claude.MCPAsk
 	if voice.Supported() {
 		cl.Found, cl.Version = s.voice().claudeStatus()
+		cl.Found = cl.Found || s.voice().claudeAny() // or on the device its answers come from (work_claude.go)
 	}
 	models := s.voice().modelViews()
 	return voiceView{Voice: c, Aliases: c.Aliases, Off: c.Off, Custom: c.Custom, Mid: c.MidOn(), Model: c.Speech(), Models: models, Heavy: heavyOf(models),

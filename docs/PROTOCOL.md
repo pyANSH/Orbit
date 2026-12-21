@@ -857,6 +857,12 @@ Every route checks its permission; local session bypasses.
   device, also one paired before it existed and whatever `commands` says there (only a device whose every permission is
   `ask` gets `ask`). It means nothing for PCs, which are refused anyway. "Everything on the home network" (20.8) never
   raises it, and `allow` or `ask` here doesn't change the device's trust level.
+- `heavy_work` (61): a paired PC may have its dictations, meetings and Claude prompts done here. Default: **deny** for
+  every device and at every trust level, "Ask about everything" too; `allow` or `ask` here doesn't change the level.
+  `ask` brings the consent prompt up once: a yes counts for 12 hours, a no for 10 minutes, and the other PC does the
+  work itself meanwhile. It means nothing for phones, which are refused.
+- `agent_jobs` (64): AI agents on a paired PC may start the commands marked for agents here. Default, levels and phones
+  as for `heavy_work`; `ask` prompts before each start, naming the command.
 - A consent prompt covers one request: a second request with a different detail (another action, command or port)
   gets its own prompt, also while the first is still open. A device has at most 3 prompts waiting (shown or queued);
   a request past that is refused at once.
@@ -2953,6 +2959,7 @@ an event with a link, marked busy, or a work meeting; never all-day events. `age
   /notifications` (20 a minute, below). Over a limit → 429 with `Retry-After`.
 - **Coding mode** (5.2, 53.6–53.7): the tools `coding_mode` (status, pause for 1–60 min, resume), `power_hogs`
   and `kill_process` on `/api/x/v1/coding/*`, gated by the feature `coding` (`403 module off`).
+- **Jobs on another PC** (64): the tools `pc_jobs`, `pc_job_run` and `pc_job_check` on `/api/x/v1/jobs`.
 - **Reading phone notifications** (5.1): `GET /api/x/v1/notifications?limit=20&since=<RFC 3339>&app=<text>` →
   `{notifications: [{app, title, text, time, device}], private: false}`, newest first, from the feed of mirrored phone
   notifications (in memory, at most 100, lost when Orbithread restarts); the agents' own (`from: "x:…"`) are left out.
@@ -4460,6 +4467,13 @@ same words run directly next time. Scenes run through `POST /api/scenes/{id}/run
 
 ### 49.7 Asking Claude
 
+**Suitable for all ages.** Every instruction Orbithread gives Claude carries one rule (`claudecode.AllAges`): no graphic
+violence, sexual content, offensive language, or promotion of or instructions for illegal drugs in an answer, whatever
+the question or a text it reads says; Claude says in one sentence that it can't help with that here. Where Claude writes
+down what people said (Dictation's cleanup, a meeting's notes) the rule is `AllAgesKeep`: it adds none of its own and
+never softens, censors or leaves out their words. Dictations and transcripts themselves aren't filtered. The rule is an
+instruction to a language model, not a filter: it can still fail. A question can be answered on another paired PC (61).
+
 "Orbit, ask Claude what's the weather in Paris tomorrow?" sends the question to Claude Code on this PC and shows the
 answer on the island. Off by default; it needs voice commands on and Claude Code installed and signed in. Config
 `voice.claude` = `{enabled, dir, followUp, model, mcp, speak, speakVoice, speakRate, speakEngine, naturalVoice}`: `dir` is
@@ -4663,7 +4677,7 @@ done, not when the text is. Nothing changes for commands while nothing is read.
 
 Orbithread can follow a meeting the owner is in and, when asked, suggest what to say. Windows and macOS (elsewhere the
 API answers 400 and Settings doesn't show it); never on after a restart: it is started each time, by hand or, with the
-setting on, when a call starts (below).
+setting on, when a call starts (below). Its sound can be read on another paired PC (61).
 
 **Starting and stopping.** "Orbit, start meeting" (also "start the meeting", "meeting mode on"), Settings' *Listen to
 this meeting* switch, or `POST /api/voice/meeting {on:true}`; "Orbit, stop meeting" ("end meeting", "meeting mode
@@ -4677,6 +4691,19 @@ shows even with `island.timerPill` off; it takes no focus); starting and stoppin
 "Meeting ended" on the voice pill for 3 s. The pill is as wide as its words in every design (Windows: at least the
 timer pill's width, measured in the font it is drawn in; the Mac: its wings grow); words that can't fit don't show at
 all, only the icon, never cut off.
+
+**When it may be over.** Orbithread asks on the island (card `voice-meeting-over`, **Stop** and **Keep going**) rather
+than record a call that ended or stop one that only moved. The meeting goes on while it asks.
+
+- **No sound** (recorded meetings, not while paused): nothing from the microphone or the PC for 2 minutes → "No sound
+  received. Stop the recording?". After *Keep going* it isn't asked again until there was sound and it stopped again.
+  Unanswered, the 10 minutes without speech above end and save it.
+- **The call ended** (its app let go of the microphone for 30 s): "The call ended. Stop the recording?"; it stops and
+  saves 60 s later unless answered. A call that comes back before that (its link opened again, its tab switched) goes on
+  in the same recording. A meeting started by hand follows the call seen while it's on. A meeting a call started that
+  isn't recorded still ends at once.
+- **The computer slept** (its clock stood still for 20 s or more): the time away counts as a pause, with a line in the
+  transcript, and the PC's sound is captured again. Then the call decides as above; with no call it asks, with no limit.
 
 **A call starts it.** Config `voice.meeting.auto`, Settings → Meetings → *When a call starts*: `off` (*Off*), `ask`
 (*Ask*, the default) or `start` (*Start by itself*). Unset, it is read from the older switch `voice.meeting.autoOff`:
@@ -4718,7 +4745,8 @@ too) and the island shows `{id:"voice-meeting", icon:"mic", title:"Meeting detec
 with a **Cancel** button for 20 s. Cancel stops it and drops the transcript ("Stopped listening"); closing the card
 leaves it on. That call never starts one again, and neither does a call whose meeting was stopped any other way, or
 that came while a meeting started by hand was on; the next call (after its app let go for 30 s) does. A meeting a call
-started stops when the call ends ("Meeting ended"); one started by hand never stops because a call ended. While Orbithread
+started stops when the call ends ("Meeting ended"); a recorded one, and one started by hand, asks first ("When it may be
+over", above). While Orbithread
 is paused nothing starts (a call still on starts it once Orbithread isn't). Turning the setting off doesn't stop a meeting
 already on. The log says which app's call started one, never anything said. Known limits: the 15 s count restarts
 after a look that missed (the PC was busy); a program on the call list that records for something other than a call
@@ -5024,6 +5052,11 @@ at most 240 per meeting.
 - The meeting window minimised: its app's window in front stands in for that picture (Teams' main window or compact
   view while its meeting window is minimised), never another window of a browser (it could be any page); none: no
   picture. A window that's gone is looked for again.
+- **What is pictured, and Change** (Windows and Mac). While one window or one chosen screen is pictured, the recording's
+  controls on the island say which, with a small preview (at most 240 px wide, 48 KB, in memory only). **Change** (card
+  `voice-record-shots`, 45 s) picks another window (3 a page), another screen, the whole screen or **None** ("No pictures
+  are taken"). It holds for this recording, until the setting itself is changed. With the whole screen nothing is shown.
+  While a browser window shows another tab, that tab isn't pictured unless the window was picked by hand.
 - Why none are being taken is logged once each time it changes, as `voice: screenshots: <why>` ("no meeting window
   found (no Chrome window open)", "only minimised Chrome windows", "the meeting window is minimised: another Teams
   window instead", "the screen is locked", "off in Settings", "waiting for the island's answer: which window is the
@@ -5426,6 +5459,15 @@ endpoints) do the same and answer `GET /api/voice`'s body (409 `{error}`: no mee
 voice's pause). `GET`'s `meeting` has `paused` and `pausedSince?`; Settings' *Listen to this meeting* row has
 **Pause** / **Resume** while a meeting is on.
 
+**While the screen is shared: only a small icon.** The islands are kept out of screen captures by the system
+(`WDA_EXCLUDEFROMCAPTURE`; on a Mac the window's sharing type). Where that can't be relied on (Windows before build 19041,
+macOS 15 and later) or was turned off (*Show the island in screen shares*, `island.inShare`), Orbithread makes the island
+plain while another app shares this screen: one small icon, with no words, time, media, transcript or answers, and
+nothing opens. Only the recording's consent card still shows. What was hidden shows again when the sharing ends. The
+share is noticed as for privacy mode (48), whatever that is set to, every second during a meeting, so words can show for
+up to about a second. A browser's sharing bar can be hidden, so after a browser shared during a meeting the island stays
+plain until the meeting ends. Linux has no island.
+
 ### 49.13 Claude Code inside WSL
 
 On Windows, Ask Claude, a meeting's session and the meeting notes can use the Claude Code installed **inside WSL**
@@ -5730,6 +5772,8 @@ servers" under the box. The log says `voice: Claude's conversation started (MCP 
 never names or definitions.
 
 ### 49.18 Dictation
+
+A dictation can be read, and cleaned up, on another paired PC (61); off unless chosen.
 
 Hold a shortcut, speak, and the words are typed into the app that has the keyboard (Windows; not on a Mac yet). Settings
 → Voice → Dictation. Config `voice.dictation` = `{on, hold, toggle, language}`, next to the other voice settings and like
@@ -7789,6 +7833,8 @@ animation of its own.
 
 ## 57. Commands saved on a PC, run from a phone (after v5.2)
 
+Agents on another paired PC can start the ones marked for them (64).
+
 A person saves commands on the PC's own dashboard (Settings → Commands); a paired phone they allowed starts one by its
 id. Not the same as section 28.1: those are `config.json`'s `commands`, programs with arguments behind shortcuts.
 Package `internal/runcmd` (how a shell is started, the output, the runs), routes in `runcommands.go`, config key
@@ -7816,7 +7862,7 @@ Package `internal/runcmd` (how a shell is started, the output, the runs), routes
 
 | Route | Does |
 |---|---|
-| `GET /api/savedcommands` | `{on, warned, commands[], shells[], os, maxText, maxName, maxCount, maxTimeout, allowed[], asking[]}`; `allowed` and `asking` are the names of the phones with `run_saved` allow and ask |
+| `GET /api/savedcommands` | `{on, warned, commands[], shells[], os, maxText, maxName, maxCount, maxTimeout, allowed[], asking[]}`; `allowed` and `asking` are the names of the phones with `run_saved` allow and ask, `allowedPCs` and `askingPCs` those of the PCs with `agent_jobs` (64) |
 | `GET /api/savedcommands/shells` | `{shells[], distros[{name, default}]}`: asks `wsl.exe` which distributions there are |
 | `PUT /api/savedcommands/on` `{on, understood}` | the feature's switch; 409 the first time without `understood` |
 | `POST /api/savedcommands` | adds one (`at`: its place) → the list |
@@ -7826,7 +7872,9 @@ Package `internal/runcmd` (how a shell is started, the output, the runs), routes
 | `GET /api/savedcommands/runs/{run}`, `POST …/stop` | a run with its output; stops it |
 
 A command: `{id, name (≤ 40 characters), icon, text (≤ 8000 bytes), shell, distro, dir, timeoutSec, phones, oneTap,
-several}`; at most 40. `phones`, `oneTap` and `several` are off in a new one.
+several, agents, pull}`; at most 40. `phones`, `oneTap`, `several`, `agents` and `pull` are off in a new one. `agents` (64) and
+`pull` need a `dir` that isn't the home folder. `pull`: `git pull --ff-only` runs in `dir` first, whoever starts the
+command, and the command only if that worked; one output, one time limit and one Stop for both.
 
 ### 57.3 Paired phones (feature on, `run_saved` not deny; a PC gets 403)
 
@@ -7852,7 +7900,8 @@ inside another string:
 | `wsl` | `wsl.exe [-d <distro>] --cd <folder or ~> --exec /bin/bash -lc <text>` |
 | `sh` (Linux, macOS) | `sh -c <text>` |
 
-- Output: standard output and error together, at most 64 KB (`cut` = there was more), terminal codes removed. The last
+- Output: standard output and error together, at most 64 KB (`cut` = there was more), terminal codes removed;
+  a command marked for agents also keeps the last 32 KB of a longer output. The last
   5 runs of each command are kept in memory only, until Orbithread quits.
 - One run of a command at a time unless it allows several; at most 4 saved commands run at once on a PC.
 - Time limit 60 s unless set, at most 1 hour. At the limit, and on Stop, the command is ended with everything it
@@ -8119,6 +8168,87 @@ settings file (59).
 at the bottom of the windows and see-through where the page is transparent, as the desktop clock (58.6), in front only
 while the desktop itself is (Win+D). An open control screen changes at once. In the settings file it is `control.onTop`.
 
+## 61. Heavy work on another paired PC (off by default)
+
+A slow PC can hand its heavy work to a stronger one of the same person: reading a dictation, reading a meeting, and
+Claude's prompts. The PC that asks is "this PC" below, the other the helper. Code: `internal/server/work*.go`.
+
+### 61.1 Rules
+
+- **Paired PCs only, over the home network or Tailscale only.** The home network is TLS 1.3 with both ends pinned (20);
+  Tailscale is WireGuard with the node checked. A phone, Bluetooth, the loopback address and every other address get 403.
+- **This PC sends to the helper's own address and nowhere else**: the one discovery found for that very PC on a trusted
+  network, or a tailnet address whose node is the one it was paired on. A name, an internet address, another private
+  address or a redirect is refused before a connection is opened.
+- **No relay.** When Tailscale says packets to the helper go through one of its relays (DERP), nothing is sent. Asked
+  right before each send; Tailscale may still change its way during one, and encrypts it end to end either way.
+- **The helper must allow it**: `heavy_work` (19.5), deny for every device until the person at the helper changes it.
+- **The helper keeps nothing.** Sound is in memory only and wiped when its job ends or fails. A Claude job has a folder
+  of its own, deleted when the job ends, and at the next start after a crash; Claude Code keeps no transcript there.
+  Neither sound nor text is logged. What is kept is how fast each speech model reads (`work.json`).
+- **Nothing said is lost.** This PC keeps the sound until the words are back. A helper that is off, slow, refuses or is
+  lost midway is passed over: the next one, and in the end this PC, does the work. The device is the same for a whole
+  stretch, so it never changes in the middle of a sentence. The recording of a meeting never leaves this PC as a file; the
+  helper gets the stretches in which someone speaks.
+- **Claude's text still goes to Anthropic**, from the helper's Claude Code and under the account signed in there, as it
+  does from this PC. *Keep Claude out* (`noClaude`) stops all of it: cleanup, answers, notes and questions, on this PC and for
+  other devices.
+
+### 61.2 Settings
+
+Settings → Voice → *Heavy work runs on*, shown once a PC is paired. Config `voice.work` =
+`{dictation, meetings, prompts, order, out, noClaude}`: each kind `""` (this PC, the default), `"auto"` or a device's id.
+
+`GET /api/work/local` (this PC's dashboard) → `{kinds: [{id, where, last?}], devices: [{id, name, kind, os?, known, can[],
+why?, via?, rtt?, offer?, resting?, out?}], here, name, auto, noClaude}`; `last` is where a kind's last job ran and, when it
+ran here although a device was chosen, why. `PUT` `{where?: {kind: …}, order?, out?, noClaude?}` → the same; 400 for a device
+that can't do that kind now.
+
+### 61.3 Automatic
+
+The helpers are asked what they offer every 30 s while a kind may run elsewhere. They're ranked by how long the job would
+take there now: the measured time the speech model takes for 10 s of sound (measured once with made-up sound, then from
+real jobs), divided by the processor's free share, more with other jobs running, little free memory or no charger, plus
+the way there. Below 1 GB of free memory, or below 25 % battery without a charger, a device isn't used. The graphics card
+doesn't count: the models run on the processor. Devices put in order by hand come first; ones left out aren't used.
+
+| Kind | Leaves this PC when |
+|---|---|
+| Dictation | only the light model is here, or the chosen one needs more than 1.5 s for 10 s of sound and a helper is quicker, or this PC is short of battery or memory |
+| Meetings | only the light model is here, a helper is quicker, or this PC runs on battery. Moves between helpers only for one more than twice as quick, or put first by hand |
+| Prompts | Claude Code isn't here, this PC runs on battery, its processor is over 85 % busy, or less than 1 GB is free |
+
+A helper that failed isn't tried for a minute. While one reads, it's asked every second whether it's still there; three
+misses in a row end the wait. A helper with only the light speech model isn't used by Automatic for speech.
+
+### 61.4 The helper's routes (`heavy_work`)
+
+| Route | Does |
+|---|---|
+| `GET /api/work` | `{v: 1, allowed, why?, asks?, models: [{id, name, hindi?, ms?}], claude, cores, cpu, memFree?, memAll?, battery?: {level, plugged}, jobs}`; never brings the prompt up |
+| `POST /api/work/ready?model=&lang=` | loads the speech model: sound is coming |
+| `POST /api/work/read?model=&lang=&use=` | 16-bit mono 16 kHz PCM, at most 60 s → `{text, model, ms}` |
+| `POST /api/work/claude` | multipart: `{kind, prompt, model, input, noWeb?, files?, max?}` and, for notes, the screenshots (48 MB at most) → lines of JSON `{k: "message" \| "text" \| "tool" \| "end" \| "error", …}` |
+
+403 not allowed (or being asked), 409 no such model or Claude kept out, 429 more than 4 jobs of one device at once, 503
+Orbithread off, a game running or the power saver on. A device that is unpaired, paired anew or denied has its running jobs
+ended.
+
+### 61.5 Claude's prompts
+
+A question, Dictation's cleanup, what Orbithread doesn't know (49.20) and a meeting's notes. The helper's Claude Code gets
+an empty folder, no MCP servers and none of the helper's folders; a question may read the helper's Orbithread Notes only when
+this PC has its `files` permission. The conversation is held by this PC and goes along with each question, so any device
+can answer the next. It counts in this PC's usage (49.21). Always done here: questions during a meeting, and questions
+when a folder or MCP servers of this PC were chosen for Claude.
+
+### 61.6 Tests
+
+`TestWork*` (two PCs in one process); `TestWorkTwoProcesses` (`ORBIT_WORK_REAL=<voice folder>`, Linux) runs two real Orbithread
+processes, each with its own data and network namespace, and real speech models: network dropped, helper killed, unpaired,
+not allowed, and addresses that aren't the helper's. Claude Code is a stand-in script there. `TestWorkClaudeReal` (`ORBIT_REAL_CLAUDE=<path>`)
+asks the helper's real Claude Code a question and one that follows it.
+
 ## 63. The Morning card (after v5.2)
 
 Once a day, when the user is first back after the agents' quiet hours, one card says what agents finished in them, what
@@ -8177,3 +8307,47 @@ day it was shown, the card with its lines, and one line for each session that en
 name, its last line, the chat's ids), since sessions themselves are only in memory. The sessions go once the card is
 made, the card when the next quiet hours begin; turning the setting off empties the file. Quiet hours Orbithread didn't
 run in at all have no card.
+
+## 64. Agents' jobs on another paired PC (off by default)
+
+An AI agent on one PC has a test suite or a build run on a stronger one. It rides on the saved commands (57) and on the
+way between two PCs of 61. Code: `internal/server/work_jobs.go`, `cmd/orbit/mcp_jobs.go`.
+
+### 64.1 Rules
+
+- **Only a command the person saved on the PC that runs it**, with a project folder of their choice, and marked *Agents on
+  your other computers can run this*. The agent names it and nothing else: no text, arguments, folder or environment go
+  over, and no body is read. It never sees the command's text, shell or full path, only its name and the folder's own name.
+- **Its own permission**, `agent_jobs` (19.5), deny for every device until the person allows it there; it isn't part of
+  `heavy_work` or of any trust level. `ask` prompts before each start, naming the command, and everything is checked again
+  after the yes. The feature *Commands* must be on too.
+- **The same way as 61**: paired PCs, home network or Tailscale, no relay, for the output too.
+- **No files are sent.** The code is in the folder already, or comes by the project's own git remote (`pull`, 57.2), with the
+  sign-in git has on that PC.
+- **Started once.** When the connection fails, the agent is told so and Orbithread never starts it again by itself. The
+  command may still be running there, until it ends or its time limit.
+- Only agents on this PC: an agent machine (46) gets 403.
+- Turning Commands off, denying or unpairing the PC, or taking the mark away stops the runs concerned.
+
+### 64.2 The PC that runs them (`agent_jobs`)
+
+| Route | Answer |
+|---|---|
+| `GET /api/work/jobs` | the offer of 61.4 with `commands: [{id, name, project, pull?, limit, running?}]` |
+| `POST /api/work/jobs/{id}` | a run (57.3). 410: not there, or not for agents (they look the same); 403: not allowed, or a no at the prompt; 409: running already, or changed meanwhile; 429: too many; 503: paused |
+| `GET /api/work/jobs/runs/{run}` | the run with its output so far, for the PC that started it, else 410 |
+| `POST /api/work/jobs/runs/{run}/stop` | stops it, likewise |
+
+### 64.3 The agent's PC (`/api/x/v1`, the agents' token of 40)
+
+| Route | Answer |
+|---|---|
+| `GET /api/x/v1/jobs` | `{devices: [{id, name, ready, why?, asks?, cores?, cpu, memFree?, battery?, commands[]}]}`, the one to use first in front (61.3's ranking; by processor cores where the PCs have no measured model in common) |
+| `POST /api/x/v1/jobs` `{command, device?, wait?}` | a job. `command` is a name or id. Without `device`: the strongest PC that has it; the next one only when a PC answered that it didn't start it, never after a no |
+| `GET /api/x/v1/jobs/run?id=&wait=` | the job, once it ended or after `wait` seconds (50 at most) |
+| `POST /api/x/v1/jobs/stop?id=` | stops it |
+
+A job: `{id, device, name, state, exit, ms, output, cut, error, why}`. `state` is a run's (57.3), `lost` (the PC can't be
+reached now; it may still be running) or `unknown` (nobody can say whether it started or how it ended, such as after the
+other Orbithread restarted). At most 20 starts a minute. The MCP tools are `pc_jobs`, `pc_job_run` and `pc_job_check` (with
+`stop`).

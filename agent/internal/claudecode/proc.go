@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//go:build windows || darwin
+//go:build windows || darwin || linux
 
 package claudecode
 
@@ -17,8 +17,8 @@ import (
 	"time"
 )
 
-// One Claude Code process: what Windows and macOS share. Starting it, so that everything it starts ends with it, is
-// each system's own (proc_windows.go: a job object; proc_darwin.go: a process group), as is finding it.
+// One Claude Code process: what the systems share. Starting it, so that everything it starts ends with it, is
+// each system's own (proc_windows.go: a job object; proc_unix.go: a process group), as is finding it.
 
 // Timeouts of one answer (variables for tests).
 var (

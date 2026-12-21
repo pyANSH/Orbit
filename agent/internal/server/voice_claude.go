@@ -149,12 +149,26 @@ type claudeRun struct {
 // claudeOn: asking Claude is turned on.
 func (v *voiceState) claudeOn() bool {
 	c := v.s.cfg.Get().Voice
-	return c.Enabled && c.Claude.Enabled
+	return c.Enabled && c.Claude.Enabled && !c.Work.NoClaude
+}
+
+// claudeOut: Claude is kept out (Settings → Voice → Keep Claude out): nothing is sent to it, whoever asks.
+func (v *voiceState) claudeOut() bool { return v.s.cfg.Get().Voice.Work.NoClaude }
+
+// errClaudeOut is the refusal then.
+var errClaudeOut = errors.New("Claude is kept out: Settings → Voice")
+
+// claudeOffWhy is why Claude does nothing now: it's kept out, else the text off.
+func (v *voiceState) claudeOffWhy(off string) string {
+	if v.claudeOut() {
+		return errClaudeOut.Error()
+	}
+	return off
 }
 
 // claudeKey is what needs a new Claude Code process when it changes.
 func claudeKey(c config.Voice) string {
-	if !c.Enabled || !c.Claude.Enabled {
+	if !c.Enabled || !c.Claude.Enabled || c.Work.NoClaude {
 		return ""
 	}
 	return c.Claude.Dir + "\x00" + c.AskModel() + "\x00" + c.MeetModel() + "\x00" + strings.Join(c.Claude.MCP, ",") +
@@ -173,6 +187,14 @@ func (v *voiceState) claudeOptions() (claudecode.Options, error) {
 func (v *voiceState) claudeOptionsFor(model string) (claudecode.Options, error) {
 	c := v.s.cfg.Get().Voice.Claude
 	c.Model = model
+	return v.claudeOptionsWith(c)
+}
+
+// claudeOptionsWith is claudeOptions with the settings c.
+func (v *voiceState) claudeOptionsWith(c config.VoiceClaude) (claudecode.Options, error) {
+	if v.claudeOut() {
+		return claudecode.Options{}, errClaudeOut
+	}
 	if c.Where == config.ClaudeWhereWSL { // inside WSL (voice_claude_where.go)
 		return v.claudeWSLOptions(c)
 	}
@@ -217,6 +239,14 @@ func (v *voiceState) notesDir() string {
 // meeting's words (other people's): it goes to a conversation without the web, never to one that has it, and a
 // conversation that had them never gets the web back (a new one starts for the next plain question).
 func (v *voiceState) claudeConvNow(noWeb bool) (claudeConv, error) {
+	if conv := v.workConvNow(noWeb); conv != nil { // on another device (work_claude.go)
+		return conv, nil
+	}
+	return v.claudeConvHere(noWeb)
+}
+
+// claudeConvHere is claudeConvNow on this computer.
+func (v *voiceState) claudeConvHere(noWeb bool) (claudeConv, error) {
 	c := &v.claude
 	c.startMu.Lock()
 	defer c.startMu.Unlock()
@@ -230,7 +260,10 @@ func (v *voiceState) claudeConvNow(noWeb bool) (claudeConv, error) {
 		place = rec.place
 	}
 	c.mu.Unlock()
-	if conv != nil && conv.Alive() && convNoWeb == noWeb {
+	if rec.away { // the last answers came from another device: what was said goes with the next question instead
+		resume = ""
+	}
+	if _, away := conv.(*workConv); conv != nil && !away && conv.Alive() && convNoWeb == noWeb {
 		if noWeb || v.claudeAskKey(ask.cwd) == ask.key {
 			return conv, nil
 		}
@@ -276,6 +309,9 @@ func (v *voiceState) claudeConvNow(noWeb bool) (claudeConv, error) {
 		f := ask
 		conv = &askConv{conv, func() { v.claudeAskDrop(f) }} // a pointer: conversations are compared
 	}
+	if rec.away {
+		conv = &pastConv{claudeConv: conv, past: v.workPast(rec)}
+	}
 	if !noWeb && v.s.cfg.Get().Voice.Claude.MCPAsk != "" {
 		logf("voice: Claude's conversation started (MCP servers: %d)", len(ask.names))
 	}
@@ -286,7 +322,7 @@ func (v *voiceState) claudeConvNow(noWeb bool) (claudeConv, error) {
 	old := c.conv
 	c.conv, c.noWeb, c.ask.run = conv, noWeb, ask
 	if c.chat == rec {
-		rec.place, rec.noWeb, rec.resuming = place, noWeb, resume != ""
+		rec.place, rec.noWeb, rec.resuming, rec.away = place, noWeb, resume != "", false
 	}
 	c.mu.Unlock()
 	if old != nil {

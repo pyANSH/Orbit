@@ -22,7 +22,9 @@ type RunCommands struct {
 
 // SavedCommand is one saved command. Text is handed to Shell as it is, as one argument; nothing a phone sends is ever
 // added to it. Phones: a phone holding the "run_saved" permission may start it. OneTap: the phone runs it on a tap
-// (otherwise it asks for a hold first). Several: more than one run of it may go at a time.
+// (otherwise it asks for a hold first). Several: more than one run of it may go at a time. Agents: AI agents on a paired
+// computer holding the "agent_jobs" permission may start it (PROTOCOL 64); Dir is then the project folder and must be
+// set. Pull: "git pull --ff-only" runs in Dir first, and the command only if that worked.
 type SavedCommand struct {
 	ID         string `json:"id"`
 	Name       string `json:"name"`
@@ -35,6 +37,8 @@ type SavedCommand struct {
 	Phones     bool   `json:"phones,omitempty"`
 	OneTap     bool   `json:"oneTap,omitempty"`
 	Several    bool   `json:"several,omitempty"`
+	Agents     bool   `json:"agents,omitempty"`
+	Pull       bool   `json:"pull,omitempty"`
 }
 
 // The shells a saved command can run in. cmd, powershell, pwsh and wsl are Windows'; sh is Linux's and macOS's.
@@ -117,6 +121,10 @@ func (c SavedCommand) Valid() error {
 		return errors.New("That folder isn't a path Orbithread can use.")
 	case c.Shell == ShellWSL && c.Dir != "" && !strings.HasPrefix(c.Dir, "/") && c.Dir != "~":
 		return errors.New("In WSL the folder is a Linux path, such as /home/you/project.")
+	case c.Agents && (c.Dir == "" || c.Dir == "~"):
+		return errors.New("Choose the project's folder first: agents on your other computers only run commands in a folder you name.")
+	case c.Pull && (c.Dir == "" || c.Dir == "~"):
+		return errors.New("Choose the project's folder first: that is where the newest code goes.")
 	case c.TimeoutSec < 0 || c.TimeoutSec > MaxRunTimeout:
 		return fmt.Errorf("The time limit is between 1 second and %d minutes.", MaxRunTimeout/60)
 	}
