@@ -226,7 +226,7 @@ const SCREEN = new Set(['screen_view', 'screen_control', 'commands']);
 export function trustPerms(level: Exclude<Trust, 'custom'>, names: string[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const p of names) {
-    out[p] = (p === 'run_saved' || p === 'heavy_work') && level !== 'ask' ? 'deny' : level === 'ask' || SCREEN.has(p) ? 'ask' : level === 'full' ? 'allow' : CONTROL_ALLOW.has(p) ? 'allow' : 'deny';
+    out[p] = p === 'heavy_work' || p === 'run_saved' && level !== 'ask' ? 'deny' : level === 'ask' || SCREEN.has(p) ? 'ask' : level === 'full' ? 'allow' : CONTROL_ALLOW.has(p) ? 'allow' : 'deny';
   }
   return out;
 }

@@ -69,7 +69,6 @@ func FillPerms(perms map[string]Decision, kind string) map[string]Decision {
 	out := DefaultPerms(kind)
 	if allAsk(perms) {
 		out = TrustPerms(TrustAsk, kind)
-		out[PermWork] = Deny // off until the person here says so, however the device was set before it existed
 	}
 	for p, d := range perms {
 		if KnownPerm(p) && d.Valid() {
@@ -124,6 +123,7 @@ func TrustPerms(level, kind string) map[string]Decision {
 		for p := range m {
 			m[p] = Ask
 		}
+		m[PermWork] = Deny // off until the person turns on heavy work itself, whatever the level
 	default:
 		return nil
 	}

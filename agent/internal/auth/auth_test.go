@@ -216,8 +216,8 @@ func TestHeavyWorkPerm(t *testing.T) {
 				t.Errorf("%s: one paired earlier with %v gets %s", kind, old, d)
 			}
 		}
-		for level, want := range map[string]Decision{TrustFull: Deny, TrustControl: Deny, TrustAsk: Ask} {
-			if d := TrustPerms(level, kind)[PermWork]; d != want { // asking about everything asks about this too
+		for _, level := range TrustLevels {
+			if d := TrustPerms(level, kind)[PermWork]; d != Deny {
 				t.Errorf("%s %s: %s", kind, level, d)
 			}
 		}
