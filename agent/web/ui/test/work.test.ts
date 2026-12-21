@@ -48,3 +48,13 @@ describe('where heavy work runs', () => {
     expect(moved(['a', 'b'], 'x', 1)).toEqual(['a', 'b']);
   });
 });
+
+describe('with voice commands off', () => {
+  it('the settings stay: dictation and meetings work without them', async () => {
+    const { offAnchors, settingsItems } = await import('../src/lib/settings');
+    const hidden = offAnchors(settingsItems({ mac: false, Here: 'This PC', login: 'Start with Windows', hello: 'Windows Hello', osName: 'Windows' }), new Set(['voice']));
+    expect(hidden.has('voice-cmds')).toBe(true);
+    expect(hidden.has('voice-work')).toBe(false);
+    expect(hidden.has('voice-work-claude')).toBe(false);
+  });
+});
