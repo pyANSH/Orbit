@@ -5,9 +5,10 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"C:\\Users\\me\\AppData\\Local\\Programs\\Orbit\\Orbit.exe\" hook",
+            "command": "\"C:\\Users\\me\\AppData\\Local\\Programs\\Orbit\\Orbit.exe\" hook --talk",
             "async": true,
-            "timeout": 30
+            "timeout": 43200,
+            "asyncRewake": true
           }
         ]
       }
@@ -75,9 +76,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"C:\\Users\\me\\AppData\\Local\\Programs\\Orbit\\Orbit.exe\" hook --wake",
+            "command": "\"C:\\Users\\me\\AppData\\Local\\Programs\\Orbit\\Orbit.exe\" hook --wake --talk",
             "async": true,
-            "timeout": 1860,
+            "timeout": 43200,
             "asyncRewake": true
           }
         ]

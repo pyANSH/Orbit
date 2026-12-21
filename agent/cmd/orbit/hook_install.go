@@ -94,14 +94,25 @@ var hookTargets = map[string]*hookTarget{
 // claudeWakeTimeout: Claude Code's Stop hook waits in the background (hookWakeFor) for a late answer; its timeout.
 const claudeWakeTimeout = 1860
 
-// claudeEntry is commandEntry, but Stop also waits for a late answer to an Orbit question and wakes the idle
-// session with it: `--wake`, asyncRewake (exit 2 wakes Claude). async stays too: a Claude Code without asyncRewake
-// keeps it in the background and ignores the exit code.
+// claudeTalkTimeout: … and, while the user may write to the session, for what they write (hookTalkFor, hook_talk.go).
+const claudeTalkTimeout = 43200
+
+// claudeFlags are what claudeEntry adds to the command line, for existingOrbitCmd to take off again.
+var claudeFlags = []string{" --wake --talk", " --talk", " --wake"}
+
+// claudeEntry is commandEntry, but SessionStart and Stop also wait in the background and wake the idle session:
+// `--talk` with what the user writes to it (PROTOCOL 62), and Stop's `--wake` with a late answer to an Orbit question.
+// asyncRewake: exit 2 wakes Claude. async stays too: a Claude Code without asyncRewake keeps the hook in the background
+// and ignores the exit code.
 func claudeEntry(c hookCmd, e hookEventSpec) *jsonObj {
-	if e.name != "Stop" {
+	flags := map[string]string{"SessionStart": " --talk", "Stop": " --wake --talk"}[e.name]
+	if flags == "" || strings.Contains(c.line, " --remote ") && e.name != "Stop" { // only sessions on Orbit's own PC
 		return commandEntry(c, e)
 	}
-	h := orbitHookEntry(c.line+" --wake", true, claudeWakeTimeout)
+	h := orbitHookEntry(c.line+flags, true, claudeTalkTimeout)
+	if strings.Contains(c.line, " --remote ") {
+		h = orbitHookEntry(c.line+" --wake", true, claudeWakeTimeout)
+	}
 	h.set("asyncRewake", true)
 	return h
 }

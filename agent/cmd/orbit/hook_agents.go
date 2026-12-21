@@ -182,6 +182,7 @@ func codexHookEvent(b []byte) (hookPost, bool) {
 	h.Suggestions = nil // Codex documents no "allow for this session": updatedPermissions fails closed there
 	ev, ok := claudeEvent(h)
 	ev.Agent, ev.Rules = hookAgents["codex"], nil
+	ev.content, ev.StopActive = nil, false // changes and output are Claude Code's only (PROTOCOL 62)
 	if ev.Event == "tool_done" {
 		ev.Summary = stepSummary("codex", h.ToolName, h.ToolInput, h.Cwd)
 	}
