@@ -568,9 +568,11 @@ const (
 	MsgNotificationDismiss = "notification_dismiss"
 	MsgRing                = "ring"
 	MsgRingStop            = "ring_stop"
-	MsgAgentCall           = "agent_call"     // an AI agent\'s question escalated into a call (docs/NOTES.md 6); to phones
-	MsgAgentCallEnd        = "agent_call_end" // that call is over (answered, dismissed, expired)
-	MsgPhoneAction         = "phone_action"   // a paired phone controlling another phone through this PC (docs/PHONE-LINK.md)
+	MsgAgentCall           = "agent_call"        // an AI agent\'s question escalated into a call (docs/NOTES.md 6); to phones
+	MsgAgentCallEnd        = "agent_call_end"    // that call is over (answered, dismissed, expired)
+	MsgAgentMorning        = "agent_morning"     // the Morning card (PROTOCOL 63): what agents did in the quiet hours; to the phone in use
+	MsgAgentMorningEnd     = "agent_morning_end" // … seen on another device: its notification goes
+	MsgPhoneAction         = "phone_action"      // a paired phone controlling another phone through this PC (docs/PHONE-LINK.md)
 	MsgClipboard           = "clipboard"
 	MsgShare               = "share"
 	MsgAlert               = "alert"

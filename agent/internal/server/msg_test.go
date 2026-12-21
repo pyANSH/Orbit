@@ -411,6 +411,7 @@ func TestMsgPerm(t *testing.T) {
 		model.MsgClipboard: auth.PermClipboard, model.MsgPhoneShot: auth.PermFiles,
 		model.MsgSMS: auth.PermTelephony, model.MsgCall: auth.PermTelephony, model.MsgContactsSync: auth.PermTelephony,
 		model.MsgNotification: auth.PermNotify, model.MsgAlert: auth.PermNotify, model.MsgAgentCall: auth.PermNotify,
+		model.MsgAgentMorning: auth.PermNotify, model.MsgAgentMorningEnd: auth.PermNotify,
 		model.MsgAgentCallEnd: auth.PermNotify, MsgPresenceProbe: auth.PermNotify, model.MsgPCShot: auth.PermNotify,
 		model.MsgHomeState: auth.PermNotify, model.MsgAccessoryState: auth.PermNotify, model.MsgLeftBehindAlert: auth.PermNotify,
 		model.MsgCalendarSync: auth.PermNotify, "something_newer": auth.PermNotify,

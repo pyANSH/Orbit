@@ -8,6 +8,7 @@
   import { flip } from 'svelte/animate';
   import { fade, fly, slide } from 'svelte/transition';
   import Icon from './Icon.svelte';
+  import MorningCard from './MorningCard.svelte';
   import { AGENT_FILTERS, agents, deleteAllMsgs, deleteMsg, filterMsgs, forgetSession, kindIcon, levelOf, loadAgentMsgs, loadSessions, markRead, openInApp, sessionLabel, sessions, showMsg, stateLabel, stepLine, when, waiting, type AgentFilter, type AgentMsg } from '../lib/agentmsg.svelte';
   import { excerpt } from '../lib/markdown';
   import { reduced, toast } from '../lib/ui.svelte';
@@ -42,6 +43,7 @@
       {#if clearable}<button type="button" class="btn sm ghost press" onclick={() => run(deleteAllMsgs())}><Icon name="trash" size={14} />Delete all</button>{/if}
       <button type="button" class="ib press" onclick={close} aria-label="Close" title="Close · Esc"><Icon name="close" /></button>
     </header>
+    <MorningCard />
     {#if sessions.list.length}
       <section class="run" aria-labelledby="run-h">
         <h3 id="run-h">Running now</h3>

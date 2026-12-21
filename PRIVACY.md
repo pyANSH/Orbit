@@ -32,8 +32,9 @@ Settings, pairings, logs, clipboard history, Orbithread Notes, meeting recording
 device they belong to. Logs leave out message text, phone numbers and tokens; on a PC with voice on, they do note
 the commands and questions you say to Orbithread.
 
-A PC also keeps, in Orbithread's data folder: AI agents' questions and your answers, your *Ask Claude* chats, the words
-Dictation learned from you, daily numbers on meetings, speech models, dictations and Claude Code calls (numbers only,
+A PC also keeps, in Orbithread's data folder: AI agents' questions and your answers, what agents did in your last quiet
+hours for the Morning card (titles and a session's last line, until the next quiet hours; nothing of it goes to an AI), your *Ask Claude*
+chats, the words Dictation learned from you, daily numbers on meetings, speech models, dictations and Claude Code calls (numbers only,
 never a word or a name), your presence benchmark, and, with
 *Home* on, your Home settings, camera clips and the keys for your devices (sealed with your user's key: DPAPI on
 Windows, the Keychain on a Mac, the Secret Service keyring on Linux). An Android phone keeps an offline copy of your

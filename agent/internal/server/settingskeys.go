@@ -284,6 +284,7 @@ var settingKeys = slices.Concat([]settingKey{
 		return c.Agents.Ladder
 	}),
 	setBoolKey("agents.tellWhenAway", "agents", "presencePush", "Agents are told when I leave this PC and come back.", func(c config.Config) bool { return !c.Agents.PresencePushOff }),
+	setBoolKey("agents.morningCard", "agents", "morning", "One card after the quiet hours, when I'm back: what agents finished, what failed and what waits for me.", func(c config.Config) bool { return !c.Agents.MorningOff }),
 	setTextKey("agents.digestAt", "agents", "digestAt", `When the day's reports come as one summary, like "08:00", or "off".`, nil, digestAtView),
 	setBoolKey("agents.quietInGames", "agents", "gaming.auto", "Only important calls get through while a full-screen game runs.", func(c config.Config) bool { return c.Agents.Gaming.Auto }),
 

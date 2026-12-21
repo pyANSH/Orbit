@@ -115,6 +115,7 @@ func (s *Server) publishSessions(list []AgentSession) {
 		pub[i].Steps = nil
 	}
 	s.events.PublishPerm("agentsessions", auth.PermNotify, pub)
+	s.morningNote(list) // what finished in the quiet hours, for the Morning card (agentmorning.go)
 }
 
 var (

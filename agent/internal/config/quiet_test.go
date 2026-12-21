@@ -77,6 +77,35 @@ func TestQuietTimeZoneAndDST(t *testing.T) {
 	}
 }
 
+// The window now is in and when the next begins, past midnight and across a DST change.
+func TestQuietWindow(t *testing.T) {
+	ny, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Skip("no time zone data")
+	}
+	q := Quiet{Hours: true}
+	from, to := time.Date(2026, 3, 7, 22, 0, 0, 0, ny), time.Date(2026, 3, 8, 7, 0, 0, 0, ny) // 8 hours long
+	for _, now := range []time.Time{from, from.Add(time.Hour), time.Date(2026, 3, 8, 3, 30, 0, 0, ny), to.Add(-time.Minute)} {
+		if a, b, ok := q.Window(now); !ok || !a.Equal(from) || !b.Equal(to) {
+			t.Errorf("Window(%v) = %v, %v, %v", now, a, b, ok)
+		}
+	}
+	for _, now := range []time.Time{from.Add(-time.Minute), to} {
+		if _, _, ok := q.Window(now); ok {
+			t.Errorf("Window(%v) is quiet", now)
+		}
+	}
+	if got := q.NextStart(from.Add(-time.Minute)); !got.Equal(from) {
+		t.Errorf("NextStart before = %v", got)
+	}
+	if got, want := q.NextStart(from), time.Date(2026, 3, 8, 22, 0, 0, 0, ny); !got.Equal(want) {
+		t.Errorf("NextStart at the start = %v, want %v", got, want)
+	}
+	if got := (Quiet{}).NextStart(from); !got.Equal(from.Add(24 * time.Hour)) {
+		t.Errorf("NextStart without hours = %v", got)
+	}
+}
+
 func TestValidQuiet(t *testing.T) {
 	now := time.Date(2026, 11, 14, 10, 0, 0, 0, time.UTC)
 	in := func(d time.Duration) *time.Time { u := now.Add(d); return &u }

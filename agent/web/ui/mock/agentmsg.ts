@@ -70,7 +70,8 @@ export function agentMock(publish: (type: string, data?: unknown) => void) {
   }
 
   const settings = { calls: true, priority: true, bypass: false, pace: 'normal', questions: 'auto', quiet: { hours: false, from: '22:00', to: '07:00' } as { hours?: boolean; from?: string; to?: string; until?: string },
-    muted: ['Backup agent'] as string[], fullPage: true, readNotifications: false };
+    muted: ['Backup agent'] as string[], fullPage: true, readNotifications: false, morning: true };
+  let morningClosed = false;
   // settingsOut: what GET answers: the stored members, what is quiet now (the pause; the mock keeps no clock for the hours) and who wrote.
   const settingsOut = () => {
     const paused = !!settings.quiet.until && Date.parse(settings.quiet.until) > Date.now();
@@ -124,8 +125,17 @@ export function agentMock(publish: (type: string, data?: unknown) => void) {
       if (method === 'PUT') { if (typeof b?.calls === 'boolean') settings.calls = b.calls; if (typeof b?.priority === 'boolean') settings.priority = b.priority; if (typeof b?.bypass === 'boolean') settings.bypass = b.bypass; if (b?.pace === 'rarely' || b?.pace === 'normal' || b?.pace === 'often') settings.pace = b.pace; if (b?.questions === 'auto' || b?.questions === 'orbit') settings.questions = b.questions; if (!settings.calls) settings.priority = false;
         if (b?.quiet && typeof b.quiet === 'object') settings.quiet = { hours: b.quiet.hours === true, from: b.quiet.from || '22:00', to: b.quiet.to || '07:00', ...(b.quiet.until ? { until: b.quiet.until } : {}) };
         if (Array.isArray(b?.muted)) settings.muted = b.muted.filter((n: unknown) => typeof n === 'string'); if (typeof b?.fullPage === 'boolean') settings.fullPage = b.fullPage;
+        if (typeof b?.morning === 'boolean') settings.morning = b.morning;
         if (typeof b?.readNotifications === 'boolean') settings.readNotifications = b.readNotifications; }
       return json(res, 200, settingsOut());
+    }
+    if (p === '/api/agent/morning/seen') { if (b?.close) morningClosed = true; return json(res, 200, { ok: true }); }
+    if (p === '/api/agent/morning') { // PROTOCOL 63: today's Morning card
+      if (morningClosed || !settings.morning) return json(res, 200, { lines: [] });
+      const line = (kind: string, m: Msg) => ({ kind, id: m.id, agent: m.agent, title: m.title, at: m.created });
+      const pick = (kind: Msg['kind'], state: string) => sorted().find((m) => m.kind === kind && m.state === state);
+      const lines = [['waiting', pick('question', 'open')], ['failed', pick('alert', 'done')], ['finished', pick('report', 'done')]].flatMap(([k, m]) => (m ? [line(k as string, m as Msg)] : []));
+      return json(res, 200, { title: 'Overnight: 1 waits for you, 1 failed, 2 finished', at: iso(0), lines: [...lines, { kind: 'finished', session: 'orbit-mcp:c1', agent: 'Codex', title: 'Fixed the flaky login test.', project: 'api', at: iso(3600000) }] });
     }
     if (p.startsWith('/api/agent/sessions')) { // PROTOCOL 42: "Running now"
       if (method === 'DELETE') { const id = decodeURIComponent(p.slice('/api/agent/sessions/'.length)); runs = runs.filter((r) => r.id !== id); publish('agentsessions', runs); return json(res, 200, { ok: true }); }

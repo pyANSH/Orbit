@@ -111,7 +111,8 @@ type agentMsgs struct {
 	// this quiet time (agentquiet.go): the messages it hushed, and the one timer for its end
 	hushed    []string
 	quietStop func() bool
-	live      agentLive // agent sessions seen through hooks and MCP (agenthook.go)
+	morning   morningState // the Morning card after the quiet hours (agentmorning.go)
+	live      agentLive    // agent sessions seen through hooks and MCP (agenthook.go)
 }
 
 func (s *Server) agentPath() string {
@@ -700,6 +701,7 @@ func (s *Server) agentAnswer(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		writeErr(w, http.StatusConflict, err.Error())
 	default:
+		s.morningSeen([]string{m.ID}, peerOf(r).DeviceID)
 		writeJSON(w, http.StatusOK, m)
 	}
 }
@@ -724,6 +726,7 @@ func (s *Server) agentDismiss(w http.ResponseWriter, r *http.Request) {
 	s.amsg.mu.Unlock()
 	s.HideCard("agent:" + id)
 	s.agentStopRing(&out)
+	s.morningSeen([]string{id}, peerOf(r).DeviceID)
 	s.events.PublishPerm("agentmsg", auth.PermNotify, out)
 	writeJSON(w, http.StatusOK, out)
 }
@@ -751,6 +754,7 @@ func (s *Server) agentRead(w http.ResponseWriter, r *http.Request) {
 	if len(ring) > 0 {
 		s.agentStopRing(ring[0])
 	}
+	s.morningSeen(in.IDs, peerOf(r).DeviceID)
 	s.events.PublishPerm("agentmsg", auth.PermNotify, nil)
 	ok(w)
 }
@@ -991,6 +995,7 @@ func (s *Server) agentPutSettings(w http.ResponseWriter, r *http.Request) {
 		ReadNotifs    *bool                     `json:"readNotifications"`
 		Ladder        *map[string]config.Ladder `json:"ladder"`       // replaces the whole ladder; {} = today's behaviour
 		PresencePush  *bool                     `json:"presencePush"` // agents hear when the user leaves the PC
+		Morning       *bool                     `json:"morning"`      // the Morning card after the quiet hours (PROTOCOL 63)
 		DigestAt      *string                   `json:"digestAt"`     // "HH:MM" or "off"
 		Gaming        *struct {
 			Auto  *bool   `json:"auto"`
@@ -1096,6 +1101,9 @@ func (s *Server) agentPutSettings(w http.ResponseWriter, r *http.Request) {
 		if in.PresencePush != nil {
 			c.Agents.PresencePushOff = !*in.PresencePush
 		}
+		if in.Morning != nil {
+			c.Agents.MorningOff = !*in.Morning
+		}
 		if d := in.DigestAt; d != nil {
 			c.Vault.DigestAt = *d
 			if *d == digestDefault {
@@ -1121,6 +1129,7 @@ func (s *Server) agentPutSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.agentQuietEnd() // the quiet time may have ended or moved
+	s.morningTick()
 	writeJSON(w, http.StatusOK, s.agentSettings(c))
 }
 

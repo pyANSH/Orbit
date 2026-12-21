@@ -375,7 +375,8 @@ agents may show things:
 - When the quiet time ends (the hours end, the pause runs out, or the user resumes) and hushed messages are still
   unread: one island card and one toast, "N messages from agents while quiet", with Open (the inbox; dashboard
   intent `agent:inbox`). Muted agents are never counted. One timer, armed by the first hushed message; the count
-  is kept in memory, so it is lost when Orbithread restarts (the inbox badge still shows them).
+  is kept in memory, so it is lost when Orbithread restarts (the inbox badge still shows them). After quiet hours the
+  Morning card (docs/PROTOCOL.md 63) takes its place, once a day, unless it is off.
 - The MCP tools pass it on in one sentence ("Quiet hours until 07:00: stored in the inbox, the user will see it
   then."). `ask` and `call_me` then answer at once with the question's id instead of waiting, and `reach_me` never
   switches to another channel to get through. `notify` and `island` send the agent's name (`agent`) so that muting
@@ -409,7 +410,7 @@ id to wait on). The tool texts give agents the ladder: `notify` for news, `ask` 
 
 Settings: `GET/PUT /api/agent/settings` (dashboard) `{calls: bool, priority: bool, bypass: bool, pace: "rarely"|"normal"|"often", questions:
 "auto"|"orbit", quiet: {hours: bool, from: "22:00", to: "07:00", until?: RFC 3339}, muted: [name…], fullPage: bool,
-quietPriority: bool, readNotifications: bool, gaming: {auto?: bool, on?: bool, hours?: number}}` (PUT `gaming.on: true` = on for `hours`,
+quietPriority: bool, readNotifications: bool, morning: bool (the Morning card, PROTOCOL 63), gaming: {auto?: bool, on?: bool, hours?: number}}` (PUT `gaming.on: true` = on for `hours`,
 default 3, at most 12; `on: false` = off now). PUT:
 absent members stay as they are; `quiet` replaces the hours and the pause together (no `until` = not paused); 400
 for a time that isn't `HH:MM`, equal times with the hours on, a pause more than 7 days ahead, more than 32 muted

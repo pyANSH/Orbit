@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Morning card opened out (AgentMorningCard): a title and up to six lines, each with its own tap. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+    <TextView android:id="@+id/am_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:ellipsize="end" android:maxLines="2" android:paddingBottom="2dp"
+        android:textAppearance="@style/TextAppearance.Compat.Notification.Title" />
+    <TextView android:id="@+id/am_line1" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:ellipsize="end" android:maxLines="1" android:paddingVertical="5dp"
+        android:textAppearance="@style/TextAppearance.Compat.Notification" />
+    <TextView android:id="@+id/am_line2" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:ellipsize="end" android:maxLines="1" android:paddingVertical="5dp"
+        android:textAppearance="@style/TextAppearance.Compat.Notification" />
+    <TextView android:id="@+id/am_line3" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:ellipsize="end" android:maxLines="1" android:paddingVertical="5dp"
+        android:textAppearance="@style/TextAppearance.Compat.Notification" />
+    <TextView android:id="@+id/am_line4" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:ellipsize="end" android:maxLines="1" android:paddingVertical="5dp"
+        android:textAppearance="@style/TextAppearance.Compat.Notification" />
+    <TextView android:id="@+id/am_line5" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:ellipsize="end" android:maxLines="1" android:paddingVertical="5dp"
+        android:textAppearance="@style/TextAppearance.Compat.Notification" />
+    <TextView android:id="@+id/am_line6" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:ellipsize="end" android:maxLines="1" android:paddingVertical="5dp"
+        android:textAppearance="@style/TextAppearance.Compat.Notification" />
+    <TextView android:id="@+id/am_more" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:maxLines="1" android:textAppearance="@style/TextAppearance.Compat.Notification.Info" />
+</LinearLayout>

@@ -266,11 +266,12 @@ class AgentInbox private constructor(private val app: Context) {
         fun toast(context: Context, text: String, long: Boolean = false) =
             android.widget.Toast.makeText(context.applicationContext, text, if (long) android.widget.Toast.LENGTH_LONG else android.widget.Toast.LENGTH_SHORT).show()
 
-        /** Opens Orbit on the agent inbox, on message [key] (`pcId/msgId`) when given. */
-        fun openIntent(context: Context, key: String?): PendingIntent {
+        /** Opens Orbit on the agent inbox, on message [key] (`pcId/msgId`) when given. [morning]: from that PC's Morning card. */
+        fun openIntent(context: Context, key: String?, morning: String? = null): PendingIntent {
             val i = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra(MainActivity.EXTRA_AGENT, key.orEmpty())
-            return PendingIntent.getActivity(context, "agent:$key".hashCode(), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            morning?.let { i.putExtra(MainActivity.EXTRA_MORNING, it) }
+            return PendingIntent.getActivity(context, "agent:$key${morning?.let { "|morning:$it" }.orEmpty()}".hashCode(), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
     }
 }

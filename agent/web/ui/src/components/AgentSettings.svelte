@@ -155,6 +155,8 @@
   <div class="group">
     <div class="row"><Icon name="moon" /><span class="grow">Do Not Disturb and quiet hours<small>One place for phones, notifications and agents.</small></span>
       <button type="button" class="btn sm press" onclick={() => openSheet('settings', 'misc')}>Open</button></div>
+    <div class="row" id="s-n-morning"><Icon name="sun" /><span class="grow">Morning card<small>Once a day, when you’re back after quiet hours: what agents finished, what failed and what waits for you. Made on {host.here}, without AI.</small></span>
+      <button type="button" class="switch" role="switch" aria-checked={ag.morning} aria-label="Morning card" disabled={agBusy} onclick={() => ag && setAgent({ morning: !ag.morning }, ag.morning ? 'Morning card off' : 'Morning card on')}></button></div>
     <!-- gaming mode (docs/NOTES.md 6): agents stay quiet, only priority calls ring; meetings and voice are off -->
     <div class="row" id="s-n-gaming"><Icon name="gamepad" /><span class="grow">Gaming mode<small>Agents show nothing and normal calls don’t ring. Messages wait in the Agent inbox. {ag.quietPriority && ag.priority ? 'Priority calls still ring.' : 'Nothing rings.'}</small>
       {#if ag.gaming.on && ag.gaming.until}<small>On until {hm(ag.gaming.until)}.</small>{:else if ag.gamingNow}<small>On now: a full-screen game is running.</small>{/if}</span>

@@ -8103,3 +8103,62 @@ settings file (59).
 `GET /api/app/control` (55) adds `onTop`, always there; `PUT` takes it. True (the default): in front of every window. False:
 at the bottom of the windows and see-through where the page is transparent, as the desktop clock (58.6), in front only
 while the desktop itself is (Win+D). An open control screen changes at once. In the settings file it is `control.onTop`.
+
+## 63. The Morning card (after v5.2)
+
+Once a day, when the user is first back after the agents' quiet hours, one card says what agents finished in them, what
+failed and what waits. It takes the place of the count card (docs/NOTES.md 6) at the end of quiet hours; a pause or
+gaming mode still ends with the count. Each PC builds its own from its Agent inbox and its agent sessions (42): no AI is
+asked, nothing leaves the user's devices. On by default; `PUT /api/agent/settings` `{"morning": false}` (config
+`agents.morningOff`, `agents.morningCard` in the settings file) brings the count card back.
+
+**What it says.** The unread messages since the quiet hours began, up to when the user is back, and the sessions no message
+speaks for. A read message and a muted agent are left out. In this order, newest first:
+
+| `kind` | |
+|---|---|
+| `waiting` | an open question; a session that needs the user |
+| `failed` | a report or alert with level `error`, an alert with `warn`; a session that stopped on an error or was stopped |
+| `missed` | a question that expired |
+| `finished` | any other report or alert; a session that finished and didn't go on working |
+
+Title: `Overnight: 1 waits for you, 1 failed, 1 not answered in time, 3 finished` (`In your quiet hours: …` when the hours
+don't cross midnight). Nothing to say: no card that day.
+
+**When and where.** Checked every minute; not while a pause or gaming mode runs, or while Orbithread is paused (48).
+
+- **This PC**: input in the last minute, after the hours ended. An island card for 2 minutes with the first three lines
+  and **Open** as buttons, and a notification (not under Do Not Disturb). It counts as seen.
+- **Phones**: else the paired phones in use: their last inbox poll said `screen=1`, after the hours ended and less than 2
+  minutes ago. They get `agent_morning`. An iPhone doesn't say `screen` and gets none.
+- A card a phone has and nobody looked at still shows on the PC when the user comes to it, and leaves the phone. Once
+  seen, it shows on no other device.
+- A PC that can't tell how long nobody touched it (macOS; Linux without an idle source) shows the card on the island when
+  the hours end and keeps it for 2 hours. That isn't "seen": a phone in use may get it too.
+
+If nobody was back before the next quiet hours, the next card tells both (7 days back at most). Two PCs each send a card
+about their own agents.
+
+**Messages** (permission `notify`; a phone takes them only from a PC paired with it):
+
+- `agent_morning` `{pc, pcName, title, lines: [line], total, until}`: `lines` are the first 6 of `total`; `until`: the next
+  quiet hours, when the phone drops it. A quiet notification (channel *Morning card*, no sound); opened out, each line
+  opens its message. The lock screen shows no text of it when the phone hides sensitive notifications.
+- `agent_morning_end` `{pc}`: it was seen elsewhere or is over; the notification goes.
+
+A line is `{kind, id?, session?, agent, title, project?, at, open?}`: `id` a message, else `session`, with `open` (42.6)
+when its app's chat can be opened. A session's line without it opens the inbox.
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/api/agent/morning` | | `{title, at, lines}`, at most 20; `{"lines": []}` when there is none or it was put away |
+| POST | `/api/agent/morning/seen` | `{ids?, close?}` | `{ok}`. No `ids`: the card was seen, it leaves every device. `ids`: these messages were opened from it; the asking phone keeps it while another is unread. `close` puts it away in the inbox too |
+
+Reading, answering or dismissing one of its messages counts as seen as well. The dashboard shows the card on top of the
+Agent inbox until it is put away or the next quiet hours begin.
+
+**Kept over a restart.** `agent-morning.json` next to `agent-messages.json`: the hours the card covers, whether and on which
+day it was shown, the card with its lines, and one line for each session that ended in the quiet hours (agent, folder
+name, its last line, the chat's ids), since sessions themselves are only in memory. The sessions go once the card is
+made, the card when the next quiet hours begin; turning the setting off empties the file. Quiet hours Orbithread didn't
+run in at all have no card.

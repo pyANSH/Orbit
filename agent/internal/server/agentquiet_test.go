@@ -92,10 +92,14 @@ func (q *quietEnv) unread() int {
 	return in.Unread
 }
 
-// In the quiet hours a message only reaches the inbox; when they end, one card and one toast count what is unread.
+// In the quiet hours a message only reaches the inbox; when they end, one card and one toast count what is unread (the
+// Morning card is off here; agentmorning_test.go has it).
 func TestAgentQuietHours(t *testing.T) {
 	q := newQuietEnv(t)
 	q.shown()
+	if b := q.settings(`{"morning":false}`); !strings.Contains(b, `"morning":false`) {
+		t.Fatalf("morning card off: %s", b)
+	}
 	if b := q.settings(`{"quiet":{"hours":true}}`); !strings.Contains(b, `"from":"22:00"`) || !strings.Contains(b, `"to":"07:00"`) ||
 		!strings.Contains(b, `"quietNow":true`) || !strings.Contains(b, `"quietUntil":"2026-11-15T07:00:00Z"`) {
 		t.Fatalf("settings: %s", b)
