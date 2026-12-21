@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import Combine
 import SwiftUI
 import UIKit
 import WidgetKit
@@ -33,6 +34,8 @@ struct AppExtras: ViewModifier {
             .onChange(of: store.agents) { _, _ in WidgetBridge.update(store) }
             .onChange(of: store.devices) { _, _ in WidgetBridge.update(store) }
             .onChange(of: store.scenes) { _, _ in WidgetBridge.update(store) }
+            .onReceive(store.home.$links.dropFirst().receive(on: RunLoop.main)) { _ in WidgetBridge.update(store) }
+            .onReceive(store.home.$enabled.dropFirst().receive(on: RunLoop.main)) { _ in WidgetBridge.update(store) }
             .onChange(of: router.pending, initial: true) { _, p in
                 guard let p else { return }
                 router.pending = nil
@@ -83,7 +86,8 @@ enum WidgetBridge {
         let scenes = store.scenes.map {
             SharedScene(id: $0.scene.id, name: $0.scene.name, agentId: $0.agentId, destructive: $0.scene.isDestructive)
         }
-        let snap = SharedSnapshot(phoneId: store.phoneId, agents: store.agents, devices: store.devices, scenes: scenes, at: Date())
+        let snap = SharedSnapshot(phoneId: store.phoneId, agents: store.agents, devices: store.devices, scenes: scenes, at: Date(),
+                                  lan: store.home.enabled ? store.home.links : nil)
         let items = QuickMenu.items(agents: store.agents, scenes: scenes)
         if items != lastItems {
             lastItems = items

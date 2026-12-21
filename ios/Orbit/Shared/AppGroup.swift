@@ -50,14 +50,26 @@ struct SharedSnapshot: Codable, Equatable {
     var devices: [Device]
     var scenes: [SharedScene]
     var at: Date
+    /// Each PC's home network address and key; nil while Home network is off (and in a list an older version wrote).
+    var lan: [String: LanLinks]?
 
     func agent(_ id: String) -> PairedAgent? { agents.first { $0.id == id } }
     func device(_ id: String) -> Device? { devices.first { $0.id == id } }
 
-    /// A client for a paired PC with its token from the shared Keychain group; nil when it can't be read.
-    func client(_ id: String) -> AgentClient? {
-        guard let a = agent(id), let token = SharedTokens.get(a.id) else { return nil }
-        return AgentClient(host: a.host, port: a.port, token: token, name: a.name)
+    /// The ways to a paired PC now, with its token from the shared Keychain group: over the home network, over
+    /// Tailscale, or none.
+    func ways(_ id: String) -> [AgentClient] {
+        guard let a = agent(id), let token = SharedTokens.get(a.id) else { return [] }
+        return PCRoute.ways(a, token: token, links: lan?[id])
+    }
+
+    /// A client for a paired PC over the way it answers on; throws what to tell the user.
+    func reach(_ id: String) async throws -> AgentClient {
+        guard let a = agent(id), SharedTokens.get(a.id) != nil else {
+            throw APIError(message: "Open Orbithread once, then try again.", kind: .badAddress)
+        }
+        guard let c = await PCRoute.reach(ways(id)) else { throw APIError(message: Away.notHomeText(a.name), kind: .unreachable) }
+        return c
     }
 }
 

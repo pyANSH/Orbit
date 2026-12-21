@@ -111,7 +111,7 @@ enum PushBox {
     static let info = Data("orbit-push v1".utf8)
 
     /// base64url(0x01 || enc (32) || ciphertext + tag) → the plaintext without its padding, for a push of kind
-    /// ("alert") that arrived under pair address `to` (PROTOCOL 44.4).
+    /// ("alert" or "call") that arrived under pair address `to` (PROTOCOL 44.4).
     static func open(_ box: String, kind: String, to: String, key: Curve25519.KeyAgreement.PrivateKey) throws -> Data {
         guard let raw = Base64URL.decode(box), raw.count > 49, raw.first == 0x01 else { throw CryptoKitError.incorrectParameterSize }
         let enc = raw.subdata(in: raw.startIndex + 1..<raw.startIndex + 33)
@@ -122,23 +122,32 @@ enum PushBox {
         return plain
     }
 
+    /// The message in a push's box, whichever kind it was sealed as; nil when it doesn't open for this pair.
+    private static func read(_ userInfo: [AnyHashable: Any]) -> (m: PushMessage, pairPC: String)? {
+        guard let box = userInfo["o"] as? String, let to = userInfo["t"] as? String, let key = PushBoxKey.load(),
+              let pairPC = PushPairs.all()[to] else { return nil }
+        for kind in PushRules.kinds {
+            guard let plain = try? open(box, kind: kind, to: to, key: key) else { continue }
+            guard let m = PushRules.decode(plain), PushRules.fits(m, kind: kind), m.pc == pairPC else { return nil }
+            return (m, pairPC)
+        }
+        return nil
+    }
+
     /// The pushed message, checked (PROTOCOL 44.5), or nil: then the placeholder stays and opening Orbit shows it.
     static func message(userInfo: [AnyHashable: Any], now: Date = Date()) -> PushMessage? {
-        guard let box = userInfo["o"] as? String, let to = userInfo["t"] as? String, let key = PushBoxKey.load(),
-              let plain = try? open(box, kind: "alert", to: to, key: key), let m = PushRules.decode(plain),
-              PushRules.accept(m, pairPC: PushPairs.all()[to], now: now, seen: PushPairs.seen()) else { return nil }
-        PushPairs.remember(m.seenKey)
-        return m
+        guard let r = read(userInfo), PushRules.accept(r.m, pairPC: r.pairPC, now: now, seen: PushPairs.seen()) else { return nil }
+        PushPairs.remember(r.m.seenKey)
+        return r.m
     }
 
     /// The message a delivered notification came from, opened again when it is tapped or answered: from the PC of
-    /// its pair and not expired (shown once already, so no seen check). nil for a notification without a box that
+    /// its pair (shown once already, so no seen check). A question that ran out still opens: its PC refuses a late
+    /// answer and the app says so; anything else that expired doesn't. nil for a notification without a box that
     /// opens; the plain "id", "pc", "k" and "url" keys a relay can set are never used.
     static func opened(userInfo: [AnyHashable: Any], now: Date = Date()) -> PushMessage? {
-        guard let box = userInfo["o"] as? String, let to = userInfo["t"] as? String, let key = PushBoxKey.load(),
-              let plain = try? open(box, kind: "alert", to: to, key: key), let m = PushRules.decode(plain),
-              let pairPC = PushPairs.all()[to], m.pc == pairPC else { return nil }
-        if let e = m.e, e > 0, e < Int64(now.timeIntervalSince1970) { return nil }
+        guard let m = read(userInfo)?.m else { return nil }
+        if m.k != "question", m.k != "call", let e = m.e, e > 0, e < Int64(now.timeIntervalSince1970) { return nil }
         return m
     }
 }

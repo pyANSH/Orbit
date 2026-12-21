@@ -75,7 +75,8 @@ struct DeviceRow: View {
         if device.isAccessory {
             parts.append(device.connected == true ? "Connected" : "Not connected")
         } else {
-            parts.append(device.isOnline ? "Online" : "Offline")
+            let away = store.isPaired(device) && store.unreached[device.id] != nil
+            parts.append(!device.isOnline ? "Offline" : away ? "Online, out of reach" : "Online")
         }
         if device.isAgent && !store.isPaired(device) && device.id != "" { parts.append("not paired") }
         if let ms = device.network?.latencyMs { parts.append("\(ms) ms") }

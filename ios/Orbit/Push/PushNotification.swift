@@ -76,15 +76,29 @@ enum PushNotification {
         return UNNotificationCategory(identifier: p.category, actions: actions, intentIdentifiers: [], options: [])
     }
 
-    /// The answer a response carries: the option's title or the typed text; nil for a plain tap or a dismissal.
-    static func answer(_ r: UNNotificationResponse) -> String? {
+    /// The answer a response carries: the option of `p` (the question in the box) or the typed text; nil for a plain
+    /// tap or a dismissal.
+    static func answer(_ r: UNNotificationResponse, to p: PushContent) -> String? {
         if let t = r as? UNTextInputNotificationResponse {
             let s = t.userText.trimmingCharacters(in: .whitespacesAndNewlines)
             return s.isEmpty ? nil : s
         }
-        guard r.actionIdentifier.hasPrefix(optionPrefix), let i = Int(r.actionIdentifier.dropFirst(optionPrefix.count)) else { return nil }
-        let opts = String(r.notification.request.content.categoryIdentifier.dropFirst("agent.".count))
-            .components(separatedBy: "+text").first?.components(separatedBy: "|") ?? []
-        return i < opts.count ? opts[i] : nil
+        return p.option(r.actionIdentifier, prefix: optionPrefix)
+    }
+
+    /// Adds p's answer buttons to the ones registered already; `done` runs once iOS has them.
+    static func register(_ p: PushContent, done: @escaping () -> Void) {
+        guard let category = category(p) else {
+            done()
+            return
+        }
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationCategories { have in
+            var all = have.filter { $0.identifier != category.identifier }
+            if all.count >= 32 { all = Set(all.prefix(31)) } // keep the list small; old questions lose their buttons
+            all.insert(category)
+            center.setNotificationCategories(all)
+            done()
+        }
     }
 }
