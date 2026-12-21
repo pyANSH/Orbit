@@ -39,8 +39,9 @@ Settings, pairings, logs, clipboard history, Orbithread Notes, meeting recording
 device they belong to. Logs leave out message text, phone numbers and tokens; on a PC with voice on, they do note
 the commands and questions you say to Orbithread.
 
-A PC also keeps, in Orbithread's data folder: AI agents' questions and your answers, your *Ask Claude* chats, the words
-Dictation learned from you, daily numbers on meetings, speech models, dictations and Claude Code calls (numbers only,
+A PC also keeps, in Orbithread's data folder: AI agents' questions and your answers, what agents did in your last quiet
+hours for the Morning card (titles and a session's last line, until the next quiet hours; nothing of it goes to an AI), your *Ask Claude*
+chats, the words Dictation learned from you, daily numbers on meetings, speech models, dictations and Claude Code calls (numbers only,
 never a word or a name), your presence benchmark, and, with
 *Home* on, your Home settings, camera clips and the keys for your devices (sealed with your user's key: DPAPI on
 Windows, the Keychain on a Mac, the Secret Service keyring on Linux). An Android phone keeps an offline copy of your
@@ -112,7 +113,7 @@ that needs it stays off. You can take any of them back in Android's settings.
 | Nearby devices (Bluetooth) | Your earbuds' battery, ringing a tag, knowing when your phone is near your PC |
 | Calendar | Your next meetings on your PCs, if you turn that on |
 | Photos and videos | New screenshots to your PC, and browsing your photos from your PC, if you turn those on |
-| Microphone | Your phone as your PC's microphone, while you use it |
+| Microphone | Your phone as your PC's microphone, while you use it; and your spoken answer to an AI agent, after you tap Speak (on a call it then listens a few seconds more for “yes, send”). An agent's question is read aloud by a voice on the phone, never one that needs the internet |
 | Camera | Scanning a PC's pairing code, and your phone's camera on your PC, while you use it |
 | Do Not Disturb access | Do Not Disturb and focus set from your PC |
 | Screen capture (asked each time) | Your phone's screen, or its sound, on your PC |

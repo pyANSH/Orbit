@@ -46,6 +46,8 @@ data class AgentCallBody(
     val fallback: String = "",
     /** Where the agent's chat is (PROTOCOL 42.6), when the PC sends it with the call; else the inbox's copy is used. */
     val open: AgentOpen? = null,
+    /** An answer lets something run (a command, a file edit): it needs a tap, a spoken "yes, send" never sends it ([AgentCallVoice.tapOnly]). */
+    val approve: Boolean = false,
 ) {
     /** "api · feat/billing · T3 Code", "" when there's no context. */
     val where: String get() = listOf(project, branch, app).filter { it.isNotBlank() }.joinToString(" · ")

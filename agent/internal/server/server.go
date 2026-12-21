@@ -652,6 +652,7 @@ func (s *Server) Start(addr string) error {
 		go s.watchAdminOpen(ctx)  // admin mode's helper left without a password by 5.1.0 (screen_admin.go)
 		go s.watchVault(ctx)      // Orbit Notes sync, docs/NOTES.md 4 (vault_sync.go)
 		go s.watchChecklists(ctx) // expired checklists to the trash, docs/NOTES.md 8 (checklists.go)
+		go s.watchMorning(ctx)    // the Morning card after the quiet hours, PROTOCOL 63 (agentmorning.go)
 		go s.watchDigest(ctx)     // the daily digest of agent reports, docs/NOTES.md 6.1 (digest.go)
 		// resumed receives and the offline queue, PROTOCOL 43 (transfers.go)
 		go s.transfersLoop(ctx)

@@ -912,7 +912,7 @@ func msgPerm(m model.Msg) string {
 	case model.MsgNotificationAction: // PROTOCOL 47: a reply goes out as the phone's user, like sms_send
 		return auth.PermTelephony
 	case model.MsgNotification, model.MsgNotificationRemoved, model.MsgNotificationDismiss, model.MsgAlert,
-		model.MsgAgentCall, model.MsgAgentCallEnd, MsgPresenceProbe, model.MsgPCShot, model.MsgMediaLink,
+		model.MsgAgentCall, model.MsgAgentCallEnd, model.MsgAgentMorning, model.MsgAgentMorningEnd, MsgPresenceProbe, model.MsgPCShot, model.MsgMediaLink,
 		model.MsgCalendarSync, model.MsgHomeState, model.MsgAccessoryState, model.MsgLeftBehind,
 		model.MsgLeftBehindAlert, model.MsgRulesHere, model.MsgNotificationActionResult, model.MsgAck:
 		// Named, so that "notify" is a choice for each of them: a new type that should need more gets its own

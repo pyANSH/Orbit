@@ -647,6 +647,10 @@ class OrbitApi(
         exchange("POST", "/api/agent/messages/read", readTimeoutMs = 15_000, idempotent = true,
             write = jsonBody(encodeJson(AgentReadRequest(ids)))) { conn -> readCapped(conn.inputStream, MAX_BODY); Unit }
 
+    /** Tells the PC its Morning card was seen here (PROTOCOL 63): messages [ids] opened from it, or (empty) all of it. */
+    suspend fun agentMorningSeen(ids: List<String>): ApiResult<Unit> =
+        request("POST", "/api/agent/morning/seen", encodeJson(AgentMorningSeen(ids)), auth = true, idempotent = true) { }
+
     /** Answers a PC's presence probe (docs/PRESENCE.md): Wi-Fi samples, access point, Bluetooth reach. */
     suspend fun presenceReport(r: PresenceReport): ApiResult<Unit> =
         request("POST", "/api/presence/report", encodeJson(r), auth = true, idempotent = true) { }

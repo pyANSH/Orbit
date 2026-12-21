@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { callLine, callOf, countdown, filterMsgs, hurry, kindIcon, needsCount, normLink, normList, normMsg, normSession, keepSteps, normSessions, normSettings, normSteps, sessionLabel, stepLine, optionKey, pageOrder, stateLabel, stateOf, unreadCount, upsert, waiting, waitingCount, wantsPage, when, type AgentMsg } from '../src/lib/agentmsg.svelte';
+import { callLine, callOf, countdown, filterMsgs, hurry, kindIcon, needsCount, normLink, normMorning, normList, normMsg, normSession, keepSteps, normSessions, normSettings, normSteps, sessionLabel, stepLine, optionKey, pageOrder, stateLabel, stateOf, unreadCount, upsert, waiting, waitingCount, wantsPage, when, type AgentMsg } from '../src/lib/agentmsg.svelte';
 
 const now = Date.parse('2026-11-14T12:00:00Z');
 const at = (s: number) => new Date(now + s * 1000).toISOString();
@@ -220,6 +220,22 @@ describe('live agent sessions (PROTOCOL 42)', () => {
     expect(m.tool).toBe('Bash');
     expect(stateLabel(m, now).text).toBe('In the terminal');
     expect(normMsg({ id: 'q', kind: 'question', title: 'x', state: 'open' })!.tool).toBeUndefined();
+  });
+});
+
+describe('the Morning card (docs/PROTOCOL.md 63)', () => {
+  it('keeps the lines that open something, and an app only for a session', () => {
+    const open = { kind: 't3code', env: 'e1', thread: 't1', label: 'Open in T3 Code' };
+    const c = normMorning({ title: 'Overnight: 2 finished', at: at(0), lines: [
+      { kind: 'waiting', id: 'm1', agent: 'Codex', title: 'Deploy?', at: at(-60), open }, { kind: 'finished', session: 'x:1', title: 'Done', project: 'api', at: at(-90), open },
+      { kind: 'finished', session: 'x:2', title: 'Done', open: { ...open, kind: 'other' } }, { kind: 'toString', id: 'm2' }, { kind: 'failed' }, null] })!;
+    expect(c.lines.map((l) => [l.kind, l.id || l.session, l.agent, l.open?.thread])).toEqual([['waiting', 'm1', 'Codex', undefined], ['finished', 'x:1', 'An agent', 't1'], ['finished', 'x:2', 'An agent', undefined]]);
+  });
+  it('no lines, no card', () => {
+    for (const r of [{ lines: [] }, {}, null, { title: 'x', lines: 'y' }]) expect(normMorning(r)).toBeNull();
+  });
+  it('is on unless turned off', () => {
+    expect([normSettings({}).morning, normSettings({ morning: false }).morning]).toEqual([true, false]);
   });
 });
 

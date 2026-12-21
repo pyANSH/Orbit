@@ -502,7 +502,7 @@ const COUNTS = {
   features: 18, general: 4, control: 21, look: 3, privacy: 4, perms: 3, misc: 3, keys: 2, file: 3, pair: 3, paired: 2, conn: 4, about: 4,
   'feature:clipboard': 1, 'feature:files': 1, 'feature:notifications': 2, 'feature:find': 0, 'feature:media': 0,
   'feature:screen': 6, 'feature:voice': 17, 'feature:automation': 5, 'feature:calls': 1, 'feature:island': 3, 'feature:quick-search': 2,
-  'feature:notes': 2, 'feature:meetings': 7, 'feature:agents': 16,
+  'feature:notes': 2, 'feature:meetings': 7, 'feature:agents': 17,
   'feature:music': 4, 'feature:coding': 13, 'feature:home': 12, 'feature:commands': 4,
 };
 describe('feature pages: what moved (Windows)', () => {

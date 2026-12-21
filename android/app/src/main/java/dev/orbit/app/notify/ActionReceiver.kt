@@ -56,6 +56,15 @@ class ActionReceiver : BroadcastReceiver() {
                     } finally { pending.finish() }
                 }
             }
+            // PROTOCOL 63: the Morning card was swiped away; no other device shows it either.
+            AGENT_MORNING_SEEN -> {
+                val pc = intent.getStringExtra(EXTRA_FROM) ?: return
+                val app = context.applicationContext
+                val pending = goAsync()
+                scope.launch {
+                    try { dev.orbit.app.agent.AgentMorningCard.seen(app, pc) } finally { pending.finish() }
+                }
+            }
             // Mute on an agent's ringing call: this phone stops ringing, the call stays open.
             AGENT_CALL_SILENCE -> dev.orbit.app.agent.AgentCallCenter.silence(context)
             // The ringing notification went: its 30 s timeout (kept by Android even while Orbit's process is frozen) or
@@ -149,6 +158,7 @@ class ActionReceiver : BroadcastReceiver() {
         const val AGENT_CALL_DISMISS = "dev.orbit.AGENT_CALL_DISMISS"
         const val AGENT_CALL_SILENCE = "dev.orbit.AGENT_CALL_SILENCE"
         const val AGENT_OPEN = "dev.orbit.AGENT_OPEN"
+        const val AGENT_MORNING_SEEN = "dev.orbit.AGENT_MORNING_SEEN"
         const val AGENT_CALL_RANG_OUT = "dev.orbit.AGENT_CALL_RANG_OUT"
         const val STOP_ACCESSORY_RING = "dev.orbit.STOP_ACCESSORY_RING"
         const val WITH_ME = "dev.orbit.WITH_ME"

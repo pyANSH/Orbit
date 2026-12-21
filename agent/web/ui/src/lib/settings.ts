@@ -192,6 +192,7 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'ai', label: 'Alarm mode', anchor: 'n-bypass', words: 'alarm bypass repeat', feat: 'agents' },
     { cat: 'ai', label: 'Gaming mode', anchor: 'n-gaming', words: 'game gaming play steam full screen silent quiet agents calls mcp meetings voice memory ram', feat: 'agents' },
     { cat: 'ai', label: 'Gaming mode during full-screen games', anchor: 'n-gaming-auto', words: 'game gaming automatic full screen agents', feat: 'agents' },
+    { cat: 'ai', label: 'Morning card', anchor: 'n-morning', words: 'morning overnight night summary finished failed waiting agents', feat: 'agents' },
     { cat: 'ai', label: 'Muted agents', anchor: 'n-muted', words: 'mute silence block quiet agents mcp claude codex', feat: 'agents' },
     { cat: 'ai', label: 'Usage and limits', anchor: 'n-usage', words: 'usage limit limits left remaining week hours spend spent cost price money dollars tokens claude calls wait counted', feat: 'agents' },
     { cat: 'conn', label: 'Home network', anchor: 'c-lan', words: 'lan wifi local trusted home networks rename label remove forget several' },

@@ -53,6 +53,9 @@ object Notifier {
     /** CTRL-CONTRACT 6: "<PC> is controlling this phone" (with Stop), and a PC asking for it while it's off. */
     const val CH_CONTROL = "pc_control"
 
+    /** The Morning card (PROTOCOL 63; low, no sound). */
+    const val CH_MORNING = "agent_morning"
+
     // Fixed notification ids; tags separate the per-item ones.
     const val ID_SERVICE = 1
     const val ID_RING = 2
@@ -112,6 +115,10 @@ object Notifier {
         nm.createNotificationChannel(
             ch(CH_CONTROL, "PC control", NotificationManager.IMPORTANCE_LOW,
                 "Shown while a PC controls or sees this phone through Orbithread, with Stop", silent = true),
+        )
+        nm.createNotificationChannel(
+            ch(CH_MORNING, "Morning card", NotificationManager.IMPORTANCE_LOW,
+                "Once a day after quiet hours: what your AI agents finished, what failed and what waits for you", silent = true),
         )
     }
 

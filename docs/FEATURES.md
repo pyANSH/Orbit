@@ -572,6 +572,10 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
 - Speak your answer: on an agent's call or an open question, tap Speak, say it, and the PC that asked writes it down
   with its own speech model (no internet, nothing kept); the text, or the answer it names, waits for you to send it.
   Without speech on that PC, the phone's on-device recognizer does it (Android 12+) [Android]
+- Agent calls read aloud: answer the call and the phone reads the question and its answers on the earpiece or your
+  headset (or the speaker), with an offline voice only. Speak your answer, then say "yes, send" or tap; approving a
+  command or a file edit always takes a tap. Settings → AI agents → Read questions aloud turns it off
+  ([PROTOCOL 40.1](PROTOCOL.md)) [Android]
 - `orbit hook`: Claude Code hooks without MCP. A short status when Claude finishes or needs you (island at the PC,
   phone when away), and tool permission prompts as Allow / Deny / Terminal on the island or a question on your phone;
   no answer in time = Claude asks in its terminal (Orbithread never allows by itself). Answering a tool prompt from
@@ -596,7 +600,11 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
 - Short, readable titles: a long question is cut to its first sentence and the rest goes into the details, so the
   island card and the phone's call screen never overflow [All]
 - Quiet hours (set them to your sleep schedule), Pause and muted agents: agents' messages wait in the inbox and
-  nothing shows or rings, on any device; one card tells you how many came in when the quiet time ends [PC]
+  nothing shows or rings, on any device; one card tells you how many came in when a pause ends [PC]
+- Morning card: once a day, when you are first back after quiet hours, one card says what agents finished, what failed
+  and what waits for you; each line opens its item. On the island and as a notification at the PC, or as a quiet
+  notification on the Android phone you pick up first, and nowhere else once you saw it. Made on your PC without AI;
+  Settings → AI agents → Quiet → Morning card ([PROTOCOL 63](PROTOCOL.md)) [PC, Android]
 - Gaming mode: by hand for a few hours, or by itself during full-screen games (Windows; on a Mac, an app of the
   Games category or from Steam covering a display). Agents stay quiet and only
   a call rings your phone; "Priority calls get through quiet time" off = nothing rings [PC]

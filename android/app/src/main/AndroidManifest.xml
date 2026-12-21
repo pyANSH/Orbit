@@ -38,6 +38,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Find my phone: the ring keeps playing with the screen off (held only while ringing, at most 30 s). -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- an answered agent call read aloud on the earpiece or a headset (PROTOCOL 40.1); a normal permission, never asked for -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- PROTOCOL 19.6: full-screen "Desk PC wants to send an SMS / call …" confirm, and a call ringing on the
          user's other phone (Notification.CallStyle). -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
@@ -125,6 +127,10 @@
     <uses-feature android:name="android.software.companion_device_setup" android:required="false" />
 
     <queries>
+        <!-- Android's text-to-speech, for an answered agent call -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
         <!-- excluded-apps picker -->
         <intent>
             <action android:name="android.intent.action.MAIN" />

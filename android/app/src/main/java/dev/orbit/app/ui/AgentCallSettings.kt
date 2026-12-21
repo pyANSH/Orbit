@@ -3,11 +3,16 @@ package dev.orbit.app.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.orbit.app.R
 import dev.orbit.app.agent.AgentCallCenter
+import dev.orbit.app.data.OrbitSettings
 import dev.orbit.app.find.LeftBehindHealth
+import kotlinx.coroutines.launch
 
 /**
  * Settings › Agent calls (docs/NOTES.md 6, "calls"): what this phone lets an agent's call do. A call follows Silent
@@ -18,6 +23,10 @@ import dev.orbit.app.find.LeftBehindHealth
 fun AgentCallsSection(label: Boolean = true) {
     val c = Orbit.colors
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val settings by remember { OrbitSettings.get(context).data }.collectAsStateWithLifecycle(null)
+    val read = settings?.readAgentCalls ?: true
+    val set: (Boolean) -> Unit = { on -> scope.launch { OrbitSettings.get(context).setReadAgentCalls(on) } }
     val tick = rememberResumeTick()
     val fullScreen = remember(tick) { LeftBehindHealth.fullScreenAllowed(context) }
     val dndAccess = remember(tick) { AgentCallCenter.dndAccess(context) }
@@ -41,6 +50,11 @@ fun AgentCallsSection(label: Boolean = true) {
                 },
                 icon = R.drawable.ic_bell, subtitleColor = if (bypass) c.muted else c.warn,
             ) { if (!dndAccess) TextBtn("Allow", { AgentCallCenter.openDndAccess(context) }) }
+            }
+            IndexedRow("Read questions aloud") {
+            Divider()
+            SettingRow("Read questions aloud", "After you answer a call, on the earpiece or your headset. A spoken answer then goes when you say “yes, send”",
+                { set(!read) }, icon = R.drawable.ic_speaker) { OrbitSwitch(read, set) }
             }
             Hint("An agent calls with a question it needs answered, once per question, and Orbithread limits how often. Which agents may call, and whether priority calls are on, is set on the PC: Settings → AI agents.")
         }

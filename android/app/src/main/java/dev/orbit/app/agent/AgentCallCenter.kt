@@ -83,6 +83,8 @@ object AgentCallCenter {
     private const val TAG = "agentcall"
     private const val TAG_MISSED = "agentcall-missed:"
     private const val TEST = "test:"
+    /** On the call screen's intent: the call ([key]) the user answered from its notification. */
+    const val EXTRA_ANSWERED = "answered"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val main = Handler(Looper.getMainLooper())
@@ -211,7 +213,7 @@ object AgentCallCenter {
         }
     }
 
-    private fun key(c: AgentCallBody) = "${c.pc}/${c.id}"
+    fun key(c: AgentCallBody) = "${c.pc}/${c.id}"
 
     private fun alertNow(app: Context, call: AgentCallBody): CallAlert = AgentCalls.alert(call.breaksThrough, ringerMode(app), dnd(app))
 
@@ -233,6 +235,13 @@ object AgentCallCenter {
     fun screenIntent(app: Context): PendingIntent {
         val i = Intent(app, AgentCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
         return PendingIntent.getActivity(app, 0x61636c, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    /** "Answer" on the notification: the call screen, which reads the question aloud right away (PROTOCOL 40.1). */
+    private fun answerIntent(app: Context, call: AgentCallBody): PendingIntent {
+        val i = Intent(app, AgentCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+            .putExtra(EXTRA_ANSWERED, key(call))
+        return PendingIntent.getActivity(app, 0x61636e, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
     private fun post(app: Context, a: AgentCalls.Active, ringing: Boolean, alert: CallAlert) {
@@ -258,7 +267,7 @@ object AgentCallCenter {
             .setWhen(a.since.toEpochMilli())
             .setShowWhen(true)
             .setContentIntent(screen)
-            .addAction(R.drawable.ic_send, "Answer", screen)
+            .addAction(R.drawable.ic_send, "Answer", answerIntent(app, call))
         // Mute while it makes a sound: the ringing stops on this phone, the question stays open (like a volume key).
         if (ringing && !alert.quiet) b.addAction(R.drawable.ic_bell_off, "Mute", Notifier.broadcast(app, ActionReceiver.AGENT_CALL_SILENCE))
         // Dismiss only once unlocked (Android 12+ asks; older ones open the call screen instead, ActionReceiver).

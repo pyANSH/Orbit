@@ -183,6 +183,7 @@ func (s *Server) quietReason() string {
 
 // agentKeptQuiet remembers a message hushed by the quiet time and arms the one timer for its end.
 func (s *Server) agentKeptQuiet(id string, until time.Time) {
+	s.morningArm() // the quiet hours have something to tell when they end
 	a := &s.amsg
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -195,10 +196,12 @@ func (s *Server) agentKeptQuiet(id string, until time.Time) {
 }
 
 // agentQuietEnd runs when the quiet time may be over: its timer fired, or the settings changed. Still quiet: it
-// waits for the new end. Over: one card and one toast for the hushed messages nobody read yet.
+// waits for the new end. Over: one card and one toast for the hushed messages nobody read yet, unless the Morning card
+// tells them (after the quiet hours, once a day: agentmorning.go).
 func (s *Server) agentQuietEnd() {
 	now := s.opt.Now()
 	cfg := s.cfg.Get()
+	morning := s.morningOwes(now)
 	a := &s.amsg
 	a.mu.Lock()
 	if a.quietStop != nil {
@@ -211,6 +214,11 @@ func (s *Server) agentQuietEnd() {
 	}
 	if hushed, _, until := s.agentHush("", "", now); hushed && !until.IsZero() { // still quiet: wait for its end
 		a.quietStop = s.opt.After(until.Sub(now), s.agentQuietEnd)
+		a.mu.Unlock()
+		return
+	}
+	if morning {
+		a.hushed = nil
 		a.mu.Unlock()
 		return
 	}
@@ -287,7 +295,7 @@ func (s *Server) agentSettings(c config.Config) map[string]any {
 		"questions": questionsMode(c), "quiet": q, "muted": append([]string{}, p.Muted...),
 		"fullPage": p.FullPage, "quietPriority": !p.QuietPriorityOff, "gaming": gaming, "gamingNow": s.gamingNow(p, now),
 		"quietNow": q.Active(now), "known": s.agentKnown(), "readNotifications": p.ReadNotifications,
-		"ladder": ladderView(p.Ladder), "presencePush": !p.PresencePushOff, "digestAt": digestAtView(c)}
+		"ladder": ladderView(p.Ladder), "presencePush": !p.PresencePushOff, "morning": !p.MorningOff, "digestAt": digestAtView(c)}
 	if q.Active(now) {
 		out["quietUntil"] = q.Ends(now).UTC()
 	}

@@ -30,7 +30,7 @@ enum class Block(vararg ids: String) {
     ALERTS("low-battery", "full-battery"),
     /** CalendarSection without its switch (the page's switch is that switch). */
     CALENDAR,
-    AGENT_CALLS("full-screen-calls", "priority-calls"),
+    AGENT_CALLS("full-screen-calls", "priority-calls", "read-calls"),
     ;
 
     val ids: List<String> = ids.toList()

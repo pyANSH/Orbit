@@ -266,6 +266,26 @@ func TestAgentAlarmFollowsPriorityOff(t *testing.T) {
 	}
 }
 
+// A call tells the phone whether its answer lets something run: a phone never sends such an answer by voice alone.
+func TestAgentCallTellsApproval(t *testing.T) {
+	q := newQuietEnv(t)
+	q.now = time.Date(2026, 11, 14, 10, 0, 0, 0, time.UTC)
+	v := q.callPost(`{"kind":"question","title":"Deploy?","options":["Yes","No"],"call":true}`)
+	calls := ofType(q.inbox(t, "android-1"), model.MsgAgentCall)
+	if len(calls) != 1 || !strings.Contains(string(calls[0].Body), `"approve":false`) {
+		t.Fatalf("a question: %+v", calls)
+	}
+	q.srv.amsg.mu.Lock()
+	m := *q.srv.agentFind(v.ID)
+	q.srv.amsg.mu.Unlock()
+	m.Tool = "Bash"
+	q.srv.agentRing(m)
+	calls = ofType(q.inbox(t, "android-1"), model.MsgAgentCall)
+	if len(calls) != 1 || !strings.Contains(string(calls[0].Body), `"approve":true`) {
+		t.Fatalf("a tool prompt: %+v", calls)
+	}
+}
+
 // The call times are kept with the inbox: a restart doesn't reset the budget; without the file (an older Orbit)
 // there are no calls yet.
 func TestAgentCallTimesSurviveRestart(t *testing.T) {

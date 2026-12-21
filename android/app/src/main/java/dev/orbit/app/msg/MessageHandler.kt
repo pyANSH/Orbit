@@ -166,6 +166,11 @@ object MessageHandler {
             dev.orbit.shared.AgentCalls.CALL_END -> if (paired != null) m.bodyAs<dev.orbit.shared.AgentCallEndBody>()?.let {
                 dev.orbit.app.agent.AgentCallCenter.onEnd(ctx, paired.id, it)
             }
+            // PROTOCOL 63: a paired PC's Morning card, and its end once it was seen on another device.
+            dev.orbit.shared.AgentMorning.CARD -> if (paired != null) m.bodyAs<dev.orbit.shared.AgentMorningBody>()?.let {
+                dev.orbit.app.agent.AgentMorningCard.show(ctx, paired.id, from, it)
+            }
+            dev.orbit.shared.AgentMorning.END -> if (paired != null) dev.orbit.app.agent.AgentMorningCard.end(ctx, paired.id)
             // PROTOCOL 22.2: media controls only from paired PCs (like ring); output_picker → tap-to-open notification.
             Msgs.MEDIA_CONTROL -> if (paired != null) m.bodyAs<MediaControlBody>()?.let { b ->
                 if (b.action == MediaControl.OUTPUT_PICKER) PhoneMedia.notifyOutputPicker(ctx, from)

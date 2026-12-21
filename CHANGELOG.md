@@ -22,6 +22,13 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   your Claude Code and Codex limits is used, with how many agents are working, on the right. An agent's question
   shows there with its answers. Put a GIF, a photo or a pixel loop on any key. Settings → **Open the deck when
   turned sideways** turns it off.
+- **Agent calls talk (Android).** Answer an agent's call and your phone reads the question and its answers aloud, on
+  the earpiece or your headset, or on the speaker. Tap **Speak**, say your answer, then say “yes, send” or tap it.
+  Approving a command or a file edit always takes a tap. It uses only voices that work without the internet.
+  Settings → AI agents → **Read questions aloud** turns it off.
+- **A Morning card after quiet hours.** Once a day, when you are first back at your PC or pick up your Android phone, one
+  card says what your agents finished overnight, what failed and what waits for you. Tap a line to open it. It replaces
+  the card that only counted messages. Settings → AI agents → **Morning card** turns it off.
 - **Far fewer settings, on every device.** Each feature is one row in Settings with one switch and one short page.
   Files, photos and screenshots are together, so are screens, mouse and keyboard (*Screens and control*), and coding
   mode with the power saver (*Coding and power*). All keyboard shortcuts are on one page that warns when two clash.

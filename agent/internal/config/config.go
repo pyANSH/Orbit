@@ -258,6 +258,8 @@ type AgentPrefs struct {
 	Ladder map[string]Ladder `json:"ladder,omitempty"`
 	// PresencePushOff: agents aren't told when the user leaves the PC or comes back (presence push).
 	PresencePushOff bool `json:"presencePushOff,omitempty"`
+	// MorningOff: no Morning card after the quiet hours (docs/PROTOCOL.md 63); the count card shows instead.
+	MorningOff bool `json:"morningOff,omitempty"`
 }
 
 // Ladder is the highest step per urgency: LadderIsland, LadderNotify or LadderRing ("" = LadderRing, the default).

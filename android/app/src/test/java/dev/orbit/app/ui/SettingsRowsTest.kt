@@ -38,12 +38,12 @@ class SettingsRowsTest {
                 page(Features.SCREEN) to 1, page(Features.CLIPBOARD) to 1, page(Features.SCREENSHOTS) to 0,
                 page(Features.FILES) to 0, page(Features.FIND) to 0, page(Features.MEDIA) to 0,
                 page(Features.ALERTS) to 2, page(Features.SYNC) to 0,
-                page(Features.CALENDAR) to 1, page(Features.NOTES) to 0, page(Features.MEETINGS) to 0, page(Features.AGENTS) to 2, page(Features.HOME) to 0,
+                page(Features.CALENDAR) to 1, page(Features.NOTES) to 0, page(Features.MEETINGS) to 0, page(Features.AGENTS) to 3, page(Features.HOME) to 0,
                 page(Features.OTHER_NOTIFICATIONS) to 2, page(Features.PHONE_MIC) to 0,
             ),
             counts,
         )
-        assertEquals(49, SettingsCats.ITEMS.size)
+        assertEquals(50, SettingsCats.ITEMS.size)
     }
 
     // A title the code hides must be indexed (a typo would always show).

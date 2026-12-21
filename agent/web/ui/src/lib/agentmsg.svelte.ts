@@ -316,6 +316,46 @@ export async function forgetSession(id: string) {
   try { await api(`/api/agent/sessions/${enc(id)}`, { method: 'DELETE' }); } catch (e) { sessions.list = before; throw e; }
 }
 
+// ---- the Morning card (docs/PROTOCOL.md 63): what agents did in the quiet hours, once a day ----
+export type MorningKind = 'waiting' | 'failed' | 'missed' | 'finished';
+export interface MorningOpen { kind: string; env: string; thread: string; label: string }
+export interface MorningLine { kind: MorningKind; id: string; session: string; agent: string; title: string; project: string; at: string; open?: MorningOpen }
+export interface Morning { title: string; at: string; lines: MorningLine[] }
+export const MORNING_KINDS: Record<MorningKind, { label: string; icon: string; tone: Tone }> = {
+  waiting: { label: 'Waits for you', icon: 'help', tone: 'wait' }, failed: { label: 'Failed', icon: 'alert', tone: 'error' },
+  missed: { label: 'Not answered in time', icon: 'clock', tone: 'muted' }, finished: { label: 'Finished', icon: 'check_circle', tone: 'ok' },
+};
+// normMorning: GET /api/agent/morning → the card, or null when there is none (or an older Orbit answers).
+export function normMorning(r: any): Morning | null {
+  const lines = (Array.isArray(r?.lines) ? r.lines : []).flatMap((l: any): MorningLine[] => {
+    const id = str(l?.id, 200), session = str(l?.session, 200);
+    if (!Object.hasOwn(MORNING_KINDS, str(l?.kind)) || (!id && !session)) return [];
+    const o = l.open, open = !id && normOpen(o) && str(o.thread) ? { kind: o.kind, env: str(o.env, 200), thread: str(o.thread, 200), label: normOpen(o)!.label } : undefined;
+    return [{ kind: l.kind, id, session, agent: str(l.agent, 80) || 'An agent', title: str(l.title, 200), project: str(l.project, 80), at: time(l.at), ...(open ? { open } : {}) }];
+  });
+  return lines.length ? { title: str(r.title, 200), at: time(r.at), lines } : null;
+}
+export const morning = $state<{ v: Morning | null }>({ v: null });
+// loadMorning: the inbox shows the card, so it is seen: it leaves the island and the phones.
+export async function loadMorning() {
+  try {
+    morning.v = normMorning(await api('/api/agent/morning', { timeout: 8000, raw: true }));
+    if (morning.v) await post('/api/agent/morning/seen', {});
+  } catch { /* an older Orbit: no card */ }
+}
+export async function closeMorning() {
+  const before = morning.v;
+  morning.v = null;
+  try { await post('/api/agent/morning/seen', { close: true }); } catch (e) { morning.v = before; throw e; }
+}
+// openMorningLine: the line's message full page, or its session's chat in its app. → what to say, if anything.
+export async function openMorningLine(l: MorningLine): Promise<string> {
+  if (l.id) return (await showMsg(l.id)) ? '' : 'This message was deleted';
+  if (!l.open) return '';
+  const r = await post('/api/agent/open', { kind: l.open.kind, env: l.open.env, thread: l.open.thread });
+  return str(r?.text, 200) || 'Opened';
+}
+
 // ---- settings (Settings → AI agents) ----
 export type Questions = 'auto' | 'orbit'; // kept for the settings API; Orbit always asks the questions now
 // How often agents may call, all of them together (docs/NOTES.md 6; the numbers are the agent's, agentcalls.go)
@@ -343,6 +383,7 @@ export interface AgentSettings {
   ladder: Record<string, Ladder>; // how far each urgency may go: "" = every agent, else one agent's (it wins)
   presencePush: boolean; // agents hear when the user leaves the PC and comes back
   digestAt: string; // the daily digest: "HH:MM" or "off"
+  morning: boolean; // the Morning card after quiet hours (docs/PROTOCOL.md 63)
 }
 export type Step = 'island' | 'notify' | 'ring';
 export type Ladder = { low?: Step; normal?: Step; urgent?: Step };
@@ -364,7 +405,7 @@ export function normLadder(r: any): Record<string, Ladder> {
 }
 export type Gaming = { auto: boolean; on: boolean; until?: string };
 export type GamingPatch = { auto?: boolean; on?: boolean; hours?: number };
-export type AgentSettingsPatch = Partial<Pick<AgentSettings, 'calls' | 'priority' | 'bypass' | 'pace' | 'questions' | 'quiet' | 'muted' | 'fullPage' | 'quietPriority' | 'readNotifications' | 'ladder' | 'presencePush' | 'digestAt'>> & { gaming?: GamingPatch };
+export type AgentSettingsPatch = Partial<Pick<AgentSettings, 'calls' | 'priority' | 'bypass' | 'pace' | 'questions' | 'quiet' | 'muted' | 'fullPage' | 'quietPriority' | 'readNotifications' | 'ladder' | 'presencePush' | 'digestAt' | 'morning'>> & { gaming?: GamingPatch };
 const names = (v: unknown) => (Array.isArray(v) ? v.filter((n): n is string => typeof n === 'string' && !!n.trim()) : []);
 // normSettings: an older Orbit sends only the call members: no quiet time, nobody muted, no gaming mode.
 export const normSettings = (r: any): AgentSettings => ({
@@ -375,7 +416,7 @@ export const normSettings = (r: any): AgentSettings => ({
   gaming: { auto: r?.gaming?.auto === true, on: r?.gaming?.on === true, until: time(r?.gaming?.until) || undefined },
   quietNow: r?.quietNow === true, quietUntil: time(r?.quietUntil) || undefined, gamingNow: r?.gamingNow === true, known: names(r?.known),
   ladder: normLadder(r?.ladder), presencePush: r?.presencePush !== false,
-  digestAt: r?.digestAt === 'off' || /^\d\d:\d\d$/.test(r?.digestAt ?? '') ? r.digestAt : '08:00',
+  digestAt: r?.digestAt === 'off' || /^\d\d:\d\d$/.test(r?.digestAt ?? '') ? r.digestAt : '08:00', morning: r?.morning !== false,
 });
 export const agentSettings = async () => normSettings(await api('/api/agent/settings', { timeout: 8000 }));
 export const putAgentSettings = async (s: AgentSettingsPatch) => normSettings(await api('/api/agent/settings', { method: 'PUT', body: s }));
