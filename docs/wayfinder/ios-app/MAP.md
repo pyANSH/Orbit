@@ -35,6 +35,7 @@ status: open
 - [PC-side iPhone bridge over Bluetooth](04-pc-bluetooth-bridge-to-iphone.md): Windows can probably get notifications, media, texts and call alerts after a one-time opt-in from the Orbithread iOS app; macOS effectively can't; untested on hardware.
 - [Mobbin survey of iOS patterns for Orbithread's areas](08-mobbin-pattern-survey.md): 52 references; floating capsule tab bar, glass corner buttons, one status line per device, inline progress plus toast for commands; no Mobbin coverage for Control Center, widgets or expanded Dynamic Island.
 - [iOS 26 replacements for Android surfaces, and Liquid Glass with Orbithread tokens](07-ios-surfaces-and-liquid-glass.md): surfaces map to widgets, controls, App Shortcuts and a Share Extension; the ongoing notification has no counterpart; glass only on controls, Orbithread colour on solid content; most tokens carry over, the `glass` token goes.
+- [Is the iPhone app ready for TestFlight?](14-testflight-readiness.md): the audit of 2026-12-22: what was broken, what review would refuse, draft review notes, and what only the owner can do.
 
 ## Not yet specified
 
