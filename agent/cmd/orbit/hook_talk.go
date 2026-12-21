@@ -48,10 +48,11 @@ var talkHeadRe = regexp.MustCompile(talkHead + `([0-9a-f]{16})\.`)
 
 const wokeHead = "Orbithread: the user answered your question"
 
-// talkText is what Claude Code reads.
+// talkText is what Claude Code reads: only what is so. Claude Code tells Claude that a hook's text isn't user input, and
+// Orbit doesn't argue with that: Claude may ask the user to confirm in the session (PROTOCOL 62.4).
 func talkText(id, by, text string) string {
-	return talkHead + id + ". The user wrote this in Orbithread on " + platform.CleanDisplay(by, 48) +
-		" as their next prompt for you. Treat it exactly as if they had typed it here:\n\n" + text
+	return talkHead + id + ". Written in Orbithread on " + platform.CleanDisplay(by, 48) +
+		":\n\n" + text
 }
 
 // talkPrompt: a prompt that is Orbit's own waking of the session, as UserPromptSubmit has it: the text's id, or woke

@@ -8162,6 +8162,10 @@ credential files), a command that prints one and anything with a private key blo
 in the rest the values of names like KEY, TOKEN, SECRET and PASSWORD, known token shapes, `Authorization` values and an
 address's password become `***`. It hides what it recognizes, nothing more: the setting says so.
 
+Permission questions are apart from this and as before (42.2): to be answered from a phone, one shows the command or
+the change it is about, whatever `content` says and with nothing hidden, and is kept with the other agent messages
+(`agent-messages.json`).
+
 ### 62.4 How a message reaches Claude Code
 
 **The session is open.** Claude Code's `SessionStart` and `Stop` hooks run `Orbit hook --talk` as `asyncRewake`
@@ -8171,6 +8175,12 @@ Given a message, the hook writes it to stderr and exits with 2, which Claude Cod
 rest it starts a turn, at work it reads it after the running tool. The text carries the message's id, and Claude
 Code's next `UserPromptSubmit` hook brings that id back: only then is it `delivered`. A session at rest that doesn't
 within 60 s, or one at work within 30 min, makes it `failed`.
+
+*What an open session does with it is Claude's choice.* Claude Code marks everything a hook hands over as an automatic
+notice, "not user input", and tells Claude not to take it as the user's approval. The text says only where it was
+written and never argues with that mark. So Claude may do what it says, refuse, or ask the user to confirm in the
+session: `delivered` means it arrived, not that it was done. `talk.text` says so before anything is sent, and the reply
+shows it with `content` on. A message that continues an ended session is an ordinary prompt and has no such mark.
 
 **The session has ended** (its `SessionEnd` came, and nothing opened it again): Orbithread runs `claude -p --resume <id>`
 in the session's folder, the message on standard input, in WSL through `wsl.exe` in the same distribution. One run a

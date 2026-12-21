@@ -142,7 +142,7 @@
       {#if !notifsOn}<small>Turn on Phone notifications first.</small>{/if}</span>
       <button type="button" class="switch" role="switch" aria-checked={notifsOn && ag.readNotifications} aria-label="Let AI agents read phone notifications" disabled={agBusy || !notifsOn} onclick={() => ag && setAgent({ readNotifications: !ag.readNotifications }, ag.readNotifications ? 'Agents can’t read phone notifications' : 'Agents can read phone notifications')}></button></div>
     <div class="row" id="s-n-talk"><Icon name="message" /><span class="grow">Write to Claude Code sessions
-      <small>Send a message to a session from the Agent inbox. An open session gets it when it’s next listening. An ended one continues in the background on {host.here}.</small>
+      <small>Send a message to a session from the Agent inbox. An open session gets it when it’s next listening, marked as not typed by you, so Claude may refuse it or ask you to confirm. An ended one continues in the background on {host.here}.</small>
       <small>A phone or another PC can write only after you allow it in Permissions. Claude Code still asks before it runs what it always asks about. Codex and other agents can’t be written to.</small></span>
       <button type="button" class="switch" role="switch" aria-checked={ag.talk} aria-label="Write to Claude Code sessions" disabled={agBusy} onclick={() => ag && setAgent({ talk: !ag.talk }, ag.talk ? 'Nobody can write to sessions' : 'You can write to Claude Code sessions')}></button></div>
     <div class="row" id="s-n-content"><Icon name="file" /><span class="grow">Show code changes and output

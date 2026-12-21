@@ -19,7 +19,8 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   that very chat (after you sign in, if it was locked).
 - **Follow a Claude Code session and write to it.** Open a session in the Agent inbox, on the PC or on your Android
   phone: its steps, the files it changed with their diffs, its output and replies, and a box to send it a message.
-  An ended session goes on in the background. Both are off until you turn them on in Settings → AI agents, and each
+  Claude Code marks a message to an open session as not typed by you, so Claude may refuse it or ask you to confirm at
+  the PC. An ended session goes on in the background. Both are off until you turn them on in Settings → AI agents, and each
   phone needs the new *Write to AI agents* permission. Claude Code still asks before it runs what it always asks about.
   Codex and the other agents can be followed, not written to. Hooks in WSL: run `hook install claude --write` again.
 - **Your phone is a deck when you turn it sideways.** On Orbit Launcher's home, lay the phone on its side: music

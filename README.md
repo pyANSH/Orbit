@@ -268,7 +268,8 @@ itself. The Agent inbox lists the sessions running now, with each one's last ste
 
 **Follow a session and write to it.** Open a session in the Agent inbox, on the PC or on your Android phone. In
 *Settings → AI agents* you can turn on two things, both off by default: seeing the code changes and output of Claude
-Code sessions, and writing to them. An open session gets your message through its own hook; an ended one continues in the
+Code sessions, and writing to them. An open session gets your message through its own hook, which Claude Code
+marks as not typed by you, so Claude may refuse it or ask you to confirm at the PC; an ended one continues in the
 background. A phone or another PC also needs its own *Write to AI agents* permission. Claude Code still asks before it
 runs what it always asks about. Codex and the other agents can be followed, not written to.
 

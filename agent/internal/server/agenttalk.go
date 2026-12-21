@@ -633,7 +633,8 @@ func (s *Server) talkCan(key string, ss AgentSession, d auth.Decision) AgentTalk
 		return AgentTalk{Can: true, How: "live", Code: "quiet", Ask: d == auth.Ask,
 			Text: "This session isn't listening right now. A message waits until its next reply at the PC."}
 	}
-	return AgentTalk{Can: true, How: "live", Ask: d == auth.Ask}
+	return AgentTalk{Can: true, How: "live", Ask: d == auth.Ask,
+		Text: "Claude Code marks a message from here as not typed by you. Claude may refuse it, or ask you to confirm at the PC."}
 }
 
 // talkEnded lists the ended sessions that can be continued, newest first, without their steps.
