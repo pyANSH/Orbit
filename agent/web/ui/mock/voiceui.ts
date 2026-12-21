@@ -26,8 +26,8 @@ export function voiceUi(voice: Record<string, any>) {
     meeting: key('win+ctrl+shift+m'), record: key('win+ctrl+shift+r'), claude: { claude: key(), claudeChat: key('win+ctrl+shift+q'), claudeNew: key(), claudeTerminal: key(), claudeLang: key() } };
   const vkey: Record<string, any> = { supported: true, launcher: 'search', key: 'Alt+Space', claudeSupported: true, found: true, fallback: true, fallbackModel: '', meetModel: '', meetSpeech: '', fastModel: 'haiku', mic: true, installed: true, installing: false };
   const offer = (ms: number, cpu: number, free: number, battery?: object) => ({ v: 1, allowed: true, models: [{ id: 'heavy', name: 'Heavy (Parakeet 0.6B)', ms }], cores: 16, cpu, memFree: free * 2 ** 30, memAll: 32 * 2 ** 30, battery, jobs: 0 });
-  const work: Record<string, any> = { name: 'Laptop', auto: true, kinds: [{ id: 'dictation', where: 'auto', last: { device: 'desk-pc', name: 'Studio PC', at: '', ms: 640 } }], here: offer(2600, 0.2, 5),
-    devices: [{ id: 'desk-pc', name: 'Studio PC', kind: 'pc', os: 'windows', known: true, can: ['dictation'], via: 'lan', rtt: 3, offer: offer(610, 0.08, 21) },
+  const work: Record<string, any> = { name: 'Laptop', auto: true, kinds: [{ id: 'dictation', where: 'auto', last: { device: 'desk-pc', name: 'Studio PC', at: '', ms: 640 } }, { id: 'meetings', where: 'desk-pc', last: { device: 'desk-pc', name: 'Studio PC', at: '', ms: 910 } }], here: offer(2600, 0.2, 5),
+    devices: [{ id: 'desk-pc', name: 'Studio PC', kind: 'pc', os: 'windows', known: true, can: ['dictation', 'meetings'], via: 'lan', rtt: 3, offer: offer(610, 0.08, 21) },
       { id: 'attic', name: 'Attic server', kind: 'pc', os: 'linux', known: true, can: [], why: 'Do heavy work for this device is denied on Attic server' }] };
   const turns: any[] = [];
   let seq = 0;

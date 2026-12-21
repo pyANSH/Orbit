@@ -20,7 +20,7 @@ import (
 const workLookOld = 5 * time.Second // while the page is open the devices are asked again when what's known is older
 
 // workKindsOn are the kinds that can run elsewhere.
-var workKindsOn = []string{config.WorkDictation}
+var workKindsOn = []string{config.WorkDictation, config.WorkMeetings}
 
 type workView struct {
 	Kinds   []workKindView   `json:"kinds"`

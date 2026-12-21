@@ -118,6 +118,20 @@ func (s *Server) workRanked(kind string) []string {
 	return ids
 }
 
+// workSwitch: a job of many stretches moves from device dev to better now. Only when that one is much quicker, or put
+// in front by hand: moving has a cost, its model may not be loaded.
+func (s *Server) workSwitch(kind, dev, better string) bool {
+	c := s.cfg.Get().Voice
+	if slices.Contains(c.Work.Order, better) {
+		return true
+	}
+	a, _ := s.workKnown(dev)
+	b, _ := s.workKnown(better)
+	want := workModelFor(c, kind)
+	now := workEstimate(a.offer, want, true, a.rtt)
+	return now == 0 || workEstimate(b.offer, want, true, b.rtt) < now/2
+}
+
 // workModelFor is the speech model chosen here for a kind.
 func workModelFor(c config.Voice, kind string) string {
 	if kind == config.WorkMeetings {

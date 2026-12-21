@@ -359,7 +359,8 @@ func (v *voiceState) catchAfter(r *meetRun, d recDone, skipped []voice.Place) (i
 	}
 	j := &catchJob{dir: d.dir, model: r.model, from: d.from, gaps: d.gaps, places: places, t: t, d: d}
 	j.t.All = true
-	if r.heavy != nil { // the meeting's own instance, one more user: never loaded again
+	if r.far != nil { // read on another device, as the meeting was: opened when the pass starts (catchOpen)
+	} else if r.heavy != nil { // the meeting's own instance, one more user: never loaded again
 		if eng, rel, why := v.speechOpen(r.model); eng != nil {
 			j.eng, j.side, j.close = eng, catchSide(eng), rel
 		} else {
@@ -387,8 +388,11 @@ func (r *meetRun) keepLast(s voice.Stretch, text string, err error) {
 }
 
 // catchOpen loads model id for a pass that has none (after a restart, Read again): the light model, or the one by
-// id shared with whatever uses it already.
+// id shared with whatever uses it already; when meetings are read on another device, the reader that asks it.
 func (v *voiceState) catchOpen(id string) (voice.Transcriber, func(), error) {
+	if far := v.workPass(id); far != nil {
+		return far, far.Close, nil
+	}
 	if id == "" || id == config.SpeechLight {
 		eng, err := v.acquire()
 		if err != nil {
@@ -717,13 +721,16 @@ func (v *voiceState) catchOne(ctx context.Context, j *catchJob, p voice.Place) (
 	if samples == nil {
 		return "", true, nil
 	}
-	if v.catchLive() { // its card says what it waits for
-		v.catchShow()
+	far, away := j.eng.(*workReader) // on another device: nothing here has to wait or make room
+	if !away {
+		if v.catchLive() { // its card says what it waits for
+			v.catchShow()
+		}
+		if err := v.heavy.gate.enterBack(ctx, j.eng, !j.side, v.catchLive, v.catchSlots); err != nil {
+			return "", false, err
+		}
+		defer v.heavy.gate.leaveBack(j.eng)
 	}
-	if err := v.heavy.gate.enterBack(ctx, j.eng, !j.side, v.catchLive, v.catchSlots); err != nil {
-		return "", false, err
-	}
-	defer v.heavy.gate.leaveBack(j.eng)
 	c := &v.meet.catch
 	c.mu.Lock()
 	j.reading++
@@ -736,7 +743,11 @@ func (v *voiceState) catchOne(ctx context.Context, j *catchJob, p voice.Place) (
 		j.work(-1)
 		c.mu.Unlock()
 	}()
-	catchLow(func() { text, err = speechCtx(ctx, j.eng).Transcribe(samples) }) // counted (usage.go)
+	if away {
+		text, err = far.read(ctx, samples, "")
+	} else {
+		catchLow(func() { text, err = speechCtx(ctx, j.eng).Transcribe(samples) }) // counted (usage.go)
+	}
 	if err != nil {
 		return "", false, errors.New("couldn't read with the speech model: " + err.Error())
 	}

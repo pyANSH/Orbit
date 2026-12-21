@@ -501,7 +501,7 @@ func workPCM(samples []float32) []byte {
 
 // workWait is the longest a reading of n samples on device p may take before it's read elsewhere. That the device is
 // still there is watched meanwhile (workAlive), so this only ends a reading that is slow beyond hope.
-func workWait(p workPeer, model string, n int) time.Duration {
+func workWait(p workPeer, kind, model string, n int) time.Duration {
 	est := 0
 	for _, m := range p.offer.Models {
 		if m.ID == model && m.Ms > 0 {
@@ -518,6 +518,9 @@ func workWait(p workPeer, model string, n int) time.Duration {
 	d := 3 * time.Duration(est) * time.Millisecond * time.Duration(max(10*voice.Rate, n)) / (10 * voice.Rate)
 	if time.Since(p.used) > workKeep-time.Minute {
 		d += workColdWait
+	}
+	if kind == config.WorkMeetings { // nobody waits for it: it may stand behind the device's own work
+		d = 2*d + 10*time.Second
 	}
 	return min(max(3*time.Second, d)+p.rtt, 60*time.Second)
 }

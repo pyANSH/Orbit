@@ -99,6 +99,7 @@ type meetRun struct {
 	why    string // another model is chosen but the light one reads: why
 	eng    voiceEngine
 	heavy  heavyReader     // nil: the light model reads
+	far    *workReader     // it's read on another device (PROTOCOL 61, work_read.go); nil: here
 	own    bool            // heavy is the meeting's own, not the commands' (voice_meet_speech.go)
 	ctx    context.Context // ends when it stops
 	cancel context.CancelFunc
@@ -251,7 +252,11 @@ func (v *voiceState) meetOpen(c config.Voice) (*meetRun, error) {
 		return nil, err
 	}
 	r.mic = &voice.Cutter{VAD: r.micVAD, Who: voice.Me, Out: r.queue}
-	if id := c.MeetSpeech(); id != config.SpeechLight { // the commands' model, or the meeting's own (PROTOCOL 49.20)
+	if r.far = v.workMeeting(c); r.far != nil { // this computer's own model is loaded when it's needed
+		if id := c.MeetSpeech(); id != config.SpeechLight && heavyInstalled(id) {
+			r.model = id
+		}
+	} else if id := c.MeetSpeech(); id != config.SpeechLight { // the commands' model, or the meeting's own (PROTOCOL 49.20)
 		if r.heavy, r.own, r.why = v.meetSpeechOpen(c, id); r.heavy != nil {
 			r.model = id
 		}
@@ -289,6 +294,9 @@ func (v *voiceState) meetStop(why string) bool {
 	meetCount(r, left)
 	if r.heavy != nil {
 		v.meetSpeechClose(r)
+	}
+	if r.far != nil {
+		r.far.Close()
 	}
 	if !r.lean { // a lean one loaded no model (orbitsaver.go)
 		v.release()
@@ -592,6 +600,9 @@ func (r *meetRun) work(ctx context.Context) {
 	if r.heavy != nil { // the listener's commands go first (voice_heavy.go)
 		h := speechCounted(r.heavy, r.model, useMeeting)
 		read = func(s []float32) (string, error) { return r.v.heavyRead(ctx, h, s, false) }
+	}
+	if r.far != nil {
+		read = func(s []float32) (string, error) { return r.far.read(ctx, s, "") }
 	}
 	for {
 		select {

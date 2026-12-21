@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"orbit/internal/config"
+	"orbit/internal/platform"
+	"orbit/internal/voice"
 )
 
 // workReader reads stretches of sound on another device (PROTOCOL 61), and here when no device does: nothing said is
@@ -28,11 +30,15 @@ type workReader struct {
 	lang  string
 	use   string           // what readings here are counted as (usage.go)
 	lost  func(why string) // the device in use stopped answering (once a device)
+	// local reads with this computer's own model eng (id: which it is), for a meeting; nil: as a dictation, where the
+	// light model's reading stands when there is no other (errWorkHere)
+	local func(ctx context.Context, eng voice.Transcriber, id string, samples []float32) (string, error)
 
 	mu   sync.Mutex
 	plan []string // a dictation's devices, chosen when it started: Automatic doesn't move it halfway
 	dev  string   // the device in use ("" = none yet, or here)
-	eng  heavyReader
+	eng  voice.Transcriber
+	id   string // … which it is
 	free func()
 	why  string // the model couldn't be loaded here
 }
@@ -57,7 +63,7 @@ func (r *workReader) read(ctx context.Context, samples []float32, lang string) (
 	if plan != nil && s.cfg.Get().Voice.Work.Where(r.kind) == config.WorkAuto {
 		ids = slices.DeleteFunc(slices.Clone(plan), func(id string) bool { p, _ := s.workKnown(id); return time.Now().Before(p.down) })
 	}
-	if dev != "" && slices.Contains(ids, dev) && ids[0] != dev { // stay with it
+	if dev != "" && slices.Contains(ids, dev) && ids[0] != dev && !s.workSwitch(r.kind, dev, ids[0]) { // stay with it
 		ids = append([]string{dev}, slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return id == dev })...)
 	}
 	why := ""
@@ -75,7 +81,7 @@ func (r *workReader) read(ctx context.Context, samples []float32, lang string) (
 			}
 		}
 		wctx, stop := context.WithCancelCause(ctx)
-		rctx, cancel := context.WithTimeout(wctx, workWait(p, r.model, len(samples)))
+		rctx, cancel := context.WithTimeout(wctx, workWait(p, r.kind, r.model, len(samples)))
 		go s.workAlive(rctx, id, stop)
 		t0 := time.Now()
 		out, err := s.workRead(rctx, id, r.model, lang, r.kind, samples)
@@ -105,7 +111,7 @@ func (r *workReader) read(ctx context.Context, samples []float32, lang string) (
 	r.dev = ""
 	r.mu.Unlock()
 	t0 := time.Now()
-	text, err := r.readHere(samples, lang)
+	text, err := r.readHere(ctx, samples, lang)
 	s.workRan(r.kind, "", int(time.Since(t0).Milliseconds()), why)
 	return text, err
 }
@@ -124,27 +130,58 @@ func (r *workReader) gone(id, dev, why string) {
 
 // readHere reads samples with this computer's own model, loaded now if it wasn't (errWorkHere: the light one is all
 // there is, and its reading stands).
-func (r *workReader) readHere(samples []float32, lang string) (string, error) {
-	if r.model == "" || r.model == config.SpeechLight {
+func (r *workReader) readHere(ctx context.Context, samples []float32, lang string) (string, error) {
+	light := r.model == "" || r.model == config.SpeechLight
+	if light && r.local == nil {
 		return "", errWorkHere
 	}
 	r.mu.Lock()
 	if r.eng == nil && r.why == "" {
-		if r.eng, r.free, r.why = r.v.speechOpen(r.model); r.eng == nil {
-			logf("heavy work: %s", r.why)
-		}
+		r.open(light)
 	}
-	eng := r.eng
+	eng, id, why := r.eng, r.id, r.why
 	r.mu.Unlock()
-	if eng == nil {
+	switch {
+	case eng == nil && r.local == nil:
 		return "", errWorkHere
+	case eng == nil:
+		return "", errors.New(why)
 	}
 	t0 := time.Now()
-	text, err := heavyCommand{v: r.v, eng: eng, wait: heavyWait(r.model), model: r.model, use: r.use, lang: lang}.Transcribe(samples)
-	if err == nil {
-		r.v.s.workNoted(r.model, len(samples), time.Since(t0))
+	var text string
+	var err error
+	if r.local != nil {
+		text, err = r.local(ctx, eng, id, samples)
+	} else {
+		text, err = heavyCommand{v: r.v, eng: eng.(heavyReader), wait: heavyWait(r.model), model: r.model, use: r.use, lang: lang}.Transcribe(samples)
+	}
+	if err == nil && id != config.SpeechLight && r.local == nil {
+		r.v.s.workNoted(id, len(samples), time.Since(t0))
 	}
 	return text, err
+}
+
+// open loads the model chosen here; a meeting's reader has the light one when that can't be (r.mu held).
+func (r *workReader) open(light bool) {
+	why := ""
+	if !light {
+		eng, free, w := r.v.speechOpen(r.model)
+		if eng != nil {
+			r.eng, r.id, r.free = eng, r.model, free
+			return
+		}
+		logf("heavy work: %s", w)
+		why = w
+	}
+	if r.local != nil {
+		eng, err := r.v.acquire()
+		if err == nil {
+			r.eng, r.id, r.free = eng, config.SpeechLight, r.v.release
+			return
+		}
+		why = "couldn't load the speech model: " + err.Error()
+	}
+	r.why = why
 }
 
 // warm tells the device that will read that sound is coming, so its model is loaded by then.
@@ -172,9 +209,54 @@ func (r *workReader) begin(ids []string) {
 func (r *workReader) Close() {
 	r.mu.Lock()
 	free := r.free
-	r.eng, r.free, r.why, r.dev = nil, nil, "", ""
+	r.eng, r.id, r.free, r.why, r.dev = nil, "", nil, "", ""
 	r.mu.Unlock()
 	if free != nil {
 		free()
 	}
+}
+
+// ---- meetings ------------------------------------------------------------------------------------------------------
+
+// workMeeting is a reader for the meeting that runs now, when meetings are read on another device (nil: they're read
+// here). Every stretch goes to the device that is best then; the recording stays on this computer, and what no device
+// answers for is read here.
+func (v *voiceState) workMeeting(c config.Voice) *workReader {
+	if v.s.opt.Demo || c.Work.Meetings == config.WorkHere {
+		return nil
+	}
+	r := &workReader{v: v, kind: config.WorkMeetings, model: c.MeetSpeech(), use: useMeeting, lost: v.workMeetLost,
+		local: func(ctx context.Context, eng voice.Transcriber, id string, samples []float32) (string, error) {
+			if id == config.SpeechLight {
+				return speechCounted(eng, id, useMeeting).Transcribe(samples)
+			}
+			return v.heavyRead(ctx, speechCounted(eng, id, useMeeting), samples, false) // the listener's commands go first
+		}}
+	go r.warm(v.s.workCan(config.WorkMeetings))
+	return r
+}
+
+// workPass is workMeeting for a pass over a recording (voice_catchup.go): with the model the pass has, and here only
+// when nothing live needs the processor.
+func (v *voiceState) workPass(model string) *workReader {
+	if v.s.opt.Demo || v.s.cfg.Get().Voice.Work.Meetings == config.WorkHere {
+		return nil
+	}
+	return &workReader{v: v, kind: config.WorkMeetings, model: model, use: useMeeting,
+		local: func(ctx context.Context, eng voice.Transcriber, _ string, samples []float32) (text string, err error) {
+			if err := v.heavy.gate.enterBack(ctx, eng, !catchSide(eng), v.catchLive, v.catchSlots); err != nil {
+				return "", err
+			}
+			defer v.heavy.gate.leaveBack(eng)
+			catchLow(func() { text, err = speechCtx(ctx, eng).Transcribe(samples) })
+			return text, err
+		}}
+}
+
+const workCardID = "voice-work"
+
+// workMeetLost says on the island that the meeting is read here now.
+func (v *voiceState) workMeetLost(why string) {
+	v.s.ShowCard(platform.IslandCard{ID: workCardID, Kind: "info", Icon: "mic", Title: "The meeting is read on this computer now",
+		Text: why, Until: time.Now().Add(8 * time.Second)}, nil)
 }

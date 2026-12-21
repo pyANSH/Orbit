@@ -406,6 +406,53 @@ func workLaptopProc(p *workProc) {
 	again()
 	remote("the helper started again")
 
+	// a meeting: read there, then the network goes and the rest is read here; the recording never leaves the laptop
+	meetSupported, meetHasOutput = func() bool { return true }, func() bool { return true }
+	meetLoopback = func(func([]byte)) (audio.Stream, error) { return &fakeMic{done: make(chan struct{})}, nil }
+	p.cfg.Update(func(c *config.Config) error {
+		c.Voice.Enabled, c.Voice.Meeting.Record, c.Voice.Meeting.AskOff, c.Voice.Work.Meetings = true, true, true, id
+		return nil
+	})
+	if err := v.meetStart(); err != nil {
+		p.Fatal(err)
+	}
+	r := v.meetNow()
+	stretch := func(i int) {
+		x := voiceSamples(nil, pcm)
+		from := r.rec.from + i*20*voice.Rate
+		r.rec.recAudio(true, from, x)
+		r.queue(voice.Stretch{Who: voice.Me, From: from, To: from + len(x), Samples: x})
+	}
+	lines := func() []voice.Line { r.mu.Lock(); defer r.mu.Unlock(); return r.t.Lines() }
+	where := func() string {
+		a := p.srv.workAsks()
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		return a.last[config.WorkMeetings].Device
+	}
+	stretch(1)
+	p.wait("the meeting's line from the helper", 30*time.Second, func() bool { return len(lines()) == 1 })
+	if where() != id {
+		p.Error("the meeting was read here")
+	}
+	stretch(2)
+	mid(link("down"))()
+	p.wait("the meeting's line from here", 30*time.Second, func() bool { return len(lines()) == 2 })
+	if where() != "" {
+		p.Error("the meeting's second line wasn't read here")
+	}
+	for i, l := range lines() {
+		check(fmt.Sprintf("the meeting's line %d", i+1), l.Text)
+		p.Logf("the meeting's line %d: %q", i+1, l.Text)
+	}
+	v.meetStop("")
+	v.meet.notes.Wait()
+	link("up")()
+	exec.Command("ip", "route", "add", "default", "via", "192.168.77.2").Run()
+	exec.Command("ping", "-c1", "-W3", "192.168.77.2").Run()
+	again()
+	p.cfg.Update(func(c *config.Config) error { c.Voice.Enabled = false; return nil })
+
 	// addresses that aren't the helper's: nothing goes there
 	for _, u := range []string{"http://1.1.1.1/x", "http://192.168.77.3:17801/x", "http://100.64.0.9:17800/x", "http://127.0.0.1:17800/x", "http://desk.lan/x"} {
 		r, _ := http.NewRequest("POST", u, strings.NewReader("sound"))
