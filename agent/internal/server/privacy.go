@@ -154,6 +154,7 @@ func (s *Server) publishPrivacy() {
 		logf("Orbithread paused until %s", v.PausedUntil.Local().Format("15:04"))
 	case !v.Paused && old.Paused:
 		logf("Orbithread resumed")
+		s.talkRunWaiting() // what devices wrote to ended sessions before the pause (agenttalk.go)
 	}
 	s.events.PublishLocal("privacy", v)
 	if v.Off != old.Off && s.opt.OnOff != nil { // the tray's "Turn Orbit off" / "Turn Orbit on"

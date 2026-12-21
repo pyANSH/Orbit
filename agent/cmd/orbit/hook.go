@@ -52,6 +52,8 @@ type claudeHook struct {
 	NotificationType string            `json:"notification_type"`
 	StopHookActive   bool              `json:"stop_hook_active"`
 	LastMessage      string            `json:"last_assistant_message"`
+	Source           string            `json:"source"`        // SessionStart: startup, resume, clear, compact, fork
+	Response         json.RawMessage   `json:"tool_response"` // PostToolUse: what the tool gave back (hook_talk.go)
 	Error            string            `json:"error"`
 }
 
@@ -80,6 +82,18 @@ type hookPost struct {
 	App      string   `json:"app,omitempty"`    // the app the agent runs in ("T3 Code"), hookApp
 	Tell     bool     `json:"tell,omitempty"`   // Orbit mcp: the presence note in the answer goes to the agent at once
 	Open     *openRef `json:"open,omitempty"`   // the app's chat to go back to ("Open in T3 Code"), hookOpen
+	// Writing to a session (hook_talk.go, server.hookEvent)
+	Talks      bool   `json:"talks,omitempty"`
+	Headless   bool   `json:"headless,omitempty"`
+	Distro     string `json:"distro,omitempty"`
+	Run        string `json:"run,omitempty"`
+	TalkID     string `json:"talkId,omitempty"`
+	Woke       bool   `json:"woke,omitempty"`
+	StopActive bool   `json:"stopActive,omitempty"`
+	// content is the change, output or reply Orbit may ask for (hookAnswer.Content), command the whole command of an
+	// output; neither is in the event itself
+	content *server.AgentItem
+	command string
 	// hookName: the agent's own event name ("PostToolUse"), for context printed back to it (hookContext); never sent
 	hookName string
 }
@@ -118,6 +132,7 @@ func runHook(args []string) (code int) {
 	wait := fs.Int("wait", 0, "seconds a permission request waits for your answer at most (default: 90 at the PC, 600 away)")
 	remote := fs.String("remote", "", "Orbithread runs on this PC of your tailnet (an agent machine paired with orbit agent-pair, PROTOCOL 46)")
 	wake := fs.Bool("wake", false, "Claude Code's Stop (an asyncRewake hook): wait for a late answer to its Orbithread question and wake it (exit 2)")
+	talk := fs.Bool("talk", false, "Claude Code's SessionStart and Stop (asyncRewake hooks): wait for what you write to the session in Orbithread and hand it over (exit 2)")
 	fs.Usage = func() {
 		fmt.Fprintln(os.Stderr, "usage: Orbithread hook [claude|codex|gemini|cursor|opencode] [--wait S] [--remote PC]   (the agent's hook event: JSON on stdin)\n"+
 			"       Orbithread hook copilot [--remote PC] <event>  (a GitHub Copilot CLI hook: JSON on stdin)\n"+
@@ -184,6 +199,9 @@ func runHook(args []string) (code int) {
 	ev.Branch, ev.App, ev.Open = gitBranch(ev.Project), hookApp(os.Getenv), hookOpen(os.Getenv, readSmall)
 	if *remote == "" { // a pid means nothing on another machine
 		ev.PID = os.Getppid()
+		if src == "claude" {
+			talkFields(&ev, *talk, os.Getenv)
+		}
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -198,8 +216,8 @@ func runHook(args []string) (code int) {
 		printed = true
 		os.Stdout.Write(append(out, '\n'))
 	}
-	if *wake && ev.Event == "stop" && *remote == "" {
-		if text := hookWake(ctx, o, os.Getppid()); text != "" {
+	if *remote == "" && src == "claude" && (ev.hookName == "Stop" || ev.hookName == "SessionStart") {
+		if text := hookWait(ctx, o, ev, *wake && ev.Event == "stop"); text != "" {
 			fmt.Fprintln(os.Stderr, text) // Claude Code shows it to Claude as a system reminder
 			return 2                      // asyncRewake: wakes the idle session
 		}
@@ -222,10 +240,10 @@ func parseClaudeHook(b []byte) (claudeHook, error) {
 	}
 	str("hook_event_name", &h.Event)
 	for k, dst := range map[string]*string{"session_id": &h.SessionID, "cwd": &h.Cwd, "tool_name": &h.ToolName, "message": &h.Message, "prompt": &h.Prompt,
-		"notification_type": &h.NotificationType, "last_assistant_message": &h.LastMessage, "error": &h.Error} {
+		"notification_type": &h.NotificationType, "last_assistant_message": &h.LastMessage, "error": &h.Error, "source": &h.Source} {
 		str(k, dst)
 	}
-	h.ToolInput = raw["tool_input"]
+	h.ToolInput, h.Response = raw["tool_input"], raw["tool_response"]
 	if v, ok := raw["stop_hook_active"]; ok && json.Unmarshal(v, &h.StopHookActive) != nil {
 		log.Printf("%s: field \"stop_hook_active\" isn't true or false; ignored", h.Event)
 	}
@@ -244,9 +262,12 @@ func claudeEvent(h claudeHook) (hookPost, bool) {
 	}
 	switch h.Event {
 	case "SessionStart":
-		ev.Event = "start"
+		ev.Event, ev.Kind = "start", h.Source
 	case "UserPromptSubmit":
-		ev.Event, ev.Text = "prompt", promptText(h.Prompt)
+		ev.Event = "prompt"
+		if ev.Text, ev.TalkID, ev.Woke = talkPrompt(h.Prompt); ev.TalkID == "" && !ev.Woke {
+			ev.Text = promptText(h.Prompt)
+		}
 	case "PreToolUse", "SubagentStart", "SubagentStop":
 		ev.Event = "working" // the session is busy; approvals come with PermissionRequest
 	case "PostToolUse", "PostToolUseFailure": // the tool ran (or failed): a question about it was answered in the terminal
@@ -254,6 +275,7 @@ func claudeEvent(h claudeHook) (hookPost, bool) {
 		if h.Event == "PostToolUse" { // the plan as the agent just wrote it (a failed write changed nothing)
 			ev.Done, ev.Total = planProgress(h.ToolName, h.ToolInput)
 		}
+		ev.content, ev.command = toolItem(h)
 	case "PermissionRequest":
 		if h.ToolName == "AskUserQuestion" || h.ToolName == "ExitPlanMode" { // answered in the terminal only (they need updatedInput)
 			ev.Event, ev.Kind, ev.Text = "needs", "input", map[bool]string{true: "Claude has a question for you", false: "Claude wants to leave plan mode"}[h.ToolName == "AskUserQuestion"]
@@ -277,9 +299,10 @@ func claudeEvent(h claudeHook) (hookPost, bool) {
 		}
 	case "Stop":
 		ev.Event, ev.Text = "stop", hookText(h.LastMessage)
-		if h.StopHookActive { // another stop hook keeps Claude going
-			ev.Event, ev.Text = "working", ""
+		if h.StopHookActive { // another stop hook keeps Claude going, or Orbit's own woke it: Orbit knows which
+			ev.Event, ev.StopActive = "working", true
 		}
+		ev.content = replyItem(h.LastMessage)
 	case "StopFailure":
 		ev.Event, ev.Text = "stop", "Stopped: "+platform.CleanDisplay(cmpOr(h.Error, h.LastMessage), 120)
 	case "SessionEnd":
@@ -555,6 +578,7 @@ func deliverHook(ctx context.Context, o *mcpOrbit, ev hookPost, suggestions []js
 	case st != http.StatusOK:
 		log.Print(refusal(st, b))
 	default:
+		sendContent(ctx, o, ev, b)
 		return hookContext(ev.hookName, b)
 	}
 	return nil

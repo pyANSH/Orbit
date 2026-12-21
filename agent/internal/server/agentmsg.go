@@ -996,6 +996,8 @@ func (s *Server) agentPutSettings(w http.ResponseWriter, r *http.Request) {
 		Ladder        *map[string]config.Ladder `json:"ladder"`       // replaces the whole ladder; {} = today's behaviour
 		PresencePush  *bool                     `json:"presencePush"` // agents hear when the user leaves the PC
 		Morning       *bool                     `json:"morning"`      // the Morning card after the quiet hours (PROTOCOL 63)
+		Talk          *bool                     `json:"talk"`         // the user may write to a session (PROTOCOL 62)
+		Content       *bool                     `json:"content"`      // sessions keep code changes, output and replies
 		DigestAt      *string                   `json:"digestAt"`     // "HH:MM" or "off"
 		Gaming        *struct {
 			Auto  *bool   `json:"auto"`
@@ -1097,6 +1099,12 @@ func (s *Server) agentPutSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.Ladder != nil {
 			c.Agents.Ladder = ladder
+		}
+		if in.Talk != nil {
+			c.Agents.Talk = *in.Talk
+		}
+		if in.Content != nil {
+			c.Agents.Content = *in.Content
 		}
 		if in.PresencePush != nil {
 			c.Agents.PresencePushOff = !*in.PresencePush

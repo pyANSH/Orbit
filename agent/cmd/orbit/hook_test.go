@@ -28,7 +28,7 @@ func TestClaudeEvent(t *testing.T) {
 		in   string
 		want string // the hookPost as JSON; "" = ignored
 	}{
-		{`{"session_id":"s","cwd":"/p","hook_event_name":"SessionStart","source":"startup"}`, `{"event":"start","agent":"Claude Code","session":"s","project":"/p"}`},
+		{`{"session_id":"s","cwd":"/p","hook_event_name":"SessionStart","source":"startup"}`, `{"event":"start","agent":"Claude Code","session":"s","project":"/p","kind":"startup"}`},
 		{`{"session_id":"s","hook_event_name":"UserPromptSubmit","prompt":"hi"}`, `{"event":"prompt","agent":"Claude Code","session":"s","text":"hi"}`},
 		{`{"session_id":"s","hook_event_name":"PreToolUse","tool_name":"Bash"}`, `{"event":"working","agent":"Claude Code","session":"s"}`},
 		{`{"session_id":"s","cwd":"/p","hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"npm test","description":"Run tests"},"permission_suggestions":` + sugg + `}`,
@@ -50,7 +50,7 @@ func TestClaudeEvent(t *testing.T) {
 			`{"event":"needs","agent":"Claude Code","session":"s","kind":"input","text":"Pick a file"}`},
 		{`{"session_id":"s","hook_event_name":"Notification","message":"Signed in","notification_type":"auth_success"}`, ``},
 		{`{"session_id":"s","hook_event_name":"Stop","stop_hook_active":false,"last_assistant_message":"All done."}`, `{"event":"stop","agent":"Claude Code","session":"s","text":"All done."}`},
-		{`{"session_id":"s","hook_event_name":"Stop","stop_hook_active":true,"last_assistant_message":"x"}`, `{"event":"working","agent":"Claude Code","session":"s"}`},
+		{`{"session_id":"s","hook_event_name":"Stop","stop_hook_active":true,"last_assistant_message":"x"}`, `{"event":"working","agent":"Claude Code","session":"s","text":"x","stopActive":true}`},
 		{`{"session_id":"s","hook_event_name":"StopFailure","error":"rate_limit","last_assistant_message":"API Error: Rate limit reached"}`,
 			`{"event":"stop","agent":"Claude Code","session":"s","text":"Stopped: rate_limit"}`},
 		{`{"session_id":"s","hook_event_name":"SessionEnd","reason":"other"}`, `{"event":"end","agent":"Claude Code","session":"s"}`},
@@ -367,8 +367,8 @@ func TestWriteClaudeSettings(t *testing.T) {
 		t.Fatalf("mode: %v", st.Mode())
 	}
 	b, _ := os.ReadFile(path)
-	if !strings.HasPrefix(string(b), "{\n  \"model\": \"opus\",\n  \"hooks\": {") || strings.Count(string(b), `"/usr/bin/orbit hook"`) != len(claudeHookEvents)-1 ||
-		strings.Count(string(b), `"/usr/bin/orbit hook --wake"`) != 1 || !strings.Contains(string(b), `"asyncRewake": true`) {
+	if !strings.HasPrefix(string(b), "{\n  \"model\": \"opus\",\n  \"hooks\": {") || strings.Count(string(b), `"/usr/bin/orbit hook"`) != len(claudeHookEvents)-2 ||
+		strings.Count(string(b), `"/usr/bin/orbit hook --wake --talk"`) != 1 || strings.Count(string(b), `"/usr/bin/orbit hook --talk"`) != 1 || !strings.Contains(string(b), `"asyncRewake": true`) {
 		t.Fatalf("written: %s", b)
 	}
 	// again: nothing written, no second backup

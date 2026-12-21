@@ -39,6 +39,9 @@ Settings, pairings, logs, clipboard history, Orbithread Notes, meeting recording
 device they belong to. Logs leave out message text, phone numbers and tokens; on a PC with voice on, they do note
 the commands and questions you say to Orbithread.
 
+With *Show code changes and output* on (off by default), a PC keeps what Claude Code changed, what its commands printed
+and its replies in memory only, for the devices you let see agent messages. Orbithread hides the secrets it recognizes; it can miss some.
+
 A PC also keeps, in Orbithread's data folder: AI agents' questions and your answers, what agents did in your last quiet
 hours for the Morning card (titles and a session's last line, until the next quiet hours; nothing of it goes to an AI), your *Ask Claude*
 chats, the words Dictation learned from you, daily numbers on meetings, speech models, dictations and Claude Code calls (numbers only,
@@ -93,7 +96,7 @@ Each of these is listed with what is sent and to whom. Everything not listed her
 | **Dictation cleanup** (PCs) | Only with *Clean up with Claude* on, after each dictation | The dictated text, with up to 150 of the words Dictation learned from you, goes to your Claude Code, as above. Audio is never sent to Anthropic. |
 | **Meeting answers** (PCs) | Only when you ask for an answer during a meeting | The last few minutes of the meeting's transcript (at most about 8,000 characters) and your *Instructions for Claude in meetings* go to your Claude Code, as above. Until you ask, the transcript stays in memory on your PC. |
 | **Meeting notes** (PCs) | Only with *Record meetings* and *Ask Claude* on, after a recorded meeting | The whole transcript goes to your Claude Code, which may look at the meeting's screenshots and your notes to write the notes. The audio is never sent to Anthropic. |
-| **AI agents you connect** | When an agent on your PC uses Orbithread (Orbithread MCP or hooks), or you answer an agent from your phone | What Orbithread gives that agent (your answers, notes it reads) goes wherever that agent sends it. Orbithread's hooks work with Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot CLI and opencode; each sends to its own provider (for Claude Code, Anthropic). Orbithread itself calls no AI service. |
+| **AI agents you connect** | When an agent on your PC uses Orbithread (Orbithread MCP or hooks), or you answer an agent from your phone | What Orbithread gives that agent (your answers, notes it reads) goes wherever that agent sends it. Orbithread's hooks work with Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot CLI and opencode; each sends to its own provider (for Claude Code, Anthropic). A message you write to a Claude Code session goes there too. Orbithread itself calls no AI service. |
 | **Home: Tuya's cloud** (PCs) | Only with *Home* on and a Tuya cloud project you set up | Requests signed with your project's key go to Tuya's cloud in the region you picked: your device list, device states and the commands you send. Tuya sees which devices are read or switched, and when. |
 | **Home: Hue discovery** (PCs) | Only when you press *Find bridges* with *Also ask Signify* ticked | One request with nothing of yours in it goes to Signify's `discovery.meethue.com`, which sees your network's public address. |
 | **Home: Home Assistant** (PCs) | Only with *Home* on and Home Assistant set up | Your access token and your requests go only to the Home Assistant address you typed. If that address is on the internet, your traffic goes there. |

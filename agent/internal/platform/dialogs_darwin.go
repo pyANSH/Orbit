@@ -44,6 +44,7 @@ var permTextMac = map[string]string{
 	auth.PermRunSaved:      "run a command you saved on this Mac and see its output",             // PROTOCOL 57
 	auth.PermWork:          "use this Mac for its heavy work: speech reading and Claude prompts", // PROTOCOL 61
 	auth.PermJobs:          "run a saved command on this Mac for an AI agent",                    // PROTOCOL 64
+	auth.PermPrompt:        "write to an AI agent on this Mac, which then works here",            // PROTOCOL 62
 	auth.PermMic:           "use its microphone as a microphone on this Mac",                     // PROTOCOL 29
 	auth.PermListen:        "play this Mac's sound on it",
 }

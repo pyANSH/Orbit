@@ -604,6 +604,27 @@ class OrbitApi(
 
     suspend fun agentMessages(): ApiResult<AgentMsgList> = vaultGet("/api/agent/messages")
 
+    // Agent sessions (PROTOCOL 42, 62): reading needs "notify", writing "agent_prompt" (off until the user allows it).
+
+    /** The sessions on that PC (404: a PC from before them). */
+    suspend fun agentSessions(): ApiResult<AgentSessionList> = vaultGet("/api/agent/sessions")
+
+    /** One session's page (404: gone, or a PC from before it). */
+    suspend fun agentSession(id: String): ApiResult<SessionView> = vaultGet("/api/agent/sessions/${queryEscape(id)}")
+
+    /**
+     * Writes [text] to a session. [resume]: the user knows it has ended and is continued in the background. 403 = not
+     * allowed for this phone, 409 = it can't be written to now. The PC may ask at its screen first. Never replayed: the
+     * first try may have counted.
+     */
+    suspend fun agentPrompt(session: String, text: String, resume: Boolean): ApiResult<SessionPrompt> =
+        exchange("POST", "/api/agent/prompts", readTimeoutMs = 75_000, idempotent = false,
+            write = jsonBody(encodeJson(SessionPromptRequest(session, text, resume)))) { conn -> decodeVault<SessionPrompt>(conn) }
+
+    /** Takes back a message nobody took yet, or stops its run in the background. */
+    suspend fun agentPromptStop(id: String): ApiResult<Unit> =
+        exchange("DELETE", "/api/agent/prompts/${queryEscape(id)}", readTimeoutMs = 15_000, idempotent = true, write = null) { conn -> readCapped(conn.inputStream, MAX_BODY); Unit }
+
     /** Answers an open question (409: closed meanwhile, or not one of its options). Not replayed: the first try may have counted. */
     suspend fun agentAnswer(id: String, answer: String): ApiResult<AgentMsg> =
         exchange("POST", "/api/agent/messages/${queryEscape(id)}/answer", readTimeoutMs = 15_000, idempotent = false,

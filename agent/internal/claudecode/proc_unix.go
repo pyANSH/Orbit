@@ -40,7 +40,7 @@ func Find() (string, error) {
 func start(cmd *exec.Cmd) (group, error) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.WaitDelay = 2 * time.Second
-	cmd.Env = append(os.Environ(), "PATH="+macPath(cmd.Path, os.Getenv("PATH")))
+	cmd.Env = append(cmd.Environ(), "PATH="+macPath(cmd.Path, os.Getenv("PATH")))
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}

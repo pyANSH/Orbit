@@ -21,7 +21,7 @@ func TestAgentHookEvents(t *testing.T) {
 	}{
 		// Codex hooks (https://developers.openai.com/codex/hooks): Claude Code's field names
 		{"codex", "", `{"session_id":"thr_123","transcript_path":"/workspace/.codex/rollout.jsonl","cwd":"/workspace","hook_event_name":"SessionStart","model":"gpt-5.5","source":"startup"}`,
-			`{"event":"start","agent":"Codex","session":"thr_123","project":"/workspace"}`},
+			`{"event":"start","agent":"Codex","session":"thr_123","project":"/workspace","kind":"startup"}`},
 		{"codex", "", `{"session_id":"thr_123","transcript_path":null,"cwd":"/workspace","hook_event_name":"UserPromptSubmit","model":"gpt-5.5","turn_id":"t1","prompt":"Make the\nlogin test pass"}`,
 			`{"event":"prompt","agent":"Codex","session":"thr_123","project":"/workspace","text":"Make the login test pass"}`},
 		{"codex", "", `{"session_id":"thr_123","transcript_path":null,"cwd":"/workspace","hook_event_name":"PermissionRequest","model":"gpt-5.5","permission_mode":"default","turn_id":"t1","tool_name":"Bash","tool_input":{"command":"cargo test","description":"Run the tests outside the sandbox"}}`,

@@ -187,6 +187,8 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'ai', label: 'How often agents may call', anchor: 'n-pace', words: 'pace often rarely normal limit budget calls per hour day ring phone agents', feat: 'agents' },
     { cat: 'ai', label: 'Daily digest', anchor: 'n-digest', words: 'digest daily summary routines reports morning time off', feat: 'agents' },
     ...(names.has('island') ? [{ cat: 'ai', label: 'Answers stay', anchor: 'i-answers', words: 'claude answer seconds keep close island read', feat: 'agents' }] : []),
+    { cat: 'ai', label: 'Write to Claude Code sessions', anchor: 'n-talk', words: 'send message prompt session claude code phone reply continue resume', feat: 'agents' },
+    { cat: 'ai', label: 'Show code changes and output', anchor: 'n-content', words: 'diff diffs files changed output tool replies session claude code', feat: 'agents' },
     { cat: 'ai', label: 'Agent hooks', anchor: 'n-hooks', words: 'hooks connect claude code codex cursor gemini opencode permission prompts', feat: 'agents' },
     { cat: 'ai', label: 'Ring through Silent', anchor: 'n-priority', words: 'priority break through silent do not disturb dnd', feat: 'agents' },
     { cat: 'ai', label: 'Alarm mode', anchor: 'n-bypass', words: 'alarm bypass repeat', feat: 'agents' },

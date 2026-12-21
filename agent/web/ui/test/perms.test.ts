@@ -45,6 +45,9 @@ describe('permissions', () => {
     expect(pc.filter((r) => r.other).map((r) => r.name)).toEqual(['mic', 'listen', 'run_saved']);
     expect(pc).toHaveLength(ALL.length);
   });
+  test('writing to AI agents is a permission of its own, for phones and PCs', () => {
+    for (const pc of [true, false]) expect(permRows(['agent_prompt'], { agent_prompt: 'deny' }, { pc })[0]).toMatchObject({ value: 'deny', other: false, text: { label: 'Write to AI agents' } });
+  });
   test('summary and decisions', () => {
     const rows = permRows(['power', 'media', 'files', 'ring'], { power: 'allow', media: 'allow', files: 'deny', ring: 'ask' }, { pc: false });
     expect(permSummary(rows)).toBe('2 allowed · 1 ask · 1 denied');

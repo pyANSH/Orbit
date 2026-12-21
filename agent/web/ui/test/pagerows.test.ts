@@ -105,14 +105,14 @@ describe('deep links land', () => {
     return [...out].sort();
   };
   test('the callers are the ones checked here', () => {
-    expect(callers()).toEqual(['conn', 'features', 'hm-devices', 'island', 'keys', 'lock', 'look', 'misc', 'modules', 'n-gaming-auto', 'pair', 'paired', 'pause', 'perms', 'privacy', 'saver', 'screen-view', 'voice-meeting', 'voice-record-on']);
+    expect(callers()).toEqual(['conn', 'features', 'hm-devices', 'island', 'keys', 'lock', 'look', 'misc', 'modules', 'n-content', 'n-gaming-auto', 'pair', 'paired', 'pause', 'perms', 'privacy', 'saver', 'screen-view', 'voice-meeting', 'voice-record-on']);
   });
   // Where each lands now that a feature's settings are on its page (lib/settings.ts placeOf): an old section that's
   // gone opens the feature page that took its rows, or the Features list when they went to several.
   test('each opens where its setting is now', () => {
     const lands = Object.fromEntries(callers().map((to) => [to, placeOf(to, win, here).page]));
     expect(lands).toEqual({
-      conn: 'conn', features: 'features', 'hm-devices': 'feature:home', island: 'feature:island', keys: 'keys', lock: 'perms', look: 'look', misc: 'misc', modules: 'features', 'n-gaming-auto': 'feature:agents', pair: 'pair',
+      conn: 'conn', features: 'features', 'hm-devices': 'feature:home', island: 'feature:island', keys: 'keys', lock: 'perms', look: 'look', misc: 'misc', modules: 'features', 'n-content': 'feature:agents', 'n-gaming-auto': 'feature:agents', pair: 'pair',
       paired: 'paired', pause: 'privacy', perms: 'perms', privacy: 'privacy', saver: 'feature:coding', 'screen-view': 'feature:screen', 'voice-meeting': 'feature:meetings', 'voice-record-on': 'feature:voice',
     });
   });
@@ -502,7 +502,7 @@ const COUNTS = {
   features: 18, general: 4, control: 21, look: 3, privacy: 4, perms: 3, misc: 3, keys: 2, file: 3, pair: 3, paired: 2, conn: 4, about: 4,
   'feature:clipboard': 1, 'feature:files': 1, 'feature:notifications': 2, 'feature:find': 0, 'feature:media': 0,
   'feature:screen': 6, 'feature:voice': 18, 'feature:automation': 5, 'feature:calls': 1, 'feature:island': 3, 'feature:quick-search': 2,
-  'feature:notes': 2, 'feature:meetings': 7, 'feature:agents': 17,
+  'feature:notes': 2, 'feature:meetings': 7, 'feature:agents': 19,
   'feature:music': 4, 'feature:coding': 13, 'feature:home': 12, 'feature:commands': 4,
 };
 describe('feature pages: what moved (Windows)', () => {

@@ -66,10 +66,6 @@ func Version(exe string) (string, error) {
 	return strings.TrimSpace(v), nil
 }
 
-// group is a started process with everything it starts: end kills them all and lets go of the group (once; later
-// calls do nothing).
-type group interface{ end() }
-
 // Proc is one Claude Code process: one conversation. Ask asks one question at a time; Close ends it and
 // everything it started.
 type Proc struct {

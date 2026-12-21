@@ -611,8 +611,17 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   machine; per machine: may ring my phone, Orbithread Notes; last used, remove (Settings → AI agents)
   ([PROTOCOL 46](PROTOCOL.md)) [PC]
 - Running now: the agent sessions Orbithread hears from (hooks and MCP), with working / needs you / done, at the top of
-  the Agent inbox; each hook session's last 20 steps (your prompts, the tools that ran: one line each, never file
-  contents or output) as a timeline, in memory only, also on `GET /api/agent/sessions` [PC]
+  the Agent inbox; each hook session's last 20 steps (your prompts, the tools that ran: one line each) as a timeline, in
+  memory only, also on `GET /api/agent/sessions` [PC]
+- A session's page: state, steps and, for Claude Code once you turn on *Show code changes and output*, the files it
+  changed with their diffs, its commands' output (cut to 8 KB) and its replies. Off by default, in memory only, never
+  logged; secrets Orbithread recognizes are hidden ([PROTOCOL 62](PROTOCOL.md)) [PC/Phone]
+- Write to a Claude Code session: an open one gets your message through its own hook (Claude Code marks it as
+  not typed by you, so Claude may refuse it or ask you to confirm at the PC), an ended one continues in
+  the background (`claude -p --resume`), also in WSL. Shows whether a message is waiting, handed over, delivered or
+  failed; take it back or stop the run. Off by default, and each phone or PC needs its own "Write to AI agents"
+  permission, which no trust level turns on. Claude Code's permission prompts still apply. Not for Codex and the other
+  agents: they have no way to take one ([PROTOCOL 62](PROTOCOL.md)) [PC/Phone]
 - Agent inbox: questions you answer from any device, reports, alerts, and "call me" (phones ring) [All]
 - Questions, alerts and calls show on the island and as a notification, never as a window over your work (unless
   you turn on "Open alerts and calls over everything"); Open brings up the page [PC]

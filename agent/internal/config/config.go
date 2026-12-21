@@ -260,6 +260,11 @@ type AgentPrefs struct {
 	PresencePushOff bool `json:"presencePushOff,omitempty"`
 	// MorningOff: no Morning card after the quiet hours (docs/PROTOCOL.md 63); the count card shows instead.
 	MorningOff bool `json:"morningOff,omitempty"`
+	// Talk: the user may write to an agent's session from the dashboard and from devices with the agent_prompt
+	// permission. Content: Orbit keeps a session's code changes, command output and replies, in memory. Both off by
+	// default (PROTOCOL 62).
+	Talk    bool `json:"talk,omitempty"`
+	Content bool `json:"content,omitempty"`
 }
 
 // Ladder is the highest step per urgency: LadderIsland, LadderNotify or LadderRing ("" = LadderRing, the default).

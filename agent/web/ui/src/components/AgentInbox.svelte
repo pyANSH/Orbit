@@ -10,12 +10,14 @@
   import Icon from './Icon.svelte';
   import MorningCard from './MorningCard.svelte';
   import { AGENT_FILTERS, agents, deleteAllMsgs, deleteMsg, filterMsgs, forgetSession, kindIcon, levelOf, loadAgentMsgs, loadSessions, markRead, openInApp, sessionLabel, sessions, showMsg, stateLabel, stepLine, when, waiting, type AgentFilter, type AgentMsg } from '../lib/agentmsg.svelte';
+  import AgentSessionView from './AgentSessionView.svelte';
   import { excerpt } from '../lib/markdown';
   import { reduced, toast } from '../lib/ui.svelte';
 
   const ms = (n: number) => (reduced() ? 0 : n);
   let panel: HTMLElement, filter = $state<AgentFilter>('all');
   let stepsOpen = $state<Record<string, boolean>>({}); // the sessions whose steps are shown
+  let openId = $state(''); // the session whose page is shown instead (PROTOCOL 62)
   const shown = $derived(filterMsgs(agents.list, filter));
   const counts = $derived(Object.fromEntries(AGENT_FILTERS.map((f) => [f.id, filterMsgs(agents.list, f.id).length])) as Record<AgentFilter, number>);
   const clearable = $derived(agents.list.some((m) => !waiting(m, agents.now))); // an open question stays until it's answered
@@ -27,7 +29,7 @@
     loadAgentMsgs();
     loadSessions();
     const t = window.setInterval(() => { agents.now = Date.now(); }, 15000);
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (openId) openId = ''; else close(); } };
     panel.addEventListener('keydown', key);
     return () => { clearInterval(t); panel?.removeEventListener('keydown', key); };
   });
@@ -43,6 +45,9 @@
       {#if clearable}<button type="button" class="btn sm ghost press" onclick={() => run(deleteAllMsgs())}><Icon name="trash" size={14} />Delete all</button>{/if}
       <button type="button" class="ib press" onclick={close} aria-label="Close" title="Close · Esc"><Icon name="close" /></button>
     </header>
+    {#if openId}
+      {#key openId}<AgentSessionView id={openId} onback={() => { openId = ''; loadSessions(); }} />{/key}
+    {:else}
     <MorningCard />
     {#if sessions.list.length}
       <section class="run" aria-labelledby="run-h">
@@ -63,6 +68,7 @@
                       {r.steps.length} {r.steps.length === 1 ? 'step' : 'steps'}<span class="chev" class:on={stepsOpen[r.id]}><Icon name="chevron_down" size={13} /></span>
                     </button>
                   {/if}
+                  <button type="button" class="stb press" onclick={() => (openId = r.id)} aria-label={`Open ${r.agent}${r.project ? ' in ' + r.project : ''}`}>Open<Icon name="chevron_right" size={13} /></button>
                 </span>
                 {#if stepsOpen[r.id] && r.steps.length}
                   <ol class="steps" id={`steps-${r.id}`} aria-label={`What ${r.agent} did lately, newest first`} transition:slide={{ duration: ms(180) }}>
@@ -76,6 +82,24 @@
                 {/if}
               </span>
               <button type="button" class="ib sm press x" onclick={() => run(forgetSession(r.id))} aria-label={`Hide ${r.agent}${r.project ? ' in ' + r.project : ''}`} title="Hide (comes back with its next update)"><Icon name="close" size={14} /></button>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+    {#if sessions.ended.length}
+      <section class="run" aria-labelledby="end-h">
+        <h3 id="end-h">Ended</h3>
+        <ul>
+          {#each sessions.ended as r (r.id)}
+            <li class="ss">
+              <span class="dot" aria-hidden="true"></span>
+              <span class="tx">
+                <span class="row1"><b>{r.agent}{#if r.project}<span class="pj"> · {r.project}</span>{/if}</b><time datetime={r.updated}>{when(r.updated, agents.now)}</time></span>
+                {#if r.detail}<span class="ex one">{r.detail}</span>{/if}
+                <button type="button" class="stb press" onclick={() => (openId = r.id)} aria-label={`Open the ended ${r.agent} session${r.project ? ' in ' + r.project : ''}`}>Open<Icon name="chevron_right" size={13} /></button>
+              </span>
+              <button type="button" class="ib sm press x" onclick={() => run(forgetSession(r.id))} aria-label={`Hide the ended ${r.agent} session`} title="Hide"><Icon name="close" size={14} /></button>
             </li>
           {/each}
         </ul>
@@ -115,6 +139,7 @@
       </ul>
       {#if shown.length}<p class="hint pad">Messages delete themselves after 30 days. A question you haven’t answered stays.</p>{/if}
     </div>
+    {/if}
   </div>
 </div>
 

@@ -222,7 +222,7 @@ const CONTROL_ALLOW = new Set(['power', 'media', 'ring', 'wake', 'scenes', 'rela
 const SCREEN = new Set(['screen_view', 'screen_control', 'commands']);
 
 // Heavy work (PROTOCOL 61) and agents’ jobs (64) are given on their own: denied at every level.
-const OWN = new Set(['heavy_work', 'agent_jobs']);
+const OWN = new Set(['heavy_work', 'agent_jobs', 'agent_prompt']);
 
 // trustPerms: the per-permission table a level stands for (what PATCH /api/paired sends alongside `trust`, so
 // agents that predate trust levels get the same result).
@@ -234,7 +234,8 @@ export function trustPerms(level: Exclude<Trust, 'custom'>, names: string[]): Re
   return out;
 }
 
-// run_saved (PROTOCOL 57), heavy_work (61) and agent_jobs (64) are given on their own, so they never change the level.
+// run_saved (PROTOCOL 57), heavy_work (61), agent_prompt (62) and agent_jobs (64) are given on their own, so they never
+// change the level.
 // trustOf: the level of a paired device: its `trust` field, else read from its permission table ("custom" when the
 // table matches no level).
 export function trustOf(p: Pick<Paired, 'trust' | 'perms'>): Trust {
