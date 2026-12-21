@@ -8207,7 +8207,8 @@ when a folder or MCP servers of this PC were chosen for Claude.
 
 `TestWork*` (two PCs in one process); `TestWorkTwoProcesses` (`ORBIT_WORK_REAL=<voice folder>`, Linux) runs two real Orbithread
 processes, each with its own data and network namespace, and real speech models: network dropped, helper killed, unpaired,
-not allowed, and addresses that aren't the helper's. Claude Code is a stand-in script there.
+not allowed, and addresses that aren't the helper's. Claude Code is a stand-in script there. `TestWorkClaudeReal` (`ORBIT_REAL_CLAUDE=<path>`)
+asks the helper's real Claude Code a question and one that follows it.
 
 ## 64. Agents' jobs on another paired PC (off by default)
 

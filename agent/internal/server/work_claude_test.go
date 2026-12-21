@@ -447,3 +447,54 @@ func TestWorkClaudeSweep(t *testing.T) {
 		t.Fatal(es)
 	}
 }
+
+// A question, and one that follows it, answered by the helper's real Claude Code (ORBIT_REAL_CLAUDE = its path).
+func TestWorkClaudeReal(t *testing.T) {
+	exe := os.Getenv("ORBIT_REAL_CLAUDE")
+	if exe == "" {
+		t.Skip("ORBIT_REAL_CLAUDE isn't set")
+	}
+	real := claudeStart
+	c := newWorkClaude(t)
+	fake := claudeStart
+	claudeFind = func() (string, error) { return exe, nil }
+	claudeStart = func(o claudecode.Options) (claudeConv, error) {
+		if !strings.Contains(o.Dir, workJobDirs) {
+			return fake(o)
+		}
+		c.cmu.Lock()
+		c.fopts = append(c.fopts, o)
+		c.cmu.Unlock()
+		return real(o)
+	}
+	c.use(config.WorkPrompts)
+	q := "Remember the number 4917. What do its digits add up to? Digits only."
+	c.v.claudeAsk(q)
+	wait := func(q string) string {
+		for i := 0; i < 900; i++ {
+			if x, ok := c.turn(q); ok && (x.State == turnDone || x.State == turnError) {
+				return x.A + x.Error
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		return ""
+	}
+	if a := wait(q); !strings.Contains(a, "21") {
+		t.Errorf("first answer %q", a)
+	}
+	q = "Which number did I ask you to remember? Digits only."
+	c.v.claudeAsk(q)
+	if a := wait(q); !strings.Contains(a, "4917") {
+		t.Errorf("second answer %q", a)
+	}
+	c.cmu.Lock()
+	defer c.cmu.Unlock()
+	if len(c.fopts) < 1 || len(c.here) > 0 {
+		t.Errorf("helper started %d, laptop %d", len(c.fopts), len(c.here))
+	}
+	for _, o := range c.fopts {
+		if _, err := os.Stat(o.Dir); err == nil {
+			t.Errorf("the job's folder is still there: %s", o.Dir)
+		}
+	}
+}
