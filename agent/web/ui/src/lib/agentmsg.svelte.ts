@@ -248,11 +248,11 @@ export async function deleteAllMsgs() {
 }
 
 // ---- live sessions (docs/PROTOCOL.md 42): agents Orbit heard from through hooks or MCP — "Running now" ----
-export type SessionState = 'idle' | 'working' | 'needs' | 'done';
+export type SessionState = 'idle' | 'working' | 'needs' | 'done' | 'ended'; // ended: it can be continued (PROTOCOL 62)
 // A step: a tool that ran (its one line: the command, the file) or what the user asked (PROTOCOL 42.4).
 export interface SessionStep { at: string; kind: 'tool' | 'prompt'; tool: string; text: string }
 export interface AgentSession { id: string; agent: string; project: string; state: SessionState; detail: string; source: 'hook' | 'mcp'; started: string; updated: string; steps: SessionStep[] }
-const SSTATES = ['idle', 'working', 'needs', 'done'];
+const SSTATES = ['idle', 'working', 'needs', 'done', 'ended'];
 // normSteps: a session's steps as Orbit sends them (oldest first) → well-formed ones, at most 20.
 export function normSteps(v: unknown): SessionStep[] {
   return (Array.isArray(v) ? v : []).flatMap((x): SessionStep[] => {
@@ -278,7 +278,7 @@ export function normSession(v: unknown): AgentSession | null {
   };
 }
 // sortSessions: needs you first, then working, ready, done; the latest first within each.
-const SRANK: Record<SessionState, number> = { needs: 0, working: 1, idle: 2, done: 3 };
+const SRANK: Record<SessionState, number> = { needs: 0, working: 1, idle: 2, done: 3, ended: 4 };
 export const normSessions = (v: unknown): AgentSession[] => (Array.isArray(v) ? v : []).map(normSession).filter((s): s is AgentSession => !!s)
   .sort((a, b) => SRANK[a.state] - SRANK[b.state] || ms(b.updated) - ms(a.updated) || (a.id < b.id ? -1 : 1));
 // sessionLabel: the chip on a "Running now" row.
@@ -287,16 +287,23 @@ export function sessionLabel(s: AgentSession): { text: string; tone: Tone } {
     case 'needs': return { text: 'Needs you', tone: 'wait' };
     case 'working': return { text: 'Working', tone: 'info' };
     case 'idle': return { text: 'Ready', tone: 'muted' };
+    case 'ended': return { text: 'Ended', tone: 'muted' };
     default: return { text: 'Done', tone: 'ok' };
   }
 }
 export const needsCount = (l: AgentSession[]) => l.filter((s) => s.state === 'needs').length;
 
-export const sessions = $state({ list: [] as AgentSession[], loaded: false });
+export const sessions = $state({ list: [] as AgentSession[], ended: [] as AgentSession[], loaded: false });
+// talkNews: the session whose page has news (the live "agenttalk" event, PROTOCOL 62): its open page reads it again.
+export const talkNews = $state({ id: '', n: 0 });
+export function onTalkEvent(data: unknown) {
+  const id = (data as { session?: unknown } | null)?.session;
+  if (typeof id === 'string') { talkNews.id = id; talkNews.n++; }
+}
 export async function loadSessions() {
   try {
     const r = await api('/api/agent/sessions', { timeout: 8000, raw: true });
-    sessions.list = normSessions(r.sessions); sessions.loaded = true;
+    sessions.list = normSessions(r.sessions); sessions.ended = normSessions(r.ended); sessions.loaded = true;
   } catch { /* an older Orbit: no live sessions */ }
 }
 // onSessionsEvent: the live "agentsessions" event carries the whole list, without the steps (they stay on the PC):
@@ -311,9 +318,10 @@ export function onSessionsEvent(data: unknown) {
 export const keepSteps = (next: AgentSession[], prev: AgentSession[]): AgentSession[] =>
   next.map((s) => (s.steps.length ? s : { ...s, steps: prev.find((p) => p.id === s.id)?.steps ?? [] }));
 export async function forgetSession(id: string) {
-  const before = sessions.list;
-  sessions.list = sessions.list.filter((s) => s.id !== id);
-  try { await api(`/api/agent/sessions/${enc(id)}`, { method: 'DELETE' }); } catch (e) { sessions.list = before; throw e; }
+  const before = sessions.list, ended = sessions.ended;
+  sessions.list = before.filter((s) => s.id !== id);
+  sessions.ended = ended.filter((s) => s.id !== id);
+  try { await api(`/api/agent/sessions/${enc(id)}`, { method: 'DELETE' }); } catch (e) { sessions.list = before; sessions.ended = ended; throw e; }
 }
 
 // ---- settings (Settings → AI agents) ----
@@ -341,6 +349,8 @@ export interface AgentSettings {
   quietNow: boolean; quietUntil?: string; gamingNow: boolean; // read-only: what is on right now
   known: string[]; // read-only: the agents that wrote, newest first
   ladder: Record<string, Ladder>; // how far each urgency may go: "" = every agent, else one agent's (it wins)
+  talk: boolean; // you can write to Claude Code sessions, from here and from devices you allow (PROTOCOL 62); off by default
+  content: boolean; // … and see their code changes, output and replies; off by default
   presencePush: boolean; // agents hear when the user leaves the PC and comes back
   digestAt: string; // the daily digest: "HH:MM" or "off"
 }
@@ -364,14 +374,14 @@ export function normLadder(r: any): Record<string, Ladder> {
 }
 export type Gaming = { auto: boolean; on: boolean; until?: string };
 export type GamingPatch = { auto?: boolean; on?: boolean; hours?: number };
-export type AgentSettingsPatch = Partial<Pick<AgentSettings, 'calls' | 'priority' | 'bypass' | 'pace' | 'questions' | 'quiet' | 'muted' | 'fullPage' | 'quietPriority' | 'readNotifications' | 'ladder' | 'presencePush' | 'digestAt'>> & { gaming?: GamingPatch };
+export type AgentSettingsPatch = Partial<Pick<AgentSettings, 'calls' | 'priority' | 'bypass' | 'pace' | 'questions' | 'quiet' | 'muted' | 'fullPage' | 'quietPriority' | 'readNotifications' | 'talk' | 'content' | 'ladder' | 'presencePush' | 'digestAt'>> & { gaming?: GamingPatch };
 const names = (v: unknown) => (Array.isArray(v) ? v.filter((n): n is string => typeof n === 'string' && !!n.trim()) : []);
 // normSettings: an older Orbit sends only the call members: no quiet time, nobody muted, no gaming mode.
 export const normSettings = (r: any): AgentSettings => ({
   calls: r?.calls === true, priority: r?.priority === true, bypass: r?.bypass === true, questions: r?.questions === 'orbit' ? 'orbit' : 'auto',
   pace: r?.pace === 'rarely' || r?.pace === 'often' ? r.pace : 'normal',
   quiet: normQuiet(r?.quiet), muted: names(r?.muted), fullPage: r?.fullPage === true, quietPriority: r?.quietPriority !== false,
-  readNotifications: r?.readNotifications === true,
+  readNotifications: r?.readNotifications === true, talk: r?.talk === true, content: r?.content === true,
   gaming: { auto: r?.gaming?.auto === true, on: r?.gaming?.on === true, until: time(r?.gaming?.until) || undefined },
   quietNow: r?.quietNow === true, quietUntil: time(r?.quietUntil) || undefined, gamingNow: r?.gamingNow === true, known: names(r?.known),
   ladder: normLadder(r?.ladder), presencePush: r?.presencePush !== false,

@@ -141,6 +141,14 @@
       <small>Orbithread removes codes, long numbers, email addresses and links first. Names stay.</small>
       {#if !notifsOn}<small>Turn on Phone notifications first.</small>{/if}</span>
       <button type="button" class="switch" role="switch" aria-checked={notifsOn && ag.readNotifications} aria-label="Let AI agents read phone notifications" disabled={agBusy || !notifsOn} onclick={() => ag && setAgent({ readNotifications: !ag.readNotifications }, ag.readNotifications ? 'Agents can’t read phone notifications' : 'Agents can read phone notifications')}></button></div>
+    <div class="row" id="s-n-talk"><Icon name="message" /><span class="grow">Write to Claude Code sessions
+      <small>Send a message to a session from the Agent inbox. An open session gets it when it’s next listening. An ended one continues in the background on {host.here}.</small>
+      <small>A phone or another PC can write only after you allow it in Permissions. Claude Code still asks before it runs what it always asks about. Codex and other agents can’t be written to.</small></span>
+      <button type="button" class="switch" role="switch" aria-checked={ag.talk} aria-label="Write to Claude Code sessions" disabled={agBusy} onclick={() => ag && setAgent({ talk: !ag.talk }, ag.talk ? 'Nobody can write to sessions' : 'You can write to Claude Code sessions')}></button></div>
+    <div class="row" id="s-n-content"><Icon name="file" /><span class="grow">Show code changes and output
+      <small>What Claude Code changed, what its commands printed and its replies, here and on devices that get your notifications.</small>
+      <small>Kept in memory only, until Orbithread closes. Orbithread hides secrets it recognizes, but it can miss some.</small></span>
+      <button type="button" class="switch" role="switch" aria-checked={ag.content} aria-label="Show code changes and output" disabled={agBusy} onclick={() => ag && setAgent({ content: !ag.content }, ag.content ? 'Code changes and output are off' : 'Code changes and output are shown')}></button></div>
     <div class="row digest" id="s-n-digest"><Icon name="calendar" /><span class="grow">Daily digest
       <small>Once a day, Orbithread reads the reports your routines and agents left in Orbithread Notes (Agents/Reports) and sends you one summary: what needs you first.</small>
       <small>{digestOn ? `Every day at ${ag.digestAt}, when there is something to tell.` : 'Off.'}</small></span>

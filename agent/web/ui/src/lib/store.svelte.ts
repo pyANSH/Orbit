@@ -18,7 +18,7 @@ import { onVaultEvent } from './notes.svelte'; // Orbit Notes (docs/NOTES.md 3)
 import { onShareEvent } from './sharemouse.svelte'; // Shared mouse and keyboard (SHARE-CONTRACT 2)
 import { onPhoneControlEvent } from './phonecontrol.svelte'; // how this PC controls each phone (CTRL-CONTRACT 3)
 import { onHomeEvent } from './home.svelte'; // Home: smart devices and cameras (PROTOCOL 54)
-import { loadAgentLink, onAgentEvent, onAgentLinkEvent, onSessionsEvent } from './agentmsg.svelte'; // agent messages (docs/NOTES.md 6), the agents' connection (PROTOCOL 40), live sessions (PROTOCOL 42)
+import { loadAgentLink, onAgentEvent, onAgentLinkEvent, onSessionsEvent, onTalkEvent } from './agentmsg.svelte'; // agent messages (docs/NOTES.md 6), the agents' connection (PROTOCOL 40), live sessions (PROTOCOL 42)
 import type { Call, Device, Media, Scene } from './types';
 import { toast } from './ui.svelte';
 
@@ -71,6 +71,7 @@ function handle(type: string, ev: MessageEvent) {
   try { data = JSON.parse(ev.data); } catch { if (type === 'agentmsg') onAgentEvent(null); return; }
   if (type === 'agentmsg') return onAgentEvent(data); // docs/NOTES.md 6: one message, or none after bulk changes
   if (type === 'agentsessions') return onSessionsEvent(data); // PROTOCOL 42: the live agent sessions
+  if (type === 'agenttalk') return onTalkEvent(data); // PROTOCOL 62: one session's page has news
   const r = applyEvent(live, type, data);
   onLeftBehindEvent(type, data); // PROTOCOL 32
   onAgentLinkEvent(type, data); // Orbit's MCP server allowed / asking (PROTOCOL 40)
@@ -95,7 +96,7 @@ function open() {
     stopPolls();
     handle('hello', e as MessageEvent);
   });
-  for (const t of ['devices', 'action', 'call', 'calls', 'notify', 'config', 'left_behind', 'agentlink', 'vault', 'agentmsg', 'agentsessions', 'privacy', 'sharemouse', 'phonecontrol', 'home']) s.addEventListener(t, (e) => handle(t, e as MessageEvent));
+  for (const t of ['devices', 'action', 'call', 'calls', 'notify', 'config', 'left_behind', 'agentlink', 'vault', 'agentmsg', 'agentsessions', 'agenttalk', 'privacy', 'sharemouse', 'phonecontrol', 'home']) s.addEventListener(t, (e) => handle(t, e as MessageEvent));
   s.onerror = () => {
     if (es !== s) return;
     s.close();

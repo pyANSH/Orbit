@@ -226,12 +226,13 @@ const SCREEN = new Set(['screen_view', 'screen_control', 'commands']);
 export function trustPerms(level: Exclude<Trust, 'custom'>, names: string[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const p of names) {
-    out[p] = (p === 'run_saved' || p === 'heavy_work') && level !== 'ask' ? 'deny' : level === 'ask' || SCREEN.has(p) ? 'ask' : level === 'full' ? 'allow' : CONTROL_ALLOW.has(p) ? 'allow' : 'deny';
+    out[p] = p === 'agent_prompt' ? 'deny' : (p === 'run_saved' || p === 'heavy_work') && level !== 'ask' ? 'deny' : level === 'ask' || SCREEN.has(p) ? 'ask' : level === 'full' ? 'allow' : CONTROL_ALLOW.has(p) ? 'allow' : 'deny';
   }
   return out;
 }
 
-// run_saved (PROTOCOL 57) and heavy_work (PROTOCOL 61) are given on their own, so they never change the level.
+// run_saved (PROTOCOL 57), heavy_work (PROTOCOL 61) and agent_prompt (PROTOCOL 62) are given on their own, so they never
+// change the level; no level turns agent_prompt on, "ask" neither.
 // trustOf: the level of a paired device: its `trust` field, else read from its permission table ("custom" when the
 // table matches no level).
 export function trustOf(p: Pick<Paired, 'trust' | 'perms'>): Trust {
@@ -242,7 +243,7 @@ export function trustOf(p: Pick<Paired, 'trust' | 'perms'>): Trust {
   for (const lv of ['full', 'control', 'ask'] as const) {
     const want = trustPerms(lv, names);
     // relay never applies to phones, screen "allow" means "always allow" was given: both still count as the level
-    if (names.every((n) => perms[n] === want[n] || n === 'relay' || n === 'heavy_work' || (n === 'run_saved' && lv !== 'ask') || (SCREEN.has(n) && perms[n] === 'allow' && lv !== 'ask'))) return lv;
+    if (names.every((n) => perms[n] === want[n] || n === 'relay' || n === 'heavy_work' || n === 'agent_prompt' || (n === 'run_saved' && lv !== 'ask') || (SCREEN.has(n) && perms[n] === 'allow' && lv !== 'ask'))) return lv;
   }
   return 'custom';
 }

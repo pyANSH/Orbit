@@ -81,7 +81,7 @@ describe('agent settings', () => {
   test('an older Orbithread: no quiet time, nobody muted, no full page, no gaming mode', () => {
     expect(normSettings({ calls: true, priority: true, bypass: false })).toEqual({
       calls: true, priority: true, bypass: false, questions: 'auto', pace: 'normal',
-      quiet: { hours: false, from: '22:00', to: '07:00' }, muted: [], fullPage: false, quietPriority: true, readNotifications: false,
+      quiet: { hours: false, from: '22:00', to: '07:00' }, muted: [], fullPage: false, quietPriority: true, readNotifications: false, talk: false, content: false,
       gaming: { auto: false, on: false, until: undefined }, quietNow: false, quietUntil: undefined, gamingNow: false, known: [],
       ladder: { '': {} }, presencePush: true, digestAt: '08:00',
     });
