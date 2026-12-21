@@ -19,7 +19,7 @@ struct MicPushPermissionRows: View {
                           state: mic == .granted ? .allowed : .off(onText: mic == .denied ? "Off" : "Not asked yet"),
                           action: openSettings, actionTitle: { mic == .denied ? "Open Settings" : nil })
             PermissionRow(icon: "bell", title: "Notifications",
-                          why: "Only for Notifications while closed (a preview, in Settings): agent questions, links, text, files and Find my phone from your PCs.",
+                          why: "Only for Notifications while closed (a preview, in Settings): agent questions and calls, links, text, files and Find my phone from your PCs.",
                           state: notify == .authorized || notify == .provisional ? .allowed : .off(onText: notify == .denied ? "Off" : "Not asked yet"),
                           action: openSettings, actionTitle: { notify == .denied ? "Open Settings" : nil })
         }

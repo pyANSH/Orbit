@@ -31,7 +31,7 @@ struct ScanView: View {
                             .frame(width: 240, height: 240)
                             .accessibilityHidden(true)
                         Spacer()
-                        Text(problem ?? "Point the camera at the QR code in Orbithread on the PC (Pair a device).")
+                        Text(problem ?? "Point the camera at the QR code in Orbithread on the PC (Add a phone).")
                             .font(.callout.weight(problem == nil ? .regular : .semibold))
                             .multilineTextAlignment(.center)
                             .foregroundStyle(.white)

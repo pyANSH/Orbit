@@ -6,7 +6,7 @@ import UIKit
 // What iOS lets Orbit do while it is closed, through the system: a Shortcuts action that reports this iPhone's
 // battery to its PCs (for a Battery Level or Charger automation), and a Focus filter that turns Do Not Disturb on
 // and off on the PCs with a Focus (docs/SYNC.md 3, one way). Both run in the app's process without opening it, read
-// the paired PCs the app shared (AppGroup) and talk to them over Tailscale with the shared tokens.
+// the paired PCs the app shared (AppGroup) and talk to them over the home network or Tailscale with the shared tokens.
 
 enum ParityIntentsSend {
     /// The paired PCs this process can reach, after the switches allow it.
@@ -20,7 +20,7 @@ enum ParityIntentsSend {
     /// Posts `m` through the first paired PC that takes it (it passes it on to the others).
     static func post(_ m: Msg, _ snap: SharedSnapshot) async -> Bool {
         for a in snap.agents {
-            guard let c = snap.client(a.id) else { continue }
+            guard let c = await PCRoute.reach(snap.ways(a.id)) else { continue }
             if (try? await c.post(m)) != nil { return true }
         }
         return false
@@ -54,10 +54,10 @@ struct ReportBatteryIntent: AppIntent {
         guard rep.battery != nil else { throw IntentFailure("iOS didn’t give the battery level. Pass it from Get Battery Level.") }
         var told = 0
         for a in snap.agents {
-            guard let c = snap.client(a.id) else { continue }
+            guard let c = await PCRoute.reach(snap.ways(a.id)) else { continue }
             if (try? await c.report(rep)) != nil { told += 1 }
         }
-        guard told > 0 else { throw IntentFailure("None of your PCs answered. Is Tailscale on?") }
+        guard told > 0 else { throw IntentFailure("None of your PCs answered.") }
         return .result(dialog: "Battery \(rep.battery?.level ?? 0)% sent to \(told == 1 ? "your PC" : "\(told) PCs").")
     }
 }

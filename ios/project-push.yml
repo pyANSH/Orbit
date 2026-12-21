@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The Orbit iPhone app with iPhone push (docs/spikes/IOS-PUSH.md, "Building with push"): project.yml plus the
+# entitlements and background modes push needs. `ORBIT_IOS_PUSH=1 ios/build.sh` uses this file. It only signs for a
+# team with a paid Apple Developer membership; the plain project.yml stays for everyone else.
+include: [project.yml]
+targets:
+  Orbit:
+    entitlements:
+      properties:
+        # Xcode's export changes this to "production" for TestFlight, the App Store and ad hoc.
+        aps-environment: development
+        com.apple.developer.usernotifications.time-sensitive: true
+        # The app's own group stays first: what the app saves without naming a group (pairing tokens, pair keys)
+        # goes there, out of the extension's reach.
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)$(ORBIT_BUNDLE_ID)
+          - $(AppIdentifierPrefix)dev.orbit.shared
+    info:
+      properties:
+        # voip: an AI agent's call (PushKit). audio: the call speaks the question.
+        UIBackgroundModes: [voip, audio]
+  OrbitPush:
+    entitlements:
+      path: OrbitPush/OrbitPush.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)dev.orbit.shared

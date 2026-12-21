@@ -9,8 +9,15 @@ let your phone send them (see below).
 
 We run no push relay for the iPhone app either. Its *Notifications while closed* preview works only with a relay
 that you, or someone you trust, runs ([docs/spikes/IOS-PUSH.md](docs/spikes/IOS-PUSH.md)), at the address you type.
-That relay keeps, for each iPhone, a pair address per PC, the push token Apple gave the app, and when it was last
-used. It never sees what a push says or which PC sent it.
+What the two in the middle see:
+
+- **The relay** keeps, for each iPhone, a made-up pair address per PC, the push tokens Apple gave the app (one for
+  notifications and, if you turned on calls, one for calls), and when each address was last used. As messages pass, it
+  also sees your PCs' and your iPhone's internet addresses, and each message's time, rough size and whether it is a
+  call. So it can tell when and how often your PCs reach you. It can't read what a message says, or the names of your
+  PCs or agents.
+- **Apple** sees that Orbithread on your iPhone got a notification or a call, when, and its size. It can't read it
+  either. Apple knows whose iPhone it is, as with every app's notifications.
 
 ## Who we are
 
@@ -82,7 +89,7 @@ Each of these is listed with what is sent and to whom. Everything not listed her
 | **A notes vault in a cloud folder** | Only if you put Orbithread Notes in Google Drive, OneDrive, iCloud or another synced folder | That app uploads the folder, including any meeting recordings saved in it. Orbithread itself sends nothing to it. |
 | **Phone location** (Android) | Only with location allowed (Locate, left-behind alerts) | Orbithread asks Android for the location. On phones with Google services, Android's location service is Google's and follows Google's terms. Orbithread sends nothing to Google itself and contains no Google library. While your phone is still on the same Wi-Fi, the left-behind watch asks for no location at all. |
 | **Find Hub tags** (Android) | When you tap Find on a Find Hub tag | Orbithread opens Google's Find Hub app or its website. Orbithread can't ring or locate those tags itself. |
-| **iPhone push** (preview) | Only with Settings → Labs → *iPhone push* on, and only for an iPhone that registered for it | An AI agent's question or call, and links, text, files and Find my phone a PC sends that iPhone, go through the push relay the iPhone registered to Apple's push service, sealed so the relay and Apple can't read them. On the iPhone it is off until you turn on *Notifications while closed* and type a relay's address. |
+| **iPhone push** (preview) | Only with Settings → Labs → *iPhone push* on, and only for an iPhone that registered for it | An AI agent's question or call, and links, text, files and Find my phone a PC sends that iPhone, go through the push relay the iPhone registered to Apple's push service, sealed so the relay and Apple can't read them; what they do see is at the top of this page. On the iPhone it is off until you turn on *Notifications while closed* and type a relay's address. |
 | **Links you open** | Only when you click or tap one | A map of a location (Google Maps), Find Hub, the Play Store or Tailscale's download page opens in your browser or that app. |
 | **Crash reports** | Only if you let your phone share diagnostics | Orbithread has no crash reporting of its own. If you allowed it, Android (Google) or iOS (Apple, also in TestFlight) can pass a crash report to us: where in the code it crashed, the device model and the system version. Not your data. |
 | **App stores** | If you install from Google Play or the Microsoft Store | The store installs and updates Orbithread under its own privacy policy and gives us its usual statistics, such as install counts. Downloads from GitHub show us only a download count. |

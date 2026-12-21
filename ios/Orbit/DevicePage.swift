@@ -17,7 +17,14 @@ struct DevicePage: View {
                         PlayerRow(device: d)
                     }
                 }
-                if store.isPaired(d) && d.isAgent {
+                if let why = store.whyNot(d) {
+                    // Nothing below would work: say why instead of letting each screen fail.
+                    Section {
+                        Label(why, systemImage: "wifi.exclamationmark").font(.footnote).foregroundStyle(.orange)
+                        Button(store.refreshing ? "Trying…" : "Try again") { Task { await store.refresh(force: true) } }
+                            .disabled(store.refreshing)
+                    }
+                } else if store.isPaired(d) && d.isAgent {
                     Section("On \(d.name)") {
                         // Features: each link goes with its feature.
                         if Features.isOn("files") {

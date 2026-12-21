@@ -3,8 +3,8 @@ import AppIntents
 import Foundation
 
 // App Intents for the widgets' buttons, Shortcuts and Siri: lock or mute a paired PC, run a scene. They run in the
-// widget extension or the app, read the paired PCs the app shared (AppGroup) and talk to the PC over Tailscale with
-// the shared token. Scenes that shut down, restart or sign out a PC aren't offered: those ask first, in the app.
+// widget extension or the app, read the paired PCs the app shared (AppGroup) and talk to the PC over
+// the home network or Tailscale with the shared token. Scenes that shut down, restart or sign out a PC aren't offered: those ask first, in the app.
 
 struct PCEntity: AppEntity {
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "PC"
@@ -63,9 +63,8 @@ enum PCActions {
         guard let snap = AppGroup.load(), snap.agent(pcId) != nil else {
             throw IntentFailure("Open Orbithread and pair this PC first.")
         }
-        guard let c = snap.client(pcId) else { throw IntentFailure("Open Orbithread once, then try again.") }
         do {
-            _ = try await c.action(action)
+            _ = try await snap.reach(pcId).action(action)
         } catch {
             throw IntentFailure(error.localizedDescription)
         }
@@ -77,9 +76,8 @@ enum PCActions {
             throw IntentFailure("Open Orbithread to load your scenes.")
         }
         guard !s.destructive else { throw IntentFailure("\(s.name) shuts down, restarts or signs out a PC. Run it in Orbithread.") }
-        guard let c = snap.client(s.agentId) else { throw IntentFailure("Open Orbithread once, then try again.") }
         do {
-            try await c.runScene(s.id)
+            try await snap.reach(s.agentId).runScene(s.id)
         } catch {
             throw IntentFailure(error.localizedDescription)
         }

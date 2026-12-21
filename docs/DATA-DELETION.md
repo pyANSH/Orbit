@@ -7,8 +7,8 @@ holds none of it. Everything Orbithread keeps is on your own devices, and you de
 What Orbithread keeps and sends is in [PRIVACY.md](../PRIVACY.md).
 
 The project runs no push relay for the iPhone app. If you use *Notifications while closed*, the relay whose address
-you typed keeps your iPhone's push token and one pair address per PC ([PRIVACY.md](../PRIVACY.md)). Turning the
-switch off deletes them (below). An unused registration has no expiry date, so turn the switch off before you delete
+you typed keeps your iPhone's push tokens and one pair address per PC ([PRIVACY.md](../PRIVACY.md)). Turning the
+switch off deletes them (below); removing a PC on the iPhone deletes that PC's address. An unused registration has no expiry date, so turn the switch off before you delete
 the app, or ask whoever runs the relay.
 
 ## Delete everything

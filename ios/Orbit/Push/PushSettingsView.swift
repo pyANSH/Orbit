@@ -8,6 +8,7 @@ import SwiftUI
 @MainActor
 struct PushSettingsSection: View {
     @ObservedObject private var push = PushCenter.shared
+    @ObservedObject private var calls = AgentCallCenter.shared
 
     var body: some View {
         Section {
@@ -27,13 +28,21 @@ struct PushSettingsSection: View {
                 Text(s).font(.footnote).foregroundStyle(.secondary)
             }
             if push.on {
+                if let why = AgentCallCenter.unavailable {
+                    Text(why).font(.footnote).foregroundStyle(.secondary)
+                } else {
+                    Toggle("Agent calls ring like a phone call", isOn: Binding(get: { calls.on }, set: { on in
+                        Task { await calls.set(on) }
+                    }))
+                    .disabled(push.working)
+                }
                 Button("Register again") { Task { await push.sync(force: true) } }
                     .disabled(push.working)
             }
         } header: {
             Text("Notifications while closed (preview)")
         } footer: {
-            Text("Your PCs send agent questions, links, text, files and Find my phone through a relay to Apple’s push service, end-to-end encrypted: only this iPhone can read them. Turn on iPhone push in Orbithread on each PC too (Settings → Labs). Find my phone can’t ring through the silent switch.")
+            Text("Your PCs send agent questions, links, text, files and Find my phone through a relay to Apple’s push service, end-to-end encrypted: only this iPhone can read them. The relay and Apple see that something came, when, how big and whether it is a call. Orbithread runs no relay: use one you or someone you trust runs. Turn on iPhone push in Orbithread on each PC too (Settings → Labs). An agent’s call speaks its question; you answer on the screen. Calls and Find my phone follow the silent switch and Focus.")
         }
     }
 }

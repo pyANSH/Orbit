@@ -326,8 +326,8 @@ Found a vulnerability? Report it privately as described in [SECURITY.md](SECURIT
 
 - **Your home network** between your devices; nothing else to install or sign up for. To use Orbithread with a device
   that isn't home, add Tailscale (optional).
-- **Agent calls ring Android phones.** The iPhone app is experimental, works only while it is open, and has no
-  agent calls.
+- **Agent calls ring Android phones.** The iPhone app is experimental and works while it is open; calls that ring a
+  closed iPhone are an untested preview that needs a relay and a build signed for push.
 - **The island** is on Windows and macOS. On Linux, agent questions show as desktop notifications.
 - **Desktop downloads aren't code-signed.** Windows shows SmartScreen and macOS asks once before opening (the
   Microsoft Store build is signed by the Store). Check every download against `SHA256SUMS`, or build it yourself.
@@ -398,8 +398,8 @@ from home. iOS permissions are asked only when a feature needs them. Your data s
 | Send text or a link to one PC or all | Yes, from the app (Paste button) and from any app's Share → Orbithread (to one PC) | | |
 | Text, links and alerts from a PC | Yes, while open; while closed as notifications through iPhone push (a preview: needs a relay and a build signed for push) | | |
 | Find my phone (a PC rings the phone) | Yes, while open; follows the ring / silent switch. While closed, a time-sensitive notification with the ringtone, through push (preview) | | Ringing through silent mode, or for longer than one notification sound, needs Apple's Critical Alerts entitlement |
-| AI agent questions and messages | Yes, while open: answer or dismiss. While closed, notifications with answer buttons through push (preview) | | |
-| Agent calls | A time-sensitive notification through push (preview), with answer buttons | A ringing call screen with PushKit and CallKit, not built: App Review risk | |
+| AI agent questions and messages | Yes, while open: answer, approve, deny or dismiss. While closed, notifications with answer buttons through push (preview) | | |
+| Agent calls | Yes, while open. While closed through push (preview): a notification with answer buttons or, if you turn it on, a ringing call that speaks the question (CallKit; never tried on an iPhone, and App Review may refuse it) | Answering by voice; not built | A ringing call in China, where Apple doesn't allow CallKit: calls are notifications there |
 | The phone's battery on the PCs | Yes, while open | | |
 | Files to and from PCs | Yes: pick in Files or Share → Orbithread, in parts that go on after a drop; received while open, saved in Files › Orbithread | In the background (a background upload session); not built | iOS stops a transfer about half a minute after the app or the share sheet closes |
 | Home-screen widgets, quick actions | Yes: devices and battery, Lock / Mute / scene buttons, Shortcuts and Siri, quick actions on the app icon | | Widgets refresh when iOS lets them (about every 15 minutes or more) |

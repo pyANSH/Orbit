@@ -4,7 +4,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 // "Share → Orbit": sends what another app shares (files, photos, text, a link) to one paired PC, straight from this
-// extension over Tailscale with the token the app shared (AppGroup). Files go in parts like the app's (FileSender);
+// extension over the home network or Tailscale with the token the app shared (AppGroup). Files go in parts like the app's (FileSender);
 // the sheet stays open until they are sent, since iOS stops a share extension once it closes.
 
 /// The extension's entry point (NSExtensionPrincipalClass in project.yml): hosts the SwiftUI sheet.
@@ -137,19 +137,17 @@ final class ShareModel: ObservableObject {
         if AppGroup.readSwitches() { error = "\(OrbitOff.message). Turn it on in Orbithread to send."; return }
         if !Features.isOn("files") { error = "Files and sending is turned off in Features."; return }
         guard let snap = snapshot, let pc = snap.agent(target) else { return }
-        guard let client = snap.client(pc.id) else {
-            error = "Open Orbithread once, then share again."
-            return
-        }
         AppGroup.lastShareTarget = pc.id
         sending = true
         error = nil
         sent = 0
         let items = self.items
         task = Task {
-            let sender = FileSender(client: client, pcId: pc.id, pcName: pc.name, phoneId: snap.phoneId)
             var before: Int64 = 0
             do {
+                status = "Reaching \(pc.name)…"
+                let client = try await snap.reach(pc.id)
+                let sender = FileSender(client: client, pcId: pc.id, pcName: pc.name, phoneId: snap.phoneId)
                 for item in items {
                     switch item {
                     case .file(let u, let name):

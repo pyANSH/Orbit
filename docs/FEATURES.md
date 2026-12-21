@@ -16,7 +16,7 @@ listed per platform below; the details for macOS are in [MAC-FEATURES.md](MAC-FE
 | Android 8+ | Supported | GitHub APK (updated by hand) or Google Play build (Play updates it) |
 | Ubuntu 22.04 / 24.04 (amd64, arm64) | Supported | `.deb` or AppImage; see [LINUX.md](LINUX.md) and the [Linux feature matrix](#linux-feature-matrix) |
 | macOS 14+ | Limited | Untested on real hardware; no walk-away lock, no Bluetooth link, several features missing ([MAC.md](MAC.md), [MAC-FEATURES.md](MAC-FEATURES.md)) |
-| iPhone (iOS 17+) | Experimental | Mostly while open: Home with the six looks and Customise, device list, battery, actions, media player and volume, scenes, send text / links / files, clipboard sync, PC screen, remote control, commands, Home (smart devices), calendar, screenshots, phone microphone, Notes, Meetings, AI agent questions. While closed: push (rings, questions, files), widgets, Shortcuts (battery, Focus). See [iPhone app](#iphone-app). Not in the App Store |
+| iPhone (iOS 17+) | Experimental | Mostly while open: Home with the six looks and Customise, device list, battery, actions, media player and volume, scenes, send text / links / files, clipboard sync, PC screen, remote control, commands, Home (smart devices), calendar, screenshots, phone microphone, Notes, Meetings, AI agent questions and calls. While closed: push (rings, questions, calls, files; a preview that needs a relay and a build signed for push), widgets, Shortcuts (battery, Focus). See [iPhone app](#iphone-app). Not in the App Store |
 
 Wear OS was dropped; a watch paired over Bluetooth is listed like any other accessory.
 
@@ -772,6 +772,13 @@ Features (those that need an iOS permission start off).
 
 - Devices, battery, actions, media and volume, scenes, Send (text, links, files), Files, Notes, Meetings, AI agents'
   questions, the PC's screen, the phone as a PC microphone, Turn Orbithread off, widgets and the share sheet [iPhone]
+- AI agents' questions: what is being approved, Allow and Deny or the options, Reply, and when it expires; a question
+  answered elsewhere or gone closes by itself, and a PC that can't be reached is named instead of an empty list. An
+  agent's call rings while Orbithread is open [iPhone]
+- AI agents while Orbithread is closed (preview, off by default, never tried on an iPhone): questions as notifications
+  with answer buttons, and calls that ring like a phone call (CallKit) and speak the question. Needs a push relay you
+  or someone you trust runs, and a build signed for push ([PROTOCOL 44](PROTOCOL.md)) [iPhone]
+- A PC that is off or out of reach says so, on Home and on its page, with Try again [iPhone]
 - Clipboard sync (opt-in): what you copy goes to your devices when you come back to Orbithread and while it is open; what
   they copy lands on the iPhone's clipboard while it is open (no tap, never sent back, password managers' secrets
   skipped). "Allow Paste" each time unless Settings → Orbithread → Paste from Other Apps is Allow ([PROTOCOL 15](PROTOCOL.md)) [iPhone]
