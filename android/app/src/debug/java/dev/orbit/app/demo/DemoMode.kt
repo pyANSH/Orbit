@@ -19,6 +19,8 @@ import dev.orbit.app.msg.Inbox
 import dev.orbit.app.ui.UiOverrides
 import dev.orbit.shared.Actions
 import dev.orbit.shared.AgentMsg
+import dev.orbit.shared.AgentSession
+import dev.orbit.shared.AgentStep
 import dev.orbit.shared.Battery
 import dev.orbit.shared.CallInfo
 import dev.orbit.shared.Media
@@ -34,6 +36,10 @@ import dev.orbit.shared.PendingAction
 import dev.orbit.shared.Scene
 import dev.orbit.shared.SceneStep
 import dev.orbit.shared.Tags
+import dev.orbit.shared.SessionItem
+import dev.orbit.shared.SessionPrompt
+import dev.orbit.shared.SessionTalk
+import dev.orbit.shared.SessionView
 import dev.orbit.shared.Times
 import dev.orbit.shared.VaultIndex
 import dev.orbit.shared.VaultLocalNote
@@ -203,6 +209,22 @@ object DemoMode {
                 state = AgentMsg.OPEN, expires = Times.format(now.plusSeconds(1800)), created = Times.format(now.minusSeconds(240))).takeIf { question },
             AgentMsg("r1", AgentMsg.REPORT, "Claude Code", "Nightly tests passed", level = "success", created = Times.format(now.minusSeconds(3600)), read = true),
             AgentMsg("a1", AgentMsg.ALERT, "Backup", "Backup finished", level = "success", created = Times.format(now.minusSeconds(7200))),
+        ))
+        dev.orbit.app.agent.AgentSessionsFeed.get(ctx).demoSeed(DESK, "Desk PC", listOf(
+            SessionView(
+                AgentSession("s1", "Claude Code", "website", "working", "Fixing the header on phones", Times.format(now.minusSeconds(30)),
+                    listOf(AgentStep(Times.format(now.minusSeconds(600)), "prompt", "", "The header disappears on phones, fix it"), AgentStep(Times.format(now.minusSeconds(40)), "tool", "Bash", "npm run test -- header"))),
+                content = true,
+                items = listOf(
+                    SessionItem("i1", Times.format(now.minusSeconds(300)), "reply", text = "The header has no height below 480 px. I'll fix the layout and run its tests."),
+                    SessionItem("i2", Times.format(now.minusSeconds(200)), "diff", "Edit", "src/styles/layout.css", "@@ -12,3 +12,4 @@\n .header-bar {\n-  height: 0;\n+  height: 56px;\n+  min-width: 0;\n }", 2, 1),
+                    SessionItem("i3", Times.format(now.minusSeconds(40)), "output", "Bash", "npm run test -- header", "Tests  1 failed | 6 passed (7)", failed = true, cut = 1840),
+                ),
+                prompts = listOf(SessionPrompt("p1", "Check the tablet width too", "Pixel 8", "delivered", created = Times.format(now.minusSeconds(120)))),
+                talk = SessionTalk(can = true),
+            ),
+            SessionView(AgentSession("s2", "Codex", "tools", "idle", updated = Times.format(now.minusSeconds(900))), content = true,
+                talk = SessionTalk(text = "Codex has no way for another program to hand a message to its session, so you can only follow it here.")),
         ))
     }
 

@@ -68,6 +68,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import dev.orbit.app.R
 import dev.orbit.app.agent.AgentCallCenter
 import dev.orbit.app.agent.AgentInbox
+import dev.orbit.app.agent.AgentSessionsFeed
 import dev.orbit.app.agent.SpeakAnswer
 import dev.orbit.shared.AgentFilter
 import dev.orbit.shared.AgentItem
@@ -79,6 +80,7 @@ import dev.orbit.shared.Format
 import dev.orbit.shared.Markdown
 import dev.orbit.shared.MdBlock
 import dev.orbit.shared.MdTarget
+import dev.orbit.shared.PcSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -97,6 +99,11 @@ fun AgentScreen(openKey: String?, onBack: () -> Unit, onNote: (String) -> Unit) 
     val scope = rememberCoroutineScope()
     val owner = LocalLifecycleOwner.current
     var shownKey by rememberSaveable(openKey) { mutableStateOf(openKey) }
+    // The coding agents' sessions (PROTOCOL 62): a section above the messages, and a page of their own.
+    val feed = remember { AgentSessionsFeed.get(context) }
+    val sessions by feed.list.collectAsStateWithLifecycle()
+    var sessionKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val session = sessions.firstOrNull { it.key == sessionKey }
     var filter by rememberSaveable { mutableStateOf(AgentFilter.All) }
     val c = Orbit.colors
     val reduced = Orbit.reducedMotion
@@ -107,9 +114,14 @@ fun AgentScreen(openKey: String?, onBack: () -> Unit, onNote: (String) -> Unit) 
             while (true) { runCatching { inbox.refresh() }; delay(10_000) }
         }
     }
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) { runCatching { feed.refresh() }; delay(10_000) }
+        }
+    }
     val now by produceState(Instant.now()) { while (true) { delay(1000); value = Instant.now() } }
 
-    BackHandler(enabled = true) { if (shownKey != null) shownKey = null else onBack() }
+    BackHandler(enabled = true) { if (shownKey != null) shownKey = null else if (sessionKey != null) sessionKey = null else onBack() }
 
     val shown = state.item(shownKey)
     // PROTOCOL 42.6: the PC that owns the message opens the agent's app on its chat; how it went shows as a toast.
@@ -130,6 +142,17 @@ fun AgentScreen(openKey: String?, onBack: () -> Unit, onNote: (String) -> Unit) 
         text = "They go on every device. Questions still waiting for you stay. Orbithread deletes messages itself after 30 days.",
     )
     Column(Modifier.fillMaxSize().background(c.bg).navigationBarsPadding().imePadding()) {
+        if (shownKey == null && sessionKey != null) {
+            NotesHeader(
+                session?.session?.let { it.project.ifBlank { it.agent } } ?: "Session", session?.let { "${it.session.agent} on ${it.pcName}" } ?: "Looking for it…",
+                if (session == null) c.offline else c.live, onBack = { sessionKey = null },
+            ) {}
+            Box(Modifier.weight(1f)) {
+                if (session != null) SessionPage(feed, session, now)
+                else NotesEmpty(R.drawable.ic_terminal, "This session isn't there", "It was hidden, or its PC isn't in reach.", "Show the inbox") { sessionKey = null }
+            }
+            return@Column
+        }
         val waiting = remember(state.items, now.epochSecond / 5) { AgentMsgs.waiting(state.items, now).size }
         val status = when {
             shownKey != null && shown != null -> "${shown.msg.agent.ifBlank { "An agent" }} on ${shown.pcName}"
@@ -157,7 +180,7 @@ fun AgentScreen(openKey: String?, onBack: () -> Unit, onNote: (String) -> Unit) 
         ) { key ->
             val item = state.item(key)
             when {
-                key == null -> InboxList(state, filter, { filter = it }, now, onOpen = { shownKey = it.key }, opening, ::openOnPc, onRetry = { scope.launch { runCatching { inbox.refresh() } } })
+                key == null -> InboxList(sessions, { sessionKey = it.key }, state, filter, { filter = it }, now, onOpen = { shownKey = it.key }, opening, ::openOnPc, onRetry = { scope.launch { runCatching { inbox.refresh() } } })
                 item != null -> MessagePage(inbox, item, now, opening == item.key, { openOnPc(item) }, onDone = { shownKey = null }, onNote = onNote)
                 !state.loaded && state.error == null -> NotesEmpty(R.drawable.ic_sparkles, "Getting the message…")
                 else -> NotesEmpty(
@@ -185,12 +208,18 @@ private fun kindIcon(m: AgentMsg): Int = when (m.kind) {
 
 @Composable
 private fun InboxList(
+    sessions: List<PcSession>, onSession: (PcSession) -> Unit,
     state: AgentInbox.State, filter: AgentFilter, onFilter: (AgentFilter) -> Unit, now: Instant, onOpen: (AgentItem) -> Unit,
     opening: String?, onOpenOnPc: (AgentItem) -> Unit, onRetry: () -> Unit,
 ) {
     val items = remember(state.items, filter) { AgentMsgs.filter(state.items, filter) }
     val list = rememberLazyListState()
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (sessions.isNotEmpty()) {
+            item("sessions") { SectionLabel("Sessions") }
+            items(sessions, key = { "session:${it.key}" }, contentType = { "session" }) { s -> SessionRow(s, now) { onSession(s) } }
+            item("messages") { SectionLabel("Messages") }
+        }
         item("filters") {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AgentFilter.entries.forEach { f ->
