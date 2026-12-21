@@ -138,7 +138,7 @@ func seedVault(v *vault.Vault) {
 	for _, d := range []string{"Inbox", "Files", "Databases"} {
 		_ = v.Mkdir(d)
 	}
-	_, _ = v.Write("Welcome.md", "# Welcome to Coorbit Notes\n\n"+
+	_, _ = v.Write("Welcome.md", "# Welcome to Orbithread Notes\n\n"+
 		"Your notes live as plain Markdown files in this folder, on every PC you paired. You can open the same folder in Obsidian too.\n\n"+
 		"- **Inbox/** — quick captures, from you or your AI agents\n"+
 		"- **Files/** — anything you put here is on all your PCs, and your phones can open it\n"+
@@ -147,7 +147,7 @@ func seedVault(v *vault.Vault) {
 		"Link notes with `[[Note name]]`, tag them with `#tag`, and add properties at the top between two `---` lines. "+
 		"Drop a folder, files or a Notion / Obsidian export `.zip` here to import them.\n\n"+
 		"AI agents (Claude Code, Codex…) reach this vault through `Orbit mcp`: they search, read and write notes, query databases, "+
-		"ask you questions and send reports. Ask yours to \"save this to my Coorbit notes\".\n", vault.IfNew)
+		"ask you questions and send reports. Ask yours to \"save this to my Orbithread notes\".\n", vault.IfNew)
 	_, _ = v.CreateDB("Databases/Tasks", vault.Schema{Name: "Tasks", Description: "Things to do",
 		Fields: []vault.Field{{Name: "status", Type: vault.FSelect, Options: []string{"todo", "doing", "done"}},
 			{Name: "due", Type: vault.FDate}, {Name: "priority", Type: vault.FNumber}}})

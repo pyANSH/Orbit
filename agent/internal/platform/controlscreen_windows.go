@@ -35,7 +35,7 @@ import (
 
 const (
 	ctlClass   = "OrbitControlScreen"
-	ctlTitle   = "Coorbit control screen"
+	ctlTitle   = "Orbithread control screen"
 	wmCtl      = 0x8000 + 60 // WM_APP+60: wParam ctlPlaceOp (place again) or ctlReload (fresh launch URL)
 	ctlPlaceOp = 1
 	ctlReload  = 2

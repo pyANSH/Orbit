@@ -160,7 +160,7 @@ func TestAgentPairAndRemoteMCPEndToEnd(t *testing.T) {
 	if res := got["1"]["result"].(map[string]any); res["isError"] == true {
 		t.Fatalf("notify: %v", res)
 	}
-	if instr := got["0"]["result"].(map[string]any)["instructions"].(string); !strings.Contains(instr, "Coorbit runs on the user's PC Desk") {
+	if instr := got["0"]["result"].(map[string]any)["instructions"].(string); !strings.Contains(instr, "Orbithread runs on the user's PC Desk") {
 		t.Fatalf("instructions: %s", instr)
 	}
 	// ringing is off for this machine: call_me is refused with a clear reason
@@ -238,7 +238,7 @@ func TestRemoteDown(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := session(t, o, initLine, callLine(1, "notify", `{"message":"x"}`))
-	if txt := rtext(got["1"]); !strings.Contains(txt, "Can't reach Coorbit on Desk over Tailscale") {
+	if txt := rtext(got["1"]); !strings.Contains(txt, "Can't reach Orbithread on Desk over Tailscale") {
 		t.Fatalf("down: %s", txt)
 	}
 }

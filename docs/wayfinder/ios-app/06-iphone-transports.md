@@ -1,6 +1,6 @@
 ---
 id: 06
-title: How an iPhone can connect to Coorbit
+title: How an iPhone can connect to Orbithread
 labels: [wayfinder:research]
 status: resolved
 assignee: yash
@@ -9,7 +9,7 @@ blocked_by: []
 
 ## Question
 
-Android phones reach PCs over Tailscale, the home network (HTTPS/TLS 1.3, key pinned at pairing, UDP rediscovery) and Bluetooth RFCOMM. What works on iOS 26: Tailscale's iOS app (on-demand VPN, can the Coorbit app detect it or its 100.x address, does the agent's `tailscale whois` check identify the iPhone), the home-network path (local network permission, Bonjour vs UDP discovery, pinning with URLSession/Network.framework), and a Bluetooth fallback (RFCOMM needs MFi, so: BLE GATT with the PC as peripheral or central, throughput, background limits). Note what the agent would have to add.
+Android phones reach PCs over Tailscale, the home network (HTTPS/TLS 1.3, key pinned at pairing, UDP rediscovery) and Bluetooth RFCOMM. What works on iOS 26: Tailscale's iOS app (on-demand VPN, can the Orbithread app detect it or its 100.x address, does the agent's `tailscale whois` check identify the iPhone), the home-network path (local network permission, Bonjour vs UDP discovery, pinning with URLSession/Network.framework), and a Bluetooth fallback (RFCOMM needs MFi, so: BLE GATT with the PC as peripheral or central, throughput, background limits). Note what the agent would have to add.
 
 ## Answer
 

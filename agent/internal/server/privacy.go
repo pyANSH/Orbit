@@ -78,7 +78,7 @@ func (s *Server) sharingWith() string {
 	}
 	s.screenMu.Unlock()
 	if name != "" {
-		return name + " through Coorbit"
+		return name + " through Orbithread"
 	}
 	st := s.priv()
 	st.mu.Lock()
@@ -112,9 +112,9 @@ func (s *Server) isOff() bool { return s.cfg.Get().Privacy.Off }
 // pausedWord is what refusals say while paused: "Orbit is off" or "Orbit is paused".
 func (s *Server) pausedWord() string {
 	if s.isOff() {
-		return "Coorbit is off"
+		return "Orbithread is off"
 	}
-	return "Coorbit is paused"
+	return "Orbithread is paused"
 }
 
 // publishPrivacy tells the dashboard when the view changed (and logs the changes that matter).
@@ -143,11 +143,11 @@ func (s *Server) publishPrivacy() {
 	}
 	switch {
 	case v.Off && !old.Off:
-		logf("Coorbit turned off until turned on")
+		logf("Orbithread turned off until turned on")
 	case v.Paused && v.PausedUntil != nil && (!old.Paused || old.Off || !timeEq(v.PausedUntil, old.PausedUntil)):
-		logf("Coorbit paused until %s", v.PausedUntil.Local().Format("15:04"))
+		logf("Orbithread paused until %s", v.PausedUntil.Local().Format("15:04"))
 	case !v.Paused && old.Paused:
-		logf("Coorbit resumed")
+		logf("Orbithread resumed")
 	}
 	s.events.PublishLocal("privacy", v)
 	if v.Off != old.Off && s.opt.OnOff != nil { // the tray's "Turn Orbit off" / "Turn Orbit on"
@@ -314,13 +314,13 @@ func (s *Server) TogglePower() {
 	switch {
 	case s.isOff():
 		if err := s.TurnOn(); err != nil {
-			logf("turn Coorbit on: %v", err)
+			logf("turn Orbithread on: %v", err)
 		}
 	case s.meetingNow() != "":
 		s.Show(SheetIntent("settings", "pause"))
 	default:
 		if err := s.TurnOff(); err != nil {
-			logf("turn Coorbit off: %v", err)
+			logf("turn Orbithread off: %v", err)
 		}
 	}
 }
@@ -340,9 +340,9 @@ func (s *Server) meetingNow() string {
 // offMeetingAsk is the question the dashboard shows before turning Orbit off during a meeting.
 func offMeetingAsk(m string) string {
 	if m == "record" {
-		return "A meeting is being recorded. Stop it and turn Coorbit off?"
+		return "A meeting is being recorded. Stop it and turn Orbithread off?"
 	}
-	return "Coorbit is following a meeting. Stop it and turn Coorbit off?"
+	return "Orbithread is following a meeting. Stop it and turn Orbithread off?"
 }
 
 // refusePaused answers a paired device while Orbit is paused: 503 with when it's back, or "off" with no end.
@@ -350,9 +350,9 @@ func (s *Server) refusePaused(w http.ResponseWriter) {
 	c := s.cfg.Get()
 	body := map[string]any{"paused": true}
 	if c.Privacy.Off || c.Privacy.PausedUntil == nil {
-		body["error"], body["off"] = "Coorbit is off on "+nonEmpty(c.Name, "this PC")+".", true
+		body["error"], body["off"] = "Orbithread is off on "+nonEmpty(c.Name, "this PC")+".", true
 	} else {
-		body["error"] = "Coorbit is paused on " + nonEmpty(c.Name, "this PC") + " until " + c.Privacy.PausedUntil.Local().Format("3:04 PM") + "."
+		body["error"] = "Orbithread is paused on " + nonEmpty(c.Name, "this PC") + " until " + c.Privacy.PausedUntil.Local().Format("3:04 PM") + "."
 		body["until"] = c.Privacy.PausedUntil
 	}
 	w.Header().Set("Content-Type", "application/json")

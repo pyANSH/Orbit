@@ -154,7 +154,7 @@ func openAppMac(a AppWindow) {
 	cocoa.Send(w, "setReleasedWhenClosed:", false)
 	title := a.Title
 	if title == "" {
-		title = "Coorbit"
+		title = "Orbithread"
 	}
 	cocoa.Send(w, "setTitle:", cocoa.String(title))
 	cocoa.Send(w, "setBackgroundColor:", mac.bg)
@@ -206,7 +206,7 @@ func (a *appMacWin) apply(op AppWindowOp) {
 	if op.Title != nil {
 		t := *op.Title
 		if t == "" {
-			t = "Coorbit"
+			t = "Orbithread"
 		}
 		cocoa.Send(w, "setTitle:", cocoa.String(t))
 	}

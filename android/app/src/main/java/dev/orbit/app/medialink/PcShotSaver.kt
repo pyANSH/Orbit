@@ -177,7 +177,7 @@ object PcShotSaver {
         }
         when (r) {
             is ApiResult.Ok -> if (setClip(ctx, r.value.uri, r.value.mime)) received(ctx, tag, r.value, fromName)
-                else failed(ctx, tag, "Screenshot from $fromName", "Android didn't let Coorbit copy it")
+                else failed(ctx, tag, "Screenshot from $fromName", "Android didn't let Orbithread copy it")
             is ApiResult.Err -> failed(ctx, tag, "Screenshot from $fromName", r.message)
         }
     }

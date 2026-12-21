@@ -269,7 +269,7 @@ fun NotesScreen(preferredPc: String?, openNote: String? = null, onBack: () -> Un
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         val items = NotesPicker.files(context, uris)
-        if (items.isEmpty()) { snack = Snack("Coorbit can't read those files"); return@rememberLauncherForActivityResult }
+        if (items.isEmpty()) { snack = Snack("Orbithread can't read those files"); return@rememberLauncherForActivityResult }
         scope.launch {
             // One .zip: probably an export to unpack. Ask, since it could just as well be a file to keep.
             if (items.size == 1 && NotesPicker.isZip(context, uris.first(), items.first().path)) zipAsk = items.first()
@@ -283,7 +283,7 @@ fun NotesScreen(preferredPc: String?, openNote: String? = null, onBack: () -> Un
             val items = NotesPicker.folder(context, uri)
             snack = null
             when {
-                items == null -> snack = Snack("Coorbit can't read that folder")
+                items == null -> snack = Snack("Orbithread can't read that folder")
                 items.isEmpty() -> snack = Snack("That folder has no files to import")
                 else -> vault.importFiles(items, importFolder(target), "Importing “${items.first().path.substringBefore('/')}” · ${items.size} ${if (items.size == 1) "file" else "files"}")
             }
@@ -291,7 +291,7 @@ fun NotesScreen(preferredPc: String?, openNote: String? = null, onBack: () -> Un
     }
     val pickZip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val item = NotesPicker.files(context, listOf(uri)).firstOrNull() ?: run { snack = Snack("Coorbit can't read that file"); return@rememberLauncherForActivityResult }
+        val item = NotesPicker.files(context, listOf(uri)).firstOrNull() ?: run { snack = Snack("Orbithread can't read that file"); return@rememberLauncherForActivityResult }
         scope.launch {
             if (!NotesPicker.isZip(context, uri, item.path)) snack = Snack("${item.path} isn't a .zip. Export from Notion or zip your Obsidian vault, then pick that file.")
             else vault.importZip(item, if (target.isEmpty()) "" else target + "/" + item.path.substringBeforeLast('.'))
@@ -1034,7 +1034,7 @@ private fun DbsPage(vault: NotesVault, list: LazyListState, onOpen: (VaultDb) ->
                 NotesEmpty(R.drawable.ic_cloud_off, "Databases need a PC", "$error Their rows are notes, so you can still read them offline under Browse.", "Try again") { tries++ }
             }
             shown == null -> item("loading") { NotesEmpty(R.drawable.ic_table, "Looking for databases…") }
-            shown.isEmpty() -> item("empty") { NotesEmpty(R.drawable.ic_table, "No databases yet", "Create one in Coorbit on a PC, or ask your AI agent to.") }
+            shown.isEmpty() -> item("empty") { NotesEmpty(R.drawable.ic_table, "No databases yet", "Create one in Orbithread on a PC, or ask your AI agent to.") }
             else -> items(shown, key = { it.path }, contentType = { "row" }) { d ->
                 NotesRow(R.drawable.ic_table, d.name.ifBlank { d.path }, listOfNotNull(d.description?.takeIf { it.isNotBlank() }, if (d.rows == 1) "1 row" else "${d.rows} rows").joinToString(" · "), onClickLabel = "Open") { onOpen(d) }
             }

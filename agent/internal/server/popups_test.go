@@ -164,10 +164,10 @@ func TestPopupsInOrbitOnly(t *testing.T) {
 	}
 	// hushed whatever the mode: no toast, no card
 	if note("com.whatsapp", "msg", "hi") != 0 || note("com.shop", "promo", "sale") != 0 || note("com.clock", "alarm", "7:00") != 0 {
-		t.Fatal("In Coorbit only popped up")
+		t.Fatal("In Orbithread only popped up")
 	}
 	if len(cards()) != 0 {
-		t.Fatalf("an island card in In Coorbit only: %+v", cards())
+		t.Fatalf("an island card in In Orbithread only: %+v", cards())
 	}
 	// always: texts, calls, codes
 	if sms("hello") != 1 || note("com.google.android.apps.messaging", "msg", "Mum: hi") != 1 || note("com.dialer", "call", "Mum is calling") != 1 ||

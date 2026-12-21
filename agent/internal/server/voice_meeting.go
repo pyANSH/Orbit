@@ -60,7 +60,7 @@ var (
 )
 
 // meetPill is the island's steady sign while a meeting is listened to (the timer pill's place; pushTimerPill).
-var meetPill = &platform.IslandMini{Icon: "mic", Title: "Coorbit is listening to the meeting", Text: "Meeting", Accent: "live", Steady: true}
+var meetPill = &platform.IslandMini{Icon: "mic", Title: "Orbithread is listening to the meeting", Text: "Meeting", Accent: "live", Steady: true}
 
 // meetPillNow is the steady pill while a meeting is on: recPill while it's recorded, else meetPill.
 func (v *voiceState) meetPillNow() *platform.IslandMini {
@@ -228,7 +228,7 @@ func (v *voiceState) meetBeginRec(call string, record bool) error {
 		logf("voice: %s", r.why)
 	}
 	if r.lean {
-		logf("voice: Coorbit power saver: the meeting's sound only, read after the mode ends")
+		logf("voice: Orbithread power saver: the meeting's sound only, read after the mode ends")
 	}
 	v.recOffer(r)
 	if !r.lean {
@@ -586,7 +586,7 @@ func (v *voiceState) meetAnswer() error {
 	case r == nil:
 		err = errors.New("Start a meeting first")
 	case r.lean:
-		err = errors.New("Coorbit power saver: Claude reads this meeting once the mode is off")
+		err = errors.New("Orbithread power saver: Claude reads this meeting once the mode is off")
 	case !v.claudeOn():
 		err = errors.New("Turn on “Ask Claude” in Settings")
 	case r.empty():

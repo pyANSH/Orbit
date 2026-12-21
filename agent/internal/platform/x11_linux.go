@@ -27,7 +27,7 @@ var x11Mons struct {
 func x11Display() (string, error) {
 	d := os.Getenv("DISPLAY")
 	if d == "" {
-		return "", errors.New("screen control on X11 needs DISPLAY (Coorbit isn't running inside the desktop session)")
+		return "", errors.New("screen control on X11 needs DISPLAY (Orbithread isn't running inside the desktop session)")
 	}
 	return d, nil
 }

@@ -203,7 +203,7 @@ internal fun SmartHomeScreen(pcId: String, openCamera: String?, onBack: () -> Un
                     }
                     SmartHomeRoutines(m, openRoutine)
                     if (v.devices.isEmpty() && v.cameras.isEmpty() && m.problem == null) {
-                        Text("Nothing in Home yet: add devices and cameras in Coorbit on $pcName.", style = MaterialTheme.typography.bodyMedium,
+                        Text("Nothing in Home yet: add devices and cameras in Orbithread on $pcName.", style = MaterialTheme.typography.bodyMedium,
                             color = c.muted, modifier = Modifier.padding(4.dp))
                     }
                 }

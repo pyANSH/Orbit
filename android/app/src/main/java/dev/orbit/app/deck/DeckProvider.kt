@@ -67,6 +67,6 @@ internal object DeckGuard {
         val caller = Binder.getCallingUid()
         val mine = Process.myUid()
         val match = if (caller == mine) PackageManager.SIGNATURE_MATCH else context.packageManager.checkSignatures(mine, caller)
-        if (!allows(caller == mine, match)) throw SecurityException("The deck link is for apps signed with Coorbit's key")
+        if (!allows(caller == mine, match)) throw SecurityException("The deck link is for apps signed with Orbithread's key")
     }
 }

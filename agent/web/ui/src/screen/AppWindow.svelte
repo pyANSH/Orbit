@@ -99,7 +99,7 @@
       await readRecords(reader, (r) => onRec(r, c), (n) => { rx = Date.now(); nBytes += n; });
       if (!c.signal.aborted && ctl === c) { ctl = null; stopStream(); end(`${app} closed.`); }
     } catch (e) {
-      if (!c.signal.aborted && ctl === c) { ctl = null; stopStream(); end((e as Error).name === 'TypeError' ? 'Can’t reach Coorbit' : (e as Error).message); }
+      if (!c.signal.aborted && ctl === c) { ctl = null; stopStream(); end((e as Error).name === 'TypeError' ? 'Can’t reach Orbithread' : (e as Error).message); }
     } finally { if (ctl === c || !ctl) clearInterval(tickT); }
   }
   // refused: the agent said no before the stream started (A.1).
@@ -196,9 +196,9 @@
     soundCtl = c; sound = true;
     try {
       await playPhoneSound(`${base}/audio`, c.signal);
-      if (!c.signal.aborted) toast('The phone’s sound stopped here. It plays on the phone, or in another window of Coorbit’s.');
+      if (!c.signal.aborted) toast('The phone’s sound stopped here. It plays on the phone, or in another window of Orbithread’s.');
     } catch (e) {
-      if (!c.signal.aborted) toast((e as Error).name === 'TypeError' ? 'Can’t reach Coorbit' : (e as Error).message, { error: true });
+      if (!c.signal.aborted) toast((e as Error).name === 'TypeError' ? 'Can’t reach Orbithread' : (e as Error).message, { error: true });
     } finally {
       if (soundCtl === c) { soundCtl = null; sound = false; }
     }
@@ -220,7 +220,7 @@
   function phoneScreen() {
     if (!pop) return void openSheet('mirror', dev); // one sheet at a time there: this app window closes
     const it = sheetIntent('mirror', dev);
-    if (!it) return void toast('Open the phone’s screen from the Coorbit window', { error: true });
+    if (!it) return void toast('Open the phone’s screen from the Orbithread window', { error: true });
     post('/api/app/open', { intent: it }).catch((e) => toast((e as Error).message, { error: true }));
   }
   const bye = () => void closeSheet(); // a native window closes with its viewer (App.svelte)
@@ -367,7 +367,7 @@
     {:else if st === 'setup'}
       <div class="st col" role="alert">
         <b>{phone} isn’t set up for Phone screen yet</b>
-        <span class="muted">It needs Wireless debugging (or a USB cable) and the Coorbit app on the phone. Set it up once, then open {app} again.</span>
+        <span class="muted">It needs Wireless debugging (or a USB cable) and the Orbithread app on the phone. Set it up once, then open {app} again.</span>
         <div class="row"><button type="button" class="btn sm primary press" onclick={phoneScreen}>Set up Phone screen</button><button type="button" class="btn sm press" onclick={start}>Try again</button></div>
       </div>
     {:else if st === 'refused'}
@@ -375,7 +375,7 @@
         {#if kind === 'phone'}
           <b>{phone} can’t open apps in their own window</b>
           <span class="muted">{msg}</span>
-          <span class="muted">{app} opens on the phone’s screen in the Coorbit window instead.</span>
+          <span class="muted">{app} opens on the phone’s screen in the Orbithread window instead.</span>
           <div class="row"><button type="button" class="btn sm press" onclick={bye}>Close</button></div>
         {:else if kind === 'full'}
           <b>4 phone app windows are open</b>

@@ -271,7 +271,7 @@ func (s *Server) setupChecks(ctx context.Context) []setupCheck {
 	open := fix("tailscale.open", "Open Tailscale")
 	if cli == "" {
 		add(setupCheck{ID: "tailscale.installed", Group: "tailscale", Title: "Tailscale installed", State: stUnknown,
-			Detail: "Optional: lets Coorbit reach your devices away from home", Fix: fix("tailscale.install", "Get Tailscale")})
+			Detail: "Optional: lets Orbithread reach your devices away from home", Fix: fix("tailscale.install", "Get Tailscale")})
 	} else {
 		add(setupCheck{ID: "tailscale.installed", Group: "tailscale", Title: "Tailscale installed", State: stOK, Detail: cli})
 	}
@@ -350,7 +350,7 @@ func (s *Server) setupChecks(ctx context.Context) []setupCheck {
 		// row's "Allow". macOS' check is the app's own block, which stops the home network too.
 		Optional: !away && setupPlatform() == "windows"}
 	if fw.State != stOK && s.opt.Setup.FirewallFix != "" {
-		label := "Allow Coorbit"
+		label := "Allow Orbithread"
 		if s.opt.Setup.FirewallFix == "firewall.open" {
 			label = "Open Firewall settings"
 		}
@@ -358,14 +358,14 @@ func (s *Server) setupChecks(ctx context.Context) []setupCheck {
 	}
 	add(fw)
 
-	lt := setupCheck{ID: "listen.tailscale", Group: "network", Title: "Coorbit reachable over Tailscale", Optional: true}
+	lt := setupCheck{ID: "listen.tailscale", Group: "network", Title: "Orbithread reachable over Tailscale", Optional: true}
 	switch hp := net.JoinHostPort(snap.hip, strconv.Itoa(s.opt.Port)); {
 	case snap.hip == "":
 		lt.State, lt.Detail = stUnknown, "Appears once Tailscale is connected"
 	case snap.health == nil:
-		lt.State, lt.Detail = stOK, "Coorbit answers on "+hp
+		lt.State, lt.Detail = stOK, "Orbithread answers on "+hp
 	default:
-		lt.State, lt.Detail, lt.Fix = stBad, "Coorbit doesn't answer on "+hp, fix("listen.restart", "Restart listening")
+		lt.State, lt.Detail, lt.Fix = stBad, "Orbithread doesn't answer on "+hp, fix("listen.restart", "Restart listening")
 	}
 	add(lt)
 	add(s.lanCheck(cfg))
@@ -388,9 +388,9 @@ func (s *Server) setupChecks(ctx context.Context) []setupCheck {
 	case s.opt.SetAutostart == nil:
 		as.State, as.Detail, as.Optional = stUnknown, "Not available here", true
 	case cfg.Autostart:
-		as.State, as.Detail = stOK, "Coorbit starts when you sign in"
+		as.State, as.Detail = stOK, "Orbithread starts when you sign in"
 	default:
-		as.State, as.Detail, as.Fix = stWarn, "Your devices can't reach this PC until you open Coorbit", fix("autostart.on", "Turn on")
+		as.State, as.Detail, as.Fix = stWarn, "Your devices can't reach this PC until you open Orbithread", fix("autostart.on", "Turn on")
 	}
 	add(as)
 
@@ -431,7 +431,7 @@ func (s *Server) lanCheck(c config.Config) setupCheck {
 	case ask:
 		// asked once per network: "Yes" trusts it, "Not here" stops the question for it (setup page 1, 5.1)
 		ch.State, ch.Network, ch.Wired = stWarn, homeNetName(q), q.Type == "ethernet"
-		ch.Detail = "Is “" + ch.Network + "” your home network? Coorbit will work here without Tailscale. Say yes only for your own network."
+		ch.Detail = "Is “" + ch.Network + "” your home network? Orbithread will work here without Tailscale. Say yes only for your own network."
 		ch.Fix, ch.No = fix("lan.trust."+netTag(q.Name), "Yes"), fix("lan.nothome."+netTag(q.Name), "Not here")
 	case on:
 		var a []string
@@ -440,7 +440,7 @@ func (s *Server) lanCheck(c config.Config) setupCheck {
 		}
 		ch.State, ch.Network, ch.Detail = stOK, cur, "Listening on "+strings.Join(a, ", ")
 	case lerr == lanAskFirst:
-		ch.State, ch.Detail, ch.Fix = stWarn, "Let Coorbit through the firewall on your home network", fix("lan.on", "Allow")
+		ch.State, ch.Detail, ch.Fix = stWarn, "Let Orbithread through the firewall on your home network", fix("lan.on", "Allow")
 	case lerr != "" && lerr != "not on a trusted network" && lerr != "no home network connection":
 		ch.State, ch.Detail, ch.Fix = stWarn, lerr, fix("lan.on", "Try again")
 	case cur == "":
@@ -448,7 +448,7 @@ func (s *Server) lanCheck(c config.Config) setupCheck {
 	case lerr == "" && c.LAN.AnyNetwork:
 		ch.State, ch.Detail = stUnknown, "Starting…"
 	default: // on a network the user said isn't home
-		ch.State, ch.Detail = stUnknown, "Not on your home network now. Coorbit works when this PC is on it"
+		ch.State, ch.Detail = stUnknown, "Not on your home network now. Orbithread works when this PC is on it"
 	}
 	return ch
 }
@@ -603,7 +603,7 @@ func (s *Server) rebindTailscale(ctx context.Context) error {
 		return errors.New("this PC has no Tailscale address yet")
 	}
 	if s.lns == nil {
-		return errors.New("Coorbit isn't listening yet")
+		return errors.New("Orbithread isn't listening yet")
 	}
 	s.lns.sync(nil) // closes the Tailscale listeners (loopback stays)
 	s.lns.sync(ips)
@@ -715,7 +715,7 @@ func (s *Server) testOne(ctx context.Context, r *setupResult) {
 		ms := time.Since(start).Milliseconds()
 		r.OK, r.MS = true, &ms
 	case err != nil && perr == nil:
-		r.OK, r.Error = false, "Tailscale reaches it, but Coorbit doesn't answer"
+		r.OK, r.Error = false, "Tailscale reaches it, but Orbithread doesn't answer"
 	case err != nil:
 		r.Error = "not reachable"
 	}

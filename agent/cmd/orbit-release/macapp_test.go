@@ -207,7 +207,7 @@ func TestMacappZip(t *testing.T) {
 		t.Errorf("LICENSE starts %.30q", b)
 	}
 
-	if b := readZip(t, files["Orbit.app/Contents/Resources/en.lproj/InfoPlist.strings"]); !bytes.Contains(b, []byte(`"CFBundleDisplayName" = "Coorbit";`)) {
+	if b := readZip(t, files["Orbit.app/Contents/Resources/en.lproj/InfoPlist.strings"]); !bytes.Contains(b, []byte(`"CFBundleDisplayName" = "Orbithread";`)) {
 		t.Errorf("InfoPlist.strings = %q", b)
 	}
 
@@ -215,7 +215,7 @@ func TestMacappZip(t *testing.T) {
 	for k, v := range map[string]string{
 		"CFBundleIdentifier": "dev.orbit.mac", "CFBundleExecutable": "Orbit", "CFBundleIconFile": "Orbit",
 		"CFBundleShortVersionString": "3.1.0", "CFBundleVersion": "3.1.0", "LSMinimumSystemVersion": "14.0",
-		// people see Coorbit (en.lproj/InfoPlist.strings); macOS wants the file name here for that
+		// people see Orbithread (en.lproj/InfoPlist.strings); macOS wants the file name here for that
 		"CFBundleDisplayName": "Orbit", "LSHasLocalizedDisplayName": "true",
 		"LSUIElement": "true", "NSHighResolutionCapable": "true", "CFBundlePackageType": "APPL",
 	} {

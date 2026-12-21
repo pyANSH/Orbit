@@ -255,7 +255,7 @@ func digestText(items []digestItem) (title, body string) {
 // (agentAnnounce): quiet hours, a pause and gaming mode keep it in the inbox.
 func (s *Server) digestSend(title, body, note string) {
 	now := s.now()
-	m := &AgentMsg{ID: config.RandomHex(8), Kind: "report", Agent: "Coorbit", Title: cleanText(title, 4*agentTitleMax),
+	m := &AgentMsg{ID: config.RandomHex(8), Kind: "report", Agent: "Orbithread", Title: cleanText(title, 4*agentTitleMax),
 		Body: cleanText(body, agentMaxBody), Level: "info", Note: note, Device: s.cfg.Get().Name, Created: now, State: "done"}
 	hushed, _, until := s.agentHush(m.Agent, m.Agent, s.opt.Now())
 	m.Quiet, m.Until, m.Off = hushed, until.UTC(), hushed && s.isOff()

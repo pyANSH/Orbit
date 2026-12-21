@@ -1,4 +1,4 @@
-# Coorbit 3 — API contract between agent, dashboard and phone
+# Orbithread 3 — API contract between agent, dashboard and phone
 
 This is the shared contract the v3 workstreams build against (plan: `docs/REDESIGN.md`). Everything in
 `docs/PROTOCOL.md` keeps working unless this file says otherwise; v3 only **adds**. When a workstream needs to
@@ -64,9 +64,9 @@ In addition the agent publishes:
   `notify` need their module on. Another agent's `screen`/`remote` also need *its* labs.screen (its `screen` action).
 - `trust: "full" | "control" | "ask" | "custom"` — the paired device's trust level (only on paired devices, local
   session).
-- `dnd: bool`, `dndSettable?: true`, `dndFollowing?: string` — Do Not Disturb (docs/SYNC.md 4). Caps `dnd` = Coorbit can switch it there
+- `dnd: bool`, `dndSettable?: true`, `dndFollowing?: string` — Do Not Disturb (docs/SYNC.md 4). Caps `dnd` = Orbithread can switch it there
   (`POST /api/devices/{id}/dnd {"on":bool}`, local session; phones get a `dnd_set` message). Windows PCs: read-only.
-- `off?: true` (5.x) — Coorbit was turned off on that device (PROTOCOL 11.1): `online` is false and it is not an error;
+- `off?: true` (5.x) — Orbithread was turned off on that device (PROTOCOL 11.1): `online` is false and it is not an error;
   UIs show "Off" where they show "Seen … ago". Left out otherwise, so an older UI just shows it offline.
 - `primary: string` — the action id the tile shows as its one button (server picks: offline+wake → `wake`,
   media playing → `play_pause`, PC → `lock`, phone/accessory → `ring`; learned usage may override).
@@ -97,7 +97,7 @@ controls it.
 - Media: when a call is answered or placed (not while it rings) each PC pauses its media session if it is playing,
   and when the last call ends resumes it — only if it is still the same app, paused.
 - Windows `tel:` links: `Orbit.exe dial <tel-uri>` → opens the call island with the number, Call button (never
-  dials without a click). Install offers Coorbit for `tel:`/`callto:` in Default apps (`platform.RegisterTelHandler`,
+  dials without a click). Install offers Orbithread for `tel:`/`callto:` in Default apps (`platform.RegisterTelHandler`,
   HKCU ProgID `Orbit.tel` + RegisteredApplications); it never sets itself as the default.
 
 ## 5. Config additions — `GET/PUT /api/config`
@@ -116,7 +116,7 @@ controls it.
   switch of their own (PROTOCOL 48.5). `GET /api/features` lists every feature with `on`; `PUT /api/features
   {"id","on"}` turns one on or off (local only). The `config` event (and `hello.config`) carries `"offFeatures":[ids]`,
   every feature off now, whichever switch holds it.
-- `privacy.off` (v5.x, `true` or left out): Coorbit turned off until turned on (PROTOCOL 48.2). The `config` event
+- `privacy.off` (v5.x, `true` or left out): Orbithread turned off until turned on (PROTOCOL 48.2). The `config` event
   carries `"paused":true` while paused or off and `"orbitOff":true` while off.
 
 - `labs.screen` (default **false**): screen view/control routes answer `404` and `screen` is never in `caps`
@@ -133,8 +133,8 @@ controls it.
   TLS 1.3, trusted networks only — with no trusted network nothing happens); with Tailscale it stays as configured.
 - **lanAuto never raises the Windows firewall UAC prompt by itself.** While it wants the transport and the firewall
   rule isn't allowed yet, the `config` event (and `hello.config`) carries `"lanPrompt": true` and
-  `GET /api/connections` shows `lan: {"auto": true, "prompt": true, "error": "waiting for you to allow Coorbit on
-  this network"}`. The dashboard shows *"Allow Coorbit on your home network?"*; its button calls
+  `GET /api/connections` shows `lan: {"auto": true, "prompt": true, "error": "waiting for you to allow Orbithread on
+  this network"}`. The dashboard shows *"Allow Orbithread on your home network?"*; its button calls
   `POST /api/connections/lan/allow` (local) → `{"ok":true}`, which stores `lan.allowed: true` and starts the
   transport (Windows asks for the firewall rule now). `lanPrompt` then goes false (another `config` event).
   Switching the transport on by hand (`lan.enabled`) prompts as before.
@@ -180,7 +180,7 @@ controller that dropped from a laptop:
 ```
 
 - `kind`: `headphones | earbuds | speaker | mouse | keyboard | controller | phone | watch | tag | other` (new: `tag`,
-  `phone` for someone else's phone; the user's own Coorbit phones are never listed as accessories).
+  `phone` for someone else's phone; the user's own Orbithread phones are never listed as accessories).
 - `battery` only while connected; `online` = host online && connected; `lastConnected` always when known;
   `location` only while disconnected and only from a laptop with location on (where it was when it dropped).
 - `ring` / `caps:["ring"]` only for a connected accessory with an audio output on its PC (headphones, earbuds,

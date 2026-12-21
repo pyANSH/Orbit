@@ -569,7 +569,7 @@ func (w *Watchdog) Done(pid int, created int64, now time.Time, err error, how st
 // force if it still runs. tree: the process and everything it started, at once and forced. how says what it took.
 func (e *Engine) Kill(ctx context.Context, p Proc, tree bool, grace time.Duration) (how string, err error) {
 	if e.isOrbit(p) {
-		return "", errors.New("Coorbit doesn't end itself")
+		return "", errors.New("Orbithread doesn't end itself")
 	}
 	if e.Procs.Close == nil || e.Procs.Alive == nil || e.Procs.Terminate == nil {
 		return "", ErrUnsupported

@@ -30,7 +30,7 @@ Do these in order.
 - [ ] Sign in to Wi-Fi
   The password is on the router.
   Ask Sam if it changed.
-- [x] Install Coorbit
+- [x] Install Orbithread
 Some text between steps.
 - [ ] Pair the phone
 
@@ -48,7 +48,7 @@ Some text between steps.
         assertEquals("Claude Code", c.by)
         assertEquals(7, c.keep)
         assertEquals("Do these in order.", c.intro) // the first "# heading" is the title, shown above
-        assertEquals(listOf("Sign in to Wi-Fi", "Install Coorbit", "Pair the phone", "Done with a star"), c.steps.map { it.text })
+        assertEquals(listOf("Sign in to Wi-Fi", "Install Orbithread", "Pair the phone", "Done with a star"), c.steps.map { it.text })
         assertEquals(listOf(false, true, false, true), c.steps.map { it.done })
         assertEquals(listOf(0, 1, 2, 3), c.steps.map { it.index })
         assertEquals(listOf(10, 13, 15, 20), c.steps.map { it.line })

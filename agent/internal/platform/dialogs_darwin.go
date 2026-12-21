@@ -63,7 +63,7 @@ func Consent(peerName, perm, detail string) (allow, always bool) {
 	if text != "" {
 		text += "\n\n"
 	}
-	text += "Only allow this if you are expecting it. Coorbit denies automatically after 30 seconds."
+	text += "Only allow this if you are expecting it. Orbithread denies automatically after 30 seconds."
 	var checked bool
 	r := alert(fmt.Sprintf("Allow “%s” to %s?", name, what), text, []string{"Deny", "Allow"}, "Always allow this device",
 		consentTimeoutMs, true, &checked)

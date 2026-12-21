@@ -78,7 +78,7 @@ describe('muted agents', () => {
 });
 
 describe('agent settings', () => {
-  test('an older Coorbit: no quiet time, nobody muted, no full page, no gaming mode', () => {
+  test('an older Orbithread: no quiet time, nobody muted, no full page, no gaming mode', () => {
     expect(normSettings({ calls: true, priority: true, bypass: false })).toEqual({
       calls: true, priority: true, bypass: false, questions: 'auto', pace: 'normal',
       quiet: { hours: false, from: '22:00', to: '07:00' }, muted: [], fullPage: false, quietPriority: true, readNotifications: false,

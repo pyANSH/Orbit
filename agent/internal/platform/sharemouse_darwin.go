@@ -399,7 +399,7 @@ func macCursorAway(park macPoint) {
 	}
 	if !macCursorBackground() {
 		macCursorNoHide.Do(func() {
-			go log.Printf("sharemouse: this macOS doesn't let Coorbit hide the pointer while another app is in front")
+			go log.Printf("sharemouse: this macOS doesn't let Orbithread hide the pointer while another app is in front")
 		})
 	}
 	if !macCursor.hidden && ms.hideCursor(cg.mainID()) == 0 {
@@ -719,7 +719,7 @@ func ShareCapture(f *sharemouse.HookFilter, park image.Point) (func(), error) {
 		defer close(done)
 		port := ms.tapCreate(sessionTap, headInsert, tapDefault, macTapMask, cb, 0)
 		if port == 0 {
-			errc <- errors.New("macOS refused the input tap: turn Coorbit on in System Settings → Privacy & Security → " +
+			errc <- errors.New("macOS refused the input tap: turn Orbithread on in System Settings → Privacy & Security → " +
 				"Accessibility and Input Monitoring")
 			return
 		}

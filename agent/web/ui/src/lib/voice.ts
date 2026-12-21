@@ -171,9 +171,9 @@ export function statusLine(v: VoiceSettings | null): { text: string; tone: '' | 
   if (s.error) return { text: s.error, tone: 'err' };
   if (!s.installed) return { text: `Needs a one-time ${mb(v.downloadBytes)} download. Recognition then runs offline.`, tone: '' };
   if (!v.enabled) return { text: 'Off', tone: '' };
-  if (s.gaming) return { text: 'Off in gaming mode. Coorbit listens again when it ends.', tone: '' };
-  if (s.saver) return { text: 'Paused by Coorbit power saver. Coorbit listens again when it’s off.', tone: '' }; // PROTOCOL 18
-  if (s.micMissing) return { text: `${v.micName || 'The microphone'} isn’t connected. Coorbit listens again when it is.`, tone: 'err' };
+  if (s.gaming) return { text: 'Off in gaming mode. Orbithread listens again when it ends.', tone: '' };
+  if (s.saver) return { text: 'Paused by Orbithread power saver. Orbithread listens again when it’s off.', tone: '' }; // PROTOCOL 18
+  if (s.micMissing) return { text: `${v.micName || 'The microphone'} isn’t connected. Orbithread listens again when it is.`, tone: 'err' };
   if (s.listening) return { text: `Listening on ${v.micName || 'the microphone'}`, tone: 'ok' };
   if (listenOf(v) === 'demand') return { text: `On demand: ${v.micName || 'the microphone'} is used only when you press a shortcut`, tone: 'ok' };
   return { text: 'Starting…', tone: '' };
@@ -241,7 +241,7 @@ export function shotsHint(s: MeetShots | undefined): string {
   const where = 'kept when it changed, in the recording’s shots/ folder (at most 240).';
   if (s === 'screen') return `Every 10 seconds, the whole screen the meeting window is on (or the main one), ${where} ` +
     'Everything on that screen is in them, other apps too. None while the screen is locked.';
-  return `Every 10 seconds, the meeting window only, ${where} If Coorbit can’t tell which window it is, the island asks.`;
+  return `Every 10 seconds, the meeting window only, ${where} If Orbithread can’t tell which window it is, the island asks.`;
 }
 
 // KEEP_DAYS are the choices for how long a recording's audio and screenshots stay.
@@ -250,21 +250,21 @@ export const KEEP_DAYS: { days: number; label: string }[] = [
 ];
 
 // The recording settings' hints (PROTOCOL 49.9).
-export const RECORD_HINT = 'Also saves the audio, screenshots of the meeting window and the transcript in Coorbit Notes, ' +
+export const RECORD_HINT = 'Also saves the audio, screenshots of the meeting window and the transcript in Orbithread Notes, ' +
   'then notes written by Claude. Off by default.';
 // recordHint is RECORD_HINT for the computer: a Mac takes no screenshots of the meeting window.
 export const recordHint = (mac: boolean) =>
-  mac ? 'Also saves the audio and the transcript in Coorbit Notes, then notes written by Claude. Off by default.' : RECORD_HINT;
+  mac ? 'Also saves the audio and the transcript in Orbithread Notes, then notes written by Claude. Off by default.' : RECORD_HINT;
 // systemVoice names the voices the system itself has (config speakEngine 'windows'): Windows’ own, or the Mac’s.
 export const systemVoice = (mac: boolean) => (mac ? 'Mac voice' : 'Windows voice');
 export const SYNC_WARNING = 'If your notes folder is in Google Drive, iCloud or another synced folder, that app uploads ' +
-  'the recordings, not Coorbit. Coorbit Notes also copies them to your other PCs.';
+  'the recordings, not Orbithread. Orbithread Notes also copies them to your other PCs.';
 export const INSTRUCTIONS_MAX = 4000;
 export const CONSENT_MAX = 500;
 
 // hotkeyHint is the hint under "The Orbit hotkey answers during a meeting", with the hotkey's name.
 export const hotkeyHint = (m: VoiceMeeting) =>
-  `While a meeting is on, ${m.hotkeyName || 'the Coorbit hotkey'} shows what to say. Press it twice to open the launcher.`;
+  `While a meeting is on, ${m.hotkeyName || 'the Orbithread hotkey'} shows what to say. Press it twice to open the launcher.`;
 
 // modelState is a speech model's state on this PC: Not downloaded · Downloading 42% · Downloaded · In use, or why it
 // isn't (its download failed; it's chosen but the light one reads).

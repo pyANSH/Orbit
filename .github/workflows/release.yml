@@ -69,10 +69,10 @@ jobs:
         with:
           name: orbit-windows
           path: |
-            dist/Coorbit.exe
-            dist/Coorbit-arm64.exe
-            dist/Coorbit-mac.zip
-            dist/Coorbit.dmg
+            dist/Orbithread.exe
+            dist/Orbithread-arm64.exe
+            dist/Orbithread-mac.zip
+            dist/Orbithread.dmg
           if-no-files-found: error
 
   android:
@@ -109,7 +109,7 @@ jobs:
         run: |
           (umask 077 && printf '%s' "$ORBIT_PLAY_KEYSTORE_BASE64" | base64 -d >"$RUNNER_TEMP/orbit-play.jks")
           echo "ORBIT_PLAY_KEYSTORE=$RUNNER_TEMP/orbit-play.jks" >> "$GITHUB_ENV"
-      # Without a key build.sh writes Coorbit-phone-unsigned.apk / Coorbit-launcher-unsigned.apk and an unsigned .aab.
+      # Without a key build.sh writes Orbithread-phone-unsigned.apk / Orbithread-launcher-unsigned.apk and an unsigned .aab.
       - name: Build
         env:
           ORBIT_KEYSTORE_PASSWORD: ${{ secrets.ORBIT_KEYSTORE_PASSWORD }}
@@ -128,14 +128,14 @@ jobs:
         with:
           name: orbit-android
           path: |
-            dist/Coorbit-phone*.apk
-            dist/Coorbit-launcher*.apk
+            dist/Orbithread-phone*.apk
+            dist/Orbithread-launcher*.apk
           if-no-files-found: error
       # The Play bundle is for the Play Console, not the release page.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: orbit-android-play
-          path: dist/Coorbit-phone-play.aab
+          path: dist/Orbithread-phone-play.aab
           if-no-files-found: error
 
   linux:
@@ -247,7 +247,7 @@ jobs:
         run: |
           cp LICENSE THIRD_PARTY_NOTICES.md dist/
           cd dist
-          files=$(ls Coorbit*.exe Coorbit-mac.zip Coorbit.dmg Coorbit-phone*.apk Coorbit-launcher*.apk orbit_*.deb orbit_*.snap)
+          files=$(ls Orbithread*.exe Orbithread-mac.zip Orbithread.dmg Orbithread-phone*.apk Orbithread-launcher*.apk orbit_*.deb orbit_*.snap)
           sha256sum $files >SHA256SUMS
           cat SHA256SUMS
           gh release upload "$TAG" $files SHA256SUMS LICENSE THIRD_PARTY_NOTICES.md --clobber

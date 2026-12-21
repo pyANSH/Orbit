@@ -94,13 +94,13 @@ func (c SavedCommand) Valid() error {
 	case utf8.RuneCountInString(name) > MaxRunName || strings.ContainsFunc(name, unicode.IsControl) || !utf8.ValidString(name):
 		return fmt.Errorf("A name can be %d characters at most.", MaxRunName)
 	case !runIconRe.MatchString(c.Icon):
-		return errors.New("That isn't one of Coorbit's icons.")
+		return errors.New("That isn't one of Orbithread's icons.")
 	case strings.TrimSpace(c.Text) == "":
 		return errors.New("Paste or type the command first.")
 	case len(c.Text) > MaxRunText:
 		return fmt.Errorf("A command can be %d characters at most. Save a longer one as a script file and run that.", MaxRunText)
 	case !utf8.ValidString(c.Text) || strings.ContainsRune(c.Text, 0):
-		return errors.New("The command has characters Coorbit can't pass on.")
+		return errors.New("The command has characters Orbithread can't pass on.")
 	}
 	known := false
 	for _, s := range RunShells {
@@ -114,7 +114,7 @@ func (c SavedCommand) Valid() error {
 	case c.Distro != "" && (c.Shell != ShellWSL || !runDistroRe.MatchString(c.Distro)):
 		return errors.New("That isn't a WSL distribution's name.")
 	case len(c.Dir) > MaxRunDir || !utf8.ValidString(c.Dir) || strings.ContainsFunc(c.Dir, unicode.IsControl) || c.Dir != strings.TrimSpace(c.Dir):
-		return errors.New("That folder isn't a path Coorbit can use.")
+		return errors.New("That folder isn't a path Orbithread can use.")
 	case c.Shell == ShellWSL && c.Dir != "" && !strings.HasPrefix(c.Dir, "/") && c.Dir != "~":
 		return errors.New("In WSL the folder is a Linux path, such as /home/you/project.")
 	case c.TimeoutSec < 0 || c.TimeoutSec > MaxRunTimeout:

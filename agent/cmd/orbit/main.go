@@ -41,7 +41,7 @@ type flags struct {
 	quiet, purge                                 bool   // install / uninstall
 }
 
-const usageText = `Coorbit %s — your devices over Tailscale.
+const usageText = `Orbithread %s — your devices over Tailscale.
 
 Usage: Orbit.exe [flags] [command]   (orbit on macOS and Linux)
 
@@ -49,20 +49,20 @@ Commands:
 %s  status                         print this PC's status as JSON
   devices                        run one discovery round and print the device list as JSON
   dial <tel:number>              call a number with your phone (what tel: links run)
-  notify [--title T] <text>      tell your phones (through the running Coorbit)
+  notify [--title T] <text>      tell your phones (through the running Orbithread)
   coding on [--for 2h|--until 09:00] | off | status | dry-run
-                                 Coding mode on this PC (through the running Coorbit); dry-run changes nothing
+                                 Coding mode on this PC (through the running Orbithread); dry-run changes nothing
   saver on | off | toggle | status
-                                 Coorbit power saver on this PC (through the running Coorbit)
+                                 Orbithread power saver on this PC (through the running Orbithread)
   done -- <command> [args…]      run a command here, then tell your phones it finished
   send --device <id> [--text <text>] [<file>…]
                                  send files or text to a paired device (what "Send to" entries run)
-  mcp                            MCP server on stdin/stdout: AI agents (Claude Code…) notify you through Coorbit
+  mcp                            MCP server on stdin/stdout: AI agents (Claude Code…) notify you through Orbithread
   hook                           an AI agent's hook (Claude Code, Codex): status, and approvals from the island or phone
   hook install claude|codex      print the hooks to add (--write: merge them into ~/.claude/settings.json)
-  statusline                     Claude Code's status line: shows its usage limits and tells Coorbit (JSON on stdin)
+  statusline                     Claude Code's status line: shows its usage limits and tells Orbithread (JSON on stdin)
   statusline install             print the setting to add (--write: put it in ~/.claude/settings.json); uninstall too
-  agent-pair <pc> <code>         let the AI agents on this machine reach you through Coorbit on that PC (Tailscale);
+  agent-pair <pc> <code>         let the AI agents on this machine reach you through Orbithread on that PC (Tailscale);
                                  then: mcp --remote <pc>, hook --remote <pc>
   version                        print the version
 
@@ -148,7 +148,7 @@ func run(args []string) int {
 		f.task = ""
 	}
 	if !platformSupported(runtime.GOOS, f.demo) {
-		fmt.Fprintln(os.Stderr, "Coorbit runs on Windows, macOS and Linux (and Android). On "+runtime.GOOS+" only the development demo runs: --demo")
+		fmt.Fprintln(os.Stderr, "Orbithread runs on Windows, macOS and Linux (and Android). On "+runtime.GOOS+" only the development demo runs: --demo")
 		return 2
 	}
 	if guiOS(runtime.GOOS) && !f.headless {
@@ -160,7 +160,7 @@ func run(args []string) int {
 func flagSet(name string, f *flags, sub bool) *flag.FlagSet {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.BoolVar(&f.background, "background", f.background, "start in the tray without opening the window (used by autostart)")
-	fs.BoolVar(&f.keepalive, "keepalive", f.keepalive, "start in the tray unless Coorbit runs already or was quit since the PC started (used by the keep-running task)")
+	fs.BoolVar(&f.keepalive, "keepalive", f.keepalive, "start in the tray unless Orbithread runs already or was quit since the PC started (used by the keep-running task)")
 	fs.BoolVar(&f.headless, "headless", f.headless, "server only: no tray or window, log to stderr")
 	fs.BoolVar(&f.dryRun, "dry-run", f.dryRun, "log actions instead of running them")
 	fs.BoolVar(&f.demo, "demo", f.demo, "serve a fake tailnet for screenshots (in-memory config, 127.0.0.1 only)")
@@ -287,7 +287,7 @@ func runHeadless(f flags) int {
 			defer stopPipe()
 		}
 	}
-	log.Printf("Coorbit %s serving on 127.0.0.1:%d and this PC's Tailscale addresses (headless%s)", version, port, modeNote(f))
+	log.Printf("Orbithread %s serving on 127.0.0.1:%d and this PC's Tailscale addresses (headless%s)", version, port, modeNote(f))
 	if f.demo {
 		// Never logged outside demo: the launch token is a credential. Demo tokens last 24 h and may be reused.
 		fmt.Fprintf(os.Stderr, "demo dashboard: %s\n", srv.LaunchURL())
@@ -314,7 +314,7 @@ func shutdown(srv *server.Server, reg *registry.Registry) {
 	srv.Shutdown(ctx)
 	audio.FlushCableMic()
 	reg.Close()
-	log.Printf("Coorbit stopped")
+	log.Printf("Orbithread stopped")
 }
 
 func cmdStatus(f flags) int {

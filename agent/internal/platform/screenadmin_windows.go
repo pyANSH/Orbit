@@ -134,7 +134,7 @@ func InstallScreenAdmin() error {
 		return fmt.Errorf("setting up the admin screen helper: %w", err)
 	}
 	if !ScreenAdminInstalled() {
-		return errors.New("the admin screen helper was set up but Windows doesn't let Coorbit start it")
+		return errors.New("the admin screen helper was set up but Windows doesn't let Orbithread start it")
 	}
 	return nil
 }
@@ -293,15 +293,15 @@ func ScreenAdminInstallTask(user, client string) error {
 	}
 	exe := filepath.Join(dir, screenAdminExe)
 	if err := replaceFile(self, exe); err != nil {
-		return fmt.Errorf("copying Coorbit: %w", err)
+		return fmt.Errorf("copying Orbithread: %w", err)
 	}
 	var task bytes.Buffer
 	esc := func(s string) string { var b bytes.Buffer; xml.EscapeText(&b, []byte(s)); return b.String() }
 	fmt.Fprintf(&task, `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Author>Coorbit</Author>
-    <Description>Lets phones and PCs you allowed to control this screen see and control admin windows and Windows' permission prompts, while Admin mode is on in Coorbit. Started by Coorbit only when needed.</Description>
+    <Author>Orbithread</Author>
+    <Description>Lets phones and PCs you allowed to control this screen see and control admin windows and Windows' permission prompts, while Admin mode is on in Orbithread. Started by Orbithread only when needed.</Description>
     <SecurityDescriptor>%s</SecurityDescriptor>
   </RegistrationInfo>
   <Principals>
@@ -338,7 +338,7 @@ func ScreenAdminInstallTask(user, client string) error {
 	if out, err := schtasks("/create", "/tn", screenAdminTask, "/xml", xmlPath, "/f"); err != nil {
 		return fmt.Errorf("schtasks /create: %v: %s", err, strings.TrimSpace(string(out)))
 	}
-	log.Printf("screen helper: set up for %s (Coorbit at %s)", sid, client)
+	log.Printf("screen helper: set up for %s (Orbithread at %s)", sid, client)
 	return nil
 }
 
@@ -643,7 +643,7 @@ func (l *adminListener) checkClient(h windows.Handle) error {
 		return fmt.Errorf("client process %d image: %w", pid, err)
 	}
 	if img := windows.UTF16ToString(buf[:n]); !strings.EqualFold(filepath.Clean(img), filepath.Clean(l.client)) {
-		return fmt.Errorf("refused process %d: %s isn't Coorbit", pid, img)
+		return fmt.Errorf("refused process %d: %s isn't Orbithread", pid, img)
 	}
 	return nil
 }

@@ -73,7 +73,7 @@ func runGUI(f flags) int {
 
 	cfg, created, path, err := loadConfig(f)
 	if err != nil {
-		platform.Alert("Coorbit", "Coorbit couldn't read its settings:\n\n"+err.Error())
+		platform.Alert("Orbithread", "Orbithread couldn't read its settings:\n\n"+err.Error())
 		return 1
 	}
 	logs := logx.Init(platform.DataDir(), false)
@@ -144,15 +144,15 @@ func runGUI(f flags) int {
 	}
 	if err := srv.Start(":" + strconv.Itoa(port)); err != nil {
 		log.Printf("can't listen on port %d: %v", port, err)
-		platform.Alert("Coorbit", fmt.Sprintf("Port %d is already in use, so Coorbit can't start.\n\n"+
-			"Close the program using it (or another copy of Coorbit) and try again.", port))
+		platform.Alert("Orbithread", fmt.Sprintf("Port %d is already in use, so Orbithread can't start.\n\n"+
+			"Close the program using it (or another copy of Orbithread) and try again.", port))
 		return 1
 	}
 	reg.Start()
 	stopIsland := srv.StartMediaIsland() // the media island (docs/SYNC.md 2): native pill, off via island.media
 	srv.StartControlScreen()             // the control screen on its display, when set to open at start (PROTOCOL 55)
 	srv.StartMusic()                     // the music screen and the desktop clock, when on (PROTOCOL 58)
-	log.Printf("Coorbit %s serving on 127.0.0.1:%d and this PC's Tailscale addresses (%s%s)", version, port, path, modeNote(f))
+	log.Printf("Orbithread %s serving on 127.0.0.1:%d and this PC's Tailscale addresses (%s%s)", version, port, path, modeNote(f))
 	if !f.demo {
 		if stopPipe, err := servePipe(open, tray.Quit, func(task string) { runTask(srv, task) }); err == nil {
 			defer stopPipe()
@@ -176,7 +176,7 @@ func runGUI(f flags) int {
 		Icon:     assets.IconICO,
 		IconPNG:  assets.IconPNG,
 		MenuIcon: assets.MenuBarPNG,
-		Tooltip:  "Coorbit",
+		Tooltip:  "Orbithread",
 		OnOpenURL: func(u string) { // macOS: a tel: link opened with Orbit (Windows runs `Orbit.exe dial`)
 			if number, err := parseTel(u); err == nil {
 				dialPipe("dial " + number)
@@ -212,7 +212,7 @@ func runGUI(f flags) int {
 		OnSaver: func() { // Orbit power saver (PROTOCOL 18)
 			go func() {
 				if _, err := srv.SaverCommand("toggle"); err != nil {
-					log.Printf("tray: Coorbit power saver: %v", err)
+					log.Printf("tray: Orbithread power saver: %v", err)
 				}
 			}()
 		},
@@ -380,7 +380,7 @@ func installOptions(f flags) platform.InstallOptions {
 
 func launchInstalled(args []string) int {
 	if err := platform.RunDetached(platform.InstalledExe(), args); err != nil {
-		platform.Alert("Coorbit", "Coorbit couldn't be started:\n\n"+err.Error())
+		platform.Alert("Orbithread", "Orbithread couldn't be started:\n\n"+err.Error())
 		return 1
 	}
 	return 0
@@ -442,7 +442,7 @@ func showRunning(f flags) {
 	}
 	if err := callRunning("show"); err != nil {
 		log.Printf("show running instance: %v", err)
-		platform.Alert("Coorbit", "Coorbit is already running — look for it in the "+trayName()+".")
+		platform.Alert("Orbithread", "Orbithread is already running — look for it in the "+trayName()+".")
 	}
 }
 

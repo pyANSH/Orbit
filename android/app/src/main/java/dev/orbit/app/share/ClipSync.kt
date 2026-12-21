@@ -124,15 +124,15 @@ object ClipSync {
 
     // v3 transparency: the "automatic in background" reader (READ_LOGS granted over adb + a transparent window that
     // popped up to read the clipboard) is removed. These stay only so older settings screens compile.
-    @Deprecated("Background clipboard reading was removed in Coorbit 3")
+    @Deprecated("Background clipboard reading was removed in Orbithread 3")
     @Suppress("UNUSED_PARAMETER")
     fun canReadLogs(context: Context) = false
 
-    @Deprecated("Background clipboard reading was removed in Coorbit 3")
+    @Deprecated("Background clipboard reading was removed in Orbithread 3")
     @Suppress("UNUSED_PARAMETER")
     fun canOverlay(context: Context) = false
 
-    @Deprecated("Background clipboard reading was removed in Coorbit 3")
+    @Deprecated("Background clipboard reading was removed in Orbithread 3")
     @Suppress("UNUSED_PARAMETER")
     fun adbCommand(pkg: String) = ""
 }

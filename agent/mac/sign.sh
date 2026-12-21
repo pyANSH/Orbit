@@ -6,16 +6,16 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-usage: agent/mac/sign.sh [options] [Coorbit-mac.zip | Coorbit.dmg | Orbit.app]
+usage: agent/mac/sign.sh [options] [Orbithread-mac.zip | Orbithread.dmg | Orbit.app]
 
 Signs Orbit.app with your Developer ID (hardened runtime, agent/mac/Orbit.entitlements) and checks the signature,
-then writes Coorbit-mac.zip (ditto) and Coorbit.dmg (hdiutil, UDZO, with an Applications link; the dmg is signed too).
+then writes Orbithread-mac.zip (ditto) and Orbithread.dmg (hdiutil, UDZO, with an Applications link; the dmg is signed too).
 With a notary profile both the app and the dmg are notarized and stapled. Run it on a Mac with Xcode or the
-Command Line Tools. The input defaults to dist/Coorbit-mac.zip (built on Linux by agent/build.sh).
+Command Line Tools. The input defaults to dist/Orbithread-mac.zip (built on Linux by agent/build.sh).
 
 options:
-  -o FILE         write the zip here (default: Coorbit-mac.zip in the input's folder, replacing a zip input)
-  -d FILE         write the dmg here (default: Coorbit.dmg next to the zip, replacing the Linux-built one)
+  -o FILE         write the zip here (default: Orbithread-mac.zip in the input's folder, replacing a zip input)
+  -d FILE         write the dmg here (default: Orbithread.dmg next to the zip, replacing the Linux-built one)
   --no-dmg        make only the zip
   --dmg-only      make only the dmg
   --no-notarize   sign only, even if ORBIT_NOTARY_PROFILE is set
@@ -48,9 +48,9 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ "$make_zip" = 1 ] || [ "$make_dmg" = 1 ] || die "--no-dmg and --dmg-only together leave nothing to make"
-input="${input:-$here/../../dist/Coorbit-mac.zip}"
-zip="${zip:-$(dirname "$input")/Coorbit-mac.zip}"
-dmg="${dmg:-$(dirname "$zip")/Coorbit.dmg}"
+input="${input:-$here/../../dist/Orbithread-mac.zip}"
+zip="${zip:-$(dirname "$input")/Orbithread-mac.zip}"
+dmg="${dmg:-$(dirname "$zip")/Orbithread.dmg}"
 [ -n "${ORBIT_NOTARY_PROFILE:-}" ] || notarize=0
 
 [ "$(uname -s)" = Darwin ] || die "run this on a Mac (codesign, notarytool, ditto and hdiutil are macOS tools)"
@@ -140,21 +140,21 @@ if [ "$make_dmg" = 1 ]; then
   mkdir "$stage"
   ditto "$app" "$stage/Orbit.app"
   ln -s /Applications "$stage/Applications"
-  rm -f "$work/Coorbit.dmg"
-  hdiutil create -quiet -volname Coorbit -srcfolder "$stage" -ov -format UDZO -fs HFS+ "$work/Coorbit.dmg"
-  codesign --force --sign "$identity" --timestamp "$work/Coorbit.dmg"
-  codesign --verify --verbose=2 "$work/Coorbit.dmg"
+  rm -f "$work/Orbithread.dmg"
+  hdiutil create -quiet -volname Orbithread -srcfolder "$stage" -ov -format UDZO -fs HFS+ "$work/Orbithread.dmg"
+  codesign --force --sign "$identity" --timestamp "$work/Orbithread.dmg"
+  codesign --verify --verbose=2 "$work/Orbithread.dmg"
   if [ "$notarize" = 1 ]; then
-    step "Notarizing Coorbit.dmg"
-    notarize_file "$work/Coorbit.dmg"
-    xcrun stapler staple "$work/Coorbit.dmg"
-    xcrun stapler validate "$work/Coorbit.dmg"
-    spctl -a -t open --context context:primary-signature -vv "$work/Coorbit.dmg"
+    step "Notarizing Orbithread.dmg"
+    notarize_file "$work/Orbithread.dmg"
+    xcrun stapler staple "$work/Orbithread.dmg"
+    xcrun stapler validate "$work/Orbithread.dmg"
+    spctl -a -t open --context context:primary-signature -vv "$work/Orbithread.dmg"
   else
-    spctl -a -t open --context context:primary-signature -vv "$work/Coorbit.dmg" ||
+    spctl -a -t open --context context:primary-signature -vv "$work/Orbithread.dmg" ||
       echo "note: Gatekeeper rejects the dmg until it is notarized."
   fi
-  mv -f "$work/Coorbit.dmg" "$dmg"
+  mv -f "$work/Orbithread.dmg" "$dmg"
 fi
 
 step "Done"

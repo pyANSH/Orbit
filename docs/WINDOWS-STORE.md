@@ -1,20 +1,20 @@
-# Coorbit in the Microsoft Store (MSIX)
+# Orbithread in the Microsoft Store (MSIX)
 
-Coorbit for Windows ships two ways from the same source:
+Orbithread for Windows ships two ways from the same source:
 
 | | Direct download (GitHub Releases) | Microsoft Store |
 |---|---|---|
-| File | `Coorbit.exe`, `Coorbit-arm64.exe` | `Coorbit-<ver>-x64.msix`, `-arm64.msix`, `Coorbit-<ver>.msixbundle` |
+| File | `Orbithread.exe`, `Orbithread-arm64.exe` | `Orbithread-<ver>-x64.msix`, `-arm64.msix`, `Orbithread-<ver>.msixbundle` |
 | Build | `./build.sh windows` | `./build.sh windows-store` (Go build tag `store`) |
 | Installs itself | yes: `%LOCALAPPDATA%\Programs\Orbit`, Run key, shortcut, Apps entry, tel:, firewall rule through UAC | no: Windows installs the package; the manifest declares all of that |
-| Updates | by hand: run the new `Coorbit.exe` from the release page (Coorbit doesn't update itself) | the Microsoft Store |
+| Updates | by hand: run the new `Orbithread.exe` from the release page (Orbithread doesn't update itself) | the Microsoft Store |
 | Elevation (UAC) | once, for `netsh` (firewall rule) | never |
 | Signed by | optional Authenticode (`ORBIT_SIGN_CERT`) | Microsoft, on publishing (the build is unsigned) |
 
 ## Building
 
 ```sh
-ORBIT_MSIX_IDENTITY=12345Publisher.Coorbit \
+ORBIT_MSIX_IDENTITY=12345Publisher.Orbithread \
 ORBIT_MSIX_PUBLISHER='CN=01234567-89AB-CDEF-0123-456789ABCDEF' \
 ORBIT_MSIX_PUBLISHER_NAME='Your publisher name' \
 VERSION=4.7.0 ./build.sh windows-store
@@ -38,7 +38,7 @@ VERSION=4.7.0 ./build.sh windows-store
 
 To try a package before the Store has it, sign it with a test certificate whose subject equals
 `ORBIT_MSIX_PUBLISHER`, trust that certificate, and install with `Add-AppxPackage` — on a test machine, not your
-daily PC (it also needs the direct-download Coorbit removed first, see *Both builds on one PC*).
+daily PC (it also needs the direct-download Orbithread removed first, see *Both builds on one PC*).
 
 ## What the package declares
 
@@ -48,14 +48,14 @@ Windows adds it on install and removes it on uninstall:
 | Direct download (by hand) | Store package (manifest) |
 |---|---|
 | copy to `%LOCALAPPDATA%\Programs\Orbit`, Start menu shortcut, Apps entry | the package |
-| HKCU `Run` value `"Orbit.exe" --background` | `desktop:StartupTask` `OrbitStartup`, `uap10:Parameters="--background"`, enabled; the switch in Coorbit (Settings, tray) uses `Windows.ApplicationModel.StartupTask`; Task Manager → Startup apps also turns it off, and then only the user can turn it on there |
+| HKCU `Run` value `"Orbit.exe" --background` | `desktop:StartupTask` `OrbitStartup`, `uap10:Parameters="--background"`, enabled; the switch in Orbithread (Settings, tray) uses `Windows.ApplicationModel.StartupTask`; Task Manager → Startup apps also turns it off, and then only the user can turn it on there |
 | `tel:`/`callto:` handler in Default apps | `uap:Protocol` `tel` and `callto`, `uap10:Parameters="dial "%1""` |
-| AppUserModelID `Orbit` + `CustomActivator` in HKCU | package identity + `desktop:ToastNotificationActivation` and `com:ExeServer` with the same CLSID (`-ToastActivated` starts Coorbit in the tray when it isn't running) |
+| AppUserModelID `Orbit` + `CustomActivator` in HKCU | package identity + `desktop:ToastNotificationActivation` and `com:ExeServer` with the same CLSID (`-ToastActivated` starts Orbithread in the tray when it isn't running) |
 | `Orbit.exe` on a path you type | `uap3:AppExecutionAlias` `orbit.exe` (`orbit mcp`, `orbit notify`, `orbit send`) |
 | firewall rule through UAC + `netsh` | `desktop2:FirewallRules` (see *Firewall*) |
 | Explorer "Send to" entries | none (see *Other differences*) |
 
-Capability: `runFullTrust` (restricted) only — Coorbit is a Win32 tray app (WebView2 dashboard, named pipe,
+Capability: `runFullTrust` (restricted) only — Orbithread is a Win32 tray app (WebView2 dashboard, named pipe,
 Tailscale CLI, Bluetooth, screen capture); a full-trust app's other capabilities aren't enforced.
 
 ## Firewall
@@ -74,7 +74,7 @@ exactly these attributes:
 | `LocalPortMin`, `LocalPortMax`, `RemotePortMin`, `RemotePortMax` (optional) | 1–65535 |
 
 There is **no remote address, local address, interface, interface type or edge-traversal attribute**. Tested with
-`makeappx pack` (Windows SDK 10.0.26100, MakeAppx 10.0.26100.9457) on Coorbit's manifest with one extra attribute on
+`makeappx pack` (Windows SDK 10.0.26100, MakeAppx 10.0.26100.9457) on Orbithread's manifest with one extra attribute on
 the 17800 rule — each is rejected by the schema:
 
 ```
@@ -103,7 +103,7 @@ The manifest declares, for the packaged `Orbit.exe`:
 
 What still keeps everyone but your own devices out — unchanged from the direct build, and the actual boundary:
 
-1. **Coorbit never listens on a wildcard address**: only `127.0.0.1` and this PC's Tailscale addresses
+1. **Orbithread never listens on a wildcard address**: only `127.0.0.1` and this PC's Tailscale addresses
    (`internal/server/listen.go`, re-checked every 30 s). On a home LAN or any other private network there is no
    socket on its addresses, so the wider firewall rule admits nothing there (the stack refuses the connection).
 2. **Every tailnet peer is checked with `tailscale whois`**: only devices of the same Tailscale user, then
@@ -131,7 +131,7 @@ from 17800, and *warn* when no rule is found. There is no *Fix* button.
 
 ## Updates
 
-The Microsoft Store updates the Store package. No Coorbit build updates itself since 4.7: the direct download is
+The Microsoft Store updates the Store package. No Orbithread build updates itself since 4.7: the direct download is
 updated by hand from the release page, so the two builds differ only in who installs a new version. Settings →
 About says the same in both.
 
@@ -147,10 +147,10 @@ Tests: `go test -tags store ./...` — `cmd/orbit/store_test.go`.
 
 Packaged desktop apps run with package identity, and Windows redirects some of their writes:
 
-- **AppUserModelID** is the package's (`<family name>!Coorbit`), used for toasts, the Jump List and the windows;
-  Coorbit sets no explicit AppID and registers nothing under `HKCU\Software\Classes` when packaged
+- **AppUserModelID** is the package's (`<family name>!Orbithread`), used for toasts, the Jump List and the windows;
+  Orbithread sets no explicit AppID and registers nothing under `HKCU\Software\Classes` when packaged
   (`platform.Packaged`). Writes under HKCU go to a private per-package hive anyway.
-- **Jump List** entries start Coorbit through the `orbit.exe` execution alias (the exe under `WindowsApps` changes
+- **Jump List** entries start Orbithread through the `orbit.exe` execution alias (the exe under `WindowsApps` changes
   path with every update).
 - **Send to entries**: not created. New files under `%APPDATA%` (`…\SendTo`) are redirected into the package's
   private folder, where Explorer never sees them, and MSIX has no "Send to" declaration (only COM
@@ -158,12 +158,12 @@ Packaged desktop apps run with package identity, and Windows redirects some of t
   the entries from outside the package.
 - **Data** (`%LOCALAPPDATA%\Orbit`): new files go to the package's private copy and are deleted with the package
   (Windows 10 1903+); an existing file from a direct-download install is read and updated in place.
-- **Settings → Startup** shows *Coorbit* (the StartupTask), not a Run-key entry.
+- **Settings → Startup** shows *Orbithread* (the StartupTask), not a Run-key entry.
 
 ### Both builds on one PC
 
 Don't. Both use port 17800 and the same per-user pipe, so the second one only shows the first. Remove the direct
-download first (*Settings → Apps → Coorbit → Uninstall*, or `Orbit.exe uninstall`), then install from the Store. The
+download first (*Settings → Apps → Orbithread → Uninstall*, or `Orbit.exe uninstall`), then install from the Store. The
 direct download's firewall rule `Orbit` is removed by its uninstall; the Store package brings its own.
 
 ## Optional Store helper (designed, not built)
@@ -192,7 +192,7 @@ app's own uninstall notice) remove it. Run elevated and unpackaged, it:
    with the install half still compiled out.
 2. **Send to**: writes `Orbit.lnk` into the real `SendTo` folder, targeting the execution alias
    `%LOCALAPPDATA%\Microsoft\WindowsApps\orbit.exe send` (stable across updates, like the Jump List).
-3. **Firewall**: adds one Block rule, `Coorbit (Store) outside Tailscale`: inbound TCP 17800, any program, remote
+3. **Firewall**: adds one Block rule, `Orbithread (Store) outside Tailscale`: inbound TCP 17800, any program, remote
    addresses `0.0.0.0-100.63.255.255, 100.128.0.0-255.255.255.255, ::-fd7a:115c:a1df:ffff:ffff:ffff:ffff:ffff,
    fd7a:115c:a1e1::-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff` (the complement of `100.64.0.0/10` and
    `fd7a:115c:a1e0::/48`; loopback isn't filtered). Block beats the manifest's Allow, so 17800 ends up as narrow
@@ -215,28 +215,28 @@ downloaded direct build, at the user's request.
 
 1. **Reserve the name** in Partner Center and set `ORBIT_MSIX_IDENTITY`, `ORBIT_MSIX_PUBLISHER`,
    `ORBIT_MSIX_PUBLISHER_NAME` from *Product identity*.
-2. **Restricted capability `runFullTrust`**: Partner Center asks why. Suggested text: *Coorbit is a Win32 desktop
+2. **Restricted capability `runFullTrust`**: Partner Center asks why. Suggested text: *Orbithread is a Win32 desktop
    app (tray icon, WebView2 window, named-pipe CLI for AI agents, Tailscale CLI, Bluetooth and screen capture
    for the user's own devices). It needs full trust to run as a desktop app.*
-3. **Store listing**: policy 10.2.4 — disclose at the **beginning of the description** that Coorbit needs
+3. **Store listing**: policy 10.2.4 — disclose at the **beginning of the description** that Orbithread needs
    Tailscale (a separate app and account) to reach your other devices.
    Privacy policy URL: <https://github.com/pyANSH/Orbit/blob/main/PRIVACY.md> ([PRIVACY.md](../PRIVACY.md)).
    Licence terms, names and badges: follow [STORE-LISTINGS.md](STORE-LISTINGS.md).
-4. **Certification notes**: Coorbit works only between devices on the tester's own tailnet; without Tailscale it
-   starts and shows its setup checks. No account or server of Coorbit's own.
-5. Upload `dist/Coorbit-<ver>.msixbundle`. The Store signs it.
+4. **Certification notes**: Orbithread works only between devices on the tester's own tailnet; without Tailscale it
+   starts and shows its setup checks. No account or server of Orbithread's own.
+5. Upload `dist/Orbithread-<ver>.msixbundle`. The Store signs it.
 6. Test on a spare machine before submitting (not verified yet, see below).
 
 ### Not yet verified on an installed package
 
 Built and schema-validated only; nothing was installed on the development PC. Check on a test machine:
 
-- Autostart through the StartupTask and the switch in Coorbit (the WinRT calls were exercised on the development PC
+- Autostart through the StartupTask and the switch in Orbithread (the WinRT calls were exercised on the development PC
   without package identity: the activation factory and `GetAsync` resolve, failing only with *Element not found*,
   as expected outside a package).
-- Toast clicks through the packaged COM activator, with Coorbit running and not running.
+- Toast clicks through the packaged COM activator, with Orbithread running and not running.
 - `tel:` and `callto:` in *Default apps* (both may be on Windows' reserved scheme list for packaged apps; if
-  Windows ignores them, the Store build simply doesn't offer Coorbit for phone links), and `uap10:Parameters` passing
+  Windows ignores them, the Store build simply doesn't offer Orbithread for phone links), and `uap10:Parameters` passing
   `dial "<uri>"` (a lone URI argument is mapped to `dial` anyway).
 - The firewall rules' stored form (the check expects `App=<packaged exe>`, `LPort=17800`, `Profile=Private`).
 - `orbit mcp` through the execution alias from an AI agent (stdio through the alias).

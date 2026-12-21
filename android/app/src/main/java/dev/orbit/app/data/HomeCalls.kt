@@ -44,7 +44,7 @@ internal class HomeCalls(private val repo: OrbitRepository, val pcId: String) {
         /** Why a Home request failed, in words ([pcName]: how the PC names itself, when known). */
         fun explain(r: ApiResult.Err, pcName: String?): String = when {
             r.code == 0 -> "${pcName?.ifEmpty { null } ?: "The PC"} isn't reachable right now"
-            r.code == 404 -> "This PC's Coorbit has no Home yet: update it"
+            r.code == 404 -> "This PC's Orbithread has no Home yet: update it"
             r.code == 409 -> "Home is starting on the PC"
             else -> r.message.ifBlank { "The PC refused (${r.code})" }
         }

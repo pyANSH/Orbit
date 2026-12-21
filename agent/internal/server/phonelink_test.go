@@ -683,7 +683,7 @@ func TestListenMute(t *testing.T) {
 	_, done = listen(true)
 	stop(done)
 	if !vol.muted {
-		t.Fatal("unmuted speakers Coorbit didn't mute")
+		t.Fatal("unmuted speakers Orbithread didn't mute")
 	}
 	// no mute asked: untouched
 	vol.muted = false

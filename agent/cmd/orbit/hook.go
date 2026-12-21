@@ -116,14 +116,14 @@ func runHook(args []string) (code int) {
 	}
 	fs := flag.NewFlagSet("hook", flag.ContinueOnError)
 	wait := fs.Int("wait", 0, "seconds a permission request waits for your answer at most (default: 90 at the PC, 600 away)")
-	remote := fs.String("remote", "", "Coorbit runs on this PC of your tailnet (an agent machine paired with orbit agent-pair, PROTOCOL 46)")
-	wake := fs.Bool("wake", false, "Claude Code's Stop (an asyncRewake hook): wait for a late answer to its Coorbit question and wake it (exit 2)")
+	remote := fs.String("remote", "", "Orbithread runs on this PC of your tailnet (an agent machine paired with orbit agent-pair, PROTOCOL 46)")
+	wake := fs.Bool("wake", false, "Claude Code's Stop (an asyncRewake hook): wait for a late answer to its Orbithread question and wake it (exit 2)")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: Coorbit hook [claude|codex|gemini|cursor|opencode] [--wait S] [--remote PC]   (the agent's hook event: JSON on stdin)\n"+
-			"       Coorbit hook copilot [--remote PC] <event>  (a GitHub Copilot CLI hook: JSON on stdin)\n"+
-			"       Coorbit hook codex [--remote PC] <json>     (Codex notify)\n"+
-			"       Coorbit hook install claude|codex|gemini|cursor|copilot|opencode [--write] [--exe PATH] [--settings FILE] [--remote PC]\n"+
-			"       Coorbit hook uninstall <agent> [--write] [--settings FILE]")
+		fmt.Fprintln(os.Stderr, "usage: Orbithread hook [claude|codex|gemini|cursor|opencode] [--wait S] [--remote PC]   (the agent's hook event: JSON on stdin)\n"+
+			"       Orbithread hook copilot [--remote PC] <event>  (a GitHub Copilot CLI hook: JSON on stdin)\n"+
+			"       Orbithread hook codex [--remote PC] <json>     (Codex notify)\n"+
+			"       Orbithread hook install claude|codex|gemini|cursor|copilot|opencode [--write] [--exe PATH] [--settings FILE] [--remote PC]\n"+
+			"       Orbithread hook uninstall <agent> [--write] [--settings FILE]")
 	}
 	if err := fs.Parse(args); err != nil {
 		return 0 // never in the agent's way
@@ -492,7 +492,7 @@ func ruleTexts(entries []map[string]any) []string {
 // decision, Claude asks in its terminal.
 func permissionDecision(m agentMsg, suggestions []json.RawMessage) []byte {
 	if m.State == "expired" && m.Fallback != "" { // the safe default: nobody answered while the user was away
-		d := map[string]any{"behavior": "deny", "message": "No answer from the user in Coorbit before the question expired; go ahead with your fallback: " + m.Fallback + "."}
+		d := map[string]any{"behavior": "deny", "message": "No answer from the user in Orbithread before the question expired; go ahead with your fallback: " + m.Fallback + "."}
 		b, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": "PermissionRequest", "decision": d}})
 		return b
 	}
@@ -513,7 +513,7 @@ func permissionDecision(m agentMsg, suggestions []json.RawMessage) []byte {
 		if m.AnsweredBy != "" {
 			by = " (on " + m.AnsweredBy + ")"
 		}
-		d = map[string]any{"behavior": "deny", "message": "The user denied this in Coorbit" + by + ". Don't retry it; ask what to do instead if you're unsure."}
+		d = map[string]any{"behavior": "deny", "message": "The user denied this in Orbithread" + by + ". Don't retry it; ask what to do instead if you're unsure."}
 	case server.PermTerminal, "":
 		return nil
 	default: // typed on the call or the island: not an Allow, so a Deny that carries the user's words
@@ -521,7 +521,7 @@ func permissionDecision(m agentMsg, suggestions []json.RawMessage) []byte {
 		if m.AnsweredBy != "" {
 			by = " on " + m.AnsweredBy
 		}
-		d = map[string]any{"behavior": "deny", "message": "The user didn't allow this. They wrote" + by + " in Coorbit: " + strconv.Quote(m.Answer)}
+		d = map[string]any{"behavior": "deny", "message": "The user didn't allow this. They wrote" + by + " in Orbithread: " + strconv.Quote(m.Answer)}
 	}
 	b, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": "PermissionRequest", "decision": d}})
 	return b
@@ -551,7 +551,7 @@ func deliverHook(ctx context.Context, o *mcpOrbit, ev hookPost, suggestions []js
 	case err != nil:
 		log.Print(err)
 	case st == http.StatusNotFound:
-		log.Print("This Coorbit is too old for agent hooks. Update Coorbit.")
+		log.Print("This Orbithread is too old for agent hooks. Update Orbithread.")
 	case st != http.StatusOK:
 		log.Print(refusal(st, b))
 	default:
@@ -604,7 +604,7 @@ type hookAnswer struct {
 func askPermission(ctx context.Context, o *mcpOrbit, ev hookPost, suggestions []json.RawMessage) []byte {
 	tok := o.loadToken()
 	if tok == "" {
-		log.Print("Coorbit isn't connected yet: allow 'Coorbit MCP' in Coorbit once (a finished status or any MCP tool asks). Asking in the terminal.")
+		log.Print("Orbithread isn't connected yet: allow 'Orbithread MCP' in Orbithread once (a finished status or any MCP tool asks). Asking in the terminal.")
 		return nil
 	}
 	st, b, err := o.do(ctx, http.MethodPost, "/api/x/v1/agent/hook?wait=12", tok, ev) // never waits for an approval
@@ -614,13 +614,13 @@ func askPermission(ctx context.Context, o *mcpOrbit, ev hookPost, suggestions []
 		log.Print(err)
 		return nil
 	case st == http.StatusNotFound:
-		log.Print("This Coorbit is too old for agent hooks. Update Coorbit.")
+		log.Print("This Orbithread is too old for agent hooks. Update Orbithread.")
 		return nil
 	case st != http.StatusOK:
 		log.Print(refusal(st, b))
 		return nil
 	case json.Unmarshal(b, &a) != nil || a.Message == nil || a.Message.ID == "":
-		log.Print("Coorbit gave an unexpected answer.")
+		log.Print("Orbithread gave an unexpected answer.")
 		return nil
 	}
 	m := *a.Message
@@ -711,7 +711,7 @@ func hookWake(ctx context.Context, o *mcpOrbit, pid int) string {
 			if a.By != "" {
 				by = " on " + a.By
 			}
-			return fmt.Sprintf("Coorbit: the user answered your question %q%s: %s", a.Title, by, a.Answer)
+			return fmt.Sprintf("Orbithread: the user answered your question %q%s: %s", a.Title, by, a.Answer)
 		case "open":
 			continue
 		default:

@@ -209,7 +209,7 @@ func TestHomeCamerasAndClips(t *testing.T) {
 		t.Fatalf("clips folder: %d %s", w.Code, w.Body)
 	}
 	if w := e.req("PUT", "/api/home/settings", local, testKey, `{"recording":{"folder":""}}`); w.Code != 200 || st.Get().Recording.Folder != "" {
-		t.Errorf("back to Coorbit's folder: %d", w.Code)
+		t.Errorf("back to Orbithread's folder: %d", w.Code)
 	}
 	// clips: listed, served with ranges, deleted; nothing outside the clips folder
 	id := "c0a1b2c3d/20261213-101500"

@@ -57,7 +57,7 @@
 
 <section class="sb" bind:this={box} aria-labelledby="sb-h" transition:fade={{ duration: ms(200) }}>
   <div class="hd">
-    <h2 id="sb-h">Set up Coorbit</h2>
+    <h2 id="sb-h">Set up Orbithread</h2>
     {#if step}<span class="n" aria-label={`Feature ${at + 1} of ${steps.length}`}>{at + 1} of {steps.length}</span>{/if}
     <span class="grow"></span>
     <button type="button" class="ib sm press" onclick={back} disabled={at === 0 || busy} aria-label="Back" title="Back"><Icon name="chevron_left" size={16} /></button>
@@ -87,7 +87,7 @@
       {:else}
         <span class="ic"><Icon name={finishing ? 'sparkles' : 'check_circle'} size={18} /></span>
         <div class="tx">
-          <h3>Finishing up Coorbit</h3>
+          <h3>Finishing up Orbithread</h3>
           <p>{finishing ? 'Putting your choices in place…' : `${countLine(countHere(host.os, off))}. Change them any time in Settings → Features.`}</p>
         </div>
         <div class="acts">
@@ -98,7 +98,7 @@
   {/key}
   </div>
 
-  <p class="priv">Coorbit has no cloud. Your information stays on your devices and travels only between them — Coorbit doesn’t send it anywhere or store it anywhere else.</p>
+  <p class="priv">Orbithread has no cloud. Your information stays on your devices and travels only between them — Orbithread doesn’t send it anywhere or store it anywhere else.</p>
 </section>
 
 <style>

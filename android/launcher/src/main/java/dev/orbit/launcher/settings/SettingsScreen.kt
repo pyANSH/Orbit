@@ -73,12 +73,12 @@ fun SettingsPage(
             }
             Gap(h = 8.dp)
 
-            SettingRow("Home app", if (isHome) "Coorbit Launcher is your home screen." else "Another app is your home screen.", onClick = if (isHome) null else onSetHome) {
+            SettingRow("Home app", if (isHome) "Orbithread Launcher is your home screen." else "Another app is your home screen.", onClick = if (isHome) null else onSetHome) {
                 if (!isHome) QuietButton("Set as home app", onSetHome)
             }
             Hairline(Modifier.padding(horizontal = 20.dp))
-            SettingRow("Coorbit app", if (orbitMissing) "Not on this device. Opens its download page in your browser." else "Pairing, your PCs and everything else live there.", onClick = onOrbit) {
-                QuietButton(if (orbitMissing) "Get Coorbit" else "Open Coorbit", onOrbit)
+            SettingRow("Orbithread app", if (orbitMissing) "Not on this device. Opens its download page in your browser." else "Pairing, your PCs and everything else live there.", onClick = onOrbit) {
+                QuietButton(if (orbitMissing) "Get Orbithread" else "Open Orbithread", onOrbit)
             }
 
             Label("Deck")
@@ -143,7 +143,7 @@ fun SettingsPage(
                 when {
                     !prefs.meeting -> "Off."
                     calendarGranted -> "Under the clock: the meeting on now, or the next one in the coming day and a half. Read from this phone's calendar while home is on screen; nothing is kept or sent."
-                    else -> "Under the clock. Tap the line on home to let Coorbit Launcher read this phone's calendar; nothing is kept or sent."
+                    else -> "Under the clock. Tap the line on home to let Orbithread Launcher read this phone's calendar; nothing is kept or sent."
                 },
                 onClick = { haptics.confirm(); onMeeting(!prefs.meeting) }, toggled = prefs.meeting,
             ) { OrbitSwitch(prefs.meeting) }
@@ -187,10 +187,10 @@ fun SettingsPage(
                 SettingRow(
                     "Use notifications for suggestions",
                     when {
-                        notes -> "An app with a new notification moves up and its icon gets a dot. Coorbit Launcher looks only at which app it is from and when it came, never at what it says."
-                        prefs.suggestNotes -> "Waiting for notification access. Tap to turn it on for Coorbit Launcher in Android's settings."
-                        notesGranted -> "Off. Android's notification access for Coorbit Launcher is still on, but the launcher isn't listening; you can take it back in Android's settings."
-                        else -> "An app with a new notification moves up and its icon gets a dot. Opens Android's notification access. Coorbit Launcher looks only at which app a notification is from and when it came, never at what it says."
+                        notes -> "An app with a new notification moves up and its icon gets a dot. Orbithread Launcher looks only at which app it is from and when it came, never at what it says."
+                        prefs.suggestNotes -> "Waiting for notification access. Tap to turn it on for Orbithread Launcher in Android's settings."
+                        notesGranted -> "Off. Android's notification access for Orbithread Launcher is still on, but the launcher isn't listening; you can take it back in Android's settings."
+                        else -> "An app with a new notification moves up and its icon gets a dot. Opens Android's notification access. Orbithread Launcher looks only at which app a notification is from and when it came, never at what it says."
                     },
                     onClick = { haptics.confirm(); onNotes(!notes) }, toggled = notes,
                 ) { OrbitSwitch(notes) }
@@ -214,7 +214,7 @@ fun SettingsPage(
                     }
                 }
             }
-            Text("All of this is worked out on this device and stays on it. Coorbit Launcher can't go online.", style = MaterialTheme.typography.bodySmall, color = c.faint,
+            Text("All of this is worked out on this device and stays on it. Orbithread Launcher can't go online.", style = MaterialTheme.typography.bodySmall, color = c.faint,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
 
             Label("Clock")
@@ -229,12 +229,12 @@ fun SettingsPage(
             }
 
             Label("Look")
-            SettingRow("Accent", if (accentFromOrbit) "The one you picked in Coorbit: Settings, Appearance." else "Coorbit's own. Pick another in Coorbit: Settings, Appearance.")
+            SettingRow("Accent", if (accentFromOrbit) "The one you picked in Orbithread: Settings, Appearance." else "Orbithread's own. Pick another in Orbithread: Settings, Appearance.")
             Hairline(Modifier.padding(horizontal = 20.dp))
             SettingRow("Text and background", "Follow your wallpaper: dark text on a light one, light text on a dark one.")
 
             Label("About")
-            SettingRow("Coorbit Launcher $version", "It can't go online: it has no internet permission. What it shows of your PCs comes from the Coorbit app on this device, and these settings stay here.")
+            SettingRow("Orbithread Launcher $version", "It can't go online: it has no internet permission. What it shows of your PCs comes from the Orbithread app on this device, and these settings stay here.")
         }
     }
 }

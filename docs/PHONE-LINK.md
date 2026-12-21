@@ -6,7 +6,7 @@ JioTag Go) as shortcut tiles; plain Bluetooth tags fully supported. Wear OS drop
 
 ## 1. Transport
 
-- Each phone runs a small HTTPS server **only while Coorbit's foreground service runs** (it already does for the
+- Each phone runs a small HTTPS server **only while Orbithread's foreground service runs** (it already does for the
   inbox long-poll). Port 17802, bound to the phone's Tailscale IP and, on a trusted Wi-Fi, its LAN IP.
 - Trusted Wi-Fi = the networks the user's PCs are on: with the "Home network" switch on, one of the phone's home
   Wi-Fi networks (learnt when a paired PC answered over the home network, or "This Wi-Fi is home" in Settings), and
@@ -61,11 +61,11 @@ phones control this phone"; that switch and those actions are gone.
 
 ## 5. Tags
 
-- **Find Hub tags** (Fast Pair Find Hub Network, e.g. JioTag Go, Chipolo/Pebblebee in Find Hub mode): Coorbit cannot
+- **Find Hub tags** (Fast Pair Find Hub Network, e.g. JioTag Go, Chipolo/Pebblebee in Find Hub mode): Orbithread cannot
   ring, locate or detect them (ring key held encrypted in the Google account; rotating unlinkable IDs). They are
   added manually (Add → Tag → "Find Hub tag": name + icon) and shown as tiles; **Find / Ring** opens Find Hub on
   the phone (`com.google.android.apps.adm` launch intent; Play Store link if missing) and on PCs opens
-  `https://www.google.com/android/find`. Tile meta: "In Find Hub". No battery, no left-behind from Coorbit.
+  `https://www.google.com/android/find`. Tile meta: "In Find Hub". No battery, no left-behind from Orbithread.
 - **Plain Bluetooth tags** (standard GATT): Add → Tag → scan; supported when the tag exposes **Immediate Alert
   (0x1802)** (ring: write alert level 2 / 0 to stop) and optionally **Link Loss (0x1803)** + **Battery (0x180F)**.
   The phone keeps a background-friendly connection via `CompanionDeviceManager` association (no wake locks;
@@ -76,7 +76,7 @@ phones control this phone"; that switch and those actions are gone.
 - As built (wire: V3-API 8 "Tags of a phone"): tags live in the phone's own store (`app/tags/TagStore.kt`); a plain
   tag is picked in the system CompanionDeviceManager dialog (filter: advertises 0x1802, or "My tag isn't listed" =
   any BLE device), then one GATT connection checks for 0x1802 before it is saved (else "This tag uses its own app
-  and can't be controlled by Coorbit" and the association is dropped). The phone holds an `autoConnect` GATT link per
+  and can't be controlled by Orbithread" and the association is dropped). The phone holds an `autoConnect` GATT link per
   tag (Android 12+ also `startObservingDevicePresence` → `TagPresenceService` re-arms it); connect = battery read +
   Link Loss level (high if the user asked for "Tag beeps when out of range", else 0); drop = `LastSeen` spot and
   left-behind (switch offered at add time, default on). Ring = Alert Level 2, stop = 0, 30 s max with a Stop

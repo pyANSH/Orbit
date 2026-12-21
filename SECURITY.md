@@ -1,27 +1,27 @@
 # Security
 
-Coorbit can lock, shut down and, if you allow it, remotely control your devices. It is built so that only your own
-paired devices can ask it to, and so that you can check that claim yourself. This page says how Coorbit protects
+Orbithread can lock, shut down and, if you allow it, remotely control your devices. It is built so that only your own
+paired devices can ask it to, and so that you can check that claim yourself. This page says how Orbithread protects
 you, what it does not protect against, and how to report a problem. Security reports get the highest priority.
 
-**On this page:** [How Coorbit protects you](#how-orbit-protects-you) · [Security review](#security-review) ·
+**On this page:** [How Orbithread protects you](#how-orbit-protects-you) · [Security review](#security-review) ·
 [Reporting a vulnerability](#reporting-a-vulnerability) · [Scope](#scope) · [Known limits](#known-limits) ·
 [Verifying releases](#verifying-releases)
 
-## How Coorbit protects you
+## How Orbithread protects you
 
-There is no Coorbit server and no account. Your devices talk to each other directly, so there is no company
+There is no Orbithread server and no account. Your devices talk to each other directly, so there is no company
 database of your devices, messages or files to breach.
 
 | Who | What stops them |
 |---|---|
-| **Someone on the internet** | Coorbit listens only on loopback, the PC's Tailscale addresses and the home networks you confirmed. It never listens on a wildcard or a public address, and needs no port forwarding. |
-| **Someone on the same Wi-Fi** (a guest, a café network with your Wi-Fi's name) | The home-network listener runs only on networks you said are home. Connections use TLS 1.3 with the PC's key pinned at pairing. A device that isn't paired learns only that Coorbit runs here. |
-| **Another device on a tailnet** | Coorbit accepts only devices owned by your own Tailscale account, and only after pairing. Shared-in and tagged devices are refused. |
+| **Someone on the internet** | Orbithread listens only on loopback, the PC's Tailscale addresses and the home networks you confirmed. It never listens on a wildcard or a public address, and needs no port forwarding. |
+| **Someone on the same Wi-Fi** (a guest, a café network with your Wi-Fi's name) | The home-network listener runs only on networks you said are home. Connections use TLS 1.3 with the PC's key pinned at pairing. A device that isn't paired learns only that Orbithread runs here. |
+| **Another device on a tailnet** | Orbithread accepts only devices owned by your own Tailscale account, and only after pairing. Shared-in and tagged devices are refused. |
 | **A web page open in your browser** | The dashboard's API refuses requests from other origins, from other host names and without its session. |
 | **A paired device in the wrong hands** | Each device is paired separately with a one-time code and has its own token and its own Allow / Ask / Deny switches. Sensitive requests ask on the PC or on the phone first. Unpairing ends its token and its open streams at once. |
 | **An AI agent fed hostile text** | An agent gets a narrow set of tools and nothing is ever allowed by itself. Text that other people or apps wrote reaches it marked as data, one-time codes are hidden, "Ask Claude" reads only inside its own folder and your notes, and files an agent saves go only to safe places with names that can't run. |
-| **A program already running as you on the PC** | It can't use Coorbit's agent tools until you allow *Coorbit MCP* once. It can't start an admin screen session: the helper that runs with system rights checks an admin password that only your phone proves. What it can still do is under [Known limits](#known-limits). |
+| **A program already running as you on the PC** | It can't use Orbithread's agent tools until you allow *Orbithread MCP* once. It can't start an admin screen session: the helper that runs with system rights checks an admin password that only your phone proves. What it can still do is under [Known limits](#known-limits). |
 
 What you control:
 
@@ -31,13 +31,13 @@ What you control:
   change a command; a phone you allowed starts one by its id and can't see its text or add anything to it.
 - **Screen sharing is never silent.** Every session is confirmed on the PC, a banner shows while it runs, and a
   phone listening to the PC's sound shows on the PC too.
-- **Coorbit never updates itself.** Nothing new runs on your devices until you install it.
-- **Nothing hidden on the PC.** [docs/TRANSPARENCY.md](docs/TRANSPARENCY.md) lists every change Coorbit makes to
+- **Orbithread never updates itself.** Nothing new runs on your devices until you install it.
+- **Nothing hidden on the PC.** [docs/TRANSPARENCY.md](docs/TRANSPARENCY.md) lists every change Orbithread makes to
   your system and how to undo it; [PRIVACY.md](PRIVACY.md) lists every case where something leaves your devices.
 
 ## Security review
 
-Coorbit 5.1.0 went through a full security review in six areas (the network perimeter and pairing, remote
+Orbithread 5.1.0 went through a full security review in six areas (the network perimeter and pairing, remote
 execution, files and the notes vault, AI agents, the dashboard and media, the phone apps), with the perimeter
 tested end to end against a running install: 309 routes without credentials, from loopback, the home network and
 Tailscale.
@@ -57,7 +57,7 @@ Reports from security researchers are welcome (below).
 1. Open the repository's **Security** tab → **Report a vulnerability** (this creates a private advisory that only
    you and the maintainers can see).
 2. Include:
-   - the Coorbit version (`Orbit.exe version` / `orbit version`, or the phone app's *Settings → About*) and the OS
+   - the Orbithread version (`Orbit.exe version` / `orbit version`, or the phone app's *Settings → About*) and the OS
      version;
    - what an attacker needs (same tailnet? same Wi-Fi? a paired device? a local user account? Bluetooth range?);
    - steps or a proof of concept, and the impact you see.
@@ -91,7 +91,7 @@ Especially interesting:
 - anything that lets a device that is **not paired**, or not on your own Tailscale account, run an action, read
   data, or pair silently;
 - the home-network listener or discovery running on a network you didn't trust (for example a café Wi-Fi with the
-  same name as yours), or an unpaired device on your home network learning more than "Coorbit runs here";
+  same name as yours), or an unpaired device on your home network learning more than "Orbithread runs here";
 - on the home network, a PC token working without that PC's pinned key, a pairing code reaching a key other than
   the one its check characters name, or a PC trusting a key it learnt from a discovery answer (PROTOCOL 20.1b);
 - escaping a paired device's permissions (allow / ask / deny), or a remote device making a prompt look like a local
@@ -100,7 +100,7 @@ Especially interesting:
   network, phone → phone control, or PC → phone control other than through ADB or the phone's own control stream
   (PROTOCOL 52: opened by the paired phone itself over its pinned link and carried out by its *Control from your
   PC* Accessibility service);
-- phone control through the Coorbit app (PROTOCOL 52): `GET /api/control/stream`, `POST /api/control/reply` or
+- phone control through the Orbithread app (PROTOCOL 52): `GET /api/control/stream`, `POST /api/control/reply` or
   `POST /api/control/screen` answering anything but the paired phone itself (not this PC's dashboard, another PC,
   another phone, or Bluetooth); a screen session id letting another device upload, or working twice or after 60 s;
   anything the dashboard sends reaching a phone other than through the placed arrangement or an open Phone screen;
@@ -113,9 +113,9 @@ Especially interesting:
   web page) reading a command's text or making, changing or switching on one; a phone starting one without
   `run_saved`, or one not marked for phones; anything a phone sends becoming part of what runs; output reaching
   another device or the log;
-- a local, unprivileged process abusing Coorbit (named pipe, D-Bus, toast activation, loopback API, files it opens)
+- a local, unprivileged process abusing Orbithread (named pipe, D-Bus, toast activation, loopback API, files it opens)
   to do something the user didn't ask for;
-- Coorbit changing the system in a way that isn't listed in [docs/TRANSPARENCY.md](docs/TRANSPARENCY.md) or isn't
+- Orbithread changing the system in a way that isn't listed in [docs/TRANSPARENCY.md](docs/TRANSPARENCY.md) or isn't
   undone by uninstall.
 
 Out of scope: attacks that need an already compromised Tailscale account, admin/root on the PC, or physical access
@@ -124,7 +124,7 @@ to an unlocked device; denial of service from devices you paired yourself; antiv
 
 ## Known limits
 
-Things Coorbit does not protect against today. They are stated here so you can decide with them in view.
+Things Orbithread does not protect against today. They are stated here so you can decide with them in view.
 
 **Screenshots on the phone (by design).** Screenshots saved on a phone go to its public `Pictures/Orbit` folder,
 readable by any app with photo access.
@@ -137,28 +137,28 @@ it can answer. Set the permission to ask-first for a phone you don't trust that 
 holds that phone unlocked can start the commands you marked for phones, as you, and read what they print. Use *Ask*,
 leave the one-tap mark off and turn on the phone's app lock for a phone you don't trust that far, and don't let a
 command print secrets. A time limit ends a command and what it started, but a process that detaches itself on Linux,
-macOS or in WSL can outlive it, and so does a command still running when Coorbit quits.
+macOS or in WSL can outlive it, and so does a command still running when Orbithread quits.
 
-**Shared PCs and the phone's screen over Wireless debugging.** While *Phone screen* over Wireless debugging is in use, Coorbit's own adb server
+**Shared PCs and the phone's screen over Wireless debugging.** While *Phone screen* over Wireless debugging is in use, Orbithread's own adb server
 (`127.0.0.1:15037`) answers any program on the PC, including another user's, and adb has no way to tell them apart.
-Through it, that program can reach the connected phone as adb does. Coorbit stops this server 2 minutes after the
-phone's screen, its app windows and the shared mouse stop using it, and when Coorbit quits (PROTOCOL 24). On a PC that
-other people also sign in to, use the *Coorbit app* setting for the phone's screen, which uses no adb.
+Through it, that program can reach the connected phone as adb does. Orbithread stops this server 2 minutes after the
+phone's screen, its app windows and the shared mouse stop using it, and when Orbithread quits (PROTOCOL 24). On a PC that
+other people also sign in to, use the *Orbithread app* setting for the phone's screen, which uses no adb.
 
 **Admin mode for screen sharing (Windows, PROTOCOL 48.4).** Its SYSTEM helper starts a session only for a
 device that proves the admin password, which is set at the PC and checked by the helper itself, so a program running
 as you can't start one on its own. Such a program can, though, read one challenge and the device's answer to it from
-Coorbit's memory and try passwords against them offline (PBKDF2-SHA256, 600,000 rounds): use a long password, such as a
-phrase of several words. While you have an admin session open, such a program runs in the same account as Coorbit and
+Orbithread's memory and try passwords against them offline (PBKDF2-SHA256, 600,000 rounds): use a long password, such as a
+phrase of several words. While you have an admin session open, such a program runs in the same account as Orbithread and
 can interfere with that session. Closing that as well would need every input event signed by the viewing device.
 
-**Admin mode set up by Coorbit 5.1.0.** If an older Coorbit (5.1.0) set admin mode up, its helper has no password and serves any program running as you until
-you set a password or remove admin mode in Coorbit's Settings (both ask for Windows' permission). Coorbit can't remove it
+**Admin mode set up by Orbithread 5.1.0.** If an older Orbithread (5.1.0) set admin mode up, its helper has no password and serves any program running as you until
+you set a password or remove admin mode in Orbithread's Settings (both ask for Windows' permission). Orbithread can't remove it
 on its own: until you do, it shows a security notification on that PC when it starts and once a day.
 
 ## Verifying releases
 
-Every release publishes `SHA256SUMS`: check a download against it before you install it. Coorbit doesn't update
+Every release publishes `SHA256SUMS`: check a download against it before you install it. Orbithread doesn't update
 itself; each device installs new versions by hand from the release page, the Microsoft Store or Google Play. The
 release signing keys (Android keystore, Authenticode, Apple) are never in this repository; release builds load them
 from the build machine or CI secrets. Forks sign with their own keys (see

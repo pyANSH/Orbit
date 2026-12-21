@@ -119,7 +119,7 @@ func (s *Server) helperFor(ctx context.Context, d model.Device) (*mirror, int, s
 		apk, err := c.PackagePath(ctx, serial)
 		if err != nil {
 			if errors.Is(err, adb.ErrNotInstalled) {
-				return nil, http.StatusConflict, "Install Coorbit on the phone to see its apps here."
+				return nil, http.StatusConflict, "Install Orbithread on the phone to see its apps here."
 			}
 			return nil, http.StatusBadGateway, "adb: " + err.Error()
 		}

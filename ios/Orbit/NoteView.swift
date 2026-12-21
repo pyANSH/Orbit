@@ -149,7 +149,7 @@ struct NoteView: View {
             let file = tmp.appendingPathComponent(name)
             try Data(text.utf8).write(to: file)
             try TransferCenter.keep(file)
-            store.toast = "Saved in Files › Coorbit"
+            store.toast = "Saved in Files › Orbithread"
         } catch {
             store.toast = "Couldn’t save the note"
         }

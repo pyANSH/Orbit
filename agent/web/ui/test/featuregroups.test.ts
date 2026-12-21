@@ -223,7 +223,7 @@ describe('the sidebar', () => {
   });
 });
 
-describe('setup: what to use Coorbit for', () => {
+describe('setup: what to use Orbithread for', () => {
   const groups = groupsHere('windows');
   const g = (id: string) => groups.find((x) => x.id === id)!;
   test('quick picks, as sets of the agent’s switches', () => {
@@ -306,7 +306,7 @@ describe('setup: what to use Coorbit for', () => {
 });
 
 describe('setup page 1: the rows the picked parts need', () => {
-  test('a row Coorbit itself needs, or one not listed, always shows', () => {
+  test('a row Orbithread itself needs, or one not listed, always shows', () => {
     for (const id of ['firewall', 'autostart', 'os.mic', 'os.screen', 'mic', 'notifications', 'accessibility', 'something-new']) expect(rowNeeded(id, new Set()), id).toBe(true);
     for (const [id, owners] of Object.entries(ROW_FEATURES)) for (const f of owners) if (f) expect(FEATURES.map((x) => x.id), `${id}: ${f}`).toContain(f);
   });

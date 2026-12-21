@@ -54,7 +54,7 @@ func TestVoiceCallStarts(t *testing.T) {
 		t.Fatalf("no meeting after 16 s held: %+v", r)
 	}
 	card, ok := me.card(callCardID)
-	if !ok || card.Title != "Meeting detected" || card.Text != "Coorbit is listening" || !card.Sticky || len(card.Buttons) != 1 ||
+	if !ok || card.Title != "Meeting detected" || card.Text != "Orbithread is listening" || !card.Sticky || len(card.Buttons) != 1 ||
 		card.Buttons[0].Label != "Cancel" {
 		t.Fatalf("card %+v", card)
 	}
@@ -205,12 +205,12 @@ func TestVoiceCallSetting(t *testing.T) {
 	me.cfg.Update(func(cf *config.Config) error { cf.Privacy.PausedUntil = &until; return nil })
 	c.hold(time.Minute, "Zoom")
 	if me.v.meetOn() {
-		t.Fatal("started while Coorbit is paused")
+		t.Fatal("started while Orbithread is paused")
 	}
 	me.cfg.Update(func(cf *config.Config) error { cf.Privacy.PausedUntil = nil; return nil })
 	c.hold(2*time.Second, "Zoom")
 	if !me.v.meetOn() {
-		t.Fatal("didn't start once Coorbit isn't paused")
+		t.Fatal("didn't start once Orbithread isn't paused")
 	}
 	me.v.meetStop("")
 

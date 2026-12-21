@@ -87,7 +87,7 @@ export function phoneControlMock(publish: (type: string, data: unknown) => void)
     if (m !== 'PUT') { json(res, 405, { error: 'method' }); return true; }
     const ph = phones.find((x) => x.id === b.id);
     if (!ph) { json(res, 400, { error: 'That phone isn’t one of yours any more.' }); return true; }
-    if (b.via !== 'app' && b.via !== 'adb') { json(res, 400, { error: 'Coorbit couldn’t read that.' }); return true; }
+    if (b.via !== 'app' && b.via !== 'adb') { json(res, 400, { error: 'Orbithread couldn’t read that.' }); return true; }
     ph.via = b.via; ph.stored = true;
     setTimeout(changed, 50);
     json(res, 200, out());

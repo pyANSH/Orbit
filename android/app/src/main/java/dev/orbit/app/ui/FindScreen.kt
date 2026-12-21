@@ -163,10 +163,10 @@ fun FindScreen(vm: MainViewModel, focusId: String?, onBack: () -> Unit) {
                 if (!hasLocation) item("perm") {
                     Panel {
                         Column(Modifier.padding(16.dp)) {
-                            Text("Location is off for Coorbit", style = MaterialTheme.typography.titleSmall, color = c.text)
+                            Text("Location is off for Orbithread", style = MaterialTheme.typography.titleSmall, color = c.text)
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "To tell how far away your devices are and which way, Coorbit needs this phone's position. It stays on this phone.",
+                                "To tell how far away your devices are and which way, Orbithread needs this phone's position. It stays on this phone.",
                                 style = MaterialTheme.typography.bodySmall, color = c.muted,
                             )
                             Spacer(Modifier.height(12.dp))
@@ -225,7 +225,7 @@ private fun EmptyState(hasPcs: Boolean, noneFromPcs: Boolean) {
             val text = when {
                 !hasPcs -> "Pair a PC first: positions come from your PCs."
                 noneFromPcs ->
-                    "Your PC sends positions only to phones it allows “Location”. On the PC, open Coorbit's dashboard → " +
+                    "Your PC sends positions only to phones it allows “Location”. On the PC, open Orbithread's dashboard → " +
                         "Settings → Permissions, pick this phone and set Location to Allow (trust “Full” includes it). " +
                         "Laptops share their own position when Windows or macOS location is on; phones when they report theirs."
                 else -> "None of your devices has reported where it is."

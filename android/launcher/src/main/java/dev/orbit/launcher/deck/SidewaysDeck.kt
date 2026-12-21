@@ -372,7 +372,7 @@ private fun Modifier.face(units: Units): Modifier {
 
 @Composable
 private fun AddKey(units: Units, loud: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Box(modifier.alpha(if (loud) 1f else 0.45f).pressable(onClick = onClick).clearAndSetSemantics { role = Role.Button; contentDescription = "Add a key in Coorbit"; onClick { onClick(); true } }.face(units)) {
+    Box(modifier.alpha(if (loud) 1f else 0.45f).pressable(onClick = onClick).clearAndSetSemantics { role = Role.Button; contentDescription = "Add a key in Orbithread"; onClick { onClick(); true } }.face(units)) {
         Glyph(R.drawable.ic_plus, Panel.muted, units.dp(28), Modifier.align(Alignment.Center).offset(y = -units.dp(9)))
         Text("Add key", style = units.text(12.5f, FontWeight.Medium, Panel.muted).copy(textAlign = TextAlign.Center), maxLines = 1,
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = units.dp(6), vertical = units.dp(8)))
@@ -573,7 +573,7 @@ private fun AgentsCard(s: DeckSnapshot, client: DeckClient, units: Units, frame:
     if (!asks) {
         Column(
             Modifier.pressable { client.openOrbit(context) }.then(card).padding(units.dp(12))
-                .clearAndSetSemantics { role = Role.Button; contentDescription = "${s.agentsWorking} ${working(s.agentsWorking)}. Open Coorbit"; onClick { client.openOrbit(context); true } },
+                .clearAndSetSemantics { role = Role.Button; contentDescription = "${s.agentsWorking} ${working(s.agentsWorking)}. Open Orbithread"; onClick { client.openOrbit(context); true } },
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("${s.agentsWorking}", style = units.text(38f, FontWeight.SemiBold).let { it.copy(lineHeight = it.fontSize) }, modifier = Modifier.weight(1f))
@@ -595,7 +595,7 @@ private fun AgentsCard(s: DeckSnapshot, client: DeckClient, units: Units, frame:
         scope.launch {
             val r = client.run(DeckAction(type = Deck.AGENT_ANSWER, id = a.id, value = i))
             when {
-                r == null -> problem = "Coorbit didn't answer."
+                r == null -> problem = "Orbithread didn't answer."
                 r.needsOrbit -> client.openOrbit(context, a.id)
                 !r.ok -> { haptics.reject(); problem = r.message.ifBlank { "It didn't work." } }
             }
@@ -612,7 +612,7 @@ private fun AgentsCard(s: DeckSnapshot, client: DeckClient, units: Units, frame:
         problem?.let { Text(it, style = units.text(11f, color = Panel.high), maxLines = 2, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         val options = AskCard.buttons(first)
         when {
-            options.isEmpty() -> AnswerButton("Answer in Coorbit", true, units, Modifier.fillMaxWidth()) { client.openOrbit(context, first?.id) }
+            options.isEmpty() -> AnswerButton("Answer in Orbithread", true, units, Modifier.fillMaxWidth()) { client.openOrbit(context, first?.id) }
             // Two short words side by side; anything longer gets the width.
             options.size == 2 && options.all { it.length <= 9 } -> Row(horizontalArrangement = Arrangement.spacedBy(units.dp(6))) {
                 options.forEachIndexed { i, o -> AnswerButton(if (sending == i) "…" else o, i == 0, units, Modifier.weight(1f)) { answer(i) } }

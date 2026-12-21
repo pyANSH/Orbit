@@ -14,10 +14,10 @@ enum SetupTour {
     /// What was decided per step (step id → "on" / "off"), as `encode` writes it.
     static let decidedKey = "setupTour.decided"
 
-    static let title = "Set up Coorbit"
-    static let finishing = "Finishing up Coorbit"
-    static let finished = "Coorbit is set up"
-    static let footer = "Coorbit has no cloud. Your information stays on your devices and travels only between them — Coorbit doesn’t send it anywhere or store it anywhere else."
+    static let title = "Set up Orbithread"
+    static let finishing = "Finishing up Orbithread"
+    static let finished = "Orbithread is set up"
+    static let footer = "Orbithread has no cloud. Your information stays on your devices and travels only between them — Orbithread doesn’t send it anywhere or store it anywhere else."
 
     /// How a step turns on: its switch at once, or a screen of its own (push needs its relay's address and the
     /// notifications permission: its page in Settings).

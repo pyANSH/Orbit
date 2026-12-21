@@ -5,7 +5,7 @@ package platform
 import "strings"
 
 // Explorer "Send to" entries (PROTOCOL 27.3; sendto_windows.go): one shortcut per paired device in the user's
-// SendTo folder, named "<device> (Coorbit).lnk", running `Orbit.exe send --device <id>` with the selected files.
+// SendTo folder, named "<device> (Orbithread).lnk", running `Orbit.exe send --device <id>` with the selected files.
 // Orbit only ever touches links with that suffix (or SendToSuffixOld) whose arguments start with SendToArgsPrefix.
 //
 //	SendToDir() (string, error)                         // the user's SendTo folder (ErrUnsupported elsewhere)
@@ -14,7 +14,7 @@ import "strings"
 //	RemoveSendToLinks() int                             // uninstall: every entry Orbit wrote, and SendToState
 
 const (
-	SendToSuffix     = " (Coorbit).lnk"
+	SendToSuffix     = " (Orbithread).lnk"
 	SendToSuffixOld  = " (Orbit).lnk" // versions up to 5.1: replaced by the entries under the new name
 	SendToArgsPrefix = "send --device "
 	SendToState      = "sendto.json" // in DataDir: the entries written, the ones the user deleted

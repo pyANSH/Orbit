@@ -534,7 +534,7 @@ internal fun FileSheet(entry: VaultEntry, actions: FileActions, onDismiss: () ->
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text("Coorbit can't show this kind of file.", style = MaterialTheme.typography.bodyMedium, color = c.muted)
+            Text("Orbithread can't show this kind of file.", style = MaterialTheme.typography.bodyMedium, color = c.muted)
             Spacer(Modifier.height(16.dp))
             PrimaryButton("Download", { onDismiss(); actions.save(entry) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_download)
         }

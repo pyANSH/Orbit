@@ -72,7 +72,7 @@ func TestCaptureWindowOwn(t *testing.T) {
 	bg, _, _ := brush.Call(0x00FF8000) // COLORREF 0x00BBGGRR: R 0, G 128, B 255
 	defer delObj.Call(bg)
 	name, _ := syscall.UTF16PtrFromString("OrbitMeetShotTest")
-	title, _ := syscall.UTF16PtrFromString("Coorbit capture test")
+	title, _ := syscall.UTF16PtrFromString("Orbithread capture test")
 	wc := wndClassEx{proc: syscall.NewCallback(func(h, m, w, l uintptr) uintptr { r, _, _ := defProc.Call(h, m, w, l); return r }),
 		bg: bg, name: name}
 	wc.size = uint32(unsafe.Sizeof(wc))

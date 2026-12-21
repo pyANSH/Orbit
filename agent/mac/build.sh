@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Builds <dist>/Coorbit-mac.zip and <dist>/Coorbit.dmg (default dist ../dist): Orbit.app with one universal (arm64 +
+# Builds <dist>/Orbithread-mac.zip and <dist>/Orbithread.dmg (default dist ../dist): Orbit.app with one universal (arm64 +
 # x86_64) binary, cross-built here with CGO_ENABLED=0, reproducible like the Windows exes (same VERSION and
 # SOURCE_DATE_EPOCH = same zip and dmg). The dmg is an ISO 9660 image (Rock Ridge keeps the exec bit and the
 # Applications link; macOS mounts it on double-click) made with genisoimage. agent/build.sh runs this; the app is
@@ -30,7 +30,7 @@ for arch in arm64 amd64; do
     -ldflags "-w -X main.version=$VERSION" -o "$bin/orbit-$arch" ./cmd/orbit
 done
 mkdir -p "$DIST"
-ORBIT_URL="${ORBIT_URL:-}" release macapp "$bin/orbit-arm64" "$bin/orbit-amd64" "$VERSION" "$DIST/Coorbit-mac.zip"
+ORBIT_URL="${ORBIT_URL:-}" release macapp "$bin/orbit-arm64" "$bin/orbit-amd64" "$VERSION" "$DIST/Orbithread-mac.zip"
 
 # Ad-hoc signature of the whole bundle (no certificate, no Apple account). Go's linker signs only the executable,
 # as "a.out", with Info.plist unbound: macOS then can't tie Accessibility, Screen Recording and Notifications to
@@ -46,33 +46,33 @@ fi
 if [ -n "$signer" ]; then
   signdir="$bin/sign"
   mkdir -p "$signdir"
-  unzip -q "$DIST/Coorbit-mac.zip" -d "$signdir"
+  unzip -q "$DIST/Orbithread-mac.zip" -d "$signdir"
   if [ "$signer" = codesign ]; then
     codesign --force --deep --sign - --entitlements mac/Orbit.entitlements "$signdir/Orbit.app"
     codesign --verify --deep --strict "$signdir/Orbit.app"
   else
     "$signer" sign --entitlements-xml-file mac/Orbit.entitlements "$signdir/Orbit.app" >/dev/null
   fi
-  release zipapp "$signdir/Orbit.app" "$DIST/Coorbit-mac.zip"
+  release zipapp "$signdir/Orbit.app" "$DIST/Orbithread-mac.zip"
   echo "Orbit.app: signed ad hoc as dev.orbit.mac ($signer)"
 else
   echo "warning: Orbit.app is not signed as a bundle (no codesign or rcodesign): on macOS, Accessibility, Screen" >&2
   echo "         Recording and Notifications won't take. Install rcodesign (apple-codesign) or build on a Mac." >&2
 fi
 
-# Coorbit.dmg: the zipped app plus an Applications link, with fixed modes; isotimes pins the volume and file dates
+# Orbithread.dmg: the zipped app plus an Applications link, with fixed modes; isotimes pins the volume and file dates
 # (genisoimage writes the build time and each file's ctime).
 stage="$bin/dmg"
 mkdir -p "$stage"
-unzip -q "$DIST/Coorbit-mac.zip" -d "$stage"
+unzip -q "$DIST/Orbithread-mac.zip" -d "$stage"
 find "$stage" -type d -exec chmod 755 {} + && find "$stage" -type f -exec chmod 644 {} +
 chmod 755 "$stage/Orbit.app/Contents/MacOS/Orbit"
 ln -s /Applications "$stage/Applications"
 if [ "$(uname -s)" = Darwin ]; then
-  rm -f "$DIST/Coorbit.dmg"
-  hdiutil create -quiet -volname Coorbit -srcfolder "$stage" -ov -format UDZO -fs HFS+ "$DIST/Coorbit.dmg"
+  rm -f "$DIST/Orbithread.dmg"
+  hdiutil create -quiet -volname Orbithread -srcfolder "$stage" -ov -format UDZO -fs HFS+ "$DIST/Orbithread.dmg"
   exit 0
 fi
-TZ=UTC genisoimage -quiet -V Coorbit -R -J -joliet-long -iso-level 3 -uid 0 -gid 0 -o "$DIST/Coorbit.dmg.tmp" "$stage"
-release isotimes "$DIST/Coorbit.dmg.tmp"
-mv -f "$DIST/Coorbit.dmg.tmp" "$DIST/Coorbit.dmg"
+TZ=UTC genisoimage -quiet -V Orbithread -R -J -joliet-long -iso-level 3 -uid 0 -gid 0 -o "$DIST/Orbithread.dmg.tmp" "$stage"
+release isotimes "$DIST/Orbithread.dmg.tmp"
+mv -f "$DIST/Orbithread.dmg.tmp" "$DIST/Orbithread.dmg"

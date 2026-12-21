@@ -57,7 +57,7 @@ struct SettingsView: View {
                 // Notifications while closed is on its feature's page now (Features → its row: FeaturePageView).
                 Section("This iPhone") {
                     LabeledContent("Name", value: store.phoneName)
-                    LabeledContent("Coorbit ID", value: store.phoneId)
+                    LabeledContent("Orbithread ID", value: store.phoneId)
                     LabeledContent("Version", value: Store.version)
                 }
                 Section {
@@ -70,7 +70,7 @@ struct SettingsView: View {
                 } header: {
                     Text("About")
                 } footer: {
-                    Text("Copyright © Ayan Shrivastava (@pyANSH) and the Coorbit contributors. Free software under the GNU GPL, version 3 or later, with no warranty.")
+                    Text("Copyright © Ayan Shrivastava (@pyANSH) and the Orbithread contributors. Free software under the GNU GPL, version 3 or later, with no warranty.")
                 }
             }
             .navigationDestination(item: $openFeature) { id in

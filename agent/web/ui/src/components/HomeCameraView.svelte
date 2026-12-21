@@ -45,7 +45,7 @@
         if (ctl !== c) return;
         if (res.status === 401 && j?.error === 'unauthorized') hooks.lost();
         ctl = null;
-        say(j?.error || `Coorbit couldn’t do that (${res.status}). Try again.`, true);
+        say(j?.error || `Orbithread couldn’t do that (${res.status}). Try again.`, true);
         return;
       }
       const reader = res.body!.getReader(), feed = videoParser((r) => onRec(r, c));
@@ -62,7 +62,7 @@
     } catch (e) {
       if (!c.signal.aborted && ctl === c) {
         stopStream();
-        say((e as Error).name === 'TypeError' ? 'Can’t reach Coorbit' : (e as Error).message, true);
+        say((e as Error).name === 'TypeError' ? 'Can’t reach Orbithread' : (e as Error).message, true);
       }
     }
   }

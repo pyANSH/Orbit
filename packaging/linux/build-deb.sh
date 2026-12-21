@@ -27,7 +27,7 @@ GO="${GO:-$(command -v go || echo "$HOME/.local/go/bin/go")}"
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-1767225600}" # 2026-01-01T00:00:00Z
 ORBIT_URL="${ORBIT_URL:-https://github.com/pyANSH/Orbit}"
 # PLACEHOLDER maintainer: forks and distributors set MAINTAINER="Name <email>".
-MAINTAINER="${MAINTAINER:-Coorbit contributors <orbit@localhost>}"
+MAINTAINER="${MAINTAINER:-Orbithread contributors <orbit@localhost>}"
 
 DEBVERSION="${VERSION//-/\~}"
 case "$DEBVERSION" in
@@ -68,7 +68,7 @@ changelog() {
   cat <<EOF
 orbit ($DEBVERSION) stable; urgency=medium
 
-  * Coorbit $VERSION. Release notes: $ORBIT_URL/releases
+  * Orbithread $VERSION. Release notes: $ORBIT_URL/releases
 
  -- $MAINTAINER  $(LC_ALL=C date -u -R -d "@$SOURCE_DATE_EPOCH")
 EOF
@@ -88,7 +88,7 @@ Section: net
 Priority: optional
 Homepage: $ORBIT_URL
 Description: personal remote for your own devices over Tailscale
- Coorbit connects your own phones and computers over your Tailscale network:
+ Orbithread connects your own phones and computers over your Tailscale network:
  power, lock and media controls, battery and network status of every device,
  notifications, calls, clipboard and files between them, from a tray icon
  and a browser dashboard.

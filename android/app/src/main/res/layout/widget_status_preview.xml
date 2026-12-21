@@ -13,7 +13,7 @@
         android:layout_height="26dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:text="Coorbit" android:textColor="@color/orbit_text" android:textSize="13sp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:text="Orbithread" android:textColor="@color/orbit_text" android:textSize="13sp" />
         <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="6dp" android:text="4/4 online" android:textColor="@color/orbit_muted" android:textSize="12sp" />
         <ImageView android:layout_width="14dp" android:layout_height="14dp" android:src="@drawable/ic_refresh" android:tint="@color/orbit_muted" android:importantForAccessibility="no" android:layout_marginEnd="6dp" />
     </LinearLayout>

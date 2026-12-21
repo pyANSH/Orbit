@@ -300,7 +300,7 @@ func (s *Server) adbReady(w http.ResponseWriter, d model.Device) (adb.Client, st
 	case c.Path == "":
 		writeErr(w, http.StatusConflict, "adb isn't on this PC — install Android platform-tools")
 	case host == "":
-		writeErr(w, http.StatusConflict, nameOrID(d)+" has no IP address Coorbit knows of yet")
+		writeErr(w, http.StatusConflict, nameOrID(d)+" has no IP address Orbithread knows of yet")
 	default:
 		return c, host, true
 	}
@@ -778,7 +778,7 @@ func injectorGone(lastErr, stderr string, readyOK bool) string {
 	low := strings.ToLower(stderr + " " + lastErr)
 	switch {
 	case strings.Contains(low, "classnotfound") || strings.Contains(low, "could not find class") || strings.Contains(low, "could not find or load"):
-		return "Coorbit on the phone is too old for input — update it (the screen still shows)"
+		return "Orbithread on the phone is too old for input — update it (the screen still shows)"
 	case lastErr != "" && !readyOK:
 		return "input didn't start on the phone: " + lastErr
 	case !readyOK:
@@ -826,7 +826,7 @@ func (m *mirror) runInjector(c adb.Client) {
 			return
 		}
 		if errors.Is(err, adb.ErrNotInstalled) {
-			gone("Coorbit isn't on the phone, so this is view only — install it for touch and keys")
+			gone("Orbithread isn't on the phone, so this is view only — install it for touch and keys")
 		} else {
 			gone("input isn't available: " + err.Error())
 		}
@@ -1335,10 +1335,10 @@ func (r *mirrorRun) run(ctx context.Context) {
 				if ctx.Err() != nil {
 					return
 				}
-				r.fatal("The phone’s screen recorder doesn’t work. Install Coorbit on the phone so it can record the screen itself, then reconnect.", out+" / "+err.Error())
+				r.fatal("The phone’s screen recorder doesn’t work. Install Orbithread on the phone so it can record the screen itself, then reconnect.", out+" / "+err.Error())
 				return
 			}
-			logf("mirror: the phone's screenrecord doesn't work (%s), using Coorbit's own capture", firstText(out))
+			logf("mirror: the phone's screenrecord doesn't work (%s), using Orbithread's own capture", firstText(out))
 			apk, recorderBroken = p, true
 			mirrorCapture.Store(r.m.serial, p)
 			mirrorNoCapture.Delete(r.m.serial)
@@ -1347,10 +1347,10 @@ func (r *mirrorRun) run(ctx context.Context) {
 		case apk != "" && adb.CaptureMissing(out): // the phone's Orbit app predates the capture
 			if recorderBroken {
 				mirrorCapture.Delete(r.m.serial)
-				r.fatal("Update Coorbit on the phone. This phone’s screen recorder doesn’t work, and the newer Coorbit records the screen itself.", out)
+				r.fatal("Update Orbithread on the phone. This phone’s screen recorder doesn’t work, and the newer Orbithread records the screen itself.", out)
 				return
 			}
-			logf("mirror: the Coorbit app on the phone has no capture, using screenrecord")
+			logf("mirror: the Orbithread app on the phone has no capture, using screenrecord")
 			apk = ""
 			mirrorNoCapture.Store(r.m.serial, true)
 			continue
@@ -1365,14 +1365,14 @@ func (r *mirrorRun) run(ctx context.Context) {
 		}
 		if fails++; fails >= 3 {
 			if apk != "" && !recorderBroken { // Orbit's capture won't run here: screenrecord instead
-				logf("mirror: Coorbit's capture didn't start (%s), using screenrecord", firstText(out))
+				logf("mirror: Orbithread's capture didn't start (%s), using screenrecord", firstText(out))
 				apk, fails, noSize = "", 0, false
 				mirrorNoCapture.Store(r.m.serial, true)
 				continue
 			}
 			msg := "The phone’s screen recorder didn’t start."
 			if apk != "" {
-				msg = "Coorbit couldn’t record the phone’s screen. Unlock the phone, then reconnect."
+				msg = "Orbithread couldn’t record the phone’s screen. Unlock the phone, then reconnect."
 			} else if adb.Crashed(out) {
 				msg = "The phone’s screen recorder keeps crashing. Unlock the phone, close other screen recorders, then reconnect."
 			}
@@ -1660,7 +1660,7 @@ func (r *mirrorRun) frame(au adb.AU) (sent, ok bool) {
 		}
 		enc, fps := "Android screenrecord", 60
 		if r.opts.APK != "" {
-			enc, fps = "Coorbit capture", r.fps
+			enc, fps = "Orbithread capture", r.fps
 		}
 		b, _ := json.Marshal(mirrorConfig{Codec: codec, W: w, H: h, FPS: fps, Kbps: r.opts.Kbps, Encoder: enc, HW: true, Rot: r.rot})
 		if !r.write(recConfig, 0, b) {

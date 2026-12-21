@@ -12,7 +12,7 @@ import (
 )
 
 // ErrNotRunning: no running instance answered on the named pipe.
-var ErrNotRunning = errors.New("Coorbit is not running")
+var ErrNotRunning = errors.New("Orbithread is not running")
 
 // ExclusiveListenControl: Windows only; elsewhere listeners are exclusive by default.
 func ExclusiveListenControl(network, address string, c syscall.RawConn) error { return nil }

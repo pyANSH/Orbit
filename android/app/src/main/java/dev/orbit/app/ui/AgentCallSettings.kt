@@ -42,7 +42,7 @@ fun AgentCallsSection(label: Boolean = true) {
                 icon = R.drawable.ic_bell, subtitleColor = if (bypass) c.muted else c.warn,
             ) { if (!dndAccess) TextBtn("Allow", { AgentCallCenter.openDndAccess(context) }) }
             }
-            Hint("An agent calls with a question it needs answered, once per question, and Coorbit limits how often. Which agents may call, and whether priority calls are on, is set on the PC: Settings → AI agents.")
+            Hint("An agent calls with a question it needs answered, once per question, and Orbithread limits how often. Which agents may call, and whether priority calls are on, is set on the PC: Settings → AI agents.")
         }
     }
 }

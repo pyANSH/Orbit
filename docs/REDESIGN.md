@@ -1,10 +1,10 @@
-# Coorbit 3 — rethink plan
+# Orbithread 3 — rethink plan
 
 Status: plan only, nothing implemented yet. Written 2026-11-03.
 
-## 1. Where Coorbit is today
+## 1. Where Orbithread is today
 
-Coorbit 2.x works and does a lot: ~40k lines of Go, ~22k Kotlin, a 4.5k-line vanilla JS dashboard, ~240 listed
+Orbithread 2.x works and does a lot: ~40k lines of Go, ~22k Kotlin, a 4.5k-line vanilla JS dashboard, ~240 listed
 features (`docs/FEATURES.md`), three transports (Tailscale, home network TLS, Bluetooth RFCOMM), 13 per-device
 permission switches, 3 widgets, 3 QS tiles, a watch app + tile, and a phone home screen that stacks search, a
 notification strip, Quick, Scenes and Devices above a 4-tab bar.
@@ -12,7 +12,7 @@ notification strip, Quick, Scenes and Devices above a 4-tab bar.
 From a user's point of view that is the problem:
 
 - **Too many concepts on the first screen.** Quick, Scenes, pinned actions, learned top-3 actions, search,
-  notifications, devices, and the bottom bar all compete. A new user can't tell what Coorbit *is* in 3 seconds.
+  notifications, devices, and the bottom bar all compete. A new user can't tell what Orbithread *is* in 3 seconds.
 - **Flat and static.** The design brief is "nothing decorative, 120–160 ms motion only". It looks tidy but
   lifeless; state changes (device comes online, starts charging, shuts down) are text changes, not moments.
 - **Setup is heavy.** Tailscale account required, then a long permission checklist per phone, Unrestricted
@@ -20,7 +20,7 @@ From a user's point of view that is the problem:
 - **Polling, not live.** Phone refreshes every 10 s; actions feel "sent" rather than "done".
 - **Calls feel scattered.** There are three surfaces for one call (native popup, toast fallback, dashboard bar).
 
-The goal of Coorbit 3 is not more features. It is **the same core, fewer concepts, live state, and motion that
+The goal of Orbithread 3 is not more features. It is **the same core, fewer concepts, live state, and motion that
 explains what is happening.**
 
 ## 2. Product principles
@@ -116,7 +116,7 @@ Home (Overview look)                   Device (shared-element expand from the ri
   **Devices**, **Agents** (the two newest messages) and **Notes** (the three changed last). Six **looks** start
   the page off, each with its own order, styles, corners and surfaces: Overview (default: filled panels, numbers
   first), Focus (big greeting, only what needs you and the PC), Board (outlined tiles on two columns), Console (flat,
-  dense, hairlines, tabular numbers), Rings (the devices around Coorbit on top) and Cards (a card per device, as in
+  dense, hairlines, tabular numbers), Rings (the devices around Orbithread on top) and Cards (a card per device, as in
   4.x). **Customise** (the ▦ icon in Home's bar, or Settings → Appearance → Home look) picks a look, reorders the
   sections by drag (or Move up / Move down for TalkBack), switches each on or off, picks each section's style
   (greeting: large / title / compact; glance: tiles / row; PC: card / compact; shortcuts: chips / grid / list;
@@ -217,12 +217,12 @@ Hover/click expands it (keypad, text reply); otherwise it stays a pill.
 
 ### 6.2 Media during calls
 
-- Media on every PC pauses when a call starts and **resumes** when it ends (only what Coorbit paused).
+- Media on every PC pauses when a call starts and **resumes** when it ends (only what Orbithread paused).
 
 ### 6.3 Outgoing and messages
 
 - Dial from the palette (`call mom`), from the island's "Call back", or by clicking any `tel:` link: register
-  Coorbit as the Windows `tel:` handler (small, high value — the one addition in this plan). The call starts on the
+  Orbithread as the Windows `tel:` handler (small, high value — the one addition in this plan). The call starts on the
   phone.
 - SMS: incoming SMS notification expands to the thread with an inline reply; no separate Messages screen.
 
@@ -259,11 +259,11 @@ Each phase ships a usable build; v2 features not yet ported keep working until t
 1. **Connection**: Tailscale stays the recommended path; the home-network transport turns on automatically when a
    PC has no Tailscale (`lanAuto`, docs/V3-API.md 5). Bluetooth data transport is parked.
 2. **Park list** approved, **except left-behind alerts** — they stay (part of Find).
-3. **PC UI**: Svelte 5 + TypeScript, built to static files and embedded in `Coorbit.exe`.
+3. **PC UI**: Svelte 5 + TypeScript, built to static files and embedded in `Orbithread.exe`.
 4. **Screen view/control**: experimental flag `labs.screen`, off by default.
 5. **Antivirus / transparency** is a release requirement: see `docs/TRANSPARENCY.md` (no packers, no obfuscation,
    no hidden process tricks, every system change visible and reversible, readable version info, published hashes).
-6. **Wear OS dropped** (2026-11-04): Coorbit is phone + PC only. No watch app, tile or `Coorbit-watch.apk`; the Data
+6. **Wear OS dropped** (2026-11-04): Orbithread is phone + PC only. No watch app, tile or `Orbithread-watch.apk`; the Data
    Layer protocol (PROTOCOL 7, 13) is removed. A watch paired over Bluetooth shows up as a generic accessory.
 7. **All Bluetooth devices of a PC** (2026-11-04): a PC lists every Bluetooth device paired with it (connected or not)
    as accessories after it, like a phone's; connected headphones/earbuds/speakers can be rung on their own output;

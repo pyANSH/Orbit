@@ -4,7 +4,7 @@
       "id": "s14",
       "icon": "link",
       "h": "All your devices, as one",
-      "p": "Calls, files, music, batteries and AI agents across your phone and PCs. No Coorbit server."
+      "p": "Calls, files, music, batteries and AI agents across your phone and PCs. No Orbithread server."
     },
     {
       "id": "dev",
@@ -28,7 +28,7 @@
       "id": "meetings",
       "icon": "users",
       "h": "What did we decide?",
-      "p": "Coorbit follows your call, suggests what to say and can write the notes. On Windows."
+      "p": "Orbithread follows your call, suggests what to say and can write the notes. On Windows."
     },
     {
       "id": "s2",
@@ -125,7 +125,7 @@
     },
     {
       "icon": "file",
-      "label": "Coorbit Notes"
+      "label": "Orbithread Notes"
     },
     {
       "icon": "shield",
@@ -165,7 +165,7 @@
     },
     {
       "icon": "lock",
-      "label": "Lock Coorbit"
+      "label": "Lock Orbithread"
     }
   ]
 }

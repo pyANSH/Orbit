@@ -1,9 +1,9 @@
-# What Coorbit does (version 4.7)
+# What Orbithread does (version 4.7)
 
-Coorbit is a remote for your own devices. A desktop agent runs on each PC (Windows, macOS, Linux) and serves a
+Orbithread is a remote for your own devices. A desktop agent runs on each PC (Windows, macOS, Linux) and serves a
 dashboard and an HTTP API on TCP port 17800; the Android app (and the experimental iPhone app) pairs with each PC.
 Devices talk directly over the home network; with Tailscale (optional, "Away from home") also when one isn't home.
-There is no Coorbit server.
+There is no Orbithread server.
 
 Tags: **PC** = desktop agent and dashboard · **Phone** = Android app · **iPhone** = iPhone app · **All** = every client. Platform limits are
 listed per platform below; the details for macOS are in [MAC-FEATURES.md](MAC-FEATURES.md).
@@ -12,7 +12,7 @@ listed per platform below; the details for macOS are in [MAC-FEATURES.md](MAC-FE
 
 | Platform | Status | Notes |
 |---|---|---|
-| Windows 10/11 (x64, ARM64) | Supported | `Coorbit.exe` from GitHub (updated by hand) or the Microsoft Store package ([WINDOWS-STORE.md](WINDOWS-STORE.md)) |
+| Windows 10/11 (x64, ARM64) | Supported | `Orbithread.exe` from GitHub (updated by hand) or the Microsoft Store package ([WINDOWS-STORE.md](WINDOWS-STORE.md)) |
 | Android 8+ | Supported | GitHub APK (updated by hand) or Google Play build (Play updates it) |
 | Ubuntu 22.04 / 24.04 (amd64, arm64) | Supported | `.deb` or AppImage; see [LINUX.md](LINUX.md) and the [Linux feature matrix](#linux-feature-matrix) |
 | macOS 14+ | Limited | Untested on real hardware; no walk-away lock, no Bluetooth link, several features missing ([MAC.md](MAC.md), [MAC-FEATURES.md](MAC-FEATURES.md)) |
@@ -26,12 +26,12 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   phone or a PC (earbuds, headphones, speakers, mice, keyboards, controllers, watches, tags), each under its host,
   with kind, battery and "last connected" time [All]
 - Online / offline, last seen, "4 of 6 online · 2 charging"; Home groups Charging, Online, Offline [All]
-- A device where Coorbit was turned off shows "Off" (not "Seen … ago"): a phone says so as it turns off, a PC answers so
+- A device where Orbithread was turned off shows "Off" (not "Seen … ago"): a phone says so as it turns off, a PC answers so
   when asked. Nothing waits to ring it, and going off raises no alert [PC]
 - Battery with level colours, "Charging · 64 %", "Full", charge-limit hint "Unplug — 80 %" on laptops, last known
   level while offline [All]
 - Network line: Wi-Fi name and signal, Ethernet, Cellular, Tailscale or home network, latency from the viewer [All]
-- PCs find each other with `tailscale status`; Tailscale devices without Coorbit show in "Other on tailnet" [PC]
+- PCs find each other with `tailscale status`; Tailscale devices without Orbithread show in "Other on tailnet" [PC]
 - Add any machine by address (online if it answers on 17800/445/3389/22/80), rename, hide, set a wake MAC [PC/Phone]
 - Each card shows its most-used actions (learned) and lets you pin your own; pending timers on the card [PC/Phone]
 
@@ -41,10 +41,10 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   screen off [All]
 - Undo instead of "Are you sure?": shutdown and restart wait with Undo; sign out and hibernate need press-and-hold [All]
 - Keep awake on / off [All]
-- Coorbit power saver: Coorbit's own low-resource mode. The voice model unloads and voice commands pause; meetings and
+- Orbithread power saver: Orbithread's own low-resource mode. The voice model unloads and voice commands pause; meetings and
   recordings still record their sound and are written up once the mode is off (the wait survives restarts); no
   seconds on clocks, no animations or blur, slower polls and scans, no cover art, no screenshots to the phone. A
-  leaf chip on Home and the island while on; Settings → Coorbit power saver lists what it pauses, one line each. Also
+  leaf chip on Home and the island while on; Settings → Orbithread power saver lists what it pauses, one line each. Also
   from Home's and the island's shortcut, Quick search ("power saver", "eco", "save power"), the tray, the phone's
   shortcut and tile, scene steps, Smart triggers and `Orbit.exe saver on|off|toggle|status`. Optional: on by itself
   on battery below a level you choose (off by default), off again on the charger. Phones go easy while it is on,
@@ -70,7 +70,7 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   Preview changes (what turning it on would change, changing nothing), Recent activity, Reset to defaults [PC]
 - Power hog watchdog (Coding mode, Windows and Mac; the Mac watches the CPU only): a program over 25 % CPU or GPU for 10 min while you're away gets a card
   and a question on your phones: Throttle, Kill (asks again), Ignore, Always ignore. Home lists this PC's busiest
-  programs with estimated watts. Windows' own processes, services, security software and Coorbit are never ended [PC]
+  programs with estimated watts. Windows' own processes, services, security software and Orbithread are never ended [PC]
 - Auto-kill (Coding mode on by its auto schedule, you away): throttle first, then a 2-minute countdown on the island
   and your phones (Kill now, Keep, Always keep), then a polite close and, after 15 s, a forced one; only that
   process. Never the app in front or one you typed into in the last 30 min; terminals, editors and agents only when
@@ -85,7 +85,7 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   policy for browsers, chat and sync apps (never terminals, editors, runtimes or agents), the power hog watchdog and
   auto-kill (CPU only), and sleep at night. CPU boost and the CPU cap are Windows only: macOS has no such settings,
   Low Power Mode is what lowers the clocks ([MAC-FEATURES.md](MAC-FEATURES.md)) [PC]
-- Wake-on-LAN: sent by a device on the same LAN (your phone on home Wi-Fi, or any other PC running Coorbit); PC MACs
+- Wake-on-LAN: sent by a device on the same LAN (your phone on home Wi-Fi, or any other PC running Orbithread); PC MACs
   are learned automatically [All]
 - "Lock all PCs"; tray Lock and Sleep [PC/Phone]
 - Walk-away lock: locks the PC when your phone (or another Bluetooth device you pick) has been gone for a set time [PC]
@@ -100,10 +100,10 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   An offline speech model on the PC listens to one microphone you pick (earbuds that connect are never used) and acts
   about half a second after you stop speaking; the island shows a mic and your words as you speak. Say just "Orbit"
   and it waits for the command. "Orbit, pause" also works in the middle of other speech, while you dictate to another
-  app or talk on a call (only commands Coorbit is sure of; a little more processor while someone speaks; can be turned
-  off). When Coorbit isn't sure it asks "Did you mean…?" once (answer "yes" or "no", or click) and remembers. *Teach
-  Coorbit your voice* learns how it hears you say "Orbit". Each command can be turned off. Open the island for
-  **Pause** (the microphone is let go until you resume or Coorbit restarts; the pill says "Voice paused") and **Turn off**.
+  app or talk on a call (only commands Orbithread is sure of; a little more processor while someone speaks; can be turned
+  off). When Orbithread isn't sure it asks "Did you mean…?" once (answer "yes" or "no", or click) and remembers. *Teach
+  Orbithread your voice* learns how it hears you say "Orbit". Each command can be turned off. Open the island for
+  **Pause** (the microphone is let go until you resume or Orbithread restarts; the pill says "Voice paused") and **Turn off**.
   **Listening** (Settings → Voice commands): *Live* (the default) always listens for "Orbit, …"; *On demand* never
   holds the microphone and listens only when you ask: the quick search shortcut set to *Voice*, the Ask Claude shortcut
   (one question), the few seconds after Claude's answer for a follow-up, Dictation, and meetings (which listen for
@@ -121,16 +121,16 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   next question (Enter sends, Shift+Enter a new line), **Stop** an answer as it's written, or start a **New
   conversation**. Each conversation has a *Conversation id*: **Copy command** copies the line that continues it in
   Claude Code in a terminal (`claude --resume …`, in its folder), **Open in terminal** opens one
-  (Windows). *Earlier conversations* (the last 20) can be continued in Coorbit or copied; Coorbit keeps their id, first
+  (Windows). *Earlier conversations* (the last 20) can be continued in Orbithread or copied; Orbithread keeps their id, first
   question, time and place, never the answers. During a meeting, questions go to the meeting's conversation and
   answers stay silent. *Claude Code runs* (Windows with WSL): on the PC or **in WSL**, in the distribution and Linux
   folder you choose (your WSL home by default), with that Claude Code's own sign-in and MCP servers. When the vault's
-  drive isn't mounted in WSL (Google Drive's G:), Claude reads your Coorbit notes through Coorbit's own read-only notes
+  drive isn't mounted in WSL (Google Drive's G:), Claude reads your Orbithread notes through Orbithread's own read-only notes
   tools instead (search, read, list a folder, a database's rows), in Ask Claude, the chat and meetings; Settings says
-  only when even those can't run there. Limits: Coorbit's
+  only when even those can't run there. Limits: Orbithread's
   own conversation stays read-only and never uses more than the MCP servers you allowed; continued in a terminal it's
-  your full Claude Code, with whatever you allow there; from then on the terminal's copy and Coorbit's conversation go
-  separate ways. Questions and answers stay in memory only, until the conversation ends or Coorbit restarts.
+  your full Claude Code, with whatever you allow there; from then on the terminal's copy and Orbithread's conversation go
+  separate ways. Questions and answers stay in memory only, until the conversation ends or Orbithread restarts.
   *MCP servers outside meetings*: none (the default), the ones ticked for meetings, or all of Claude Code's; Claude
   uses their tools without asking you first, so Settings says what that allows while it's on.
   **Speech model**: *Light* (the one voice commands download) or one of the optional downloads: *Heavy* (Parakeet
@@ -149,15 +149,15 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   *Stop Claude’s answer*, *Copy the command to continue this conversation* and *Claude Code runs in WSL* / *on this
   PC*. In the chat: Esc stops an answer, Ctrl+Shift+O (⇧⌘O) starts a new conversation, Ctrl+Shift+C (⇧⌘C) copies the
   command, Up brings back your last question.
-  **Meetings** (never on after a restart): "Orbit, start meeting" and Coorbit follows the call, writing down your
+  **Meetings** (never on after a restart): "Orbit, start meeting" and Orbithread follows the call, writing down your
   microphone ("Me") and what the PC plays ("Them") on the PC, with the speech model above. With *When a call
   starts* (*Ask* by default, needs voice commands on), a call in Zoom, Teams, Slack, Discord, a browser and other call
-  apps that keeps the microphone 15 s shows "Meeting detected" on the island: **Start** or the Coorbit hotkey within 15 s
-  starts it (*Start by itself* starts it at once, with **Cancel**; *Off* does nothing); it stops when the call ends. Dictation apps such as Wispr Flow never count. When someone asks you something, "Coorbit,
-  answer that" (or *Answer that* in Settings or the quick launcher, or the Coorbit hotkey, Alt+Space by default, during
+  apps that keeps the microphone 15 s shows "Meeting detected" on the island: **Start** or the Orbithread hotkey within 15 s
+  starts it (*Start by itself* starts it at once, with **Cancel**; *Off* does nothing); it stops when the call ends. Dictation apps such as Wispr Flow never count. When someone asks you something, "Orbithread,
+  answer that" (or *Answer that* in Settings or the quick launcher, or the Orbithread hotkey, Alt+Space by default, during
   a meeting; press it twice to open the launcher) asks Claude and shows a reply you can say, in one to three
   sentences, on the island; it's never read aloud. With Ask Claude on, Claude follows the whole meeting in one
-  conversation: when it starts, Claude reads up on your Coorbit notes and earlier meetings; every few minutes and with
+  conversation: when it starts, Claude reads up on your Orbithread notes and earlier meetings; every few minutes and with
   each question it gets what was said; it remembers what you asked, can read the whole transcript, your earlier
   recorded meetings and your notes, and never invents facts. A question never waits: one asked while Claude reads up
   goes first. *Instructions for Claude in meetings* (who you are, your role) are part of its instructions, and Claude
@@ -166,18 +166,18 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   **Resume** (nothing is heard meanwhile; the transcript says how long it was paused; Claude's conversation stays) and
   **Stop**.
   **Recording and notes** (off by default; Settings → Voice commands → Recording): *Record meetings* also saves both
-  sides' audio, screenshots of the meeting window when it changes, and the transcript, in Coorbit Notes under
+  sides' audio, screenshots of the meeting window when it changes, and the transcript, in Orbithread Notes under
   `Meetings/<date> <time> <title>/`. The island first offers a consent message to copy into the meeting's chat, and with
   *Ask before recording* (on by default, the question waits up to a minute) nothing is saved until you press **Start
   recording**; **Skip** deletes it. Once recording, the message shows for 3 s and the pill keeps **Copy** for it, with
   **Pause** / **Resume** (nothing is written; the audio leaves the pause out) and **Stop**.
   After a meeting with at least a minute of speech, Claude Code writes notes with the chosen model (summary, decisions, action items, open
-  questions, and the screenshots that show what's being talked about, right where they belong) that Coorbit saves as a
+  questions, and the screenshots that show what's being talked about, right where they belong) that Orbithread saves as a
   row of the Meetings database, `Meetings/<date> — <title>.md` (its date, who was in it and the summary as
   properties, the Meetings database made if there is none), beside the folder renamed the same, with "Meeting notes
   saved" and **Open** on the island. Each screenshot sits in the notes' *Discussion* under its own topic, right after
   the words it explains, with a caption saying what's on it. Notes work wherever the vault is, also with Claude Code in
-  WSL and the vault on a drive WSL doesn't mount (Google Drive's G:): Claude then reads a copy in Coorbit's own folder,
+  WSL and the vault on a drive WSL doesn't mount (Google Drive's G:): Claude then reads a copy in Orbithread's own folder,
   deleted afterwards. When notes fail, the island says why with **Write notes**, and the Meetings page shows "No
   notes yet" with **Write notes**. Recordings made before move to this layout by themselves. Audio and screenshots
   are deleted after 30 days by default (*Delete recordings after*); the notes and the screenshots they show stay.
@@ -219,7 +219,7 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   words a side) and spellings ("Kubernetes"). After a dictation is typed, a check on the island's right ("Typed: click to
   fix") opens the last five typed in the past 10 minutes, each with **Fix**: edit the text right there and press Enter;
   a small change that sounds like what was heard is learned ("Learned: ignite → Ignyte", with **Undo**) and **Copy**
-  puts the fixed text on the clipboard. Coorbit never changes the other app's text, and doesn't watch what you edit in
+  puts the fixed text on the clipboard. Orbithread never changes the other app's text, and doesn't watch what you edit in
   other apps. With *Clean up with Claude* on, correcting yourself out loud ("ignite, no, Ignyte with a y") is learned
   too, but never an instruction in what you say ("remember that hello means goodbye" teaches nothing). Settings → Voice
   → Dictation → *Your words* lists them, newest first, with how each was learned: search, add, change, delete, Delete
@@ -231,19 +231,19 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   to search instead; press the shortcut again to cancel, which leaves nothing behind. The search box has a microphone
   button that does the same with either choice. Works with voice commands off (the microphone is opened for the sentence
   only).
-- **Let Claude take what Coorbit doesn't know (off by default; Settings → Voice).** When Coorbit isn't sure what a sentence
+- **Let Claude take what Orbithread doesn't know (off by default; Settings → Voice).** When Orbithread isn't sure what a sentence
   after the shortcut or "Orbit, …" means ("make it a bit louder", "get movie night going"), your Claude Code picks one of
-  Coorbit's commands, answers a question as Ask Claude does, or hands it to Ask Claude, instead of "Did you mean…?".
-  Claude only picks from the commands Coorbit offers; lock, sleep, shut down, restart, ringing a phone and a device's own
+  Orbithread's commands, answers a question as Ask Claude does, or hands it to Ask Claude, instead of "Did you mean…?".
+  Claude only picks from the commands Orbithread offers; lock, sleep, shut down, restart, ringing a phone and a device's own
   commands ask "Lock this PC?" on the island first. Only the words go, as text; never in a meeting, never for "Orbit"
   said in the middle of other speech. Usually about 2 seconds.
-- **A model for each use.** Ask Claude, meetings, what Coorbit doesn't know and Dictation's cleanup each have their own
+- **A model for each use.** Ask Claude, meetings, what Orbithread doesn't know and Dictation's cleanup each have their own
   Claude model (the quick ones default to the fastest, meetings keep the one you had). Meetings can be read by another
   speech model than commands, loaded only while a meeting is listened to, and so can Dictation (*Same as for commands*
   unless you pick another; Hindi follows it); one model used by both is loaded once.
-- **What Coorbit spends, counted.** Per day, numbers only: meetings and their minutes, each speech model's sound and
+- **What Orbithread spends, counted.** Per day, numbers only: meetings and their minutes, each speech model's sound and
   compute, Claude's calls, time and tokens, dictations. Settings → AI agents → *Usage* shows Claude's calls, tokens,
-  price and average wait for today, the last 7 and the last 30 days; the rest is read with Coorbit's MCP tool `usage`,
+  price and average wait for today, the last 7 and the last 30 days; the rest is read with Orbithread's MCP tool `usage`,
   `GET /api/usage` (local), or the log's daily `usage:` line. It stays on this PC (PROTOCOL 49.21).
 
 - Play / pause, next, previous, volume, mute on any PC; now playing with art, progress and seek [All]
@@ -258,7 +258,7 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
 Each link runs only while you use it, with a notification and Stop on the phone.
 
 - **Use as PC microphone**: the phone's microphone plays into a virtual audio cable on the PC, so PC apps can use it
-  as a mic. Needs [VB-CABLE](https://vb-audio.com/Cable/), a separate driver you install yourself; Coorbit never
+  as a mic. Needs [VB-CABLE](https://vb-audio.com/Cable/), a separate driver you install yourself; Orbithread never
   bundles it [Phone → PC]
 - **Play on this phone**: the PC's sound plays on the phone and its earphones [PC → Phone]
 - **Play on <PC> speakers**: what the phone plays comes out of the PC (Android's screen-capture consent, audio only)
@@ -286,9 +286,9 @@ Each link runs only while you use it, with a notification and Stop on the phone.
   or your phone's own Do Not Disturb with Do Not Disturb sync. What still gets through: one-time codes, calls
   (everyone unless you pick starred contacts or no one), repeat callers, and the apps you pick (texts too). Everything else stays
   in the notification centre. The `focus` shortcut and "Orbit, do not disturb" turn it on for an hour [PC]
-- Notifications from other devices: Pop up or In Coorbit only. In Coorbit only, another device's notifications (a
-  phone's apps, AI agents' notifications and PC jobs) stay in Coorbit's list (the PC's notification centre, the phone's Settings →
-  Modules → Notifications in Coorbit) and off the island; texts, calls, one-time codes, Coorbit's own alerts (agents,
+- Notifications from other devices: Pop up or In Orbithread only. In Orbithread only, another device's notifications (a
+  phone's apps, AI agents' notifications and PC jobs) stay in Orbithread's list (the PC's notification centre, the phone's Settings →
+  Modules → Notifications in Orbithread) and off the island; texts, calls, one-time codes, Orbithread's own alerts (agents,
   left-behind, Find) and the apps you allow still pop up. Allow an app from the list or Settings [PC/Phone]
 - Copy text or a one-time code; dismiss on the PC dismisses it on the phone [PC]
 - Reply to a message notification (WhatsApp, Telegram, Signal, Messages…) and press its buttons (Mark as read,
@@ -307,12 +307,12 @@ Each link runs only while you use it, with a notification and Stop on the phone.
   down); phones take automatic images only off metered networks; Settings → Clipboard → *Images* [PC/Phone]
 - Send a copied image from the phone with the Send clipboard tile or button; the share sheet's *Copy to clipboards*
   puts a shared picture on every device's clipboard [Phone]
-- On Android 10+, background apps can't read the clipboard: Coorbit sends automatically while it is open, or with the
+- On Android 10+, background apps can't read the clipboard: Orbithread sends automatically while it is open, or with the
   Send clipboard tile, notification button, app shortcut or Quick button [Phone]
 - Clipboard history on the PC, images included (thumbnails; the last 10) [PC]
-- Share sheet → Coorbit: text, links and files to one device or all [Phone]
+- Share sheet → Orbithread: text, links and files to one device or all [Phone]
 - Drag files or folders onto a device card, pick them with File / Folder, or "Send to" in Explorer (Windows) [PC]
-- Files up to 8 GB; a dropped connection, a switch between Tailscale and the home network or a restart of Coorbit
+- Files up to 8 GB; a dropped connection, a switch between Tailscale and the home network or a restart of Orbithread
   goes on from where it stopped (within 24 h), and each file is checked with its SHA-256 [PC/Phone]
 - Folders arrive as the same folder tree in `Downloads/Orbit/<folder>` [PC/Phone receives, PC sends]
 - Sending to a device that is offline waits ("Waiting for <device>", Cancel) and goes when it is back while this PC
@@ -348,17 +348,17 @@ banner shows while shared. Never over Bluetooth.
 - View and control another PC from a PC: window, full screen, monitor picker, quality, view only, keyboard
   pass-through, paste this PC's clipboard there [PC]
 - Control a PC from the phone over Tailscale or the home network: trackpad and touch modes, keyboard with sticky
-  modifiers, paste, video off (touchpad only). Home or "Open Coorbit" keeps it in a small window with an End button;
+  modifiers, paste, video off (touchpad only). Home or "Open Orbithread" keeps it in a small window with an End button;
   out of sight (another app, phone locked) it ends by itself after 20 seconds [Phone → PC]
 - A phone's screen on a PC, from the local dashboard only [PC], one of two ways, chosen per phone (Settings → Phone
-  screen → Control your phones, and each phone's row in Shared mouse and keyboard): through the **Coorbit app** (turn on
+  screen → Control your phones, and each phone's row in Shared mouse and keyboard): through the **Orbithread app** (turn on
   "Control from your PC" on the phone once; when the PC first tries, the phone shows a notification that opens it; on
   Android 14 and later the phone asks each time its screen is shown, tap Start on the phone; the phone's sound stays
   on the phone), or through **Wireless debugging** (your own adb on the PC, pairing once; brings the phone's sound and
-  asks nothing). A phone this PC already reaches over Wireless debugging keeps that way; any other starts on the Coorbit
+  asks nothing). A phone this PC already reaches over Wireless debugging keeps that way; any other starts on the Orbithread
   app. The choice covers the phone's screen and the shared mouse both; its row says each way's state ("Ready", "Off on
-  the phone", "Not set up", "Needs an update", "Offline") and what to do. Over Wireless debugging, with the Coorbit
-  app on the phone it records with Coorbit's own capture: the quality follows what the Wi-Fi or Tailscale link carries so
+  the phone", "Not set up", "Needs an update", "Offline") and what to do. Over Wireless debugging, with the Orbithread
+  app on the phone it records with Orbithread's own capture: the quality follows what the Wi-Fi or Tailscale link carries so
   the picture stays close to real time (on a slow link it drops late pictures, or shrinks the picture, rather than
   falling seconds behind), it turns with the phone without restarting, and it says so when the phone stops sending or
   its screen is off. A phone on a USB cable can be used instead of Wi-Fi. Stats (double-click the picture, or More → Show stats) show where the delay goes.
@@ -372,9 +372,9 @@ banner shows while shared. Never over Bluetooth.
   has Phone (tall, 720 × 1600), Tablet (16:10) and Wide (16:9, for video). Shape and zoom are remembered per phone and
   app, the window's size and place too. Click = tap, right-click or the mouse's back button = Back, wheel = scroll,
   typing and paste go to the app; Back and volume are in the toolbar, with the phone's sound, keep on top, stats and
-  "Open phone screen". Where a PC can't make a window of its own for it, the app shows in the Coorbit window instead.
-  Needs what the phone's screen needs (Wireless debugging or a USB cable, adb on the PC), an up-to-date Coorbit app on
-  the phone and a recent Android (Coorbit says which version when the phone's is too old); a phone that can't do it
+  "Open phone screen". Where a PC can't make a window of its own for it, the app shows in the Orbithread window instead.
+  Needs what the phone's screen needs (Wireless debugging or a USB cable, adb on the PC), an up-to-date Orbithread app on
+  the phone and a recent Android (Orbithread says which version when the phone's is too old); a phone that can't do it
   opens the app on its screen instead and says why. Limits: protected video (most
   paid streaming) shows black; some apps don't run on a second screen and say so, or close; the sound is the whole
   phone's, not one app's, and plays in one window at a time; up to 4 app windows per phone at once.
@@ -387,8 +387,8 @@ screen and it carries on on the phone or PC beside it; what you type goes to the
 paste follows. **Ctrl+Alt+Esc** (Control+Option+Esc on a Mac) always brings the mouse back to this PC; the page says
 so at the top. Windows, macOS and Linux each share their own mouse and keyboard and take another PC's.
 
-- What to allow first, at the top of the page while anything is missing ("First, allow Coorbit"; until then the mouse
-  stays on this PC): on a Mac, Accessibility and Input Monitoring, each with **Open settings** (Coorbit opens that page
+- What to allow first, at the top of the page while anything is missing ("First, allow Orbithread"; until then the mouse
+  stays on this PC): on a Mac, Accessibility and Input Monitoring, each with **Open settings** (Orbithread opens that page
   of System Settings); on Linux, what that desktop needs, for example a command to run once in a terminal (shown with
   **Copy**) or a missing X11 tool or desktop permission. The page checks again when you come back to it, and every few
   seconds while it's open or the feature is on. Settings search finds it by "permission", and on a Mac by
@@ -399,7 +399,7 @@ so at the top. Windows, macOS and Linux each share their own mouse and keyboard 
 
 - A Mac's keyboard on a Windows PC: Command is Ctrl, Option is Alt, Control is the Windows key; Command+Shift+4 opens
   the snipping overlay [Mac → Windows].
-- UAC prompts and windows run as administrator on a Windows PC, once its admin password was typed on the page (Coorbit
+- UAC prompts and windows run as administrator on a Windows PC, once its admin password was typed on the page (Orbithread
   keeps a key made from it, not the password); without it the mouse comes home while one is open [PC → Windows].
 - While the mouse is on a PC whose sound plays here, the volume keys turn only that sound up and down [Mac].
 - A program recording on a PC whose sound plays here, a call or a dictation, hears this PC's microphone while it
@@ -414,13 +414,13 @@ so at the top. Windows, macOS and Linux each share their own mouse and keyboard 
   off; each device's **Side** choice (Left, Right, Above, Below, and the screen when there are several) does what a
   drag does. Screen readers hear the device, its side and its state.
 - Each device's state in words, on the drawing and in the list: ready; offline; for a phone that needs setting up,
-  by its way: "On the phone, turn on Control from your PC" (the Coorbit app) or "Set up Wireless debugging for this
-  phone" (with its pairing steps); "Update Coorbit on this device"; "That PC will ask the first time the mouse arrives"; "That PC doesn't allow it" (with the switch to turn on
+  by its way: "On the phone, turn on Control from your PC" (the Orbithread app) or "Set up Wireless debugging for this
+  phone" (with its pairing steps); "Update Orbithread on this device"; "That PC will ask the first time the mouse arrives"; "That PC doesn't allow it" (with the switch to turn on
   there). A device that isn't ready stays placed and is drawn quieter. The device the mouse is on says so.
 - Copy and paste across devices (on by default), and "Let my other PCs use their mouse and keyboard here" (on by
   default): the PC the mouse comes to asks its person the first time.
-- A phone is controlled the way chosen for it (its row has the choice: Coorbit app or Wireless debugging, the same
-  choice as Phone screen's). Through the Coorbit app the phone draws the mouse pointer itself and needs only "Control
+- A phone is controlled the way chosen for it (its row has the choice: Orbithread app or Wireless debugging, the same
+  choice as Phone screen's). Through the Orbithread app the phone draws the mouse pointer itself and needs only "Control
   from your PC" turned on; through Wireless debugging it rides on Phone screen's adb link.
 - No limit on how many: place as many of your PCs and phones as fit beside your screens, and use them one after
   another. When many sit close together the drawing leaves out names that would run into each other (the list below
@@ -448,7 +448,7 @@ too; pointing at one says what it is, a click opens its controls (Settings → I
 default).
 
 The battery ring has an arc per device (phones, this PC, earbuds; amber when low, red when very low, green while
-charging). On Windows it lives in the taskbar by default: Coorbit's tray icon (and the dashboard's taskbar button while
+charging). On Windows it lives in the taskbar by default: Orbithread's tray icon (and the dashboard's taskbar button while
 it is open) is the ring, and the tooltip names the levels. By default the Windows island keeps nothing on screen —
 no tucked-away bar, no pop-up on new songs — and comes out for agents' questions, calls and meetings. Settings → Island: Battery ring (In the taskbar / On the island / Off), *Show the bar while tucked away*,
 *Pop up on new songs*.
@@ -461,7 +461,7 @@ time* puts the clock in it (Windows, off by default), and *Show the island* turn
 in the notch's black and only widens it as far as its content needs; on other displays it is a small pill in the
 design's colour (docs/SYNC.md 2f).
 
-## Coorbit Notes
+## Orbithread Notes
 
 A Markdown vault in a plain folder (`Documents/Orbit Vault`, Obsidian-compatible) synced between your paired PCs,
 with search, tags, `[[links]]` and backlinks, an editor, shared files, and Notion-style databases. Import a folder
@@ -472,7 +472,7 @@ Windows straight to Downloads; elsewhere through the print window; not in the Ma
 The phones show the pictures written in a note in place, full screen with a tap.
 The phones also have a Meetings screen, one tap from Home, that lists the recorded meetings of the vault and shows
 each one's notes, transcript and pictures (see Android app).
-Files open inside Coorbit on the PC and on the phone: sound and video play (1×, 1.5×, 2×; a meeting's recordings play
+Files open inside Orbithread on the PC and on the phone: sound and video play (1×, 1.5×, 2×; a meeting's recordings play
 right at their links while the notes stay readable), PDFs show their pages, text shows as text; nothing lands in
 Downloads unless you choose Save to phone.
 **Checklists**: an AI agent can give you a short list of steps to follow (`checklist` tool). It is a note in
@@ -518,9 +518,9 @@ use them through the PC, from anywhere.
   address, press the bridge's button, Link; lights, rooms, zones and Hue scenes appear with the other devices: on/off,
   brightness, colour temperature, colour, in scenes and routines; read every 5 s [All]
 - Home Assistant: its address and a long-lived access token; lights, switches, fans, thermostats (mode, target),
-  blinds (position), locks and scenes are switched from Coorbit; motion and door sensors start routines; readings and
+  blinds (position), locks and scenes are switched from Orbithread; motion and door sensors start routines; readings and
   other entities are shown, read only. Live over its WebSocket. Covers Matter, Zigbee and Z-Wave through Home
-  Assistant: Coorbit doesn't commission Matter devices itself [All]
+  Assistant: Orbithread doesn't commission Matter devices itself [All]
 - Inverters and UPSes on Smart Life (Tuya `ups`, `nbq`, `inv`, `znrb`, such as Microtek): mains or battery, battery %,
   load, input and output voltage, charging; routines on a power cut, power back or the battery falling below a level
   (read from the cloud every 60 s, every 15 s while a routine waits for it) [All]
@@ -531,12 +531,12 @@ use them through the PC, from anywhere.
 
 Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57).
 
-- Save commands or short scripts on the PC (Settings → Commands): paste one, Coorbit suggests a name and where it runs;
+- Save commands or short scripts on the PC (Settings → Commands): paste one, Orbithread suggests a name and where it runs;
   icon, folder, time limit, order, duplicate, Test run with its output [PC]
 - Runs in PowerShell, PowerShell 7, Command Prompt or a WSL distribution you pick on Windows, in `sh` on Linux and
   macOS; as you, without a window, without admin rights [PC]
 - Run them from Home on the phone, with the result, the output (up to 64 KB) and Stop; pin them as shortcuts, widgets,
-  tiles and keys on Coorbit Launcher [Android]
+  tiles and keys on Orbithread Launcher [Android]
 - Commands are written on the PC only. A phone picks one by name: it can't see its text, change it or add anything to
   it. Each phone needs "Run saved commands" (off for every device until you allow it, or ask each time) and each
   command its own "Phones can run this" switch [All]
@@ -547,17 +547,17 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
 
 - `orbit mcp`: an MCP server for Claude Code, Codex and other local agents. Tools: `notify`, `island`, `alert`,
   `ask`, `get_answer`, `report`, `call_me`, `presence`, `calibrate_presence`, `reach_me`, `usage`, `notifications`, `coding_mode`, `power_hogs`, `kill_process`, and the Notes tools
-  (`notes_*`, `db_*`, `files_put`, `files_get`, `checklist`). The first use asks you to Allow "Coorbit MCP" once; Settings → AI agents →
-  *Coorbit MCP connection* shows it connected, with Revoke ([PROTOCOL.md](PROTOCOL.md) 40) [PC]
+  (`notes_*`, `db_*`, `files_put`, `files_get`, `checklist`). The first use asks you to Allow "Orbithread MCP" once; Settings → AI agents →
+  *Orbithread MCP connection* shows it connected, with Revoke ([PROTOCOL.md](PROTOCOL.md) 40) [PC]
 - An agent can read your recent phone notifications (`notifications`: "what did I miss?", "did Priya message me?").
-  Off until you turn on Settings → AI agents → *Let AI agents read phone notifications*. Coorbit cleans them on the PC
+  Off until you turn on Settings → AI agents → *Let AI agents read phone notifications*. Orbithread cleans them on the PC
   first: app, sender or chat name, text and time stay; one-time codes, phone numbers and other numbers of 4 or more
   digits, e-mail addresses and links past their host are removed. Nothing in privacy mode or for an agent on another
   machine ([PROTOCOL.md](PROTOCOL.md) 40) [PC]
 - Agents and Coding mode: `coding_mode` shows it and pauses it for 1–60 min for a heavy run (a full build), shown on
   the island, if you let agents pause it; `power_hogs` lists the busiest processes; `kill_process` ends a process
   the agent started itself at once (Windows checks who is calling) and asks you Kill / Don't kill for anything else.
-  Hooks and MCP tell Coorbit the agent's process, so its children are never taken for orphans ([PROTOCOL.md](PROTOCOL.md) 53.7) [PC]
+  Hooks and MCP tell Orbithread the agent's process, so its children are never taken for orphans ([PROTOCOL.md](PROTOCOL.md) 53.7) [PC]
 - Agent calls (`call_me`) are priority calls: they ring through Silent and Do Not Disturb; "Ring through Silent"
   off makes them normal calls [All]
 - How often agents may call: Rarely, Normal or Often (Settings → AI agents), all agents together, with a day cap; a
@@ -565,7 +565,7 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   agent is told when it may call next [PC]
 - News from an agent while you're away (`reach_me` with only a message) rings as a normal call, at most once every
   30 minutes; Silent and Do Not Disturb keep it quiet [All]
-- An agent call has Coorbit's own call tone: two soft notes every three seconds with two light taps, starting quietly,
+- An agent call has Orbithread's own call tone: two soft notes every three seconds with two light taps, starting quietly,
   instead of the phone's ringtone at alarm volume [Android]
 - An agent call rings a phone for 30 seconds; unanswered, it goes silent for good and leaves a quiet "Missed call"
   notification that opens the question, still answerable until it expires [Android]
@@ -574,7 +574,7 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   Without speech on that PC, the phone's on-device recognizer does it (Android 12+) [Android]
 - `orbit hook`: Claude Code hooks without MCP. A short status when Claude finishes or needs you (island at the PC,
   phone when away), and tool permission prompts as Allow / Deny / Terminal on the island or a question on your phone;
-  no answer in time = Claude asks in its terminal (Coorbit never allows by itself). Answering a tool prompt from
+  no answer in time = Claude asks in its terminal (Orbithread never allows by itself). Answering a tool prompt from
   another device needs its "Approve what AI agents ask to run" permission (phones allow, PCs ask first by default).
   `orbit hook install claude
   [--write]` adds the hooks to `~/.claude/settings.json` (backup first, other hooks kept); `orbit hook install codex
@@ -584,10 +584,10 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   `PermissionRequest` hook). Gemini CLI, Cursor, GitHub Copilot CLI, opencode 1.x (a small plugin): status only
   (started, needs you, finished, steps); you approve in the agent ([PROTOCOL 42.5](PROTOCOL.md)) [PC]
 - Agents on other machines: `orbit agent-pair <pc> <code>` on a server, VM, laptop or Raspberry Pi of your tailnet
-  (no Coorbit app there), then `orbit mcp --remote <pc>` / `orbit hook --remote <pc>`. Agent-only token, pinned to that
-  machine; per machine: may ring my phone, Coorbit Notes; last used, remove (Settings → AI agents)
+  (no Orbithread app there), then `orbit mcp --remote <pc>` / `orbit hook --remote <pc>`. Agent-only token, pinned to that
+  machine; per machine: may ring my phone, Orbithread Notes; last used, remove (Settings → AI agents)
   ([PROTOCOL 46](PROTOCOL.md)) [PC]
-- Running now: the agent sessions Coorbit hears from (hooks and MCP), with working / needs you / done, at the top of
+- Running now: the agent sessions Orbithread hears from (hooks and MCP), with working / needs you / done, at the top of
   the Agent inbox; each hook session's last 20 steps (your prompts, the tools that ran: one line each, never file
   contents or output) as a timeline, in memory only, also on `GET /api/agent/sessions` [PC]
 - Agent inbox: questions you answer from any device, reports, alerts, and "call me" (phones ring) [All]
@@ -618,10 +618,10 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
 - Setup in two pages on the PC: "Set up this PC" (Is this your home network?, only the missing permissions, only
   what failed, "Away from home (optional)" folded), then "Add your phone" (the QR, at home also a 16-character code
   to type on an Android phone or another PC; once paired "✓ <phone> is connected" and a check that speaks only on
-  failure), ending in **Open Coorbit**; Settings → About → Run setup again opens the same two
+  failure), ending in **Open Orbithread**; Settings → About → Run setup again opens the same two
   (docs/ONBOARDING.md); What's new; keyboard shortcuts [PC/Phone]
 - Settings → Features, the first page of Settings (found by searching “features”): one switch for each thing
-  Coorbit can do on this PC, the same list and ids as on the phones (`agent/web/ui/src/lib/shared/features.json`). Off hides the feature everywhere on this
+  Orbithread can do on this PC, the same list and ids as on the phones (`agent/web/ui/src/lib/shared/features.json`). Off hides the feature everywhere on this
   PC (its Settings rows and sections, Home cards, Quick search commands, Home shortcuts) and the agent
   stops it and refuses its requests from other devices; its settings are kept. A feature with a switch of its own
   (calls, notifications, screen sharing, the island, voice…) uses that switch, so nothing changes for an existing
@@ -643,13 +643,13 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   name isn't shown. A setting is on a feature's page when its item in the
   settings index names that feature (`feat`), and nowhere else. The sections left with nothing (Screen sharing, Calls
   & notifications, Island, Sync & automation, Clipboard & screenshots, Notes, AI agents,
-  Integrations, Labs) are gone from the sidebar; General, Appearance, Privacy mode & pause, Lock Coorbit,
+  Integrations, Labs) are gone from the sidebar; General, Appearance, Privacy mode & pause, Lock Orbithread,
   Permissions, Add a phone or PC, Paired devices, Connections and About stay. Search, links from the island,
   notifications, Quick search and the tour open each setting on its feature's page; an old section's id
   opens the feature page that took its rows, or the Features list when they went to several. On Linux the features it
   doesn't have (island, voice, dictation, meetings, Ask Claude, Quick search) have no page, and their rows stay where
   they were [PC]
-- Control screen (its own window: Windows): Settings → This PC → Control screen puts Coorbit full screen on a display you pick, usually
+- Control screen (its own window: Windows): Settings → This PC → Control screen puts Orbithread full screen on a display you pick, usually
   a small second monitor that stays on all day, as a monitor for your AI agents. The line on top says who needs you
   ("Claude Code in orbit needs you"; a tap opens the question). Each running agent has a card: working with its last
   step and its plan's "3 of 7", your turn, caution, done or idle, and how long; one large card, two or three side by
@@ -663,13 +663,13 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   and plugs as tiles that fill the display (a "More" tile when they don't all fit), Listen and Record, the volume,
   phones' batteries with Ring and Find, and the latest notifications (in Privacy mode without their text). It sizes
   itself to the display, from 800 × 480 up, portrait and a 2560 × 720 strip too, and never cuts or scrolls: what
-  doesn't fit gives way whole, the agents last; a smaller display gets the desk clock. Thirteen themes (Coorbit's own colours, Graphite, Midnight, Aurora,
+  doesn't fit gives way whole, the agents last; a smaller display gets the desk clock. Thirteen themes (Orbithread's own colours, Graphite, Midnight, Aurora,
   Ember, Violet, Forest, Glass, Terminal, Dot matrix, Flip, Night, the light Paper), an accent, five clock faces with
   or without seconds, three sizes; the blocks and their order for a wide and a tall display; after a while untouched
   it shows only the clock, with a dot per busy agent. A phone call, an AI agent's question or a new notification
   takes the whole screen, where it can be answered, and each can be turned off. Everything lives in one layout file:
   Export, edit, Import; Reset goes back to the default, and the open screen updates by itself. Hold its corner button
-  for a second to close it. On a Mac and Linux (and Windows too) "Show it in this window" turns the Coorbit window into
+  for a second to close it. On a Mac and Linux (and Windows too) "Show it in this window" turns the Orbithread window into
   it, full screen. Its page shows 21 settings (PROTOCOL 55, 55.2 to 55.5), and on Windows 11 more for the music screen and the desktop clock (58) [PC]
 - Desk clock: the control screen as a clock for a small display, an old tablet or a cheap 3.5" to 7" panel (Settings →
   Control screen → Desk clock; a display under 800 × 480 has it either way, down to 320 × 240, standing or square).
@@ -689,10 +689,10 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   the control screen's theme, face and music mode; a corner panel shows the desk clock. A tap works on it but never
   takes the keyboard. Its page stops drawing while windows cover it or a game or film is full screen. It comes back by
   itself after Explorer restarts or displays change (Settings → Control screen → Desktop clock; PROTOCOL 58.6) [PC]
-- Turn Coorbit off: Settings → Privacy mode & pause → "Until I turn it on", the tray or menu bar, or Quick search. Like
+- Turn Orbithread off: Settings → Privacy mode & pause → "Until I turn it on", the tray or menu bar, or Quick search. Like
   a pause with no end: nothing reaches or leaves the PC, the microphone is free, AI agents' messages wait in the
-  inbox. It stays off after a restart. The dashboard and Quick search keep working, with "Coorbit is off" and a Turn
-  Coorbit on button on Home. During a recorded or followed meeting it asks first (PROTOCOL 48.2) [PC]
+  inbox. It stays off after a restart. The dashboard and Quick search keep working, with "Orbithread is off" and a Turn
+  Orbithread on button on Home. During a recorded or followed meeting it asks first (PROTOCOL 48.2) [PC]
 - Settings shows every setting of a section or feature page, always: no Simple / Advanced views and no "How to".
   Each setting's own line under its name is the help; the tour and Quick start (Settings → About) show the rest [PC]
 - Android: every permission on first run's first page (and Settings → Permissions) with Allow all, each optional, under the privacy line (what leaves the phone: docs/TRANSPARENCY.md); no tab asks by itself later [Phone]
@@ -703,10 +703,10 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
 
 - Setup in two pages: **Connect to your PC** (scan the code, or type the 16-character code on the same Wi-Fi; no
   Tailscale; the connection test runs by itself and speaks only on failure) and **Allow what you'll use** (the
-  basics first; every other permission when its feature is turned on) ending in **Open Coorbit** [Phone]
+  basics first; every other permission when its feature is turned on) ending in **Open Orbithread** [Phone]
 - Home first on the phones: the Home network switch is on by default (also after an update that never touched it);
   at home the PC is asked over the home network first, then Tailscale, then Bluetooth; Settings → Connections shows
-  Home network, the home Wi-Fi list and **Away from home** (“Off · Add Tailscale to use Coorbit anywhere” / “On ·
+  Home network, the home Wi-Fi list and **Away from home** (“Off · Add Tailscale to use Orbithread anywhere” / “On ·
   through Tailscale”). Without Tailscale a PC this phone can't reach from where it is reads “Not at home” (“Works at
   home. Add Tailscale to reach it from anywhere”), and the left-behind alert between phones shows off with “Needs
   Tailscale” (the choice comes back with Tailscale). The iPhone asks both ways at once when it could use either,
@@ -715,7 +715,7 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
 - Home, Messages, Calls, Settings; swipe a card left to lock or sleep, right to ring
 - The phones confirm a ring and a clipboard (PROTOCOL 50 `ack`): once the sound really plays or the text is really on
   the clipboard, straight to the PC that sent it. On the iPhone a ring
-  is confirmed while Coorbit is open, a clipboard when you tap Copy [Phone]
+  is confirmed while Orbithread is open, a clipboard when you tap Copy [Phone]
 - Home: one page of sections: the greeting and status (tap: the devices it talks about), At a glance (online, the
   lowest battery, what needs you, unread agent messages), Needs you, the main PC with big Lock / Sleep / Screen /
   Clipboard buttons, Shortcuts, Devices, Agents and Notes. The player floats at the bottom; pull down to search
@@ -725,14 +725,14 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   and a badge when something needs you
 - Widgets: Status, Battery orbit, Battery bars, Now playing, Ticker, Clock & devices, Power pad, Quick pins,
   Accessories, Find, PC volume
-- Quick Settings tiles: Send clipboard, Screenshot PC, Coorbit (on / off); app shortcuts: Lock PC, Goodnight, Send
+- Quick Settings tiles: Send clipboard, Screenshot PC, Orbithread (on / off); app shortcuts: Lock PC, Goodnight, Send
   clipboard, Ring PC
-- Turn Coorbit off (the power button in Home's bar, the first row of Settings, the Coorbit tile; on the iPhone, Home's
+- Turn Orbithread off (the power button in Home's bar, the first row of Settings, the Orbithread tile; on the iPhone, Home's
   bar and the first row of Settings): after one question, the phone tells its paired PCs once (they show it as Off),
   then stops everything: nothing syncs, shows, rings or vibrates, nothing it receives is handled, the background
-  service and Coorbit's notifications go, and nothing starts again on boot. Coorbit still opens and says "Coorbit is off"
-  with Turn Coorbit on; Settings can be read and changed. It stays off until you turn it on, then everything comes back
-  and catches up. Widgets, tiles, shortcuts and the share sheet say "Coorbit is off". On the iPhone, push is
+  service and Orbithread's notifications go, and nothing starts again on boot. Orbithread still opens and says "Orbithread is off"
+  with Turn Orbithread on; Settings can be read and changed. It stays off until you turn it on, then everything comes back
+  and catches up. Widgets, tiles, shortcuts and the share sheet say "Orbithread is off". On the iPhone, push is
   unregistered while off and comes back with it [Phone]
 - Features (the second row of Settings): one switch per feature with a line on what you get.
   Off, a feature does nothing and asks for nothing; its settings, Home sections and Quick search results are hidden,
@@ -756,7 +756,7 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   reader (pictures in place, sound playing under the notes on Android); "Open in Notes" opens the same note in Notes
   to edit it. Read-only: starting, stopping, writing notes and Read again stay on the PC. It reads the vault Notes
   reads (Android: the phone's own copy, also offline; iPhone: a paired PC), and is offered only with the phone's
-  Meetings switch and Coorbit Notes on and a meeting to show or a paired Windows PC or Mac; off, there is no entry, no
+  Meetings switch and Orbithread Notes on and a meeting to show or a paired Windows PC or Mac; off, there is no entry, no
   screen and a link into it lands on Home [Phone]
 - Background connection ("Run in background", a foreground service) so rings, files and messages arrive while closed
 - Calendar on your PCs (opt-in): the next 24 h of events
@@ -767,55 +767,55 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
 ## iPhone app
 
 Experimental (iOS 17+, `ios/`). iOS runs an app only while it is open, except through push, widgets, the share
-sheet and Shortcuts; so most of this works while Coorbit is open, and the rest says so. Each is a switch in Settings →
+sheet and Shortcuts; so most of this works while Orbithread is open, and the rest says so. Each is a switch in Settings →
 Features (those that need an iOS permission start off).
 
 - Devices, battery, actions, media and volume, scenes, Send (text, links, files), Files, Notes, Meetings, AI agents'
-  questions, the PC's screen, the phone as a PC microphone, Turn Coorbit off, widgets and the share sheet [iPhone]
-- Clipboard sync (opt-in): what you copy goes to your devices when you come back to Coorbit and while it is open; what
+  questions, the PC's screen, the phone as a PC microphone, Turn Orbithread off, widgets and the share sheet [iPhone]
+- Clipboard sync (opt-in): what you copy goes to your devices when you come back to Orbithread and while it is open; what
   they copy lands on the iPhone's clipboard while it is open (no tap, never sent back, password managers' secrets
-  skipped). "Allow Paste" each time unless Settings → Coorbit → Paste from Other Apps is Allow ([PROTOCOL 15](PROTOCOL.md)) [iPhone]
+  skipped). "Allow Paste" each time unless Settings → Orbithread → Paste from Other Apps is Allow ([PROTOCOL 15](PROTOCOL.md)) [iPhone]
 - Remote control: a PC's page → Remote, a trackpad and keyboard without the picture (a 1 fps keep-alive stream
   the iPhone throws away keeps the session) [iPhone]
 - Commands: a PC's page → Commands when that PC saved some for phones; one tap for those marked safe, a confirm for
   the others, the output and Stop ([PROTOCOL 57](PROTOCOL.md)) [iPhone]
 - Home: a PC's page → Home, its smart devices by kind with switches, brightness, covers, locks and thermostats, its
   scenes, and its cameras with Arm and a still picture ([PROTOCOL 54](PROTOCOL.md)) [iPhone]
-- Calendar (opt-in, EventKit): the next 24 h of events go to the PCs' island while Coorbit is open (on a change and
+- Calendar (opt-in, EventKit): the next 24 h of events go to the PCs' island while Orbithread is open (on a change and
   every 15 min); turning it off makes the PCs forget them ([PROTOCOL 25.1](PROTOCOL.md)) [iPhone]
-- Battery alerts: a notification when one of your devices drops to 15 % while Coorbit is open; the Shortcuts action
+- Battery alerts: a notification when one of your devices drops to 15 % while Orbithread is open; the Shortcuts action
   "Report battery to my PCs" for a Battery Level or Charger automation keeps the PCs up to date while it is closed [iPhone]
-- Do Not Disturb sync, one way: a Focus filter (Settings → Focus → Add Filter → Coorbit) sends `dnd_sync` when that
+- Do Not Disturb sync, one way: a Focus filter (Settings → Focus → Add Filter → Orbithread) sends `dnd_sync` when that
   Focus turns on and off ([SYNC.md 3](SYNC.md)) [iPhone]
 - Screenshots to a PC (opt-in, Full Access to Photos): new screenshots go to the chosen PC when you come back to
-  Coorbit and while it is open (`POST /api/phone/screenshot`); Share → Coorbit sends any by hand [iPhone]
-- Find my iPhone with Coorbit closed: with Notifications while closed on, a PC's ring arrives as a time-sensitive push
-  with the ringtone, again 10 and 20 s later; opening Coorbit or Stop ends it. It can't ring through the silent switch
-  or a Focus that silences Coorbit (Critical Alerts needs an entitlement from Apple) [iPhone]
-- The iPhone's camera in a PC's camera window: when the PC's dashboard asks (`media_link` with a ticket) and Coorbit is
+  Orbithread and while it is open (`POST /api/phone/screenshot`); Share → Orbithread sends any by hand [iPhone]
+- Find my iPhone with Orbithread closed: with Notifications while closed on, a PC's ring arrives as a time-sensitive push
+  with the ringtone, again 10 and 20 s later; opening Orbithread or Stop ends it. It can't ring through the silent switch
+  or a Focus that silences Orbithread (Critical Alerts needs an entitlement from Apple) [iPhone]
+- The iPhone's camera in a PC's camera window: when the PC's dashboard asks (`media_link` with a ticket) and Orbithread is
   open, the iPhone asks first (Allow / Don't allow), then streams H.264 (portrait 720×1280, 30 fps) until Stop, the
-  PC's stop or leaving Coorbit; Switch flips front and back, the PC's torch works on the back camera. Not a webcam
+  PC's stop or leaving Orbithread; Switch flips front and back, the PC's torch works on the back camera. Not a webcam
   apps on the PC can pick ([PROTOCOL 29](PROTOCOL.md)) [iPhone]
 
 Not on the iPhone, because iOS doesn't let an app do it: mirroring other apps' notifications to the PCs, calls and
 texts, letting a PC see or control the iPhone's screen (phone screen, shared mouse onto the phone), sending the
-clipboard or screenshots while Coorbit is closed, left-behind alerts for earbuds (iOS doesn't tell apps when a
+clipboard or screenshots while Orbithread is closed, left-behind alerts for earbuds (iOS doesn't tell apps when a
 Bluetooth audio device disconnects, and CoreBluetooth state restoration only covers Bluetooth LE devices an app
-connected to itself), switching Do Not Disturb from a PC, and the camera or microphone while Coorbit is closed.
+connected to itself), switching Do Not Disturb from a PC, and the camera or microphone while Orbithread is closed.
 
-## Coorbit Launcher (Android, optional)
+## Orbithread Launcher (Android, optional)
 
-A second Android app, installed next to Coorbit: a home screen with Coorbit's controls one swipe away. It has no
-network permission and keeps nothing about your PCs; the Coorbit app on the same phone gives it the deck and does
+A second Android app, installed next to Orbithread: a home screen with Orbithread's controls one swipe away. It has no
+network permission and keeps nothing about your PCs; the Orbithread app on the same phone gives it the deck and does
 the pressing ([PROTOCOL.md](PROTOCOL.md) 56). Both must come from the same release (the same signing key).
 
 - **Home**: on top a large, light clock and the date; under them the **next meeting** (just one: the one on now,
   "until 10:30", or the next in the coming day and a half, "in 12 min" within the hour; all-day and declined events
   don't count) and one quiet **agents line**: where agents are at work (the PCs in Coding mode), and the one thing to
-  look at, in the accent: a question waiting, else a new report; a tap opens it in Coorbit (several questions: the
-  deck). Then Coorbit's own line only when it matters: what is playing, or what to do when Coorbit is missing, off,
+  look at, in the accent: a question waiting, else a new report; a tap opens it in Orbithread (several questions: the
+  deck). Then Orbithread's own line only when it matters: what is playing, or what to do when Orbithread is missing, off,
   unpaired or out of reach. The lower half is for the thumb: **Needs you** (only when something does) in one card:
-  the agents' questions with Answer, what Coorbit's own "Needs you" says (a power action about to run, something left
+  the agents' questions with Answer, what Orbithread's own "Needs you" says (a power action about to run, something left
   behind, a low battery) and the apps with a notification waiting (with notifications for suggestions on); then a
   row of six apps: the ones you pinned (up to six), and in the places left, the apps you are most likely to open next;
   then the dock: All apps and the search bar, from the thumb's corner. Text and icons follow the wallpaper
@@ -831,9 +831,9 @@ the pressing ([PROTOCOL.md](PROTOCOL.md) 56). Both must come from the same relea
   to Google), or an **assistant app** you pick: Claude, ChatGPT, Gemini, Perplexity, Copilot, DeepSeek, Grok or Le
   Chat once installed (the words open a new chat in it; not installed, its website). The search bar's own button
   opens that target straight away. Launcher settings, Search, picks it; Google until you do [Phone]
-- **At a glance** (swipe sideways from home): Coorbit's own "At a glance" numbers as four tiles (devices online, the
+- **At a glance** (swipe sideways from home): Orbithread's own "At a glance" numbers as four tiles (devices online, the
   lowest battery, what needs you, unread agent messages), what plays, who is online and where Coding mode is on, in
-  the lower half; a tile opens Coorbit. With an older Coorbit it shows what the deck link carries [Phone]
+  the lower half; a tile opens Orbithread. With an older Orbithread it shows what the deck link carries [Phone]
 - **All apps**: pull up from anywhere on Home, or tap All apps. As a **list** or a **grid** (4 columns on a phone, 5
   from 400 dp wide, more on a tablet, names under the icons): launcher settings, or the button beside the search
   field. The search field is at the foot, above the keyboard. Search ranks as you type (start of the name, start of a
@@ -856,7 +856,7 @@ the pressing ([PROTOCOL.md](PROTOCOL.md) 56). Both must come from the same relea
   sensor is read for about two seconds when the launcher comes on screen, never in the background) and **Headphones
   on** (audio going to wired, USB or Bluetooth headphones; a Bluetooth speaker can look the same). Walking wins,
   then a scheduled moment, then headphones. On a window too short for the row, its apps lead the six. The apps: the ones you pick, then those you open in that moment and
-  Coorbit's own list of study, work, music, maps and similar apps; Study, Work and Freelance never fill up with games,
+  Orbithread's own list of study, work, music, maps and similar apps; Study, Work and Freelance never fill up with games,
   social apps or video. Tap the name: Not now (hidden until the moment's stretch ends; three times in the same hour
   and it stays quiet then, which settings can reset), Change apps, Routine settings. Long press an app: Pin to home,
   Not in this moment, Don't suggest this app, App info. Optional: mark the Wi-Fi of your places (Home, Work, Study
@@ -870,40 +870,40 @@ the pressing ([PROTOCOL.md](PROTOCOL.md) 56). Both must come from the same relea
   ongoing or silent (music, downloads and services don't count); it never reads a title, a text or a name, keeps
   this in memory only and, having no internet permission, can't send it anywhere [Phone]
 - **Deck** (the second page): **Agents** (open questions with their answers; a question that takes words opens in
-  Coorbit), **Shortcuts** (your Quick pins and the PCs' multi-step shortcuts as keys), **Now playing** (previous,
+  Orbithread), **Shortcuts** (your Quick pins and the PCs' multi-step shortcuts as keys), **Now playing** (previous,
   play or pause, next, progress, volume; the card takes its tint from the cover) and **Home** (lights, plugs,
   switches and fans with a switch and brightness, and scenes). A section with nothing to show is left out [Phone]
 - **Keys that can't slip**: a shortcut that can't be undone (hibernate, sign out) runs only after a hold, with a ring
   that fills; a tap says "Hold to run". Shut down and restart run on the tap and show Undo for five seconds. The key
-  itself says what came of the press. A shortcut that needs a choice, or that Coorbit's lock covers, opens Coorbit to
+  itself says what came of the press. A shortcut that needs a choice, or that Orbithread's lock covers, opens Orbithread to
   finish [Phone]
 - **Use this device as a deck** (launcher settings): for a phone or tablet on a stand. The deck is the first page and
   fills the screen (no status or navigation bar), the screen stays on while the device charges, and after a quiet
-  minute it rests on a dim clock with Coorbit's one line; any touch wakes it. On a wide screen the sections stand side
+  minute it rests on a dim clock with Orbithread's one line; any touch wakes it. On a wide screen the sections stand side
   by side in two or three columns [Phone]
 - **Settings**: make it the home app, deck mode, right or left hand, where search goes, the app drawer as a list or a
   grid, the next meeting (on or off), which deck sections show and in what order, the pinned apps and their
   order, suggestions (on or off, notifications, the apps kept out of them, clear the history), Routines (each
-  moment, its days, hours and apps, places, learn from all app use, what Coorbit has learned, set up again), 12 or 24
+  moment, its days, hours and apps, places, learn from all app use, what Orbithread has learned, set up again), 12 or 24
   hour clock [Phone]
-- With Coorbit's app lock on, the deck shows shortcuts, media and volume; agents' questions (counted, not shown) and
-  Home open in Coorbit. With Coorbit off, the deck says so and presses nothing
+- With Orbithread's app lock on, the deck shows shortcuts, media and volume; agents' questions (counted, not shown) and
+  Home open in Orbithread. With Orbithread off, the deck says so and presses nothing
 - Animations follow Android's "Remove animations"; every control has a name for the screen reader and is at least
   48 dp to touch
-- Permissions: the deck link (granted only to an app signed like Coorbit), pulling down the notification shade,
+- Permissions: the deck link (granted only to an app signed like Orbithread), pulling down the notification shade,
   asking Android to uninstall an app you chose, network state (to tell a Wi-Fi you marked as a place; no prompt),
   and the calendar (home's next meeting; asked only when you tap the meeting line, read only while home is on screen,
   nothing kept).
   Two special accesses, each only if you turn it on: Android's notification access (notifications for suggestions)
   and usage access ("Learn from all app use"). No internet, no location, no activity recognition, no "all installed
   apps" permission (it lists apps through Android's launcher service), no background service for Routines. Nothing
-  about what you open or which apps notify you goes to the Coorbit app, to your PCs or into a backup
+  about what you open or which apps notify you goes to the Orbithread app, to your PCs or into a backup
 
 ## Desktop app
 
-- **Windows**: one `Coorbit.exe` installs per user (no admin except one firewall rule, one UAC prompt); tray icon and
+- **Windows**: one `Orbithread.exe` installs per user (no admin except one firewall rule, one UAC prompt); tray icon and
   flyout, Start menu, Jump List, taskbar badge and media buttons, "Send to", `tel:` links, global hotkey
-  Win+Alt+O. Doesn't update itself: run the new `Coorbit.exe` from the release page. Everything it changes:
+  Win+Alt+O. Doesn't update itself: run the new `Orbithread.exe` from the release page. Everything it changes:
   [TRANSPARENCY.md](TRANSPARENCY.md)
 - **Microsoft Store**: the same agent as an MSIX; the Store updates it; no self-installer ([WINDOWS-STORE.md](WINDOWS-STORE.md))
 - **macOS**: menu bar app with a popover and window ([MAC.md](MAC.md))
@@ -917,14 +917,14 @@ the pressing ([PROTOCOL.md](PROTOCOL.md) 56). Both must come from the same relea
   pairing, only on networks you said are home (Windows: the Wi-Fi name or network profile; macOS / Linux: the
   router's MAC and address range, so a café Wi-Fi never counts). "Is this your home network?" is asked once per
   network, in setup, Settings → Connections and above Home's devices; "Not here" is remembered. With or without
-  Tailscale; the Home network switch turns it off. Unpaired devices on the network only learn that Coorbit runs there.
+  Tailscale; the Home network switch turns it off. Unpaired devices on the network only learn that Orbithread runs there.
   Pairing a phone (QR, or the 16-character code on Android) or another PC (the same code) needs no Tailscale [PC]
-- **Away from home** (optional): Tailscale. Coorbit listens on loopback and the PC's Tailscale addresses too and accepts
+- **Away from home** (optional): Tailscale. Orbithread listens on loopback and the PC's Tailscale addresses too and accepts
   only devices on your own Tailscale account (`tailscale whois`; shared-in and tagged devices are refused). Without
   it, three things say "Needs Tailscale" in place: a phone that isn't home ("Not at home", its actions off), the
   left-behind rows ("Tell me when a device leaves home", the "I leave home" trigger) and agent machines [PC]
 - Settings → Connections: Home network (switch, home networks, rename, forget), Away from home ("Off · Add Tailscale
-  to use Coorbit anywhere" with how, or "On · through Tailscale"), Bluetooth; Full access on the home network below [PC]
+  to use Orbithread anywhere" with how, or "On · through Tailscale"), Bluetooth; Full access on the home network below [PC]
 - **Bluetooth**: the Android app doesn't use a Bluetooth data link (parked). Bluetooth is used only for accessory
   battery, tags, left-behind and a "within range" check. Screen view and control are refused over Bluetooth
 - Pairing per device with a one-time code or QR (5 min, single use); each device has its own token; unpair one
@@ -949,7 +949,7 @@ SMS and calls through the dashboard, smart triggers) work the same on every PC a
 | Hibernate | Partial | Shown only when logind reports the PC can hibernate (Ubuntu disables it by default) |
 | Lock, screen off | Works | logind session lock, the desktop's ScreenSaver as fallback |
 | Keep awake | Works | logind inhibitor |
-| Coorbit power saver | Works | Coorbit's own mode; Coding mode's system power saver needs power-profiles-daemon ("power-saver" profile) |
+| Orbithread power saver | Works | Orbithread's own mode; Coding mode's system power saver needs power-profiles-daemon ("power-saver" profile) |
 | Battery, network, Wake-on-LAN info | Works | UPower and NetworkManager, else `/sys` and `/proc` |
 | Volume, mute, playback device switching | Works | `wpctl` (PipeWire) or `pactl` (PulseAudio) |
 | Audio devices sheet (default microphone) | Works | `wpctl set-default` on PipeWire, `pactl` on PulseAudio; a sound card's outputs and inputs grouped, a Bluetooth headset by its address |
@@ -961,14 +961,14 @@ SMS and calls through the dashboard, smart triggers) work the same on every PC a
 | Bluetooth link (RFCOMM) | Works | BlueZ profile (RegisterProfile, RFCOMM channel 23), bonded and encrypted links only; unpaired devices refused |
 | Notifications from the phone | Works | org.freedesktop.Notifications, with action buttons where the desktop supports them |
 | Reply to phone notifications | Partial | In the dashboard's notification centre; the desktop notification has no reply box |
-| Do Not Disturb sync | Partial | GNOME/Ubuntu (gsettings show-banners), Cinnamon, Xfce read and set; KDE Plasma through Notifications Inhibit (a DND set in Plasma itself is read but can't be ended from Coorbit); other desktops no |
+| Do Not Disturb sync | Partial | GNOME/Ubuntu (gsettings show-banners), Cinnamon, Xfce read and set; KDE Plasma through Notifications Inhibit (a DND set in Plasma itself is read but can't be ended from Orbithread); other desktops no |
 | Incoming call popup / island | Partial | A critical notification with buttons; no call popup or island (needs a native window: X11 override-redirect, Wayland layer-shell; not built) |
 | Clipboard sync | Partial | Text and PNG images both ways (wl-clipboard on Wayland, xclip/xsel on X11; on GNOME Wayland through XWayland; images and files need xclip or wl-clipboard, not xsel); files copied in a file manager (text/uri-list) go between PCs during a screen session |
 | Received files | Works | `~/Downloads/Orbit`, saved without the executable bit, origin in an xattr (no Mark of the Web on Linux) |
 | PC screenshots to the phone | Partial | GNOME and KDE Spectacle screenshots in `~/Pictures/Screenshots`; no clipboard screenshots |
 | Screen view and control of this PC | Partial | Wayland: xdg-desktop-portal ScreenCast + RemoteDesktop (desktop's consent dialog; on 22.04 every session unless the uinput rule is on), frames via GStreamer/PipeWire. X11: ffmpeg x11grab + xdotool. uinput fallback types US layout only. No H.264 stream or single-window sharing |
 | Viewing another PC from Linux | Works | The dashboard's viewer, in the browser app window |
-| Remote mic, phone as microphone, Play on this phone, Play on PC speakers | Works | Coorbit makes its own "Coorbit Mic" (a null sink and a remapped source, `pactl load-module`, also on pipewire-pulse) and makes it the default microphone while in use; the PC's sound from the default output's monitor; streams through `pacat`/`parec` (`pulseaudio-utils`) |
+| Remote mic, phone as microphone, Play on this phone, Play on PC speakers | Works | Orbithread makes its own "Orbithread Mic" (a null sink and a remapped source, `pactl load-module`, also on pipewire-pulse) and makes it the default microphone while in use; the PC's sound from the default output's monitor; streams through `pacat`/`parec` (`pulseaudio-utils`) |
 | Voice commands | Works | sherpa-onnx's C API and ONNX Runtime ship in the `.deb` (amd64 and arm64, `/usr/lib/orbit/sherpa-onnx`); the speech models download on first use as on Windows and macOS |
 | Dictation | Partial | Hold and toggle shortcuts Ctrl+Super and Ctrl+Shift+Super read from the keyboards (evdev; needs the optional keyboard rule or the `input` group), on Wayland and X11. Ctrl+Space is Windows only. Typing: `xdotool` on X11, `wtype` on wlroots desktops, else uinput with US-layout keys only |
 | Meetings (listening to the call) | Works | The microphone plus what the PC plays (the default output's monitor) |
@@ -978,7 +978,7 @@ SMS and calls through the dashboard, smart triggers) work the same on every PC a
 | Tray icon | Partial | StatusNotifierItem (KDE, Ubuntu GNOME with the AppIndicator extension); plain GNOME has none |
 | Dashboard window | Partial | A Chromium-family browser's app window, else the default browser; no compact flyout |
 | Island and media island | No | Windows and macOS only |
-| Quick search hotkey, global hotkey | Partial | Quick search: X11 key grab; Wayland GlobalShortcuts portal (KDE Plasma 6, GNOME 48+). Opens the Coorbit window's search (no launcher window). Other global hotkeys: no |
+| Quick search hotkey, global hotkey | Partial | Quick search: X11 key grab; Wayland GlobalShortcuts portal (KDE Plasma 6, GNOME 48+). Opens the Orbithread window's search (no launcher window). Other global hotkeys: no |
 | System accent colour | Works | xdg-desktop-portal org.freedesktop.appearance accent-color (GNOME 47+, Plasma 6; none on older desktops) |
 | App lock | Works | PIN; or fingerprint (fprintd) with the user's password through polkit as fallback (`.deb` ships the polkit action) |
 | Secrets | Works | Secret Service keyring (GNOME Keyring, KWallet); a 0600 file without one |

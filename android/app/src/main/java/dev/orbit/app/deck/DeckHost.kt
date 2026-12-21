@@ -236,11 +236,11 @@ internal object DeckHost {
     // ---- presses ----
 
     private fun no(message: String) = DeckResult(ok = false, message = message)
-    private val inOrbit = DeckResult(ok = false, message = "Open Coorbit to finish this.", needsOrbit = true)
+    private val inOrbit = DeckResult(ok = false, message = "Open Orbithread to finish this.", needsOrbit = true)
 
     /** Runs one press. Whatever it names is looked up among what the snapshot offered; anything else is refused. */
     suspend fun run(ctx: Context, a: DeckAction): DeckResult {
-        if (!Deck.readable(a.v)) return no("Update Coorbit to use this deck.")
+        if (!Deck.readable(a.v)) return no("Update Orbithread to use this deck.")
         val n = now(ctx)
         if (n.input.off) return no("${OrbitOff.MESSAGE}.")
         val repo = OrbitRepository.get(ctx)

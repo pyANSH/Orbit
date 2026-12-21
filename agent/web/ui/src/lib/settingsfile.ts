@@ -19,7 +19,7 @@ export function parseDoc(text: string): SettingsDoc {
   const body = text.trim().replace(/^```[a-z]*\s*\n/i, '').replace(/\n```$/, '');
   if (!body) throw new Error('Paste the settings, or pick a file');
   try { v = JSON.parse(body); } catch { throw new Error('This isn’t valid JSON'); }
-  if (!obj(v) || v.orbit !== 'settings' || !obj(v.settings)) throw new Error('This isn’t a Coorbit settings file');
+  if (!obj(v) || v.orbit !== 'settings' || !obj(v.settings)) throw new Error('This isn’t an Orbithread settings file');
   return { orbit: 'settings', version: Number(v.version) || 1, settings: v.settings };
 }
 

@@ -29,8 +29,8 @@ export const ACT: Record<string, [string, string]> = {
   find: ['Find', 'radar'], screenshot: ['Screenshot', 'camera'], // PROTOCOL 31.2
   gaming_on: ['Gaming mode on', 'gamepad'], gaming_off: ['Gaming mode off', 'gamepad'], // PROTOCOL 18.1
   coding_on: ['Coding mode on', 'leaf'], coding_off: ['Coding mode off', 'leaf'], // PROTOCOL 53
-  orbit_saver_on: ['Coorbit power saver on', 'eco'], orbit_saver_off: ['Coorbit power saver off', 'eco'], // PROTOCOL 18
-  power_saver_on: ['Coorbit power saver on', 'eco'], power_saver_off: ['Coorbit power saver off', 'eco'],
+  orbit_saver_on: ['Orbithread power saver on', 'eco'], orbit_saver_off: ['Orbithread power saver off', 'eco'], // PROTOCOL 18
+  power_saver_on: ['Orbithread power saver on', 'eco'], power_saver_off: ['Orbithread power saver off', 'eco'],
 };
 // Extra words the palette matches for an action.
 export const ALIAS: Record<string, string> = {
@@ -325,7 +325,7 @@ export function describePin(r: DevRef, devs: Device[], selfId: string,
   else if (r.t === 'send') { if (!canSend(d, selfId) && !(d.agent && !isSelf(d, selfId))) disabled = `Can’t send to ${name}`; } // PROTOCOL 27.3
   else if (r.t === 'act' && !pinActs(d, selfId).includes(r.act)) disabled = `${name} can’t do “${short}” any more`;
   else if (r.t === 'mirror' || r.t === 'phoneapp') { if (!canMirror(d)) disabled = `${name} isn’t an Android phone`; }
-  else if (r.t === 'code' && !isPC(d, selfId)) disabled = `${name} isn’t a PC with Coorbit`; // PROTOCOL 28.4: offline is fine, it wakes it
+  else if (r.t === 'code' && !isPC(d, selfId)) disabled = `${name} isn’t a PC with Orbithread`; // PROTOCOL 28.4: offline is fine, it wakes it
   else if (r.t !== 'act' && !(r.t === 'code' && offline) && !capsOf(d, selfId).has('screen')) disabled = `${name} can’t share its screen`;
   else if (r.t !== 'act' && !o.screen) disabled = 'Turn on Screen view in Settings → Screen sharing first';
   const sub = d ? [name, unpaired(d) ? 'not paired' : offline ? (r.t === 'code' ? 'wakes it first' : 'offline') : ''].filter(Boolean).join(' · ') : o.loaded ? 'Device removed' : 'Loading…';

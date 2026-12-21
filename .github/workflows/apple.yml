@@ -68,8 +68,8 @@ jobs:
         with:
           name: orbit-ios
           path: |
-            dist/Coorbit-iOS.ipa
-            dist/Coorbit-iOS-simulator.zip
+            dist/Orbithread-iOS.ipa
+            dist/Orbithread-iOS-simulator.zip
           if-no-files-found: ignore
       - name: Attach to release
         if: github.event_name == 'release'
@@ -78,7 +78,7 @@ jobs:
           TAG: ${{ github.event.release.tag_name }} # through the environment, never pasted into the script
         run: |
           cd dist
-          files=$(ls Coorbit-iOS.ipa Coorbit-iOS-simulator.zip 2>/dev/null)
+          files=$(ls Orbithread-iOS.ipa Orbithread-iOS-simulator.zip 2>/dev/null)
           shasum -a 256 $files > SHA256SUMS-ios
           gh release upload "$TAG" $files SHA256SUMS-ios --clobber
 
@@ -138,8 +138,8 @@ jobs:
         with:
           name: orbit-mac
           path: |
-            dist/Coorbit-mac.zip
-            dist/Coorbit.dmg
+            dist/Orbithread-mac.zip
+            dist/Orbithread.dmg
       # The release's own unsigned Mac files come from release.yml (reproducible, in its SHA256SUMS); a signed CI
       # build is attached next to them under its own names.
       - name: Attach signed build to release
@@ -149,7 +149,7 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
         run: |
           cd dist
-          cp Coorbit-mac.zip Coorbit-mac-signed.zip
-          cp Coorbit.dmg Coorbit-signed.dmg
-          shasum -a 256 Coorbit-mac-signed.zip Coorbit-signed.dmg > SHA256SUMS-mac-signed
-          gh release upload "$TAG" Coorbit-mac-signed.zip Coorbit-signed.dmg SHA256SUMS-mac-signed --clobber
+          cp Orbithread-mac.zip Orbithread-mac-signed.zip
+          cp Orbithread.dmg Orbithread-signed.dmg
+          shasum -a 256 Orbithread-mac-signed.zip Orbithread-signed.dmg > SHA256SUMS-mac-signed
+          gh release upload "$TAG" Orbithread-mac-signed.zip Orbithread-signed.dmg SHA256SUMS-mac-signed --clobber

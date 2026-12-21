@@ -220,7 +220,7 @@ struct OpenOrbitNote: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Image(systemName: "circle.circle").font(.title3)
-            Text("Open Coorbit and pair a PC to see it here.").font(.caption).foregroundStyle(.secondary)
+            Text("Open Orbithread and pair a PC to see it here.").font(.caption).foregroundStyle(.secondary)
         }
     }
 }

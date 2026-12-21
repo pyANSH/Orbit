@@ -461,11 +461,11 @@ func (s *Server) linkCodingKill(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, &out)
 		return
 	}
-	note := fmt.Sprintf("%s didn't start it, so Coorbit asks you first.", agent)
+	note := fmt.Sprintf("%s didn't start it, so Orbithread asks you first.", agent)
 	if why != "" {
-		note = fmt.Sprintf("It is %s, so Coorbit asks you first.", why)
+		note = fmt.Sprintf("It is %s, so Orbithread asks you first.", why)
 	}
-	body := fmt.Sprintf("%s\n\n%s Coorbit closes it politely, then ends it by force after %d s; only that process.", reason, note,
+	body := fmt.Sprintf("%s\n\n%s Orbithread closes it politely, then ends it by force after %d s; only that process.", reason, note,
 		cfg.Watchdog.AutoKill.GraceSeconds)
 	m := &AgentMsg{ID: k.ID, Kind: "question", Agent: agent, Title: cleanText(fmt.Sprintf("%s wants to end %s (pid %d)", agent, p.Name, p.PID), 4*agentTitleMax),
 		Body: cleanText(body, agentMaxText), Level: "warn", Options: []string{codingKillAnswer, codingKillNo}, Device: caller.device,
@@ -563,7 +563,7 @@ func (s *Server) codingKillRun(k *codingKill) {
 	}
 	s.codingLog("kill", text, nil, nil)
 	if state == "killed" {
-		body := fmt.Sprintf("**%s** ended **%s** (pid %d) through Coorbit.\n\n- Reason: %s\n- Allowed: %s\n- How: %s\n",
+		body := fmt.Sprintf("**%s** ended **%s** (pid %d) through Orbithread.\n\n- Reason: %s\n- Allowed: %s\n- How: %s\n",
 			k.agent, k.Name, k.PID, k.reason, map[bool]string{true: "you said Kill", false: "the agent started it"}[k.Asked], result)
 		s.agentSaveReport(&AgentMsg{Agent: k.agent, Title: "Ended " + k.Name, Body: body, Level: "warn", Device: s.cfg.ID(), Created: s.now()})
 	}

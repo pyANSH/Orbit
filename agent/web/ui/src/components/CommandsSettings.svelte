@@ -184,7 +184,7 @@
         </select>
       {/if}
     </div>
-    <small class="note">{isNew && !picked.shell && guess.why ? guess.why : SHELL_LINE[d.shell]}{#if d.shell === 'wsl' && distros && !distros.length}{' '}Coorbit found no WSL distribution on this PC.{/if}</small>
+    <small class="note">{isNew && !picked.shell && guess.why ? guess.why : SHELL_LINE[d.shell]}{#if d.shell === 'wsl' && distros && !distros.length}{' '}Orbithread found no WSL distribution on this PC.{/if}</small>
   </div>
   <div class="f2">
     <label class="fl"><span>Folder</span>
@@ -220,7 +220,7 @@
 {/snippet}
 
 {#if failed}
-  <p class="hint lead" role="alert">Coorbit couldn’t load your commands: {failed}</p>
+  <p class="hint lead" role="alert">Orbithread couldn’t load your commands: {failed}</p>
 {:else if list}
   {#if !onPage('commands')}
     <div class="group"><div class="row" id="s-cmd-on"><Icon name="terminal" /><span class="grow">Commands<small>Save commands on {host.here} and run them from your phone.</small></span>
@@ -236,7 +236,7 @@
         <ul>
           <li>A phone only picks a command from your list. It can’t type one, change one or see its text.</li>
           <li>Each command has its own “Phones can run this” switch, and each phone needs “Run saved commands” in Permissions.</li>
-          <li>Coorbit writes every run to its log with the phone’s name, and shows it on {host.here} while it runs.</li>
+          <li>Orbithread writes every run to its log with the phone’s name, and shows it on {host.here} while it runs.</li>
         </ul>
         <div class="wb">
           <button type="button" class="btn primary press" disabled={busy} onclick={() => turn(true, true)}>I understand, turn on Commands</button>
@@ -270,7 +270,7 @@
           <button type="button" class="btn sm press" disabled={busy || !!why || list.commands.length >= list.maxCount} onclick={() => saveNew(true)}><Icon name="play" size={14} />Save and test</button>
           <button type="button" class="btn sm primary press" disabled={busy || !!why || list.commands.length >= list.maxCount} onclick={() => saveNew(false)}>Save command</button>
         </div>
-        {#if list.commands.length >= list.maxCount}<small class="why">Coorbit keeps {list.maxCount} commands at most. Delete one first.</small>{/if}
+        {#if list.commands.length >= list.maxCount}<small class="why">Orbithread keeps {list.maxCount} commands at most. Delete one first.</small>{/if}
       </div>
     {/if}
   </div>
@@ -325,7 +325,7 @@
       <small>A phone needs “Run saved commands” in Permissions, and the command’s own “Phones” switch. Other PCs can’t run these.</small></span>
       <button type="button" class="btn sm press" onclick={() => openSheet('settings', 'perms')}>Permissions</button></div>
     <div class="row"><Icon name="clock" /><span class="grow">What a run keeps
-      <small>The first 64 KB of what it prints and its last 5 results, in memory until Coorbit quits. At most 4 commands run at once.</small></span></div>
+      <small>The first 64 KB of what it prints and its last 5 results, in memory until Orbithread quits. At most 4 commands run at once.</small></span></div>
   </div>
 {/if}
 

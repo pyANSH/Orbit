@@ -537,16 +537,16 @@ func lxNeeds(s lxNeedState) []ShareNeed {
 	out := []ShareNeed{}
 	if !s.Input {
 		out = append(out, ShareNeed{ID: NeedLinuxInput, Action: "copy", Command: lxInputRuleCommand,
-			Text: "Coorbit needs to read and hold this PC's keyboard and mouse while they're used on another device. " +
+			Text: "Orbithread needs to read and hold this PC's keyboard and mouse while they're used on another device. " +
 				"Run this command once in a terminal (it asks for your password). It lets the programs you run read " +
 				"the keyboard and mouse while you're signed in at this PC."})
 	}
 	if s.X11 && s.NoXrandr {
 		out = append(out, ShareNeed{ID: NeedLinuxX11, Action: "copy", Command: lxXrandrCommand,
-			Text: "Coorbit can't list this PC's screens: the xrandr tool is missing. Install it with this command."})
+			Text: "Orbithread can't list this PC's screens: the xrandr tool is missing. Install it with this command."})
 	} else if s.X11 && s.X11Err != "" {
 		out = append(out, ShareNeed{ID: NeedLinuxX11, Action: "copy", Command: lxXhostCommand,
-			Text: "Coorbit can't reach this desktop's display to see where the pointer is (" + s.X11Err + "). " +
+			Text: "Orbithread can't reach this desktop's display to see where the pointer is (" + s.X11Err + "). " +
 				"Run this command in a terminal of this desktop; it lets your own programs reach the display until you sign out."})
 	}
 	return out

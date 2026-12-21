@@ -37,8 +37,8 @@ class AwayTest {
     @Test
     fun awayRowSaysWhatTailscaleAddsAndNeverThatItIsMissing() {
         assertEquals("On · through Tailscale", Away.rowText(available = true, installed = true))
-        assertEquals("Off · Add Tailscale to use Coorbit anywhere", Away.rowText(available = false, installed = false))
-        assertEquals("Off · Turn on Tailscale to use Coorbit anywhere", Away.rowText(available = false, installed = true))
+        assertEquals("Off · Add Tailscale to use Orbithread anywhere", Away.rowText(available = false, installed = false))
+        assertEquals("Off · Turn on Tailscale to use Orbithread anywhere", Away.rowText(available = false, installed = true))
         listOf(Away.rowText(false, false), Away.NOT_HOME, Away.NOT_HOME_NOTE, Away.NEEDS).forEach {
             assertFalse(it.contains("required", ignoreCase = true) || it.contains("missing", ignoreCase = true) || it.contains("recommended", ignoreCase = true), it)
         }

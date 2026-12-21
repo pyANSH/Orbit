@@ -537,7 +537,7 @@ func TestKill(t *testing.T) {
 		t.Errorf("gone: %q %v", how, err)
 	}
 	if _, err := e.Kill(context.Background(), Proc{PID: 1, Name: "Orbit.exe"}, false, 0); err == nil {
-		t.Error("Coorbit killed itself")
+		t.Error("Orbithread killed itself")
 	}
 }
 

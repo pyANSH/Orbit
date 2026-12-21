@@ -162,7 +162,7 @@ func dropSubtitle(first string, files int, hover *IslandDevice, devices int) str
 	}
 	switch {
 	case devices == 0:
-		return "Pair a phone or PC with Coorbit to send it files"
+		return "Pair a phone or PC with Orbithread to send it files"
 	case hover != nil && !hover.Online:
 		return "Offline now: it may arrive later"
 	case hover != nil:

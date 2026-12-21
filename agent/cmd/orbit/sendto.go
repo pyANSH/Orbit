@@ -22,10 +22,10 @@ import (
 )
 
 // Explorer "Send to" entries (docs/PROTOCOL.md 27.3): one shortcut per paired phone or PC in the user's SendTo
-// folder, "<device> (Coorbit).lnk" → `Orbit.exe send --device <id>`, kept in step with the paired devices (checked
+// folder, "<device> (Orbithread).lnk" → `Orbit.exe send --device <id>`, kept in step with the paired devices (checked
 // with the tray tooltip, every 30 s, rewritten only when the list changed). An entry the user deletes isn't
 // added again while that device stays paired (DataDir\sendto.json). Only the installed copy writes entries;
-// Uninstall removes them. Orbit never touches another program's links: only "* (Coorbit).lnk" files (and "* (Orbit).lnk", their name up to 5.1) whose
+// Uninstall removes them. Orbit never touches another program's links: only "* (Orbithread).lnk" files (and "* (Orbit).lnk", their name up to 5.1) whose
 // arguments start with "send --device ".
 
 // sendToFS is what managing the entries touches; tests fake it.
@@ -68,7 +68,7 @@ func newSendToMgr(fs sendToFS, statePath string) *sendToMgr {
 func sendToArgs(id string) string { return platform.SendToArgsPrefix + id }
 
 // sendToName is a device's entry file name: its name without characters Windows refuses in file names (or that
-// read as something else), at most 48 characters, then " (Coorbit).lnk".
+// read as something else), at most 48 characters, then " (Orbithread).lnk".
 func sendToName(name string) string {
 	name = strings.Map(func(r rune) rune {
 		if r < 0x20 || unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || strings.ContainsRune(`<>:"/\|?*`, r) {
@@ -119,7 +119,7 @@ func (m *sendToMgr) applyLocked(targets []server.SendTarget) error {
 	for _, t := range targets {
 		paired[t.ID] = true
 	}
-	// Ours: "* (Coorbit).lnk" (or the old suffix) with our arguments; file name → device id.
+	// Ours: "* (Orbithread).lnk" (or the old suffix) with our arguments; file name → device id.
 	ours := map[string]string{}
 	for _, n := range names {
 		if !platform.IsSendToName(n) {
@@ -149,7 +149,7 @@ func (m *sendToMgr) applyLocked(targets []server.SendTarget) error {
 		for i := 2; want[n] != ""; i++ {
 			n = strings.TrimSuffix(sendToName(t.Name), platform.SendToSuffix) + fmt.Sprintf(" %d", i) + platform.SendToSuffix
 		}
-		want[n], descs[n] = t.ID, "Send to "+platform.CleanDisplay(t.Name, 60)+" with Coorbit"
+		want[n], descs[n] = t.ID, "Send to "+platform.CleanDisplay(t.Name, 60)+" with Orbithread"
 	}
 	var errs []error
 	for n, id := range ours {

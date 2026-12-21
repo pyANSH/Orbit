@@ -35,7 +35,7 @@
           <p class="res" class:bad={!r.ok}><b>{r.name}</b> {r.ok ? 'connected' : 'not connected'}<small>{r.message}</small></p>
         {/each}
       {:else}
-        <p class="why">Coorbit found these on this PC. Connect them and they can ask you, call your phone and tell you when they finish. Coorbit adds its hooks to each one's settings file and keeps a copy of the old one.</p>
+        <p class="why">Orbithread found these on this PC. Connect them and they can ask you, call your phone and tell you when they finish. Orbithread adds its hooks to each one's settings file and keeps a copy of the old one.</p>
         {#each todo as a (a.id)}
           <label class="row"><input type="checkbox" bind:checked={on[a.id]} /> {a.name}</label>
         {/each}

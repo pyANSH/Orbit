@@ -125,13 +125,13 @@ export function draftProblem(d: Draft, lim: Pick<CommandList, 'maxText' | 'maxNa
   const name = d.name.trim(), bytes = new TextEncoder().encode(d.text).length;
   if (!d.text.trim()) return 'Paste or type the command first.';
   if (bytes > lim.maxText) return `A command can be ${lim.maxText} characters at most. Save a longer one as a script file and run that.`;
-  if (d.text.includes('\0')) return 'The command has characters Coorbit can’t pass on.';
+  if (d.text.includes('\0')) return 'The command has characters Orbithread can’t pass on.';
   if (!name) return 'Give the command a name.';
   if ([...name].length > lim.maxName || /[\u0000-\u001f\u007f]/.test(name)) return `A name can be ${lim.maxName} characters at most.`;
   if (d.shell === 'cmd' && /[\r\n]/.test(d.text.trim())) return 'Command Prompt runs one line. Join the lines with && or choose PowerShell.';
   if (d.shell === 'wsl' && d.distro && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(d.distro)) return 'That isn’t a WSL distribution’s name.';
   const dir = d.dir.trim();
-  if (new TextEncoder().encode(dir).length > LIMITS.maxDir || /[\u0000-\u001f\u007f]/.test(dir)) return 'That folder isn’t a path Coorbit can use.';
+  if (new TextEncoder().encode(dir).length > LIMITS.maxDir || /[\u0000-\u001f\u007f]/.test(dir)) return 'That folder isn’t a path Orbithread can use.';
   if (d.shell === 'wsl' && dir && !dir.startsWith('/') && dir !== '~') return 'In WSL the folder is a Linux path, such as /home/you/project.';
   if (!Number.isInteger(d.timeoutSec) || d.timeoutSec < 1 || d.timeoutSec > lim.maxTimeout) return `The time limit is between 1 second and ${lim.maxTimeout / 60} minutes.`;
   return '';
@@ -197,5 +197,5 @@ export const textPreview = (text: string) => lines(text).map((l) => l.trim()).fi
 export function phonesLine(allowed: string[], asking: string[]): string {
   const list = (a: string[]) => (a.length <= 2 ? a.join(' and ') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
   if (!allowed.length && !asking.length) return 'No phone is allowed to run commands yet.';
-  return [allowed.length ? `${list(allowed)} can run them.` : '', asking.length ? `${list(asking)} can ask: Coorbit asks here first, each time.` : ''].filter(Boolean).join(' ');
+  return [allowed.length ? `${list(allowed)} can run them.` : '', asking.length ? `${list(asking)} can ask: Orbithread asks here first, each time.` : ''].filter(Boolean).join(' ');
 }

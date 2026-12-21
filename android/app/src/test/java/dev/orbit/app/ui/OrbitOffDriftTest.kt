@@ -27,7 +27,7 @@ class OrbitOffDriftTest {
             if (!entry.containsMatchIn(text) || rel in exempt) null
             else rel.takeUnless { "OrbitOff" in text || "OrbitPower" in text }
         }.toList()
-        assertEquals("entry points without the Turn Coorbit off check", emptyList<String>(), missing)
+        assertEquals("entry points without the Turn Orbithread off check", emptyList<String>(), missing)
     }
 
     @Test fun theExemptionsStillExist() {

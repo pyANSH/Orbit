@@ -183,7 +183,7 @@ func (v *voiceState) claudeOptionsFor(model string) (claudecode.Options, error) 
 	dir := c.Dir
 	if dir == "" {
 		if dir = claudeWorkDir(); os.MkdirAll(dir, 0o700) != nil {
-			return claudecode.Options{}, errors.New("couldn't make Claude's folder in Coorbit's data folder")
+			return claudecode.Options{}, errors.New("couldn't make Claude's folder in Orbithread's data folder")
 		}
 	}
 	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
@@ -280,7 +280,7 @@ func (v *voiceState) claudeConvNow(noWeb bool) (claudeConv, error) {
 		logf("voice: Claude's conversation started (MCP servers: %d)", len(ask.names))
 	}
 	if ask.notesTok != "" {
-		logf("voice: Claude reads Coorbit Notes through Coorbit's notes tools: the vault's folder isn't reachable where Claude Code runs")
+		logf("voice: Claude reads Orbithread Notes through Orbithread's notes tools: the vault's folder isn't reachable where Claude Code runs")
 	}
 	c.mu.Lock()
 	old := c.conv
@@ -815,7 +815,7 @@ func (v *voiceState) claudeFailedFor(r *claudeRun, err error, show time.Duration
 // questions are logged without words: neither the question nor anything Claude said.
 func (v *voiceState) claudeLog(r *claudeRun, how string) {
 	if r.quiet {
-		logf("voice: Claude answered a sentence Coorbit didn't know: %s", how)
+		logf("voice: Claude answered a sentence Orbithread didn't know: %s", how)
 		return
 	}
 	if r.meeting || r.meetWords {

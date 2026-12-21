@@ -132,7 +132,7 @@ func (s *Server) sameOrigin(r *http.Request) bool {
 // postSession: POST /api/app/session {"launch"} → Set-Cookie orbit_session, {"ok","locked","lock"}.
 func (s *Server) postSession(w http.ResponseWriter, r *http.Request) {
 	if !s.dashboardHost(r) || !s.sameOrigin(r) {
-		writeErr(w, http.StatusForbidden, "only available in the Coorbit window on this PC")
+		writeErr(w, http.StatusForbidden, "only available in the Orbithread window on this PC")
 		return
 	}
 	var in struct {
@@ -144,12 +144,12 @@ func (s *Server) postSession(w http.ResponseWriter, r *http.Request) {
 	l, ok := s.useLaunch(strings.TrimSpace(in.Launch))
 	if !ok {
 		s.opt.Sleep(failDelay)
-		writeErr(w, http.StatusUnauthorized, "this window has expired — open Coorbit again from the tray")
+		writeErr(w, http.StatusUnauthorized, "this window has expired — open Orbithread again from the tray")
 		return
 	}
 	if ok, err := s.sameUser(r); !ok {
 		logf("session refused: loopback peer is not this Windows user (%v)", err)
-		writeErr(w, http.StatusForbidden, "only the Windows user running Coorbit can open the dashboard")
+		writeErr(w, http.StatusForbidden, "only the Windows user running Orbithread can open the dashboard")
 		return
 	}
 	tok := auth.NewToken()

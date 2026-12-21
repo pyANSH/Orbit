@@ -14,7 +14,7 @@ final class HomeNetwork: ObservableObject {
     /// How often a PC's `connect` (its home network addresses and key) is read again.
     static let statusEvery: TimeInterval = 120
 
-    static let warning = "Encrypted and paired-only: Coorbit sends nothing until the PC proves the key it showed at pairing. Never forward its port on your router."
+    static let warning = "Encrypted and paired-only: Orbithread sends nothing until the PC proves the key it showed at pairing. Never forward its port on your router."
 
     @Published var enabled: Bool {
         didSet { defaults.set(enabled, forKey: "lanEnabled") }

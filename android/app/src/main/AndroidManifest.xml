@@ -112,7 +112,7 @@
          doesn't ask for it: it only guards its own provider and activity with it.) -->
     <permission
         android:name="dev.orbit.permission.DECK"
-        android:label="Use Coorbit's deck"
+        android:label="Use Orbithread's deck"
         android:description="@string/deck_permission_description"
         android:protectionLevel="signature" />
 
@@ -157,7 +157,7 @@
         android:fullBackupContent="@xml/full_backup_content"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="Coorbit"
+        android:label="Orbithread"
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.Orbit">
@@ -195,50 +195,50 @@
 
         <!-- The one Orbit widget (OrbitWidget, resizable: one device's ring + primary action up to every device). The v2
              "control" and "quick" widgets are folded into it (REDESIGN §3); their providers are gone. -->
-        <receiver android:name=".widget.StatusWidgetReceiver" android:exported="true" android:label="Coorbit">
+        <receiver android:name=".widget.StatusWidgetReceiver" android:exported="true" android:label="Orbithread">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/status_widget_info" />
         </receiver>
         <!-- Widget pack (widget/PackWidgets.kt): small single-purpose widgets next to the resizable one -->
-        <receiver android:name=".widget.BatteryOrbitReceiver" android:exported="true" android:label="Coorbit · Battery orbit">
+        <receiver android:name=".widget.BatteryOrbitReceiver" android:exported="true" android:label="Orbithread · Battery orbit">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/wm_battery_orbit_info" />
         </receiver>
-        <receiver android:name=".widget.BatteryBarsReceiver" android:exported="true" android:label="Coorbit · Battery bars">
+        <receiver android:name=".widget.BatteryBarsReceiver" android:exported="true" android:label="Orbithread · Battery bars">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/wm_battery_bars_info" />
         </receiver>
-        <receiver android:name=".widget.NowPlayingReceiver" android:exported="true" android:label="Coorbit · Now playing">
+        <receiver android:name=".widget.NowPlayingReceiver" android:exported="true" android:label="Orbithread · Now playing">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/wm_now_playing_info" />
         </receiver>
-        <receiver android:name=".widget.TickerReceiver" android:exported="true" android:label="Coorbit · Ticker">
+        <receiver android:name=".widget.TickerReceiver" android:exported="true" android:label="Orbithread · Ticker">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/wm_ticker_info" />
         </receiver>
-        <receiver android:name=".widget.ClockReceiver" android:exported="true" android:label="Coorbit · Clock &amp; devices">
+        <receiver android:name=".widget.ClockReceiver" android:exported="true" android:label="Orbithread · Clock &amp; devices">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/wm_clock_info" />
         </receiver>
-        <receiver android:name=".widget.PowerPadReceiver" android:exported="true" android:label="Coorbit · Power pad">
+        <receiver android:name=".widget.PowerPadReceiver" android:exported="true" android:label="Orbithread · Power pad">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/wm_power_pad_info" />
         </receiver>
-        <receiver android:name=".widget.QuickPinsReceiver" android:exported="true" android:label="Coorbit · Quick pins">
+        <receiver android:name=".widget.QuickPinsReceiver" android:exported="true" android:label="Orbithread · Quick pins">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/wm_quick_pins_info" />
         </receiver>
-        <receiver android:name=".widget.AccessoriesReceiver" android:exported="true" android:label="Coorbit · Accessories">
+        <receiver android:name=".widget.AccessoriesReceiver" android:exported="true" android:label="Orbithread · Accessories">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/wm_accessories_info" />
         </receiver>
-        <receiver android:name=".widget.FindReceiver" android:exported="true" android:label="Coorbit · Find">
+        <receiver android:name=".widget.FindReceiver" android:exported="true" android:label="Orbithread · Find">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/wm_find_info" />
         </receiver>
-        <receiver android:name=".widget.VolumeReceiver" android:exported="true" android:label="Coorbit · PC volume">
+        <receiver android:name=".widget.VolumeReceiver" android:exported="true" android:label="Orbithread · PC volume">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/wm_volume_info" />
         </receiver>
@@ -368,7 +368,7 @@
             android:name=".service.OrbitPowerTileService"
             android:exported="true"
             android:icon="@drawable/ic_power"
-            android:label="Coorbit"
+            android:label="Orbithread"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -487,7 +487,7 @@
         <service
             android:name=".notify.OrbitNotificationListener"
             android:exported="true"
-            android:label="Coorbit notification sync"
+            android:label="Orbithread notification sync"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

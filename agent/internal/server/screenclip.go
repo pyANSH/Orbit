@@ -552,7 +552,7 @@ func (s *Server) clipCall(ctx context.Context, dev model.Device, method, sub str
 		return nil, &apiError{http.StatusBadGateway, "this PC isn't paired with " + dev.Name + " — pair them first"}
 	case http.StatusNotFound, http.StatusMethodNotAllowed:
 		if sub == "" {
-			return nil, &apiError{http.StatusNotImplemented, "Update Coorbit on " + dev.Name + " to copy files"}
+			return nil, &apiError{http.StatusNotImplemented, "Update Orbithread on " + dev.Name + " to copy files"}
 		}
 	}
 	var e struct {

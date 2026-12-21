@@ -29,7 +29,7 @@ import (
 
 const (
 	appClass       = "OrbitAppWindow"
-	appTitle       = "Coorbit"
+	appTitle       = "Orbithread"
 	wmAppWinOps    = 0x8000 + 40 // WM_APP+40: apply the window's queued AppWindowOps
 	wmSizing       = 0x0214
 	wmExitSizeMove = 0x0232

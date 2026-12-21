@@ -49,7 +49,7 @@ var filterSchema = map[string]any{"type": "array", "description": `Conditions, a
 		"required": []string{"field", "op"}}}
 
 var mcpNoteTools = []map[string]any{
-	{"name": "notes_search", "description": "Search the user's Coorbit notes (their personal knowledge base, synced across their PCs). " +
+	{"name": "notes_search", "description": "Search the user's Orbithread notes (their personal knowledge base, synced across their PCs). " +
 		"Ranked full-text search with snippets. Query syntax: words (prefix match), \"exact phrase\", -exclude, tag:name or #name, in:Folder.",
 		"inputSchema": schema(map[string]any{"query": str("What to look for. Empty lists the newest notes."),
 			"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 100, "default": 10}})},
@@ -71,7 +71,7 @@ var mcpNoteTools = []map[string]any{
 	{"name": "notes_update_props", "description": "Set properties (YAML front matter) of a note; null removes one. Other properties and the text stay.",
 		"inputSchema": schema(map[string]any{"path": str("Vault path."), "props": map[string]any{"type": "object", "description": `e.g. {"status":"done","rating":4}`}},
 			"path", "props")},
-	{"name": "db_list", "description": "List the databases in the user's Coorbit notes (tables whose rows are notes), with their fields.",
+	{"name": "db_list", "description": "List the databases in the user's Orbithread notes (tables whose rows are notes), with their fields.",
 		"inputSchema": schema(map[string]any{})},
 	{"name": "db_create", "description": "Create a database (or change its fields). A database is a folder; each row is a note in it.",
 		"inputSchema": schema(map[string]any{"name": str("Database name, e.g. Reading list."),
@@ -109,17 +109,17 @@ var mcpNoteTools = []map[string]any{
 				`"sort":[{"property":"due","direction":"ASC"}]},{"type":"board","name":"Board","groupBy":{"property":"status"}},` +
 				`{"type":"calendar","name":"Calendar","date":"due"}]. Default: one table.`, "items": map[string]any{"type": "object"}}},
 			"path", "filters")},
-	{"name": "files_put", "description": "Copy a file from this computer into the user's Coorbit vault, which syncs it to all their PCs " +
+	{"name": "files_put", "description": "Copy a file from this computer into the user's Orbithread vault, which syncs it to all their PCs " +
 		"(and their phones can open it). Default folder: Files/.",
 		"inputSchema": schema(map[string]any{"local_path": str("Absolute path of the file on this computer."),
 			"path":      str(`Vault path to store it at (e.g. "Files/report.pdf"); default: Files/<file name>, renamed if taken.`),
 			"overwrite": map[string]any{"type": "boolean", "default": false}}, "local_path")},
-	{"name": "notes_import", "description": "Bulk import into the user's Coorbit vault: a local folder (an Obsidian vault, a folder " +
+	{"name": "notes_import", "description": "Bulk import into the user's Orbithread vault: a local folder (an Obsidian vault, a folder " +
 		"of notes or files; hidden files are skipped) or a .zip (e.g. a Notion export, whose page ids are cleaned up). " +
 		"Nothing existing is overwritten.",
 		"inputSchema": schema(map[string]any{"local_path": str("Absolute path of the folder or .zip on this computer."),
 			"folder": str(`Vault folder to import into; default "Imported/<folder or zip name>".`)}, "local_path")},
-	{"name": "files_get", "description": "Copy a file (or note) from the user's Coorbit vault to this computer.",
+	{"name": "files_get", "description": "Copy a file (or note) from the user's Orbithread vault to this computer.",
 		"inputSchema": schema(map[string]any{"path": str("Vault path."), "local_path": str("Absolute destination (or an existing folder) inside the current project, Downloads, Desktop or temp; " +
 			"Documents takes documents only (PDF, Office, text, pictures, sound, video). Never replaces a file. A file that could " +
 			"run (.exe, .ps1, .bat, .py…) gets .download added to its name; names that programs run by themselves " +
@@ -194,7 +194,7 @@ func notesRefusal(st int, b []byte) error {
 	case st == http.StatusNotFound && e == "not found":
 		return errors.New("Not found in the vault.")
 	case st == http.StatusNotFound:
-		return errors.New("This Coorbit has no Notes yet. Update Coorbit, then try again.")
+		return errors.New("This Orbithread has no Notes yet. Update Orbithread, then try again.")
 	case st == http.StatusConflict:
 		return fmt.Errorf("%s.", strings.TrimSuffix(e, "."))
 	}
@@ -223,7 +223,7 @@ func (o *mcpOrbit) vaultReq(ctx context.Context, tool, method, p string, body fu
 		case err != nil:
 			return 0, nil, err
 		case st == http.StatusUnauthorized && attempt == 0:
-			log.Printf("Coorbit no longer accepts the token; connecting again")
+			log.Printf("Orbithread no longer accepts the token; connecting again")
 			o.dropToken(tok)
 			continue
 		}
@@ -263,7 +263,7 @@ func (o *mcpOrbit) raw(ctx context.Context, method, p, bearer string, body io.Re
 		if _, _, derr := o.do(ctx, http.MethodGet, "/health", "", nil); errors.Is(derr, errMCPNotRunning) {
 			return 0, nil, errMCPNotRunning
 		}
-		return 0, nil, fmt.Errorf("can't reach Coorbit: %v", err)
+		return 0, nil, fmt.Errorf("can't reach Orbithread: %v", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusOK && out != nil {
@@ -783,7 +783,7 @@ func (o *mcpOrbit) sourcePath(p string) (string, error) {
 }
 
 var errHiddenSource = errors.New("files in hidden folders (.ssh, .config…), in application data folders (AppData, " +
-	"Library), in system folders (/proc, /sys, /dev) or in Coorbit's own folders aren't shared; copy the file somewhere " +
+	"Library), in system folders (/proc, /sys, /dev) or in Orbithread's own folders aren't shared; copy the file somewhere " +
 	"visible first if the user wants it")
 
 // secretPath: p (resolved) is inside a place where secrets live without a "." in the name: Orbit's config and data

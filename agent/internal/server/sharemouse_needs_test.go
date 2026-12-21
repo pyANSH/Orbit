@@ -22,7 +22,7 @@ import (
 )
 
 var (
-	needAX   = platform.ShareNeed{ID: "mac-accessibility", Text: "Allow Coorbit in Accessibility.", Action: "open"}
+	needAX   = platform.ShareNeed{ID: "mac-accessibility", Text: "Allow Orbithread in Accessibility.", Action: "open"}
 	needCopy = platform.ShareNeed{ID: "linux-input", Text: "Run this once.", Action: "copy", Command: "sudo true"}
 )
 

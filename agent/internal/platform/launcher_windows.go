@@ -43,7 +43,7 @@ import (
 
 const (
 	launcherClass   = "OrbitLauncher"
-	launcherTitle   = "Coorbit"
+	launcherTitle   = "Orbithread"
 	wmLauncher      = 0x8000 + 24 // WM_APP+24: wParam launcherSync / launcherSize / launcherFailed / launcherHold / launcherReset
 	launcherSync    = 0           // show or hide as lnch.show says
 	launcherSize    = 1           // lnch.h changed

@@ -41,7 +41,7 @@ export async function playPhoneSound(url: string, signal: AbortSignal): Promise<
   const player = pcmPlayer();
   try {
     const res = await fetch(url, { cache: 'no-store', credentials: 'same-origin', signal });
-    if (!res.ok) { const j = await res.json().catch(() => null); throw new Error(j?.error || `Coorbit couldn’t do that (${res.status}). Try again.`); }
+    if (!res.ok) { const j = await res.json().catch(() => null); throw new Error(j?.error || `Orbithread couldn’t do that (${res.status}). Try again.`); }
     const reader = res.body!.getReader();
     for (;;) {
       const { done, value } = await reader.read();

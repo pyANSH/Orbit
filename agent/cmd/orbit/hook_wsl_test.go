@@ -24,7 +24,7 @@ func TestWithWSLEnv(t *testing.T) {
 			t.Errorf("%s: %s", in, got)
 		}
 		if !orbitHookRe.MatchString(got) {
-			t.Errorf("%s: not recognised as Coorbit's", got)
+			t.Errorf("%s: not recognised as Orbithread's", got)
 		}
 	}
 	if !orbitHookRe.MatchString(`WSLENV='X' /mnt/c/o/Orbit.exe hook`) || orbitHookRe.MatchString(`WSLENV=x say orbit hook`) {

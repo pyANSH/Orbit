@@ -478,7 +478,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         store.setLastShareTarget(to)
         val app = getApplication<Application>()
         val ok = uris.filter { ShareActivity.isForeignContent(app, it) }
-        if (ok.isEmpty()) return@launchBusy toast("Coorbit can't send that file", false)
+        if (ok.isEmpty()) return@launchBusy toast("Orbithread can't send that file", false)
         val files = ok.map { ShareActivity.outFile(app, it) }
         val bytes = files.sumOf { it.size.coerceAtLeast(0) }
         if (!confirmed && Messenger.slowOverBluetooth(app, to, bytes)) {
@@ -522,7 +522,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun pair(uri: String, external: Boolean = false) {
         if (dev.orbit.shared.PhonePairUri.isPhone(uri)) return offerPhonePair(uri, external)
-        val info = PairUri.parse(uri) ?: return toast("Not a Coorbit pairing code (update Coorbit on the PC?)", false)
+        val info = PairUri.parse(uri) ?: return toast("Not an Orbithread pairing code (update Orbithread on the PC?)", false)
         if (_pairing.value) return
         viewModelScope.launch { offerPair(info, external) }
     }
@@ -531,7 +531,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (external && _pendingPair.value != null) return
         val old = store.snapshot().agent(info.id)
         if (old != null && external) {
-            return toast("${old.name} is already paired. To replace that pairing, scan its code in Coorbit (Settings → Pair a device)", false)
+            return toast("${old.name} is already paired. To replace that pairing, scan its code in Orbithread (Settings → Pair a device)", false)
         }
         _pendingPair.value = PendingPair(info, old, fromLink = external)
     }
@@ -733,8 +733,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A phone's pairing QR: only from the in-app scanner (a link from another app never pairs, PROTOCOL 19.2). */
     private fun offerPhonePair(uri: String, external: Boolean) {
-        if (external) return toast("Scan the other phone's code in Coorbit (Settings → Paired devices → Paired phones)", false)
-        val info = dev.orbit.shared.PhonePairUri.parse(uri) ?: return toast("Not a Coorbit phone code (update Coorbit on that phone?)", false)
+        if (external) return toast("Scan the other phone's code in Orbithread (Settings → Paired devices → Paired phones)", false)
+        val info = dev.orbit.shared.PhonePairUri.parse(uri) ?: return toast("Not an Orbithread phone code (update Orbithread on that phone?)", false)
         _pendingPhone.value = info
     }
 

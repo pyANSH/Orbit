@@ -23,7 +23,7 @@
     <string name="wm_volume_description">Your PC\'s volume gauge with − mute +</string>
     <!-- CTRL-CONTRACT: Orbit's Accessibility service as Android's Accessibility settings show it -->
     <string name="control_service_label">Control from your PC</string>
-    <string name="control_service_description">Lets a PC you paired with Coorbit use this phone with its mouse and keyboard, and show this screen in Phone screen, without Wireless debugging. Coorbit draws the PC\'s pointer here, taps, drags and scrolls where you click, and types into the text field you\'re in. It reads nothing on the screen except the text field you type, paste or copy in, records nothing and sends it only to that PC. It does nothing unless a paired PC is controlling this phone, and a notification shows which one, with Stop.</string>
+    <string name="control_service_description">Lets a PC you paired with Orbithread use this phone with its mouse and keyboard, and show this screen in Phone screen, without Wireless debugging. Orbithread draws the PC\'s pointer here, taps, drags and scrolls where you click, and types into the text field you\'re in. It reads nothing on the screen except the text field you type, paste or copy in, records nothing and sends it only to that PC. It does nothing unless a paired PC is controlling this phone, and a notification shows which one, with Stop.</string>
     <!-- PROTOCOL 56: the signature permission of the deck link, as Android's app details show it -->
-    <string name="deck_permission_description">Lets Coorbit Launcher show Coorbit\'s shortcuts, media, Home and agent questions, and run them. Only apps signed by Coorbit\'s publisher can hold it.</string>
+    <string name="deck_permission_description">Lets Orbithread Launcher show Orbithread\'s shortcuts, media, Home and agent questions, and run them. Only apps signed by Orbithread\'s publisher can hold it.</string>
 </resources>

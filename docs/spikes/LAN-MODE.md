@@ -2,7 +2,7 @@
 
 Status: design spike, 2026-12-03. No product code. Branch `night/lan-mode`.
 
-Question: can Coorbit work without Tailscale, with the same security, so that "install Tailscale on every device"
+Question: can Orbithread work without Tailscale, with the same security, so that "install Tailscale on every device"
 stops being the first thing a new user has to do?
 
 Short answer: **mostly yes, and half of it is already built.** Phone ↔ PC over the home network already exists:
@@ -19,7 +19,7 @@ limited to the local subnet, and `lanAuto` turning it on when a PC has no Tailsc
 4. **Reaching the phone away from home.** Without Tailscale the phone can't reach the PC once it leaves the home
    network, so an agent's `reach_me` / `call_me` can't ring it. Fixing that needs a relay. It is a later phase.
 
-The smallest first phase (section 7) ships 1 and 3 and makes Coorbit usable with no Tailscale for one PC and its
+The smallest first phase (section 7) ships 1 and 3 and makes Orbithread usable with no Tailscale for one PC and its
 phones on one home network. It needs no new protocol and no new cryptography.
 
 ---
@@ -40,12 +40,12 @@ phones on one home network. It needs no new protocol and no new cryptography.
 | PC → PC token | `server/pair.go` `agentToken` (l. 416) | An outgoing token is sent only if WhoIs says the host is still the node the agent was paired on. |
 | PC ↔ PC pairing | `pair.go` `postPairAgent` (l. 646, refuses non-Tailscale hosts at l. 669); `postPair` refuses PCs over the home network (l. 234); `gate.go` l. 144 refuses PC tokens on any transport other than Tailscale | PCs pair and talk only over Tailscale (PROTOCOL 20, "PC ↔ PC traffic … stays Tailscale-only"). |
 | "Send to my phone" (removed in 5.0.0) | `server/pair_tailnet.go`; Android `phonelink/PairOfferListener.kt` (listens on the phone's Tailscale IPv4 only) | Pair offers go to the phones in `tailscale status`, over plain HTTP inside WireGuard. |
-| Firewall (installer) | `platform/platform.go` l. 160: rule **Coorbit**, TCP 17800, `remoteip=100.64.0.0/10,fd7a:115c:a1e0::/48`, `profile=any` | The rule lets in only tailnet addresses. Linux: the `.deb` adds `ufw allow in on tailscale0` (`platform/firewall_linux.go`). |
+| Firewall (installer) | `platform/platform.go` l. 160: rule **Orbithread**, TCP 17800, `remoteip=100.64.0.0/10,fd7a:115c:a1e0::/48`, `profile=any` | The rule lets in only tailnet addresses. Linux: the `.deb` adds `ufw allow in on tailscale0` (`platform/firewall_linux.go`). |
 | Setup / onboarding | PROTOCOL 37; `docs/ONBOARDING.md` 1–4 | Slide 2 is "Tailscale", with four rows that show red without it. The connection test uses `tailscale ping` (`via:"lan"` is "not produced yet"). Android onboarding has a Tailscale step (`ui/Onboarding.kt`). |
 | iPhone | `ios/Orbit/API.swift` l. 113/126, `PairView.swift` l. 22 | Manual pairing with a typed `100.x` address. Plain HTTP over Tailscale only. |
 | Phone requests | PROTOCOL 19.3; Android `sync/Collectors.kt`, `link/Links.kt` | Anything sent to a tailnet address is bound to the phone's Tailscale VPN network. |
 
-In plain words, Tailscale gives Coorbit three things today:
+In plain words, Tailscale gives Orbithread three things today:
 
 - **Encryption.** WireGuard, so the main API is plain HTTP.
 - **Proof of whose device it is.** WhoIs ownership: only devices on the user's own Tailscale login get in, before
@@ -147,7 +147,7 @@ SRV  port 17801
 ```
 
 - No PC name, OS or agent id in the record. A paired client knows the pin and computes `h` to recognise its PC.
-  Strangers on the LAN learn only "something runs Coorbit here", which is less than `/api/ping` tells them today.
+  Strangers on the LAN learn only "something runs Orbithread here", which is less than `/api/ping` tells them today.
 - Android already does NSD for the phone ↔ phone link (`phonelink/PhoneLink.kt` l. 168, type `_orbit._tcp`). Use a
   separate type, `_orbit-pc._tcp`, so phones and PCs don't resolve each other by mistake.
 - Go: a small responder on each trusted adapter. A dependency such as `github.com/grandcat/zeroconf` or a minimal
@@ -166,12 +166,12 @@ token**. Compared with the rivals the brief named:
 
 | | Server auth | Client auth | Key exchange at pairing |
 |---|---|---|---|
-| Coorbit home network (today) | pinned self-signed cert (P-256) | 256-bit bearer token (stored hashed) | QR carries the pin, a one-time code authorises the client |
-| Coorbit over Tailscale | WireGuard + WhoIs owner | token + WhoIs node | WhoIs |
+| Orbithread home network (today) | pinned self-signed cert (P-256) | 256-bit bearer token (stored hashed) | QR carries the pin, a one-time code authorises the client |
+| Orbithread over Tailscale | WireGuard + WhoIs owner | token + WhoIs node | WhoIs |
 | KDE Connect | TLS, self-signed, trust on first use + the user compares keys | mutual TLS | trust on first use |
 | NectarLink (per its description) | QUIC / TLS 1.3, Ed25519 device keys | mutual | at pairing |
 
-Coorbit's QR pin is already stronger than trust on first use: the attacker would have to swap the QR on the PC's own
+Orbithread's QR pin is already stronger than trust on first use: the attacker would have to swap the QR on the PC's own
 screen. **What mutual TLS would add is a second factor for the token, the job the WhoIs node does on Tailscale.**
 
 - A token copied off a phone (backup, root, malware with access to app data) is useless without the private key, if
@@ -218,9 +218,9 @@ Already right (1.2). Two additions:
 
 - **Windows network profile.** The "Orbit LAN" rule applies on Private/Domain networks only. Windows 11 marks a newly
   joined network **Public** by default, and then the rule silently doesn't apply. Add a setup row `lan.profile`:
-  "Windows treats <network> as public, so other devices can't reach Coorbit." The fix opens that network's Settings
-  page (`ms-settings:network-status`). Coorbit doesn't flip the profile itself: `Set-NetConnectionProfile` needs admin
-  and changes more than Coorbit's own port, so it is the user's call, and the row says so.
+  "Windows treats <network> as public, so other devices can't reach Orbithread." The fix opens that network's Settings
+  page (`ms-settings:network-status`). Orbithread doesn't flip the profile itself: `Set-NetConnectionProfile` needs admin
+  and changes more than Orbithread's own port, so it is the user's call, and the row says so.
 - **macOS / Linux network identity** (fixes 1.3.1). Identify a network by its **default gateway's MAC address plus
   the subnet** (and the SSID where the OS gives it):
   - Linux: NetworkManager's active connection UUID/name over D-Bus when NM runs, else gateway MAC from
@@ -259,7 +259,7 @@ Already right (1.2). Two additions:
 | Phone ↔ PC: status, power, media, ring, clipboard, files, notifications, SMS/calls, screen view/control, commands, mic/listen | ✅ (all exist over 20.1) | ❌, except Bluetooth (20.2) when in range |
 | `lan.full` "Everything on the home network" | ✅ | — |
 | Wake-on-LAN from the phone | ✅ (direct broadcast) | ❌ (today a PC at home relays it over Tailscale) |
-| PC ↔ PC: device list, relay, scenes on other PCs, screen proxy, clipboard/media/DND sync (SYNC.md), Coorbit Notes vault sync, files any → any, wake routing | ❌ today, ✅ after phase 2 | ❌ (needs Tailscale; vault sync catches up when back) |
+| PC ↔ PC: device list, relay, scenes on other PCs, screen proxy, clipboard/media/DND sync (SYNC.md), Orbithread Notes vault sync, files any → any, wake routing | ❌ today, ✅ after phase 2 | ❌ (needs Tailscale; vault sync catches up when back) |
 | AI agents: MCP (loopback only, `cmd/orbit/mcp.go` l. 819) | ✅ | ✅ (the MCP side is local) |
 | `ask` / `notify` / island at the PC | ✅ | ✅ (on the PC itself) |
 | Questions and notifications on the phone (inbox long-poll) | ✅ | ❌ They queue in the inbox and arrive when the phone is home again. Bluetooth in range still works. |
@@ -275,7 +275,7 @@ agent-message path; it is listed in phase 1.
 
 ### 3.7 Away from home later: a relay
 
-Options, in order of fit with "no Coorbit server, no account":
+Options, in order of fit with "no Orbithread server, no account":
 
 1. **Push-only wake plus an end-to-end mailbox.** A relay that stores small sealed messages (questions, answers,
    notifications) and pushes a wake-up. The iPhone push spike on branch `night/ios-push` (docs/spikes/IOS-PUSH.md
@@ -294,7 +294,7 @@ Options, in order of fit with "no Coorbit server, no account":
 
 ## 4. Agents and presence in Local mode
 
-- The MCP server talks to Coorbit over loopback (`endpoint.json`, loopback hosts only), so it doesn't change.
+- The MCP server talks to Orbithread over loopback (`endpoint.json`, loopback hosts only), so it doesn't change.
 - Island, `ask`, `notify` and `report` on the PC: unchanged.
 - Phone delivery goes over whichever transport the phone's inbox poll uses: home network, else Bluetooth.
 - Presence: add rule 2b (3.6). Calibration (`presence_probe`) works over the home network as it does over Tailscale.
@@ -363,7 +363,7 @@ changes to the plain trade-off ("Needed away from home"). Pairing by QR with an 
 3. Agents and presence: rule 2b, honest "queued" from `reach_me`/`call_me`.
 4. Docs: README drops "Tailscale on every device" as a hard requirement and states the trade-off; SECURITY.md scope.
 
-What users get: install Coorbit on a PC and an Android phone, choose "Home network only", allow the firewall once,
+What users get: install Orbithread on a PC and an Android phone, choose "Home network only", allow the firewall once,
 trust the network, scan the QR, and everything phone ↔ PC works at home. Agents reach the user at the PC, and on
 the phone while it is at home.
 
@@ -379,11 +379,11 @@ network with Bonjour.
 
 - **The support burden moves to home networks:** Public-profile Windows networks, client isolation on mesh and guest
   Wi-Fi (phones can't reach the PC at all), routers that block broadcast/multicast between Wi-Fi and Ethernet, dual
-  subnets. These are real, frequent, and invisible to Coorbit. Mitigation: a phone-side diagnostic ("I can see the
+  subnets. These are real, frequent, and invisible to Orbithread. Mitigation: a phone-side diagnostic ("I can see the
   Wi-Fi but not the PC: your router may isolate devices").
 - **DHCP address changes:** already handled. Clients rediscover by broadcast when the stored IP fails (20.4).
 - **Users expect "works away" from the rivals.** The first-run card must say plainly that home-only means home only.
-  Otherwise "Coorbit doesn't work on mobile data" bug reports follow.
+  Otherwise "Orbithread doesn't work on mobile data" bug reports follow.
 - **Android local-network restrictions.** Recent Android versions are adding a permission for local-network access.
   Check the Android 16/17 behaviour for the app's targetSdk before phase 1 ships. Today's home network transport
   would be affected too.

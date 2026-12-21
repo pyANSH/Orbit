@@ -154,7 +154,7 @@ func (m *Manager) driveWait(a *driveAuth) {
 		var err error
 		switch {
 		case q.Get("state") != a.state:
-			err = errors.New("the sign-in answer doesn't match: try again from Coorbit")
+			err = errors.New("the sign-in answer doesn't match: try again from Orbithread")
 		case q.Get("error") != "":
 			err = errors.New("Google said: " + q.Get("error"))
 		case q.Get("code") == "":
@@ -165,11 +165,11 @@ func (m *Manager) driveWait(a *driveAuth) {
 			cancel()
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		msg := "Coorbit is connected to your Google Drive. You can close this tab."
+		msg := "Orbithread is connected to your Google Drive. You can close this tab."
 		if err != nil {
-			msg = "Coorbit couldn't connect to Google Drive: " + err.Error()
+			msg = "Orbithread couldn't connect to Google Drive: " + err.Error()
 		}
-		fmt.Fprintf(w, `<!doctype html><meta charset="utf-8"><title>Coorbit</title><body style="font:16px system-ui;margin:3em">%s</body>`, html.EscapeString(msg))
+		fmt.Fprintf(w, `<!doctype html><meta charset="utf-8"><title>Orbithread</title><body style="font:16px system-ui;margin:3em">%s</body>`, html.EscapeString(msg))
 		select {
 		case a.done <- err:
 		default:

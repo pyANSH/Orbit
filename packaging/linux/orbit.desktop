@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Coorbit
+Name=Orbithread
 GenericName=Device remote
 Comment=Control your own phone and computers over Tailscale
 Exec=orbit

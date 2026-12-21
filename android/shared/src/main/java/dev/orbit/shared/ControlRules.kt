@@ -65,7 +65,7 @@ object ControlRules {
         else -> null
     }
 
-    const val ORBIT_OFF = "Coorbit is turned off on the phone"
+    const val ORBIT_OFF = "Orbithread is turned off on the phone"
     const val SERVICE_OFF = "Control from your PC is off on the phone"
     const val NOT_RUNNING = "Control from your PC is on, but Android hasn't started it. On the phone, turn it off and on again in Accessibility."
 

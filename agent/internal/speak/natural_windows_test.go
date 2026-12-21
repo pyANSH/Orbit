@@ -163,7 +163,7 @@ func TestNaturalReadBack(t *testing.T) {
 		{"The weather in Paris is sunny today, with a light breeze in the afternoon.", 0.8},
 		{"Ada Lovelace met Charles Babbage in London in 1833, at about 7:30 in the evening.", 0.6},
 		{"Sales went up by 25 percent, and Microsoft said so on Tuesday.", 0.7},
-		{"Coorbit 4.9.2 is out, and the update costs $12.50.", 0.8},
+		{"Orbithread 4.9.2 is out, and the update costs $12.50.", 0.8},
 		{"Update to v2.0.3 first; the plan is €8.99 a month, or £3.", 0.8},
 		{"The build took 3.5 seconds, e.g. 2x faster than at 21°C.", 0.8},
 		{"Go vs. Rust, i.e. a choice; C++ is older.", 0.7},

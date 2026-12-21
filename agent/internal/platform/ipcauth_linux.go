@@ -30,7 +30,7 @@ import (
 )
 
 // ErrNotRunning: no running instance answered on the control socket.
-var ErrNotRunning = errors.New("Coorbit is not running")
+var ErrNotRunning = errors.New("Orbithread is not running")
 
 // ExclusiveListenControl: listeners are exclusive by default on Linux (no SO_REUSEPORT unless asked for).
 func ExclusiveListenControl(network, address string, c syscall.RawConn) error { return nil }
@@ -96,7 +96,7 @@ func PipeServe(handle func(cmd string) string) (stop func(), err error) {
 		return nil, err
 	}
 	if _, err := PipeCall("", 300*time.Millisecond); err == nil {
-		return nil, errors.New("control socket: another Coorbit answers")
+		return nil, errors.New("control socket: another Orbithread answers")
 	}
 	os.Remove(name) // stale, from a crash
 	ln, err := net.Listen("unix", name)

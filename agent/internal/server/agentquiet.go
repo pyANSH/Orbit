@@ -48,16 +48,16 @@ const (
 func (s *Server) agentHushWhy(agentName, extName string, now time.Time) (hushed bool, why, reason string, until time.Time) {
 	c := s.cfg.Get()
 	if c.Privacy.Off { // Orbit off until turned on (PROTOCOL 48.2): kept in the inbox, nothing shows anywhere
-		return true, "Coorbit is off on " + nonEmpty(c.Name, "the user's PC") + " until the user turns it on", hushOff, time.Time{}
+		return true, "Orbithread is off on " + nonEmpty(c.Name, "the user's PC") + " until the user turns it on", hushOff, time.Time{}
 	}
 	p := c.Agents
 	for _, n := range []string{agentName, extName} {
 		if p.IsMuted(n) {
-			return true, n + " is muted in Coorbit", hushMuted, time.Time{}
+			return true, n + " is muted in Orbithread", hushMuted, time.Time{}
 		}
 	}
 	if n := s.agentSeen(agentName, extName, p); n != "" {
-		return true, n + " on " + extName + " is muted in Coorbit", hushMuted, time.Time{}
+		return true, n + " on " + extName + " is muted in Orbithread", hushMuted, time.Time{}
 	}
 	if p.Gaming.On(now) {
 		return true, "Gaming mode until " + untilText(*p.Gaming.Until, now), hushGaming, *p.Gaming.Until

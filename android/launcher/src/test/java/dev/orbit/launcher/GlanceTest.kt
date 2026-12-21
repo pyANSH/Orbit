@@ -26,14 +26,14 @@ class GlanceTest {
     }
 
     @Test fun whatStandsInTheWayComesWithItsOneButton() {
-        assertEquals(listOf("Coorbit isn't installed.", "Get Coorbit"), line(null, OrbitLink.Missing).let { listOf(it.text, it.button) })
+        assertEquals(listOf("Orbithread isn't installed.", "Get Orbithread"), line(null, OrbitLink.Missing).let { listOf(it.text, it.button) })
         assertEquals(GlanceTap.GetOrbit, line(null, OrbitLink.Missing).tap)
-        assertEquals("Open Coorbit", line(ok, OrbitLink.Old).button)
+        assertEquals("Open Orbithread", line(ok, OrbitLink.Old).button)
         assertEquals(GlanceTap.None, line(ok, OrbitLink.Stranger).tap)
         val unpaired = line(DeckSnapshot(state = Deck.UNPAIRED))
-        assertEquals(listOf("Coorbit isn't set up.", "Open Coorbit"), listOf(unpaired.text, unpaired.button))
+        assertEquals(listOf("Orbithread isn't set up.", "Open Orbithread"), listOf(unpaired.text, unpaired.button))
         assertEquals(GlanceTap.OpenOrbit, unpaired.tap)
-        assertEquals("Coorbit is off.", line(DeckSnapshot(state = Deck.OFF, message = "Coorbit is off.")).text)
+        assertEquals("Orbithread is off.", line(DeckSnapshot(state = Deck.OFF, message = "Orbithread is off.")).text)
         assertEquals("Desk PC isn't in reach.", line(DeckSnapshot(state = Deck.UNREACHABLE, message = "Desk PC isn't in reach.")).text)
         assertEquals("", line(null, OrbitLink.Unknown).text) // not asked yet: say nothing rather than guess
     }

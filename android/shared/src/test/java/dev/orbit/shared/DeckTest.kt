@@ -58,7 +58,7 @@ class DeckTest {
 
     @Test fun offAndUnpairedSayOnlyThat() {
         val off = DeckBuild.snapshot(input().copy(off = true))
-        assertEquals(DeckSnapshot(state = Deck.OFF, message = "Coorbit is off."), off)
+        assertEquals(DeckSnapshot(state = Deck.OFF, message = "Orbithread is off."), off)
         val none = DeckBuild.snapshot(input().copy(paired = false))
         assertEquals(Deck.UNPAIRED, none.state)
         assertTrue(none.shortcuts.isEmpty() && none.media.isEmpty() && none.agents.isEmpty() && none.home == null)

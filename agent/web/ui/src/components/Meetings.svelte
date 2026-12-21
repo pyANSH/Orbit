@@ -340,7 +340,7 @@
 
         <div class="pane">
           {#if !tabs.length}
-            <p class="none">{cur.recorded && !cur.folder ? 'This meeting is in Coorbit’s own folder, not in Coorbit Notes, so it can’t be shown here.' : cur.recording ? 'It’s being recorded. The transcript and notes come when it ends.' : 'Nothing to show yet.'}</p>
+            <p class="none">{cur.recorded && !cur.folder ? 'This meeting is in Orbithread’s own folder, not in Orbithread Notes, so it can’t be shown here.' : cur.recording ? 'It’s being recorded. The transcript and notes come when it ends.' : 'Nothing to show yet.'}</p>
           {:else if at === 'notes' || at === 'transcript'}
             {#if docErr}<p class="none">{docErr}</p>
             {:else if !html}<div class="sk" aria-hidden="true"></div>

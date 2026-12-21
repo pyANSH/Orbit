@@ -45,7 +45,7 @@ export const askLine = (a: { name: string; wired: boolean }) =>
 // useLine: the quiet card for people updating.
 export const useLine = (a: { name: string; wired: boolean }) =>
   a.wired || !a.name ? 'Use this network as your home network?' : `Use ‘${a.name}’ as your home network?`;
-export const ASK_WHY = 'Coorbit will work here without Tailscale. Say yes only for your own network.';
+export const ASK_WHY = 'Orbithread will work here without Tailscale. Say yes only for your own network.';
 
 // notAtHome: a phone this PC can't reach while away is off: it isn't on the home network, and without Tailscale
 // that is the only way to it. PCs keep "Offline" (asleep at home is as likely; Wake still works there).

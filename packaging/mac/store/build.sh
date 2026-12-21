@@ -17,9 +17,9 @@ usage() {
   cat <<'USAGE'
 usage: packaging/mac/store/build.sh [app | pkg | upload] [-o DIR]
 
-  app     (default) build DIR/Coorbit-mac-store/Orbit.app, sandboxed and signed ad hoc, to try on this Mac:
-          open it with  open DIR/Coorbit-mac-store/Orbit.app
-  pkg     build, sign for the App Store and write DIR/Coorbit-mac-store.pkg (nothing is uploaded)
+  app     (default) build DIR/Orbithread-mac-store/Orbit.app, sandboxed and signed ad hoc, to try on this Mac:
+          open it with  open DIR/Orbithread-mac-store/Orbit.app
+  pkg     build, sign for the App Store and write DIR/Orbithread-mac-store.pkg (nothing is uploaded)
   upload  build, sign for the App Store and upload to App Store Connect (TestFlight)
 
   -o DIR  output folder (default: dist/ at the repo root)
@@ -84,10 +84,10 @@ if [ "$mode" = app ]; then
   # Ad hoc, sandbox entitlements only: com.apple.application-identifier needs a provisioning profile to launch.
   codesign --force --sign - --options runtime --entitlements "$here/Orbit.entitlements" "$app"
   codesign --verify --strict "$app"
-  rm -rf "$out/Coorbit-mac-store"
-  mkdir -p "$out/Coorbit-mac-store"
-  ditto "$app" "$out/Coorbit-mac-store/Orbit.app"
-  echo "Wrote $out/Coorbit-mac-store/Orbit.app (sandboxed, ad hoc): open it to try it on this Mac"
+  rm -rf "$out/Orbithread-mac-store"
+  mkdir -p "$out/Orbithread-mac-store"
+  ditto "$app" "$out/Orbithread-mac-store/Orbit.app"
+  echo "Wrote $out/Orbithread-mac-store/Orbit.app (sandboxed, ad hoc): open it to try it on this Mac"
   exit 0
 fi
 
@@ -148,6 +148,6 @@ xcodebuild -exportArchive -archivePath "$archive" -exportPath "$work/export" \
 if [ "$dest" = upload ]; then
   echo "Uploaded to App Store Connect: it shows up in TestFlight (macOS) after processing."
 else
-  cp "$work/export/"*.pkg "$out/Coorbit-mac-store.pkg"
-  echo "Wrote $out/Coorbit-mac-store.pkg (signed for the App Store, team $team)"
+  cp "$work/export/"*.pkg "$out/Orbithread-mac-store.pkg"
+  echo "Wrote $out/Orbithread-mac-store.pkg (signed for the App Store, team $team)"
 fi

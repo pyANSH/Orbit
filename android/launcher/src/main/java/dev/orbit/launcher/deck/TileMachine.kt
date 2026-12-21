@@ -104,7 +104,7 @@ object TileMachine {
     /** Orbit answered (null: it couldn't be asked). Only a tile that is waiting takes an answer. */
     fun result(s: TileState, r: DeckResult?, now: Long): Step = when {
         s !is TileState.Running -> Step(s)
-        r == null -> Step(TileState.Failed("Coorbit didn't answer.", now + FAILED_MS))
+        r == null -> Step(TileState.Failed("Orbithread didn't answer.", now + FAILED_MS))
         r.needsOrbit -> Step(TileState.Idle, TileEffect.OpenOrbit)
         !r.ok -> Step(TileState.Failed(r.message.ifBlank { "It didn't work." }, now + FAILED_MS))
         r.undo.isNotEmpty() && r.undoMs > 0 -> Step(TileState.Undo(r.undo, r.message, now, now + r.undoMs))

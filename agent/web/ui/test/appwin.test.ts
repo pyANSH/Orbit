@@ -116,12 +116,12 @@ describe('what the agent says', () => {
     expect(refusal(409, 'not connected — set up Wireless debugging first')).toBe('setup');
     expect(refusal(409, 'adb isn\'t on this PC — install Android platform-tools')).toBe('setup');
     expect(refusal(409, 'More than one phone is plugged in. Unplug the others.')).toBe('setup');
-    expect(refusal(409, 'the Coorbit app on the phone is too old for this — update it')).toBe('phone');
+    expect(refusal(409, 'the Orbithread app on the phone is too old for this — update it')).toBe('phone');
     expect(refusal(409, 'Apps in their own window need Android 10 or newer')).toBe('phone');
     expect(refusal(409, 'this needs android 11')).toBe('phone');
     expect(refusal(409, 'close a phone app window first')).toBe('full');
     expect(refusal(400, 'bad win')).toBe('other');
-    expect(refusal(400, 'the Coorbit app on the phone is too old for this — update it')).toBe('other');
+    expect(refusal(400, 'the Orbithread app on the phone is too old for this — update it')).toBe('other');
     expect(refusal(409, 'something new')).toBe('other');
   });
   test('info records: launched, couldn’t open (the window stays), fatal', () => {
@@ -170,7 +170,7 @@ describe('where a phone app opens', () => {
     expect(openWhereOf(null)).toBe('window');
     expect(openWhereOf('screen')).toBe('screen');
     expect(openWhereOf('elsewhere')).toBe('window');
-    const cant = { why: 'the Coorbit app on the phone is too old for this — update it', at: 1 };
+    const cant = { why: 'the Orbithread app on the phone is too old for this — update it', at: 1 };
     expect(openPlan('auto', 'window', null)).toEqual({ to: 'window', tell: '' });
     expect(openPlan('auto', 'screen', null)).toEqual({ to: 'screen', tell: '' });
     expect(openPlan('auto', 'window', cant)).toEqual({ to: 'screen', tell: cant.why });

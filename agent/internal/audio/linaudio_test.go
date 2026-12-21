@@ -27,9 +27,9 @@ const pwDumpSample = `[
  {"id": 70, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Audio/Sink",
    "node.name": "obs_sink", "node.description": "OBS Sink", "factory.name": "support.null-audio-sink"}}},
  {"id": 71, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Audio/Sink",
-   "node.name": "orbit_mic_sink", "node.description": "Coorbit Mic (playback)", "node.virtual": true}}},
+   "node.name": "orbit_mic_sink", "node.description": "Orbithread Mic (playback)", "node.virtual": true}}},
  {"id": 72, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Audio/Source/Virtual",
-   "node.name": "orbit_mic", "node.description": "Coorbit Mic"}}},
+   "node.name": "orbit_mic", "node.description": "Orbithread Mic"}}},
  {"id": 80, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Stream/Output/Audio",
    "node.name": "Firefox"}}},
  {"id": 30, "type": "PipeWire:Interface:Metadata", "props": {"metadata.name": "default"}, "metadata": [
@@ -158,8 +158,8 @@ func TestParsePactlNodes(t *testing.T) {
 
 func TestStreamArgs(t *testing.T) {
 	a := strings.Join(pacatArgs(true, "@DEFAULT_MONITOR@", 48000, 2, 60), " ")
-	if a != "--record --raw --format=s16le --rate=48000 --channels=2 --latency-msec=60 --client-name=Coorbit "+
-		"--stream-name=Coorbit --device=@DEFAULT_MONITOR@" {
+	if a != "--record --raw --format=s16le --rate=48000 --channels=2 --latency-msec=60 --client-name=Orbithread "+
+		"--stream-name=Orbithread --device=@DEFAULT_MONITOR@" {
 		t.Error(a)
 	}
 	if a := pacatArgs(false, "", 16000, 1, 60); slices.ContainsFunc(a, func(s string) bool { return strings.HasPrefix(s, "--device") }) {

@@ -37,7 +37,7 @@ object PhoneLan {
  * Do Not Disturb, settings) each receiver opts into with its own Sync switches.
  */
 object PhoneScope {
-    const val NO_CONTROL = "Coorbit doesn't let one phone control another"
+    const val NO_CONTROL = "Orbithread doesn't let one phone control another"
     /**
      * The `caps` of a phone row that offers nothing: never empty, so a client's v2 fallback (deriving caps from
      * `actions` / `media`) can't bring controls back.

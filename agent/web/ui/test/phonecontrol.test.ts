@@ -33,10 +33,10 @@ describe('words', () => {
     expect(stateOf(p[0], 'adb')).toMatchObject({ ready: false, line: 'This PC isn’t paired with the phone yet' });
     expect(stateOf(p[1], 'app')).toMatchObject({ ready: false, line: 'On the phone, turn on Control from your PC' });
     expect(APP_WORDS.off.more).toMatch(/notification/);
-    expect(APP_WORDS.update.line).toBe('Update Coorbit on this phone');
+    expect(APP_WORDS.update.line).toBe('Update Orbithread on this phone');
   });
   test('the names people read', () => {
-    expect(VIA_NAME).toEqual({ app: 'Coorbit app', adb: 'Wireless debugging' });
+    expect(VIA_NAME).toEqual({ app: 'Orbithread app', adb: 'Wireless debugging' });
   });
   test('the line on what differs says the cost of each', () => {
     expect(DIFF).toMatch(/Android 14/);

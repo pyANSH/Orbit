@@ -13,12 +13,12 @@ const rows = (off: string[] = []) => keyGroups(shell, dict, new Set(off));
 describe('every shortcut on one page', () => {
   test('gathers them from each endpoint, with the keys they have now', () => {
     expect(rows().map((g) => [g.title, g.rows.map((r) => `${r.what}=${r.now}`)])).toEqual([
-      ['Coorbit', ['launcher=Alt+Space', 'flyout=Ctrl+Alt+O']], ['Dictation', ['hold=Ctrl+Win', 'toggle=']],
+      ['Orbithread', ['launcher=Alt+Space', 'flyout=Ctrl+Alt+O']], ['Dictation', ['hold=Ctrl+Win', 'toggle=']],
       ['Claude', ['claudeChat=Alt+Space']], ['Meetings', ['meeting=Ctrl+Space', 'record=']],
     ]);
   });
   test('a feature that is off has none, and nothing breaks without an answer', () => {
-    expect(rows(['dictation', 'claude', 'meetings']).map((g) => g.title)).toEqual(['Coorbit']);
+    expect(rows(['dictation', 'claude', 'meetings']).map((g) => g.title)).toEqual(['Orbithread']);
     expect(keyGroups(null, null, new Set())).toEqual([]);
   });
   test('the same keys in any spelling are the same', () => {

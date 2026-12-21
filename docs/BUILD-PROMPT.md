@@ -1,11 +1,11 @@
-# One-prompt build brief for Coorbit
+# One-prompt build brief for Orbithread
 
 Paste everything below the line into a fresh coding agent with an empty repo. It is written so the agent can build
-Coorbit end to end without asking questions. Ship milestone by milestone, keeping each one green before the next.
+Orbithread end to end without asking questions. Ship milestone by milestone, keeping each one green before the next.
 
 ---
 
-You are building **Coorbit**: a private, self-hosted, KDE-Connect-style remote for one person's own devices (Windows
+You are building **Orbithread**: a private, self-hosted, KDE-Connect-style remote for one person's own devices (Windows
 PCs, Macs, Android phones). Its job is to see, control, and link every device the user owns, plus every Bluetooth
 accessory paired to them, over their own Tailscale tailnet. It has no cloud, no accounts, no telemetry and no
 third-party servers. Work autonomously, make sensible defaults, and don't stop to ask. Write a contract doc first,
@@ -100,7 +100,7 @@ then code, then tests, then docs again.
   - The agent relays them to other paired PCs and to each paired phone's inbox.
   - Phones long-poll the inbox (25 s) in the background and refresh every 10 s in the foreground.
   - Dedupe by id. Each message type maps to a permission (default notify).
-- **Discovery:** `tailscale status` every 30 s, PC↔PC probe every 20 s. Non-Coorbit tailnet nodes go in an
+- **Discovery:** `tailscale status` every 30 s, PC↔PC probe every 20 s. Non-Orbithread tailnet nodes go in an
   "Other on tailnet" group as ping-only tiles.
 - **Config:** `%LOCALAPPDATA%\Orbit\config.json` (and the mac equivalent). Custom commands live only here, are never
   sent over the network, and run visibly.
@@ -158,9 +158,9 @@ then code, then tests, then docs again.
     - Ctrl+K command palette that understands synonyms/typos/delays ("shutdown pc in 30", "call mom").
     - Each card shows its 3 learned most-used actions.
 11. **No self-update:**
-    - Coorbit never updates itself. Each device installs a new version by hand: the release page, the Microsoft Store
+    - Orbithread never updates itself. Each device installs a new version by hand: the release page, the Microsoft Store
       or Google Play. Settings → About says so.
-    - Running a newer `Coorbit.exe` offers to replace the installed copy, keeping the old one as `Orbit.previous.exe`.
+    - Running a newer `Orbithread.exe` offers to replace the installed copy, keeping the old one as `Orbit.previous.exe`.
 12. **Windows shell:**
     - AppUserModelID "Orbit" shared by window/Start/taskbar/toasts.
     - Jump List with devices.
@@ -241,7 +241,7 @@ then code, then tests, then docs again.
 - **Widgets:** Status, Control (one PC), Quick (first 4), Now playing (with prev/play/next + "Play on this phone").
 - **QS tiles:** Send clipboard, Ring PC, Favourite scene, Media on PC.
 - **App shortcuts:** Lock PC, Goodnight, Send clipboard, Ring PC.
-- **Background service:** ongoing notification "Coorbit · 3 of 6 online"; starts on boot.
+- **Background service:** ongoing notification "Orbithread · 3 of 6 online"; starts on boot.
 - **Repository pattern:** `OrbitRepository` calls agents in order (online first, home agent sticky) and returns
   `ActionOutcome(ok, text)` for toasts.
 - **Debug build** has a demo mode with fake devices.
@@ -250,9 +250,9 @@ then code, then tests, then docs again.
 
 - **Command:** `VERSION=x.y.z ./build.sh`.
 - **Outputs, all in `dist/`:**
-  - `Coorbit.exe` and `Coorbit-arm64.exe`.
-  - `Coorbit-mac.zip` and `Coorbit.dmg` (genisoimage).
-  - `Coorbit-phone.apk` (release-signed).
+  - `Orbithread.exe` and `Orbithread-arm64.exe`.
+  - `Orbithread-mac.zip` and `Orbithread.dmg` (genisoimage).
+  - `Orbithread-phone.apk` (release-signed).
   - `SHA256SUMS`.
 - **Reproducible builds:** `-trimpath`, fixed buildid, stripped.
 - **Install on a Windows PC:** `Orbit.exe install --quiet` from the release folder. New versions are installed the

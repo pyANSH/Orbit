@@ -17,7 +17,7 @@
       },
       {
         "icon": "link",
-        "text": "Home Assistant: its lights, blinds, locks and sensors in Coorbit"
+        "text": "Home Assistant: its lights, blinds, locks and sensors in Orbithread"
       },
       {
         "icon": "battery",
@@ -39,13 +39,13 @@
     "slides": [
       {
         "icon": "home",
-        "h": "Your home in Coorbit",
+        "h": "Your home in Orbithread",
         "p": "Lights, plugs, cameras and sensors next to your PCs. Settings → Features → Home."
       },
       {
         "icon": "camera",
         "h": "Record on motion",
-        "p": "Arm a camera and Coorbit keeps a clip whenever it sees motion."
+        "p": "Arm a camera and Orbithread keeps a clip whenever it sees motion."
       },
       {
         "icon": "battery",
@@ -103,7 +103,7 @@
   },
   {
     "v": "5.1",
-    "title": "Pick what Coorbit does, calmer calls, checklists",
+    "title": "Pick what Orbithread does, calmer calls, checklists",
     "items": [
       {
         "icon": "settings",
@@ -111,7 +111,7 @@
       },
       {
         "icon": "sparkles",
-        "text": "Setup asks what you want Coorbit for and turns on only that"
+        "text": "Setup asks what you want Orbithread for and turns on only that"
       },
       {
         "icon": "call",
@@ -161,7 +161,7 @@
     "slides": [
       {
         "icon": "settings",
-        "h": "Pick what Coorbit does",
+        "h": "Pick what Orbithread does",
         "p": "Settings → Features shows what’s on, in groups. Turn off the rest; nothing is lost."
       },
       {
@@ -197,7 +197,7 @@
       },
       {
         "icon": "users",
-        "text": "In a call, Coorbit suggests what to say and can write the notes afterwards"
+        "text": "In a call, Orbithread suggests what to say and can write the notes afterwards"
       },
       {
         "icon": "sparkles",
@@ -205,7 +205,7 @@
       },
       {
         "icon": "shield",
-        "text": "Privacy mode keeps texts and codes off a shared screen; pause Coorbit for hours"
+        "text": "Privacy mode keeps texts and codes off a shared screen; pause Orbithread for hours"
       },
       {
         "icon": "monitor",
@@ -233,7 +233,7 @@
       },
       {
         "icon": "lock",
-        "text": "Security fixes: unpaired devices learn only that Coorbit is there"
+        "text": "Security fixes: unpaired devices learn only that Orbithread is there"
       },
       {
         "icon": "trash",
@@ -250,7 +250,7 @@
       {
         "icon": "users",
         "h": "Help in every meeting",
-        "p": "Coorbit suggests what to say when you’re asked, and can write the notes afterwards.",
+        "p": "Orbithread suggests what to say when you’re asked, and can write the notes afterwards.",
         "art": "meetings"
       },
       {
@@ -261,7 +261,7 @@
       {
         "icon": "shield",
         "h": "Sharing your screen?",
-        "p": "Privacy mode keeps texts and codes off it. Or pause Coorbit for a few hours."
+        "p": "Privacy mode keeps texts and codes off it. Or pause Orbithread for a few hours."
       },
       {
         "icon": "monitor",
@@ -334,11 +334,11 @@
   },
   {
     "v": "4.8",
-    "title": "Coorbit and Forge are separate",
+    "title": "Orbithread and Forge are separate",
     "items": [
       {
         "icon": "sparkles",
-        "text": "Coorbit and Forge are separate apps; extensions are gone"
+        "text": "Orbithread and Forge are separate apps; extensions are gone"
       },
       {
         "icon": "message",
@@ -350,19 +350,19 @@
       },
       {
         "icon": "lock",
-        "text": "Settings → Notes: Coorbit MCP connected, with Revoke"
+        "text": "Settings → Notes: Orbithread MCP connected, with Revoke"
       }
     ],
     "slides": [
       {
         "icon": "sparkles",
-        "h": "Coorbit and Forge, separate",
-        "p": "Extensions are gone; Coorbit's own MCP server connects once, with Revoke."
+        "h": "Orbithread and Forge, separate",
+        "p": "Extensions are gone; Orbithread's own MCP server connects once, with Revoke."
       },
       {
         "icon": "message",
         "h": "Questions through Forge",
-        "p": "With Forge installed, agents ask you there. Settings → Notes can keep them in Coorbit."
+        "p": "With Forge installed, agents ask you there. Settings → Notes can keep them in Orbithread."
       },
       {
         "icon": "call",
@@ -377,7 +377,7 @@
     "items": [
       {
         "icon": "sparkles",
-        "text": "Coorbit is open source (GPL-3.0-or-later): read it, build it, send fixes"
+        "text": "Orbithread is open source (GPL-3.0-or-later): read it, build it, send fixes"
       },
       {
         "icon": "laptop",
@@ -401,7 +401,7 @@
       },
       {
         "icon": "bell",
-        "text": "Notifications from other devices can stay inside Coorbit; SMS still pops up"
+        "text": "Notifications from other devices can stay inside Orbithread; SMS still pops up"
       },
       {
         "icon": "gamepad",
@@ -435,7 +435,7 @@
     "slides": [
       {
         "icon": "sparkles",
-        "h": "Coorbit is open source",
+        "h": "Orbithread is open source",
         "p": "GPL-3.0-or-later: read the code, build it yourself, send fixes."
       },
       {
@@ -461,7 +461,7 @@
     "items": [
       {
         "icon": "sparkles",
-        "text": "Coorbit MCP: Claude Code and other agents notify all your devices when done"
+        "text": "Orbithread MCP: Claude Code and other agents notify all your devices when done"
       },
       {
         "icon": "send",
@@ -482,7 +482,7 @@
     "items": [
       {
         "icon": "search",
-        "text": "Alt+Space (Windows) or ⌥Space (Mac) opens Coorbit search over any app"
+        "text": "Alt+Space (Windows) or ⌥Space (Mac) opens Orbithread search over any app"
       },
       {
         "icon": "keyboard",
@@ -598,13 +598,13 @@
       },
       {
         "icon": "laptop",
-        "text": "Coorbit for Mac now needs macOS 14 Sonoma or later"
+        "text": "Orbithread for Mac now needs macOS 14 Sonoma or later"
       }
     ],
     "slides": [
       {
         "icon": "puzzle",
-        "h": "Add extensions to Coorbit",
+        "h": "Add extensions to Orbithread",
         "p": "Apps you trust add notifications, island cards, Home panels and commands."
       },
       {
@@ -655,7 +655,7 @@
       {
         "icon": "laptop",
         "h": "Now macOS 14 or later",
-        "p": "Coorbit for Mac now needs macOS 14 Sonoma or later."
+        "p": "Orbithread for Mac now needs macOS 14 Sonoma or later."
       }
     ]
   },
@@ -669,7 +669,7 @@
       },
       {
         "icon": "play",
-        "text": "After an update: a slideshow of what’s new, what Coorbit does, Quick start"
+        "text": "After an update: a slideshow of what’s new, what Orbithread does, Quick start"
       },
       {
         "icon": "shield",
@@ -685,7 +685,7 @@
       },
       {
         "icon": "app_window",
-        "text": "Open Coorbit while you view or control another screen"
+        "text": "Open Orbithread while you view or control another screen"
       },
       {
         "icon": "lock",
@@ -717,14 +717,14 @@
       },
       {
         "icon": "app_window",
-        "h": "Coorbit while you remote",
-        "p": "Viewing or controlling another screen? Open Coorbit without leaving it.",
+        "h": "Orbithread while you remote",
+        "p": "Viewing or controlling another screen? Open Orbithread without leaving it.",
         "art": "s3"
       },
       {
         "icon": "play",
         "h": "New slides every update",
-        "p": "After each update: what’s new, then what Coorbit does, then a quick start."
+        "p": "After each update: what’s new, then what Orbithread does, then a quick start."
       }
     ]
   },
@@ -760,7 +760,7 @@
       },
       {
         "icon": "bell",
-        "text": "Phone notifications stay in Coorbit; only important ones pop up in Windows"
+        "text": "Phone notifications stay in Orbithread; only important ones pop up in Windows"
       },
       {
         "icon": "moon",
@@ -772,7 +772,7 @@
       },
       {
         "icon": "laptop",
-        "text": "Coorbit now officially supports Windows, macOS and Android only"
+        "text": "Orbithread now officially supports Windows, macOS and Android only"
       }
     ]
   },
@@ -832,7 +832,7 @@
       },
       {
         "icon": "sparkles",
-        "text": "10 new slides in What can Coorbit do?, on your PC and phone"
+        "text": "10 new slides in What can Orbithread do?, on your PC and phone"
       }
     ]
   },
@@ -936,7 +936,7 @@
       },
       {
         "icon": "sparkles",
-        "text": "A tour of everything Coorbit does, in 17 short scenes"
+        "text": "A tour of everything Orbithread does, in 17 short scenes"
       }
     ]
   },
@@ -966,7 +966,7 @@
       },
       {
         "icon": "list_checks",
-        "text": "Quick start, a tour of Coorbit, and this page"
+        "text": "Quick start, a tour of Orbithread, and this page"
       }
     ]
   },
@@ -1030,7 +1030,7 @@
       },
       {
         "icon": "laptop",
-        "text": "Coorbit for Mac, in the menu bar"
+        "text": "Orbithread for Mac, in the menu bar"
       }
     ]
   },

@@ -22,7 +22,7 @@ const sess = (id: string, o: Partial<MonSession> = {}): MonSession => ({
 });
 const src = (key: string, level: Source['level']): Source => ({ key, level, who: 'Claude Code in orbit', card: 'c' });
 
-describe('from what Coorbit emits to a level', () => {
+describe('from what Orbithread emits to a level', () => {
   test('messages', () => {
     expect(msgLevel(msg({}), T)).toBe('turn');
     expect(msgLevel(msg({ call: 'call' }), T)).toBe('urgent');
@@ -54,7 +54,7 @@ describe('from what Coorbit emits to a level', () => {
     // the agents' quiet time: nothing from them, only the call
     expect(sources(list, msgs, { id: 'p1', who: 'Mom', phone: '' }, 'quiet', T, (m) => sessionOf(m, sessions)).map((x) => x.level)).toEqual(['urgent', 'caution']);
   });
-  test('a calling card gets through a pause (Coorbit let the call through)', () => {
+  test('a calling card gets through a pause (Orbithread let the call through)', () => {
     const sessions = [sess('a')], msgs = [msg({ session: 'a', call: 'priority' })];
     const s = sources(cards(sessions, msgs, T), msgs, null, 'paused', T, (m) => sessionOf(m, sessions));
     expect(s).toHaveLength(1);

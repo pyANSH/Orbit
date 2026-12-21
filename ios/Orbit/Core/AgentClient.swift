@@ -209,7 +209,7 @@ struct AgentClient {
             do {
                 return try JSONDecoder().decode(Out.self, from: data)
             } catch {
-                throw APIError(message: "Coorbit on this iPhone can't read the reply from \(name ?? host). Update Coorbit on both.", kind: .badAnswer)
+                throw APIError(message: "Orbithread on this iPhone can't read the reply from \(name ?? host). Update Orbithread on both.", kind: .badAnswer)
             }
         }
     }
@@ -220,7 +220,7 @@ struct AgentClient {
     func checkRoute() throws {
         if let pin {
             guard Pin.isValid(pin), let t = transport as? PinnedHTTPTransport, Pin.same(t.pin, pin) else {
-                throw APIError(message: "Coorbit can't check the key of \(name ?? host). Pair it again.", kind: .badAddress)
+                throw APIError(message: "Orbithread can't check the key of \(name ?? host). Pair it again.", kind: .badAddress)
             }
         } else {
             guard tailscaleUp() else { throw APIError(message: Self.tailscaleOffText, kind: .tailscaleOff) }
@@ -247,13 +247,13 @@ struct AgentClient {
         let ns = error as NSError
         let texts = ["\(error)", ns.description] + ns.userInfo.values.map { "\($0)" }
         if texts.contains(where: { $0.localizedCaseInsensitiveContains("local network prohibited") }) {
-            return "iOS blocked the connection to \(pc). Allow Local Network for Coorbit in Settings."
+            return "iOS blocked the connection to \(pc). Allow Local Network for Orbithread in Settings."
         }
         switch code {
         case .some(.timedOut):
             return "No answer from \(pc) over Tailscale. Check that it's on and connected to Tailscale."
         case .some(.cannotConnectToHost):
-            return "\(pc) refused the connection. Check that Coorbit is running on it. On a Mac, also check that the firewall lets Coorbit in."
+            return "\(pc) refused the connection. Check that Orbithread is running on it. On a Mac, also check that the firewall lets Orbithread in."
         case .some(.notConnectedToInternet), .some(.dataNotAllowed):
             return "This iPhone is offline."
         case .some(.networkConnectionLost):
@@ -269,12 +269,12 @@ struct AgentClient {
         let ns = error as NSError
         let texts = ["\(error)", ns.description] + ns.userInfo.values.map { "\($0)" }
         if texts.contains(where: { $0.localizedCaseInsensitiveContains("local network prohibited") }) {
-            return "iOS blocked the connection to \(pc). Allow Local Network for Coorbit in Settings."
+            return "iOS blocked the connection to \(pc). Allow Local Network for Orbithread in Settings."
         }
         switch code {
         case .some(.cancelled), .some(.secureConnectionFailed), .some(.serverCertificateUntrusted),
              .some(.serverCertificateHasBadDate), .some(.serverCertificateHasUnknownRoot), .some(.serverCertificateNotYetValid):
-            return "The device at \(pc)'s home network address didn't show the key it was paired with, so Coorbit sent it nothing."
+            return "The device at \(pc)'s home network address didn't show the key it was paired with, so Orbithread sent it nothing."
         case .some(.timedOut), .some(.cannotConnectToHost):
             return "No answer from \(pc) on the home network. Check that it's on and on the same Wi-Fi."
         case .some(.notConnectedToInternet), .some(.dataNotAllowed):
@@ -296,7 +296,7 @@ struct AgentClient {
         case 429:
             return m.isEmpty ? "Too many tries. Wait a minute, then try again." : capitalized(m)
         case 300..<400:
-            return "\(pc) tried to send this iPhone to another address (\(status)). Coorbit doesn't follow that."
+            return "\(pc) tried to send this iPhone to another address (\(status)). Orbithread doesn't follow that."
         default:
             return m.isEmpty ? "\(pc) answered with an error (\(status))." : capitalized(m)
         }

@@ -177,7 +177,7 @@ func copyReplacing(src, dst string, quitRunning func()) error {
 		}
 		if time.Now().After(deadline) {
 			os.Remove(tmp)
-			return fmt.Errorf("replace %s (is Coorbit still running?): %w", dst, err)
+			return fmt.Errorf("replace %s (is Orbithread still running?): %w", dst, err)
 		}
 		time.Sleep(200 * time.Millisecond)
 	}

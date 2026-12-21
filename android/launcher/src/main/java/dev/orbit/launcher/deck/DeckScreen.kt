@@ -97,7 +97,7 @@ fun DeckPage(state: DeckState, sections: List<DeckSection>, client: DeckClient, 
                 Gap(w = 10.dp)
                 Text(Glance.line(OrbitLink.Ready, s.copy(agentsWaiting = 0, media = emptyList())).text, style = MaterialTheme.typography.labelLarge,
                     color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() })
-                IconButton48(R.drawable.ic_orbit, "Open Coorbit", { client.openOrbit(context) }, tint = c.faint)
+                IconButton48(R.drawable.ic_orbit, "Open Orbithread", { client.openOrbit(context) }, tint = c.faint)
                 IconButton48(R.drawable.ic_settings, "Launcher settings", onSettings, tint = c.faint)
             }
             if (shown.isEmpty()) {

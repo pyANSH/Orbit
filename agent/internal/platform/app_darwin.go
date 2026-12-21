@@ -85,7 +85,7 @@ func Sandboxed() bool {
 func Install(opt InstallOptions) error {
 	src := RunningApp()
 	if src == "" {
-		return errors.New("run Coorbit from its app to install it")
+		return errors.New("run Orbithread from its app to install it")
 	}
 	dir := InstallDir()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -260,7 +260,7 @@ func HardenDLLSearch() {}
 
 // ---- the control socket (show / quit / task from a second launch, the CLI and the installer) -------------------
 
-var ErrNotRunning = errors.New("Coorbit is not running")
+var ErrNotRunning = errors.New("Orbithread is not running")
 
 // PipeName is the per-user control socket: inside the 0700 data folder.
 func PipeName() (string, error) {
@@ -279,7 +279,7 @@ func PipeServe(handle func(cmd string) string) (stop func(), err error) {
 		return nil, err
 	}
 	if _, err := PipeCall("", 300*time.Millisecond); err == nil {
-		return nil, errors.New("control socket: another Coorbit answers")
+		return nil, errors.New("control socket: another Orbithread answers")
 	}
 	os.Remove(name) // stale, from a crash
 	ln, err := net.Listen("unix", name)

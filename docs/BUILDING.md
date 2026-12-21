@@ -1,16 +1,16 @@
-# Building Coorbit
+# Building Orbithread
 
 Every app builds with one command from the repository root, into `dist/`:
 
 | Command | Output | Builds on | Needs |
 |---|---|---|---|
-| `./build.sh mac` | `Coorbit.dmg`, `Coorbit-mac.zip` (universal Apple silicon + Intel) | macOS, Linux, WSL | Go; on Linux also `genisoimage` and `unzip` |
-| `./build.sh ios` | `Coorbit-iOS.ipa` | macOS | Xcode 16+ (XcodeGen is installed with Homebrew if missing) |
-| `./build.sh ios-sim` | `Coorbit-iOS-simulator.zip` | macOS | Xcode 16+ |
-| `./build.sh windows` | `Coorbit.exe`, `Coorbit-arm64.exe` (+ the Mac files) | Linux, WSL, macOS | Go, `go-winres`; on Linux `genisoimage`, `unzip` |
-| `./build.sh windows-store` | `Coorbit-<ver>-x64.msix`, `-arm64.msix`, `Coorbit-<ver>.msixbundle` (Microsoft Store, unsigned; no self-install) | WSL, Windows (Git Bash) | Go, `go-winres`, Windows SDK (`makeappx`, `makepri`); see [WINDOWS-STORE.md](WINDOWS-STORE.md) |
-| `./build.sh android` | `Coorbit-phone.apk` (GitHub build) and `Coorbit-launcher.apk` (Coorbit Launcher), signed with one key; `Coorbit-phone-unsigned.apk` and `Coorbit-launcher-unsigned.apk` without a key | any | JDK 17, Android SDK |
-| `./build.sh android-play` | `Coorbit-phone-play.aab` (Google Play bundle) | any | JDK 17, Android SDK |
+| `./build.sh mac` | `Orbithread.dmg`, `Orbithread-mac.zip` (universal Apple silicon + Intel) | macOS, Linux, WSL | Go; on Linux also `genisoimage` and `unzip` |
+| `./build.sh ios` | `Orbithread-iOS.ipa` | macOS | Xcode 16+ (XcodeGen is installed with Homebrew if missing) |
+| `./build.sh ios-sim` | `Orbithread-iOS-simulator.zip` | macOS | Xcode 16+ |
+| `./build.sh windows` | `Orbithread.exe`, `Orbithread-arm64.exe` (+ the Mac files) | Linux, WSL, macOS | Go, `go-winres`; on Linux `genisoimage`, `unzip` |
+| `./build.sh windows-store` | `Orbithread-<ver>-x64.msix`, `-arm64.msix`, `Orbithread-<ver>.msixbundle` (Microsoft Store, unsigned; no self-install) | WSL, Windows (Git Bash) | Go, `go-winres`, Windows SDK (`makeappx`, `makepri`); see [WINDOWS-STORE.md](WINDOWS-STORE.md) |
+| `./build.sh android` | `Orbithread-phone.apk` (GitHub build) and `Orbithread-launcher.apk` (Orbithread Launcher), signed with one key; `Orbithread-phone-unsigned.apk` and `Orbithread-launcher-unsigned.apk` without a key | any | JDK 17, Android SDK |
+| `./build.sh android-play` | `Orbithread-phone-play.aab` (Google Play bundle) | any | JDK 17, Android SDK |
 | `./build.sh linux` | `orbit_<ver>_amd64.deb`, `_arm64.deb` (+ AppImages with `APPIMAGETOOL`) for Ubuntu 22.04/24.04 | Linux, WSL | Go, `dpkg-deb`; see [packaging/linux/README.md](../packaging/linux/README.md) |
 | `./build.sh` (= `release`) | everything except iOS, `windows-store`, `android-play` and `linux`, plus `SHA256SUMS`, `LICENSE` and `THIRD_PARTY_NOTICES.md` | Linux, WSL | all of the above |
 
@@ -22,9 +22,9 @@ itself: a new version comes from the release page or from Google Play. Release s
 `ORBIT_KEYSTORE_PASSWORD`, `ORBIT_KEY_ALIAS`, `ORBIT_KEY_PASSWORD` (or `ORBIT_PLAY_*` for a separate Play upload
 key), the matching Gradle properties, or `~/.orbit-signing/keystore.properties`; without one the release is unsigned.
 
-Coorbit Launcher (`android/launcher`, `:launcher:assembleRelease`) is a second app built by the same `./build.sh android`
+Orbithread Launcher (`android/launcher`, `:launcher:assembleRelease`) is a second app built by the same `./build.sh android`
 with the same version and the same key (`orbitSigning` in `android/build.gradle.kts`). It must be signed like the
-Coorbit app it is installed next to: the deck link between them (PROTOCOL.md 56) is open only to that signature.
+Orbithread app it is installed next to: the deck link between them (PROTOCOL.md 56) is open only to that signature.
 
 ## Quick start
 
@@ -32,13 +32,13 @@ Coorbit app it is installed next to: the deck link between them (PROTOCOL.md 56)
 git clone https://github.com/pyANSH/Orbit.git
 cd orbit
 
-# Mac app, unsigned — open dist/Coorbit.dmg, drag Coorbit to Applications, right-click → Open the first time
+# Mac app, unsigned — open dist/Orbithread.dmg, drag Orbithread to Applications, right-click → Open the first time
 brew install go            # macOS (Linux: your package manager, plus genisoimage)
 ./build.sh mac
 
 # iPhone app — on a Mac with Xcode
 ./build.sh ios-sim         # try it in the Simulator: unzip, then drag Orbit.app onto a booted Simulator
-./build.sh ios             # dist/Coorbit-iOS.ipa for a real iPhone (unsigned)
+./build.sh ios             # dist/Orbithread-iOS.ipa for a real iPhone (unsigned)
 ```
 
 To run the iPhone app on your own iPhone with a free Apple ID, open it in Xcode instead:
@@ -50,7 +50,7 @@ open ios/Orbit.xcodeproj   # Signing & Capabilities → Team: your Apple ID; cha
 
 ## Unsigned builds (the default)
 
-Nothing asks for a certificate, password or key. That is deliberate: anyone can build and check Coorbit without an
+Nothing asks for a certificate, password or key. That is deliberate: anyone can build and check Orbithread without an
 Apple account.
 
 - **Mac**: unsigned `Orbit.app` runs after right-click → **Open** (or *System Settings → Privacy & Security → Open
@@ -84,8 +84,8 @@ certificates and the provisioning profile itself.
 
 ```sh
 export ORBIT_MAC_STORE_BUNDLE_ID=com.yourname.orbit                # a bundle id registered to your team
-packaging/mac/store/build.sh app                                   # dist/Coorbit-mac-store/Orbit.app, ad hoc: try it on this Mac
-ORBIT_MAC_TEAM_ID=TEAMID1234 packaging/mac/store/build.sh pkg      # dist/Coorbit-mac-store.pkg, nothing is uploaded
+packaging/mac/store/build.sh app                                   # dist/Orbithread-mac-store/Orbit.app, ad hoc: try it on this Mac
+ORBIT_MAC_TEAM_ID=TEAMID1234 packaging/mac/store/build.sh pkg      # dist/Orbithread-mac-store.pkg, nothing is uploaded
 ORBIT_MAC_TEAM_ID=TEAMID1234 packaging/mac/store/build.sh upload   # App Store Connect → TestFlight (macOS)
 ```
 
@@ -119,7 +119,7 @@ to one team; set `ORBIT_IOS_BUNDLE_ID=com.yourname.orbit` for yours. All options
 
 `.github/workflows/apple.yml` builds the iPhone app (tests first) and the Mac app on GitHub's macOS runners on every
 push to `main` that touches `ios/`, `agent/` or `build.sh`, on pull requests, on demand (*Actions → Apple builds → Run
-workflow*), and for every published release, where it attaches `Coorbit-iOS.ipa` and `Coorbit-iOS-simulator.zip`.
+workflow*), and for every published release, where it attaches `Orbithread-iOS.ipa` and `Orbithread-iOS-simulator.zip`.
 Download a build from the run's **Artifacts**.
 
 ### Signing in GitHub Actions
@@ -134,9 +134,9 @@ Pull requests never get them (no `pull_request` trigger in `release.yml`; `apple
 |---|---|---|
 | `ORBIT_SIGN_CERT_BASE64` | Windows Authenticode code-signing certificate + key (`.pfx`) | `base64 -w0 orbit.pfx` |
 | `ORBIT_SIGN_PASS` | the `.pfx` password | |
-| `ORBIT_KEYSTORE_BASE64` | Android release keystore: signs `Coorbit-phone.apk` and `Coorbit-launcher.apk` (one key for both) | `base64 -w0 orbit-release.jks` |
+| `ORBIT_KEYSTORE_BASE64` | Android release keystore: signs `Orbithread-phone.apk` and `Orbithread-launcher.apk` (one key for both) | `base64 -w0 orbit-release.jks` |
 | `ORBIT_KEYSTORE_PASSWORD`, `ORBIT_KEY_ALIAS`, `ORBIT_KEY_PASSWORD` | that keystore's password, key alias, key password | |
-| `ORBIT_PLAY_KEYSTORE_BASE64` | optional Play upload keystore for `Coorbit-phone-play.aab` (else the release key signs it) | `base64 -w0 orbit-play-upload.jks` |
+| `ORBIT_PLAY_KEYSTORE_BASE64` | optional Play upload keystore for `Orbithread-phone-play.aab` (else the release key signs it) | `base64 -w0 orbit-play-upload.jks` |
 | `ORBIT_PLAY_KEYSTORE_PASSWORD`, `ORBIT_PLAY_KEY_ALIAS`, `ORBIT_PLAY_KEY_PASSWORD` | the upload keystore's password, alias, key password | |
 | `SNAPCRAFT_STORE_CREDENTIALS` | Snap Store login: turns on snap publishing | `snapcraft export-login --snaps=orbit --acls=package_access,package_push,package_update,package_release creds.txt` |
 | `MAC_CERT_P12` | Developer ID Application certificate + key, exported from Keychain Access as `.p12` | `base64 -i cert.p12 \| pbcopy` |
@@ -177,14 +177,14 @@ One-time setup:
 
 ```sh
 echo 5.0.0 > VERSION                           # and the same number in ios/project.yml (for builds straight from Xcode); commit
-git tag -a v5.0.0 -m "Coorbit 5.0.0" && git push origin v5.0.0
-gh release create v5.0.0 --title "Coorbit 5.0.0" --notes-file NOTES.md   # NOTES.md: that version's section of CHANGELOG.md
+git tag -a v5.0.0 -m "Orbithread 5.0.0" && git push origin v5.0.0
+gh release create v5.0.0 --title "Orbithread 5.0.0" --notes-file NOTES.md   # NOTES.md: that version's section of CHANGELOG.md
 ```
 
-Publishing the release starts *Release builds*, which attaches `Coorbit.exe`, `Coorbit-arm64.exe`, `Coorbit-mac.zip`,
-`Coorbit.dmg`, `Coorbit-phone.apk`, `Coorbit-launcher.apk`, the `.deb`s and `.snap`s, `SHA256SUMS`, `LICENSE` and
+Publishing the release starts *Release builds*, which attaches `Orbithread.exe`, `Orbithread-arm64.exe`, `Orbithread-mac.zip`,
+`Orbithread.dmg`, `Orbithread-phone.apk`, `Orbithread-launcher.apk`, the `.deb`s and `.snap`s, `SHA256SUMS`, `LICENSE` and
 `THIRD_PARTY_NOTICES.md` (unsigned builds get `-unsigned` APK names), and publishes the snap; and *Apple builds*,
-which attaches the iPhone app and, with Mac signing secrets, a signed `Coorbit-mac-signed.zip` / `Coorbit-signed.dmg`
+which attaches the iPhone app and, with Mac signing secrets, a signed `Orbithread-mac-signed.zip` / `Orbithread-signed.dmg`
 beside the reproducible unsigned ones. `./build.sh` still builds the same files locally into `dist/`.
 
 ## Publishing to Homebrew and winget
@@ -194,17 +194,17 @@ one needs `OWNER` replaced with the repository's GitHub owner (as in `ORBIT_URL`
 `v`; the tag is `v<version>`), and the SHA-256 of the file from that release's `SHA256SUMS`:
 
 ```sh
-grep -E ' (Coorbit\.dmg|Coorbit\.exe|Coorbit-arm64\.exe)$' dist/SHA256SUMS
+grep -E ' (Orbithread\.dmg|Orbithread\.exe|Orbithread-arm64\.exe)$' dist/SHA256SUMS
 ```
 
-**Homebrew** (`packaging/homebrew/coorbit.rb`, a cask for `Coorbit.dmg`; it also links `orbit` for `orbit mcp`): set
-`version` and `sha256`, then copy it to `Casks/coorbit.rb` in a tap repository named `OWNER/homebrew-coorbit`. Users
+**Homebrew** (`packaging/homebrew/orbithread.rb`, a cask for `Orbithread.dmg`; it also links `orbit` for `orbit mcp`): set
+`version` and `sha256`, then copy it to `Casks/orbithread.rb` in a tap repository named `OWNER/homebrew-orbithread`. Users
 run `brew install --cask OWNER/orbit/orbit`. The main `homebrew/cask` repository only accepts apps that pass
 Gatekeeper, so the unsigned DMG stays in your own tap until releases are signed and notarized (`--sign` above).
 
-**winget** (`packaging/winget/`, manifest schema 1.6: `OWNER.Coorbit.yaml` (version), `.installer.yaml`,
+**winget** (`packaging/winget/`, manifest schema 1.6: `OWNER.Orbithread.yaml` (version), `.installer.yaml`,
 `.locale.en-US.yaml`): rename the files and `PackageIdentifier` to your identifier, set `PackageVersion` and both
-`InstallerUrl`s, and put each exe's hash in upper case in `InstallerSha256` (`winget hash Coorbit.exe` gives it too).
+`InstallerUrl`s, and put each exe's hash in upper case in `InstallerSha256` (`winget hash Orbithread.exe` gives it too).
 winget runs `Orbit.exe install --quiet`: a per-user install with one UAC prompt for the firewall rule. Check and
 submit from Windows:
 

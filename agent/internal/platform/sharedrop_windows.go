@@ -139,7 +139,7 @@ func (p *ShareDropProbe) run(x, y int, ready chan<- error) {
 	}
 	// (the corner is negative left of or above the main display: uintptr keeps the sign's bits)
 	hwnd, _, e := procCreateWindowExW.Call(wsExTopmost|wsExToolWindow|wsExNoActivate|wsExLayered,
-		uintptr(unsafe.Pointer(wstr(shareDropClassName))), uintptr(unsafe.Pointer(wstr("Coorbit: drag to another PC"))), wsPopup,
+		uintptr(unsafe.Pointer(wstr(shareDropClassName))), uintptr(unsafe.Pointer(wstr("Orbithread: drag to another PC"))), wsPopup,
 		uintptr(x-shareDropHalf), uintptr(y-shareDropHalf), 2*shareDropHalf, 2*shareDropHalf, 0, 0, uintptr(moduleHandle()), 0)
 	if hwnd == 0 {
 		fail(fmt.Errorf("CreateWindowEx: %w", e))

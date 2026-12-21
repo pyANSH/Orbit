@@ -9,7 +9,7 @@ blocked_by: [02, 03]
 
 ## Question
 
-Given the background budget and the APNs options, does Coorbit's iOS app use push at all, and if so through which path? Decide who holds the APNs key, what the payload carries, and what works without push.
+Given the background budget and the APNs options, does Orbithread's iOS app use push at all, and if so through which path? Decide who holds the APNs key, what the payload carries, and what works without push.
 
 ## Proposed answer (2026-12-03, awaiting the owner)
 

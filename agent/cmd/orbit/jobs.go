@@ -77,7 +77,7 @@ func runDone(args []string) int {
 		code = 127
 	}
 	if pipeJob(doneLine(jobName(args), code, took)) != 0 {
-		fmt.Fprintln(os.Stderr, "done: Coorbit isn't running, so nobody was told")
+		fmt.Fprintln(os.Stderr, "done: Orbithread isn't running, so nobody was told")
 	}
 	return code
 }
@@ -85,7 +85,7 @@ func runDone(args []string) int {
 func pipeJob(line string) int {
 	resp, err := platform.PipeCall(line, 3*time.Second)
 	if err != nil || resp != "ok" {
-		fmt.Fprintln(os.Stderr, "Coorbit isn't running (or is too old for this)")
+		fmt.Fprintln(os.Stderr, "Orbithread isn't running (or is too old for this)")
 		return 1
 	}
 	return 0

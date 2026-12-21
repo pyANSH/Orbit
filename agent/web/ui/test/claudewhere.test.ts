@@ -14,7 +14,7 @@ describe('wslOf', () => {
     expect(wslOf(undefined)).toEqual({ available: false, distros: [], default: '' });
     expect(wslOf({ available: 'yes', distros: 'Ubuntu', default: 3 })).toEqual({ available: false, distros: [], default: '' });
     expect(wslOf({ available: true, distros: ['Ubuntu', '', 4, 'Debian'], default: 'Ubuntu' })).toEqual({ available: true, distros: ['Ubuntu', 'Debian'], default: 'Ubuntu' });
-    expect(wslOf({ available: true, distros: ['Ubuntu'], default: 'Ubuntu', notes: 'Claude can\'t read Coorbit Notes from Ubuntu.' }).notes).toBe('Claude can\'t read Coorbit Notes from Ubuntu.');
+    expect(wslOf({ available: true, distros: ['Ubuntu'], default: 'Ubuntu', notes: 'Claude can\'t read Orbithread Notes from Ubuntu.' }).notes).toBe('Claude can\'t read Orbithread Notes from Ubuntu.');
   });
 });
 

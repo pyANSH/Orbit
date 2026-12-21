@@ -33,13 +33,13 @@
   const held = $derived(!!(priv.v?.off || priv.v?.paused));
   const pauseItems = $derived([
     ...PAUSE_HOURS.map((h) => ({ label: `Pause for ${hoursLabel(h)}`, icon: 'pause', run: () => pause(h) })),
-    { label: 'Turn Coorbit off', icon: 'power', sep: true, run: async () => { if (!(await turnOff()) && priv.ask) openSheet('settings', 'privacy'); } },
+    { label: 'Turn Orbithread off', icon: 'power', sep: true, run: async () => { if (!(await turnOff()) && priv.ask) openSheet('settings', 'privacy'); } },
   ]);
   const pausePress = () => { if (!priv.v) return; if (priv.v.off) turnOn(); else if (priv.v.paused) resume(); else pauseMenu = !pauseMenu; };
   const helpItems = [
     { label: 'Quick start', icon: 'list_checks', run: () => openGuide('start') },
     { label: 'What’s new', icon: 'sparkles', run: () => openGuide('new') },
-    { label: 'What can Coorbit do?', icon: 'play', run: () => openGuide('tour') },
+    { label: 'What can Orbithread do?', icon: 'play', run: () => openGuide('tour') },
   ];
   // Coding mode (PROTOCOL 53): a chip while it's on (or an agent paused it); its menu turns it off or on for a while
   const coding = $derived(featureOn('coding') && extra.tick >= 0 ? codingChip(self?.codingMode, now()) : ''); // extra.tick: a pause's end passes
@@ -55,7 +55,7 @@
 <header class="hd">
   <span class="logo"><Icon name="orbit" size={20} /></span>
   <div class="ttl">
-    <h1>{self ? nameOf(self) : 'Coorbit'}</h1>
+    <h1>{self ? nameOf(self) : 'Orbithread'}</h1>
     <p class="sub">
       {#if conn.loaded}
         <span class="dot" class:poll={conn.mode !== 'stream'}></span>{n.on} of {n.all} online
@@ -85,7 +85,7 @@
   {/if}
   {#if priv.v}
     <button type="button" class="ib press" class:on={held} bind:this={pauseBtn} onclick={pausePress} disabled={priv.busy}
-      aria-label={priv.v.off ? 'Turn Coorbit on' : priv.v.paused ? 'Resume Coorbit' : 'Pause Coorbit'} title={priv.v.off ? 'Turn Coorbit on' : priv.v.paused ? 'Resume Coorbit' : 'Pause Coorbit'}
+      aria-label={priv.v.off ? 'Turn Orbithread on' : priv.v.paused ? 'Resume Orbithread' : 'Pause Orbithread'} title={priv.v.off ? 'Turn Orbithread on' : priv.v.paused ? 'Resume Orbithread' : 'Pause Orbithread'}
       aria-haspopup={held ? undefined : 'menu'} aria-expanded={held ? undefined : pauseMenu}><Icon name={held ? 'play' : 'pause'} /></button>
   {/if}
   <button type="button" class="ib press" bind:this={helpBtn} onclick={() => (help = !help)} aria-label="Help" title="Help" aria-haspopup="menu" aria-expanded={help}><Icon name="help" /></button>
@@ -95,11 +95,11 @@
 {#if help && helpBtn}<Menu anchor={helpBtn} items={helpItems} onclose={() => (help = false)} />{/if}
 {#if pauseMenu && pauseBtn && !held}<Menu anchor={pauseBtn} items={pauseItems} onclose={() => (pauseMenu = false)} />{/if}
 {#if priv.v?.off}
-  <p class="banner pz" role="status"><Icon name="power" size={14} /><span class="grow">Coorbit is off</span>
-    <button type="button" class="link" disabled={priv.busy} onclick={turnOn}>Turn Coorbit on</button></p>
+  <p class="banner pz" role="status"><Icon name="power" size={14} /><span class="grow">Orbithread is off</span>
+    <button type="button" class="link" disabled={priv.busy} onclick={turnOn}>Turn Orbithread on</button></p>
 {:else if priv.v?.paused}
   {@const until = clock(priv.v.pausedUntil)}
-  <p class="banner pz" role="status"><Icon name="pause" size={14} /><span class="grow">Coorbit is paused{until ? ` until ${until}` : ''}</span>
+  <p class="banner pz" role="status"><Icon name="pause" size={14} /><span class="grow">Orbithread is paused{until ? ` until ${until}` : ''}</span>
     <button type="button" class="link" disabled={priv.busy} onclick={resume}>Resume</button></p>
 {:else if priv.v?.on}
   <button type="button" class="chip press" onclick={() => openSheet('settings', 'privacy')} title="Privacy mode settings"><Icon name="hide" size={13} />Privacy mode {privacyLine(priv.v).replace(/^On/, 'on')}</button>
@@ -109,7 +109,7 @@
   {#if codeMenu && codeBtn}<Menu anchor={codeBtn} items={codeItems} onclose={() => (codeMenu = false)} />{/if}
 {/if}
 {#if saverOf(self)}
-  <button type="button" class="chip press saver" onclick={() => openSheet('settings', 'saver')} title="Coorbit power saver: what it pauses"><Icon name="eco" size={13} />Coorbit power saver{self?.orbitSaverWhy === 'battery' ? ' · low battery' : ''}</button>
+  <button type="button" class="chip press saver" onclick={() => openSheet('settings', 'saver')} title="Orbithread power saver: what it pauses"><Icon name="eco" size={13} />Orbithread power saver{self?.orbitSaverWhy === 'battery' ? ' · low battery' : ''}</button>
 {/if}
 {#if conn.error && conn.mode !== 'stream'}
   <p class="banner" role="status"><Icon name="wifi_off" size={14} />{conn.error}</p>

@@ -47,7 +47,7 @@ export const SAVER_LIST: { id: string; icon: string; title: string; detail: stri
   { id: 'motion', icon: 'pause', title: 'Animations and blur', detail: 'Off on the dashboard and the island, as with reduced motion.' },
   { id: 'refresh', icon: 'refresh', title: 'Refresh', detail: `The dashboard checks for changes ${SLOW} times less often.` },
   { id: 'media', icon: 'music', title: 'Now playing', detail: 'No moving bars and no cover art.' },
-  { id: 'views', icon: 'app_window', title: 'Hidden windows', detail: 'The tray flyout and the quick launcher are freed; a minimised Coorbit window stops drawing.' },
+  { id: 'views', icon: 'app_window', title: 'Hidden windows', detail: 'The tray flyout and the quick launcher are freed; a minimised Orbithread window stops drawing.' },
   { id: 'phones', icon: 'phone', title: 'Phones', detail: 'Your phones see it’s on and go easy too: slower refresh, no animations.' },
 ];
 

@@ -95,7 +95,7 @@ func (s *Server) adbKill(u *adbUse) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := (adb.Client{Path: u.path, Exec: u.exec, Port: u.port}).KillServer(ctx); err == nil {
-		logf("mirror: Coorbit's adb server stopped")
+		logf("mirror: Orbithread's adb server stopped")
 	}
 	u.path = ""
 }

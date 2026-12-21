@@ -159,7 +159,7 @@ class QuickActivity : FragmentActivity() {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Glyph(info?.iconRes ?: R.drawable.ic_orbit, if (info?.destructive == true) c.danger else c.text, 20.dp)
                         Spacer(Modifier.width(12.dp))
-                        Text(info?.name ?: "Coorbit", style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.weight(1f))
+                        Text(info?.name ?: "Orbithread", style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(12.dp))
                     when (val p = phase) {
@@ -195,7 +195,7 @@ class QuickActivity : FragmentActivity() {
                         is Phase.Missing -> Column {
                             Text(p.why, style = MaterialTheme.typography.bodyMedium, color = c.muted)
                             Spacer(Modifier.height(12.dp))
-                            PrimaryButton("Open Coorbit", {
+                            PrimaryButton("Open Orbithread", {
                                 startActivity(Intent(this@QuickActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                                 finish()
                             }, Modifier.fillMaxWidth())
@@ -207,10 +207,10 @@ class QuickActivity : FragmentActivity() {
     }
 
     private fun missingText(raw: String) = when (raw) {
-        Quick.ALIAS_GOODNIGHT -> "No “Goodnight” shortcut yet. Create one in Coorbit on your PC."
-        Quick.ALIAS_FAVOURITE_SCENE -> "No multi-step shortcuts yet. Create one in Coorbit on your PC."
+        Quick.ALIAS_GOODNIGHT -> "No “Goodnight” shortcut yet. Create one in Orbithread on your PC."
+        Quick.ALIAS_FAVOURITE_SCENE -> "No multi-step shortcuts yet. Create one in Orbithread on your PC."
         Quick.ALIAS_LOCK_PC, Quick.ALIAS_RING_PC -> "Pair a PC first."
-        else -> "This button’s device or shortcut is gone. Edit your shortcuts in Coorbit."
+        else -> "This button’s device or shortcut is gone. Edit your shortcuts in Orbithread."
     }
 
     companion object {

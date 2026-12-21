@@ -37,7 +37,7 @@ describe('voice', () => {
     expect(statusLine(base({}, { installing: true, progress: 0.42 })).text).toContain('42%');
     expect(statusLine(base({ enabled: true, micName: 'Desk mic' }, { listening: true }))).toEqual({ text: 'Listening on Desk mic', tone: 'ok' });
     expect(statusLine(base({ enabled: true, micName: 'Desk mic' }, { micMissing: true })).tone).toBe('err');
-    expect(statusLine(base({ enabled: true }, { gaming: true })).text).toBe('Off in gaming mode. Coorbit listens again when it ends.');
+    expect(statusLine(base({ enabled: true }, { gaming: true })).text).toBe('Off in gaming mode. Orbithread listens again when it ends.');
     expect(statusLine(base()).text).toBe('Off');
   });
   it('listens Live or On demand (PROTOCOL 49.22)', () => {
@@ -105,7 +105,7 @@ describe('voice', () => {
   it('names the hotkey that answers', () => {
     const m = base().meeting;
     expect(hotkeyHint(m)).toBe('While a meeting is on, Alt+Space shows what to say. Press it twice to open the launcher.');
-    expect(hotkeyHint({ ...m, hotkeyName: '' })).toBe('While a meeting is on, the Coorbit hotkey shows what to say. Press it twice to open the launcher.');
+    expect(hotkeyHint({ ...m, hotkeyName: '' })).toBe('While a meeting is on, the Orbithread hotkey shows what to say. Press it twice to open the launcher.');
   });
   it('fills what an older agent leaves out of meeting and the model', async () => {
     const { meeting: _, model: _m, models: _h, ...old } = base();

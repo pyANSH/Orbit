@@ -82,7 +82,7 @@
     <li><form class="tged" onsubmit={(e) => { e.preventDefault(); saveMeet(); }} transition:slide={{ duration: ms(200) }}>
       <div class="row"><span class="lbl">When</span><label class="inl">a meeting starts in <input class="input num" type="number" min="1" max="15" bind:value={lead} aria-label="Minutes before" /> min</label></div>
       <div class="row"><span class="lbl">Then</span><span>show a card with a Join button on {host.here}</span></div>
-      <p class="hint sub">Uses your phone’s calendar. In Coorbit on your phone, turn on “Show my calendar on my PCs”.</p>
+      <p class="hint sub">Uses your phone’s calendar. In Orbithread on your phone, turn on “Show my calendar on my PCs”.</p>
       {@render foot()}
     </form></li>
   {/if}

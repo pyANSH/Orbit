@@ -227,7 +227,7 @@ internal fun PackCtx.cards(): List<Card> {
     val out = mutableListOf<Card>()
     for (d in st.visible) d.pending?.atInstant?.let { at ->
         out += Card(Actions.info(d.pending!!.action, d.customActions).iconRes, "${d.name}: ${Actions.info(d.pending!!.action, d.customActions).label.lowercase()}",
-            "in ${((at.toEpochMilli() - now()) / 60_000).coerceAtLeast(0)} min · open Coorbit to cancel", DarkTokens.warn)
+            "in ${((at.toEpochMilli() - now()) / 60_000).coerceAtLeast(0)} min · open Orbithread to cancel", DarkTokens.warn)
     }
     for (d in batteries) if (d.online && d.battery?.charging != true && BatteryLevel.of(d.battery) != BatteryLevel.NORMAL) {
         out += Card(R.drawable.ic_battery_low, "${d.name} ${Format.batteryText(d.battery)}", "Charge soon", levelColor(d))
@@ -249,7 +249,7 @@ internal fun PackCtx.cards(): List<Card> {
             listOfNotNull("This phone", n.latencyMs?.let { "$it ms" }).joinToString(" · "))
     }
     out += Card(R.drawable.ic_orbit, "${st.onlineCount} of ${st.totalCount} online",
-        st.lastSyncAt?.let { "Synced ${Format.relativeTime(it)}" } ?: "Coorbit", if (st.onlineCount > 0) DarkTokens.live else DarkTokens.offline)
+        st.lastSyncAt?.let { "Synced ${Format.relativeTime(it)}" } ?: "Orbithread", if (st.onlineCount > 0) DarkTokens.live else DarkTokens.offline)
     return out.take(10)
 }
 
@@ -363,7 +363,7 @@ internal class QuickPinsWidget : PackWidget(sizes(110 to 48, 250 to 48, 250 to 1
     @Composable
     override fun Body(c: PackCtx) {
         val pins = Quick.effective(c.s.quickPins, c.st.scenes, c.mainPc?.id).map { Quick.describe(it, c.st.devices, c.st.scenes) }
-        if (pins.isEmpty()) return Empty("Pin actions in Coorbit")
+        if (pins.isEmpty()) return Empty("Pin actions in Orbithread")
         val size = LocalSize.current
         val cols = (size.width / 62.dp).toInt().coerceIn(2, 6)
         val rows = (size.height / 52.dp).toInt().coerceIn(1, 3)

@@ -21,15 +21,15 @@ const FirewallFix = "firewall.allow"
 func FirewallState(port int) (state, detail string) {
 	exe, err := os.Executable()
 	if err != nil {
-		return "unknown", "Couldn't find Coorbit's own path"
+		return "unknown", "Couldn't find Orbithread's own path"
 	}
 	switch firewallRule(exe, port) {
 	case ruleOK:
-		return "ok", fmt.Sprintf("Coorbit's firewall rule lets your devices in on port %d", port)
+		return "ok", fmt.Sprintf("Orbithread's firewall rule lets your devices in on port %d", port)
 	case ruleDiffers:
-		return "bad", "Coorbit's firewall rule is turned off or for another port or copy of Coorbit"
+		return "bad", "Orbithread's firewall rule is turned off or for another port or copy of Orbithread"
 	case ruleMissing:
-		return "bad", "Windows Firewall has no rule letting your devices reach Coorbit"
+		return "bad", "Windows Firewall has no rule letting your devices reach Orbithread"
 	}
 	return "unknown", "Couldn't read the Windows Firewall rules"
 }

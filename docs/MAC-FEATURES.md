@@ -1,4 +1,4 @@
-# Coorbit features on macOS
+# Orbithread features on macOS
 
 ✅ works on Mac · ⚠️ works with a limit · ❌ won't work on Mac (reason). Everything is untested on a real Mac until
 the docs/MAC.md checklist has been run. Phone-only features (Android app, widgets, tiles, phone ↔ phone link, tags)
@@ -9,7 +9,7 @@ don't depend on the computer and work the same with a Mac.
 - ✅ Home groups Charging / Online / Offline, skeletons, empty state, compact popover layout, keyboard ↑/↓
 - ✅ Mac battery ("Charging · 64%", "Full", charge-limit "Unplug — 80%"); "AC" on desktops
 - ⚠️ Network line: type, IP, latency work. On macOS 14.4+ the Wi-Fi name comes from CoreWLAN once Location is
-  allowed (Coorbit asks for it for the laptop's location); without Location it stays blank (Apple hides it). Built,
+  allowed (Orbithread asks for it for the laptop's location); without Location it stays blank (Apple hides it). Built,
   not yet tried on a real Mac
 - ⚠️ Bluetooth devices paired to the Mac: name, kind, connected, last used, and the battery of a connected one as
   macOS shows it (`ioreg` BatteryPercent for Magic Keyboard / Mouse / Trackpad, `system_profiler` for AirPods and
@@ -24,8 +24,8 @@ don't depend on the computer and work the same with a Mac.
 - ⚠️ Lock: exact after you allow Accessibility once; until then it turns the display off (locks only if your Mac asks for the password immediately)
 - ⚠️ Sign out: macOS shows its own "quit apps" flow
 - ❌ Hibernate: macOS decides when to hibernate itself (`pmset hibernatemode` belongs to the system and changes how
-  sleep works, there is no "hibernate now"); Coorbit leaves it alone and Hibernate isn't offered
-- ⚠️ Coding mode's system power saver = Low Power Mode (Coorbit power saver, Coorbit's own mode, works on every Mac) (`pmset lowpowermode`, or `powermode` on Macs with High Power Mode), built, not yet
+  sleep works, there is no "hibernate now"); Orbithread leaves it alone and Hibernate isn't offered
+- ⚠️ Coding mode's system power saver = Low Power Mode (Orbithread power saver, Orbithread's own mode, works on every Mac) (`pmset lowpowermode`, or `powermode` on Macs with High Power Mode), built, not yet
   tried on a real Mac. Only on Macs that have it (read from `pmset -g custom`; listed only then). It needs root: the
   first time, macOS's own administrator prompt installs `/etc/sudoers.d/orbit-power`, a rule that lets your user run
   exactly `/usr/bin/pmset -a|-b|-c|-u lowpowermode|powermode 0|1|2` without a password (checked with `visudo`
@@ -50,7 +50,7 @@ don't depend on the computer and work the same with a Mac.
 - ✅ Custom commands, Wake-on-LAN sending, wake routing, learned MACs
 - ⚠️ Waking a Mac by Wake-on-LAN: only with "Wake for network access" on, reliable mainly on Ethernet/desktops
 - ✅ Menu bar Lock / Sleep, "Lock all PCs"
-- ⚠️ Walk-away lock: phones rarely stay Bluetooth-connected to a Mac unless Coorbit's Bluetooth link (below; built, not yet tried on a real Mac) holds one open, so it can misfire — leave off until tested
+- ⚠️ Walk-away lock: phones rarely stay Bluetooth-connected to a Mac unless Orbithread's Bluetooth link (below; built, not yet tried on a real Mac) holds one open, so it can misfire — leave off until tested
 - ✅ Charge-limit reminder
 
 ## Media, volume & audio
@@ -81,11 +81,11 @@ don't depend on the computer and work the same with a Mac.
 - ⚠️ Reply to phone notifications and press their buttons: in the dashboard's notification centre, or in the Mac
   notification (Reply, then Send: a UNTextInputNotificationAction, routed like a Windows toast's reply box). Built,
   not yet tried on a real Mac
-- ⚠️ Do Not Disturb sync (no public API for Focus; built, not yet tried on a real Mac): Coorbit reads the Focus you
+- ⚠️ Do Not Disturb sync (no public API for Focus; built, not yet tried on a real Mac): Orbithread reads the Focus you
   turn on by hand from `~/Library/DoNotDisturb/DB/Assertions.json`, which needs Full Disk Access (setup's
   permission list has the row; a scheduled Focus isn't seen). To let your other devices switch it, make two
   shortcuts in the Shortcuts app, each with one *Set Focus* action: **Orbit Focus On** (Do Not Disturb, On, until
-  turned off) and **Orbit Focus Off** (Do Not Disturb, Off); Coorbit runs them with `shortcuts run`. Without them it
+  turned off) and **Orbit Focus Off** (Do Not Disturb, Off); Orbithread runs them with `shortcuts run`. Without them it
   only silences its own notifications when your other devices go quiet
 
 ## Clipboard, links & files
@@ -122,7 +122,7 @@ don't depend on the computer and work the same with a Mac.
   Built, not yet tried on a real Mac
 - ⚠️ Remote mic (virtual cable) in either direction: built, not yet tried on a real Mac. Sending the Mac's mic asks
   for Microphone; receiving needs a virtual cable you install yourself (BlackHole, free, GPL-3.0; VB-CABLE for Mac
-  or Loopback work too), made the default microphone while it plays. Coorbit never installs a driver
+  or Loopback work too), made the default microphone while it plays. Orbithread never installs a driver
 
 ## Voice, Ask Claude and meetings
 - ⚠️ Voice commands ("Orbit, pause", wake word "Orbit", the microphone chosen in Settings, never the default device):
@@ -155,7 +155,7 @@ don't depend on the computer and work the same with a Mac.
   on it too), Control+Option (suggested for hands-free) or Control+Option+Command. Text is typed into the app in
   front as Unicode keyboard events once Shift, Control, Option and Command are let go. Both need Accessibility (the
   permission Lock asks for; setup's permissions page lists it): without it Settings says so beside the shortcut, the
-  text shows with **Copy**, and the shortcuts start working once macOS allows it (a restart of Coorbit may be needed).
+  text shows with **Copy**, and the shortcuts start working once macOS allows it (a restart of Orbithread may be needed).
   Not on the Mac: *Show at the pointer*
 
 ## Phone ↔ PC media links
@@ -163,30 +163,30 @@ don't depend on the computer and work the same with a Mac.
   not yet run on a Mac
 - ⚠️ Phone as the Mac's microphone, the Mac's sound on the phone, the phone's sound on the Mac's speakers: built, not
   yet tried on a real Mac. The phone's mic needs BlackHole (as above); the Mac's sound is captured with
-  ScreenCaptureKit (asks for Screen & System Audio Recording; macOS 15 may remind you monthly that Coorbit records the
+  ScreenCaptureKit (asks for Screen & System Audio Recording; macOS 15 may remind you monthly that Orbithread records the
   screen); the phone's sound plays on the default output through Audio Queue
 
 ## Day-to-day UX
 - ⚠️ Gaming mode's automatic switch: on while the frontmost app is a game (Games category in its Info.plist, or in
   a Steam library) with a window covering a display. Built, not yet tried on a real Mac
 - ✅ Quick row, scenes (incl. Goodnight), command palette (⌘K), Undo, hold-to-confirm, inline feedback, shortcuts, onboarding, light/dark, reduced motion
-- ✅ Setup's first page lists every macOS permission Coorbit uses with its state and a button (macOS's prompt, or the
+- ✅ Setup's first page lists every macOS permission Orbithread uses with its state and a button (macOS's prompt, or the
   right System Settings pane); Local Network can't be read by apps, so it says so
-- ✅ Coorbit Notes, AI agents (MCP server, hooks, the agent inbox): the same code on every PC
+- ✅ Orbithread Notes, AI agents (MCP server, hooks, the agent inbox): the same code on every PC
 
 ## The app itself
 - ✅ "Move to Applications" install, Open at Login, single instance, reopening shows the window
 - ✅ Menu bar item (click = popover, right-click = menu), dashboard window, ⌘C/⌘V/⌘W/⌘Q, ⌃⌥O global shortcut
-- ⚠️ Dock menu (Jump List) and unread badge: only while the window is open (Coorbit is menu-bar-only otherwise)
+- ⚠️ Dock menu (Jump List) and unread badge: only while the window is open (Orbithread is menu-bar-only otherwise)
 - ❌ Taskbar media buttons (no Mac equivalent)
 - ✅ App lock: PIN or Touch ID / password
 - ✅ Actionable notifications, consent prompts, settings, CLI (`Orbit.app/Contents/MacOS/Orbit status|devices|uninstall …`)
 - ✅ One universal app (Apple silicon + Intel), macOS 14+
 - ⚠️ Uninstall: `Orbit uninstall` is clean; dragging to the Trash leaves the Login Item entry (harmless)
-- ✅ Updating: open the new DMG; Coorbit offers Update in one click (no platform updates itself since 4.7)
+- ✅ Updating: open the new DMG; Orbithread offers Update in one click (no platform updates itself since 4.7)
 
 ## Connections & security
-- ✅ Tailscale: the App Store and Standalone apps (Coorbit runs the app's own executable as the CLI with
+- ✅ Tailscale: the App Store and Standalone apps (Orbithread runs the app's own executable as the CLI with
   `TAILSCALE_BE_CLI=1`; earlier builds opened the Tailscale app instead, so the Mac had no Tailscale address to
   listen on and phones couldn't reach it unless the Standalone app's CLI was installed) and Homebrew's `tailscale`
 - ✅ Home network (macOS may ask to allow incoming connections). A trusted network is recognised by its router's MAC and address range (`netstat -rn`, `arp -an`), not by `en0`; trusted before 4.9 → trust it once more in Settings → Connections. ⚠️ Not yet run on a real Mac (parsers tested with recorded output)

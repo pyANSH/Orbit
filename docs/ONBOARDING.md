@@ -7,7 +7,7 @@ flag); Settings → About → **Run setup again** opens the same two pages. Ever
 
 ## 1. The two pages (dashboard, `setup/Setup.svelte`)
 
-1. **What do you want to use Coorbit for?** — the features in seven groups (`lib/featuregroups.ts`: Everyday, Your
+1. **What do you want to use Orbithread for?** — the features in seven groups (`lib/featuregroups.ts`: Everyday, Your
    phone on your PC, Screens and control, Desk tools, Notes, Voice and meetings, For developers), each a card to
    pick, with three quick picks above them: **Just the basics** (Everyday, the first run's pick), **Everything**
    and **I'm a developer** (Everyday, For developers, Quick search and Clipboard history). A card with only some
@@ -21,19 +21,19 @@ flag); Settings → About → **Run setup again** opens the same two pages. Ever
    - **"Is ‘<Wi-Fi name>’ your home network?"** **Yes** / **Not here** (a cable: "Is this network your home
      network?"). The `lan` row's `fix` and `no` (PROTOCOL 20.9). Answered: a quiet tick "Home network · <name>".
    - Only the OS permissions still missing, each with its button (`FirstPerms` with `missingOnly`).
-   - What Coorbit fixes by itself (firewall, start with the computer, the listener) shows a line only when it failed,
+   - What Orbithread fixes by itself (firewall, start with the computer, the listener) shows a line only when it failed,
      with **Fix**. Nothing else is listed; with nothing to do the card reads "This PC is ready".
    - One closed line, **Away from home (optional)**: opens the short Tailscale explanation (install it on this
      device and the others, same account) and its buttons in place. With Tailscale connected: "Away from home: on".
    - The privacy line, then **Later** and **Continue**, which stay in view at the bottom; while something under
      This PC still waits, the bar says "This PC: N to check" and scrolls to it.
-   - Rows are filtered by the picked features (`ROW_FEATURES`); today every row also serves Coorbit itself, so all
+   - Rows are filtered by the picked features (`ROW_FEATURES`); today every row also serves Orbithread itself, so all
      of them show.
-2. **Add your phone** — the QR ("Scan it with Coorbit on your phone", where to get Coorbit) and, on a confirmed home
-   network, the 16-character code grouped in fours ("Or type this code in Coorbit on your Android phone, or on another
+2. **Add your phone** — the QR ("Scan it with Orbithread on your phone", where to get Orbithread) and, on a confirmed home
+   network, the 16-character code grouped in fours ("Or type this code in Orbithread on your Android phone, or on another
    PC"; the iPhone scans only). When a phone pairs the QR turns into "✓ <phone> is connected", the connection check
    (`POST /api/setup/test`) runs by itself and says something only about a device that failed, with its fix. Then
-   **Open Coorbit** (primary). **Back**, **Later**.
+   **Open Orbithread** (primary). **Back**, **Later**.
 
 Page 1 checks again every 3 s while it waits on something and when the window comes back (from System Settings).
 Without a way in yet (no confirmed home network, no Tailscale), the pairing code answers "Connect this PC to your
@@ -61,11 +61,11 @@ optional?:bool, fix?:{id, label}, no?:{id, label}, network?, wired?}`. 5.1: the 
 | `tailscale.running` | `status --json` answers, `BackendState` = `Running` | `tailscale.open` → starts the Tailscale app (Windows `tailscale-ipn.exe`, macOS `open -a Tailscale`) |
 | `tailscale.login` | logged in; detail “you@example.com · tailnet name” | `tailscale.open` (`NeedsLogin`: `tailscale.login` → `tailscale login` without a console, opens the browser) |
 | `tailscale.address` | this PC has a 100.x address; detail “100.101.102.103 · desk.tailnet.ts.net” | — |
-| `firewall` | Windows: Coorbit's inbound rule exists and is enabled (allow TCP <port> for Orbit.exe; private + Tailscale's profile); macOS: application firewall off, or on and Coorbit not blocked | Windows `firewall.allow` → adds the rule (one UAC prompt, the same helper the home-network transport uses); macOS `firewall.open` → System Settings → Network → Firewall |
-| `listen.tailscale` | Coorbit answers `GET http://<100.x>:<port>/health` from itself | `listen.restart` → re-binds the listeners |
+| `firewall` | Windows: Orbithread's inbound rule exists and is enabled (allow TCP <port> for Orbit.exe; private + Tailscale's profile); macOS: application firewall off, or on and Orbithread not blocked | Windows `firewall.allow` → adds the rule (one UAC prompt, the same helper the home-network transport uses); macOS `firewall.open` → System Settings → Network → Firewall |
+| `listen.tailscale` | Orbithread answers `GET http://<100.x>:<port>/health` from itself | `listen.restart` → re-binds the listeners |
 | `lan` (required only without Tailscale) | home network transport on and listening; on a current network neither confirmed nor answered it asks “Is “<network>” your home network?”, with or without Tailscale (5.1) | `lan.on` → turns it on (`lanAuto`, `lan.enabled`); `lan.trust.<tag>` → “Yes”: trusts that network, only while the PC is still on it, and turns it on; `lan.nothome.<tag>` → “Not here”: never asked again for that network, nothing served |
 | `os.<id>` | that OS permission granted | `os.<id>` → its System Settings page (existing `OpenOSPerm`) |
-| `autostart` | Coorbit starts with the computer | `autostart.on` |
+| `autostart` | Orbithread starts with the computer | `autostart.on` |
 | `phone.paired` | at least one phone paired | — (page 2 pairs) |
 
 ## 3. Pairing a phone from the PC over Tailscale (removed in 5.0.0)
@@ -73,7 +73,7 @@ optional?:bool, fix?:{id, label}, no?:{id, label}, network?, wired?}`. 5.1: the 
 Removed in 5.0.0: the PC no longer offers pairing to a phone. **Send to my phone** on the dashboard's *Your phone*
 slide, `GET`/`POST /api/pair/tailnet`, the phone's listener on TCP 17801 of its Tailscale address, its “Pair with
 <PC>?” dialog and notification, and Settings → Connections → *Pairing requests from PCs* are gone. A phone pairs by
-scanning the PC's QR code, or by typing the PC's address and code in Coorbit on the phone (PROTOCOL 19.2). Mixed
+scanning the PC's QR code, or by typing the PC's address and code in Orbithread on the phone (PROTOCOL 19.2). Mixed
 versions: PROTOCOL 37.
 
 ## 4. Android onboarding (two pages, HOMEFIRST)
@@ -81,7 +81,7 @@ versions: PROTOCOL 37.
 No welcome page, no Tailscale page, no test page, no done page. Settings → About → **Run setup again** opens the same
 two pages.
 
-1. **Connect to your PC** — one helper line (“On your PC: open Coorbit, then Add a phone.”), **Scan the code on your PC**
+1. **Connect to your PC** — one helper line (“On your PC: open Orbithread, then Add a phone.”), **Scan the code on your PC**
    (the camera is asked for then) and **Type a code instead** (the 16-character code the PC shows,
    `ABCD-EFGH-JKMN-PQRS`, PROTOCOL 20.1b: the phone finds the PC on the Wi-Fi by the existing discovery broadcast and
    pairs only with the PC whose key gives the typed check; a Tailscale address with the 8-character code is still
@@ -90,7 +90,7 @@ two pages.
    authenticated pings over whatever transport answers); it speaks only when that fails (“Can't reach it: …”, a hint,
    **Try again**) and otherwise moves on to page 2 by itself after about a second. **Skip for now** goes on without a
    PC; **Add another PC** scans again.
-2. **Allow the basics** — only what Coorbit needs for its basics: staying connected to the PC and showing its alerts,
+2. **Allow the basics** — only what Orbithread needs for its basics: staying connected to the PC and showing its alerts,
    and questions and calls from AI agents (`ui/Onboarding.kt`, `BasicsRows` in `ui/Permissions.kt`; the list is
    `PermFeatures.firstRun` in `:shared`):
    - **Notifications** (Android 13+ only; before that they are on unless turned off in Android's settings), one line
@@ -100,20 +100,20 @@ two pages.
      `BATTERY`: nothing is read, why calls and notifications need it, where to turn it off). On Android 13+ it follows
      the Notifications prompt by itself, so both are one guided flow; “Not now” skips it;
    - each with its own **Allow** and a tick once allowed; both can be skipped. There is no **Allow all**;
-   - under them one quiet line, “Coorbit asks for anything else only when you turn on a feature that needs it.”, then
+   - under them one quiet line, “Orbithread asks for anything else only when you turn on a feature that needs it.”, then
      the privacy line, the same words on Android, iPhone and Mac: “Your data stays on your own devices: on your home
      Wi-Fi, over Tailscale if you add it for away from home, or over Bluetooth between them. Nothing is sent to us or
      shared with anyone else.” and one sentence naming the exceptions (the phone's location comes from Android's
      location service, Google's on phones with Google services; Android's crash reports if the user allowed them; what
      the user sends to an AI agent on their PC), with **What leaves this device** (the short list of
      docs/TRANSPARENCY.md *Android app*);
-   - at the bottom, always enabled whatever was allowed: **Open Coorbit** (setup is marked done).
+   - at the bottom, always enabled whatever was allowed: **Open Orbithread** (setup is marked done).
 
    The camera for the QR scan on page 1 is asked when **Scan** is tapped. Nothing else is asked during first run.
 
 **Ask when it's turned on.** Every other permission is asked when the user turns on the feature that needs it, and
 nowhere earlier (`PermFeatures.OWNERS` is the one table of which feature needs which permission; a unit test fails
-when AndroidManifest.xml declares a permission no feature owns). Sensitive ones show Coorbit's prominent disclosure
+when AndroidManifest.xml declares a permission no feature owns). Sensitive ones show Orbithread's prominent disclosure
 first (Disclosure.kt). Where a feature can be on while its permission is missing (refused, turned on from another
 device, or taken away later in Android's settings), its page says so in one line with **Allow**:
 
@@ -143,18 +143,18 @@ for, with no buttons: each links to where that feature is turned on. A row opene
 PC's notification, Home's Nearby devices notice) shows with its button even when its feature is off.
 
 Before → after (a new person with one PC, not counting permission prompts): 5 pages and 6 taps (Continue, Next on
-the Tailscale page, Scan QR, Pair, Next on the test, Open Coorbit) → 2 pages and 3 taps (Scan, Pair, then Open Coorbit;
+the Tailscale page, Scan QR, Pair, Next on the test, Open Orbithread) → 2 pages and 3 taps (Scan, Pair, then Open Orbithread;
 page 1 moves on by itself).
 
-**Set up Coorbit on Home** (`ui/SetupBar.kt`). After first run, the first time Home opens it shows a card under the
-greeting (not a dialog): **Set up Coorbit**, one shown feature at a time in the Features page's group order (the same
+**Set up Orbithread on Home** (`ui/SetupBar.kt`). After first run, the first time Home opens it shows a card under the
+greeting (not a dialog): **Set up Orbithread**, one shown feature at a time in the Features page's group order (the same
 `Features.groups` table): icon, name, its line, **3 of 14** and a progress line. Its buttons: **Turn on** (the
 Features page's switch, `rememberFeatureSetter`); **Set up** instead when turning on asks for something
 (`FeatureTable.SETUP`: Calls and texts, Phone notifications, Calendar), which runs that disclosure and Android's prompt
 right on Home; **Keep it** when the feature is already on; **I don’t want it** (turns it off if on); **Later** (hides
 the card) and a back arrow. Each answer counts as a step and moves to the next undecided feature. After the last one:
-**Finishing up Coorbit** (about a second), then **Coorbit is set up** and **Done**, which closes the card for good. At the
-bottom, small: “Coorbit has no cloud. Your information stays on your devices and travels only between them — Coorbit
+**Finishing up Orbithread** (about a second), then **Orbithread is set up** and **Done**, which closes the card for good. At the
+bottom, small: “Orbithread has no cloud. Your information stays on your devices and travels only between them — Orbithread
 doesn’t send it anywhere or store it anywhere else.” Kept in the `orbit_ui` prefs: `setup_bar_decided` (the shown
 features answered), `setup_bar_later`, `setup_bar_done`.
 
@@ -168,21 +168,21 @@ the phone doesn't call it.
 ### iPhone
 
 Still two screens, same order as before (the permissions page first, then Home's welcome card with **Connect to your
-PC**). The permissions page no longer lists Tailscale as something Coorbit needs: “What Coorbit can use” (push and the
+PC**). The permissions page no longer lists Tailscale as something Orbithread needs: “What Orbithread can use” (push and the
 microphone rows), “Asked when needed” (Camera; Local Network, now “to reach your PCs over your home Wi-Fi”) and
 “Optional”: **Away from home** (On / Off, how to add Tailscale, **Get Tailscale**).
 
-Then, once a PC is paired, the first time Home opens it shows **Set up Coorbit**: a card at the top of Home, not a
+Then, once a PC is paired, the first time Home opens it shows **Set up Orbithread**: a card at the top of Home, not a
 sheet (ios/Orbit/SetupBar.swift, the steps in ios/Orbit/Core/SetupTour.swift). It steps through every feature this
 iPhone has, one at a time: the shared file's shown features with an iPhone part, in the groups' order (Files and
-photos, Find my devices, Media, Notifications, Phone microphone, Screens, Coorbit Notes, Meetings, AI agents), each
+photos, Find my devices, Media, Notifications, Phone microphone, Screens, Orbithread Notes, Meetings, AI agents), each
 with its symbol, name, line and “3 of 9”. **Turn on** flips its switch (Phone microphone also asks for the microphone
 then); Notifications says **Set up** and opens its page in Settings (relay address and the notifications permission),
 and counts as on when you come back with it on. **I don’t want it** turns it off; one that is already on offers
-**Keep it**. **Later** hides the card; back goes to the previous feature. After the last one, “Finishing up Coorbit”,
+**Keep it**. **Later** hides the card; back goes to the previous feature. After the last one, “Finishing up Orbithread”,
 then **Done** closes it for good (`setupTour.done` in UserDefaults; the decisions are `setupTour.decided`, Later is
-`setupTour.later`). Its footer: “Coorbit has no cloud. Your information stays on your devices and travels only between
-them — Coorbit doesn’t send it anywhere or store it anywhere else.” While it is closed Home shows “N of M features on”
+`setupTour.later`). Its footer: “Orbithread has no cloud. Your information stays on your devices and travels only between
+them — Orbithread doesn’t send it anywhere or store it anywhere else.” While it is closed Home shows “N of M features on”
 for this iPhone under the greeting; tapping it reopens the card at the first feature not decided yet. Each paired
 PC's row adds that PC's own count from the `features` on and off in its device entry (PROTOCOL 48.5); a PC that
 doesn't send them shows none (GET /api/features answers only on the PC itself, so the iPhone doesn't call it).
@@ -195,16 +195,16 @@ starting the microphone link, adding a Bluetooth device, **Scan QR** (the camera
 needs the camera. Or pair with Enter address and code.”), a PC asking for the camera, *Play on PC speakers* (Android's
 screen-capture consent, every time) and picking a Bluetooth tag (Android's companion-device chooser).
 
-## 5. Set up Coorbit on Home (dashboard, `homepage/SetupBar.svelte`)
+## 5. Set up Orbithread on Home (dashboard, `homepage/SetupBar.svelte`)
 
-Once setup is finished, Home shows **Set up Coorbit** at its top: a bar in the page, not a dialog. It walks every shown
+Once setup is finished, Home shows **Set up Orbithread** at its top: a bar in the page, not a dialog. It walks every shown
 feature this PC has (`shownHere`, in the groups' order, `lib/setupbar.ts barSteps`), one at a time: its icon, name,
 line and "3 of 14", over a progress line. **Turn on** is the Features page's switch (`switchShown`); a feature that
 sets up first says **Set up** and opens its page, and that counts as handled. A feature already on shows **On** with
 **Keep it**. **I don’t want it** turns it off when it's on and moves on. A back arrow goes one step back; **Later**
-puts the bar away. After the last feature, **Finishing up Coorbit** fills the line (at once with reduced motion), then
-says how many features are on, and **Done** closes the bar for good. At its bottom, small: “Coorbit has no cloud. Your
-information stays on your devices and travels only between them — Coorbit doesn’t send it anywhere or store it anywhere
+puts the bar away. After the last feature, **Finishing up Orbithread** fills the line (at once with reduced motion), then
+says how many features are on, and **Done** closes the bar for good. At its bottom, small: “Orbithread has no cloud. Your
+information stays on your devices and travels only between them — Orbithread doesn’t send it anywhere or store it anywhere
 else.”
 
 While the bar is closed Home shows this PC's **10 of 14 features on**; clicking it opens the bar again at the first

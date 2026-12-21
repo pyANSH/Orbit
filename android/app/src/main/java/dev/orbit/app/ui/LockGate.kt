@@ -42,7 +42,7 @@ fun LockGate(content: @Composable () -> Unit) {
         s == null -> Box(Modifier.fillMaxSize().background(Orbit.colors.bg))
         !s.appLock || unlocked || !canLock -> content()
         else -> {
-            val unlock: () -> Unit = { activity?.let { AppLock.authenticate(it, "Unlock Coorbit") { } } }
+            val unlock: () -> Unit = { activity?.let { AppLock.authenticate(it, "Unlock Orbithread") { } } }
             LaunchedEffect(Unit) { unlock() }
             LockScreen(unlock)
         }
@@ -58,7 +58,7 @@ private fun LockScreen(onUnlock: () -> Unit) {
     ) {
         LogoTile(44.dp)
         Spacer(Modifier.height(16.dp))
-        Text("Coorbit is locked", style = MaterialTheme.typography.titleLarge, color = c.text)
+        Text("Orbithread is locked", style = MaterialTheme.typography.titleLarge, color = c.text)
         Spacer(Modifier.height(20.dp))
         PrimaryButton("Unlock", onUnlock, Modifier.width(180.dp).height(44.dp), icon = R.drawable.ic_lock)
     }

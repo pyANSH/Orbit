@@ -61,15 +61,15 @@ func (m *memSendTo) Save(p string, d []byte) error { m.state[p] = d; return nil 
 func TestSendToEntries(t *testing.T) {
 	fs := &memSendTo{files: map[string]string{
 		"Mail recipient.MAPIMail": "",                       // Windows' own
-		"Fax (Coorbit).lnk":       "--some-other-program",   // a look-alike that isn't ours
-		"Old phone (Coorbit).lnk": sendToArgs("gone-phone"), // ours, device no longer paired
+		"Fax (Orbithread).lnk":       "--some-other-program",   // a look-alike that isn't ours
+		"Old phone (Orbithread).lnk": sendToArgs("gone-phone"), // ours, device no longer paired
 	}, state: map[string][]byte{}}
 	m := newSendToMgr(fs, "state.json")
 	targets := []server.SendTarget{{ID: "phone1", Name: "Pixel 8"}, {ID: "pc2", Name: `Desk: "big"/PC`}, {ID: "pc3", Name: "Pixel 8"}}
 	m.refresh(targets)
 	want := map[string]string{
-		"Mail recipient.MAPIMail": "", "Fax (Coorbit).lnk": "--some-other-program",
-		"Pixel 8 (Coorbit).lnk": sendToArgs("phone1"), "Desk bigPC (Coorbit).lnk": sendToArgs("pc2"), "Pixel 8 2 (Coorbit).lnk": sendToArgs("pc3"),
+		"Mail recipient.MAPIMail": "", "Fax (Orbithread).lnk": "--some-other-program",
+		"Pixel 8 (Orbithread).lnk": sendToArgs("phone1"), "Desk bigPC (Orbithread).lnk": sendToArgs("pc2"), "Pixel 8 2 (Orbithread).lnk": sendToArgs("pc3"),
 	}
 	if !mapsEqual(fs.files, want) {
 		t.Fatalf("files %v", fs.files)
@@ -81,26 +81,26 @@ func TestSendToEntries(t *testing.T) {
 		t.Fatal("rewrote unchanged entries")
 	}
 	// The user deletes one; a rename and an unpair come in: the deleted one stays deleted.
-	delete(fs.files, "Desk bigPC (Coorbit).lnk")
+	delete(fs.files, "Desk bigPC (Orbithread).lnk")
 	m.refresh([]server.SendTarget{{ID: "phone1", Name: "Pixel 9"}, {ID: "pc2", Name: "Desk"}})
-	want = map[string]string{"Mail recipient.MAPIMail": "", "Fax (Coorbit).lnk": "--some-other-program", "Pixel 9 (Coorbit).lnk": sendToArgs("phone1")}
+	want = map[string]string{"Mail recipient.MAPIMail": "", "Fax (Orbithread).lnk": "--some-other-program", "Pixel 9 (Orbithread).lnk": sendToArgs("phone1")}
 	if !mapsEqual(fs.files, want) {
 		t.Fatalf("after rename/delete: %v", fs.files)
 	}
 	// Remembered across restarts; forgotten once the device is unpaired (pairing again brings it back).
 	m2 := newSendToMgr(fs, "state.json")
 	m2.refresh([]server.SendTarget{{ID: "phone1", Name: "Pixel 9"}, {ID: "pc2", Name: "Desk"}})
-	if _, ok := fs.files["Desk (Coorbit).lnk"]; ok {
+	if _, ok := fs.files["Desk (Orbithread).lnk"]; ok {
 		t.Fatal("re-added an entry the user deleted")
 	}
 	m2.refresh([]server.SendTarget{{ID: "phone1", Name: "Pixel 9"}})
 	m2.refresh([]server.SendTarget{{ID: "phone1", Name: "Pixel 9"}, {ID: "pc2", Name: "Desk"}})
-	if fs.files["Desk (Coorbit).lnk"] != sendToArgs("pc2") {
+	if fs.files["Desk (Orbithread).lnk"] != sendToArgs("pc2") {
 		t.Fatalf("re-paired device: %v", fs.files)
 	}
 	// No devices: only our entries go.
 	m2.refresh(nil)
-	if !mapsEqual(fs.files, map[string]string{"Mail recipient.MAPIMail": "", "Fax (Coorbit).lnk": "--some-other-program"}) {
+	if !mapsEqual(fs.files, map[string]string{"Mail recipient.MAPIMail": "", "Fax (Orbithread).lnk": "--some-other-program"}) {
 		t.Fatalf("no devices: %v", fs.files)
 	}
 }
@@ -112,7 +112,7 @@ func TestSendToRenamed(t *testing.T) {
 		"Fax (Orbit).lnk":     "--some-other-program",
 	}, state: map[string][]byte{"state.json": []byte(`{"written":{"Pixel 8 (Orbit).lnk":"phone1","Desk (Orbit).lnk":"pc2"}}`)}}
 	newSendToMgr(fs, "state.json").refresh([]server.SendTarget{{ID: "phone1", Name: "Pixel 8"}, {ID: "pc2", Name: "Desk"}})
-	want := map[string]string{"Pixel 8 (Coorbit).lnk": sendToArgs("phone1"), "Fax (Orbit).lnk": "--some-other-program"}
+	want := map[string]string{"Pixel 8 (Orbithread).lnk": sendToArgs("phone1"), "Fax (Orbit).lnk": "--some-other-program"}
 	if !mapsEqual(fs.files, want) {
 		t.Fatalf("files %v", fs.files)
 	}

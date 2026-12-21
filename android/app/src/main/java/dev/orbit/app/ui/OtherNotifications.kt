@@ -47,7 +47,7 @@ fun OtherNotificationsPanel(onList: () -> Unit) {
     LaunchedEffect(Unit) { Inbox.load(context) }
     val items by Inbox.items.collectAsStateWithLifecycle()
     val listed = items.count { it.kind in LISTED }
-    SettingRow("Notifications in Coorbit", if (listed == 0) "None" else "$listed from your other devices",
+    SettingRow("Notifications in Orbithread", if (listed == 0) "None" else "$listed from your other devices",
         onList, icon = R.drawable.ic_bell, trailing = { Glyph(R.drawable.ic_chevron_right, Orbit.colors.muted, 16.dp) })
 }
 
@@ -70,7 +70,7 @@ fun OtherNotificationsSheet(vm: MainViewModel, settings: SettingsData, onDismiss
                 Row(Modifier.padding(start = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Notifications", style = MaterialTheme.typography.titleLarge, color = c.text)
-                        Text(if (settings.otherNotificationsInOrbit) "From your other devices · In Coorbit only" else "From your other devices",
+                        Text(if (settings.otherNotificationsInOrbit) "From your other devices · In Orbithread only" else "From your other devices",
                             style = MaterialTheme.typography.bodySmall, color = c.muted)
                     }
                     if (list.isNotEmpty()) TextBtn("Clear all", { Inbox.clear(context, LISTED) }, c.muted)

@@ -864,7 +864,7 @@ func (v *voiceState) catchAgain(dir string) error {
 	}
 	mk, ok := catchMarkOf(dir)
 	if !ok {
-		return errors.New("not a recording of Coorbit's")
+		return errors.New("not a recording of Orbithread's")
 	}
 	secs := 0
 	for _, name := range []string{recMeFile, recThemFile} {
@@ -1000,7 +1000,7 @@ func (v *voiceState) catchResume() {
 				continue
 			}
 			if _, err := os.Stat(filepath.Join(dir, recTranscript)); err != nil {
-				logf("voice: a recording an earlier Coorbit left has no transcript: reading it again from its sound")
+				logf("voice: a recording an earlier Orbithread left has no transcript: reading it again from its sound")
 				if err := v.catchAgain(dir); err != nil {
 					logf("voice: couldn't read it again: %v", err)
 				}

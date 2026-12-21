@@ -265,7 +265,7 @@
   {@render accept()}
 {:else}
   {#if share.needs.length}
-    <h3 class="label" id="s-share-needs">First, allow Coorbit</h3>
+    <h3 class="label" id="s-share-needs">First, allow Orbithread</h3>
     <p class="hint sub">Until then the mouse stays on {host.here}. This page updates when you come back.</p>
     <div class="group needs">
       {#each share.needs as n (n.id)}
@@ -282,7 +282,7 @@
   <div class="group">
     <div class="row" id="s-share-how"><Icon name="mouse" /><span class="grow">
       {#if share.how === 'keys'}Press {#each jumpKeys(share.back) as k, i (i)}{#if i}+{/if}<kbd>{k}</kbd>{/each} and an arrow key to move the mouse to the device on that side
-        <small>This desktop doesn’t let Coorbit see the mouse reach the side of the screen, so the keys take it over.</small>
+        <small>This desktop doesn’t let Orbithread see the mouse reach the side of the screen, so the keys take it over.</small>
       {:else}Push the mouse against the side where a device is, and it carries on there
         <small>Not in a corner or with a button held. The keyboard goes with it.</small>
       {/if}</span></div>
@@ -291,7 +291,7 @@
   </div>
 
   <h3 class="label" id="s-share-arrange">Where your devices are</h3>
-  <p class="hint sub">{share.devices.length ? 'Drag your devices to where they are around your screen.' : 'Your screen, as Coorbit sees it.'}{#if share.arrange}{' '}Drag one of {host.here}’s own screens to move it too: the display moves for real, as in the system’s display settings.{/if}</p>
+  <p class="hint sub">{share.devices.length ? 'Drag your devices to where they are around your screen.' : 'Your screen, as Orbithread sees it.'}{#if share.arrange}{' '}Drag one of {host.here}’s own screens to move it too: the display moves for real, as in the system’s display settings.{/if}</p>
   <div class="arr" class:dragging={!!drag?.moved} bind:this={box} bind:clientWidth={boxW} style:height={v ? `${v.h}px` : '0'}>
     {#if v && v.scale > 0}
       {#each share.screens as s (s.index)}
@@ -368,7 +368,7 @@
   {#if !share.devices.length}
     <div class="group">
       <div class="row"><Icon name="phone" /><span class="grow">Nothing to place yet
-        <small>Add an Android phone or another PC with Coorbit, and it shows up here to place beside your screen.</small></span>
+        <small>Add an Android phone or another PC with Orbithread, and it shows up here to place beside your screen.</small></span>
         <button type="button" class="btn sm press" onclick={() => openSheet('onboarding', 'phone')}><Icon name="plus" size={14} />Add a phone</button></div>
     </div>
   {:else}
@@ -417,7 +417,7 @@
       {#if d.admin || d.adminCan}
         <div class="row" data-pc={d.id}><Icon name="shield" /><span class="grow">Use the mouse on {d.name}’s permission prompts
           {#if d.admin}<small>On. The mouse and keyboard work on UAC prompts and admin windows on {d.name}. {host.here} keeps a key made from the admin password, not the password.</small>
-          {:else}<small>Type the admin password you set in Coorbit on {d.name} (Settings, Screens, Admin mode). Without it the mouse comes back here while a UAC prompt is open there.</small>
+          {:else}<small>Type the admin password you set in Orbithread on {d.name} (Settings, Screens, Admin mode). Without it the mouse comes back here while a UAC prompt is open there.</small>
             <form class="admin-pw" onsubmit={(e) => { e.preventDefault(); saveAdmin(d.id); }}>
               <input type="password" autocomplete="off" placeholder="Admin password" aria-label={`${d.name}’s admin password`} bind:value={adminPw[d.id]} disabled={adminBusy === d.id} />
               <button type="submit" class="btn sm press" disabled={!adminPw[d.id] || adminBusy === d.id}>{adminBusy === d.id ? 'Checking…' : 'Save'}</button>

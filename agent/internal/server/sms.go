@@ -207,7 +207,7 @@ func (s *Server) telephonyPhone(w http.ResponseWriter, r *http.Request, id strin
 	case !found || d.Source != "report" || !s.pairedPhone(d.ID):
 		writeErr(w, http.StatusNotFound, "unknown phone")
 	case !slices.Contains(d.Actions, model.ActSMS):
-		writeErr(w, http.StatusBadRequest, d.Name+" can't send messages or calls (update Coorbit on the phone and allow SMS and phone access)")
+		writeErr(w, http.StatusBadRequest, d.Name+" can't send messages or calls (update Orbithread on the phone and allow SMS and phone access)")
 	default:
 		return d, true
 	}

@@ -379,7 +379,7 @@ struct VaultFileRow: View {
             Button {
                 fetch {
                     try TransferCenter.keep($0)
-                    store.toast = "Saved in Files › Coorbit"
+                    store.toast = "Saved in Files › Orbithread"
                 }
             } label: {
                 Image(systemName: "arrow.down.circle").frame(minWidth: 44, minHeight: 44)
