@@ -578,6 +578,9 @@ func (s *Server) patchPaired(w http.ResponseWriter, r *http.Request) {
 			c.Devices[i].Perms = auth.FillPerms(c.Devices[i].Perms, c.Devices[i].Kind)
 		}
 		for p, d := range in.Perms {
+			if p == auth.PermPrompt && in.Trust != nil {
+				continue // only ever turned on by itself, never with a level (PROTOCOL 62)
+			}
 			c.Devices[i].Perms[p] = d
 		}
 		dev = c.Devices[i]

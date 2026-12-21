@@ -671,6 +671,7 @@ func (s *Server) Shutdown(ctx context.Context) error {
 		s.codingEnd() // the PC's settings come back (coding.go)
 		s.homeStop()  // cameras and devices let go, a clip being recorded finished (home.go)
 	}
+	s.talkStop() // the sessions Orbit continues in the background (agenttalk.go)
 	s.StopCalls()
 	s.StopMics()
 	s.StopPhoneLinks() // phone ↔ PC media streams (phonelink.go)

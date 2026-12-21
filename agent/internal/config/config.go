@@ -258,6 +258,11 @@ type AgentPrefs struct {
 	Ladder map[string]Ladder `json:"ladder,omitempty"`
 	// PresencePushOff: agents aren't told when the user leaves the PC or comes back (presence push).
 	PresencePushOff bool `json:"presencePushOff,omitempty"`
+	// Talk: the user may write to an agent's session from the dashboard and from devices with the agent_prompt
+	// permission. Content: Orbit keeps a session's code changes, command output and replies, in memory. Both off by
+	// default (PROTOCOL 62).
+	Talk    bool `json:"talk,omitempty"`
+	Content bool `json:"content,omitempty"`
 }
 
 // Ladder is the highest step per urgency: LadderIsland, LadderNotify or LadderRing ("" = LadderRing, the default).

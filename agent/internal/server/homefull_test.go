@@ -59,7 +59,7 @@ func TestHomeFull(t *testing.T) {
 	homeFull(p)
 	for _, perm := range auth.AllPerms {
 		want := auth.Allow
-		if perm == auth.PermRelay || perm == auth.PermRunSaved || perm == auth.PermWork { // denied until the person allows it: never raised
+		if perm == auth.PermRelay || perm == auth.PermRunSaved || perm == auth.PermWork || perm == auth.PermPrompt { // denied until the person allows it: never raised
 			want = auth.Deny
 		}
 		if p.Perms[perm] != want {

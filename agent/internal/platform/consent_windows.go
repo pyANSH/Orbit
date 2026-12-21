@@ -64,6 +64,7 @@ var permText = map[string]string{
 	auth.PermApprove:       "approve a command an AI agent wants to run on this PC",
 	auth.PermRunSaved:      "run a command you saved on this PC and see its output",             // PROTOCOL 57
 	auth.PermWork:          "use this PC for its heavy work: speech reading and Claude prompts", // PROTOCOL 61
+	auth.PermPrompt:        "write to an AI agent on this PC, which then works here",            // PROTOCOL 62
 	auth.PermMic:           "use its microphone as a microphone on this PC",                     // PROTOCOL 29
 	auth.PermListen:        "play this PC's sound on it",
 }

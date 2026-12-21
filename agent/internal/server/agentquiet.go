@@ -287,7 +287,8 @@ func (s *Server) agentSettings(c config.Config) map[string]any {
 		"questions": questionsMode(c), "quiet": q, "muted": append([]string{}, p.Muted...),
 		"fullPage": p.FullPage, "quietPriority": !p.QuietPriorityOff, "gaming": gaming, "gamingNow": s.gamingNow(p, now),
 		"quietNow": q.Active(now), "known": s.agentKnown(), "readNotifications": p.ReadNotifications,
-		"ladder": ladderView(p.Ladder), "presencePush": !p.PresencePushOff, "digestAt": digestAtView(c)}
+		"ladder": ladderView(p.Ladder), "presencePush": !p.PresencePushOff, "digestAt": digestAtView(c),
+		"talk": p.Talk, "content": p.Content}
 	if q.Active(now) {
 		out["quietUntil"] = q.Ends(now).UTC()
 	}
