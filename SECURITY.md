@@ -113,6 +113,11 @@ Especially interesting:
   web page) reading a command's text or making, changing or switching on one; a phone starting one without
   `run_saved`, or one not marked for phones; anything a phone sends becoming part of what runs; output reaching
   another device or the log;
+- heavy work on another PC (PROTOCOL 61): sound, a transcript or a prompt sent to anything but the chosen paired PC's own
+  address on the home network or the tailnet, or through a relay; a helper doing it for a device without `heavy_work`, or
+  keeping the sound or text after its job;
+- agents' jobs on another PC (PROTOCOL 64): one starting without `agent_jobs`, or a command not marked for agents;
+  anything the asking side sends becoming part of what runs; a job started twice after the connection failed;
 - a local, unprivileged process abusing Orbithread (named pipe, D-Bus, toast activation, loopback API, files it opens)
   to do something the user didn't ask for;
 - Orbithread changing the system in a way that isn't listed in [docs/TRANSPARENCY.md](docs/TRANSPARENCY.md) or isn't

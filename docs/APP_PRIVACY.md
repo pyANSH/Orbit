@@ -85,7 +85,7 @@ Suggested answers, for the maintainer to check before the Mac build goes to the 
 
 | Optional feature | Where the data goes | Counted as collected by us? |
 |---|---|---|
-| Claude features (Ask Claude, dictation cleanup, meetings) | Claude Code on the user's Mac, then Anthropic, under the user's account | No |
+| Claude features (Ask Claude, dictation cleanup, meetings) | Claude Code on the user's Mac, or on another of their paired computers if they chose one, then Anthropic, under the user's account | No |
 | Home: Tuya | Tuya's cloud, with the user's own cloud project | No |
 | Home: Google Drive | The user's Drive, with the user's own OAuth client | No |
 | Home: Home Assistant | The address the user typed | No |

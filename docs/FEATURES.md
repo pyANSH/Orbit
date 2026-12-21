@@ -153,7 +153,7 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   microphone ("Me") and what the PC plays ("Them") on the PC, with the speech model above. With *When a call
   starts* (*Ask* by default, needs voice commands on), a call in Zoom, Teams, Slack, Discord, a browser and other call
   apps that keeps the microphone 15 s shows "Meeting detected" on the island: **Start** or the Orbithread hotkey within 15 s
-  starts it (*Start by itself* starts it at once, with **Cancel**; *Off* does nothing); it stops when the call ends. Dictation apps such as Wispr Flow never count. When someone asks you something, "Orbit,
+  starts it (*Start by itself* starts it at once, with **Cancel**; *Off* does nothing); it stops when the call ends (a recorded one asks first). Dictation apps such as Wispr Flow never count. When someone asks you something, "Orbit,
   answer that" (or *Answer that* in Settings or the quick launcher, or the Orbithread hotkey, Alt+Space by default, during
   a meeting; press it twice to open the launcher) asks Claude and shows a reply you can say, in one to three
   sentences, on the island; it's never read aloud. With Ask Claude on, Claude follows the whole meeting in one
@@ -237,6 +237,20 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   Claude only picks from the commands Orbithread offers; lock, sleep, shut down, restart, ringing a phone and a device's own
   commands ask "Lock this PC?" on the island first. Only the words go, as text; never in a meeting, never for "Orbit"
   said in the middle of other speech. Usually about 2 seconds.
+- **A recording asks when it may be over.** No sound for 2 minutes, the call ended, or the laptop was closed and opened
+  again: the island asks "Stop the recording?" with **Stop** and **Keep going**, also for a recording you started by
+  hand. A call that comes back within a minute goes on in the same recording. While one window or screen is pictured the
+  island shows its name and a small preview, with **Change** (Windows and Mac).
+- **Only a small icon while you share your screen** where a share could show the island (older Windows, macOS 15 and
+  later, or *Show the island in screen shares* on): no words, transcript or answers. The recording's consent card stays.
+- **Answers for all ages.** Claude is told to keep violence, sexual content, offensive language and drugs out of what it
+  writes. Dictations and transcripts keep exactly what people said.
+- **Heavy work on another of your PCs** (off by default; Settings → Voice → *Heavy work runs on*). Dictation, meetings and
+  Claude's prompts can each run on this PC, on a paired PC you pick, or on *Automatic*: the strongest one that is free, by
+  measured speed, load, battery and connection. You can change the order and leave PCs out. The other PC must allow *Do
+  heavy work for this device*. Over your home network or Tailscale only; it deletes the sound and text when the job ends.
+  If it's off, slow or lost, this PC does the work and no words are lost. *Keep Claude out* stops everything that would
+  go to Claude ([PROTOCOL.md](PROTOCOL.md) 61).
 - **A model for each use.** Ask Claude, meetings, what Orbithread doesn't know and Dictation's cleanup each have their own
   Claude model (the quick ones default to the fastest, meetings keep the one you had). Meetings can be read by another
   speech model than commands, loaded only while a meeting is listened to, and so can Dictation (*Same as for commands*
@@ -546,9 +560,14 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
 ## AI agents
 
 - `orbit mcp`: an MCP server for Claude Code, Codex and other local agents. Tools: `notify`, `island`, `alert`,
-  `ask`, `get_answer`, `report`, `call_me`, `presence`, `calibrate_presence`, `reach_me`, `usage`, `notifications`, `coding_mode`, `power_hogs`, `kill_process`, and the Notes tools
+  `ask`, `get_answer`, `report`, `call_me`, `presence`, `calibrate_presence`, `reach_me`, `usage`, `notifications`, `coding_mode`, `power_hogs`, `kill_process`, `pc_jobs`, `pc_job_run`, `pc_job_check`, and the Notes tools
   (`notes_*`, `db_*`, `files_put`, `files_get`, `checklist`). The first use asks you to Allow "Orbithread MCP" once; Settings → AI agents →
   *Orbithread MCP connection* shows it connected, with Revoke ([PROTOCOL.md](PROTOCOL.md) 40) [PC]
+- Agents' jobs on your strongest PC (`pc_jobs`, `pc_job_run`, `pc_job_check`): an agent starts a test suite or build on
+  another of your PCs, reads its output while it runs and can stop it. Only commands you saved there and marked for
+  agents, in the project folder you chose; the PC needs the permission *Run its agents' jobs here*. Both are off until
+  you turn them on. *Get the newest code first* runs `git pull --ff-only` before it. No files are sent; a job whose PC
+  is lost is reported and never started again by itself ([PROTOCOL.md](PROTOCOL.md) 64) [PC]
 - An agent can read your recent phone notifications (`notifications`: "what did I miss?", "did Priya message me?").
   Off until you turn on Settings → AI agents → *Let AI agents read phone notifications*. Orbithread cleans them on the PC
   first: app, sender or chat name, text and time stay; one-time codes, phone numbers and other numbers of 4 or more
