@@ -17,6 +17,11 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 - **Back to your agent's chat.** A message, question or report from an agent running in T3 Code has an
   **Open in T3 Code** button on the island, the toast and in the Agent inbox: your PC wakes its screen and opens
   that very chat (after you sign in, if it was locked).
+- **Follow a Claude Code session and write to it.** Open a session in the Agent inbox, on the PC or on your Android
+  phone: its steps, the files it changed with their diffs, its output and replies, and a box to send it a message.
+  An ended session goes on in the background. Both are off until you turn them on in Settings → AI agents, and each
+  phone needs the new *Write to AI agents* permission. Claude Code still asks before it runs what it always asks about.
+  Codex and the other agents can be followed, not written to. Hooks in WSL: run `hook install claude --write` again.
 - **Your phone is a deck when you turn it sideways.** On Orbit Launcher's home, lay the phone on its side: music
   with an equalizer on the left, up to 12 of your shortcuts and commands as keys in the middle, and how much of
   your Claude Code and Codex limits is used, with how many agents are working, on the right. An agent's question

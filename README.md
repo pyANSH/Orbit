@@ -266,6 +266,12 @@ allow from the page that shows everything. If nobody
 answers in time (90 s at the PC, 10 min away), Claude asks in its terminal as usual: Orbithread never allows anything by
 itself. The Agent inbox lists the sessions running now, with each one's last steps (your prompts, the tools that ran).
 
+**Follow a session and write to it.** Open a session in the Agent inbox, on the PC or on your Android phone. In
+*Settings → AI agents* you can turn on two things, both off by default: seeing the code changes and output of Claude
+Code sessions, and writing to them. An open session gets your message through its own hook; an ended one continues in the
+background. A phone or another PC also needs its own *Write to AI agents* permission. Claude Code still asks before it
+runs what it always asks about. Codex and the other agents can be followed, not written to.
+
 Other agents work through their own hooks too. Codex's permission prompts get the same Allow / Deny; Gemini CLI,
 Cursor, GitHub Copilot CLI and opencode (1.x) get status and steps only, and you approve in the agent.
 

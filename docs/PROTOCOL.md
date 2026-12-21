@@ -857,6 +857,10 @@ Every route checks its permission; local session bypasses.
   device, also one paired before it existed and whatever `commands` says there (only a device whose every permission is
   `ask` gets `ask`). It means nothing for PCs, which are refused anyway. "Everything on the home network" (20.8) never
   raises it, and `allow` or `ask` here doesn't change the device's trust level.
+- `agent_prompt`: writing to an AI agent's session (section 62). Default: **deny** for every device, phones and PCs,
+  also one paired before it existed. No trust level turns it on, `ask` neither, and a `PATCH /api/paired/{id}` that
+  sets `trust` ignores an `agent_prompt` in the same request: it takes a request of its own. Setting a level turns it
+  off again. `allow` or `ask` here doesn't change the device's trust level.
 - A consent prompt covers one request: a second request with a different detail (another action, command or port)
   gets its own prompt, also while the first is still open. A device has at most 3 prompts waiting (shown or queued);
   a request past that is refused at once.
@@ -3310,9 +3314,11 @@ Authorization values and `Bearer` / `Basic` tokens, an address's `user:password@
 dropped. Prompts too.
 In memory only, with the session. The hook sends one line per tool: a command's first line (`⏎ +N more lines` when
 there are more), a file relative to the project, a search pattern, an address or a query, cut to 48 characters; for
-a tool it doesn't know (MCP tools, new tools) the name only. Never file contents, edits or tool output. Steps are
+a tool it doesn't know (MCP tools, new tools) the name only. A step never holds file contents, edits or tool output;
+those are kept apart from the steps, only for Claude Code and only once the user turned them on (62.3). Steps are
 listed, never shown or notified, also for a muted agent or in quiet hours. The dashboard shows the last step under a
-working session and all of them as a timeline (newest first) behind "N steps". The phone doesn't show them yet.
+working session and all of them as a timeline (newest first) behind "N steps"; the
+session's page (62) shows them on the dashboard and on Android.
 
 ### 42.5 Other agents' hooks
 
@@ -8079,3 +8085,103 @@ settings file (59).
 `GET /api/app/control` (55) adds `onTop`, always there; `PUT` takes it. True (the default): in front of every window. False:
 at the bottom of the windows and see-through where the page is transparent, as the desktop clock (58.6), in front only
 while the desktop itself is (Win+D). An open control screen changes at once. In the settings file it is `control.onTop`.
+
+## 62. A coding agent's session: following it and writing to it
+
+One session's page on the dashboard and on Android: state, steps, the files it changed with their diffs, its output
+and replies, and a box to write to it. Both parts are off until the user turns them on, on the PC the agent runs on
+(Settings → AI agents): *Write to Claude Code sessions* (`talk`) and *Show code changes and output* (`content`), in
+`GET / PUT /api/agent/settings` as booleans, in the settings file (59) as `agents.writeToSessions` and
+`agents.showChanges`. Code: agent `internal/server/agenttalk.go`, `agenttalk_content.go`,
+`internal/claudecode/resume.go`, CLI `cmd/orbit/hook_talk.go`; dashboard `components/AgentSessionView.svelte`,
+`lib/agentsession.ts`; Android `ui/AgentSessionPage.kt`, `shared/AgentSessions.kt`. Not on the iPhone yet: these
+routes are all it needs.
+
+**Which agents.** Claude Code only. Codex and the others have no supported way for another program to hand a message
+to a session that is open, so their sessions show state and steps, and `talk.code` is `agent`. Sessions on other
+machines (46) can be followed the same way, not written to and without diffs or output (`machine`).
+
+### 62.1 Reading
+
+`notify` permission, as the agent messages; during quiet settings of the device the same rules apply. An agent's
+token gets 403 on every route of 62.1 and 62.2.
+
+| Route | |
+|---|---|
+| `GET /api/agent/sessions` | `{sessions: AgentSession[], ended: AgentSession[]}` (42.4). `ended`: sessions that can be continued, newest first, without steps: at most 10, for 12 h, only while writing is on. Their `state` is `ended` |
+| `GET /api/agent/sessions/{id}` | `{session, ended, content, items, prompts, talk}`; the id percent-encoded. 404 `{"error":"that session isn't there any more"}` |
+
+- `session`: AgentSession with its `steps`. `content`: whether changes and output are kept at all.
+- `items`, oldest first: `{id, at, kind: diff|output|reply, tool?, title?, text?, added?, removed?, created?, failed?,
+  cut?, hidden?}`. `diff`: `title` is the file (inside the project: relative), `text` unified hunks (`@@ …`, then lines
+  starting with a space, `-` or `+`), `added` / `removed` count the whole change, `created` = a new file. `output`:
+  `title` is the command's one line, `failed` = it failed or was stopped. `reply`: what the agent said. `cut` = characters
+  left out of `text`; `hidden` = why there is no text: `secret` or `image`.
+- `prompts`, oldest first: AgentPrompt (62.2). At most 20 are kept.
+- `talk`: `{can, how?: live|resume, code?, text?, ask?}`: whether **this caller** can write now. `text` is for people
+  and should be shown as it is. `can` false, `code`: `off` (the setting), `agent`, `machine`, `hooks` (set up by an older
+  Orbithread, or the session started before), `headless` (a program's `claude -p`), `permission`, `ended` (can't be
+  continued). `can` true with `code` `quiet`: the session isn't listening, a message will wait. `ask`: the PC asks on its
+  screen first.
+
+Live: event `agenttalk {session: <id>}` on every change of a page, never with content. Read the page again.
+
+### 62.2 Writing
+
+Needs `agent_prompt` (19.5; default deny; `ask` = the PC asks on its screen, showing who, which session and the first
+120 characters). The dashboard on the PC itself always may.
+
+| Route | |
+|---|---|
+| `POST /api/agent/prompts` `{session, text, resume}` | → AgentPrompt. `text` ≤ 8,000 characters. `resume: true` says the sender knows that the session has ended and goes on in the background; without it an ended session is 409. 403 not allowed; 404 session gone; 409 with the reason in words: the setting is off, the session can't be written to, five messages wait already. With `ask` the answer takes up to 30 s. Don't repeat it by yourself after a timeout: read the page |
+| `DELETE /api/agent/prompts/{id}` | takes back a message nobody took yet, or stops the run it started: this PC, the device that sent it, or one with `allow`. 409: the session has it already |
+
+AgentPrompt: `{id, session, text, by, state, how: live|resume, reason?, running?, created, updated}`. `by` is the
+device's name. `state`:
+
+| | |
+|---|---|
+| `waiting` | on the PC; nobody took it. After 12 h it fails |
+| `sent` | handed to the session's hook, or the run is starting. **Not** confirmed |
+| `delivered` | the session said that it has it. `running`: a run in the background is at work on it |
+| `failed` | `reason` says why, in words. A message that was handed over and never confirmed says so: it may have arrived |
+| `cancelled` | taken back |
+
+Removing a device, or taking `agent_prompt` from it, stops its waiting messages.
+
+### 62.3 Code changes, output and replies
+
+Only for Claude Code on the PC itself (WSL too), and only while `content` is on: the hook's own answer from Orbithread
+says whether to send any (`{"content": true}`), so with it off nothing leaves the hook. `POST /api/x/v1/agent/hook/content
+{session, item}` with the agent's token. At most 16 KB of a change, 8 KB of output or a reply (the middle is left out),
+40 items and 256 KB a session. In memory only, gone with the session or when the setting is turned off; never logged,
+never in an event or a notification.
+
+Secrets are hidden twice, by the hook and again by Orbithread: a file that is one by its name (`.env`, private keys,
+credential files), a command that prints one and anything with a private key block are `hidden: secret` as a whole;
+in the rest the values of names like KEY, TOKEN, SECRET and PASSWORD, known token shapes, `Authorization` values and an
+address's password become `***`. It hides what it recognizes, nothing more: the setting says so.
+
+### 62.4 How a message reaches Claude Code
+
+**The session is open.** Claude Code's `SessionStart` and `Stop` hooks run `Orbit hook --talk` as `asyncRewake`
+hooks: they stay in the background (at most 12 h) and ask `GET /api/x/v1/agent/talk?session=&waiter=&wait=&first=`
+(the agent's token; `{state: message|open|unknown|none, id?, text?, by?}`). One waiter counts per session, the newest.
+Given a message, the hook writes it to stderr and exits with 2, which Claude Code takes as something to act on: at
+rest it starts a turn, at work it reads it after the running tool. The text carries the message's id, and Claude
+Code's next `UserPromptSubmit` hook brings that id back: only then is it `delivered`. A session at rest that doesn't
+within 60 s, or one at work within 30 min, makes it `failed`.
+
+**The session has ended** (its `SessionEnd` came, and nothing opened it again): Orbithread runs `claude -p --resume <id>`
+in the session's folder, the message on standard input, in WSL through `wsl.exe` in the same distribution. One run a
+session, three at once, at most 2 h, ended with everything it started when the user stops it or Orbithread quits.
+
+**Never both.** Claude Code doesn't refuse a second process on an open session, so Orbithread does: a session counts as
+open until each of its starts has had its end, and when in doubt the message waits.
+
+**Permissions stay.** Those are all the arguments: no permission mode and no flag that skips a question is ever
+passed. What Claude Code asks about in either way goes to the user as in 42.2; in a background run an unanswered
+question is a refusal.
+
+Hooks set up before this version are rewritten when Orbithread starts (42.3); hooks in WSL need `hook install claude
+--write` once more. Sessions already open then have to be started again.
