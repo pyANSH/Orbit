@@ -5,11 +5,11 @@ first comment (or as the text of a text post).
 
 ## Title
 
-Show HN: Coorbit – AI agents ask at your desk, ring your phone when you're away
+Show HN: Orbithread – AI agents ask at your desk, ring your phone when you're away
 
 ## Text
 
-Coorbit is a desktop agent (Go; Windows, Linux, macOS) and an Android app that let AI agents reach you where you are.
+Orbithread is a desktop agent (Go; Windows, Linux, macOS) and an Android app that let AI agents reach you where you are.
 GPL-3.0.
 
 It ships a stdio MCP server, so any MCP client can use it (Claude Code, Codex, Cursor). An agent calls `reach_me`
@@ -17,7 +17,7 @@ with a question. At the PC, it shows as a card on a small always-on-top island a
 Android phone gets a full-screen incoming call with the question and answer buttons. You answer from the phone or
 any PC.
 
-"Away" isn't screen lock or idle time. Once, you put the phone next to the PC and Coorbit records its Wi-Fi RSSI,
+"Away" isn't screen lock or idle time. Once, you put the phone next to the PC and Orbithread records its Wi-Fi RSSI,
 access point and Bluetooth reach. Then: input in the last 2 minutes means at the desk; a different access point,
 Bluetooth out of reach, or RSSI outside mean ± max(5 dB, 3·SD) means away (docs/PRESENCE.md).
 
@@ -28,7 +28,7 @@ including earbuds, lock, sleep, Wake-on-LAN, notifications, clipboard, files.
 Devices talk directly over your own Tailscale network. No server, no account, no telemetry.
 
 Limits: Tailscale is required. Calls ring Android only; the iPhone app is experimental and sideloaded. Builds aren't
-signed or notarized, and the Mac app is untested on real hardware. Coorbit doesn't hook into permission prompts: the
+signed or notarized, and the Mac app is untested on real hardware. Orbithread doesn't hook into permission prompts: the
 agent has to call its tools.
 
 https://github.com/pyANSH/Orbit

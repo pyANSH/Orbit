@@ -35,12 +35,12 @@ var settingForbid = []struct{ prefix, why string }{
 
 const (
 	whySecret  = "ids, keys and passwords are never in this file"
-	whyAccess  = "who may use this PC is set in Coorbit only, never from a file"
-	whyControl = "what lets another device see or control this PC is turned on in Coorbit only, never from a file"
+	whyAccess  = "who may use this PC is set in Orbithread only, never from a file"
+	whyControl = "what lets another device see or control this PC is turned on in Orbithread only, never from a file"
 	whyRuns    = "nothing that runs programs is taken from a file"
-	whyPath    = "programs and folders are set in Coorbit only"
-	whyThisPC  = "it belongs to one computer: set it in Coorbit"
-	whyWhat    = "Coorbit has no setting with that name"
+	whyPath    = "programs and folders are set in Orbithread only"
+	whyThisPC  = "it belongs to one computer: set it in Orbithread"
+	whyWhat    = "Orbithread has no setting with that name"
 )
 
 // settingForbidden is why key isn't taken.
@@ -118,7 +118,7 @@ func actionKeys(action string) func() []platform.LauncherKey {
 // What a switch needs on this PC before it can be turned on.
 func needsMic(_ *Server, c config.Config, v any) string {
 	if on, _ := v.(bool); on && c.Voice.Mic == "" {
-		return "choose a microphone in Coorbit first"
+		return "choose a microphone in Orbithread first"
 	} else if on && !voiceSupported() {
 		return "this PC can't do that"
 	}
@@ -190,20 +190,20 @@ const (
 // added here too, unless settingForbid's reasons speak against it.
 var settingKeys = slices.Concat([]settingKey{
 	// General and look
-	setBoolKey("autostart", "config", "autostart", "Coorbit starts when I sign in to this PC.", func(c config.Config) bool { return c.Autostart }),
+	setBoolKey("autostart", "config", "autostart", "Orbithread starts when I sign in to this PC.", func(c config.Config) bool { return c.Autostart }),
 	setBoolKey("notify", "config", "notify", "Notifications from my phone also show on this PC.", func(c config.Config) bool { return c.Notify }),
 	setBoolKey("location", "config", "location", "A laptop tells my other devices where it is.", func(c config.Config) bool { return c.Location }),
 	setIntKey("chargeLimit", "config", "chargeLimit", "Laptops: say when to unplug, at this battery level: 50 to 100, or 0 for never.", func(c config.Config) int { return c.ChargeLimit }),
 	setBoolKey("leftHomeNotice", "config", "leftHomeNotice", "Tell me when one of my phones leaves home.", func(c config.Config) bool { return c.LeftHomeNotice }),
-	setTextKey("theme.mode", "config", "theme.mode", "Coorbit's look: as the system, dark or light.", config.ThemeModes, func(c config.Config) string { return cmp.Or(c.Theme.Mode, "system") }),
-	setTextKey("theme.palette", "config", "theme.palette", "Coorbit's colour.", config.ThemePalettes, func(c config.Config) string { return cmp.Or(c.Theme.Palette, "mono") }),
-	setBoolKey("iosPush", "config", "labs.iosPush", "Push to an iPhone while Coorbit isn't open on it.", func(c config.Config) bool { return c.Labs.IOSPush }),
+	setTextKey("theme.mode", "config", "theme.mode", "Orbithread's look: as the system, dark or light.", config.ThemeModes, func(c config.Config) string { return cmp.Or(c.Theme.Mode, "system") }),
+	setTextKey("theme.palette", "config", "theme.palette", "Orbithread's colour.", config.ThemePalettes, func(c config.Config) string { return cmp.Or(c.Theme.Palette, "mono") }),
+	setBoolKey("iosPush", "config", "labs.iosPush", "Push to an iPhone while Orbithread isn't open on it.", func(c config.Config) bool { return c.Labs.IOSPush }),
 	setBoolKey("downloads.watch", "devflow", "watchDownloads", "Tell me when a long download is done.", func(c config.Config) bool { return c.WatchDownloads }),
 
 	// Notifications and Do Not Disturb
 	setTextKey("popups.mode", "config", "popups.mode", "Which notifications from my phone pop up here: the important ones, all or none.", []string{config.PopupsImportant, config.PopupsAll, config.PopupsNone}, func(c config.Config) string { return c.Popups.Policy() }),
 	setListKey("popups.apps", "config", "popups.apps", `Android apps that always pop up, by package ("com.whatsapp"; "sms" for texts).`, nil, func(c config.Config) []string { return c.Popups.Apps }),
-	setBoolKey("popups.inOrbitOnly", "config", "popups.inOrbitOnly", "My phone's notifications stay inside Coorbit, except those apps, texts, calls and codes.", func(c config.Config) bool { return c.Popups.InOrbitOnly }),
+	setBoolKey("popups.inOrbitOnly", "config", "popups.inOrbitOnly", "My phone's notifications stay inside Orbithread, except those apps, texts, calls and codes.", func(c config.Config) bool { return c.Popups.InOrbitOnly }),
 	setBoolKey("popups.quiet.hours", "config", "popups.quiet.hours", "Quiet hours: nothing pops up between the two times, every day.", func(c config.Config) bool { return c.Popups.Quiet.Hours }),
 	setTextKey("popups.quiet.from", "config", "popups.quiet.from", `They begin, like "22:00".`, nil, func(c config.Config) string { return cmp.Or(c.Popups.Quiet.From, config.QuietFrom) }),
 	setTextKey("popups.quiet.to", "config", "popups.quiet.to", `They end, like "07:00".`, nil, func(c config.Config) string { return cmp.Or(c.Popups.Quiet.To, config.QuietTo) }),
@@ -215,7 +215,7 @@ var settingKeys = slices.Concat([]settingKey{
 	// Clipboard, screenshots, the shared mouse
 	setBoolKey("clipboard.sync", "config", "clipboardSync", "What I copy on one device can be pasted on the others.", func(c config.Config) bool { return c.ClipboardSync }),
 	setBoolKey("clipboard.images", "clips", "images", "Pictures too.", func(c config.Config) bool { return !c.ClipImagesOff }),
-	setBoolKey("clipboard.history", "clips", "history", "Coorbit keeps what I copied lately. Off also forgets it.", func(c config.Config) bool { return !c.ClipHistoryOff }),
+	setBoolKey("clipboard.history", "clips", "history", "Orbithread keeps what I copied lately. Off also forgets it.", func(c config.Config) bool { return !c.ClipHistoryOff }),
 	setBoolKey("clipboard.codes", "clips", "otpIsland", "Sign-in codes from my phone show on the island, ready to copy.", func(c config.Config) bool { return !c.OtpIslandOff }),
 	setBoolKey("screenshots.fromPC", "pcshots", "on", "A screenshot taken here goes to my other devices' clipboards.", func(c config.Config) bool { return c.PCShots.On }),
 	setBoolKey("screenshots.fromPhone", "screenshots", "on", "Screenshots taken on my phone come to this PC.", func(c config.Config) bool { return !c.Screenshots.Off }),
@@ -247,7 +247,7 @@ var settingKeys = slices.Concat([]settingKey{
 		}
 		return config.ShortcutStyles[slices.IndexFunc(config.ShortcutStyles, func(s string) bool { return s != platform.ShortcutTiles })]
 	}),
-	setTextKey("island.accent", "config", "island.accent", `Its colour, like "#4f8cff"; "" is Coorbit's own.`, nil, func(c config.Config) string { return c.Island.Accent }),
+	setTextKey("island.accent", "config", "island.accent", `Its colour, like "#4f8cff"; "" is Orbithread's own.`, nil, func(c config.Config) string { return c.Island.Accent }),
 	setBoolKey("island.shortcuts", "config", "island.shortcuts", "My shortcuts are on it.", func(c config.Config) bool { return c.Island.Shortcuts }),
 	setBoolKey("island.floatShortcuts", "config", "island.floatShortcuts", "… in a pill of their own beside it.", func(c config.Config) bool { return c.Island.FloatShortcutsOn() }),
 	setBoolKey("island.floatStatus", "config", "island.floatStatus", "What is on (a recording, a timer) has a pill of its own beside it.", func(c config.Config) bool { return c.Island.FloatStatusOn() }),
@@ -276,8 +276,8 @@ var settingKeys = slices.Concat([]settingKey{
 	setTextKey("agents.quiet.to", "agents", "quiet.to", `They end, like "07:00".`, nil, func(c config.Config) string { return cmp.Or(c.Agents.Quiet.To, config.QuietTo) }),
 	setBoolKey("agents.quietPriority", "agents", "quietPriority", "An important call still gets through them.", func(c config.Config) bool { return !c.Agents.QuietPriorityOff }),
 	setListKey("agents.muted", "agents", "muted", "Agents that only ever write to the inbox, by name.", nil, func(c config.Config) []string { return c.Agents.Muted }),
-	setBoolKey("agents.fullPage", "agents", "fullPage", "Their alerts and calls open Coorbit's window over everything.", func(c config.Config) bool { return c.Agents.FullPage }),
-	setKey("agents.ladder", "agents", "ladder", "json", `How far a message may go, by how urgent it is: {"": {"low": "island", "normal": "notify", "urgent": "ring"}}; "" is every agent, a name that one; each step "island", "notify" or "ring". {} is Coorbit's own way.`, func(c config.Config) any {
+	setBoolKey("agents.fullPage", "agents", "fullPage", "Their alerts and calls open Orbithread's window over everything.", func(c config.Config) bool { return c.Agents.FullPage }),
+	setKey("agents.ladder", "agents", "ladder", "json", `How far a message may go, by how urgent it is: {"": {"low": "island", "normal": "notify", "urgent": "ring"}}; "" is every agent, a name that one; each step "island", "notify" or "ring". {} is Orbithread's own way.`, func(c config.Config) any {
 		if c.Agents.Ladder == nil {
 			return map[string]config.Ladder{}
 		}
@@ -297,7 +297,7 @@ var settingKeys = slices.Concat([]settingKey{
 	}),
 	setBoolKey("voice.mid", "voice", "mid", `"Orbit, …" also counts in the middle of a sentence.`, func(c config.Config) bool { return c.Voice.MidOn() }),
 	setBoolKey("voice.allowSleep", "voice", "allowSleep", "This PC may be put to sleep by voice.", func(c config.Config) bool { return c.Voice.AllowSleep }),
-	setListKey("voice.languages", "voice", "languages", "The languages I speak to Coorbit, at most 8, by code. Anything but English needs the speech model whisper-turbo or whisper-large.", langIDs(), func(c config.Config) []string { return c.Voice.Langs() }),
+	setListKey("voice.languages", "voice", "languages", "The languages I speak to Orbithread, at most 8, by code. Anything but English needs the speech model whisper-turbo or whisper-large.", langIDs(), func(c config.Config) []string { return c.Voice.Langs() }),
 	setTextKey("voice.model", "voice", "model", "The speech model: light is quickest, whisper-large the most careful and slowest.", config.SpeechModels, func(c config.Config) string { return c.Voice.Speech() }),
 	setListKey("voice.off", "voice", "off", "Voice commands that are turned off.", voiceIntents(), func(c config.Config) []string { return c.Voice.Off }),
 	setTextKey("voice.shortcutOpens", "voicekey", "launcher", "What the quick search shortcut does: opens the search box, or listens for one sentence.", []string{"search", "voice"}, func(c config.Config) string {
@@ -306,7 +306,7 @@ var settingKeys = slices.Concat([]settingKey{
 		}
 		return "search"
 	}, has(func(s *Server, c config.Config, v any) string { return needsMic(s, c, v == "voice") })),
-	setBoolKey("voice.fallback", "voicekey", "fallback", "What Coorbit doesn't understand goes to Claude.", func(c config.Config) bool { return c.Voice.Fallback.On }, has(needsVoice)),
+	setBoolKey("voice.fallback", "voicekey", "fallback", "What Orbithread doesn't understand goes to Claude.", func(c config.Config) bool { return c.Voice.Fallback.On }, has(needsVoice)),
 	setTextKey("voice.fallbackModel", "voicekey", "fallbackModel", docModel, nil, func(c config.Config) string { return c.Voice.FallbackModel() }),
 
 	// Asking Claude
@@ -315,14 +315,14 @@ var settingKeys = slices.Concat([]settingKey{
 	setBoolKey("voice.claude.followUp", "voice", "claude.followUp", "After an answer it listens for another question.", func(c config.Config) bool { return c.Voice.Claude.FollowUpOn() }),
 	setBoolKey("voice.claude.speak", "voice", "claude.speak", "Answers are read aloud.", func(c config.Config) bool { return c.Voice.Claude.SpeakOn() }),
 	setIntKey("voice.claude.speakRate", "voice", "claude.speakRate", "How fast: -5 to 5, 0 is normal.", func(c config.Config) int { return c.Voice.Claude.SpeakRate }),
-	setTextKey("voice.claude.speakEngine", "voice", "claude.speakEngine", "With the system's voices or Coorbit's natural one.", []string{config.SpeakWindows, config.SpeakNatural}, func(c config.Config) string {
+	setTextKey("voice.claude.speakEngine", "voice", "claude.speakEngine", "With the system's voices or Orbithread's natural one.", []string{config.SpeakWindows, config.SpeakNatural}, func(c config.Config) string {
 		if c.Voice.Claude.Natural() {
 			return config.SpeakNatural
 		}
 		return config.SpeakWindows
 	}, has(func(_ *Server, _ config.Config, v any) string {
 		if v == config.SpeakNatural && !naturalInstalled() {
-			return "install the natural voice in Coorbit first"
+			return "install the natural voice in Orbithread first"
 		}
 		return ""
 	})),
@@ -336,21 +336,21 @@ var settingKeys = slices.Concat([]settingKey{
 	setTextKey("voice.claude.naturalVoice", "voice", "claude.naturalVoice", `The natural voice: "F1" to "F5" or "M1" to "M5".`, nil, func(c config.Config) string { return cmp.Or(c.Voice.Claude.NaturalVoice, "F1") }),
 
 	// Meetings
-	setTextKey("voice.meeting.auto", "voice", "meeting.autoMode", "When a call starts: nothing, Coorbit asks whether to listen, or it starts by itself.", []string{config.MeetAutoOff, config.MeetAutoAsk, config.MeetAutoStart}, func(c config.Config) string { return c.Voice.Meeting.AutoMode() }),
+	setTextKey("voice.meeting.auto", "voice", "meeting.autoMode", "When a call starts: nothing, Orbithread asks whether to listen, or it starts by itself.", []string{config.MeetAutoOff, config.MeetAutoAsk, config.MeetAutoStart}, func(c config.Config) string { return c.Voice.Meeting.AutoMode() }),
 	setBoolKey("voice.meeting.shortcutAnswers", "voice", "meeting.hotkey", "In a meeting the quick search shortcut suggests an answer.", func(c config.Config) bool { return c.Voice.Meeting.HotkeyOn() }),
 	setBoolKey("voice.meeting.record", "voice", "meeting.record", "Meetings are recorded too.", func(c config.Config) bool { return c.Voice.Meeting.Record }),
 	setBoolKey("voice.meeting.recordAsks", "voice", "meeting.ask", "… only after I press Start recording.", func(c config.Config) bool { return c.Voice.Meeting.AskOn() }),
-	setTextKey("voice.meeting.consent", "voice", "meeting.consent", `The message to copy that tells the others (at most 500 characters); "" is Coorbit's own.`, nil, func(c config.Config) string { return c.Voice.Meeting.Consent }),
+	setTextKey("voice.meeting.consent", "voice", "meeting.consent", `The message to copy that tells the others (at most 500 characters); "" is Orbithread's own.`, nil, func(c config.Config) string { return c.Voice.Meeting.Consent }),
 	setIntKey("voice.meeting.keepDays", "voice", "meeting.keepDays", "Days until a recording's sound and pictures are deleted: 7, 30 or 90, or -1 for never. Notes stay.", func(c config.Config) int { return c.Voice.Meeting.Keep() }),
 	setTextKey("voice.meeting.instructions", "voice", "meeting.instructions", "What Claude should know in meetings: who I am, how I like to answer (at most 4000 characters).", nil, func(c config.Config) string { return c.Voice.Meeting.Instructions }),
 	setTextKey("voice.meeting.shots", "voice", "meeting.shots", "Pictures in a recording: of the meeting's window, the whole screen, or none.", []string{config.MeetShotsWindow, config.MeetShotsScreen, config.MeetShotsOff}, func(c config.Config) string { return c.Voice.Meeting.ShotsMode() }),
 	setBoolKey("voice.meeting.catchUp", "voice", "meeting.catch", "What was missed is read again after the meeting.", func(c config.Config) bool { return c.Voice.Meeting.CatchOn() }),
-	setIntKey("voice.meeting.readers", "voice", "meeting.readers", "How many stretches are read at once afterwards: 0 to 8, 0 lets Coorbit choose.", func(c config.Config) int { return c.Voice.Meeting.Readers }),
+	setIntKey("voice.meeting.readers", "voice", "meeting.readers", "How many stretches are read at once afterwards: 0 to 8, 0 lets Orbithread choose.", func(c config.Config) int { return c.Voice.Meeting.Readers }),
 	setTextKey("voice.meeting.model", "voicekey", "meetModel", docModel, nil, func(c config.Config) string { return c.Voice.MeetModel() }),
 	setTextKey("voice.meeting.speech", "voicekey", "meetSpeech", `The speech model for meetings; "" is the one for commands.`, withEmpty(config.SpeechModels), func(c config.Config) string { return c.Voice.Meeting.Speech }),
 
 	// Dictation
-	setBoolKey("dictation.on", "dictation", "on", "I speak and Coorbit types it where the cursor is.", func(c config.Config) bool { return c.Voice.Dictation.On }, has(needsDictation)),
+	setBoolKey("dictation.on", "dictation", "on", "I speak and Orbithread types it where the cursor is.", func(c config.Config) bool { return c.Voice.Dictation.On }, has(needsDictation)),
 	setTextKey("dictation.hold", "dictation", "hold", `The shortcut to hold while speaking; "" is none.`, nil, func(c config.Config) string { return c.Voice.Dictation.Hold }, has(dictShortcut)),
 	setTextKey("dictation.toggle", "dictation", "toggle", `The shortcut to press to start and to stop; "" is none.`, nil, func(c config.Config) string { return c.Voice.Dictation.Toggle }, has(dictShortcut)),
 	setTextKey("dictation.language", "dictation", "language", `The language dictations are in; "" is the ones of voice.languages.`, []string{"", config.SpeechEnglish, config.SpeechHindiEnglish}, func(c config.Config) string { return c.Voice.Dictation.Language }, has(dictModel)),
@@ -361,7 +361,7 @@ var settingKeys = slices.Concat([]settingKey{
 	setBoolKey("dictation.pointer", "dictation", "pointer", "What I say shows next to the mouse pointer.", func(c config.Config) bool { return c.Voice.Dictation.Pointer }, has(needsDictation)),
 
 	// Waking me before meetings
-	setIntKey("meetingWake.nudge", "wake", "nudge", `Minutes before a meeting Coorbit asks "Are you ready?": 0 to 120, 0 is never.`, func(c config.Config) int { return c.Wake().Nudge }),
+	setIntKey("meetingWake.nudge", "wake", "nudge", `Minutes before a meeting Orbithread asks "Are you ready?": 0 to 120, 0 is never.`, func(c config.Config) int { return c.Wake().Nudge }),
 	setIntKey("meetingWake.call", "wake", "call", "Minutes before it calls my phone if I didn't answer: 0 to 120, 0 is never.", func(c config.Config) int { return c.Wake().Call }),
 	setIntKey("meetingWake.last", "wake", "last", "Minutes before the last call if I'm still away: 0 to 120, 0 is never.", func(c config.Config) int { return c.Wake().Last }),
 	setIntKey("meetingWake.awayAfter", "wake", "awayAfter", "Minutes without mouse or keyboard that count as away: 1 to 60.", func(c config.Config) int { return c.Wake().AwayAfter }),
@@ -372,14 +372,14 @@ var settingKeys = slices.Concat([]settingKey{
 
 	// The control screen, the desktop clock, the music screen
 	setBoolKey("control.onTop", "control", "onTop", "The control screen is in front of every window, on black; false: behind them all, see-through.", func(c config.Config) bool { return !c.ControlScreen.Behind }),
-	setBoolKey("control.enabled", "control", "enabled", "The control screen, a page of controls on a second display, opens when Coorbit starts.", func(c config.Config) bool { return c.ControlScreen.Enabled },
+	setBoolKey("control.enabled", "control", "enabled", "The control screen, a page of controls on a second display, opens when Orbithread starts.", func(c config.Config) bool { return c.ControlScreen.Enabled },
 		has(func(_ *Server, c config.Config, v any) string {
 			if v == true && c.ControlScreen.Monitor == "" {
-				return "choose its display in Coorbit first"
+				return "choose its display in Orbithread first"
 			}
 			return ""
 		})),
-	layoutKey("control.theme", "theme", "text", "Its colours; orbit is the same as Coorbit.", config.ControlThemes, func(l config.ControlLayout) any { return l.Theme }),
+	layoutKey("control.theme", "theme", "text", "Its colours; orbit is the same as Orbithread.", config.ControlThemes, func(l config.ControlLayout) any { return l.Theme }),
 	layoutKey("control.accent", "colors.accent", "text", `Its accent colour, like "#4f8cff"; "" is the theme's own.`, nil, func(l config.ControlLayout) any { return l.Colors["accent"] }),
 	layoutKey("control.glow", "glow", "bool", "It takes the colour of the music's cover.", nil, func(l config.ControlLayout) any { return l.Glow }),
 	layoutKey("control.density", "density", "text", "How large things are on it.", config.ControlDensities, func(l config.ControlLayout) any { return l.Density }),
@@ -427,7 +427,7 @@ var settingKeys = slices.Concat([]settingKey{
 	setListKey("coding.efficiency.apps", "coding", "profile.efficiencyMode.apps", "… these. "+docPrograms, nil, func(c config.Config) []string { return c.CodingMode.Profile.EfficiencyMode.Apps }),
 	setListKey("coding.efficiency.protect", "coding", "profile.efficiencyMode.protect", "… never these. "+docPrograms, nil, func(c config.Config) []string { return c.CodingMode.Profile.EfficiencyMode.Protect }),
 	setListKey("coding.agents.processNames", "coding", "agents.processNames", "Programs that count as coding agents. "+docPrograms, nil, func(c config.Config) []string { return c.CodingMode.Agents.ProcessNames }),
-	setBoolKey("coding.agents.heavyRunPrompt", "coding", "agents.heavyRunPrompt", "Coorbit asks before an agent's heavy run.", func(c config.Config) bool { return c.CodingMode.Agents.HeavyRunPrompt }),
+	setBoolKey("coding.agents.heavyRunPrompt", "coding", "agents.heavyRunPrompt", "Orbithread asks before an agent's heavy run.", func(c config.Config) bool { return c.CodingMode.Agents.HeavyRunPrompt }),
 	setBoolKey("coding.watchdog.enabled", "coding", "watchdog.enabled", "Tell me when a program keeps the PC busy.", func(c config.Config) bool { return c.CodingMode.Watchdog.Enabled }),
 	setIntKey("coding.watchdog.cpuPercent", "coding", "watchdog.cpuPercent", "… over this much of the processor: 1 to 100.", func(c config.Config) int { return c.CodingMode.Watchdog.CPUPercent }),
 	setIntKey("coding.watchdog.gpuPercent", "coding", "watchdog.gpuPercent", "… or of the graphics card: 1 to 100.", func(c config.Config) int { return c.CodingMode.Watchdog.GPUPercent }),
@@ -449,7 +449,7 @@ var settingKeys = slices.Concat([]settingKey{
 	setIntKey("coding.nightSleep.afterIdleMinutes", "coding", "nightSleep.afterIdleMinutes", "… after this many idle minutes: 1 to 720.", func(c config.Config) int { return c.CodingMode.NightSleep.AfterIdleMinutes }),
 	setBoolKey("coding.nightSleep.onlyWhenNoAgentRunning", "coding", "nightSleep.onlyWhenNoAgentRunning", "… never while one still works.", func(c config.Config) bool { return c.CodingMode.NightSleep.OnlyWhenNoAgentRunning }),
 	setBoolKey("coding.meter.enabled", "coding", "meter.enabled", "Show what the PC draws and what Coding mode saves.", func(c config.Config) bool { return c.CodingMode.Meter.Enabled }),
-	setTextKey("coding.meter.source", "coding", "meter.source", "Where the watts come from; the smart plug itself is set up in Coorbit.", []string{codingmode.SourceNone, codingmode.SourceTuyaLocal, codingmode.SourceManual}, func(c config.Config) string { return c.CodingMode.Meter.Source }),
+	setTextKey("coding.meter.source", "coding", "meter.source", "Where the watts come from; the smart plug itself is set up in Orbithread.", []string{codingmode.SourceNone, codingmode.SourceTuyaLocal, codingmode.SourceManual}, func(c config.Config) string { return c.CodingMode.Meter.Source }),
 	setKey("coding.meter.manualWatts", "coding", "meter.manualWatts", "number", "The PC's watts, with manual-watts: 0 to 5000.", func(c config.Config) any { return c.CodingMode.Meter.ManualWatts }),
 	setKey("coding.meter.baselineWatts", "coding", "meter.baselineWatts", "number", "Its watts without Coding mode: 0 to 5000, 0 measures it.", func(c config.Config) any { return c.CodingMode.Meter.BaselineWatts }),
 	setKey("coding.meter.ratePerUnit", "coding", "meter.ratePerUnit", "number", "The price of a kWh: 0 to 1000.", func(c config.Config) any { return c.CodingMode.Meter.RatePerUnit }),
@@ -459,11 +459,11 @@ var settingKeys = slices.Concat([]settingKey{
 	// Privacy mode, the power saver, this PC's shortcuts
 	setBoolKey("privacy.auto", "privacy", "auto", "Private things are hidden by themselves while I share my screen.", func(c config.Config) bool { return !c.Privacy.AutoOff }),
 	{key: "saver.autoBelow", group: "saver", path: "autoBelow", kind: "int", apart: true,
-		doc: "Coorbit's power saver turns on when the battery falls to this level: 0 to 80, 0 is never.",
+		doc: "Orbithread's power saver turns on when the battery falls to this level: 0 to 80, 0 is never.",
 		get: func(s *Server, _ config.Config) any { return s.opt.Saver.Get().AutoBelow }},
-	shellKey("shortcuts.open", "hotkeyOn", "bool", "The shortcut that opens Coorbit works.", func(st ShellState) any { return st.HotkeyOn }, nil),
+	shellKey("shortcuts.open", "hotkeyOn", "bool", "The shortcut that opens Orbithread works.", func(st ShellState) any { return st.HotkeyOn }, nil),
 	shellKey("shortcuts.searchOn", "launcherOn", "bool", "Quick search and its shortcut are on.", func(st ShellState) any { return st.Launcher.On }, nil),
-	shellKey("shortcuts.search", "launcherKey", "text", `Quick search's shortcut; "" lets Coorbit choose.`, func(st ShellState) any { return st.Launcher.Key }, launcherKeys),
+	shellKey("shortcuts.search", "launcherKey", "text", `Quick search's shortcut; "" lets Orbithread choose.`, func(st ShellState) any { return st.Launcher.Key }, launcherKeys),
 	shellKey("shortcuts.meeting", "meetingKey", "text", `Starts and stops listening to a meeting; "" is none.`, func(st ShellState) any { return st.Meeting.Key }, actionKeys(platform.HotkeyMeeting)),
 	shellKey("shortcuts.record", "recordKey", "text", `Starts and stops recording one; "" is none.`, func(st ShellState) any { return st.Record.Key }, actionKeys(platform.HotkeyRecord)),
 	claudeShortcut("shortcuts.claude", "claudeKey", platform.HotkeyClaude, "Asks Claude by voice"),

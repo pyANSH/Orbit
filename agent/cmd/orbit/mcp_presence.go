@@ -24,21 +24,21 @@ func init() {
 
 var mcpPresenceTools = []map[string]any{
 	{"name": "presence", "description": "Is the user at this computer right now? Typing or using the mouse settles it; when the " +
-		"computer is idle Coorbit asks their phone (Wi-Fi signal against the benchmark taken next to the PC, Bluetooth reach, " +
+		"computer is idle Orbithread asks their phone (Wi-Fi signal against the benchmark taken next to the PC, Bluetooth reach, " +
 		"home Wi-Fi). Takes up to 10 s while idle. reach_me already uses it.",
 		"inputSchema": schema(map[string]any{})},
-	{"name": "calibrate_presence", "description": "Record the desk benchmark: Coorbit's island asks the user to put their phone " +
+	{"name": "calibrate_presence", "description": "Record the desk benchmark: Orbithread's island asks the user to put their phone " +
 		"next to the PC and measures its Wi-Fi signal and Bluetooth reach for ~20 s. Run it when the user asks, or when presence " +
 		"says there's no benchmark and the user is at the PC.",
 		"inputSchema": schema(map[string]any{})},
-	{"name": "reach_me", "description": "Reach the user the right way, through Coorbit: if they're at this computer, a question shows " +
+	{"name": "reach_me", "description": "Reach the user the right way, through Orbithread: if they're at this computer, a question shows " +
 		"as an urgent island card and notification here (and on their devices), no window; a message goes to the island plus a notification. If they're away from the " +
 		"PC, their phone rings: a question as a call (like call_me), a message alone as news, a normal call that Silent keeps quiet, " +
 		"at most one every 30 minutes (more news arrives as a notification). Use it instead of only writing in the terminal whenever you " +
 		"need the user's input, a decision or approval, or to tell them a substantial task finished or failed. With a question it " +
-		"waits for the answer like ask. Coorbit limits calls; when nothing rings it still delivers the message or question as a " +
+		"waits for the answer like ask. Orbithread limits calls; when nothing rings it still delivers the message or question as a " +
 		"notification and the answer says when a call is possible again: that's not an error, wait with get_answer. In the user's " +
-		"quiet hours, during a pause, in gaming mode or when they muted you, Coorbit only keeps the message and the answer says so: don't try another tool to get through.",
+		"quiet hours, during a pause, in gaming mode or when they muted you, Orbithread only keeps the message and the answer says so: don't try another tool to get through.",
 		"inputSchema": schema(map[string]any{
 			"message":  str("What happened or what you need, one or two short sentences. Required without question. When the user is away it becomes the call's title, so lead with the point."),
 			"question": str("A question that needs an answer (optional): one short line under 80 characters, shown in bold. With it, reach_me waits for the answer."),
@@ -64,7 +64,7 @@ func (s *mcpServer) presenceNow(ctx context.Context, tool string) (presenceAnswe
 	case err != nil:
 		return p, err
 	case st == http.StatusNotFound:
-		return p, errors.New("This Coorbit is too old to tell whether the user is at the PC. Update Coorbit.")
+		return p, errors.New("This Orbithread is too old to tell whether the user is at the PC. Update Orbithread.")
 	case st != http.StatusOK:
 		return p, refusal(st, b)
 	}
@@ -97,7 +97,7 @@ func (s *mcpServer) calibrateTool(ctx context.Context, _ json.RawMessage) (strin
 	case err != nil:
 		return "", err
 	case st == http.StatusNotFound:
-		return "", errors.New("This Coorbit is too old for the desk benchmark. Update Coorbit.")
+		return "", errors.New("This Orbithread is too old for the desk benchmark. Update Orbithread.")
 	case st == http.StatusConflict:
 		return "", errors.New("Not recorded: " + apiError(b))
 	case st != http.StatusOK:

@@ -144,7 +144,7 @@ extension AgentClient {
         do {
             return try JSONDecoder().decode(Out.self, from: data)
         } catch {
-            throw APIError(message: "Coorbit on this iPhone can't read the reply from \(name ?? host). Update Coorbit on both.", kind: .badAnswer)
+            throw APIError(message: "Orbithread on this iPhone can't read the reply from \(name ?? host). Update Orbithread on both.", kind: .badAnswer)
         }
     }
 }

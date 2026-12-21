@@ -120,7 +120,7 @@
   {#if live.config.lanPrompt}
     <section class="lan" transition:fade={{ duration: ms(200) }} aria-labelledby="lan-h">
       <span class="li"><Icon name="wifi" size={18} /></span>
-      <div><h2 id="lan-h">Allow Coorbit on your home network?</h2>
+      <div><h2 id="lan-h">Allow Orbithread on your home network?</h2>
         <p>Your phone reaches {host.here} over your home Wi-Fi (encrypted, paired devices only).{#if host.lanAsk}{' '}{host.lanAsk[0].toUpperCase() + host.lanAsk.slice(1)}.{/if}</p></div>
       <button type="button" class="btn sm primary press" disabled={lanBusy} onclick={async () => { lanBusy = true; await allowLan(); lanBusy = false; }}>Allow</button>
     </section>
@@ -128,7 +128,7 @@
   {#if barOn}
     <SetupBar {steps} />
   {:else if guide.onboarded && bar.loaded && count.of > 0}<!-- not before the bar's state is read: no chip in its place for a moment -->
-    <p class="fc"><button type="button" class="chip press" onclick={chip} title={firstOpen(steps, bar.state.seen) < steps.length ? 'Set up Coorbit' : 'Settings → Features'}><Icon name="toggle" size={14} /><span>{countLine(count)}</span><Icon name="chevron_right" size={14} /></button></p>
+    <p class="fc"><button type="button" class="chip press" onclick={chip} title={firstOpen(steps, bar.state.seen) < steps.length ? 'Set up Orbithread' : 'Settings → Features'}><Icon name="toggle" size={14} /><span>{countLine(count)}</span><Icon name="chevron_right" size={14} /></button></p>
   {/if}
   <!-- each card goes with its feature (Settings → Features, lib/features.ts FEATURE_UI) -->
   {#if featureOn('files')}<Transfers />{/if}<!-- file transfers, PROTOCOL 43 -->

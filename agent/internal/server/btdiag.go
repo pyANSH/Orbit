@@ -187,8 +187,8 @@ func yesNo(b bool) string {
 func (d BTDiag) text(version, pc string) string {
 	var b strings.Builder
 	w := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
-	w("Coorbit %s on %s — Bluetooth diagnostics (%s)", version, pc, time.Now().Format(time.RFC3339))
-	w("Coorbit Bluetooth switch: %s", map[bool]string{true: "on", false: "off"}[d.Enabled])
+	w("Orbithread %s on %s — Bluetooth diagnostics (%s)", version, pc, time.Now().Format(time.RFC3339))
+	w("Orbithread Bluetooth switch: %s", map[bool]string{true: "on", false: "off"}[d.Enabled])
 	radio := "none"
 	if d.Radio.Present {
 		radio = "present, " + map[bool]string{true: "on", false: "OFF"}[d.Radio.On]
@@ -204,12 +204,12 @@ func (d BTDiag) text(version, pc string) string {
 	w("Open Bluetooth links: %s", cmp.Or(strings.Join(links, ", "), "none"))
 	w("Phones bonded with this PC in Windows:%s", map[bool]string{true: " none", false: ""}[len(d.Bonded) == 0])
 	for _, p := range d.Bonded {
-		w("  %s  %s  connected: %s%s", p.Name, p.Addr, yesNo(p.Connected), map[bool]string{true: "  = Coorbit " + p.Orbit, false: ""}[p.Orbit != ""])
+		w("  %s  %s  connected: %s%s", p.Name, p.Addr, yesNo(p.Connected), map[bool]string{true: "  = Orbithread " + p.Orbit, false: ""}[p.Orbit != ""])
 	}
 	if d.BondedErr != "" {
 		w("  (couldn't list: %s)", d.BondedErr)
 	}
-	w("Coorbit phones:%s", map[bool]string{true: " none", false: ""}[len(d.Phones) == 0])
+	w("Orbithread phones:%s", map[bool]string{true: " none", false: ""}[len(d.Phones) == 0])
 	for _, p := range d.Phones {
 		w("  %s  Bluetooth name %q  address %s  last over Bluetooth: %s", p.Name, p.BtName,
 			cmp.Or(p.BtAddr, "not learnt yet"), cmp.Or(p.LastBT, "never (since start)"))

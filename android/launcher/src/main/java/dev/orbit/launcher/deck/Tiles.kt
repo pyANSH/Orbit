@@ -201,7 +201,7 @@ fun Modifier.tileSemantics(tile: TileControl): Modifier = semantics(mergeDescend
     role = Role.Button
     stateDescription = tile.line
     liveRegion = LiveRegionMode.Polite
-    onClick(if (tile.watching) "Open in Coorbit" else if (tile.shortcut.hold) "Hold to run" else "Run") { tile.click(); true }
+    onClick(if (tile.watching) "Open in Orbithread" else if (tile.shortcut.hold) "Hold to run" else "Run") { tile.click(); true }
     // A double-tap explains, a double-tap-and-hold runs: the same two steps as a finger.
     if (tile.shortcut.hold) onLongClick("Run") { tile.hold(); true }
 }

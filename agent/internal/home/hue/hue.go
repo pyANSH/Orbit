@@ -29,7 +29,7 @@ import (
 var ErrLinkButton = errors.New("press the round button on the Hue bridge, then try again within 30 seconds")
 
 // ErrUnauthorized: the bridge doesn't know the saved user any more (it was removed in the Hue app).
-var ErrUnauthorized = errors.New("the Hue bridge doesn't accept Coorbit any more: link it again")
+var ErrUnauthorized = errors.New("the Hue bridge doesn't accept Orbithread any more: link it again")
 
 const maxBody = 4 << 20
 

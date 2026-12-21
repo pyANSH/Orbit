@@ -1,6 +1,6 @@
-# Coorbit Notes
+# Orbithread Notes
 
-Coorbit Notes is a vault of Markdown notes and files that lives in a plain folder on each PC, stays in sync between
+Orbithread Notes is a vault of Markdown notes and files that lives in a plain folder on each PC, stays in sync between
 paired PCs, and that people (dashboard, phones) and AI agents (MCP) read and write. It is Obsidian compatible: open
 the same folder in Obsidian and everything works both ways.
 
@@ -28,13 +28,13 @@ the same folder in Obsidian and everything works both ways.
   meeting's date and meeting), dates as the reading view shows them with the year. Links to the web stay links;
   links inside the vault and tags are plain text; a meeting's line of screenshot links is its count ("69
   screenshots, in shots/"). Pictures are loaded first, as wide as the text (at most 105 mm high), each with its
-  caption; no picture, table row or task is cut across pages and no heading is left at the foot of one. Coorbit's
+  caption; no picture, table row or task is cut across pages and no heading is left at the foot of one. Orbithread's
   window on Windows saves it to Downloads itself (`POST /api/app/pdf`, section 3)
   and says "Saved to Downloads" with **Show in folder**; anywhere else the browser's print window opens ("Save as
-  PDF"). Not in Coorbit's Mac window (WKWebView can't print a page).
+  PDF"). Not in Orbithread's Mac window (WKWebView can't print a page).
 - The phones read the same paths and show the pictures in place (a tap opens one full screen); there, in
   `![[picture.png|300]]` a number after the bar is a size, not a caption.
-- Files open inside Coorbit, by their extension (the same table on the PC, `lib/fileview.ts`, and on Android,
+- Files open inside Orbithread, by their extension (the same table on the PC, `lib/fileview.ts`, and on Android,
   `VaultFiles.kt`): pictures large; sound (wav, mp3, m4a, aac, ogg, opus, flac) and video (mp4, webm, mkv, mov) in
   a player with 1×, 1.5×, 2×; a PDF as pages; text and code (txt, log, csv, json, yaml, xml, …) as plain monospace
   text up to 2 MB; `.md` as a note. Anything else shows its name and size with **Download** (PC) or **Open with
@@ -48,8 +48,8 @@ the same folder in Obsidian and everything works both ways.
   moves to `.trash/<date time>/…`.
 - Writes from another device, an AI agent or sync (v5.1.1): a file they replace with other bytes is first moved to
   `.trash/<date time>/…` as a delete is, so it can be brought back. Edits in the dashboard on this PC replace the
-  file as before (no copy per save). Coorbit empties its `.trash` folders after 30 days (counted at the earliest from
-  the first time 5.1.1 tidied that `.trash`, noted in `.trash/.orbit-kept-since`, so what an older Coorbit kept for ever
+  file as before (no copy per save). Orbithread empties its `.trash` folders after 30 days (counted at the earliest from
+  the first time 5.1.1 tidied that `.trash`, noted in `.trash/.orbit-kept-since`, so what an older Orbithread kept for ever
   isn't lost at once). Its part of `.trash` holds at most 2 GB: at that, a write or delete from another device, an
   agent or sync that needs a copy there is refused (507 "The notes trash is full…") and nothing is removed for it,
   while a delete by the user on this PC goes on and removes the oldest dated folders to make room. Other apps'
@@ -84,7 +84,7 @@ Two mounts with the same handlers:
 
 - `/api/vault/…` — the dashboard on this PC, and paired devices holding the **files** permission (`allow`; `ask`
   isn't prompted for background work: such devices get 403).
-- `/api/x/v1/vault/…` — Coorbit's MCP server (`Orbit mcp`, docs/PROTOCOL.md 40) with its token: reads and writes.
+- `/api/x/v1/vault/…` — Orbithread's MCP server (`Orbit mcp`, docs/PROTOCOL.md 40) with its token: reads and writes.
 
 Paths go in the `path` query parameter (URL-encoded). Errors are `{"error": "…"}` with 400 (bad path / input), 404,
 409 (`ifHash` mismatch, or the name is taken), 413 (too big). A bad path: absolute, `.` / `..` or hidden (dot)
@@ -109,7 +109,7 @@ segments, control or bidi characters, `<>:"|?*`, a trailing space or dot, or a W
 | GET | `/api/vault/file?path=&download=1` | | the bytes (`Content-Type` from the extension; `download=1` → attachment). Images, PDFs, audio, video, text show inline. `Range: bytes=…` → 206 with `Content-Range` (416 when nothing is there): sound and video stream and seek |
 | PUT | `/api/vault/file?path=&ifNew=1` | raw bytes (≤ 512 MB) | Entry. `ifNew=1` → 409 if taken |
 | POST | `/api/vault/upload?folder=` | raw bytes, header `X-Orbit-Name: <url-encoded file name or relative path>` | Entry, at a free name in `folder` (default `Files`). A relative path (`Trip/day 1.md`) keeps its folders: bulk import of a folder = one upload per file |
-| POST | `/api/vault/import?folder=` | a `.zip` (≤ 512 MB) | `{folder, imported, databases, skipped: [{path, reason}]}`. Bulk import: every entry lands under `folder` (default `Imported/<zip time>`), never over an existing file. Notion exports are cleaned up (the 32-hex ids in names and links go) and each Notion database (CSV + row pages) becomes a Coorbit database (`databases` counts them); Obsidian vaults work as they are (`.obsidian/` is skipped) |
+| POST | `/api/vault/import?folder=` | a `.zip` (≤ 512 MB) | `{folder, imported, databases, skipped: [{path, reason}]}`. Bulk import: every entry lands under `folder` (default `Imported/<zip time>`), never over an existing file. Notion exports are cleaned up (the 32-hex ids in names and links go) and each Notion database (CSV + row pages) becomes an Orbithread database (`databases` counts them); Obsidian vaults work as they are (`.obsidian/` is skipped) |
 | GET | `/api/vault/dbs` | | `{dbs: [{path, name, description, fields, rows}]}` |
 | POST | `/api/vault/dbs` | `{path, name, description?, fields}` | DB (creates or updates the schema) |
 | POST | `/api/vault/query` | `{path, where?, sort?, limit?, text?}` | `{db?: DB, rows: [{path, title, props, mtime, hash}]}` |
@@ -124,7 +124,7 @@ segments, control or bidi characters, `<>:"|?*`, a trailing space or dot, or a W
 | PUT | `/api/vault/settings` | `{dir?, sync?, checklistDays?}` | same (dashboard only). `checklistDays`: 1, 3, 7, 30, or 0 = until deleted (section 8). `dir` (also `/api/vault/relocate`) may not be a drive's root, the home folder or above, a Startup folder, a hidden folder in the home folder (`.config`, `.local`, `.ssh`…), `AppData` (Windows), `~/Library` (macOS; its iCloud and Google Drive folders are fine), the system's settings and cache folders, or Documents or Desktop themselves (400) |
 | POST | `/api/vault/reveal` | `{path}` | `{ok}` show the note or file in this computer's file manager (dashboard only); 400 for an empty path |
 | POST | `/api/vault/sync` | | `{ok}` sync with every peer now (dashboard only) |
-| POST | `/api/app/pdf` | `{title}` or `{show: true}` | Download as PDF in Coorbit's window on Windows (dashboard only; docs/PROTOCOL.md "A note as a PDF"): `{ok, native, name}` |
+| POST | `/api/app/pdf` | `{title}` or `{show: true}` | Download as PDF in Orbithread's window on Windows (dashboard only; docs/PROTOCOL.md "A note as a PDF"): `{ok, native, name}` |
 
 AI agents only (`/api/x/v1/vault/…`):
 
@@ -136,13 +136,13 @@ PC ↔ PC sync only (a paired PC's token, files permission):
 | POST | `/api/vault/sync/poke` | | `{ok}` "my vault changed": the receiver pulls from the sender soon |
 
 Live updates: the dashboard's event stream sends `{"type":"vault"}` (no body) whenever the vault changed (local
-writes, sync, edits made outside Coorbit when noticed); the dashboard refetches what it shows.
+writes, sync, edits made outside Orbithread when noticed); the dashboard refetches what it shows.
 
 ## 4. Sync between PCs
 
-Every PC pulls from every paired, online PC running Coorbit with Notes: every 20 s, and within ~2 s of a peer's poke
-(sent after each change made through Coorbit). For each path it compares its own hash (L), the peer's (R) and the base
-(B: both sides' hash after their last sync, kept per vault id + peer + peer's vault id in Coorbit's data folder):
+Every PC pulls from every paired, online PC running Orbithread with Notes: every 20 s, and within ~2 s of a peer's poke
+(sent after each change made through Orbithread). For each path it compares its own hash (L), the peer's (R) and the base
+(B: both sides' hash after their last sync, kept per vault id + peer + peer's vault id in Orbithread's data folder):
 
 - L = R: in sync. R = B: only this side changed; the peer pulls it. L = B: the peer changed it: download it (or
   trash ours if the peer deleted it).
@@ -173,9 +173,9 @@ picture cache, as it keeps no offline copy yet). Until it loads the picture's pl
 can't load, the caption says "Couldn't load this picture", or "Not on this phone yet" without a PC in reach, and a
 tap tries again. A relative link (`[Transcript](Meeting/transcript.md)`) opens that note or file in the reader.
 
-A tap on a file (in a folder or a link in a note) opens it inside Coorbit (section 1), never in Downloads. On Android
+A tap on a file (in a folder or a link in a note) opens it inside Orbithread (section 1), never in Downloads. On Android
 sound plays in a player docked under the note (seek bar with times, back and forward 10 s, play / pause, speed), so
-the note stays readable; it stops when closed, when Notes is left or when Coorbit goes to the background (no
+the note stays readable; it stops when closed, when Notes is left or when Orbithread goes to the background (no
 background playback, no notification). Video plays full screen with the same controls, a PDF shows its pages
 (`PdfRenderer`, pinch or double-tap to zoom), text shows as selectable monospace text. The bytes come from the copy
 the person saved with **Save to phone** (Downloads/Orbit) when there is one; sound and video otherwise stream from
@@ -201,7 +201,7 @@ from a temporary copy; nothing reaches the Files app unless the person shares it
 - `base_list` — the bases and their views; `base_create` (path, filters, formulas, views) — a new `.base` (`.base` is
   added to the path; default one table view; never replaces a file)
 - `files_put` (local path → vault path), `files_get` (vault path → local path): share files with every paired PC
-  (`files_put` and `notes_import` follow links first and refuse what is then in a "." folder, in Coorbit's own
+  (`files_put` and `notes_import` follow links first and refuse what is then in a "." folder, in Orbithread's own
   folders, in `~/.ssh`, in the per-user application folders: AppData on Windows, `~/Library` on a Mac, the OS
   config and cache folders, or in `/proc`, `/sys` or `/dev`, and anything that isn't a plain file. The temporary
   folder is allowed. `files_get` writes only into the agent's project folder, Downloads, Desktop and the temporary
@@ -218,30 +218,30 @@ from a temporary copy; nothing reaches the Files app unless the person shares it
 - `notes_import` (local folder or .zip → vault folder): bulk import (an Obsidian vault, a Notion export, a folder of files)
 - `checklist` (title, items, intro, keep_days): a checklist the user follows and ticks (section 8)
 
-The first call of any tool asks Coorbit to connect (a "Coorbit MCP" approval in Coorbit, once; Revoke in Settings
-→ AI agents). Agents with file access can also read and write the vault folder directly; Coorbit picks changes up by itself.
+The first call of any tool asks Orbithread to connect (an "Orbithread MCP" approval in Orbithread, once; Revoke in Settings
+→ AI agents). Agents with file access can also read and write the vault folder directly; Orbithread picks changes up by itself.
 
 **Agents on other machines** (PROTOCOL 46): `orbit mcp --remote <pc>` on a server or VM of the same tailnet uses this
-vault through the PC only when that machine's *Coorbit Notes* switch is on (Settings → AI agents → Agents
+vault through the PC only when that machine's *Orbithread Notes* switch is on (Settings → AI agents → Agents
 on other machines); its messages land in the same Agent inbox, named by the machine. `files_put` there reads files of
 that machine, not the PC.
 
 ### 5.1 Connecting agents at setup, and keeping their hooks current
 
-**First-run setup** (dashboard, page 1) lists the AI coding agents it finds on this PC that Coorbit's hooks aren't in
+**First-run setup** (dashboard, page 1) lists the AI coding agents it finds on this PC that Orbithread's hooks aren't in
 yet: Claude Code, Codex, Cursor, Gemini CLI and OpenCode, each found by its settings folder (`~/.claude`, `~/.codex`,
 `~/.cursor`, `~/.gemini`, `~/.config/opencode`) or its program on the PATH (`claude`, `codex`, `cursor-agent` or `cursor`, `gemini`, `opencode`). All are ticked; one **Yes, connect**
 (`POST /api/setup/agents {agents: [id]}`, this PC's dashboard only) runs the same code as `Orbit hook install <agent>
---write`: Coorbit's hooks are merged in and the old file is copied to `<file>.orbit-backup-<date-time>`. Continue and
+--write`: Orbithread's hooks are merged in and the old file is copied to `<file>.orbit-backup-<date-time>`. Continue and
 Later never write anything. `GET /api/setup/agents` → `{agents: [{id, name, connected}]}`. Under WSL nothing is
-offered (the agents there belong to the Linux side, which has its own Coorbit). Copilot CLI is not offered: set it up
+offered (the agents there belong to the Linux side, which has its own Orbithread). Copilot CLI is not offered: set it up
 with `hook install copilot --write`.
 
-**Outdated hooks** are updated when Coorbit starts: for Claude Code, Codex, Cursor, Gemini CLI and Copilot CLI, a file
-that already holds a Coorbit hook (`isOrbitHook`) gets Coorbit's entries replaced with the current shape (for example
-Claude Code's `PostToolUse` turning from async to sync, which presence push needs), keeping the Coorbit command found
-there. Nothing else in the file changes; a file without a Coorbit hook is never touched; the old file is backed up as
-above and the log says which file changed. OpenCode's plugin is left as it is (it is Coorbit's own file and has no
+**Outdated hooks** are updated when Orbithread starts: for Claude Code, Codex, Cursor, Gemini CLI and Copilot CLI, a file
+that already holds an Orbithread hook (`isOrbitHook`) gets Orbithread's entries replaced with the current shape (for example
+Claude Code's `PostToolUse` turning from async to sync, which presence push needs), keeping the Orbithread command found
+there. Nothing else in the file changes; a file without an Orbithread hook is never touched; the old file is backed up as
+above and the log says which file changed. OpenCode's plugin is left as it is (it is Orbithread's own file and has no
 older shape yet). docs/TRANSPARENCY.md lists it.
 
 **Allow for this session first:** when a session asks again for a tool it was allowed once (an Allow, not a rule),
@@ -250,7 +250,7 @@ stay one tap away. Nothing is ever answered by itself.
 
 ## 6. Agent messages: alerts, questions, reports, "call me"
 
-Beyond `notify`, agents (through Coorbit's MCP server, docs/PROTOCOL.md 40) can:
+Beyond `notify`, agents (through Orbithread's MCP server, docs/PROTOCOL.md 40) can:
 
 - **alert** — an important message (Markdown body, level info/success/warn/error): a toast, an island card with
   Open, and with `devices: "all"` an alert on every paired device. The dashboard comes up over everything only with
@@ -261,7 +261,7 @@ Beyond `notify`, agents (through Coorbit's MCP server, docs/PROTOCOL.md 40) can:
 - **Titles stay short**: a title over 90 characters becomes its first sentence (or its words up to the limit with
   "…") and the full text leads the body, so nothing overflows the island card or the phone's call screen. The MCP
   tools tell agents to keep the question / title to one short line and put the context in `details`. The agent waits for the answer (any device); questions expire
-  (default 10 min; 30 min through Coorbit's MCP tools; at most 24 h).
+  (default 10 min; 30 min through Orbithread's MCP tools; at most 24 h).
 - **report** — a completion report (Markdown, ≤ 64 KB): a toast, an inbox entry, and a note in
   `Agents/Reports/<date time> <title>.md` (front matter: agent, device, status, created, tag `agent-report`), so it
   reaches every PC and phone through Notes.
@@ -286,7 +286,7 @@ Beyond `notify`, agents (through Coorbit's MCP server, docs/PROTOCOL.md 40) can:
     quiet), at most once every 30 min; it rings once and doesn't use the question budget.
   - **A call that may not ring is still delivered**: when a limit, the news pace or a quiet time stops a call, the
     message is stored and shown as it would be without the call (a question is an open question; news is an alert),
-    and the answer says so: `notCalled` (the reason, e.g. "Call limit reached: Coorbit allows 4 calls an hour from all
+    and the answer says so: `notCalled` (the reason, e.g. "Call limit reached: Orbithread allows 4 calls an hour from all
     agents together."), `nextCall` ("Next call possible at 14:32 (in 7 min).", the user's local time) and
     `nextCallAt` (RFC 3339). Ringing again about an earlier question (`/call`) answers 409 `{error, nextCallAt?}`;
     the question stays open. "This caller may not" keeps its own answer: calls switched off or a muted agent say so in
@@ -312,7 +312,7 @@ Beyond `notify`, agents (through Coorbit's MCP server, docs/PROTOCOL.md 40) can:
     owns the message (`POST /api/agent/messages/{id}/answer`).
 
 The **Agent inbox** lists every message (newest first, 300 kept; an open question is never dropped) to reopen, answer or dismiss. On top, **Running
-now** lists the agent sessions Coorbit hears from through hooks or MCP. Agents can also reach Coorbit with no MCP setup
+now** lists the agent sessions Orbithread hears from through hooks or MCP. Agents can also reach Orbithread with no MCP setup
 through their own hooks (`Orbit hook`: Claude Code, Codex): a short status when a session finishes or needs you, and
 tool permission requests as questions with Allow once / Deny / Allow for this session / Ask in terminal
 (docs/PROTOCOL.md 42).
@@ -332,7 +332,7 @@ agents may show things:
   slide show or an F11 window doesn't flip it on and off; by hand it is at once. It never counts while a call is on
   (a call app holds the microphone) or a meeting is: a full-screen Teams or Meet call is not a game, and a call
   starting during a game turns it off at once. Hushed like a quiet time; only a priority call rings.
-  It also makes Coorbit as small as it can be while you play (`agent/internal/server/gaming.go`; looked at on every
+  It also makes Orbithread as small as it can be while you play (`agent/internal/server/gaming.go`; looked at on every
   config change and every 10 s): **meetings are off** (the call detector offers and starts none; the meeting
   shortcuts, the quick launcher's hotkey, "Orbit, start meeting", Settings and `POST /api/voice/meeting…` start none,
   409 "Gaming mode: meetings are off"; the island says so once). A meeting that is on when gaming mode is switched on
@@ -344,26 +344,26 @@ agents may show things:
   "Off in gaming mode"). A meeting left alone keeps them until it ends. The hidden tray flyout and quick launcher
   (Windows) free their web views at once instead of after 10 minutes, the phones' photo thumbnails kept for the
   dashboard are dropped, and the freed memory goes back to Windows (`debug.FreeOSMemory`, then
-  `SetProcessWorkingSetSize(-1, -1)` on Coorbit's own process; nothing is done to the game or any other program). When
+  `SetProcessWorkingSetSize(-1, -1)` on Orbithread's own process; nothing is done to the game or any other program). When
   gaming mode ends voice comes back by itself as config `voice` says (the same model); nothing about it is written to
   config, so a restart or crash in gaming mode starts in the same state. Calls and messages from phones, priority calls,
   phone actions and screen control work as before.
 - **Priority calls get through quiet time** (on by default): off = in quiet hours, a pause or gaming mode nothing
   rings, not even a priority call (409 "…not even priority ones").
 - **Muted agents**: a list of names (at most 32, 64 characters each, compared without case). An agent is muted when
-  the name it shows (`agent`) or "Coorbit MCP" (every agent) is on the list. Its messages are hushed for good. A hook
+  the name it shows (`agent`) or "Orbithread MCP" (every agent) is on the list. Its messages are hushed for good. A hook
   session keeps the name it started with, so a later event under another name stays muted; an agent machine (PROTOCOL
   46) on which a muted name was seen is muted under every name (the name is the agent's own words, the machine is
-  what Coorbit knows). This PC's own connection is shared by every agent on it, so an agent there that changes the name
+  what Orbithread knows). This PC's own connection is shared by every agent on it, so an agent there that changes the name
   it sends isn't caught.
 - **Open alerts and calls over everything** (off by default): on = an alert or a call also brings the dashboard up
   over everything. Off, they show their toast and island card (with Open) and reach other devices. Questions never
   open a window by themselves.
 - The agents' plain notifications and island cards (`/api/x/v1/notify`, `/api/x/v1/island/{card}`) are hushed the
-  same way: the notification is only kept in Coorbit's list, the card is not shown.
+  same way: the notification is only kept in Orbithread's list, the card is not shown.
 - **Do Not Disturb on this PC** (docs/PROTOCOL.md 25.3): an agent's alert, report or notification gets no toast and
   no island card here (a question still shows); the answer says `"dnd": true` and the MCP tools tell the agent it
-  was kept quietly ("Kept in Coorbit's Notifications: Do Not Disturb is on."), not that it was shown.
+  was kept quietly ("Kept in Orbithread's Notifications: Do Not Disturb is on."), not that it was shown.
 - The answer says so: a hushed post answers 200 as usual with `"quiet": true` and, for a quiet time, `"until"` (RFC
   3339: when it ends; none for a muted agent) and `"reason"` (`quiet`, `paused`, `gaming` or `game`, so the MCP tells
   the agent the true one). The stored AgentMsg keeps `quiet` and `until`.
@@ -371,11 +371,11 @@ agents may show things:
   is in the inbox; they will see it then."); a question posted with `call: true` and `priority: false` is stored
   without the call and answers 200 with `quiet`. A priority call (the default) breaks through a quiet time unless
   "Priority calls get through quiet time" is off. A muted agent's calls never ring, priority or not (409 "<name> is
-  muted in Coorbit").
+  muted in Orbithread").
 - When the quiet time ends (the hours end, the pause runs out, or the user resumes) and hushed messages are still
   unread: one island card and one toast, "N messages from agents while quiet", with Open (the inbox; dashboard
   intent `agent:inbox`). Muted agents are never counted. One timer, armed by the first hushed message; the count
-  is kept in memory, so it is lost when Coorbit restarts (the inbox badge still shows them).
+  is kept in memory, so it is lost when Orbithread restarts (the inbox badge still shows them).
 - The MCP tools pass it on in one sentence ("Quiet hours until 07:00: stored in the inbox, the user will see it
   then."). `ask` and `call_me` then answer at once with the question's id instead of waiting, and `reach_me` never
   switches to another channel to get through. `notify` and `island` send the agent's name (`agent`) so that muting
@@ -385,7 +385,7 @@ agents may show things:
 |---|---|---|---|
 | POST | `/api/x/v1/agent/messages` | `{kind: alert\|question\|report, title, body?, level?, options?, allowText?, timeout? (s), devices?: here\|all, save?, agent?, call?, news? (with call), reason?}` | AgentMsg + `{notCalled, nextCall, nextCallAt, dnd}` (`notCalled`: why the call didn't ring; the message is delivered anyway). 403 for an agent machine that may not ring; 400 `news` without `call` |
 | POST | `/api/x/v1/agent/messages/{id}/call` | `{priority?, reason?}` | AgentMsg (409 `{error, nextCallAt?}` when a ring isn't allowed yet; the question stays open) |
-| GET | `/api/x/v1/agent/messages/{id}?wait=<s ≤ 25>` | | AgentMsg; while a question is open, waits for it to change. Only for messages Coorbit's MCP server posted: this route and `/call` answer 404 for any other message |
+| GET | `/api/x/v1/agent/messages/{id}?wait=<s ≤ 25>` | | AgentMsg; while a question is open, waits for it to change. Only for messages Orbithread's MCP server posted: this route and `/call` answer 404 for any other message |
 | GET | `/api/agent/messages` | | `{messages: [AgentMsg newest first], unread}` (dashboard, devices with `notify`); an open question has `speech: true` when this PC writes down spoken answers |
 | POST | `/api/agent/messages/{id}/answer` | `{answer}` | AgentMsg (409 if not open or not one of the options) |
 | POST | `/api/agent/messages/{id}/speech` | raw PCM16 LE mono 16 kHz, ≤ 60 s (`audio/L16;rate=16000;channels=1`) | `{text, option?}` (`option`: the answer the words name), never the answer itself (404 closed, 413, 415, 422 nothing heard, 503 `speech off`; docs/PROTOCOL.md 40) |
@@ -431,7 +431,7 @@ default, config `agents.presencePushOff`). When this PC has had no input for 2 m
 each session answers `presence` with a note for the agent ("the user stepped away from their PC at 14:02… group
 anything that can wait into one question"), and once more when the user is back. Each session hears each change
 once; a session that starts with the user at the PC hears nothing until they leave. The hook prints it where each
-agent reads text after a tool result, in a synchronous hook (the hook waits at most 2 s for Coorbit):
+agent reads text after a tool result, in a synchronous hook (the hook waits at most 2 s for Orbithread):
 
 | Agent | Hook | Output |
 |---|---|---|
@@ -440,18 +440,18 @@ agent reads text after a tool result, in a synchronous hook (the hook waits at m
 | Gemini CLI | `AfterTool` (all its hooks are sync) | `hookSpecificOutput.additionalContext` |
 | Cursor | `postToolUse` | `additional_context` |
 | Copilot CLI | `postToolUse` | `additionalContext` |
-| OpenCode, any other MCP agent | none documented | appended to the answer of the next Coorbit MCP tool it calls |
+| OpenCode, any other MCP agent | none documented | appended to the answer of the next Orbithread MCP tool it calls |
 
 For the last row `Orbit mcp` sends a `working` event with `tell: true` after each tool and appends the note to the
-tool's answer (at most 1.5 s; never for Claude Code with Coorbit's hooks, which hears it from its hook). Hooks installed
-by an older Coorbit are brought to this shape when Coorbit starts (5.1).
+tool's answer (at most 1.5 s; never for Claude Code with Orbithread's hooks, which hears it from its hook). Hooks installed
+by an older Orbithread are brought to this shape when Orbithread starts (5.1).
 
 ### 6.1 Daily digest
 
-Once a day, at config `vault.digestAt` (`"HH:MM"` local time, default `08:00`; `"off"` = never), Coorbit reads the
+Once a day, at config `vault.digestAt` (`"HH:MM"` local time, default `08:00`; `"off"` = never), Orbithread reads the
 reports that reached `Agents/Reports/` in the last 24 hours and sends one summary: *"Daily digest: 4 reports, 2 need
 you"*. It is saved as `Agents/Digests/<YYYY-MM-DD>.md` (props `type: digest`, `reports`, `needs_you`, tag
-`agent-digest`) and posted to the agent inbox as a report from *Coorbit*, with an alert on every device; quiet hours,
+`agent-digest`) and posted to the agent inbox as a report from *Orbithread*, with an alert on every device; quiet hours,
 a pause and gaming mode keep it in the inbox like any report. It lists **Needs you** first, then **Done**, newest
 first, each with a link to the report, who wrote it and the report's first line of prose (at most 20 per group).
 
@@ -459,13 +459,13 @@ A report needs you when its props say `needs_you: true`, or, without that prop, 
 `error`, `partial`, `failed` or `blocked`. Its time is its `created` prop (`2006-01-02T15:04` local, RFC 3339 or a
 date), else the file's modification time.
 
-Reports come from Coorbit's own `report` tool and from anything that writes a Markdown file into `Agents/Reports/`:
+Reports come from Orbithread's own `report` tool and from anything that writes a Markdown file into `Agents/Reports/`:
 cloud routines (Claude, ChatGPT) that write through Google Drive into a vault stored there (section 7). The format
 and a prompt for such routines: [ROUTINES.md](ROUTINES.md).
 
 The note is written only if it isn't there yet: with several PCs on one vault, the first to write it sends it and
 the others see the note and stay quiet. A PC that was off at the digest time sends it when it starts. A day without
-reports sends nothing. Nothing runs while Coorbit Notes is off. Code: `agent/internal/server/digest.go`.
+reports sends nothing. Nothing runs while Orbithread Notes is off. Code: `agent/internal/server/digest.go`.
 
 ### 6.2 Calls: answering, context, fallback, ladder, wake
 
@@ -476,12 +476,12 @@ sent; an answer it names is highlighted) and the leading answer. A question take
 posts `allowText: false` (the MCP `ask` tool's `allow_text`). A typed answer to a permission question is a Deny that
 carries the user's words to the agent ("The user didn't allow this. They wrote …").
 
-**Context card.** A question carries `project` (the folder's name, never its path), `branch` (the hook, or Coorbit
+**Context card.** A question carries `project` (the folder's name, never its path), `branch` (the hook, or Orbithread
 mcp, reads `.git/HEAD` of the working folder; a worktree's `.git` file is followed; no git program runs), `app`
 (`T3 Code` when the agent's environment has `T3CODE_THREAD_ID` or `CLAUDE_CODE_ENTRYPOINT=t3-code`), and for a
 permission question `summary` (the agent's own description of the call) and `command` (the command line or file).
 The island card's title reads `Claude Code · api · feat/billing · T3 Code`; the call screen shows them in a card; a
-securely locked phone shows only the folder and the app. They go only to this PC's Coorbit and the user's devices.
+securely locked phone shows only the folder and the app. They go only to this PC's Orbithread and the user's devices.
 
 **Fallback.** `ask` and `call_me` take `fallback`: what the agent does if nobody answers before the question expires
 ("skip the migration and keep testing"). The call shows it under the time left; on expiry `get_answer` answers "No
@@ -493,20 +493,20 @@ its hook answers a Deny with it on expiry. At the PC there is none: the agent as
 {...}}`). Per urgency — low (info and success alerts, reports), normal (questions, warn and error alerts), urgent
 (calls) — the highest step: `island` (this PC's island card only), `notify` (+ this PC's notification and the paired
 devices') or `ring` (+ a call rings the phones). An agent's own steps win over every agent's; nothing set = `ring`
-everywhere, Coorbit's behaviour before the ladder. A call the ladder stops doesn't ring: the question stays open and the
+everywhere, Orbithread's behaviour before the ladder. A call the ladder stops doesn't ring: the question stays open and the
 agent's answer says why. Quiet time, gaming mode and mutes still come first. There is no "another device" step: a
-ring already goes to every paired phone at once, and Coorbit has no ring order to escalate along.
+ring already goes to every paired phone at once, and Orbithread has no ring order to escalate along.
 
 **Wake.** Claude Code's `Stop` hook is `Orbit hook claude --wake` with `async` and `asyncRewake` (timeout 31 min).
-After posting `stop` it asks `GET /api/x/v1/agent/wake?pid=<Claude's process>&wait=25` (this PC's Coorbit MCP token
-only) while a question Coorbit mcp posted from the same Claude process is open (Coorbit mcp sends its parent's pid with
+After posting `stop` it asks `GET /api/x/v1/agent/wake?pid=<Claude's process>&wait=25` (this PC's Orbithread MCP token
+only) while a question Orbithread mcp posted from the same Claude process is open (Orbithread mcp sends its parent's pid with
 `ask` / `call_me`), for at most 30 minutes. When one is answered and Claude hasn't read the answer (no `get_answer`
-saw it), the hook prints "Coorbit: the user answered your question "…" on Pixel: …" on stderr and exits 2: Claude Code
+saw it), the hook prints "Orbithread: the user answered your question "…" on Pixel: …" on stderr and exits 2: Claude Code
 wakes the idle session and shows it to Claude ("An asyncRewake hook that exits with code 2 wakes an idle session
 immediately", code.claude.com/docs/en/hooks). Each answer wakes once. A Claude Code without `asyncRewake` keeps the
 hook in the background and ignores the exit code.
 
-**T3 Code.** Sessions an agent runs in T3 Code are tagged (`app: "T3 Code"`, above). Not built: pairing Coorbit with
+**T3 Code.** Sessions an agent runs in T3 Code are tagged (`app: "T3 Code"`, above). Not built: pairing Orbithread with
 T3 as a remote client (its server API, a WebSocket RPC behind `orchestrationProtocol=2`, is internal and
 undocumented, and its documented MCP endpoint can't list or answer permission requests), and "Open in T3 Code" (T3's
 thread links, `t3code://threads/<environment>/<thread>`, need the environment id, which T3 doesn't give the agents it
@@ -518,13 +518,13 @@ With Google Drive for desktop signed in, Settings → Notes → **Store in Googl
 `My Drive/Orbit Vault` (nothing there is overwritten: a file that differs is kept beside it as a conflict copy; the
 old folder stays as a copy) and uses it from then on. Drive backs it up, keeps version history, and AI apps with a
 Google Drive connector (Claude, ChatGPT, Gemini, Claude routines) can read it. Do the same on each PC: PCs whose vault
-is the same Drive folder share one vault id, and Coorbit's own sync skips them ("Same Google Drive folder"); PCs that
-don't use Drive still sync with them through Coorbit.
+is the same Drive folder share one vault id, and Orbithread's own sync skips them ("Same Google Drive folder"); PCs that
+don't use Drive still sync with them through Orbithread.
 
 `POST /api/vault/relocate {drive: true}` or `{dir}` (dashboard) → `{dir, copied, same, conflicts, failed}`.
 `GET /api/vault/settings` adds `drive` (the "My Drive" folder found, "" = none) and `inDrive`.
 
-On Windows, a vault in Documents can be blocked by "Controlled folder access"; Coorbit then uses `<home>/Orbit Vault`.
+On Windows, a vault in Documents can be blocked by "Controlled folder access"; Orbithread then uses `<home>/Orbit Vault`.
 
 ## 8. Checklists
 
@@ -565,7 +565,7 @@ Do these in order. The backup must finish first.
   note); **Add a step** adds one line `- [ ] text` after the last step and its note, with that step's bullet and
   line ends (with no steps: after the text, a blank line before it).
 - **Short term:** once `made + keep` days have passed the checklist is expired: it is never shown, and it is moved to
-  the vault's `.trash` (so it can be brought back) by a sweep when Coorbit starts, about hourly after that, and when the
+  the vault's `.trash` (so it can be brought back) by a sweep when Orbithread starts, about hourly after that, and when the
   notes list is loaded. Any device may remove an expired checklist; the result is the same. A new checklist's `keep`
   is the setting **Keep checklists for** (Settings → Notes: 1 day, 3 days, 7 days, 30 days, Until I delete them;
   default 7 days; config `vault.checklistDays`, absent = 7, 0 = until deleted), unless the agent asks for 1 to 30 days.
@@ -580,9 +580,9 @@ Do these in order. The backup must finish first.
   more live checklists exist, newest first, each with "3 of 7". Quick search finds "Checklists" and each live
   checklist by its title.
 - **Made by an agent:** the MCP tool `checklist` (section 5; `POST /api/x/v1/vault/checklist`, section 3) with the
-  same gates as the other Notes tools: AI agents on, Coorbit Notes on, and an agent on another machine only with its
-  *Coorbit Notes* switch. 1 to 50 steps (a step up to 300 characters, its note up to 1000), the intro up to 2000,
-  counted against the agent's notifications (10 a minute). Coorbit then tells the user, like an agent's `notify`: an
+  same gates as the other Notes tools: AI agents on, Orbithread Notes on, and an agent on another machine only with its
+  *Orbithread Notes* switch. 1 to 50 steps (a step up to 300 characters, its note up to 1000), the intro up to 2000,
+  counted against the agent's notifications (10 a minute). Orbithread then tells the user, like an agent's `notify`: an
   entry in the notification list, a toast on this PC "Checklist from Claude Code: <title>" ("4 steps") that opens
   it, and an alert to every paired phone and PC (`alert` message, docs/PROTOCOL.md, with `note`: the checklist's
   path in the sending PC's vault, `deviceId`: that PC) that opens it. In the agents' quiet time, or for a muted
@@ -591,7 +591,7 @@ Do these in order. The backup must finish first.
 ## 9. Bases
 
 A base is an Obsidian `.base` file (Obsidian 1.9 and later): YAML describing which notes to show (filters),
-computed properties (formulas) and views of them. The same file works in Coorbit and in Obsidian. Databases
+computed properties (formulas) and views of them. The same file works in Orbithread and in Obsidian. Databases
 (`_database.json`, section 2) keep working as they are; a base can be made for one (`from-db`).
 
 ```yaml
@@ -604,7 +604,7 @@ formulas:
 properties:                   # display settings per property id
   status: { displayName: Status }
 views:
-  - type: table               # Obsidian: table, cards. Coorbit also: board, calendar
+  - type: table               # Obsidian: table, cards. Orbithread also: board, calendar
     name: Open
     limit: 100
     filters: 'priority > 1'   # ANDed with the base's filters

@@ -17,7 +17,7 @@ class PointerWake : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         // Turn Orbit off: the socket still listens, so the PC is told "Orbit is turned off on this phone" instead of
         // waiting for a pointer that never comes; nothing is drawn while OrbitOff.off.
-        if (OrbitOff.off) Log.i("OrbitPointer", "woken while Coorbit is off: the pointer stays hidden")
+        if (OrbitOff.off) Log.i("OrbitPointer", "woken while Orbithread is off: the pointer stays hidden")
         PointerListener.start(context)
     }
 }

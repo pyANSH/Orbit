@@ -99,7 +99,7 @@ func wslMCPEnv(path string, now time.Time) (string, error) {
 		return "", err
 	}
 	_ = os.Chmod(path, mode)
-	return "Coorbit's MCP server in " + path + " now gets T3 Code's thread from WSL (env WSLENV), for Open in T3 Code. " +
+	return "Orbithread's MCP server in " + path + " now gets T3 Code's thread from WSL (env WSLENV), for Open in T3 Code. " +
 		"The previous file is kept as " + backup + ". Restart Claude Code to use it.", nil
 }
 

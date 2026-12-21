@@ -230,7 +230,7 @@ describe('the AI agent connection (docs/PROTOCOL.md 40)', () => {
     expect(normLink({ connected: true, addedAt: '0001-01-01T00:00:00Z', pending: { request: '' } })).toEqual({ connected: true });
     expect(normLink(null)).toEqual({ connected: false });
   });
-  it('questions from AI agents: auto unless always Coorbit', () => {
+  it('questions from AI agents: auto unless always Orbithread', () => {
     expect(normSettings({ questions: 'orbit' }).questions).toBe('orbit');
     expect(normSettings({ questions: 'forge' }).questions).toBe('auto');
     expect(normSettings({}).questions).toBe('auto');

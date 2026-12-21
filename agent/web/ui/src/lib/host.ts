@@ -34,7 +34,7 @@ export function hostWords(os: string): Host {
   if (os === 'linux') {
     return {
       os: 'linux', mac: false, win: false, osName: 'Linux', here: 'this PC', Here: 'This PC', tray: 'tray',
-      trayIcon: 'the Coorbit icon in the tray', hello: '', helloShort: '', mod: 'Ctrl',
+      trayIcon: 'the Orbithread icon in the tray', hello: '', helloShort: '', mod: 'Ctrl',
       login: 'Start at login', lanAsk: '', lanHint: '',
       log: '~/.local/share/orbit/orbit.log', // $XDG_DATA_HOME/orbit when that is set
     };
@@ -42,13 +42,13 @@ export function hostWords(os: string): Host {
   return os === 'darwin'
     ? {
         os: 'darwin', mac: true, win: false, osName: 'macOS', here: 'this Mac', Here: 'This Mac', tray: 'menu bar',
-        trayIcon: 'the Coorbit icon in the menu bar', hello: 'Touch ID', helloShort: 'Touch ID', mod: '⌘',
+        trayIcon: 'the Orbithread icon in the menu bar', hello: 'Touch ID', helloShort: 'Touch ID', mod: '⌘',
         login: 'Open at Login', lanAsk: 'macOS may ask to allow incoming connections', lanHint: '',
         log: '~/Library/Application Support/Orbit/data/orbit.log',
       }
     : {
         os: 'windows', mac: false, win: true, osName: 'Windows', here: 'this PC', Here: 'This PC', tray: 'tray',
-        trayIcon: 'the Coorbit icon in the taskbar tray', hello: 'Windows Hello', helloShort: 'Hello', mod: 'Ctrl',
+        trayIcon: 'the Orbithread icon in the taskbar tray', hello: 'Windows Hello', helloShort: 'Hello', mod: 'Ctrl',
         login: 'Start with Windows', lanAsk: 'Windows will ask for permission once',
         // the firewall rule is private + domain only (PROTOCOL 20.1)
         lanHint: 'Works on networks Windows marks Private. If phones on your Wi-Fi can’t connect, set this network to Private in Windows Settings → Network.',

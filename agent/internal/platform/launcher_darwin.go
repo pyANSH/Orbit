@@ -364,7 +364,7 @@ func newLauncherPanel() {
 	w := cocoa.Send(cocoa.Send(cocoa.Class("OrbitLauncherPanel"), "alloc"), "initWithContentRect:styleMask:backing:defer:",
 		frame, uint64(style), uint64(2), false) // NSBackingStoreBuffered
 	cocoa.Send(w, "setReleasedWhenClosed:", false)
-	cocoa.Send(w, "setTitle:", cocoa.String("Coorbit")) // VoiceOver names the window by it
+	cocoa.Send(w, "setTitle:", cocoa.String("Orbithread")) // VoiceOver names the window by it
 	cocoa.Send(w, "setFloatingPanel:", true)            // sets the level itself (floating, 3): before setLevel:
 	cocoa.Send(w, "setLevel:", launcherLevel())         // NSStatusWindowLevel: above other apps' windows and the Dock
 	// canJoinAllSpaces | transient | ignoresCycle | fullScreenAuxiliary: on the Space the user is on, over

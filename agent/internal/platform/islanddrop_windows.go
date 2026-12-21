@@ -193,7 +193,7 @@ func dropThread() {
 		return
 	}
 	hwnd, _, e := procCreateWindowExW.Call(wsExTopmost|wsExToolWindow|wsExNoActivate|wsExLayered,
-		uintptr(unsafe.Pointer(wstr(dropClassName))), uintptr(unsafe.Pointer(wstr("Coorbit: drop to send"))), wsPopup,
+		uintptr(unsafe.Pointer(wstr(dropClassName))), uintptr(unsafe.Pointer(wstr("Orbithread: drop to send"))), wsPopup,
 		0, 0, 1, 1, 0, 0, uintptr(moduleHandle()), 0)
 	if hwnd == 0 {
 		log.Printf("island drop: CreateWindowEx: %v", e)

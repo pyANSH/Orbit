@@ -26,7 +26,7 @@ test('launchToken reads the fragment only', () => {
   expect(lockModeOf('off')).toBe('');
 });
 
-test('popoutOf: the viewer a pop-out window shows; nothing in the Coorbit window', () => {
+test('popoutOf: the viewer a pop-out window shows; nothing in the Orbithread window', () => {
   expect(popoutOf('#launch=abc&pop=screen&dev=lap1')).toEqual({ kind: 'screen', device: 'lap1' });
   expect(popoutOf('#launch=abc&pop=mirror&dev=lap+1%26x')).toEqual({ kind: 'mirror', device: 'lap 1&x' }); // Go's QueryEscape
   expect(launchToken('#launch=abc&pop=screen&dev=lap1')).toBe('abc');
@@ -48,7 +48,7 @@ test('popoutOf: the viewer a pop-out window shows; nothing in the Coorbit window
   expect(launchToken('#launch=abc&pop=app&dev=px&pkg=com.x.y&win=abcd')).toBe('abc');
 });
 
-test('lastInput: input in another Coorbit window (a pop-out) keeps this one from relocking', () => {
+test('lastInput: input in another Orbithread window (a pop-out) keeps this one from relocking', () => {
   const now = 1_000_000;
   expect(lastInput(now - 400_000, String(now - 10_000), now)).toBe(now - 10_000); // the pop-out is in use
   expect(lastInput(now - 10_000, String(now - 400_000), now)).toBe(now - 10_000); // this window is newer

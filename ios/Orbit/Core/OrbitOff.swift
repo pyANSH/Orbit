@@ -8,7 +8,7 @@ import Foundation
 /// (one per PC, at most `goodbyeSeconds`) is the only request let through, inside `$bypass`.
 enum OrbitOff {
     static let key = "orbit.off"
-    static let message = "Coorbit is off"
+    static let message = "Orbithread is off"
     static let goodbyeSeconds: Double = 2
     /// Push was on when Orbit went off: it is registered again when Orbit comes back on.
     static let pushKey = "orbit.off.push"

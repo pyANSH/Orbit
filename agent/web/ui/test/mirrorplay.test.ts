@@ -112,7 +112,7 @@ describe('openStream', () => {
     await openStream('/s', new AbortController().signal).catch(() => {});
     expect(hooks.lost).toHaveBeenCalled();
     vi.stubGlobal('fetch', async () => ({ ok: false, status: 502, json: async () => { throw new Error('not JSON'); } }));
-    expect(await openStream('/s', new AbortController().signal).catch((x) => x)).toMatchObject({ status: 502, said: '', message: 'Coorbit couldn’t do that (502). Try again.' });
+    expect(await openStream('/s', new AbortController().signal).catch((x) => x)).toMatchObject({ status: 502, said: '', message: 'Orbithread couldn’t do that (502). Try again.' });
   });
   test('readRecords reads to the end and counts the bytes', async () => {
     const rec = [79, 86, 0, 0, 0, 0, 0, 0]; // a keep-alive record (20.6), cut across two chunks

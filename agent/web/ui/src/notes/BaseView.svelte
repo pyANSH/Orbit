@@ -105,7 +105,7 @@
       if (n !== seq) return;
       const s = (e as ApiError).status;
       if (s === 404 && path && !first && file) { ongone(); return; }
-      err = s === 404 && !res ? (path ? `${path} isn’t in the vault, or this Coorbit doesn’t know bases yet — update it.` : 'This Coorbit doesn’t know bases yet — update it.') : (e as Error).message;
+      err = s === 404 && !res ? (path ? `${path} isn’t in the vault, or this Orbithread doesn’t know bases yet — update it.` : 'This Orbithread doesn’t know bases yet — update it.') : (e as Error).message;
     } finally { if (n === seq) loaded = true; }
   }
   async function requery() {
@@ -508,7 +508,7 @@
     {/if}
 
     <div class="vw">
-      {#if !known}<p class="hint unk">Coorbit can’t show {vtype} views yet — here it is as a table.</p>{/if}
+      {#if !known}<p class="hint unk">Orbithread can’t show {vtype} views yet — here it is as a table.</p>{/if}
       {#if vtype === 'board'}
         {#if groupCol && groups}
           <BaseBoard {groups} {groupCol} shown={shownCols} cur={panel || ''} {loaded} onset={setProp} onopen={open} onadd={canEdit ? addRow : undefined} />

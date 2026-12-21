@@ -135,30 +135,30 @@ export function setupMock(st: St, changed: () => void) {
       { id: 'tailscale.login', group: 'tailscale', title: 'Signed in to Tailscale', detail: 'alex@example.com · tail0000aa.ts.net', state: 'ok', optional: true },
       { id: 'tailscale.address', group: 'tailscale', title: 'Tailscale address', detail: '100.64.100.16 · desk.tail0000aa.ts.net', state: 'ok', optional: true },
     ] : [
-      { id: 'tailscale.installed', group: 'tailscale', title: 'Tailscale installed', detail: 'Optional: lets Coorbit reach your devices away from home', state: 'unknown', optional: true, fix: { id: 'tailscale.install', label: 'Get Tailscale' } },
+      { id: 'tailscale.installed', group: 'tailscale', title: 'Tailscale installed', detail: 'Optional: lets Orbithread reach your devices away from home', state: 'unknown', optional: true, fix: { id: 'tailscale.install', label: 'Get Tailscale' } },
       { id: 'tailscale.running', group: 'tailscale', title: 'Tailscale running', detail: 'Install Tailscale first', state: 'unknown', optional: true },
       { id: 'tailscale.login', group: 'tailscale', title: 'Signed in to Tailscale', detail: 'Start Tailscale first', state: 'unknown', optional: true },
       { id: 'tailscale.address', group: 'tailscale', title: 'Tailscale address', detail: 'Appears once Tailscale is connected', state: 'unknown', optional: true },
     ]),
     mac
-      ? { id: 'firewall', group: 'network', title: 'Firewall lets Coorbit in', detail: on.firewall ? 'Coorbit is allowed' : 'The firewall blocks incoming connections to Coorbit', state: on.firewall ? 'ok' : 'bad',
+      ? { id: 'firewall', group: 'network', title: 'Firewall lets Orbithread in', detail: on.firewall ? 'Orbithread is allowed' : 'The firewall blocks incoming connections to Orbithread', state: on.firewall ? 'ok' : 'bad',
         fix: { id: on.firewall ? '' : 'firewall.open', label: 'Open Firewall settings' } }
-      : { id: 'firewall', group: 'network', title: 'Firewall lets Coorbit in', detail: on.firewall ? 'Inbound rule for TCP 17800 · Private, Tailscale' : 'No inbound rule for Coorbit on TCP 17800', state: on.firewall ? 'ok' : 'bad',
+      : { id: 'firewall', group: 'network', title: 'Firewall lets Orbithread in', detail: on.firewall ? 'Inbound rule for TCP 17800 · Private, Tailscale' : 'No inbound rule for Orbithread on TCP 17800', state: on.firewall ? 'ok' : 'bad',
         ...(on.firewall ? {} : { fix: { id: 'firewall.allow', label: 'Allow' } }) },
-    { id: 'listen.tailscale', group: 'network', title: 'Coorbit reachable over Tailscale', optional: true, detail: on.firewall ? 'http://100.64.100.16:17800 answers' : 'Answers here, but the firewall may block other devices', state: on.firewall ? 'ok' : 'warn',
+    { id: 'listen.tailscale', group: 'network', title: 'Orbithread reachable over Tailscale', optional: true, detail: on.firewall ? 'http://100.64.100.16:17800 answers' : 'Answers here, but the firewall may block other devices', state: on.firewall ? 'ok' : 'warn',
       ...(on.firewall ? {} : { fix: { id: 'listen.restart', label: 'Restart listener' } }) },
     scene.home === 'ask'
-      ? { id: 'lan', group: 'network', title: 'Home network', detail: 'Is “Home” your home network? Coorbit will work here without Tailscale. Say yes only for your own network.', state: 'warn',
+      ? { id: 'lan', group: 'network', title: 'Home network', detail: 'Is “Home” your home network? Orbithread will work here without Tailscale. Say yes only for your own network.', state: 'warn',
         network: 'Home', fix: { id: `lan.trust.${TAG}`, label: 'Yes' }, no: { id: `lan.nothome.${TAG}`, label: 'Not here' }, optional: scene.ts }
       : scene.home === 'yes'
         ? { id: 'lan', group: 'network', title: 'Home network', network: 'Home', detail: 'Listening on 192.168.1.20:17801', state: 'ok', optional: scene.ts }
-        : { id: 'lan', group: 'network', title: 'Home network', detail: 'Not on your home network now. Coorbit works when this PC is on it', state: 'unknown', optional: scene.ts },
+        : { id: 'lan', group: 'network', title: 'Home network', detail: 'Not on your home network now. Orbithread works when this PC is on it', state: 'unknown', optional: scene.ts },
     ...(mac ? [
       { id: 'os.accessibility', group: 'permissions', title: 'Accessibility', detail: 'Lock this Mac exactly and control it from your other devices', state: 'ok' },
       { id: 'os.screen', group: 'permissions', title: 'Screen & System Audio Recording', detail: 'View this Mac’s screen and take screenshots', state: on.screen ? 'ok' : 'bad',
         ...(on.screen ? {} : { fix: { id: 'os.screen', label: 'Open Settings' } }) },
     ] : []),
-    { id: 'autostart', group: 'permissions', title: mac ? 'Open at Login' : 'Start with Windows', detail: on.autostart ? 'Coorbit starts with the computer' : 'Coorbit only runs once you open it', state: on.autostart ? 'ok' : 'bad',
+    { id: 'autostart', group: 'permissions', title: mac ? 'Open at Login' : 'Start with Windows', detail: on.autostart ? 'Orbithread starts with the computer' : 'Orbithread only runs once you open it', state: on.autostart ? 'ok' : 'bad',
       ...(on.autostart ? {} : { fix: { id: 'autostart.on', label: 'Turn on' } }) },
     { id: 'phone.paired', group: 'phone', title: 'A phone is paired', detail: st.paired.filter((p) => p.kind === 'phone').map((p) => p.name).join(', ') || 'No phone yet',
       state: st.paired.some((p) => p.kind === 'phone') ? 'ok' : 'bad' },

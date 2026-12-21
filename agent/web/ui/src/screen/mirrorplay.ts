@@ -10,7 +10,7 @@ import { videoParser, type VConfig, type VRec } from './stream';
 export class StreamRefused extends Error {
   status: number;
   said: string;
-  constructor(status: number, said: string) { super(said || `Coorbit couldn’t do that (${status}). Try again.`); this.status = status; this.said = said; }
+  constructor(status: number, said: string) { super(said || `Orbithread couldn’t do that (${status}). Try again.`); this.status = status; this.said = said; }
 }
 
 // openStream: GET a mirror stream → its reader; a refusal throws StreamRefused (a lost session goes to hooks.lost).

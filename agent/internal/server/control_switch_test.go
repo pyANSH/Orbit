@@ -108,7 +108,7 @@ func TestAppSwitchBackCrosses(t *testing.T) {
 	rg.at(sharemouse.Point{X: 300, Y: 600})
 	rg.via(t, "app")
 	if n := rg.wakes(t); n == 0 {
-		t.Fatal("switching to the Coorbit app didn't wake the phone")
+		t.Fatal("switching to the Orbithread app didn't wake the phone")
 	}
 	time.Sleep(200 * time.Millisecond) // the cancelled adb attempt has ended by now
 	rg.neverSetup(t, "after switching back")

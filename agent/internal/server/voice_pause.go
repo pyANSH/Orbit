@@ -40,13 +40,13 @@ const (
 	voiceCtlCardID = "voice-controls"         // voice commands: Pause / Resume, Turn off
 	meetCtlCardID  = "voice-meeting-controls" // a meeting: Pause / Resume, Stop, and Copy or Record
 	recCopiedFor   = 2 * time.Second          // Copy says "Copied" this long
-	meetPauseWho   = "Coorbit"                // who says in the transcript that the meeting was paused
+	meetPauseWho   = "Orbithread"                // who says in the transcript that the meeting was paused
 	voiceWaiting   = "Listening for “Orbit”"  // voice commands wait for their word (the controls, the pill's mic)
 )
 
 // The steady pills while paused: amber with the pause sign, where listening is a green mic and recording a red dot.
 var (
-	meetHeldPill  = &platform.IslandMini{Icon: "pause", Title: "Coorbit paused listening to the meeting", Text: "Paused", Accent: "warn", Steady: true}
+	meetHeldPill  = &platform.IslandMini{Icon: "pause", Title: "Orbithread paused listening to the meeting", Text: "Paused", Accent: "warn", Steady: true}
 	recHeldPill   = &platform.IslandMini{Icon: "pause", Title: "The meeting’s recording is paused", Text: "Paused", Accent: "warn", Steady: true}
 	voiceHeldPill = &platform.IslandMini{Icon: "pause", Title: "Voice commands are paused", Text: "Voice paused", Accent: "warn", Steady: true}
 )

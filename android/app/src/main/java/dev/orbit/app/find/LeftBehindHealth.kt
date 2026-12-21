@@ -53,7 +53,7 @@ object LeftBehindHealth {
     fun issues(ctx: Context): List<Issue> {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         val out = mutableListOf<Issue>()
-        if (!Notifier.canPost(ctx)) return listOf(Issue("Notifications are off for Coorbit · no alert can show", Fix.NOTIFICATIONS))
+        if (!Notifier.canPost(ctx)) return listOf(Issue("Notifications are off for Orbithread · no alert can show", Fix.NOTIFICATIONS))
         val ch = runCatching { nm?.getNotificationChannel(Notifier.CH_LEFT_BEHIND) }.getOrNull()
         when {
             ch != null && ch.importance == NotificationManager.IMPORTANCE_NONE ->

@@ -50,7 +50,7 @@
   const setStartup = (on: boolean) => step(async () => {
     if (on && chosen && v?.monitor !== chosen.id) await putControl({ monitor: chosen.id, label: sizeLabel(chosen) });
     await putControl({ enabled: on });
-  }, on ? 'The control screen opens when Coorbit starts' : 'The control screen no longer opens by itself');
+  }, on ? 'The control screen opens when Orbithread starts' : 'The control screen no longer opens by itself');
 
   // ---- the layout (PROTOCOL 55.2): always PUT whole; the page shows the change at once ----
   let draft = $state<Layout | null>(null);
@@ -104,7 +104,7 @@
   <h3 class="label" id="s-control">Where it shows</h3>
   <div class="group">
     {#if !v}
-      <div class="row" id="s-control-display"><Icon name="monitor" /><span class="grow">Can’t reach the control screen<small>Coorbit didn’t answer. Try again in a moment.</small></span></div>
+      <div class="row" id="s-control-display"><Icon name="monitor" /><span class="grow">Can’t reach the control screen<small>Orbithread didn’t answer. Try again in a moment.</small></span></div>
     {:else if !can}
       <div class="row" id="s-control-display"><Icon name="monitor" /><span class="grow">No window of its own here<small>A control screen on a display you pick needs Windows with Microsoft Edge WebView2. Here it shows in this window instead, full screen.</small></span></div>
     {:else}
@@ -119,15 +119,15 @@
         {#if v.open}<button type="button" class="btn press" disabled={busy} onclick={closeNow}>Close</button>
         {:else}<button type="button" class="btn primary press" disabled={busy || !chosen} onclick={openNow}>Open now</button>{/if}
       </div>
-      <div class="row" id="s-control-startup"><span class="grow">Open when Coorbit starts</span>
-        <button type="button" class="switch" role="switch" aria-checked={v.enabled} aria-label="Open the control screen when Coorbit starts" disabled={busy || (!v.enabled && !chosen)}
+      <div class="row" id="s-control-startup"><span class="grow">Open when Orbithread starts</span>
+        <button type="button" class="switch" role="switch" aria-checked={v.enabled} aria-label="Open the control screen when Orbithread starts" disabled={busy || (!v.enabled && !chosen)}
           onclick={() => setStartup(!v!.enabled)}></button></div>
       {#if typeof v.onTop === 'boolean'}<!-- an agent that can keep it behind or in front; its look goes with it -->
         <div class="row" id="s-control-window"><span class="grow">Always on top<small>{v.onTop ? 'In front of your other windows, on black.' : 'Behind your other windows, see-through, on the desktop.'}</small></span>
           <button type="button" class="switch" role="switch" aria-checked={v.onTop} aria-label="Control screen always on top" disabled={busy} onclick={() => { const on = !v!.onTop; step(() => putControl({ onTop: on }), on ? 'The control screen stays on top' : 'The control screen sits behind your windows'); }}></button></div>
       {/if}
     {/if}
-    <div class="row" id="s-control-here"><Icon name="expand" /><span class="grow">Show it in this window<small>Full screen in this Coorbit window, for a laptop or a spare screen. Esc or a hold on its close button brings you back.</small></span>
+    <div class="row" id="s-control-here"><Icon name="expand" /><span class="grow">Show it in this window<small>Full screen in this Orbithread window, for a laptop or a spare screen. Esc or a hold on its close button brings you back.</small></span>
       <button type="button" class="btn press" onclick={showHere}>Show here</button></div>
     <div class="pvrow" id="s-control-preview"><ControlPreview layout={windowLook(layout, v?.onTop)} /></div>
   </div>

@@ -75,7 +75,7 @@ internal class AppDisplay private constructor(private val vd: VirtualDisplay, va
 
         fun create(s: CapturePlan.WindowSize): AppDisplay {
             // A DisplayManager speaking as the shell package: the system checks the package against the caller's uid.
-            val ctx = ShellContext.shell ?: error("this phone doesn't let Coorbit make a display")
+            val ctx = ShellContext.shell ?: error("this phone doesn't let Orbithread make a display")
             val dm = DisplayManager::class.java.getDeclaredConstructor(Context::class.java).apply { isAccessible = true }.newInstance(ctx)
             val errors = ArrayList<String>()
             for (flags in CapturePlan.windowFlagSets(android.os.Build.VERSION.SDK_INT)) {

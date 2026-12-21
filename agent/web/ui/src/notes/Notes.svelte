@@ -60,7 +60,7 @@
       // bases: an older Orbit has no such route; the rest works without them
       const [e, d, t, r, i, b] = await Promise.all([vault.tree(), vault.dbs(), vault.tags(), vault.recent(8), vault.info(), basesApi.list().catch(() => [] as BaseInfo[])]);
       entries = e; dbs = d; tags = t; recent = r; info = i; bases = b; err = ''; loaded = true; now = Date.now();
-    } catch (e) { err = (e as ApiError).status === 404 ? 'Update Coorbit on this PC to use Notes.' : (e as Error).message; loaded = true; }
+    } catch (e) { err = (e as ApiError).status === 404 ? 'Update Orbithread on this PC to use Notes.' : (e as Error).message; loaded = true; }
   }
   let reloadT = 0;
   let seen = vaultLive.tick;
@@ -390,7 +390,7 @@
                 {/each}
               </ul>
             {:else if !err}
-              <div class="nempty"><Icon name="note" size={34} stroke={1.5} /><strong>No notes yet</strong><p>Write one, import a folder, or ask an AI agent to keep notes here — it can use Coorbit’s notes tools.</p>
+              <div class="nempty"><Icon name="note" size={34} stroke={1.5} /><strong>No notes yet</strong><p>Write one, import a folder, or ask an AI agent to keep notes here — it can use Orbithread’s notes tools.</p>
                 <div class="acts"><button type="button" class="btn sm primary press" onclick={() => newItem('', 'note')}><Icon name="plus" size={14} />New note</button></div></div>
             {/if}
             {#if info}

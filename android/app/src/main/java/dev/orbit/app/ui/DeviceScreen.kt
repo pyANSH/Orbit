@@ -325,8 +325,8 @@ private fun ToolChips(
     val showScreen = d.agent
     val screenWhy: String? = when {
         !d.online -> "${d.name} is offline: screen view needs it online"
-        !DeviceUi.hasCap(d, Caps.SCREEN) -> "${d.name} isn't offering screen view: turn on Screen (and Labs → Screen view) in Coorbit on that PC"
-        !labsScreen -> "Screen view is off: turn on Labs → Screen view in Coorbit on ${d.name}"
+        !DeviceUi.hasCap(d, Caps.SCREEN) -> "${d.name} isn't offering screen view: turn on Screen (and Labs → Screen view) in Orbithread on that PC"
+        !labsScreen -> "Screen view is off: turn on Labs → Screen view in Orbithread on ${d.name}"
         else -> null
     }
     if (!canSend && !canRing && !remote && !showScreen && !canShot) return
@@ -507,7 +507,7 @@ private fun MoreSheet(d: Device, toast: Toast?, cb: DeviceCallbacks, onDismiss: 
                 SettingRow("Hide from Home", "Settings → Paired devices → Hidden devices shows it again", { onDismiss(); cb.hide(d) }, icon = R.drawable.ic_hide)
                 d.trust?.let { t ->
                     Divider()
-                    SettingRow("Trust", trustLabel(t) + " · change it in Coorbit on ${d.name}", icon = R.drawable.ic_key)
+                    SettingRow("Trust", trustLabel(t) + " · change it in Orbithread on ${d.name}", icon = R.drawable.ic_key)
                 }
                 cb.remove?.let { r -> Divider(); SettingRow("Remove", null, { onDismiss(); r(d) }, icon = R.drawable.ic_trash, subtitleColor = c.danger) }
             }

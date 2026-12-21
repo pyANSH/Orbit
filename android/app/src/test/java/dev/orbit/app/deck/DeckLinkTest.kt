@@ -32,7 +32,7 @@ class DeckLinkTest {
         val mine = element(manifest, "permission", Deck.PERMISSION)
         assertNotNull(mine)
         assertTrue(mine!!.contains("""android:protectionLevel="signature""""))
-        assertEquals("Coorbit Launcher must declare the permission exactly as Coorbit does", mine, element(launcher, "permission", Deck.PERMISSION))
+        assertEquals("Orbithread Launcher must declare the permission exactly as Orbithread does", mine, element(launcher, "permission", Deck.PERMISSION))
         // one definition each, and only the launcher asks for it
         assertEquals(1, Regex("<permission\\b").findAll(manifest).count())
         assertEquals(1, Regex("<permission\\b").findAll(launcher).count())

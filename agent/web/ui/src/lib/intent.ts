@@ -74,7 +74,7 @@ export function saidItems(a: IntentAnswer | null, c: PalCtx, x: SaidCtx): PalIte
     case 'dnd_on': case 'dnd_off': { // "do not disturb", "pause notifications", "focus" (the agent's Focus words)
       const d = c.dnd;
       if (!d || d.on === (it.kind === 'dnd_on')) return [];
-      return [row({ id: 'x|dnd', icon: 'moon', sub: d.on ? 'Phone notifications pop up again' : 'Phone notifications wait in Coorbit', run: d.toggle })];
+      return [row({ id: 'x|dnd', icon: 'moon', sub: d.on ? 'Phone notifications pop up again' : 'Phone notifications wait in Orbithread', run: d.toggle })];
     }
     case 'scene': {
       const sc = c.scenes.find((s) => s.id === it.scene);

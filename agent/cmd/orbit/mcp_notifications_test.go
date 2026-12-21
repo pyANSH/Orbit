@@ -110,9 +110,9 @@ func TestMCPNotificationsAnswers(t *testing.T) {
 	}{
 		{403, `{"error":"the user hasn't let AI agents read phone notifications","setting":"agents.readNotifications"}`, `{}`, "Settings → AI agents", false},
 		{403, `{"error":"module off"}`, `{}`, "Phone notifications are turned off", false},
-		{403, `{"error":"phone notifications are read on this PC only"}`, `{}`, "on the PC that runs Coorbit", false},
+		{403, `{"error":"phone notifications are read on this PC only"}`, `{}`, "on the PC that runs Orbithread", false},
 		{200, `{"notifications":[],"private":true}`, `{}`, "privacy mode", false},
-		{200, `{"notifications":[],"private":false}`, `{}`, "No phone notifications since Coorbit started", false},
+		{200, `{"notifications":[],"private":false}`, `{}`, "No phone notifications since Orbithread started", false},
 		{200, `{"notifications":[],"private":false}`, `{"app":"Slack"}`, "No phone notifications match.", false},
 		{404, `{"error":"not found"}`, `{}`, "too old", true},
 		{429, `{"error":"too many requests"}`, `{}`, "20 a minute", true},

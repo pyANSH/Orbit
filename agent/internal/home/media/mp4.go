@@ -163,7 +163,7 @@ func initSegment(p Params, inf Info) []byte {
 	tkhd := full("tkhd", 0, 3, zeros(8), u32(1), zeros(4), u32(0), zeros(8), u16(0), u16(0), u16(0), zeros(2), matrix,
 		u32(uint32(inf.Width)<<16), u32(uint32(inf.Height)<<16))
 	mdhd := full("mdhd", 0, 0, zeros(8), u32(timescale), u32(0), u16(0x55c4), u16(0))
-	hdlr := full("hdlr", 0, 0, u32(0), []byte("vide"), zeros(12), []byte("Coorbit camera\x00"))
+	hdlr := full("hdlr", 0, 0, u32(0), []byte("vide"), zeros(12), []byte("Orbithread camera\x00"))
 	vmhd := full("vmhd", 0, 1, zeros(8))
 	dinf := box("dinf", full("dref", 0, 0, u32(1), full("url ", 0, 1)))
 	stbl := box("stbl", full("stsd", 0, 0, u32(1), sampleEntry(p, inf)),

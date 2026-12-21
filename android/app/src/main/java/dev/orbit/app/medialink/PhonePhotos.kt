@@ -87,7 +87,7 @@ object PhonePhotos {
                 Photos.DELETE -> delete(ctx, m, pc, b)
             }
         } catch (e: SecurityException) {
-            reply(ctx, pc.id, b.req, PhotosReply(error = "Coorbit on $phone needs photo access. Open Coorbit on the phone and allow it.", status = 409))
+            reply(ctx, pc.id, b.req, PhotosReply(error = "Orbithread on $phone needs photo access. Open Orbithread on the phone and allow it.", status = 409))
         } catch (e: Exception) {
             reply(ctx, pc.id, b.req, PhotosReply(error = "Couldn't read the photos on $phone", status = 503))
         }

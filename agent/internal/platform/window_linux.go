@@ -169,7 +169,7 @@ func consentText(peerName, perm, detail string) (question, text string) {
 	if text != "" {
 		text += "\n\n"
 	}
-	text += "Only allow this if you are expecting it. Coorbit denies automatically after 30 seconds."
+	text += "Only allow this if you are expecting it. Orbithread denies automatically after 30 seconds."
 	return fmt.Sprintf("Allow “%s” to %s?", name, what), text
 }
 
@@ -181,14 +181,14 @@ func Consent(peerName, perm, detail string) (allow, always bool) {
 	q, text := consentText(peerName, perm, detail)
 	switch dialogTool() {
 	case "zenity":
-		code, out := runDialog(consentTimeout+2*time.Second, "zenity", "--question", "--no-markup", "--title=Coorbit",
+		code, out := runDialog(consentTimeout+2*time.Second, "zenity", "--question", "--no-markup", "--title=Orbithread",
 			"--text="+q+"\n\n"+text, "--ok-label=Allow", "--cancel-label=Deny", "--extra-button=Always allow",
 			"--default-cancel", "--timeout=30", "--icon-name=dialog-warning")
 		allow = code == 0 || out == "Always allow"
 		always = out == "Always allow"
 	case "kdialog":
 		// kdialog has no timeout of its own (killed after 30 s); "Deny" is the default button.
-		code, _ := runDialog(consentTimeout, "kdialog", "--title", "Coorbit", "--warningyesnocancel", q+"\n\n"+text,
+		code, _ := runDialog(consentTimeout, "kdialog", "--title", "Orbithread", "--warningyesnocancel", q+"\n\n"+text,
 			"--yes-label", "Deny", "--no-label", "Allow", "--cancel-label", "Always allow")
 		allow, always = code == 1 || code == 2, code == 2
 	default:
@@ -252,9 +252,9 @@ func ShowShareBanner(text string, onStop, onOpen func()) {
 	banner.text = text
 	buttons := []NoteButton{{Label: "Stop", Args: "banner:stop"}}
 	if onOpen != nil {
-		buttons = append(buttons, NoteButton{Label: "Open Coorbit", Args: "banner:open"})
+		buttons = append(buttons, NoteButton{Label: "Open Orbithread", Args: "banner:open"})
 	}
-	banner.id = notify(Note{Title: CleanDisplay(text, 120), Text: "Coorbit is sharing this screen.", Security: true,
+	banner.id = notify(Note{Title: CleanDisplay(text, 120), Text: "Orbithread is sharing this screen.", Security: true,
 		Silent: banner.id != 0, Buttons: buttons}, banner.id, func() {
 		banner.Lock()
 		banner.id = 0

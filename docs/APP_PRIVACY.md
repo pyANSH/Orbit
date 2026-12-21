@@ -23,11 +23,11 @@ packages. It has no analytics, ads or crash reporting of its own.
 
 | Data | What happens | Collected? |
 |---|---|---|
-| Camera | Pairing QR code read on the iPhone; with the user's OK, video to one paired PC while Coorbit is open | No: on the iPhone, or to the user's own PC |
+| Camera | Pairing QR code read on the iPhone; with the user's OK, video to one paired PC while Orbithread is open | No: on the iPhone, or to the user's own PC |
 | Microphone (audio) | Sent to one paired PC while the user uses the iPhone as its microphone | No: to the user's own PC |
 | Calendar | With Calendar on: the next 24 hours of events go to the user's paired PCs | No: to the user's own PCs |
 | Photos (screenshots) | With *Screenshots to your PCs* on: new screenshots go to the PC the user chose | No: to the user's own PC |
-| Clipboard text | With clipboard sync on, while Coorbit is open | No: to the user's own PCs |
+| Clipboard text | With clipboard sync on, while Orbithread is open | No: to the user's own PCs |
 | Files and links the user sends | To the PC the user picks | No: to the user's own PC |
 | Battery level | To the user's paired PCs | No: to the user's own PCs |
 | Push token, pair addresses | With *Notifications while closed* on: to the push relay the user typed, which passes sealed pushes to Apple | See below |
@@ -50,7 +50,7 @@ per PC and when it was last used) never reaches the developer, so it isn't the d
 maintainer ever runs a relay, declare *Identifiers → Device ID* (App Functionality, not linked to the user, not used
 for tracking), and update the privacy manifest and [PRIVACY.md](../PRIVACY.md).
 
-**Crash reports: not declared.** Coorbit has no crash reporting of its own. Apple gathers the reports, from users who
+**Crash reports: not declared.** Orbithread has no crash reporting of its own. Apple gathers the reports, from users who
 share analytics and from TestFlight. Apple's [App privacy details](https://developer.apple.com/app-store/app-privacy-details/)
 say "You are not responsible for disclosing data collected by Apple", but also ask you to indicate data you collect
 about your app from Apple's services, and they don't name crash reports. If App Store Connect or App Review asks for
@@ -79,7 +79,7 @@ desktop app's data flows are in [PRIVACY.md](../PRIVACY.md) and [TRANSPARENCY.md
 Suggested answers, for the maintainer to check before the Mac build goes to the Mac App Store:
 
 - **Data collection:** none by us. The optional features below send data only to a service the user set up, with the
-  user's own account or key, and we can't get at any of it. Coorbit's code includes no analytics, advertising or other
+  user's own account or key, and we can't get at any of it. Orbithread's code includes no analytics, advertising or other
   vendor's SDK, which is what Apple means by "third-party partners".
 - **Tracking:** no.
 

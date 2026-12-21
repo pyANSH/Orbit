@@ -237,7 +237,7 @@ class AnswerSpeaker(
     }
 
     private fun phoneError(code: Int): String = when (code) {
-        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Coorbit can’t use the microphone"
+        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Orbithread can’t use the microphone"
         SpeechRecognizer.ERROR_AUDIO -> MIC_BUSY
         SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "This phone’s speech recognition is busy. Try again."
         SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
@@ -322,7 +322,7 @@ fun SpeakAnswer(
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    if (via == AgentSpeech.Via.Pc) "Coorbit records what you say and sends it to $pcName, which writes it down. You check the text before it’s sent. The sound isn’t kept."
+                    if (via == AgentSpeech.Via.Pc) "Orbithread records what you say and sends it to $pcName, which writes it down. You check the text before it’s sent. The sound isn’t kept."
                     else "This phone writes down what you say, without the internet. You check the text before it’s sent. The sound isn’t kept.",
                     style = MaterialTheme.typography.bodySmall, color = c.muted,
                 )
@@ -361,7 +361,7 @@ fun SpeakAnswer(
                 icon = R.drawable.ic_mic, enabled = enabled && via != null)
         }
         val note = when {
-            denied && !explain && !st.busy -> "Coorbit can’t use the microphone. Allow it in Android settings."
+            denied && !explain && !st.busy -> "Orbithread can’t use the microphone. Allow it in Android settings."
             st.phase == Phase.Failed -> st.problem
             else -> when (val o = st.outcome) {
                 is Outcome.Pick -> "You said “${o.heard.take(80)}”. Tap “${o.option}” to send it."

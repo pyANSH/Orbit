@@ -32,7 +32,7 @@ export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-1767225600}"
 
 IDENTITY="${ORBIT_MSIX_IDENTITY:-OrbitDev.Orbit}"
 PUBLISHER="${ORBIT_MSIX_PUBLISHER:-CN=Orbit Development Placeholder}"
-PUBLISHER_NAME="${ORBIT_MSIX_PUBLISHER_NAME:-Coorbit (unregistered publisher)}"
+PUBLISHER_NAME="${ORBIT_MSIX_PUBLISHER_NAME:-Orbithread (unregistered publisher)}"
 if [ -z "${ORBIT_MSIX_IDENTITY:-}" ] || [ -z "${ORBIT_MSIX_PUBLISHER:-}" ] || [ -z "${ORBIT_MSIX_PUBLISHER_NAME:-}" ]; then
   echo "msix: placeholder identity (set ORBIT_MSIX_IDENTITY, ORBIT_MSIX_PUBLISHER, ORBIT_MSIX_PUBLISHER_NAME from Partner Center for a Store upload)" >&2
 fi
@@ -101,13 +101,13 @@ for arch in amd64 arm64; do
   # resources.pri: lets Windows pick the scale-/targetsize- variants of the logos.
   "$MAKEPRI" new /pr "$(winpath "$layout")" /cf "$(winpath "$stage/priconfig.xml")" \
     /mn "$(winpath "$layout/AppxManifest.xml")" /of "$(winpath "$layout/resources.pri")" /o >/dev/null
-  name="Coorbit-$VERSION-$march.msix"
+  name="Orbithread-$VERSION-$march.msix"
   mkdir -p "$stage/msix"
   "$MAKEAPPX" pack /d "$(winpath "$layout")" /p "$(winpath "$stage/msix/$name")" /o
   msixes+=("$name")
 done
 
-bundle="Coorbit-$VERSION.msixbundle"
+bundle="Orbithread-$VERSION.msixbundle"
 "$MAKEAPPX" bundle /d "$(winpath "$stage/msix")" /p "$(winpath "$stage/$bundle")" /bv "$PKGVER" /o
 for m in "${msixes[@]}"; do cp "$stage/msix/$m" "$out/$m"; done
 cp "$stage/$bundle" "$out/$bundle"

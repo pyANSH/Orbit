@@ -11,9 +11,9 @@ import UIKit
 enum ParityIntentsSend {
     /// The paired PCs this process can reach, after the switches allow it.
     static func snapshot(feature: String) throws -> SharedSnapshot {
-        if AppGroup.readSwitches() { throw IntentFailure("\(OrbitOff.message). Turn it on in Coorbit first.") }
-        guard Features.isOn(feature) else { throw IntentFailure("That’s turned off in Coorbit’s Features.") }
-        guard let snap = AppGroup.load(), !snap.agents.isEmpty else { throw IntentFailure("Open Coorbit and pair a PC first.") }
+        if AppGroup.readSwitches() { throw IntentFailure("\(OrbitOff.message). Turn it on in Orbithread first.") }
+        guard Features.isOn(feature) else { throw IntentFailure("That’s turned off in Orbithread’s Features.") }
+        guard let snap = AppGroup.load(), !snap.agents.isEmpty else { throw IntentFailure("Open Orbithread and pair a PC first.") }
         return snap
     }
 
@@ -29,7 +29,7 @@ enum ParityIntentsSend {
 
 struct ReportBatteryIntent: AppIntent {
     static var title: LocalizedStringResource = "Report battery to my PCs"
-    static var description = IntentDescription("Tells your paired PCs this iPhone’s battery level. Run it from a Shortcuts automation (Battery Level or Charger) to keep them up to date while Coorbit is closed.")
+    static var description = IntentDescription("Tells your paired PCs this iPhone’s battery level. Run it from a Shortcuts automation (Battery Level or Charger) to keep them up to date while Orbithread is closed.")
     static var openAppWhenRun = false
 
     @Parameter(title: "Battery level", description: "0 to 100. Empty: this iPhone’s level now.")
@@ -66,7 +66,7 @@ struct ReportBatteryIntent: AppIntent {
 /// values set here, and when it turns off, with the default ones: so "Do Not Disturb on my PCs" on means the PCs follow
 /// the Focus on and off.
 struct OrbitFocusFilter: SetFocusFilterIntent {
-    static var title: LocalizedStringResource = "Coorbit"
+    static var title: LocalizedStringResource = "Orbithread"
     static var description = IntentDescription("Turns on Do Not Disturb on your PCs while this Focus is on.")
 
     @Parameter(title: "Do Not Disturb on my PCs", default: false)

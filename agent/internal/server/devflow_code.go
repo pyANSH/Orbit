@@ -79,7 +79,7 @@ func (s *Server) postCode(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "unknown device")
 		return
 	case dev.Source != "self" && !dev.Agent:
-		writeErr(w, http.StatusBadRequest, "only a PC with Coorbit can open an app")
+		writeErr(w, http.StatusBadRequest, "only a PC with Orbithread can open an app")
 		return
 	}
 	rc := http.NewResponseController(w)

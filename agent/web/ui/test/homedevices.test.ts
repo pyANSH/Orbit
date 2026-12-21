@@ -8,7 +8,7 @@ const d = (id: string, x: Partial<Device>): Device => ({ id, name: id, online: t
 const self = d('me', { kind: 'pc', source: 'self', agent: true });
 
 describe('deviceGroups', () => {
-  test('this computer, phones, computers, the rest, offline, peers without Coorbit', () => {
+  test('this computer, phones, computers, the rest, offline, peers without Orbithread', () => {
     const g = deviceGroups([
       d('tab', { kind: 'tablet', source: 'report' }), d('lap', { kind: 'laptop', source: 'agent', agent: true }), self,
       d('pix', { kind: 'phone', source: 'report' }), d('buds', { kind: 'earbuds', source: 'accessory', parentId: 'pix' }),

@@ -112,8 +112,8 @@ enum CameraLink {
     static func explain(_ e: Error, pc: String) -> String {
         if let a = e as? APIError {
             switch a.status {
-            case 403: return "\(pc) didn’t allow the camera. Start it again from Coorbit on \(pc)."
-            case 404: return "Update Coorbit on \(pc) to show this iPhone’s camera there."
+            case 403: return "\(pc) didn’t allow the camera. Start it again from Orbithread on \(pc)."
+            case 404: return "Update Orbithread on \(pc) to show this iPhone’s camera there."
             default: return a.message
             }
         }

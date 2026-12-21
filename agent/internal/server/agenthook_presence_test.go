@@ -28,7 +28,7 @@ func TestAgentHookPresencePush(t *testing.T) {
 		t.Fatalf("working events don't tell: %q", a.Presence)
 	}
 	a := h.hook(t, tool)
-	if !strings.HasPrefix(a.Presence, "Coorbit: the user stepped away from their PC at ") || !strings.Contains(a.Presence, "Group anything that can wait") {
+	if !strings.HasPrefix(a.Presence, "Orbithread: the user stepped away from their PC at ") || !strings.Contains(a.Presence, "Group anything that can wait") {
 		t.Fatalf("away: %q", a.Presence)
 	}
 	if a := h.hook(t, tool); a.Presence != "" {
@@ -39,7 +39,7 @@ func TestAgentHookPresencePush(t *testing.T) {
 		t.Fatalf("second session: %q", a.Presence)
 	}
 	idle = 3 * time.Second
-	if a := h.hook(t, tool); a.Presence != "Coorbit: the user is back at their PC. Questions show on its screen again." {
+	if a := h.hook(t, tool); a.Presence != "Orbithread: the user is back at their PC. Questions show on its screen again." {
 		t.Fatalf("back: %q", a.Presence)
 	}
 	if a := h.hook(t, tool); a.Presence != "" {

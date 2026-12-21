@@ -13,7 +13,7 @@ import (
 const MaxOutput = 64 << 10
 
 // CutMark is the last line of an output that was cut.
-const CutMark = "[Coorbit: the output was cut here, at 64 KB]"
+const CutMark = "[Orbithread: the output was cut here, at 64 KB]"
 
 // Output keeps a run's standard output and error together, as plain text: terminal colour and cursor codes are
 // taken out, line ends are "\n", other control characters go.

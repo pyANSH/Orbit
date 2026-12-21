@@ -70,7 +70,7 @@ export const SHORTCUTS: Record<string, [ScrAct, string]> = {
   k: ['keys', 'Send Windows keys to PC on / off'],
   t: ['taskbar', 'Hide / show PC’s taskbar'],
   m: ['match', 'Match the window to my screen'],
-  o: ['orbit', 'Back to Coorbit (the screen moves to a window of its own)'],
+  o: ['orbit', 'Back to Orbithread (the screen moves to a window of its own)'],
   x: ['bye', 'Disconnect'],
   slash: ['help', 'Keyboard shortcuts'],
 };

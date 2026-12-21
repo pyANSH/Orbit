@@ -63,7 +63,7 @@ for arch in "${ARCHES[@]}"; do
 
   runtime=()
   if [ -n "${APPIMAGE_RUNTIME_DIR:-}" ]; then runtime=(--runtime-file "$APPIMAGE_RUNTIME_DIR/runtime-$aarch"); fi
-  out="$DIST/Coorbit-$VERSION-$aarch.AppImage"
+  out="$DIST/Orbithread-$VERSION-$aarch.AppImage"
   rm -f "$out"
   ARCH=$aarch "$TOOL" --no-appstream "${runtime[@]}" "$app" "$out" >"$work/appimagetool-$arch.log" 2>&1 ||
     { cat "$work/appimagetool-$arch.log" >&2; exit 1; }

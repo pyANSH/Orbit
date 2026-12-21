@@ -317,7 +317,7 @@ func TestRecordMoveOld(t *testing.T) {
 	mk(meetings, "2026-12-08 11-17 Zoom call", start, old, true)
 	mk(meetings, "2026-12-08 15-00 Meeting", "", "---\nmeeting: 2026-12-08T15:00\n---\n\n# Meeting, 8 December 2026 15:00\n\nShort.\n", true)
 	mk(meetings, "2026-12-07 09-00 Meeting", start, "", true)            // no notes: stays
-	mk(meetings, "Not Coorbit's", start, "# Mine\n", false)              // no marker: never touched
+	mk(meetings, "Not Orbithread's", start, "# Mine\n", false)              // no marker: never touched
 	mk(re.data, "2026-12-06 10-00 Meeting", start, "# Data one\n", true) // the data folder: plain files
 	re.v.recMoveOld()
 
@@ -333,7 +333,7 @@ func TestRecordMoveOld(t *testing.T) {
 	}
 	if got := ls(meetings); !slices.Contains(got, "2026-12-08 — Launch plan.md") || !slices.Contains(got, "2026-12-08 — Launch plan/shots/0001.jpg") ||
 		slices.Contains(got, "2026-12-08 — Launch plan/notes.md") || !slices.Contains(got, "2026-12-08 — Zoom call 15-00.md") ||
-		!slices.Contains(got, "2026-12-07 09-00 Meeting/transcript.md") || !slices.Contains(got, "Not Coorbit's/notes.md") ||
+		!slices.Contains(got, "2026-12-07 09-00 Meeting/transcript.md") || !slices.Contains(got, "Not Orbithread's/notes.md") ||
 		!slices.Contains(got, vault.SchemaFile) {
 		t.Fatalf("Meetings: %q", got)
 	}

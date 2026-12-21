@@ -81,7 +81,7 @@ func pointerThread() {
 		return
 	}
 	hwnd, _, e := procCreateWindowExW.Call(wsExTopmost|wsExToolWindow|wsExNoActivate|wsExLayered|wsExTransparent,
-		uintptr(unsafe.Pointer(wstr(pointerClassName))), uintptr(unsafe.Pointer(wstr("Coorbit: activity at the pointer"))),
+		uintptr(unsafe.Pointer(wstr(pointerClassName))), uintptr(unsafe.Pointer(wstr("Orbithread: activity at the pointer"))),
 		wsPopup, 0, 0, 1, 1, 0, 0, uintptr(moduleHandle()), 0)
 	if hwnd == 0 {
 		log.Printf("pointer sign: CreateWindowEx: %v", e)

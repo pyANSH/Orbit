@@ -45,7 +45,7 @@ export function clock(iso: string | null, now = Date.now()): string {
 // pausedText: "Paused until 6:40 PM", "Paused" when the end isn't known, "Orbit is off" until turned on.
 export function pausedText(v: PrivacyView | null, now = Date.now()): string {
   if (!v?.paused) return '';
-  if (v.off) return 'Coorbit is off';
+  if (v.off) return 'Orbithread is off';
   const c = clock(v.pausedUntil, now);
   return c ? `Paused until ${c}` : 'Paused';
 }

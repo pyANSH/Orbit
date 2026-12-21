@@ -133,7 +133,7 @@ class SettingsRowsTest {
         assertEquals(SettingsCats.MISC, SettingsCats.catOf(page(Features.SYNC)))
         assertEquals(SettingsCats.MISC, SettingsCats.catOf(SettingsCats.SYNC))
         assertEquals(SettingsCats.PERMS, SettingsCats.catOf(SettingsCats.LOCK))
-        assertEquals("Lock Coorbit", SettingsCats.rowOf(SettingsCats.LOCK))
+        assertEquals("Lock Orbithread", SettingsCats.rowOf(SettingsCats.LOCK))
         assertEquals(SettingsCats.TRIGGERS, SettingsCats.search("left-behind alerts").first().first.id)
         // The screenshot rows are gone: their section opens Files and photos.
         assertEquals(page(Features.SCREENSHOTS), SettingsCats.catOf(SettingsCats.CLIPS))

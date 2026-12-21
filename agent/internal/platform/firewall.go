@@ -18,14 +18,14 @@ func macFirewall(global, blockAll, app string) (state, detail string) {
 		return "unknown", "Couldn't read the macOS firewall state"
 	}
 	if b := strings.ToLower(blockAll); strings.Contains(b, "enabled") && !strings.Contains(b, "disabled") {
-		return "bad", "The firewall blocks all incoming connections — turn that off for Coorbit to be reachable"
+		return "bad", "The firewall blocks all incoming connections — turn that off for Orbithread to be reachable"
 	}
 	a := strings.ToLower(app)
 	switch {
 	case strings.Contains(a, "block") && !strings.Contains(a, "not block"):
-		return "bad", "The macOS firewall blocks Coorbit"
+		return "bad", "The macOS firewall blocks Orbithread"
 	case strings.Contains(a, "permit") || strings.Contains(a, "allow"):
-		return "ok", "The firewall is on and lets Coorbit in"
+		return "ok", "The firewall is on and lets Orbithread in"
 	}
 	return "ok", "The firewall is on; macOS asks the first time a device connects"
 }

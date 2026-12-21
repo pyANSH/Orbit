@@ -64,16 +64,16 @@ internal enum class Disclosure(
         "Shows the Wi-Fi name on your PCs, remembers where you last had your earbuds, watch or tag, and puts this " +
             "phone's last position on your PCs' Find page and, if you turn on sharing, on your other phones. While Find my " +
             "devices is open, it tells how far away your other devices are and which way.",
-        "Settings → Permissions → Location, or Android's Settings → Apps → Coorbit → Permissions.",
+        "Settings → Permissions → Location, or Android's Settings → Apps → Orbithread → Permissions.",
     ),
     BACKGROUND_LOCATION(
         "Location all the time",
         R.drawable.ic_radar,
-        "This phone's location even when Coorbit is closed or not in use (Android's “Allow all the time”).",
-        "Coorbit collects location data to enable left-behind alerts and Find (where this phone and your accessories " +
-            "were last seen) even when the app is closed or not in use: when an accessory disconnects, Coorbit notes " +
+        "This phone's location even when Orbithread is closed or not in use (Android's “Allow all the time”).",
+        "Orbithread collects location data to enable left-behind alerts and Find (where this phone and your accessories " +
+            "were last seen) even when the app is closed or not in use: when an accessory disconnects, Orbithread notes " +
             "where, and warns you if you walk away without it.",
-        "Settings → Permissions → Location all the time, or Android's Settings → Apps → Coorbit → Permissions → " +
+        "Settings → Permissions → Location all the time, or Android's Settings → Apps → Orbithread → Permissions → " +
             "Location → “Allow only while using the app”.",
     ),
     NOTIFICATION_ACCESS(
@@ -82,16 +82,16 @@ internal enum class Disclosure(
         "The notifications that appear on this phone (app name, title and text) and what's playing in media apps.",
         "Shows this phone's notifications on your PCs (and lets you dismiss them there), shows and controls what's " +
             "playing, and pauses media during calls. Only apps you haven't excluded are sent.",
-        "Settings → Features → Notifications, or Android's Settings → Notification access → Coorbit.",
+        "Settings → Features → Notifications, or Android's Settings → Notification access → Orbithread.",
     ),
     SMS(
         "SMS",
         R.drawable.ic_send,
-        "Your text messages: Coorbit reads your SMS conversations, is told when a new SMS arrives, and sends the texts " +
+        "Your text messages: Orbithread reads your SMS conversations, is told when a new SMS arrives, and sends the texts " +
             "you write on your PCs (a text asked for from anywhere but that PC's own screen is confirmed here first).",
         "Lets you read, get notified about and reply to your texts from your PCs: cross-device SMS sync.",
         "Settings → Features → Calls and texts, or Android's Settings → Apps → " +
-            "Coorbit → Permissions → SMS.",
+            "Orbithread → Permissions → SMS.",
     ),
     CALLS(
         "Calls, call log & contacts",
@@ -100,7 +100,7 @@ internal enum class Disclosure(
             "contacts' names and numbers, and the ability to answer, decline, end and place calls.",
         "Shows who's calling on your PCs with the caller's name, lets you answer, decline or hang up from a PC, " +
             "place a call from a PC (“call mom”), and lists recent calls there.",
-        "Settings → Features → Calls and texts, or Android's Settings → Apps → Coorbit → Permissions (Phone, Call logs, Contacts).",
+        "Settings → Features → Calls and texts, or Android's Settings → Apps → Orbithread → Permissions (Phone, Call logs, Contacts).",
     ),
     /** CTRL-CONTRACT: Orbit's Accessibility service, which isn't an accessibility tool (Google Play's prominent disclosure). */
     CONTROL(
@@ -108,21 +108,21 @@ internal enum class Disclosure(
         R.drawable.ic_pc,
         "Only the text field you're typing in, and only when your PC types, pastes or copies there: its text and what's " +
             "selected. Nothing else on the screen is read, and nothing is recorded or logged.",
-        "Coorbit uses Android's Accessibility service so a PC you paired can use this phone with its mouse and keyboard: " +
-            "Coorbit draws the PC's pointer here, taps, drags and scrolls where you click, types, copies and pastes, and Phone " +
+        "Orbithread uses Android's Accessibility service so a PC you paired can use this phone with its mouse and keyboard: " +
+            "Orbithread draws the PC's pointer here, taps, drags and scrolls where you click, types, copies and pastes, and Phone " +
             "screen works. It does nothing unless a paired PC is controlling this phone, " +
             "and a notification then shows which one, with Stop.",
-        "Android's Settings → Accessibility → Control from your PC, or Coorbit's Settings → Permissions → Control from your PC.",
+        "Android's Settings → Accessibility → Control from your PC, or Orbithread's Settings → Permissions → Control from your PC.",
     ),
     /** Not sensitive data: the battery exemption ("Unrestricted"), explained the same way in first-run setup. */
     BATTERY(
         "Stay connected in the background",
         R.drawable.ic_settings,
-        "Nothing new: no data is read. This only asks Android not to put Coorbit to sleep (battery usage “Unrestricted”).",
-        "Without it, Android may pause Coorbit when the screen is off, so calls from your PC or an agent, " +
-            "notifications and files can arrive late or not at all. Coorbit stays light on battery: it only keeps its " +
+        "Nothing new: no data is read. This only asks Android not to put Orbithread to sleep (battery usage “Unrestricted”).",
+        "Without it, Android may pause Orbithread when the screen is off, so calls from your PC or an agent, " +
+            "notifications and files can arrive late or not at all. Orbithread stays light on battery: it only keeps its " +
             "connection to your own devices open.",
-        "Android's Settings → Apps → Coorbit → Battery, or Coorbit's Settings → Permissions.",
+        "Android's Settings → Apps → Orbithread → Battery, or Orbithread's Settings → Permissions.",
     );
 
     companion object {
@@ -237,17 +237,17 @@ internal fun DisclosureScreen(d: Disclosure, onContinue: () -> Unit, onNotNow: (
                 Text(d.title, style = MaterialTheme.typography.headlineSmall, color = c.text, modifier = Modifier.semantics { heading() })
                 Spacer(Modifier.height(20.dp))
                 Panel {
-                    Fact(R.drawable.ic_key, "What Coorbit accesses", d.data)
+                    Fact(R.drawable.ic_key, "What Orbithread accesses", d.data)
                     Divider()
                     Fact(R.drawable.tour_shield, "Where it goes",
                         "Only to your own paired devices (your PCs and phones), directly over your home network, or " +
-                            "Tailscale if you use it away from home. Coorbit has no servers: nothing is sent to the developer or to any third party, and " +
+                            "Tailscale if you use it away from home. Orbithread has no servers: nothing is sent to the developer or to any third party, and " +
                             "it isn't used for ads.")
                     Divider()
                     Fact(d.icon, "Why", d.why)
                     Divider()
                     Fact(R.drawable.ic_settings, "Your choice",
-                        "Optional: the rest of Coorbit works without it. You can turn it off later in ${d.off}")
+                        "Optional: the rest of Orbithread works without it. You can turn it off later in ${d.off}")
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(

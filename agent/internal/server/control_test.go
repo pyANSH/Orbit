@@ -336,7 +336,7 @@ func TestPhoneControlAPI(t *testing.T) {
 	// Orbit turned off on the phone: offline, never "on".
 	postReport(t, e, "ph1", &model.Control{V: 1, On: true, Keys: "full"}, true)
 	if p := get()["ph1"]; p.App != "offline" {
-		t.Fatalf("Coorbit off %+v", p)
+		t.Fatalf("Orbithread off %+v", p)
 	}
 }
 
@@ -581,7 +581,7 @@ func TestShareAppPhone(t *testing.T) {
 	}
 
 	// The phone says it can't be controlled now (busy): the mouse comes back.
-	if c := p2.reply(map[string]any{"t": "busy", "why": "Coorbit is turned off on the phone"}); c != 200 {
+	if c := p2.reply(map[string]any{"t": "busy", "why": "Orbithread is turned off on the phone"}); c != 200 {
 		t.Fatalf("busy: %d", c)
 	}
 	rg.back(t)
@@ -606,7 +606,7 @@ func TestShareAppPhone(t *testing.T) {
 	rg.at(sharemouse.Point{X: 0, Y: 700})
 	time.Sleep(300 * time.Millisecond)
 	if ph, _ := rg.where(); ph == sharemouse.Away {
-		t.Fatal("crossed to a phone where Coorbit is off")
+		t.Fatal("crossed to a phone where Orbithread is off")
 	}
 	// Control from your PC off (report on: false): "setup" because of the app.
 	d2 := *rg.dev.Load()
@@ -898,7 +898,7 @@ func TestAppMirror(t *testing.T) {
 		W, H    int
 	}
 	cfg := mirrorNext(t, recs, recConfig, &infos)
-	if json.Unmarshal(cfg.body, &c) != nil || c.Encoder != "Coorbit capture" || c.W != 720 || c.H != 1600 {
+	if json.Unmarshal(cfg.body, &c) != nil || c.Encoder != "Orbithread capture" || c.W != 720 || c.H != 1600 {
 		t.Fatalf("config %s", cfg.body)
 	}
 	if k := mirrorNext(t, recs, recFrame, &infos); k.flags&1 == 0 {

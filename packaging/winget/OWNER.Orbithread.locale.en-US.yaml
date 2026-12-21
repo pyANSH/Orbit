@@ -1,25 +1,25 @@
-# Coorbit for winget: default locale manifest (template). How to fill it in and publish it: docs/BUILDING.md, "Publishing to Homebrew and winget".
+# Orbithread for winget: default locale manifest (template). How to fill it in and publish it: docs/BUILDING.md, "Publishing to Homebrew and winget".
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
 
-PackageIdentifier: OWNER.Coorbit
+PackageIdentifier: OWNER.Orbithread
 PackageVersion: 0.0.0
 PackageLocale: en-US
-Publisher: Coorbit
+Publisher: Orbithread
 PublisherUrl: https://github.com/OWNER
 PublisherSupportUrl: https://github.com/pyANSH/Orbit/issues
 Author: OWNER
-PackageName: Coorbit
+PackageName: Orbithread
 PackageUrl: https://github.com/pyANSH/Orbit
 License: GPL-3.0-or-later
 LicenseUrl: https://github.com/pyANSH/Orbit/blob/main/LICENSE
-Copyright: Coorbit contributors
+Copyright: Orbithread contributors
 ShortDescription: Lets AI agents reach you on your PC or phone, and links all your devices over Tailscale.
 Description: |-
-  Coorbit lets AI agents reach you where you are. At your desk, an agent's question shows as a card on the island at
+  Orbithread lets AI agents reach you where you are. At your desk, an agent's question shows as a card on the island at
   the top of your screen; when you've walked away, your Android phone rings with it. It works with any MCP agent
-  (Claude Code, Codex, Cursor and others) through `Orbit.exe mcp`. Coorbit also puts every device you own on one screen:
+  (Claude Code, Codex, Cursor and others) through `Orbit.exe mcp`. Orbithread also puts every device you own on one screen:
   batteries (Bluetooth accessories included), lock, sleep, shut down and Wake-on-LAN, media, files, clipboard and
-  phone notifications. Devices talk directly over your own Tailscale network: no Coorbit server, no account, no
+  phone notifications. Devices talk directly over your own Tailscale network: no Orbithread server, no account, no
   telemetry. Needs Tailscale on every device.
 Moniker: orbit-agent
 Tags:

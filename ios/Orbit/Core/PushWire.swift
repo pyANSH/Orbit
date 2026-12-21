@@ -96,9 +96,9 @@ struct PushContent: Equatable {
             return PushContent(title: "Link from \(pc)", subtitle: "", body: b)
         case "file":
             guard let b = nonEmpty(m.b) else { return nil }
-            return PushContent(title: "File from \(pc)", subtitle: "", body: "\(b) · Open Coorbit to save it.")
+            return PushContent(title: "File from \(pc)", subtitle: "", body: "\(b) · Open Orbithread to save it.")
         case "ring":
-            return PushContent(title: "\(pc) is looking for this iPhone", subtitle: "", body: "Open Coorbit to stop it.",
+            return PushContent(title: "\(pc) is looking for this iPhone", subtitle: "", body: "Open Orbithread to stop it.",
                                ring: true, timeSensitive: true)
         default:
             return nil

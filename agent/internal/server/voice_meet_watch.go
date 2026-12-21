@@ -12,7 +12,7 @@ import (
 	"orbit/internal/voice"
 )
 
-// A meeting that may be over (PROTOCOL 49.8). Coorbit asks on the island instead of recording a call that ended, and
+// A meeting that may be over (PROTOCOL 49.8). Orbithread asks on the island instead of recording a call that ended, and
 // instead of stopping one that only moved:
 //
 //   - No sound: a recorded meeting with nothing on the microphone or from the PC for meetNoSound: "No sound

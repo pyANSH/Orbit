@@ -36,7 +36,7 @@ import (
 const (
 	dkClass     = "OrbitDeskClock"
 	dkHostClass = "OrbitDeskClockHost"
-	dkTitle     = "Coorbit desktop clock"
+	dkTitle     = "Orbithread desktop clock"
 
 	dkWmUpdate = 0x8000 + 71 // WM_APP+71: wParam dkOpSync (the options changed) or dkOpReload (fresh launch URLs)
 	dkOpSync   = 1

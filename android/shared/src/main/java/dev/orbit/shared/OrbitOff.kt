@@ -15,7 +15,7 @@ object OrbitOff {
     var off: Boolean = false
 
     /** What a refused request says. */
-    const val MESSAGE = "Coorbit is off"
+    const val MESSAGE = "Orbithread is off"
 
     /**
      * Marks the one exchange allowed while off: telling the paired PCs, as Orbit goes off, that it did ([goodbye]).

@@ -20,13 +20,13 @@ const (
 )
 
 // ReportNote says what the figures are, for whoever reads the report.
-const ReportNote = "Counted by Coorbit on this PC, numbers only. Days follow this PC's time zone; a meeting counts on " +
+const ReportNote = "Counted by Orbithread on this PC, numbers only. Days follow this PC's time zone; a meeting counts on " +
 	"the day it ended. Speech: soundSec is the sound a model was given to read, computeSec the wall time inside the " +
 	"recogniser (the light model reads words again as they're said, so its sound is more than what was said); " +
 	"computePerSound is computeSec ÷ soundSec, how many times real time the model takes on this PC; the voice " +
 	"detector isn't counted. Claude: waitSec runs from the question to the answer; tokens and costUSD are what " +
 	"Claude Code reported (costUSD is its estimate at list prices, not a bill) for the calls in reported. " +
-	"Entries marked fromLog came from a one-time import of Coorbit's log: meetings' start and end, and the times of " +
+	"Entries marked fromLog came from a one-time import of Orbithread's log: meetings' start and end, and the times of " +
 	"Claude's answers, without the model (from-log)."
 
 // Report is the counts over a range of days, grouped, with the figures an analyst derives from them.

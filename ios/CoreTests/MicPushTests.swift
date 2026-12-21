@@ -88,7 +88,7 @@ final class PushWireTests: XCTestCase {
         XCTAssertEqual(q?.subtitle, "on Desk")
         XCTAssertEqual(q?.body, "Deploy now?\nBody")
         XCTAssertEqual(q?.category, "agent.Yes|No")
-        XCTAssertEqual(PushContent.of(msg("file", b: "a.pdf"))?.body, "a.pdf · Open Coorbit to save it.")
+        XCTAssertEqual(PushContent.of(msg("file", b: "a.pdf"))?.body, "a.pdf · Open Orbithread to save it.")
         XCTAssertNil(PushContent.of(msg("file", b: nil)))
         XCTAssertEqual(PushContent.of(msg("ring"))?.ring, true)
         XCTAssertEqual(PushContent.of(msg("link", b: "https://example.com"))?.body, "https://example.com")

@@ -201,7 +201,7 @@ func (l *phoneLink) open(parent context.Context) (*phoneSess, string, error) {
 	}
 	if err := c.WakePointer(ctx, serial, adb.Package); err != nil {
 		cancel()
-		return nil, "update", fmt.Errorf("the Coorbit app on the phone has no pointer yet: %w", err)
+		return nil, "update", fmt.Errorf("the Orbithread app on the phone has no pointer yet: %w", err)
 	}
 	if err := c.AllowOverlay(ctx, serial, adb.Package); err != nil {
 		logf("sharemouse: %s: appops: %v", l.dev.Name, err) // the first "m" says whether it matters
@@ -234,7 +234,7 @@ func (l *phoneLink) open(parent context.Context) (*phoneSess, string, error) {
 	case a := <-ps.caps:
 		if f := strings.Fields(a); !containsAll(f, "pointer", "keys") {
 			ps.close()
-			return nil, "update", errors.New("the Coorbit app on the phone is too old for the shared mouse")
+			return nil, "update", errors.New("the Orbithread app on the phone is too old for the shared mouse")
 		}
 	case <-time.After(phoneCapsWait):
 		ps.close()

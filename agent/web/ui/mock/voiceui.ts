@@ -21,7 +21,7 @@ export function voiceUi(voice: Record<string, any>) {
   const saver = { on: false, autoBelow: 20, hasBattery: true, waiting: [], scans: [] };
   const dict: Record<string, any> = { supported: true, on: true, hold: 'ctrl+win', toggle: '', keys: KEYS.slice(0, 4), suggest: { hold: 'ctrl+win', toggle: 'ctrl+space' }, mic: true, installed: true,
     installing: false, downloadBytes: 0, clean: true, cleanModel: 'haiku', fastModel: 'haiku', found: true, copy: true, pointer: true, pointerSupported: true, speech: '', commandsSpeech: 'light',
-    speechModels: [{ id: 'light', name: 'Light', memoryBytes: 300 << 20 }], words: ['Coorbit', 'Tailscale', 'Svelte'] };
+    speechModels: [{ id: 'light', name: 'Light', memoryBytes: 300 << 20 }], words: ['Orbithread', 'Tailscale', 'Svelte'] };
   const shell: Record<string, any> = { supported: true, hotkey: 'Ctrl+Alt+O', hotkeyOn: true, hotkeyError: '', launcher: { supported: true, on: true, key: 'alt+space', name: 'Alt+Space', error: '', keys: KEYS },
     meeting: key('win+ctrl+shift+m'), record: key('win+ctrl+shift+r'), claude: { claude: key(), claudeChat: key('win+ctrl+shift+q'), claudeNew: key(), claudeTerminal: key(), claudeLang: key() } };
   const vkey: Record<string, any> = { supported: true, launcher: 'search', key: 'Alt+Space', claudeSupported: true, found: true, fallback: true, fallbackModel: '', meetModel: '', meetSpeech: '', fastModel: 'haiku', mic: true, installed: true, installing: false };

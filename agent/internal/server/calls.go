@@ -199,7 +199,7 @@ func (s *Server) DialFrom(phoneID, number string) error {
 
 func (s *Server) localCall(d model.Device, act, number string) error {
 	if !s.moduleOn("calls") {
-		return errors.New("Calls are turned off in Coorbit's settings")
+		return errors.New("Calls are turned off in Orbithread's settings")
 	}
 	do := s.doCall
 	if s.opt.Demo {
@@ -254,7 +254,7 @@ func (s *Server) doCall(d model.Device, act, number, origin string) (string, *ap
 		logf("call: %s: %s waited %v to run", d.Name, act, w.Round(100*time.Millisecond))
 	}
 	if s.calls.closed {
-		return "", &apiError{http.StatusServiceUnavailable, "Coorbit is quitting"}
+		return "", &apiError{http.StatusServiceUnavailable, "Orbithread is quitting"}
 	}
 	defer s.callsChanged()
 	e := s.calls.get(d.ID)

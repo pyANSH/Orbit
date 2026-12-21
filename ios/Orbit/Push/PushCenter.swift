@@ -134,12 +134,12 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
             return
         }
         guard PushBoxKey.loadOrCreate() != nil else {
-            status = "This build of Coorbit can't use push: it must be signed with push turned on (docs/spikes/IOS-PUSH.md)."
+            status = "This build of Orbithread can't use push: it must be signed with push turned on (docs/spikes/IOS-PUSH.md)."
             return
         }
         let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
         guard granted else {
-            status = "Allow notifications for Coorbit in iPhone Settings first."
+            status = "Allow notifications for Orbithread in iPhone Settings first."
             return
         }
         relay = url.absoluteString
@@ -179,7 +179,7 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
     }
 
     func failedToken(_ e: Error) {
-        status = "Apple didn't give Coorbit a push address: \(e.localizedDescription)"
+        status = "Apple didn't give Orbithread a push address: \(e.localizedDescription)"
     }
 
     /// Registers this iPhone with the relay and every paired PC, and forgets PCs that were unpaired. Skipped when
@@ -208,9 +208,9 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
                 let r = try await store.client(a).putPush(PushRegisterRequest(relay: base.absoluteString, key: Base64URL.encode(k.rawRepresentation),
                                                                               box: Base64URL.encode(box.publicKey.rawRepresentation)))
                 pairs[r.to] = a.id
-                if r.on == false { problems.append("Turn on iPhone push in Coorbit on \(a.name) (Settings → Labs)") }
+                if r.on == false { problems.append("Turn on iPhone push in Orbithread on \(a.name) (Settings → Labs)") }
             } catch let e as APIError where e.status == 409 {
-                problems.append("Turn on iPhone push in Coorbit on \(a.name) (Settings → Labs)")
+                problems.append("Turn on iPhone push in Orbithread on \(a.name) (Settings → Labs)")
             } catch {
                 problems.append("\(a.name): \(error.localizedDescription)")
             }

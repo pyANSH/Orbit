@@ -61,7 +61,7 @@ func SetupNotifications(iconPNG []byte) {
 					why = fmt.Sprintf(" [%s %d: %s]", cocoa.GoString(cocoa.Send(err, "domain")),
 						cocoa.Get[int](err, "code"), cocoa.GoString(cocoa.Send(err, "localizedDescription")))
 				}
-				log.Printf("notifications: not allowed (System Settings → Notifications → Coorbit)%s", why)
+				log.Printf("notifications: not allowed (System Settings → Notifications → Orbithread)%s", why)
 			}
 		})
 		cocoa.Send(c, "requestAuthorizationWithOptions:completionHandler:", uint64(1|2|4), done) // badge, sound, alert

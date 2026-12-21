@@ -128,7 +128,7 @@ func TestControlScreenSession(t *testing.T) {
 	_, dash := exchangeLaunch(t, e, e.srv.LaunchURL())
 	locked, ctl := exchangeLaunch(t, e, e.srv.ControlURL())
 	if !locked {
-		t.Fatal("the control screen must start locked while the Coorbit window is")
+		t.Fatal("the control screen must start locked while the Orbithread window is")
 	}
 	for _, c := range []struct {
 		body, path string
@@ -140,7 +140,7 @@ func TestControlScreenSession(t *testing.T) {
 	}
 	unlockAs(e, dash)
 	if locked, _ := exchangeLaunch(t, e, e.srv.ControlURL()); locked {
-		t.Fatal("a control screen opened while the Coorbit window is unlocked starts unlocked")
+		t.Fatal("a control screen opened while the Orbithread window is unlocked starts unlocked")
 	}
 }
 
@@ -175,7 +175,7 @@ func TestControlScreenIdleOff(t *testing.T) {
 	}
 	idle = 0
 	if off() || shortcut() != 423 {
-		t.Fatal("woken: on, but locked until the PIN even though the Coorbit window is unlocked")
+		t.Fatal("woken: on, but locked until the PIN even though the Orbithread window is unlocked")
 	}
 }
 

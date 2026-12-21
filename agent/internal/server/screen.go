@@ -1127,7 +1127,7 @@ func (s *Server) proxyScreen(w http.ResponseWriter, r *http.Request, dev model.D
 		writeErr(w, http.StatusBadGateway, "this PC isn't paired with "+dev.Name+" — pair them first")
 		return
 	case http.StatusNotFound, http.StatusMethodNotAllowed:
-		writeErr(w, http.StatusNotImplemented, "Update Coorbit on "+dev.Name+" to control its screen")
+		writeErr(w, http.StatusNotImplemented, "Update Orbithread on "+dev.Name+" to control its screen")
 		return
 	}
 	stream := op == "stream" && resp.StatusCode == http.StatusOK

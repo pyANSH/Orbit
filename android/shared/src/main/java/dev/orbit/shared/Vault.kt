@@ -116,9 +116,9 @@ object Vault {
     /** What to tell the user for an error answer from the vault API. */
     fun errorText(code: Int, message: String, pcName: String): String = when {
         code == 403 && ("files" in message.lowercase() || "forbidden" in message.lowercase() || "permission" in message.lowercase()) ->
-            "$pcName doesn't share notes with this phone. On $pcName: Coorbit → Settings → Paired devices → this phone → allow Files."
+            "$pcName doesn't share notes with this phone. On $pcName: Orbithread → Settings → Paired devices → this phone → allow Files."
         code == 404 && message.contains("not found", ignoreCase = true) -> "Not found (deleted or moved?)"
-        code == 404 || code == 405 -> "Update Coorbit on $pcName to use Notes."
+        code == 404 || code == 405 -> "Update Orbithread on $pcName to use Notes."
         code == 409 -> "It changed on another device since you opened it. Your text is kept here: copy it, reload, and edit again."
         code == 503 -> message.ifBlank { "$pcName can't open its notes folder." }
         else -> message

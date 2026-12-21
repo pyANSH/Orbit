@@ -190,7 +190,7 @@ abstract class LinkService : Service() {
 
     private fun startError(r: ApiResult.Err, pc: String): String = when (r.code) {
         403 -> if (r.message == "Forbidden") "$pc said no" else r.message
-        404 -> "Update Coorbit on $pc to use this"
+        404 -> "Update Orbithread on $pc to use this"
         409 -> r.message.takeIf { it.isNotBlank() && !it.startsWith("HTTP") }
             ?: if (kind == MediaLinks.MIC) MediaLinks.noCableHint(pc) else "Not available on $pc"
         else -> r.message
@@ -329,7 +329,7 @@ class MicLinkService : LinkService() {
     override val fgsTypeSdk = 30
     override val notificationId = Notifier.ID_LINK_MIC
     override val icon = R.drawable.ic_mic
-    override fun title(pc: String) = "Coorbit is using your mic for $pc"
+    override fun title(pc: String) = "Orbithread is using your mic for $pc"
     override fun runningText(st: PhoneLinkStream) = st.mic?.takeIf { it.isNotBlank() }?.let { "Into “$it” · apps on the PC pick “CABLE Output”" } ?: "On"
 
     @SuppressLint("MissingPermission") // checked by LinkService.run
@@ -401,7 +401,7 @@ class ListenLinkService : LinkService() {
             if (a.phoneListenMute(false) is ApiResult.Ok) {
                 muteOn = false
                 runCatching { OrbitRepository.get(app).settings.setListenMute(pc, false) }
-                setStatus(text = "$pcName silences Coorbit too when muted — PC sound kept on")
+                setStatus(text = "$pcName silences Orbithread too when muted — PC sound kept on")
             }
         }
     }

@@ -91,7 +91,7 @@ func brightBarThread() {
 	var hwnd uintptr
 	if registerBrightBarClass() == nil {
 		hwnd, _, _ = procCreateWindowExW.Call(wsExTopmost|wsExToolWindow|wsExNoActivate|wsExLayered|wsExTransparent,
-			uintptr(unsafe.Pointer(wstr(brightBarClass))), uintptr(unsafe.Pointer(wstr("Coorbit brightness"))), wsPopup,
+			uintptr(unsafe.Pointer(wstr(brightBarClass))), uintptr(unsafe.Pointer(wstr("Orbithread brightness"))), wsPopup,
 			0, 0, 1, 1, 0, 0, uintptr(moduleHandle()), 0)
 	}
 	brightBar.Lock()

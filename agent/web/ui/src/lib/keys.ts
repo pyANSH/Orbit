@@ -31,10 +31,10 @@ export function keyGroups(shell: any, d: Dictation | null, off: Set<string>): Ke
       id: l.on ? String(l.key || '') : 'off', options: [{ id: '', name: 'Automatic' }, ...l.keys, { id: 'off', name: 'Off' }], now: l.on && !l.error ? String(l.name || '') : '' });
   }
   if (shell?.supported && typeof shell.hotkey === 'string' && shell.hotkey) {
-    search.push({ via: 'flyout', what: 'flyout', label: 'Small Coorbit window', error: !!shell.hotkeyOn && !!shell.hotkeyError, hint: shell.hotkeyOn && shell.hotkeyError ? String(shell.hotkeyError) : 'Opens by the clock, from any app.',
+    search.push({ via: 'flyout', what: 'flyout', label: 'Small Orbithread window', error: !!shell.hotkeyOn && !!shell.hotkeyError, hint: shell.hotkeyOn && shell.hotkeyError ? String(shell.hotkeyError) : 'Opens by the clock, from any app.',
       id: shell.hotkeyOn ? 'on' : '', options: [OFF, { id: 'on', name: shell.hotkey }], now: shell.hotkeyOn && !shell.hotkeyError ? shell.hotkey : '' });
   }
-  if (search.length) out.push({ title: 'Coorbit', rows: search });
+  if (search.length) out.push({ title: 'Orbithread', rows: search });
   if (d && !off.has('dictation')) out.push({ title: 'Dictation', rows: DICT_ROLES.map((r: DictRole): KeyRow => {
     const id = r === 'hold' ? d.hold : d.toggle, sug = !id && d.suggest[r];
     return { via: 'dictate', what: r, label: DICT_LABEL[r], hint: dictHint(d, r), error: !!(r === 'hold' ? d.holdError : d.toggleError), id, options: [OFF, ...d.keys],

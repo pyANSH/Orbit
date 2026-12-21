@@ -93,7 +93,7 @@ func packageRulesState(rules []string, exe string, port int, protocol string) st
 // port, and nothing is added through UAC.
 func packageLANFirewall(port int) error {
 	if port != PackageLANPort {
-		return fmt.Errorf("the Microsoft Store version of Coorbit opens the home network port %d only; set it back to %d", PackageLANPort, PackageLANPort)
+		return fmt.Errorf("the Microsoft Store version of Orbithread opens the home network port %d only; set it back to %d", PackageLANPort, PackageLANPort)
 	}
 	return nil
 }

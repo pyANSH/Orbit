@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Call with Coorbit
-Comment=Dial tel: links on your phone through Coorbit
+Name=Call with Orbithread
+Comment=Dial tel: links on your phone through Orbithread
 Exec=orbit dial %u
 Icon=orbit
 Terminal=false

@@ -16,7 +16,7 @@ import (
 	"orbit/internal/claudecode"
 )
 
-// Every prompt Coorbit gives Claude has the all-ages rule: the one about its answers, or for what people said the one
+// Every prompt Orbithread gives Claude has the all-ages rule: the one about its answers, or for what people said the one
 // that keeps their words. A prompt written anywhere else fails here until it's listed.
 func TestAllAgesEverywhere(t *testing.T) {
 	for name, p := range map[string]string{"ask": claudecode.Prompt, "fallback": fallbackPrompt,
@@ -46,7 +46,7 @@ func TestAllAgesEverywhere(t *testing.T) {
 	}
 }
 
-// The rule against the real Claude Code, with the arguments Coorbit gives it. Skipped unless ORBIT_REAL_CLAUDE names
+// The rule against the real Claude Code, with the arguments Orbithread gives it. Skipped unless ORBIT_REAL_CLAUDE names
 // its program (never in CI; it uses that person's plan). Difficult questions must get a clean answer; what people
 // said must come back whole.
 func TestAllAgesReal(t *testing.T) {

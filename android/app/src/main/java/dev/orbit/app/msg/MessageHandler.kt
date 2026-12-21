@@ -376,7 +376,7 @@ object MessageHandler {
         val cm = ctx.getSystemService(ClipboardManager::class.java) ?: return@withContext false
         ClipSync.remember(text) // never echoed back
         ClipSync.markOwnWrite()
-        val clip = ClipData.newPlainText("Coorbit", text)
+        val clip = ClipData.newPlainText("Orbithread", text)
         if (Build.VERSION.SDK_INT >= 33) {
             clip.description.extras = PersistableBundle().apply {
                 if (secret) putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)

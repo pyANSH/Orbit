@@ -77,7 +77,7 @@ func TestIslandPlain(t *testing.T) {
 		t.Fatalf("cards %+v", c)
 	}
 	m := currentIslandMini()
-	if m == nil || m.Icon != "record" || miniText(*m, now) != "" || m.Title != "Coorbit" {
+	if m == nil || m.Icon != "record" || miniText(*m, now) != "" || m.Title != "Orbithread" {
 		t.Fatalf("mini %+v", m)
 	}
 	if s := currentIslandStatus(); len(s) != 1 || s[0].Sign != SignRec || s[0].Words != "" || !s[0].Since.IsZero() || s[0].Card != "" {

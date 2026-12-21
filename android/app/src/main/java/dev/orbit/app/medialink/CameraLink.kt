@@ -331,7 +331,7 @@ class CameraLinkService : LinkService() {
     fun switchCamera(to: String?) { cam?.switch(to) }
     fun setTorch(on: Boolean) { torchWanted = on; cam?.setTorch(on) }
 
-    override fun runningText(st: PhoneLinkStream) = "Showing in Coorbit on the PC"
+    override fun runningText(st: PhoneLinkStream) = "Showing in Orbithread on the PC"
 
     override fun extraActions(b: NotificationCompat.Builder) {
         b.addAction(R.drawable.ic_refresh, "Switch camera", servicePending(ACTION_SWITCH))

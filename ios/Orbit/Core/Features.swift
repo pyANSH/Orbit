@@ -37,7 +37,7 @@ enum Features {
         Row(id: "phone-mic", isNew: true, hides: "Phone microphone on a PC's page"),
         Row(id: "push", isNew: false, hides: "Notifications while closed (PushCenter.on)"),
         // Android parity (docs/FEATURES.md, iPhone). features.json lists "ios" for these; `ownWords` stays as the fallback.
-        Row(id: "clipboard", isNew: true, hides: "Clipboard sync while Coorbit is open (Send still pastes by hand)", startsOff: true),
+        Row(id: "clipboard", isNew: true, hides: "Clipboard sync while Orbithread is open (Send still pastes by hand)", startsOff: true),
         Row(id: "remote", isNew: true, hides: "Remote on a PC's page"),
         Row(id: "commands", isNew: true, hides: "Commands on a PC's page"),
         Row(id: "home", isNew: true, hides: "Home on a PC's page"),
@@ -52,7 +52,7 @@ enum Features {
     /// fallback for an older file (OrbitOffTests checks they match).
     static let ownWords: [Feature] = [
         Feature(id: "clipboard", name: "Clipboard sync",
-                line: "Copy on this iPhone and paste on your PCs, and the other way round, while Coorbit is open."),
+                line: "Copy on this iPhone and paste on your PCs, and the other way round, while Orbithread is open."),
         Feature(id: "remote", name: "Remote control", line: "Use this iPhone as a trackpad and keyboard for your PCs."),
         Feature(id: "commands", name: "Commands", line: "Run the commands you saved on your PCs from this iPhone."),
         Feature(id: "home", name: "Home", line: "Your smart devices and cameras at home, through your PC, from anywhere."),
@@ -61,7 +61,7 @@ enum Features {
                 line: "Hear when a battery runs low, and tell your PCs this iPhone’s battery from Shortcuts."),
         Feature(id: "sync", name: "Do Not Disturb sync", line: "A Focus on this iPhone turns on Do Not Disturb on your PCs."),
         Feature(id: "screenshots", name: "Screenshots to your PCs",
-                line: "Screenshots you take on this iPhone go to a PC while Coorbit is open."),
+                line: "Screenshots you take on this iPhone go to a PC while Orbithread is open."),
     ]
 
     static let offKey = "features.off"

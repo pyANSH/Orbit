@@ -53,9 +53,9 @@ enum Privacy {
 
     /// "What leaves this device": every exception, plainly.
     static let details: [Item] = [
-        Item(title: "Your PCs and Macs", text: "Coorbit talks only to the PCs and Macs you pair it with: over your Wi-Fi, encrypted and only to the key the PC showed at pairing, or, if you add it for away from home, over Tailscale's encrypted connection. It has no server of its own, no account, no analytics and no ads."),
-        Item(title: "Tailscale (optional)", text: "Only if you add it for away from home: Tailscale's service keeps your devices connected: it knows their names and addresses, but it can't read what Coorbit sends between them."),
-        Item(title: "Apple", text: "If you turned on sharing with app developers in iOS Settings, or test Coorbit in TestFlight, Apple can pass crash reports to the developer. Coorbit adds nothing to them."),
+        Item(title: "Your PCs and Macs", text: "Orbithread talks only to the PCs and Macs you pair it with: over your Wi-Fi, encrypted and only to the key the PC showed at pairing, or, if you add it for away from home, over Tailscale's encrypted connection. It has no server of its own, no account, no analytics and no ads."),
+        Item(title: "Tailscale (optional)", text: "Only if you add it for away from home: Tailscale's service keeps your devices connected: it knows their names and addresses, but it can't read what Orbithread sends between them."),
+        Item(title: "Apple", text: "If you turned on sharing with app developers in iOS Settings, or test Orbithread in TestFlight, Apple can pass crash reports to the developer. Orbithread adds nothing to them."),
         Item(title: "Links you open", text: "A link a PC sends you opens in your browser only when you tap it."),
         Item(title: "Camera", text: "The pairing scanner uses the camera only while it is open, on this iPhone. Nothing is recorded or sent."),
         Item(title: "Microphone", text: "Only while you use this iPhone as a PC's microphone, on that screen: the sound goes to that PC alone."),

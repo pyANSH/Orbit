@@ -327,7 +327,7 @@
 
     {#if fh}
       <button type="button" class="btn wide press" onclick={() => openUrl(FIND_HUB_URL)}><Icon name="radar" size={16} />Find in Find Hub</button>
-      <p class="fhn">Find Hub tags ring and show on a map only through Google’s Find Hub; Coorbit keeps a shortcut here.</p>
+      <p class="fhn">Find Hub tags ring and show on a map only through Google’s Find Hub; Orbithread keeps a shortcut here.</p>
     {/if}
 
     {#if kids.length}

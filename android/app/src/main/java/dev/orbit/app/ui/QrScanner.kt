@@ -197,7 +197,7 @@ private fun QrScanner(accept: (String) -> Boolean, onCode: (String) -> Unit, onC
                     Box(Modifier.size(240.dp).border(2.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(24.dp)))
                     Spacer(Modifier.height(20.dp))
                     Text(
-                        if (otherCode) "That's not a Coorbit pairing code" else "Point the camera at the code in Coorbit on your PC",
+                        if (otherCode) "That's not an Orbithread pairing code" else "Point the camera at the code in Orbithread on your PC",
                         style = MaterialTheme.typography.bodyLarge, color = Color.White, textAlign = TextAlign.Center,
                         modifier = Modifier.background(Color.Black.copy(alpha = 0.45f), PillShape).padding(horizontal = 14.dp, vertical = 8.dp),
                     )

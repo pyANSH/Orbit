@@ -1,6 +1,6 @@
-# Coorbit
+# Orbithread
 
-Coorbit lets you see and control your own PCs and phones from each other. This glossary covers the words used for its parts.
+Orbithread lets you see and control your own PCs and phones from each other. This glossary covers the words used for its parts.
 
 ## The Island
 
@@ -56,11 +56,11 @@ _Avoid_: Optimistic state, in-flight command, busy
 ## Devices
 
 **PC**:
-A computer running the Coorbit agent, Windows or macOS.
+A computer running the Orbithread agent, Windows or macOS.
 _Avoid_: Agent host, desktop, computer (when the agent is meant)
 
 **Phone**:
-A handheld device running the Coorbit phone app, Android or iPhone; the two differ only in their caps.
+A handheld device running the Orbithread phone app, Android or iPhone; the two differ only in their caps.
 _Avoid_: Mobile, client, iOS device (as a separate kind)
 
 **Accessory**:
@@ -74,7 +74,7 @@ _Avoid_: Features, capabilities flags
 ## Notifications
 
 **Do Not Disturb**:
-On a PC, the one quiet state: on during quiet hours, a pause, or while a phone's own Do Not Disturb is on with Do Not Disturb sync. Phone notifications wait in Coorbit's Notifications instead of popping up.
+On a PC, the one quiet state: on during quiet hours, a pause, or while a phone's own Do Not Disturb is on with Do Not Disturb sync. Phone notifications wait in Orbithread's Notifications instead of popping up.
 _Avoid_: Focus, focus mode, focus session (removed in 5.1), quiet time
 
 **Exceptions**:
@@ -83,12 +83,12 @@ _Avoid_: Allowed during focus, allowlist
 
 ## AI agents
 
-**Coorbit MCP**:
-Coorbit's own MCP server (`Orbit mcp`), which AI agents on the PC start. The user allows it once and can revoke it in Settings → AI agents. It is the only program that uses Coorbit's agent API.
+**Orbithread MCP**:
+Orbithread's own MCP server (`Orbit mcp`), which AI agents on the PC start. The user allows it once and can revoke it in Settings → AI agents. It is the only program that uses Orbithread's agent API.
 _Avoid_: Extension, plugin, AI agents (MCP)
 
 **Forge**:
-A separate developer app of the same user. When it is installed, agents ask their questions through Forge's `ask`; Coorbit keeps notifications, reports, notes and calls.
+A separate developer app of the same user. When it is installed, agents ask their questions through Forge's `ask`; Orbithread keeps notifications, reports, notes and calls.
 _Avoid_: Forge extension
 
 **Priority call**:

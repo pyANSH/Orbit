@@ -61,7 +61,7 @@ func TestDailyDigest(t *testing.T) {
 	e.srv.amsg.mu.Lock()
 	var got []AgentMsg
 	for _, m := range e.srv.agentLocked().list {
-		if m.Agent == "Coorbit" {
+		if m.Agent == "Orbithread" {
 			got = append(got, *m)
 		}
 	}

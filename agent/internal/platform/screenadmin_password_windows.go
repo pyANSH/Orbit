@@ -152,7 +152,7 @@ func ScreenAdminMarkPassword() error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, screenAdminMarker), []byte("The admin password for Coorbit's admin mode is set.\r\n"), 0o644)
+	return os.WriteFile(filepath.Join(dir, screenAdminMarker), []byte("The admin password for Orbithread's admin mode is set.\r\n"), 0o644)
 }
 
 // ScreenAdminAskPassword (elevated) asks for a new admin password twice in a console window of this elevated
@@ -171,7 +171,7 @@ func ScreenAdminAskPassword(check func(string) string) (string, error) {
 		}
 		procSetForegroundWindow.Call(hwnd)
 	}
-	procSetConsoleTitleW.Call(uintptr(unsafe.Pointer(wstr("Coorbit: admin password"))))
+	procSetConsoleTitleW.Call(uintptr(unsafe.Pointer(wstr("Orbithread: admin password"))))
 	in, err := openConsole("CONIN$")
 	if err != nil {
 		return "", err
@@ -197,7 +197,7 @@ func ScreenAdminAskPassword(check func(string) string) (string, error) {
 			windows.WriteConsole(out, &u[0], uint32(len(u)), &n, nil)
 		}
 	}
-	say("Coorbit: admin password for screen sharing\r\n\r\n" +
+	say("Orbithread: admin password for screen sharing\r\n\r\n" +
 		"Phones that view this PC's screen ask for this password each time they turn on Admin mode.\r\n" +
 		"Use at least 8 characters. A longer phrase of several words is safer.\r\n" +
 		"It is not shown while you type. Press Enter on an empty line to cancel.\r\n\r\n")

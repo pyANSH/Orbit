@@ -1,43 +1,43 @@
-# Coorbit terms of use
+# Orbithread terms of use
 
 *Last updated: 22 December 2026*
 
-These terms cover the Coorbit apps (the desktop app for Windows, macOS and Linux, the Android app, Coorbit Launcher and
-the iPhone app) and any service the Coorbit project runs. Coorbit is free software. The project runs no account system
+These terms cover the Orbithread apps (the desktop app for Windows, macOS and Linux, the Android app, Orbithread Launcher and
+the iPhone app) and any service the Orbithread project runs. Orbithread is free software. The project runs no account system
 and no server for your data ([PRIVACY.md](PRIVACY.md)).
 
 ## The license comes first
 
-Coorbit is licensed under the GNU General Public License, version 3 or later ([LICENSE](LICENSE)), with the additional
+Orbithread is licensed under the GNU General Public License, version 3 or later ([LICENSE](LICENSE)), with the additional
 terms in [NOTICE.md](NOTICE.md) and, for the iPhone and Mac apps, the additional permission in
 [LICENSE-APPSTORE.md](LICENSE-APPSTORE.md). These terms add no restriction to the software. You may run, study,
-change and share Coorbit as the license allows, for any purpose. If anything here seems to say otherwise, the license
+change and share Orbithread as the license allows, for any purpose. If anything here seems to say otherwise, the license
 wins.
 
-The name "Coorbit" and its logo are covered by [TRADEMARK.md](TRADEMARK.md). That page is about the name, not the code.
+The name "Orbithread" and its logo are covered by [TRADEMARK.md](TRADEMARK.md). That page is about the name, not the code.
 
 ## No warranty
 
-Coorbit comes **as is**, without any warranty, to the extent the law allows. We make no promise that it works, that it
+Orbithread comes **as is**, without any warranty, to the extent the law allows. We make no promise that it works, that it
 fits your purpose, or that it is free of errors or security problems. You use it at your own risk. Sections 15 and
 16 of the license say this in full.
 
-Coorbit can lock, sleep and shut down your PCs, send texts and place calls from your phone, run commands you saved,
+Orbithread can lock, sleep and shut down your PCs, send texts and place calls from your phone, run commands you saved,
 and switch your smart devices. Check what you turn on, and keep backups of what matters to you.
 
 ## Limitation of liability
 
 To the extent the law allows, the maintainer and contributors are not liable for any damage that comes from using
-Coorbit or from being unable to use it. This includes lost data, lost work, a missed call or message, a device that
+Orbithread or from being unable to use it. This includes lost data, lost work, a missed call or message, a device that
 didn't wake or didn't lock, and damage to hardware or software. Section 16 of the license says this in full. Some
 places don't allow these limits. There, they apply as far as the law allows.
 
-## Using Coorbit
+## Using Orbithread
 
-Coorbit is made for your own devices. The law where you live applies to how you use it. For example:
+Orbithread is made for your own devices. The law where you live applies to how you use it. For example:
 
 - Pair and control only devices that are yours or that you are allowed to use.
-- Recording a meeting or a call usually needs the consent of the people in it. Coorbit offers a message to tell them
+- Recording a meeting or a call usually needs the consent of the people in it. Orbithread offers a message to tell them
   ([PRIVACY.md](PRIVACY.md#meeting-recordings)), but asking is up to you.
 - Texts, calls and notifications from your phone may hold other people's data. Keep them on your own devices.
 
@@ -48,7 +48,7 @@ These are reminders of the law, not extra license terms.
 Some features work with services that other companies run: Tailscale, Claude Code and Anthropic, other AI agents
 you connect, Tuya, Philips Hue, Home Assistant, Google Drive, Apple's push service, and the app stores. Each one has
 its own terms and privacy policy, and you agree to those with that company, not with us. We don't control them and
-aren't responsible for them. What Coorbit sends to each, and when, is in [PRIVACY.md](PRIVACY.md).
+aren't responsible for them. What Orbithread sends to each, and when, is in [PRIVACY.md](PRIVACY.md).
 
 ## Services the project runs
 
@@ -58,12 +58,12 @@ The project runs no service that your data passes through. That includes the pus
 
 ## App stores and package managers
 
-Where you get Coorbit can add that store's own terms for the download. They sit next to the license, and they don't
+Where you get Orbithread can add that store's own terms for the download. They sit next to the license, and they don't
 take away the rights the license gives you.
 
 - **Apple App Store and TestFlight:** Apple's Media Services Terms and its standard Licensed Application End User
   License Agreement apply to the iPhone or Mac app you install from Apple. The GPL permits this through the additional
-  permission in [LICENSE-APPSTORE.md](LICENSE-APPSTORE.md). Apple is not responsible for Coorbit or its support.
+  permission in [LICENSE-APPSTORE.md](LICENSE-APPSTORE.md). Apple is not responsible for Orbithread or its support.
 - **Google Play:** Google Play's Terms of Service apply to the download and updates from Google Play.
 - **Microsoft Store:** Microsoft's Store terms apply to the download. The listing's *Additional license terms* name the
   GPL, so Microsoft's standard license terms don't limit copying ([docs/STORE-LISTINGS.md](docs/STORE-LISTINGS.md)).
@@ -72,7 +72,7 @@ take away the rights the license gives you.
 
 ## Support
 
-Coorbit is made by volunteers. Nobody owes you support, a fix or a new version. How to get help: [SUPPORT.md](SUPPORT.md).
+Orbithread is made by volunteers. Nobody owes you support, a fix or a new version. How to get help: [SUPPORT.md](SUPPORT.md).
 
 ## Changes to these terms
 

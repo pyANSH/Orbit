@@ -96,7 +96,7 @@ func TestDropLabels(t *testing.T) {
 		{"", 3, 2, nil, "3 files · pick a device"}, {"", 0, 2, nil, "Pick a device below"},
 		{"report.pdf", 1, 2, px, "Release to send report.pdf"}, {"", 0, 2, px, "Release to send"},
 		{"x", 1, 2, &IslandDevice{Name: "Pixel"}, "Offline now: it may arrive later"},
-		{"x", 1, 0, nil, "Pair a phone or PC with Coorbit to send it files"}} {
+		{"x", 1, 0, nil, "Pair a phone or PC with Orbithread to send it files"}} {
 		if got := dropSubtitle(c.first, c.files, c.hover, c.devs); got != c.want {
 			t.Errorf("subtitle %+v = %q", c, got)
 		}

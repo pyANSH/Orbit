@@ -117,7 +117,7 @@ describe('Quick search and Home shortcuts', () => {
     expect(shortcutFeature('leave:30')).toBe('');
     expect([...offOf({ offFeatures: ['focus', 'calls'] })]).toEqual(['focus', 'calls']); // the agent drops them on load
   });
-  test('offOf: the config event’s list, an older Coorbit none', () => {
+  test('offOf: the config event’s list, an older Orbithread none', () => {
     expect([...offOf({ offFeatures: ['calls', 3, 'island'] })]).toEqual(['calls', 'island']);
     expect(offOf({}).size).toBe(0);
     expect(offOf(null).size).toBe(0);

@@ -88,7 +88,7 @@ func TestWokenPCTurnsItsScreenOn(t *testing.T) {
 	a.srv.shareWokeTell(l)
 	time.Sleep(80 * time.Millisecond)
 	if n := woke.Load(); n != 2 {
-		t.Fatalf("a PC with an older Coorbit was sent the line (%d)", n)
+		t.Fatalf("a PC with an older Orbithread was sent the line (%d)", n)
 	}
 	l.peerV.Store(shareHelloWoke)
 

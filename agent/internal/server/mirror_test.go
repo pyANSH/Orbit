@@ -803,7 +803,7 @@ func TestMirrorCaptureFallback(t *testing.T) {
 	if !slices.ContainsFunc(calls, func(l string) bool {
 		return strings.HasSuffix(l, "app_process / dev.orbit.app.mirror.Capture 6000 720 1600 framed max=1600 fps=60")
 	}) || slices.ContainsFunc(calls, func(l string) bool { return strings.Contains(l, "exec-out screenrecord") }) {
-		t.Errorf("not Coorbit's capture at 1600 at most: %q", calls)
+		t.Errorf("not Orbithread's capture at 1600 at most: %q", calls)
 	}
 
 	f.touch("nocapture")
@@ -833,7 +833,7 @@ wait:
 		}
 	}
 	if !slices.ContainsFunc(infos, func(m map[string]any) bool {
-		return m["fatal"] == true && strings.Contains(fmt.Sprint(m["error"]), "Update Coorbit on the phone")
+		return m["fatal"] == true && strings.Contains(fmt.Sprint(m["error"]), "Update Orbithread on the phone")
 	}) {
 		t.Errorf("no update message: %v", infos)
 	}
@@ -861,7 +861,7 @@ func TestMirrorFramed(t *testing.T) {
 		W, H    int
 	}
 	cfg := mirrorNext(t, recs, recConfig, &infos)
-	if json.Unmarshal(cfg.body, &c) != nil || c.Encoder != "Coorbit capture" || c.W != 720 || c.H != 1600 {
+	if json.Unmarshal(cfg.body, &c) != nil || c.Encoder != "Orbithread capture" || c.W != 720 || c.H != 1600 {
 		t.Fatalf("config: %s", cfg.body)
 	}
 	key := mirrorNext(t, recs, recFrame, &infos)
@@ -1016,7 +1016,7 @@ func TestMirrorAudio(t *testing.T) {
 		t.Errorf("audio: %d %d bytes %q", w.Code, w.Body.Len(), w.Header().Get("Content-Type"))
 	}
 	f.touch("oldapp")
-	if w := e.req("GET", "/api/devices/android-1/mirror/audio", local, testKey, ""); w.Code != 502 || !strings.Contains(w.Body.String(), "Update Coorbit on the phone") {
+	if w := e.req("GET", "/api/devices/android-1/mirror/audio", local, testKey, ""); w.Code != 502 || !strings.Contains(w.Body.String(), "Update Orbithread on the phone") {
 		t.Errorf("old app: %d %s", w.Code, w.Body)
 	}
 	if !slices.ContainsFunc(f.calls(), func(l string) bool { return strings.HasSuffix(l, "shell pkill -f dev.orbit.app.mirror.Audi[o]") }) {

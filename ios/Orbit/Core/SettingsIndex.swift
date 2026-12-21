@@ -16,7 +16,7 @@ enum SettingsIndex {
 
     static let items: [Item] = [
         // The first rows of Settings (OrbitPower.swift); never a feature's.
-        Item(id: "orbit-off", section: "power", label: "Turn Coorbit off"),
+        Item(id: "orbit-off", section: "power", label: "Turn Orbithread off"),
         Item(id: "features", section: "features", label: "Features"),
         Item(id: "paired-pcs", section: "pcs", label: "Paired PCs"),
         Item(id: "home-look", section: "home", label: "Home look"),
@@ -24,7 +24,7 @@ enum SettingsIndex {
         Item(id: "permissions", section: "privacy", label: "Permissions and privacy"),
         Item(id: "push", section: SettingsIndex.page("push"), label: "Notifications while closed", feature: "push"),
         Item(id: "name", section: "phone", label: "Name"),
-        Item(id: "orbit-id", section: "phone", label: "Coorbit ID"),
+        Item(id: "orbit-id", section: "phone", label: "Orbithread ID"),
         Item(id: "version", section: "phone", label: "Version"),
         Item(id: "tour", section: "about", label: "Take the tour"),
         Item(id: "licences", section: "about", label: "Licence"),

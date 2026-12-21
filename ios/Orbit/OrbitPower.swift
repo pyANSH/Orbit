@@ -5,10 +5,10 @@ import WidgetKit
 
 /// The words of Turn Orbit off, the same as on Android (OrbitOffUi.kt).
 enum OrbitOffText {
-    static let title = "Coorbit is off"
-    static let turnOff = "Turn Coorbit off"
-    static let turnOn = "Turn Coorbit on"
-    static let ask = "Turn Coorbit off?"
+    static let title = "Orbithread is off"
+    static let turnOff = "Turn Orbithread off"
+    static let turnOn = "Turn Orbithread on"
+    static let ask = "Turn Orbithread off?"
     static let askLine = "Nothing syncs, shows or makes a sound on this iPhone until you turn it on. Your PCs see it as off."
     static let offLine = "Nothing syncs, shows or makes a sound on this iPhone until you turn it on."
 }
@@ -100,7 +100,7 @@ struct OrbitPowerSection: View {
                 Button(OrbitOffText.turnOff, role: .destructive) { askOff = true }
             }
         } footer: {
-            Text(store.orbitOff ? OrbitOffText.offLine : "Coorbit is on. Turn it off to stop everything on this iPhone.")
+            Text(store.orbitOff ? OrbitOffText.offLine : "Orbithread is on. Turn it off to stop everything on this iPhone.")
         }
         .confirmationDialog(OrbitOffText.ask, isPresented: $askOff, titleVisibility: .visible) {
             Button(OrbitOffText.turnOff, role: .destructive) { Task { await store.turnOrbitOff() } }

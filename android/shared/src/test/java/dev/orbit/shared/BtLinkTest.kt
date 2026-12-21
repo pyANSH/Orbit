@@ -48,7 +48,7 @@ class BtLinkTest {
         // Address and bonding.
         val waiting = BtStatus.classify(ready.copy(addr = null, bonded = false))
         assertEquals(BtStatus.Kind.NO_ADDRESS, waiting.kind)
-        assertEquals("Waiting for Desk to share its Bluetooth address — open Coorbit on the PC once while on Tailscale", waiting.text)
+        assertEquals("Waiting for Desk to share its Bluetooth address — open Orbithread on the PC once while on Tailscale", waiting.text)
         assertEquals(BtStatus.Kind.NO_ADDRESS, kind(ready.copy(addr = null, bonded = false, inUse = true)))
         val unbonded = BtStatus.classify(ready.copy(bonded = false))
         assertEquals(BtStatus.Kind.NOT_BONDED, unbonded.kind)

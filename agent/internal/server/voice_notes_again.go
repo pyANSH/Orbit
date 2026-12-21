@@ -132,7 +132,7 @@ var recLineRe = regexp.MustCompile(`^\*\*\[(?:(\d+):)?(\d+):(\d{2})\] ([^*:]+):\
 func (v *voiceState) recLoad(dir string) (recDone, error) {
 	mark, ok := recMarkOf(dir)
 	if !ok {
-		return recDone{}, errors.New("not a recording of Coorbit's")
+		return recDone{}, errors.New("not a recording of Orbithread's")
 	}
 	b, err := os.ReadFile(filepath.Join(dir, recTranscript))
 	if err != nil {

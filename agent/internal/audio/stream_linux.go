@@ -122,7 +122,7 @@ func (t *tailBuf) String() string {
 // what Write queues.
 func startProc(name string, args []string, onPCM func([]byte), chunk int) (*procStream, error) {
 	s := &procStream{cmd: exec.Command(name, args...), quit: make(chan struct{}), done: make(chan struct{}), tail: &tailBuf{}}
-	s.cmd.Env = append(os.Environ(), "LANG=C", "LC_ALL=C", "PULSE_PROP=application.name=Coorbit")
+	s.cmd.Env = append(os.Environ(), "LANG=C", "LC_ALL=C", "PULSE_PROP=application.name=Orbithread")
 	s.cmd.Stderr = s.tail
 	s.cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
 	var out io.ReadCloser
@@ -413,7 +413,7 @@ func ensureOrbitMic() error {
 		if _, err := run("pactl", "load-module", "module-null-sink", "sink_name="+orbitMicSink,
 			// The module argument is quoted as a whole, the description inside it (PulseAudio's modargs and
 			// proplist; pipewire-pulse parses the same).
-			`sink_properties='device.description="Coorbit Mic (playback)" node.virtual=true'`,
+			`sink_properties='device.description="Orbithread Mic (playback)" node.virtual=true'`,
 			"channels=1", "rate=48000"); err != nil {
 			return err
 		}

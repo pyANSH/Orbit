@@ -53,7 +53,7 @@ function putPart(id: string, file: File, start: number, end: number, signal: Abo
       if (x.status === 401 && j?.error === 'unauthorized') hooks.lost();
       resolve({ status: x.status, body: j });
     };
-    x.onerror = () => reject(new Error('Can’t reach Coorbit'));
+    x.onerror = () => reject(new Error('Can’t reach Orbithread'));
     x.onabort = () => reject(new DOMException('Cancelled', 'AbortError'));
     signal.addEventListener('abort', () => x.abort(), { once: true });
     x.send(file.slice(start, end));
@@ -84,7 +84,7 @@ export async function uploadResumable(file: File, signal: AbortSignal, onp: (don
       if (r.status === 409 && typeof r.body?.offset === 'number') { off = r.body.offset; continue; } // the PC has another offset
       if (r.status === 413 || r.status === 507 || r.status === 429 || r.status === 404) throw new Error(r.body?.error || `Upload failed (${r.status})`);
       // dropped (Orbit restarting, a stall): ask where it stands, then go on from there
-      if (++fails > 8) throw new Error(r.body?.error || 'Can’t reach Coorbit');
+      if (++fails > 8) throw new Error(r.body?.error || 'Can’t reach Orbithread');
       await sleep(backoff(fails), signal);
       try {
         const st = await api<{ offset: number }>(`/api/uploads/${enc(id)}`, { signal, timeout: 10000 });

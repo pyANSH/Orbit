@@ -228,9 +228,9 @@ func newFakeAgent(t *testing.T, key string) *fakeAgent {
 			if m := f.mode.Load(); m == 2 || m == 3 { // PROTOCOL 48.2's 503
 				w.WriteHeader(http.StatusServiceUnavailable)
 				if m == 2 {
-					w.Write([]byte(`{"error":"Coorbit is off on Laptop.","paused":true,"off":true}`))
+					w.Write([]byte(`{"error":"Orbithread is off on Laptop.","paused":true,"off":true}`))
 				} else {
-					w.Write([]byte(`{"error":"Coorbit is paused on Laptop until 6:40 PM.","paused":true,"until":"2026-01-01T18:40:00Z"}`))
+					w.Write([]byte(`{"error":"Orbithread is paused on Laptop until 6:40 PM.","paused":true,"until":"2026-01-01T18:40:00Z"}`))
 				}
 				return
 			}

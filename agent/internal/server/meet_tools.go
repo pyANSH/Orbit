@@ -222,7 +222,7 @@ func (r *meetRun) toolTranscript(since, last int) string {
 func (r *meetRun) toolInfo() string {
 	var b strings.Builder
 	if r.call != "" {
-		b.WriteString("A " + r.call + " call (Coorbit started listening when the call began).\n")
+		b.WriteString("A " + r.call + " call (Orbithread started listening when the call began).\n")
 	} else {
 		b.WriteString("Started by the user (the app isn't known).\n")
 	}

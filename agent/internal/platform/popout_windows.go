@@ -23,7 +23,7 @@ import (
 
 const (
 	popClass = "OrbitScreenWindow"
-	popTitle = "Coorbit screen"
+	popTitle = "Orbithread screen"
 	popMinW  = 480
 	popMinH  = 320
 )

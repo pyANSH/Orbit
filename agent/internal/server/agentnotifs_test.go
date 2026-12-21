@@ -27,7 +27,7 @@ func TestScrubText(t *testing.T) {
 		{"Rappel : RDV le 12/12/2026 à 14h30", "Rappel : RDV le 12/12/2026 à 14h30"},
 		{"Release 2026-12-12 is out", "Release 2026-12-12 is out"},
 		{"India won 3-2, next game 10-20 min late", "India won 3-2, next game 10-20 min late"},
-		{"Coorbit v2.14.0 is ready", "Coorbit v2.14.0 is ready"},
+		{"Orbithread v2.14.0 is ready", "Orbithread v2.14.0 is ready"},
 		{"₹450 paid to Zomato", "₹450 paid to Zomato"},
 		{"Lieferung heute zwischen 10:00-14:00 Uhr", "Lieferung heute zwischen 10:00-14:00 Uhr"},
 		{"Priya: are we still on for lunch?", "Priya: are we still on for lunch?"},

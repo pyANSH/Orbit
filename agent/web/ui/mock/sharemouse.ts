@@ -31,10 +31,10 @@ const S0 = { index: 0, x: 0, y: 0, w: 2560, h: 1440, primary: true };
 const S1 = { index: 1, x: 2560, y: 180, w: 1920, h: 1080, primary: false };
 
 // what the Mac and Linux agents say (agent/internal/platform/sharemouse_darwin.go / _linux.go); words of the mock
-const NEED_AX: ShareNeed = { id: 'mac-accessibility', action: 'open', text: 'Allow Coorbit to control this Mac: System Settings → Privacy & Security → Accessibility, turn on Coorbit.' };
-const NEED_IM: ShareNeed = { id: 'mac-input-monitoring', action: 'open', text: 'Allow Coorbit to read the keyboard and mouse: System Settings → Privacy & Security → Input Monitoring, turn on Coorbit.' };
+const NEED_AX: ShareNeed = { id: 'mac-accessibility', action: 'open', text: 'Allow Orbithread to control this Mac: System Settings → Privacy & Security → Accessibility, turn on Orbithread.' };
+const NEED_IM: ShareNeed = { id: 'mac-input-monitoring', action: 'open', text: 'Allow Orbithread to read the keyboard and mouse: System Settings → Privacy & Security → Input Monitoring, turn on Orbithread.' };
 const NEED_INPUT: ShareNeed = { id: 'linux-input', action: 'copy',
-  text: "Coorbit needs to read and hold this PC's keyboard and mouse while they're used on another device. Run this command once in a terminal (it asks for your password). It lets the programs you run read the keyboard and mouse while you're signed in at this PC.",
+  text: "Orbithread needs to read and hold this PC's keyboard and mouse while they're used on another device. Run this command once in a terminal (it asks for your password). It lets the programs you run read the keyboard and mouse while you're signed in at this PC.",
   command: "printf '%s\\n' 'SUBSYSTEM==\"input\", KERNEL==\"event*\", ENV{ID_INPUT_KEYBOARD}==\"1\", TAG+=\"uaccess\"' 'SUBSYSTEM==\"input\", KERNEL==\"event*\", ENV{ID_INPUT_MOUSE}==\"1\", TAG+=\"uaccess\"' 'SUBSYSTEM==\"input\", KERNEL==\"event*\", ENV{ID_INPUT_TOUCHPAD}==\"1\", TAG+=\"uaccess\"' | sudo tee /etc/udev/rules.d/70-orbit-input.rules >/dev/null && sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=input --action=change" };
 
 function sceneOf(name: string): Share {
@@ -100,7 +100,7 @@ const SAY: Record<string, string> = {
   inner: 'Another screen is on that side there. Put the device somewhere else.',
   overlap: 'Two devices can’t share the same part of a side.',
   unknown: 'That device isn’t one of yours any more.',
-  bad: 'Coorbit couldn’t read that.',
+  bad: 'Orbithread couldn’t read that.',
 };
 
 type PhoneShare = (id: string) => { via?: 'app' | 'adb'; state?: string; why?: 'app' | 'adb' };

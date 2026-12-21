@@ -96,7 +96,7 @@ final class ClientTests: XCTestCase {
             (401, #"{"error":"wrong or expired code — make a new one on the PC"}"#, "Wrong or expired code — make a new one on the PC."),
             (403, #"{"error":"permission denied: media"}"#, "Permission denied: media."),
             (500, "", "MacBook answered with an error (500)."),
-            (302, "", "MacBook tried to send this iPhone to another address (302). Coorbit doesn’t follow that."),
+            (302, "", "MacBook tried to send this iPhone to another address (302). Orbithread doesn’t follow that."),
         ] {
             let t = FakeTransport([.success((status, body))])
             do {

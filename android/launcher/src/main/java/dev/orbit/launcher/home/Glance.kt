@@ -35,13 +35,13 @@ data class GlanceLine(val text: String, val tap: GlanceTap = GlanceTap.None, val
  */
 object Glance {
     fun line(link: OrbitLink, s: DeckSnapshot?): GlanceLine = when {
-        link == OrbitLink.Missing -> GlanceLine("Coorbit isn't installed.", GlanceTap.GetOrbit, "Get Coorbit")
-        link == OrbitLink.Old -> GlanceLine("Update Coorbit to use it from here.", GlanceTap.OpenOrbit, "Open Coorbit")
-        link == OrbitLink.Stranger -> GlanceLine("This launcher and Coorbit come from different builds, so they can't talk.")
-        link == OrbitLink.Newer -> GlanceLine("Update Coorbit Launcher to keep up with Coorbit.")
+        link == OrbitLink.Missing -> GlanceLine("Orbithread isn't installed.", GlanceTap.GetOrbit, "Get Orbithread")
+        link == OrbitLink.Old -> GlanceLine("Update Orbithread to use it from here.", GlanceTap.OpenOrbit, "Open Orbithread")
+        link == OrbitLink.Stranger -> GlanceLine("This launcher and Orbithread come from different builds, so they can't talk.")
+        link == OrbitLink.Newer -> GlanceLine("Update Orbithread Launcher to keep up with Orbithread.")
         s == null -> GlanceLine("")
-        s.state == Deck.UNPAIRED -> GlanceLine("Coorbit isn't set up.", GlanceTap.OpenOrbit, "Open Coorbit")
-        s.state == Deck.OFF -> GlanceLine("Coorbit is off.", GlanceTap.OpenOrbit, "Open Coorbit")
+        s.state == Deck.UNPAIRED -> GlanceLine("Orbithread isn't set up.", GlanceTap.OpenOrbit, "Open Orbithread")
+        s.state == Deck.OFF -> GlanceLine("Orbithread is off.", GlanceTap.OpenOrbit, "Open Orbithread")
         s.agentsWaiting > 0 -> GlanceLine(agents(s), GlanceTap.OpenDeck, live = true)
         s.state == Deck.UNREACHABLE -> GlanceLine(s.message.ifBlank { "None of your PCs is in reach." }, GlanceTap.OpenDeck)
         else -> playing(s) ?: GlanceLine(online(s), GlanceTap.OpenDeck)

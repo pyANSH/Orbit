@@ -31,7 +31,7 @@ struct ScanView: View {
                             .frame(width: 240, height: 240)
                             .accessibilityHidden(true)
                         Spacer()
-                        Text(problem ?? "Point the camera at the QR code in Coorbit on the PC (Pair a device).")
+                        Text(problem ?? "Point the camera at the QR code in Orbithread on the PC (Pair a device).")
                             .font(.callout.weight(problem == nil ? .regular : .semibold))
                             .multilineTextAlignment(.center)
                             .foregroundStyle(.white)
@@ -44,8 +44,8 @@ struct ScanView: View {
                 default:
                     VStack(spacing: 14) {
                         Image(systemName: "camera.fill").font(.system(size: 40)).foregroundStyle(.white.opacity(0.7))
-                        Text("Coorbit can't use the camera").font(.headline).foregroundStyle(.white)
-                        Text("Allow Camera for Coorbit in Settings, or close this and type the code instead.")
+                        Text("Orbithread can't use the camera").font(.headline).foregroundStyle(.white)
+                        Text("Allow Camera for Orbithread in Settings, or close this and type the code instead.")
                             .font(.callout).multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.8))
                         Button("Open Settings") {
                             if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) }
@@ -75,7 +75,7 @@ struct ScanView: View {
         guard !done, code != lastCode else { return }
         lastCode = code
         guard let url = URL(string: code.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-            problem = "That isn't a Coorbit pairing code."
+            problem = "That isn't an Orbithread pairing code."
             return
         }
         switch PairLink.parse(url) {
@@ -84,7 +84,7 @@ struct ScanView: View {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             found(link)
         case .failure(.notPairing):
-            problem = "That isn't a Coorbit pairing code."
+            problem = "That isn't an Orbithread pairing code."
         case .failure(let p):
             problem = PairLink.explain(p)
         }

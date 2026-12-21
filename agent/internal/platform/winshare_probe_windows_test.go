@@ -125,7 +125,7 @@ func probeOwnWindow(t *testing.T) {
 		wc := wndClassEx{WndProc: procDefWindowProcW.Addr(), Instance: moduleHandle(), ClassName: cls}
 		wc.Size = uint32(unsafe.Sizeof(wc))
 		procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc)))
-		h, _, _ := procCreateWindowExW.Call(0, uintptr(unsafe.Pointer(cls)), uintptr(unsafe.Pointer(wstr("Coorbit probe window"))),
+		h, _, _ := procCreateWindowExW.Call(0, uintptr(unsafe.Pointer(cls)), uintptr(unsafe.Pointer(wstr("Orbithread probe window"))),
 			wsOverlappedWindow|wsVisible, 200, 150, 900, 700, 0, 0, uintptr(moduleHandle()), 0)
 		ch <- made{h, windows.GetCurrentThreadId()}
 		messageLoop()

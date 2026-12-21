@@ -57,7 +57,7 @@ func plainMini(m *IslandMini) *IslandMini {
 	if !m.Steady {
 		return nil
 	}
-	return &IslandMini{Icon: m.Icon, Title: "Coorbit", Accent: m.Accent, Steady: true, Bare: true}
+	return &IslandMini{Icon: m.Icon, Title: "Orbithread", Accent: m.Accent, Steady: true, Bare: true}
 }
 
 // plainStatus is what is on: while it is plain only a meeting's sign, without words, time or anything to open.

@@ -337,7 +337,7 @@ func (a AgentPrefs) IsMuted(name string) bool {
 // OwnAgentName is what this PC's own MCP connection is called in the inbox and the Agents settings. Up to 5.1 it was
 // oldOwnAgentName; mutes and ladders are kept by name, so renameOwn carries them over.
 const (
-	OwnAgentName    = "Coorbit MCP"
+	OwnAgentName    = "Orbithread MCP"
 	oldOwnAgentName = "Orbit MCP"
 )
 
@@ -1094,7 +1094,7 @@ func (c *Config) fillDefaults(created bool) (changed bool) {
 	set(created, c.Island.newLook) // a new install's island: one look per OS (docs/SYNC.md 2f)
 	set(strings.TrimSpace(c.Name) == "", func() {
 		if c.Name = platform.Hostname(); c.Name == "" {
-			c.Name = "Coorbit"
+			c.Name = "Orbithread"
 		}
 	})
 	set(c.Kind != "pc" && c.Kind != "laptop", func() {

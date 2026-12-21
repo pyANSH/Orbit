@@ -527,7 +527,7 @@
     </svg>
   {:else if wall}
     <!-- And everything else: a wall of feature chips pops in, then gently breathes (HTML, for crisp text) -->
-    <ul class="wall" aria-label="Also in Coorbit">
+    <ul class="wall" aria-label="Also in Orbithread">
       {#each TOUR_FEATURES as f, k (f.label)}
         <li class="feat" style:--k={k}>
           <span class="fi"><Icon name={f.icon} size={12} /></span>

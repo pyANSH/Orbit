@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// A mute and a ladder set for "Orbit MCP" (its name up to 5.1) hold for "Coorbit MCP" after the update.
+// A mute and a ladder set for "Orbit MCP" (its name up to 5.1) hold for "Orbithread MCP" after the update.
 func TestOwnAgentRenamed(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	os.WriteFile(path, []byte(`{"id":"0123456789abcdef","name":"Desk","port":17800,

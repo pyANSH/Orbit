@@ -13,7 +13,7 @@
 
 {#if list.length}
   <button type="button" class="more press" aria-expanded={show} onclick={() => (show = !show)}>
-    Other devices without Coorbit ({list.length})<Icon name={show ? 'chevron_up' : 'chevron_down'} size={14} />
+    Other devices without Orbithread ({list.length})<Icon name={show ? 'chevron_up' : 'chevron_down'} size={14} />
   </button>
   {#if show}
     <ul class="other" transition:fade={{ duration: reduced() ? 0 : 160 }}>

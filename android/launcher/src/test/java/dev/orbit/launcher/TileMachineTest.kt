@@ -63,7 +63,7 @@ class TileMachineTest {
         assertTrue(TileMachine.tick(failed.state, t0 + 4_000).state is TileState.Failed)
         // never silent: no message and no answer still say something
         assertEquals("It didn't work.", (TileMachine.result(TileState.Running, DeckResult(ok = false), t0).state as TileState.Failed).message)
-        assertEquals("Coorbit didn't answer.", (TileMachine.result(TileState.Running, null, t0).state as TileState.Failed).message)
+        assertEquals("Orbithread didn't answer.", (TileMachine.result(TileState.Running, null, t0).state as TileState.Failed).message)
 
         val orbit = TileMachine.result(TileState.Running, DeckResult(ok = false, needsOrbit = true), t0)
         assertEquals(TileMachine.Step(TileState.Idle, TileEffect.OpenOrbit), orbit)

@@ -46,8 +46,8 @@
 <div class="group">
   <div class="row"><Icon name="moon" /><span class="grow">Same on every device<small>Turn Do Not Disturb on or off anywhere, by hand or by an automation, and all your devices follow, whatever each is set to.</small><small>It quiets phone notifications and AI agents.</small></span>
     <button type="button" class="switch" role="switch" aria-checked={dndSync()} aria-label="Do Not Disturb on every device" disabled={busy} onclick={flip}></button></div>
-  <QuietRows quiet={pop.quiet} {save} what="Coorbit" hoursId="s-popups-quiet" pauseId="s-popups-pause" disabled={busy}
+  <QuietRows quiet={pop.quiet} {save} what="Orbithread" hoursId="s-popups-quiet" pauseId="s-popups-pause" disabled={busy}
     hoursText="Every day in these hours, phone notifications and AI agents stay quiet."
     pauseText="The same, once: for an hour or until morning." />
-  {#if apart}<div class="row"><small class="grow">AI agents have other quiet hours now, set in an older Coorbit. Change these hours and both use them.</small></div>{/if}
+  {#if apart}<div class="row"><small class="grow">AI agents have other quiet hours now, set in an older Orbithread. Change these hours and both use them.</small></div>{/if}
 </div>

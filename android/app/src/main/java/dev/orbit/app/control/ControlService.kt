@@ -396,7 +396,7 @@ class ControlService : AccessibilityService() {
     private fun noField(reply: (String) -> Unit) = errorOnce(reply, "Nothing to type into on the phone: click a text field first.")
 
     private fun password(reply: (String) -> Unit) =
-        errorOnce(reply, "On Android 12 and older, Coorbit can't type into a password field. Type it on the phone.")
+        errorOnce(reply, "On Android 12 and older, Orbithread can't type into a password field. Type it on the phone.")
 
     /** At most one such error every 3 s, so a held key doesn't flood the PC. */
     private fun errorOnce(reply: (String) -> Unit, why: String) {
@@ -446,7 +446,7 @@ class ControlService : AccessibilityService() {
             val cm = ctx.getSystemService(ClipboardManager::class.java) ?: return false
             ClipSync.remember(text) // not echoed back to the PCs
             ClipSync.markOwnWrite()
-            val clip = ClipData.newPlainText("Coorbit", text)
+            val clip = ClipData.newPlainText("Orbithread", text)
             if (Build.VERSION.SDK_INT >= 34) runCatching {
                 clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_REMOTE_DEVICE, true) }
             }

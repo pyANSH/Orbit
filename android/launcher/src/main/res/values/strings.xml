@@ -2,5 +2,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <!-- PROTOCOL 56: the signature permission of the deck link, as Android's app details show it (the same words as in the Orbit app) -->
-    <string name="deck_permission_description">Lets Coorbit Launcher show Coorbit\'s shortcuts, media, Home and agent questions, and run them. Only apps signed by Coorbit\'s publisher can hold it.</string>
+    <string name="deck_permission_description">Lets Orbithread Launcher show Orbithread\'s shortcuts, media, Home and agent questions, and run them. Only apps signed by Orbithread\'s publisher can hold it.</string>
 </resources>

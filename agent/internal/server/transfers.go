@@ -118,7 +118,7 @@ func (s *Server) loadQueueLocked(q *sendQueue) {
 		// never overwritten silently: kept for a look, and the user is told
 		os.Rename(s.queuePath(), s.queuePath()+".bad")
 		logf("send: queue.json unreadable, kept as queue.json.bad")
-		s.notify(platform.Note{Title: "Files waiting to send were lost", Text: "Coorbit couldn't read the list of files waiting for offline devices (it is kept as queue.json.bad). Send them again."})
+		s.notify(platform.Note{Title: "Files waiting to send were lost", Text: "Orbithread couldn't read the list of files waiting for offline devices (it is kept as queue.json.bad). Send them again."})
 		return
 	}
 	for _, it := range items {

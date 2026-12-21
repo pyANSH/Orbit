@@ -130,7 +130,7 @@ private fun Content(st: OrbitState, rows: List<Device>, fb: Feedback) {
 private fun Header(st: OrbitState, refreshing: Boolean) {
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(GlanceModifier.defaultWeight().clickable(openApp()), verticalAlignment = Alignment.CenterVertically) {
-            Text("Coorbit", style = W.style(W.text, 14, medium = true), maxLines = 1)
+            Text("Orbithread", style = W.style(W.text, 14, medium = true), maxLines = 1)
             Spacer(GlanceModifier.width(8.dp))
             Text(if (refreshing) "Syncing…" else "${st.onlineCount} / ${st.totalCount}", style = W.style(W.muted, 12), maxLines = 1)
         }
@@ -203,7 +203,7 @@ internal fun OrbitOffWidget() {
 @Composable
 private fun Empty(st: OrbitState) {
     Box(GlanceModifier.fillMaxSize().clickable(openApp()), contentAlignment = Alignment.CenterStart) {
-        Text(if (st.devices.isEmpty()) "Open Coorbit to pair with your PC" else "No devices to show", style = W.style(W.muted, 12))
+        Text(if (st.devices.isEmpty()) "Open Orbithread to pair with your PC" else "No devices to show", style = W.style(W.muted, 12))
     }
 }
 

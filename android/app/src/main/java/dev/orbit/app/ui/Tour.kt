@@ -301,7 +301,7 @@ private fun QuickStartPage(onPermissions: (() -> Unit)?, active: Boolean) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).graphicsLayer { alpha = appear },
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("Set up Coorbit in a minute", style = MaterialTheme.typography.headlineSmall, color = c.text)
+        Text("Set up Orbithread in a minute", style = MaterialTheme.typography.headlineSmall, color = c.text)
         Spacer(Modifier.height(8.dp))
         Text("A few things make everything work. You can change each one later in Settings.", style = MaterialTheme.typography.bodyLarge, color = c.muted)
         Spacer(Modifier.height(20.dp))
@@ -310,7 +310,7 @@ private fun QuickStartPage(onPermissions: (() -> Unit)?, active: Boolean) {
                 if (i > 0) Divider()
                 val (title, sub) = when (st.step) {
                     Guide.Step.PAIR -> "Pair a PC" to
-                        if (st.done) "Paired with ${s?.agents?.joinToString(", ") { it.name }}" else "On your PC: Coorbit → Pair a device, then scan its code"
+                        if (st.done) "Paired with ${s?.agents?.joinToString(", ") { it.name }}" else "On your PC: Orbithread → Pair a device, then scan its code"
                     Guide.Step.PERMISSIONS -> "Allow the basics" to
                         if (st.done) "Notifications and staying connected are allowed"
                         else "$missing of ${perms.size} still off · the rest is asked when you turn a feature on"

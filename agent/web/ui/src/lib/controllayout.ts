@@ -103,7 +103,7 @@ export interface Theme { id: string; label: string; light?: boolean; colors: Col
 const LOOK: Look = { font: 'sans', clock: 'digital', back: 'glow', tile: 'soft', corner: 'round' };
 // "orbit" has no colours of its own: the screen follows the Orbit window's theme and accent.
 export const THEMES: Theme[] = [
-  { id: 'orbit', label: 'Coorbit', about: 'The Coorbit window’s own colours', colors: {}, look: LOOK },
+  { id: 'orbit', label: 'Orbithread', about: 'The Orbithread window’s own colours', colors: {}, look: LOOK },
   { id: 'graphite', label: 'Graphite', about: 'Cool grey, one blue accent', look: { ...LOOK, back: 'plain', corner: 'soft' },
     colors: { bg: '#0e1013', surface: '#171a1f', text: '#e8eaed', muted: '#9aa1ac', accent: '#4da3ff', accentText: '#04121f' } },
   { id: 'midnight', label: 'Midnight', about: 'Pure black for OLED, outlined tiles', look: { ...LOOK, clock: 'thin', back: 'plain', tile: 'line' },
@@ -335,7 +335,7 @@ export const normLayout = (v: unknown): Layout => checkLayout(v).layout || defau
 // exportLayout: the layout as a file to edit: every field written out, with notes on what may go where.
 export function exportLayout(l: Layout): string {
   return `${JSON.stringify({
-    _about: 'A Coorbit control screen layout. Edit it and import it in Settings, Control screen. Keys that start with _ are notes.',
+    _about: 'An Orbithread control screen layout. Edit it and import it in Settings, Control screen. Keys that start with _ are notes.',
     _themes: THEME_IDS,
     _colors: `Single colours over the theme, like "#1a2b3c": ${COLOR_KEYS.join(', ')}`,
     _density: oneOf(DENSITIES),

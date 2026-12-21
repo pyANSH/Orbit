@@ -58,12 +58,12 @@ struct IntentFailure: Error, CustomLocalizedStringResourceConvertible {
 enum PCActions {
     /// Runs `action` on paired PC `pcId` itself (POST /api/action).
     static func run(_ action: String, on pcId: String) async throws {
-        if AppGroup.readSwitches() { throw IntentFailure("\(OrbitOff.message). Turn it on in Coorbit first.") }
+        if AppGroup.readSwitches() { throw IntentFailure("\(OrbitOff.message). Turn it on in Orbithread first.") }
         if let f = Features.of(action: action), !Features.isOn(f) { throw IntentFailure("That’s turned off in Features.") }
         guard let snap = AppGroup.load(), snap.agent(pcId) != nil else {
-            throw IntentFailure("Open Coorbit and pair this PC first.")
+            throw IntentFailure("Open Orbithread and pair this PC first.")
         }
-        guard let c = snap.client(pcId) else { throw IntentFailure("Open Coorbit once, then try again.") }
+        guard let c = snap.client(pcId) else { throw IntentFailure("Open Orbithread once, then try again.") }
         do {
             _ = try await c.action(action)
         } catch {
@@ -72,12 +72,12 @@ enum PCActions {
     }
 
     static func runScene(_ id: String) async throws {
-        if AppGroup.readSwitches() { throw IntentFailure("\(OrbitOff.message). Turn it on in Coorbit first.") }
+        if AppGroup.readSwitches() { throw IntentFailure("\(OrbitOff.message). Turn it on in Orbithread first.") }
         guard let snap = AppGroup.load(), let s = snap.scenes.first(where: { $0.id == id }) else {
-            throw IntentFailure("Open Coorbit to load your scenes.")
+            throw IntentFailure("Open Orbithread to load your scenes.")
         }
-        guard !s.destructive else { throw IntentFailure("\(s.name) shuts down, restarts or signs out a PC. Run it in Coorbit.") }
-        guard let c = snap.client(s.agentId) else { throw IntentFailure("Open Coorbit once, then try again.") }
+        guard !s.destructive else { throw IntentFailure("\(s.name) shuts down, restarts or signs out a PC. Run it in Orbithread.") }
+        guard let c = snap.client(s.agentId) else { throw IntentFailure("Open Orbithread once, then try again.") }
         do {
             try await c.runScene(s.id)
         } catch {
@@ -127,7 +127,7 @@ struct MutePCIntent: AppIntent {
 
 struct RunSceneIntent: AppIntent {
     static var title: LocalizedStringResource = "Run a scene"
-    static var description = IntentDescription("Runs one of your Coorbit scenes.")
+    static var description = IntentDescription("Runs one of your Orbithread scenes.")
 
     @Parameter(title: "Scene") var scene: SceneEntity
 

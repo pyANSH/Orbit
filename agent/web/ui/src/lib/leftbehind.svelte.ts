@@ -30,7 +30,7 @@ export async function dismissLeftBehind(id: string, snooze = false) {
     apply(await post('/api/left-behind', { id, snooze }));
     if (snooze) toast('Left-behind alerts snoozed for 1 hour on every device');
   } catch {
-    toast('Couldn’t reach Coorbit', { error: true });
+    toast('Couldn’t reach Orbithread', { error: true });
   } finally {
     lb.busy = false;
   }
