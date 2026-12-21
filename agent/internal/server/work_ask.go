@@ -30,7 +30,9 @@ import (
 //   - the home network: the address discovery found for that very PC a moment ago, on a network the person trusts,
 //     over TLS with both ends pinned (lanpeers.go);
 //   - Tailscale: an address of the tailnet whose node is the one the PC was paired on, and, before any sound or text,
-//     only while packets go straight between the two devices, not through a relay (workDirect).
+//     only while Tailscale says that packets go straight between the two devices and not through a relay, asked right
+//     before each send (workDirect). Tailscale may still change the way while a stretch is on it; it encrypts it end to
+//     end either way.
 //
 // Any other address (a name, the internet, a private address discovery didn't confirm, this computer itself) is refused
 // before a connection is opened, and an answer that redirects is an error. When the helper can't be reached the work is
@@ -50,15 +52,22 @@ const (
 	workFresh    = 70 * time.Second // an offer older than this is asked for again before it's used
 	workDown     = time.Minute      // a device that failed isn't tried again until then
 	workBeat     = time.Second      // … and while a reading runs there, it's asked this often whether it's still there
+	workMisses   = 3                // … and taken for lost after so many in a row without an answer
 	workColdWait = 15 * time.Second // more time for a reading that waits for the model to load there
 	workAnswer   = 1 << 20          // the most an answer to a reading holds
 )
 
 // The parts tests replace.
 var (
+	// workBeatAsk asks a device that reads something whether it's still there.
+	workBeatAsk = func(s *Server, ctx context.Context, id string) (o workOffer, err error) {
+		err = s.workDo(ctx, http.MethodGet, id, workPath, "", nil, 64<<10, &o)
+		return o, err
+	}
 	workDial = (&net.Dialer{Timeout: workDialWait}).DialContext
 	// workDirect: packets to ip go straight to that device now.
 	workDirect = func(s *Server, ctx context.Context, ip netip.Addr) bool {
+		s.setup.invalidate() // now, not a few seconds ago
 		st, err := s.tsStatus(ctx)
 		if err != nil || st == nil {
 			return false
@@ -77,6 +86,7 @@ type workAsker struct {
 	mu    sync.Mutex
 	peers map[string]*workPeer
 	last  map[string]workLast // kind → where its last job ran
+	here  *workOffer          // this computer as the others see it, for Automatic (watchWork)
 	tr    *http.Transport
 	kick  chan struct{}
 }
@@ -303,7 +313,6 @@ func (s *Server) workLookAt(ctx context.Context, id string) workPeer {
 		default:
 			p.rtt = max(time.Millisecond, time.Since(t0)-workLoadTook)
 			// asked just now, so Tailscale has a way to it: straight, or through a relay
-			s.setup.invalidate()
 			if p.direct = via == "lan" || workDirect(s, ctx, ip); !p.direct {
 				p.err = errWorkRelay.Error()
 			} else if !p.offer.Allowed && !p.offer.Asks {
@@ -330,9 +339,22 @@ func (s *Server) workLookAt(ctx context.Context, id string) workPeer {
 // workLoadTook is how long a helper watches its processor before it answers (platform.LoadNow): not the network's time.
 const workLoadTook = 250 * time.Millisecond
 
-// workLookAll asks every paired PC, side by side.
+// workLookAll asks every paired PC, side by side, and looks at this computer.
 func (s *Server) workLookAll(ctx context.Context) {
 	var wg sync.WaitGroup
+	wg.Go(func() {
+		o := s.workHere()
+		a := s.workAsks()
+		a.mu.Lock()
+		a.here = &o
+		a.mu.Unlock()
+		c := s.cfg.Get().Voice
+		for _, kind := range workKindsOn { // how fast this one is, once
+			if m := workModelFor(c, kind); c.Work.Where(kind) == config.WorkAuto && m != config.SpeechLight {
+				s.workMeasure(m)
+			}
+		}
+	})
 	for _, d := range s.workPaired() {
 		wg.Go(func() { s.workLookAt(ctx, d.ID) })
 	}
@@ -420,12 +442,15 @@ func (s *Server) workRan(kind, id string, ms int, why string) {
 	a.last[kind] = workLast{Device: id, Name: name, At: s.opt.Now().UTC(), Ms: ms, Why: why}
 }
 
-// workCan lists the devices that may do kind now, the one to try first in front. One chosen by hand is the only one:
+// workCan lists the devices to ask for kind now, the one to try first in front (none: it's done here). One chosen by hand is the only one:
 // the person didn't choose the others.
 func (s *Server) workCan(kind string) []string {
 	where := s.cfg.Get().Voice.Work.Where(kind)
 	if where == config.WorkHere || s.opt.Demo {
 		return nil
+	}
+	if where == config.WorkAuto {
+		return s.workAuto(kind)
 	}
 	a := s.workAsks()
 	a.mu.Lock()
@@ -497,24 +522,26 @@ func workWait(p workPeer, model string, n int) time.Duration {
 	return min(max(3*time.Second, d)+p.rtt, 60*time.Second)
 }
 
-// workAlive ends a reading (stop) when device id goes silent or takes this computer's work no more: it's asked every
-// workBeat until ctx ends.
+// workAlive ends a reading (stop) when device id takes this computer's work no more, or is silent workMisses times in a
+// row (a busy processor or a short gap in the Wi-Fi isn't the end): it's asked every workBeat until ctx ends.
 func (s *Server) workAlive(ctx context.Context, id string, stop context.CancelCauseFunc) {
-	for {
+	for misses := 0; ; {
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(workBeat):
 		}
 		pctx, cancel := context.WithTimeout(ctx, 2*workBeat)
-		var o workOffer
-		err := s.workDo(pctx, http.MethodGet, id, workPath, "", nil, 64<<10, &o)
+		o, err := workBeatAsk(s, pctx, id)
 		cancel()
 		switch {
 		case ctx.Err() != nil:
 			return
 		case err != nil:
 			if _, ok := errors.AsType[workRefused](err); !ok {
+				if misses++; misses < workMisses {
+					continue
+				}
 				err = errWorkSilent
 			}
 			stop(err)
@@ -523,6 +550,7 @@ func (s *Server) workAlive(ctx context.Context, id string, stop context.CancelCa
 			stop(errors.New(nonEmpty(o.Why, "it takes no work now")))
 			return
 		}
+		misses = 0
 	}
 }
 

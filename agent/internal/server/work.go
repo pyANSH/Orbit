@@ -325,7 +325,9 @@ func (s *Server) workOfferHTTP(w http.ResponseWriter, r *http.Request) {
 	if why := s.workRest(); why != "" {
 		o.Allowed, o.Why = false, why
 	} else if o.Allowed {
-		s.workMeasure()
+		if ids := workModels(); len(ids) > 0 {
+			s.workMeasure(ids[0])
+		}
 	}
 	writeJSON(w, http.StatusOK, o)
 }
@@ -379,14 +381,13 @@ func (s *Server) workNoted(id string, n int, took time.Duration) {
 	}
 }
 
-// workMeasure times the best speech model here once, in the background, when its speed isn't known yet: 10 s of
-// made-up sound, nobody's voice.
-func (s *Server) workMeasure() {
-	ids := workModels()
-	if len(ids) == 0 || s.workMs(ids[0]) > 0 {
+// workMeasure times speech model id here once, in the background, when its speed isn't known yet: 10 s of made-up
+// sound, nobody's voice.
+func (s *Server) workMeasure(id string) {
+	if !slices.Contains(workModels(), id) || s.workMs(id) > 0 {
 		return
 	}
-	id, st := ids[0], s.work()
+	st := s.work()
 	st.mu.Lock()
 	busy := st.bench[id]
 	st.bench[id] = true

@@ -325,6 +325,14 @@ func workLaptopProc(p *workProc) {
 	}
 	remote("on the helper, " + workRealModel)
 	remote("again, its model loaded")
+	if c, b := p.call("PUT", "/api/work/local", `{"where":{"dictation":"auto"}}`); c != 200 {
+		p.Fatal(c, b)
+	}
+	p.wait("Automatic to know the helper", 20*time.Second, func() bool { return len(p.srv.workCan(config.WorkDictation)) == 1 })
+	remote("Automatic")
+	if c, b := choose(); c != 200 {
+		p.Fatal(c, b)
+	}
 	p.wait("the helper's job to end", 5*time.Second, func() bool { return !p.has("busy") })
 
 	// nothing of it is kept there

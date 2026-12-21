@@ -15,7 +15,7 @@ import (
 // Settings' side of heavy work (PROTOCOL 61): where each kind runs, and the paired PCs it could run on.
 //
 //	GET /api/work/local (local) → workView
-//	PUT /api/work/local (local) {where?: {kind: "" | "auto" | id}} → workView (400 with the reason a choice is refused)
+//	PUT /api/work/local (local) {where?: {kind: "" | "auto" | id}, order?: [id], out?: [id]} → workView (400 with the reason a choice is refused)
 
 const workLookOld = 5 * time.Second // while the page is open the devices are asked again when what's known is older
 
@@ -27,11 +27,12 @@ type workView struct {
 	Devices []workDeviceView `json:"devices"`
 	Here    workOffer        `json:"here"` // this computer
 	Name    string           `json:"name"`
+	Auto    bool             `json:"auto"` // this Orbithread knows Automatic
 }
 
 type workKindView struct {
 	ID    string    `json:"id"`
-	Where string    `json:"where"` // "" here, else a device's id
+	Where string    `json:"where"` // "" here, "auto", else a device's id
 	Last  *workLast `json:"last,omitempty"`
 }
 
@@ -48,6 +49,7 @@ type workDeviceView struct {
 	RTT     int      `json:"rtt,omitempty"` // ms there and back
 	Offer   any      `json:"offer,omitempty"`
 	Resting bool     `json:"resting,omitempty"` // it failed a moment ago
+	Out     bool     `json:"out,omitempty"`     // left out of Automatic
 }
 
 func init() {
@@ -72,7 +74,7 @@ func workAble(p workPeer, kind string) string {
 
 func (s *Server) workViewNow() workView {
 	cfg := s.cfg.Get()
-	v := workView{Kinds: []workKindView{}, Devices: []workDeviceView{}, Here: s.workHere(), Name: s.cfg.Name()}
+	v := workView{Kinds: []workKindView{}, Devices: []workDeviceView{}, Here: s.workHere(), Name: s.cfg.Name(), Auto: true}
 	v.Here.Allowed = true
 	a := s.workAsks()
 	a.mu.Lock()
@@ -87,7 +89,8 @@ func (s *Server) workViewNow() workView {
 	for _, d := range s.workPaired() {
 		p, known := s.workKnown(d.ID)
 		dv := workDeviceView{ID: d.ID, Name: d.Name, Kind: d.Kind, OS: d.OS, Known: known, Can: []string{}, Why: p.err, Via: p.via,
-			RTT: int(p.rtt.Milliseconds()), Resting: time.Now().Before(p.down)}
+			RTT: int(p.rtt.Milliseconds()), Resting: time.Now().Before(p.down),
+			Out: slices.Contains(cfg.Voice.Work.Out, d.ID)}
 		if known && !p.at.IsZero() {
 			for _, k := range workKindsOn {
 				if why := workAble(p, k); why == "" {
@@ -102,6 +105,15 @@ func (s *Server) workViewNow() workView {
 		}
 		v.Devices = append(v.Devices, dv)
 	}
+	// in the order Automatic tries them (the first kind's; all are ranked by the same speed), the others after
+	rank := append(slices.Clone(cfg.Voice.Work.Order), s.workRanked(workKindsOn[0])...)
+	place := func(d workDeviceView) int {
+		if i := slices.Index(rank, d.ID); i >= 0 {
+			return i
+		}
+		return len(rank)
+	}
+	slices.SortStableFunc(v.Devices, func(a, b workDeviceView) int { return place(a) - place(b) })
 	return v
 }
 
@@ -124,17 +136,25 @@ func (s *Server) getWorkLocal(w http.ResponseWriter, _ *http.Request) {
 func (s *Server) putWorkLocal(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Where map[string]string `json:"where"`
+		Order []string          `json:"order"`
+		Out   []string          `json:"out"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
 	cur := s.cfg.Get().Voice.Work
+	for _, id := range slices.Concat(in.Order, in.Out) {
+		if d, ok := s.cfg.Get().Device(id); !ok || !d.Agent() {
+			writeErr(w, http.StatusBadRequest, "not one of your paired computers")
+			return
+		}
+	}
 	for kind, where := range in.Where {
 		if !slices.Contains(workKindsOn, kind) {
 			writeErr(w, http.StatusBadRequest, "unknown kind of work")
 			return
 		}
-		if where == config.WorkHere || where == cur.Where(kind) {
+		if where == config.WorkHere || where == config.WorkAuto || where == cur.Where(kind) {
 			continue
 		}
 		d, ok := s.cfg.Get().Device(where)
@@ -151,6 +171,7 @@ func (s *Server) putWorkLocal(w http.ResponseWriter, r *http.Request) {
 		for kind, where := range in.Where {
 			c.Voice.Work.Set(kind, where)
 		}
+		c.Voice.Work.SetLists(in.Order, in.Out)
 		return nil
 	}); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())

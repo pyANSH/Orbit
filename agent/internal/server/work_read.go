@@ -30,7 +30,8 @@ type workReader struct {
 	lost  func(why string) // the device in use stopped answering (once a device)
 
 	mu   sync.Mutex
-	dev  string // the device in use ("" = none yet, or here)
+	plan []string // a dictation's devices, chosen when it started: Automatic doesn't move it halfway
+	dev  string   // the device in use ("" = none yet, or here)
 	eng  heavyReader
 	free func()
 	why  string // the model couldn't be loaded here
@@ -50,9 +51,12 @@ func (r *workReader) TranscribeLang(samples []float32, lang string) (string, err
 func (r *workReader) read(ctx context.Context, samples []float32, lang string) (string, error) {
 	s := r.v.s
 	r.mu.Lock()
-	dev := r.dev
+	dev, plan := r.dev, r.plan
 	r.mu.Unlock()
 	ids := s.workCan(r.kind)
+	if plan != nil && s.cfg.Get().Voice.Work.Where(r.kind) == config.WorkAuto {
+		ids = slices.DeleteFunc(slices.Clone(plan), func(id string) bool { p, _ := s.workKnown(id); return time.Now().Before(p.down) })
+	}
 	if dev != "" && slices.Contains(ids, dev) && ids[0] != dev { // stay with it
 		ids = append([]string{dev}, slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return id == dev })...)
 	}
@@ -144,9 +148,9 @@ func (r *workReader) readHere(samples []float32, lang string) (string, error) {
 }
 
 // warm tells the device that will read that sound is coming, so its model is loaded by then.
-func (r *workReader) warm() {
+func (r *workReader) warm(ids []string) {
 	s := r.v.s
-	for _, id := range s.workCan(r.kind) {
+	for _, id := range ids {
 		if err := s.workWarm(id, r.model, r.lang, r.kind); err == nil {
 			return
 		} else if r2, ok := errors.AsType[workRefused](err); ok {
@@ -154,6 +158,14 @@ func (r *workReader) warm() {
 		}
 		return
 	}
+}
+
+// begin starts a job on the devices ids, as chosen now.
+func (r *workReader) begin(ids []string) {
+	r.mu.Lock()
+	r.plan, r.dev = ids, ""
+	r.mu.Unlock()
+	go r.warm(ids)
 }
 
 // Close lets go of the model loaded here.

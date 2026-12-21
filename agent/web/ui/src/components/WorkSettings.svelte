@@ -50,7 +50,7 @@
         <button type="button" class="switch" role="switch" aria-checked={w.noClaude} aria-label="Keep Claude out" disabled={busy}
           onclick={() => save({ noClaude: !w!.noClaude }, w!.noClaude ? 'Claude may be used again' : 'Claude is kept out')}></button></div>
     {/if}
-    <div class="row"><span class="grow"><small>Sound and text go straight to the device you choose, over your home network or Tailscale, never through a relay or the cloud, and it keeps neither. When it can’t be reached, {host.here} does the work.{#if w.kinds.some((k) => k.id === 'prompts')}{' '}Claude’s part goes to Anthropic whichever device runs it.{/if}</small></span></div>
+    <div class="row"><span class="grow"><small>Sound and text go straight to the device you choose, over your home network or Tailscale, encrypted all the way, and it keeps neither. Nothing is sent while Tailscale reports a relay on the way. When it can’t be reached, {host.here} does the work.{#if w.kinds.some((k) => k.id === 'prompts')}{' '}Claude’s part goes to Anthropic whichever device runs it.{/if}</small></span></div>
   </div>
 {/if}
 
