@@ -6,7 +6,7 @@ import "testing"
 
 func TestSpoken(t *testing.T) {
 	for in, want := range map[string]string{
-		"Orbithread 4.9.2 is out.":                   "Orbithread 4 point 9 point 2 is out.",
+		"Orbithread 4.9.2 is out.":                "Orbithread 4 point 9 point 2 is out.",
 		"Update to v2.0.3 first.":                 "Update to version 2 point 0 point 3 first.",
 		"It costs $12.50 a month.":                "It costs 12 dollars 50 cents a month.",
 		"Only $1 or €1.01, not £3.05.":            "Only 1 dollar or 1 euro 1 cent, not 3 pounds 5 pence.",

@@ -40,7 +40,7 @@ const (
 	voiceCtlCardID = "voice-controls"         // voice commands: Pause / Resume, Turn off
 	meetCtlCardID  = "voice-meeting-controls" // a meeting: Pause / Resume, Stop, and Copy or Record
 	recCopiedFor   = 2 * time.Second          // Copy says "Copied" this long
-	meetPauseWho   = "Orbithread"                // who says in the transcript that the meeting was paused
+	meetPauseWho   = "Orbithread"             // who says in the transcript that the meeting was paused
 	voiceWaiting   = "Listening for “Orbit”"  // voice commands wait for their word (the controls, the pill's mic)
 )
 

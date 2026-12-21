@@ -317,7 +317,7 @@ func TestRecordMoveOld(t *testing.T) {
 	mk(meetings, "2026-12-08 11-17 Zoom call", start, old, true)
 	mk(meetings, "2026-12-08 15-00 Meeting", "", "---\nmeeting: 2026-12-08T15:00\n---\n\n# Meeting, 8 December 2026 15:00\n\nShort.\n", true)
 	mk(meetings, "2026-12-07 09-00 Meeting", start, "", true)            // no notes: stays
-	mk(meetings, "Not Orbithread's", start, "# Mine\n", false)              // no marker: never touched
+	mk(meetings, "Not Orbithread's", start, "# Mine\n", false)           // no marker: never touched
 	mk(re.data, "2026-12-06 10-00 Meeting", start, "# Data one\n", true) // the data folder: plain files
 	re.v.recMoveOld()
 

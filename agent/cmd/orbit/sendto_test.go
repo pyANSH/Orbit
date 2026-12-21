@@ -60,7 +60,7 @@ func (m *memSendTo) Save(p string, d []byte) error { m.state[p] = d; return nil 
 // never touched; an entry the user deleted isn't added back while the device stays paired.
 func TestSendToEntries(t *testing.T) {
 	fs := &memSendTo{files: map[string]string{
-		"Mail recipient.MAPIMail": "",                       // Windows' own
+		"Mail recipient.MAPIMail":    "",                       // Windows' own
 		"Fax (Orbithread).lnk":       "--some-other-program",   // a look-alike that isn't ours
 		"Old phone (Orbithread).lnk": sendToArgs("gone-phone"), // ours, device no longer paired
 	}, state: map[string][]byte{}}
