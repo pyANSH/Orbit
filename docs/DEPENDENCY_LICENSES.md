@@ -480,8 +480,8 @@ bundled. XcodeGen (MIT) is a build tool only. Nothing to flag.
 
 Apple's App Store and TestFlight terms restrict copying and devices, which GPL-3.0 section 10 would not allow a
 distributor to add. [LICENSE-APPSTORE.md](../LICENSE-APPSTORE.md) gives a section 7 additional permission for the
-iPhone app (`ios/`) so that it, and forks of it, may be published there; contributions to `ios/` are accepted under
-it (`CONTRIBUTING.md`). It covers no other part of Orbit.
+iPhone app (`ios/`) and the Mac app (`agent/` and `packaging/mac/`, as built for macOS) so that they, and forks of
+them, may be published there; contributions to those folders are accepted under it (`CONTRIBUTING.md`). It covers no other part of Orbit.
 
 ## Vendored and copied code
 

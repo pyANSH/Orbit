@@ -26,6 +26,9 @@ targets:
       # Settings → Features (Orbit/OrbitPower.swift): the dashboard's file, also bundled by Android. Not copied.
       - path: ../agent/web/ui/src/lib/shared/features.json
         buildPhase: resources
+      # Apple's privacy manifest (docs/APP_PRIVACY.md).
+      - path: Privacy/App/PrivacyInfo.xcprivacy
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(ORBIT_BUNDLE_ID)
@@ -94,6 +97,8 @@ targets:
       - path: OrbitWidgets
       - path: Orbit/Core
       - path: Orbit/Shared
+      - path: Privacy/Extension/PrivacyInfo.xcprivacy
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(ORBIT_BUNDLE_ID).widgets
@@ -125,6 +130,8 @@ targets:
       - path: Orbit/Core
       - path: Orbit/Shared/AppGroup.swift
       - path: Orbit/Shared/FileSender.swift
+      - path: Privacy/Extension/PrivacyInfo.xcprivacy
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(ORBIT_BUNDLE_ID).share

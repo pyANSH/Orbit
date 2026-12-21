@@ -1,6 +1,6 @@
 # What Orbit does on your PC
 
-*Last updated: 18 December 2026*
+*Last updated: 22 December 2026*
 
 Orbit is a remote for **your own** devices. Because it can lock, sleep or shut down a PC, sync the clipboard and
 (optionally) share the screen, it uses Windows features that malware also uses. This page lists every one of them,
@@ -277,8 +277,8 @@ for by you), to a music player's cover address on Linux and, for links you open,
 any other AI agent you connect, makes its own connections to its provider; Orbit calls no AI service itself. The relay forwards sealed messages to Apple's push service; it is open source
 (`agent/cmd/orbit-relay`) and you can run your own ([spikes/IOS-PUSH.md](spikes/IOS-PUSH.md)).
 
-> TODO(owner): say whether the maintainer runs a relay for the official iPhone app, and at which address. The
-> relay's own comment says it does; IOS-PUSH.md lists it as a decision to make. Update PRIVACY.md to match.
+The maintainer runs no relay, for the official iPhone app or any other. The iPhone uses only the relay address its
+user types ([PRIVACY.md](../PRIVACY.md)).
 
 ## Android app: what leaves the phone
 

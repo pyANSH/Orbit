@@ -9,9 +9,8 @@
 #   - your own bundle id (the App Store never takes dev.orbit.mac from another team), a numeric build number;
 #   - signed and packaged by Xcode for the App Store (xcodebuild -exportArchive), not with Developer ID.
 #
-# The GPL lets you run this build yourself and inside your own organisation. LICENSE-APPSTORE.md's App Store
-# permission covers the iPhone app only: giving the Mac build to outside testers or publishing it needs the
-# copyright holders' permission, and its own name and logo (TRADEMARK.md).
+# LICENSE-APPSTORE.md's App Store permission covers this build: you may give it to outside testers and publish it.
+# A fork needs its own name and logo (TRADEMARK.md).
 set -euo pipefail
 
 usage() {

@@ -1,6 +1,6 @@
 # Apple App Privacy answers (draft)
 
-*Last updated: 18 December 2026*
+*Last updated: 22 December 2026*
 
 > **DRAFT for the maintainer to review before submitting.** Written from the code on this branch (`ios/`,
 > `ios/project.yml`, `agent/cmd/orbit-relay`). Apple changes the questions and their definitions; check every
@@ -38,41 +38,60 @@ Not used: location, contacts, health, purchases, browsing history, search histor
 ## Suggested answers
 
 - **Do you or your third-party partners collect data from this app?** "No, we do not collect data from this app",
-  if both open points below are settled that way.
+  for the reasons below.
 - **Tracking:** no. The app doesn't link its data with other companies' data and has no advertising identifier.
 - **Privacy policy URL:** <https://github.com/pyANSH/Orbit/blob/main/PRIVACY.md> ([PRIVACY.md](../PRIVACY.md)).
 - **Data deletion:** <https://github.com/pyANSH/Orbit/blob/main/docs/DATA-DELETION.md>
   ([DATA-DELETION.md](DATA-DELETION.md)).
 
-> TODO(owner): the push relay. If the maintainer runs a relay for the official app, it keeps each iPhone's APNs token
-> and one pair address per PC, with when each was last used, until the user turns push off or Apple says the token
-> is no longer valid. Decide with Apple's current definitions whether that is *Identifiers → Device ID* (purpose:
-> App Functionality; not linked to the user's identity; not used for tracking) or falls outside "collected". If the
-> user may only type their own relay, it is not the developer's collection.
+**Push relay: not declared.** The maintainer runs no relay, and the app has no relay address built in: the user types
+the address of one they or someone they trust runs. What that relay keeps (the iPhone's push token, one pair address
+per PC and when it was last used) never reaches the developer, so it isn't the developer's collection. If the
+maintainer ever runs a relay, declare *Identifiers → Device ID* (App Functionality, not linked to the user, not used
+for tracking), and update the privacy manifest and [PRIVACY.md](../PRIVACY.md).
 
-> TODO(owner): crash reports. Confirm with Apple's current App Privacy help whether the crash reports that Apple
-> itself gathers (from users who share analytics, and from TestFlight) must be declared as *Diagnostics → Crash Data*.
-> Orbit adds no crash reporting of its own.
+**Crash reports: not declared.** Orbit has no crash reporting of its own. Apple gathers the reports, from users who
+share analytics and from TestFlight. Apple's [App privacy details](https://developer.apple.com/app-store/app-privacy-details/)
+say "You are not responsible for disclosing data collected by Apple", but also ask you to indicate data you collect
+about your app from Apple's services, and they don't name crash reports. If App Store Connect or App Review asks for
+them, declare *Diagnostics → Crash Data*: purpose App Functionality, not linked to the user, not used for tracking.
 
 ## Privacy manifest
 
-There is no `PrivacyInfo.xcprivacy` in `ios/` yet. Apple asks for one, with a reason for each "required reason" API
-the app uses. The app uses:
+Apple asks for a `PrivacyInfo.xcprivacy` with a reason for each "required reason" API an app uses. The app has
+`ios/Privacy/App/PrivacyInfo.xcprivacy`; the widgets and the share extension share
+`ios/Privacy/Extension/PrivacyInfo.xcprivacy`, which has the user defaults row only. The notification service
+extension uses none of these APIs, so it has no manifest. Both files say no tracking and no tracking domains.
 
-| API category | Where |
-|---|---|
-| User defaults (`UserDefaults`, and the app group's `UserDefaults(suiteName:)`) | `ios/Orbit/Store.swift`, `ios/Orbit/Shared/AppGroup.swift` |
-| Disk space (`volumeAvailableCapacityForImportantUsageKey`) | `ios/Orbit/TransferCenter.swift`: room for a file before it is saved |
-| File timestamps (`contentModificationDateKey`, `contentAccessDateKey`) | `ios/Orbit/TransferCenter.swift` (old partial downloads), `ios/Orbit/NotePictureView.swift` (the picture cache) |
+| API category | Reason | Where |
+|---|---|---|
+| User defaults (`UserDefaults`, and the app group's `UserDefaults(suiteName:)`) | `CA92.1` (the app's own settings), `1C8F.1` (shared inside the app group) | `ios/Orbit/Store.swift`, `ios/Orbit/Core/OrbitOff.swift`, `ios/Orbit/Shared/AppGroup.swift` and others |
+| Disk space (`volumeAvailableCapacityForImportantUsageKey`) | `E174.1` (is there room to write a file) | `ios/Orbit/TransferCenter.swift`: says so when a file doesn't fit |
+| File timestamps (`contentModificationDateKey`, `contentAccessDateKey`) | `C617.1` (files inside the app's container) | `ios/Orbit/TransferCenter.swift` (old partial downloads), `ios/Orbit/NotePictureView.swift` (the picture cache) |
 
-> TODO(owner): add `PrivacyInfo.xcprivacy` to the app and each extension that uses these APIs, with reason codes
-> picked from Apple's current list, and `NSPrivacyTracking` false with no tracking domains.
+A new use of one of these APIs, or a change to what the app collects, needs a change to the manifest too.
 
 ## The Mac App Store build
 
 The sandboxed Mac build (`packaging/mac/store`, [BUILDING.md](BUILDING.md)) needs its own App Privacy answers. The
 desktop app's data flows are in [PRIVACY.md](../PRIVACY.md) and [TRANSPARENCY.md](TRANSPARENCY.md).
 
-> TODO(owner): write the Mac build's answers before it goes to the Mac App Store. Its optional features send data to
-> services the user sets up (Claude Code, Tuya, Google Drive, Home Assistant, GitHub for speech models); decide
-> with Apple's definitions which of those count.
+Suggested answers, for the maintainer to check before the Mac build goes to the Mac App Store:
+
+- **Data collection:** none by us. The optional features below send data only to a service the user set up, with the
+  user's own account or key, and we can't get at any of it. Orbit's code includes no analytics, advertising or other
+  vendor's SDK, which is what Apple means by "third-party partners".
+- **Tracking:** no.
+
+| Optional feature | Where the data goes | Counted as collected by us? |
+|---|---|---|
+| Claude features (Ask Claude, dictation cleanup, meetings) | Claude Code on the user's Mac, then Anthropic, under the user's account | No |
+| Home: Tuya | Tuya's cloud, with the user's own cloud project | No |
+| Home: Google Drive | The user's Drive, with the user's own OAuth client | No |
+| Home: Home Assistant | The address the user typed | No |
+| Home: Hue discovery | Signify, one request with nothing of the user's in it | No |
+| Speech models | A download from GitHub; nothing of the user's is sent | No |
+
+Apple's page doesn't say how it treats a service the user connects, so this is our reading of its definition of
+"collect". Some of these may not work in the sandboxed build ([BUILDING.md](BUILDING.md)); leave those out of the
+listing.

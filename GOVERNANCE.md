@@ -40,9 +40,16 @@ it, closed. The name and logo are covered by [TRADEMARK.md](TRADEMARK.md).
 You can always fork Orbit. If you disagree with a decision, a fork under its own name is a welcome way to try
 another direction.
 
-## Changes to this page
+## New maintainers, and if the maintainer steps away
 
-> TODO(owner): say how new maintainers are added, and who takes over the repository, the signing keys and the store
-> listings if the maintainer steps away.
+The maintainer invites new maintainers from people with a record of good contributions. Each one is added by a pull
+request to this page.
+
+No successor is named yet. The repository, the signing keys and the store listings are the maintainer's. A
+maintainer who steps away hands them over to someone named here, or archives the repository and
+says so in the README. Signing keys are never published. The GPL lets anyone carry on with a fork, under its own
+name and keys ([TRADEMARK.md](TRADEMARK.md)).
+
+## Changes to this page
 
 Changes to how Orbit is run are made by pull request to this page.

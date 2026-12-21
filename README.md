@@ -453,7 +453,7 @@ this line, in its README and in its About screen, and the contributor list in [A
 > Based on Orbit by Ayan Shrivastava ([@pyANSH](https://github.com/pyANSH)) and the Orbit contributors.
 > Original source: <https://github.com/pyANSH/Orbit>
 
-A changed version must say that it is changed and must not present itself as the original Orbit. The iPhone app may also be
+A changed version must say that it is changed and must not present itself as the original Orbit. The iPhone and Mac apps may also be
 published through Apple's App Store and TestFlight, under an extra permission in
 [LICENSE-APPSTORE.md](LICENSE-APPSTORE.md).
 

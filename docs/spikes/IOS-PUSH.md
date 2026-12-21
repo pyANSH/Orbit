@@ -74,7 +74,8 @@ The relay sees an opaque 22-character address, the APNs token, the ciphertext's 
 update) and timing. It never sees the text, the agent, the PC's name or address, or the user's name. Answers don't
 touch it: the phone answers the PC directly over Tailscale (`POST /api/agent/messages/{id}/answer`).
 
-The maintainer runs one relay for the official TestFlight / App Store build. Anyone who builds the app under their
+The proposal: the maintainer runs one relay for the official TestFlight / App Store build (decided 2026-12-22: none
+runs for now, see [Decisions for the owner](#decisions-for-the-owner)). Anyone who builds the app under their
 own team runs `orbit-relay` with their own key and bundle id; the phone tells each PC which relay it uses.
 
 ### (b) ntfy or another third-party push service
@@ -446,8 +447,9 @@ Push stays off in every build until these steps are done (they need a paid Apple
 
 ## Decisions for the owner
 
-1. Run an official relay for the TestFlight / App Store build, on which host and domain, and which `.p8` (a
-   topic-specific, production-only key is the safer choice).
+1. **Decided 2026-12-22: the maintainer runs no relay.** Still open for later: an official relay for the TestFlight /
+   App Store build, on which host and domain, and which `.p8` (a topic-specific, production-only key is the safer
+   choice). Starting one means updating PRIVACY.md, TERMS.md, TRANSPARENCY.md, DATA-DELETION.md and APP_PRIVACY.md.
 2. Accept the TRANSPARENCY change: "no server of its own" now has one exception, opt-in, open source and blind.
 3. Try CallKit for `call_me` (with spoken question / spoken answer) in an App Review submission, or keep calls as
    time-sensitive alerts.

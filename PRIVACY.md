@@ -1,17 +1,16 @@
 # Orbit privacy
 
-*Last updated: 18 December 2026*
+*Last updated: 22 December 2026*
 
 Orbit is free, open-source software. It connects your own PCs and phones to each other. We, its maintainer and
 contributors, run no Orbit server and have no account system, so your data never reaches us and we store none of
 it. What Orbit keeps stays on your own devices. The one thing that can reach us is a crash report, and only if you
 let your phone send them (see below).
 
-> TODO(owner): say whether the maintainer runs a push relay for the official iPhone app. The relay's code
-> (`agent/cmd/orbit-relay`) says "The maintainer runs one for the official app", while
-> [docs/spikes/IOS-PUSH.md](docs/spikes/IOS-PUSH.md) still lists it as a decision to make. If one runs, name its
-> address here and say what it keeps: for each iPhone, a pair address per PC, the push token Apple gave the app, and
-> when it was last used. It never sees what a push says or which PC sent it.
+We run no push relay for the iPhone app either. Its *Notifications while closed* preview works only with a relay
+that you, or someone you trust, runs ([docs/spikes/IOS-PUSH.md](docs/spikes/IOS-PUSH.md)), at the address you type.
+That relay keeps, for each iPhone, a pair address per PC, the push token Apple gave the app, and when it was last
+used. It never sees what a push says or which PC sent it.
 
 ## Who we are
 
@@ -21,7 +20,7 @@ maintainers can see it ([SECURITY.md](SECURITY.md)).
 
 ## The short version
 
-- No account, no sign-up, no Orbit server (see the note above about the iPhone push relay).
+- No account, no sign-up, no Orbit server.
 - No analytics, no tracking, no ads. We don't sell or share anything about you.
 - Your devices talk to each other directly: over your own Tailscale network, your home Wi-Fi, or Bluetooth.
 - Orbit doesn't check for updates and never updates itself.

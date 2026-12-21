@@ -4,8 +4,8 @@
 // push service (APNs). It is a preview (docs/spikes/IOS-PUSH.md, docs/PROTOCOL.md 44): it never sees what a push
 // says, which PC sent it or who the user is, only a pair address, the phone's APNs token and ciphertext.
 //
-// The maintainer runs one for the official app; anyone who builds the app under their own Apple Developer account
-// runs their own with their key:
+// The maintainer runs none. Anyone who builds the app under their own Apple Developer account can run one with their
+// key:
 //
 //	orbit-relay -listen :8443 -cert fullchain.pem -tls-key privkey.pem \
 //	    -team ABCDE12345 -key-id XYZ9876543 -p8 AuthKey_XYZ9876543.p8 -topic dev.example.orbit -data relay.json

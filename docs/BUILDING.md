@@ -99,9 +99,9 @@ speech runtime needs library validation off, which this build leaves on), *Open 
 sandbox doesn't allow), screen control and media control. Don't run it next to the Developer ID build: both serve
 port 17800.
 
-The App Store permission in [LICENSE-APPSTORE.md](../LICENSE-APPSTORE.md) covers the iPhone app only. Use this
-build yourself and inside your organisation (TestFlight's internal testers); giving it to outside testers or
-publishing it needs the copyright holders' permission, and its own name and logo ([TRADEMARK.md](../TRADEMARK.md)).
+The App Store permission in [LICENSE-APPSTORE.md](../LICENSE-APPSTORE.md) covers the Mac app too, so you
+may give this build to outside testers or publish it. A fork needs its own name and logo
+([TRADEMARK.md](../TRADEMARK.md)).
 
 ### iPhone: your team (on a Mac)
 

@@ -1,14 +1,15 @@
 # Deleting your Orbit data
 
-*Last updated: 18 December 2026*
+*Last updated: 22 December 2026*
 
 Orbit has **no account**, so there is no account to delete. The Orbit project runs no server for your data and
 holds none of it. Everything Orbit keeps is on your own devices, and you delete it there. This page says how.
 What Orbit keeps and sends is in [PRIVACY.md](../PRIVACY.md).
 
-> TODO(owner): if the maintainer runs a push relay for the official iPhone app, it keeps your iPhone's push token
-> and one pair address per PC (see PRIVACY.md). Turning off *Notifications while closed* deletes them (below). Add
-> here how long an unused registration stays, if the relay should drop old ones.
+The project runs no push relay for the iPhone app. If you use *Notifications while closed*, the relay whose address
+you typed keeps your iPhone's push token and one pair address per PC ([PRIVACY.md](../PRIVACY.md)). Turning the
+switch off deletes them (below). An unused registration has no expiry date, so turn the switch off before you delete
+the app, or ask whoever runs the relay.
 
 ## Delete everything
 

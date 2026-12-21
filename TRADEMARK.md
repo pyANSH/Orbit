@@ -1,7 +1,7 @@
 # Orbit name and official releases
 
 Orbit's source code is free software under the **GNU General Public License v3.0 or later** ([LICENSE](LICENSE)). You
-may use, study, change and share it under that license. The iPhone app may also be published through Apple's App
+may use, study, change and share it under that license. The iPhone and Mac apps may also be published through Apple's App
 Store and TestFlight under the additional permission in [LICENSE-APPSTORE.md](LICENSE-APPSTORE.md).
 
 The license covers the code. It does **not** cover:
@@ -48,7 +48,7 @@ repository):
    (`ORBIT_URL`).
 4. Keep the GPL obligations: ship the license, give your users the source of your version, and keep the existing
    copyright and license notices.
-5. **Apple's App Store and TestFlight** are open to forks of the iPhone app under
+5. **Apple's App Store and TestFlight** are open to forks of the iPhone and Mac apps under
    [LICENSE-APPSTORE.md](LICENSE-APPSTORE.md), with your own name, logo, bundle identifier and Apple developer
    account.
 

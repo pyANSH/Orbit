@@ -10,8 +10,8 @@ By contributing you agree that your contribution is licensed under the project's
 License v3.0 or later ([LICENSE](LICENSE)), with the additional terms in [NOTICE.md](NOTICE.md) (credit to Orbit's
 authors stays in every copy and fork). Add your GitHub username to [AUTHORS.md](AUTHORS.md) in your first pull
 request. No CLA and no `Signed-off-by` line are required.
-Contributions to `ios/` are also accepted under the additional permission in [LICENSE-APPSTORE.md](LICENSE-APPSTORE.md),
-so the iPhone app can stay in Apple's App Store and TestFlight.
+Contributions to `ios/`, `agent/` and `packaging/mac/` are also accepted under the additional permission in
+[LICENSE-APPSTORE.md](LICENSE-APPSTORE.md), so the iPhone and Mac apps can be in Apple's App Store and TestFlight.
 
 ## The repository
 

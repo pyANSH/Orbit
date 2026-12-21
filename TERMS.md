@@ -1,6 +1,6 @@
 # Orbit terms of use
 
-*Last updated: 18 December 2026*
+*Last updated: 22 December 2026*
 
 These terms cover the Orbit apps (the desktop app for Windows, macOS and Linux, the Android app, Orbit Launcher and
 the iPhone app) and any service the Orbit project runs. Orbit is free software. The project runs no account system
@@ -9,7 +9,7 @@ and no server for your data ([PRIVACY.md](PRIVACY.md)).
 ## The license comes first
 
 Orbit is licensed under the GNU General Public License, version 3 or later ([LICENSE](LICENSE)), with the additional
-terms in [NOTICE.md](NOTICE.md) and, for the iPhone app, the additional permission in
+terms in [NOTICE.md](NOTICE.md) and, for the iPhone and Mac apps, the additional permission in
 [LICENSE-APPSTORE.md](LICENSE-APPSTORE.md). These terms add no restriction to the software. You may run, study,
 change and share Orbit as the license allows, for any purpose. If anything here seems to say otherwise, the license
 wins.
@@ -52,23 +52,9 @@ aren't responsible for them. What Orbit sends to each, and when, is in [PRIVACY.
 
 ## Services the project runs
 
-The project runs no service that your data passes through, with one possible exception: the push relay for the
-iPhone app's *Notifications while closed* preview.
-
-> TODO(owner): say whether the maintainer runs a push relay for the official iPhone app, and at which address
-> (`agent/cmd/orbit-relay` says it does; docs/spikes/IOS-PUSH.md lists it as an open decision). If no relay runs,
-> delete this section's acceptable-use list.
-
-If the maintainer runs a relay, these rules apply to that relay only:
-
-- Use it only through Orbit, to reach your own iPhone.
-- Don't try to overload it, get around its limits, read other people's pushes, or attack it. Report a security
-  problem as [SECURITY.md](SECURITY.md) says.
-- It is free and best effort. It has limits against abuse, and it may be slow, stop, or change at any time.
-- We may block a client that breaks these rules.
-
-These rules cover the service, not the software. You can always run your own relay from the source
-([docs/spikes/IOS-PUSH.md](docs/spikes/IOS-PUSH.md)).
+The project runs no service that your data passes through. That includes the push relay for the iPhone app's
+*Notifications while closed* preview: we don't run one. You can run your own from the source
+([docs/spikes/IOS-PUSH.md](docs/spikes/IOS-PUSH.md)). If you use a relay someone else runs, their terms apply.
 
 ## App stores and package managers
 
@@ -76,17 +62,13 @@ Where you get Orbit can add that store's own terms for the download. They sit ne
 take away the rights the license gives you.
 
 - **Apple App Store and TestFlight:** Apple's Media Services Terms and its standard Licensed Application End User
-  License Agreement apply to the iPhone app you install from Apple. The GPL permits this through the additional
+  License Agreement apply to the iPhone or Mac app you install from Apple. The GPL permits this through the additional
   permission in [LICENSE-APPSTORE.md](LICENSE-APPSTORE.md). Apple is not responsible for Orbit or its support.
 - **Google Play:** Google Play's Terms of Service apply to the download and updates from Google Play.
 - **Microsoft Store:** Microsoft's Store terms apply to the download. The listing's *Additional license terms* name the
   GPL, so Microsoft's standard license terms don't limit copying ([docs/STORE-LISTINGS.md](docs/STORE-LISTINGS.md)).
 - **winget, Homebrew and Snap:** these deliver the same GPL release; their own terms cover their service.
 - **GitHub Releases:** GitHub's terms cover the download site.
-
-> TODO(owner): the Mac app also has an App Store / TestFlight build (`packaging/mac/store`, docs/BUILDING.md).
-> LICENSE-APPSTORE.md covers only the iPhone app (`ios/`). Decide whether to extend that permission to the Mac app
-> before it is published in Apple's stores.
 
 ## Support
 
