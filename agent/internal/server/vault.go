@@ -43,7 +43,7 @@ type vaultState struct {
 	swept   atomic.Int64 // the last sweep of expired checklists, unix ns (checklists.go)
 }
 
-func defaultVaultDir() string { return filepath.Join(platform.DocumentsDir(), "Orbit Vault") }
+var defaultVaultDir = func() string { return filepath.Join(platform.DocumentsDir(), "Orbit Vault") }
 
 func (s *Server) vaultDir() string {
 	if d := strings.TrimSpace(s.cfg.Get().Vault.Dir); d != "" {
