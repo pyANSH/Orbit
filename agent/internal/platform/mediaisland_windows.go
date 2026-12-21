@@ -585,7 +585,10 @@ func mediaRefresh() {
 	phase := mi.m.phase(now)
 	next := mi.m.next(now)
 	want := mi.m.wantWindow(now) && !mi.quit
-	prefs := mi.m.prefs
+	prefs := plainPrefs(mi.m.prefs)
+	if islandPlain() {
+		item, mw.item = nil, nil
+	}
 	done, scs := mi.done, mi.scDone
 	mi.done, mi.scDone = nil, nil
 	mi.Unlock()
@@ -1500,8 +1503,12 @@ func mediaCardSection(px []uint32, W int32, lk islandLook, now time.Time) []labe
 	pad := s(14)
 	var labels []label
 	ic := rect{pad, s(14), pad + s(36), s(50)}
-	mw.fillRound(px, ic, float64(ic.Bottom-ic.Top)/2, mix(mid, acc, 0.24), false)
-	labels = append(labels, label{mfIconBig, legibleOn(acc, lk.fg, 3, mix(mid, acc, 0.24)), islandGlyph(cardIcon(c)), ic, dtText | dtCenter})
+	if r, ok := mediaThumb(px, c, ic.Left, ic.Top, ic.Bottom-ic.Top); ok { // a picture instead (islandthumb.go)
+		ic.Right = r
+	} else {
+		mw.fillRound(px, ic, float64(ic.Bottom-ic.Top)/2, mix(mid, acc, 0.24), false)
+		labels = append(labels, label{mfIconBig, legibleOn(acc, lk.fg, 3, mix(mid, acc, 0.24)), islandGlyph(cardIcon(c)), ic, dtText | dtCenter})
+	}
 	cw := s(28)
 	cx := W - s(8) - cw
 	cls := rect{cx, s(8), cx + cw, s(8) + cw} // where × was: "+N" sits under it; a swipe dismisses the card
@@ -2745,7 +2752,7 @@ func answerButtons(c IslandCard, W int32) (xs, ws []int32, row []int, rows int) 
 // with its answers, say). It shows like an answer instead: the text wrapped over as many lines as it needs (up to
 // answerLines), the buttons whole, in rows. Cards with a countdown, progress, steps or a secret keep their layout.
 func cardRoomy(c IslandCard) bool {
-	if len(c.Buttons) == 0 || cardAnswer(c) || cardWide(c) || c.Secret || !c.Ends.IsZero() {
+	if len(c.Buttons) == 0 || c.Thumb != "" || cardAnswer(c) || cardWide(c) || c.Secret || !c.Ends.IsZero() {
 		return false
 	}
 	if _, prog := cardProgress(c); prog {

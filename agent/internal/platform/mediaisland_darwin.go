@@ -4,6 +4,7 @@ package platform
 
 import (
 	"fmt"
+	"hash/fnv"
 	"sync"
 	"time"
 
@@ -356,7 +357,10 @@ func mxMediaRefresh() {
 	mxm.m.feedCards(now, cards)
 	mini := currentIslandMini()
 	mxm.m.feedMini(mini != nil)
-	prefs := mxm.m.prefs
+	prefs := plainPrefs(mxm.m.prefs)
+	if islandPlain() {
+		item = nil
+	}
 	phase, next, want := mxm.m.phase(now), mxm.m.next(now), mxm.m.wantWindow(now) && !quit
 	if d := mxm.offTill.Sub(now); mxm.off && d > 0 && (next == 0 || d < next) {
 		next = d
@@ -1007,6 +1011,11 @@ func mxMediaSig(phase islandPhase) string {
 			s += fmt.Sprintf("|%q %q %q %q %q %v %q %d %d %v %q %q %d %q", c.ID, c.Kind, c.Icon, cardTitle(c),
 				cardText(c, mxw.inside), c.Buttons, c.Accent, len(cardCountdown(c.Ends, time.Now())), len(mxw.cards),
 				c.Progress, c.Style, c.Steps, c.Step, c.Note)
+			if c.Thumb != "" {
+				h := fnv.New64a()
+				h.Write([]byte(c.Thumb))
+				s += fmt.Sprintf(" %x", h.Sum64())
+			}
 		}
 	}
 	return s
@@ -1459,8 +1468,13 @@ func mxCardSection(box ID, w int32, dark bool) {
 	sub := mxSystemColor("secondaryLabelColor", cocoa.RGB(0x71, 0x71, 0x7A))
 	mxw.lay.cardID, mxw.lay.cardCount = c.ID, 0
 	ic := mxFr(12, 12, 34, 34)
-	mxChip(box, ic, acc, 0.2, 17)
-	mxSymbolView(box, ic, islandSymbol(cardIcon(c)), "•", 15, mxColor(acc, 1))
+	if img := mxThumb(c, 34); img != 0 { // a picture instead (islandthumb.go)
+		ic = mxFr(12, 12, thumbW(34), 34)
+		mxImageView(box, ic, img, 6)
+	} else {
+		mxChip(box, ic, acc, 0.2, 17)
+		mxSymbolView(box, ic, islandSymbol(cardIcon(c)), "•", 15, mxColor(acc, 1))
+	}
 	bs := mxCardButtons(c)
 	colX := w - 8 - mxColBtn
 	x0 := mxFr(colX, 9, mxColBtn, mxColBtn)
@@ -1476,7 +1490,7 @@ func mxCardSection(box ID, w int32, dark bool) {
 		mxChip(box, f, 0x808080, 0.18, 8)
 		mxLabel(box, cocoa.Rect{X: f.X, Y: f.Y + 1, W: f.W, H: 14}, more, 10, mxMedium, sub, false, 2)
 	}
-	tx := int32(12 + 34 + 12)
+	tx := int32(ic.X+ic.W) + 12
 	wide := cardWide(c)
 	if note := CleanDisplay(c.Note, 32); wide && note != "" { // under the countdown; the text stops short of it
 		nw := mxTextWidth(note, 11, mxRegular) + 2
@@ -2218,4 +2232,17 @@ func mxCardProgress(box ID, c IslandCard, w, tx, colX int32, acc uint32, label, 
 		mxChip(box, mxFr(tx, 51, colX-10-tx, 4), grey, 0.22, 2)
 		mxChip(box, cocoa.Rect{X: float64(tx), Y: 51, W: max(bw*f, th), H: th}, acc, 1, 2)
 	}
+}
+
+// mxThumb is card c's picture as an image h points high (0: none that can be read).
+func mxThumb(c IslandCard, h int32) ID {
+	if c.Thumb == "" {
+		return 0
+	}
+	w := thumbW(h)
+	b := thumbPNG(c.Thumb, int(w)*2, int(h)*2)
+	if b == nil {
+		return 0
+	}
+	return cocoa.Image(b, cocoa.Size{W: float64(w), H: float64(h)})
 }

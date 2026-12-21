@@ -101,6 +101,21 @@ func (c *Cutter) Feed(samples []float32, playing bool) {
 	}
 }
 
+// Skip moves n samples on without looking at them: nothing was captured then (the computer slept). Speech in progress
+// ends here.
+func (c *Cutter) Skip(n int) {
+	if n <= 0 {
+		return
+	}
+	if c.on {
+		c.on = false
+		c.end(c.now - c.onAt)
+	}
+	c.VAD.Reset()
+	c.now += n
+	c.buf, c.base = c.buf[:0], c.now
+}
+
 func (c *Cutter) step(chunk []float32, playing bool) {
 	c.buf = append(c.buf, chunk...)
 	c.now += len(chunk)

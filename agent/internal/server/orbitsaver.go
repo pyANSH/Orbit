@@ -356,10 +356,11 @@ func (r *meetRun) leanFeed(ctx context.Context, st audio.Stream, pcm <-chan voic
 				return
 			}
 			samples = voiceSamples(samples[:0], p.pcm)
+			r.napCheck()
 			r.micMu.Lock()
 			if !r.closed {
 				if gap := r.pos() - len(samples) - r.mic.Pos(); gap > voice.Rate/2 { // on the meeting's clock
-					r.micIn(make([]float32, gap), false)
+					r.micGap(gap)
 				}
 				r.micIn(samples, p.playing)
 				r.heardMe.Store(int64(r.mic.Heard()))
@@ -375,15 +376,23 @@ type levelVAD struct {
 	on    bool
 }
 
-func (l *levelVAD) Accept(s []float32) {
+// levelLoud: s is loud enough to be sound rather than a quiet room.
+func levelLoud(s []float32) bool {
 	if len(s) == 0 {
-		return
+		return false
 	}
 	var sum float64
 	for _, x := range s {
 		sum += float64(x) * float64(x)
 	}
-	if math.Sqrt(sum/float64(len(s))) >= levelOn {
+	return math.Sqrt(sum/float64(len(s))) >= levelOn
+}
+
+func (l *levelVAD) Accept(s []float32) {
+	if len(s) == 0 {
+		return
+	}
+	if levelLoud(s) {
 		l.quiet, l.on = 0, true
 		return
 	}

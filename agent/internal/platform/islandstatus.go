@@ -60,7 +60,7 @@ func SetIslandStatus(list []IslandStatus) {
 func currentIslandStatus() []IslandStatus {
 	islandStatus.Lock()
 	defer islandStatus.Unlock()
-	return slices.Clone(islandStatus.list)
+	return plainStatus(slices.Clone(islandStatus.list))
 }
 
 // statusBeside: status shows on the island's right (island.floatStatus with the bar: the Hidden rest keeps today's

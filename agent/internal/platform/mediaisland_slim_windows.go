@@ -205,6 +205,9 @@ func slimCardButtons(c IslandCard, W int32) ([]int32, bool) {
 		return want, true
 	}
 	tx := s(12) + s(32) + s(12)
+	if c.Thumb != "" {
+		tx = s(12) + thumbW(s(32)) + s(12)
+	}
 	return fitButtons(want, W-s(12)-tx, s(8), s(56)), false
 }
 
@@ -225,8 +228,12 @@ func mediaSlimCardSection(px []uint32, W int32, lk islandLook, now time.Time) []
 	pad, T, d := s(12), s(mSlimCardH), s(32)
 	var labels []label
 	ic := rect{pad, (T - d) / 2, pad + d, (T-d)/2 + d}
-	mw.fillRound(px, ic, float64(d)/2, mix(mid, acc, 0.24), false)
-	labels = append(labels, label{mfIcon, legibleOn(acc, lk.fg, 3, mix(mid, acc, 0.24)), islandGlyph(cardIcon(c)), ic, dtText | dtCenter})
+	if r, ok := mediaThumb(px, c, ic.Left, ic.Top, d); ok { // a picture instead (islandthumb.go)
+		ic.Right = r
+	} else {
+		mw.fillRound(px, ic, float64(d)/2, mix(mid, acc, 0.24), false)
+		labels = append(labels, label{mfIcon, legibleOn(acc, lk.fg, 3, mix(mid, acc, 0.24)), islandGlyph(cardIcon(c)), ic, dtText | dtCenter})
+	}
 	right := W - pad
 	if more := cardMore(mw.cards); more != "" {
 		w := mediaTextWidth(mfSmall, more) + s(12)

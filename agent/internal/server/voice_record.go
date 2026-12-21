@@ -85,6 +85,7 @@ type meetRec struct {
 	shots    shotState
 	stopShot func()         // ends the screenshots (nil = none running)
 	shotDone sync.WaitGroup // the screenshots' goroutine
+	shotKick chan struct{}  // take one now (voice_shots_pick.go)
 	// paused (voice_pause.go): nothing is written; the pauses are left out of the audio
 	held   bool
 	heldAt int      // the meeting's clock when it was paused
@@ -163,7 +164,7 @@ func (v *voiceState) recOffer(r *meetRun) {
 func (v *voiceState) recCard(r *meetRun, asking bool) {
 	consent := v.s.cfg.Get().Voice.Meeting.ConsentText()
 	c := platform.IslandCard{ID: recCardID, Kind: "info", Icon: "mic", Title: "Record this meeting?", Style: platform.CardStyleAnswer,
-		Text: "“" + consent + "” " + recReminder, Accent: "warn", Sticky: true, Until: time.Now().Add(recAskFor),
+		Text: "“" + consent + "” " + recReminder, Accent: "warn", Sticky: true, Shared: true, Until: time.Now().Add(recAskFor),
 		Buttons: []platform.IslandButton{{ID: "copy", Label: "Copy"}, {ID: "skip", Label: "Skip"}}}
 	if asking {
 		c.Buttons = append(c.Buttons, platform.IslandButton{ID: "start", Label: "Start recording", Primary: true})
@@ -317,6 +318,8 @@ func (v *voiceState) recSkip(r *meetRun) {
 	r.mu.Unlock()
 	v.s.HideCard(recCardID)
 	v.s.HideCard(recWinCardID)
+	v.s.HideCard(recPickCardID)
+	v.askDone(r, askSound)
 	v.s.pushTimerPill()
 	if was == recOn {
 		logf("voice: recording skipped: what was recorded is deleted")

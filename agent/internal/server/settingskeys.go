@@ -260,7 +260,7 @@ var settingKeys = slices.Concat([]settingKey{
 	setIntKey("island.meetingLead", "config", "island.meetingLead", "… this many minutes before: 1 to 15.", func(c config.Config) int { return c.Island.Lead() }),
 	setBoolKey("island.listenButtons", "config", "island.listenButtons", "Buttons to listen to and record a meeting are on it.", func(c config.Config) bool { return c.Island.ListenButtonsOn() }),
 	setTextKey("island.answerStay", "config", "island.answerStay", "How long Claude's answer stays: until it's read, or until I close it.", config.AnswerStays, func(c config.Config) string { return cmp.Or(c.Island.AnswerStay, config.AnswerStays[0]) }),
-	setBoolKey("island.inShare", "config", "island.inShare", "It shows in screen shares and recordings.", func(c config.Config) bool { return c.Island.InShare }),
+	setBoolKey("island.inShare", "config", "island.inShare", "It shows in screen shares and recordings: while an app shares this screen, only as a small icon.", func(c config.Config) bool { return c.Island.InShare }),
 
 	// Notes
 	setBoolKey("notes.sync", "vault", "sync", "Notes are the same on all my PCs.", func(c config.Config) bool { return !c.Vault.SyncOff }),

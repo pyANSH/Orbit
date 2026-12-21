@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -39,12 +40,17 @@ func init() {
 var (
 	shareDetect = platform.ScreenShareApp // the app sharing this screen now ("" = none)
 	privacyTick = 3 * time.Second
+	// how often while a meeting is on: a share then is likely, and the island must turn plain soon
+	privacyMeetTick = time.Second
+	islandPlainSet  = platform.SetIslandPlain
+	islandCaptured  = platform.IslandInCapture
 )
 
 type privacyState struct {
 	mu      sync.Mutex
 	sharing string      // the app sharing this screen at the last look ("" = none)
 	last    privacyView // the view published last
+	latch   *meetRun    // a browser shared this screen during this meeting: the island stays plain until it ends
 }
 
 var privacyOf sync.Map // *Server → *privacyState
@@ -159,20 +165,50 @@ func timeEq(a, b *time.Time) bool {
 	return a == nil && b == nil || a != nil && b != nil && a.Equal(*b)
 }
 
+// shareLook is the app sharing this screen now for privacy mode ("" with it off), and makes the island plain meanwhile
+// where a share could show it (platform/islandplain.go), whatever privacy mode is set to. The bar a browser shows
+// while it shares can be hidden, so during a meeting the island stays plain after a browser shared, until it ends.
+func (s *Server) shareLook() string {
+	c := s.cfg.Get()
+	seen := islandCaptured(c.Island.InShare)
+	app := ""
+	if seen || !c.Privacy.AutoOff {
+		app = shareDetect()
+	}
+	st, r := s.priv(), s.voice().meetNow()
+	st.mu.Lock()
+	switch {
+	case st.latch != nil && st.latch != r:
+		st.latch = nil
+	case r != nil && (app == "your browser" || slices.Contains(callBrowsers, callApp(app))):
+		st.latch = r
+	}
+	plain := seen && (app != "" || st.latch != nil)
+	st.mu.Unlock()
+	islandPlainSet(plain)
+	if c.Privacy.AutoOff {
+		return ""
+	}
+	return app
+}
+
 // watchPrivacy looks for screen sharing and the end of a pause every privacyTick.
 func (s *Server) watchPrivacy(ctx context.Context) {
-	t := time.NewTicker(privacyTick)
+	t := time.NewTimer(privacyTick)
 	defer t.Stop()
+	defer islandPlainSet(false)
 	for {
-		app := ""
-		if !s.cfg.Get().Privacy.AutoOff {
-			app = shareDetect()
-		}
+		app := s.shareLook()
 		st := s.priv()
 		st.mu.Lock()
 		st.sharing = app
 		st.mu.Unlock()
 		s.publishPrivacy()
+		wait := privacyTick
+		if s.voice().meetOn() {
+			wait = min(wait, privacyMeetTick)
+		}
+		t.Reset(wait)
 		select {
 		case <-ctx.Done():
 			return

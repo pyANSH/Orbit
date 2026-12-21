@@ -42,6 +42,9 @@ func currentIslandIdle(now time.Time) IslandIdle {
 	islandIdle.Lock()
 	v := islandIdle.v
 	islandIdle.Unlock()
+	if islandPlain() {
+		return IslandIdle{}
+	}
 	return idleOrDate(v, now)
 }
 
