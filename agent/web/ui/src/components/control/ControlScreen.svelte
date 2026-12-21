@@ -297,6 +297,34 @@
   }
   .ctl.ondesk.light { text-shadow: 0 0.05em 0.3em color-mix(in srgb, #fff 60%, transparent); }
   .ctl.ondesk .back { display: none; }
+  /* a busy or bright wallpaper must never decide what can be read: a soft scrim calms it, tiles are frosted and darker,
+     tracks and key circles are a light wash on the dark glass, and the small words (labels, times) step up a tone */
+  .ctl.ondesk {
+    --tile: color-mix(in srgb, #0b0b0e 58%, transparent);
+    --wash: color-mix(in srgb, #fff 16%, transparent);
+    --faint: color-mix(in srgb, var(--text) 74%, transparent);
+    --edge: inset 0 0 0 1px color-mix(in srgb, #fff 14%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 10%, transparent);
+  }
+  .ctl.ondesk.light {
+    --tile: color-mix(in srgb, #fff 66%, transparent);
+    --wash: color-mix(in srgb, #000 10%, transparent);
+    --edge: inset 0 0 0 1px color-mix(in srgb, #000 10%, transparent), 0 0.1em 0.3em color-mix(in srgb, #000 6%, transparent);
+  }
+  .ctl.ondesk::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(180deg, color-mix(in srgb, #000 34%, transparent), color-mix(in srgb, #000 18%, transparent) 45%, color-mix(in srgb, #000 30%, transparent));
+  }
+  .ctl.ondesk.light::before { background: color-mix(in srgb, #fff 26%, transparent); }
+  .ctl.ondesk :global(:is(.ctile, .card, .notifs li, .phones li, .vol, .vb, .att, .rest li, .k:not(.pp))) {
+    backdrop-filter: blur(1.6em) saturate(1.25); -webkit-backdrop-filter: blur(1.6em) saturate(1.25);
+  }
+  .ctl.ondesk :global(.lbl) {
+    color: color-mix(in srgb, var(--text) 86%, transparent);
+    text-shadow: 0 0 0.35em color-mix(in srgb, #000 90%, transparent), 0 0 1em color-mix(in srgb, #000 60%, transparent);
+  }
+  .ctl.ondesk.light :global(.lbl) { color: color-mix(in srgb, var(--text) 80%, transparent); text-shadow: 0 0 0.5em #fff, 0 0 1em #fff; }
+  /* "on" reads as lit, not as a pale patch of glass */
+  .ctl.ondesk :global(.ctile.on) { background: color-mix(in srgb, var(--accent) 10%, var(--tile)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent); }
 
   /* ---- what lies behind (the theme's look) ---- */
   .back { position: absolute; inset: 0; pointer-events: none; }
