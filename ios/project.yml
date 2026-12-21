@@ -63,7 +63,7 @@ targets:
         # they speak HTTPS with a self-signed key that Orbit pins itself (PROTOCOL 20.1, Orbit/HomeNetwork.swift).
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
-        NSLocalNetworkUsageDescription: Orbithread talks to your own PCs and Macs over Tailscale or, when you turn on Home network, over your Wi-Fi.
+        NSLocalNetworkUsageDescription: Orbithread talks to your own PCs and Macs over Tailscale or, with Home network on, over your Wi-Fi.
         CFBundleURLTypes:
           - CFBundleURLName: dev.orbit.pair
             CFBundleURLSchemes: [orbit]
@@ -75,7 +75,7 @@ targets:
         NSCalendarsFullAccessUsageDescription: Orbithread sends your next 24 hours of meetings to your own PCs, so they can remind you and offer Join.
         NSPhotoLibraryUsageDescription: Orbithread sends new screenshots you take to the PC you chose, only while Screenshots to your PCs is on.
         # iPhone push (Orbit/Push): the keychain group the app shares with the OrbitPush extension. It exists only
-        # in a build signed with Orbit/Push.entitlements (see docs/spikes/IOS-PUSH.md, "Building with push").
+        # in a build made from project-push.yml (docs/spikes/IOS-PUSH.md, "Building with push").
         OrbitKeychainGroup: $(AppIdentifierPrefix)dev.orbit.shared
   OrbitTests:
     type: bundle.unit-test
@@ -118,6 +118,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
+        NSLocalNetworkUsageDescription: Orbithread talks to your own PCs and Macs over Tailscale or, with Home network on, over your Wi-Fi.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
         OrbitAppGroup: group.$(ORBIT_BUNDLE_ID)
@@ -130,6 +131,7 @@ targets:
       - path: Orbit/Core
       - path: Orbit/Shared/AppGroup.swift
       - path: Orbit/Shared/FileSender.swift
+      - path: Orbit/Shared/PinnedTransport.swift
       - path: Privacy/Extension/PrivacyInfo.xcprivacy
         buildPhase: resources
     settings:
@@ -151,7 +153,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
-        NSLocalNetworkUsageDescription: Orbithread talks to your own PCs and Macs over Tailscale.
+        NSLocalNetworkUsageDescription: Orbithread talks to your own PCs and Macs over Tailscale or, with Home network on, over your Wi-Fi.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
@@ -173,6 +175,8 @@ targets:
       - path: Orbit/Push/PushBox.swift
       - path: Orbit/Push/PushNotification.swift
       - path: Orbit/Core/PushWire.swift
+      - path: Privacy/Push/PrivacyInfo.xcprivacy
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(ORBIT_BUNDLE_ID).push

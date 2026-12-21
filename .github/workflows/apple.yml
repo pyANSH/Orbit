@@ -59,6 +59,7 @@ jobs:
           ORBIT_IOS_BUNDLE_ID: ${{ vars.ORBIT_IOS_BUNDLE_ID }}
           ORBIT_IOS_EXPORT: ${{ vars.ORBIT_IOS_EXPORT }}
           ORBIT_IOS_UPLOAD: ${{ vars.ORBIT_IOS_UPLOAD }}
+          ORBIT_IOS_PUSH: ${{ secrets.ORBIT_IOS_TEAM_ID != '' && vars.ORBIT_IOS_PUSH || '' }} # only a signed build can have push
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
