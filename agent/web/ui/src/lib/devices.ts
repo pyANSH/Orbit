@@ -221,17 +221,20 @@ const CONTROL_ALLOW = new Set(['power', 'media', 'ring', 'wake', 'scenes', 'rela
 // asked for at every level but "ask" (always allow keeps the level): the screen, and PROTOCOL 28's commands
 const SCREEN = new Set(['screen_view', 'screen_control', 'commands']);
 
+// Heavy work (PROTOCOL 61) and agents’ jobs (64) are given on their own: denied at every level.
+const OWN = new Set(['heavy_work', 'agent_jobs']);
+
 // trustPerms: the per-permission table a level stands for (what PATCH /api/paired sends alongside `trust`, so
 // agents that predate trust levels get the same result).
 export function trustPerms(level: Exclude<Trust, 'custom'>, names: string[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const p of names) {
-    out[p] = p === 'heavy_work' || p === 'run_saved' && level !== 'ask' ? 'deny' : level === 'ask' || SCREEN.has(p) ? 'ask' : level === 'full' ? 'allow' : CONTROL_ALLOW.has(p) ? 'allow' : 'deny';
+    out[p] = OWN.has(p) || p === 'run_saved' && level !== 'ask' ? 'deny' : level === 'ask' || SCREEN.has(p) ? 'ask' : level === 'full' ? 'allow' : CONTROL_ALLOW.has(p) ? 'allow' : 'deny';
   }
   return out;
 }
 
-// run_saved (PROTOCOL 57) and heavy_work (PROTOCOL 61) are given on their own, so they never change the level.
+// run_saved (PROTOCOL 57), heavy_work (61) and agent_jobs (64) are given on their own, so they never change the level.
 // trustOf: the level of a paired device: its `trust` field, else read from its permission table ("custom" when the
 // table matches no level).
 export function trustOf(p: Pick<Paired, 'trust' | 'perms'>): Trust {
@@ -242,7 +245,7 @@ export function trustOf(p: Pick<Paired, 'trust' | 'perms'>): Trust {
   for (const lv of ['full', 'control', 'ask'] as const) {
     const want = trustPerms(lv, names);
     // relay never applies to phones, screen "allow" means "always allow" was given: both still count as the level
-    if (names.every((n) => perms[n] === want[n] || n === 'relay' || n === 'heavy_work' || (n === 'run_saved' && lv !== 'ask') || (SCREEN.has(n) && perms[n] === 'allow' && lv !== 'ask'))) return lv;
+    if (names.every((n) => perms[n] === want[n] || n === 'relay' || OWN.has(n) || (n === 'run_saved' && lv !== 'ask') || (SCREEN.has(n) && perms[n] === 'allow' && lv !== 'ask'))) return lv;
   }
   return 'custom';
 }

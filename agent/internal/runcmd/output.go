@@ -3,6 +3,7 @@
 package runcmd
 
 import (
+	"bytes"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -15,6 +16,13 @@ const MaxOutput = 64 << 10
 // CutMark is the last line of an output that was cut.
 const CutMark = "[Orbithread: the output was cut here, at 64 KB]"
 
+// TailOutput is how much of the end is kept besides, for a command agents may run (Output.Tail): a build says at the end
+// what went wrong. TailMark stands between the two parts.
+const (
+	TailOutput = 32 << 10
+	TailMark   = "[Orbithread: the middle of the output was left out here]"
+)
+
 // Output keeps a run's standard output and error together, as plain text: terminal colour and cursor codes are
 // taken out, line ends are "\n", other control characters go.
 type Output struct {
@@ -22,16 +30,28 @@ type Output struct {
 	clean cleaner
 	buf   []byte
 	cut   bool
+
+	// Tail also keeps the last TailOutput bytes of an output that is too long. Set before the first write.
+	Tail bool
+	end  []byte
 }
 
 func (o *Output) Write(p []byte) (int, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.cut {
+		if o.Tail {
+			o.end = o.clean.feed(o.end, p)
+			o.trimEnd()
+		}
 		return len(p), nil
 	}
 	o.buf = o.clean.feed(o.buf, p)
 	if len(o.buf) > MaxOutput {
+		if o.Tail {
+			o.end = append(o.end, o.buf[MaxOutput:]...)
+			o.trimEnd()
+		}
 		o.buf, o.cut = o.buf[:MaxOutput], true
 		for i := 0; i < utf8.UTFMax-1 && len(o.buf) > 0; i++ { // not half a character at the cut
 			if r, n := utf8.DecodeLastRune(o.buf); r != utf8.RuneError || n != 1 {
@@ -43,7 +63,15 @@ func (o *Output) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// Text is the output so far, valid UTF-8, with CutMark as its last line when it was cut.
+// trimEnd keeps the last TailOutput bytes of end (now and then, not at each write), from the start of a line on (mu held).
+func (o *Output) trimEnd() {
+	if len(o.end) > 2*TailOutput {
+		o.end = append(o.end[:0], o.end[len(o.end)-TailOutput:]...)
+	}
+}
+
+// Text is the output so far, valid UTF-8, with CutMark as its last line when it was cut (Tail: with TailMark
+// and the last lines after the first ones).
 func (o *Output) Text() (text string, cut bool) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -52,7 +80,17 @@ func (o *Output) Text() (text string, cut bool) {
 		if text != "" && !strings.HasSuffix(text, "\n") {
 			text += "\n"
 		}
-		text += CutMark
+		if !o.Tail {
+			return text + CutMark, true
+		}
+		end := o.end
+		if len(end) > TailOutput {
+			end = end[len(end)-TailOutput:]
+			if i := bytes.IndexByte(end, '\n'); i >= 0 && i < len(end)-1 {
+				end = end[i+1:]
+			}
+		}
+		text += TailMark + "\n" + strings.ToValidUTF8(string(end), "")
 	}
 	return text, o.cut
 }

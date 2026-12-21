@@ -98,7 +98,7 @@ func (s *Server) runEnded(r runcmd.Run) {
 func runCardID(run string) string { return "run-" + run }
 
 // runCommandsConfig stops what should no longer run: everything when the feature is turned off, a device's runs when
-// it is unpaired, re-paired or denied, a command's runs when it is deleted or no longer for phones.
+// it is unpaired, re-paired or denied, a command's runs when it is deleted or no longer for phones (a computer's: for agents).
 func (s *Server) runCommandsConfig(old, new config.Config) {
 	if _, ok := runManagers.Load(s); !ok {
 		return // nothing ever ran
@@ -111,7 +111,11 @@ func (s *Server) runCommandsConfig(old, new config.Config) {
 	gone := map[string]bool{}
 	for _, od := range old.Devices {
 		nd, ok := new.Device(od.ID)
-		if !ok || nd.TokenHash != od.TokenHash || nd.Perms[auth.PermRunSaved] == auth.Deny {
+		perm := auth.PermRunSaved
+		if od.Agent() { // its agents' jobs (work_jobs.go)
+			perm = auth.PermJobs
+		}
+		if !ok || nd.TokenHash != od.TokenHash || nd.Perms[perm] == auth.Deny {
 			gone[od.ID] = true
 		}
 	}
@@ -120,7 +124,11 @@ func (s *Server) runCommandsConfig(old, new config.Config) {
 			return false
 		}
 		c, ok := new.RunCommands.Command(r.Command)
-		return gone[r.ByID] || !ok || !c.Phones
+		may := c.Phones
+		if d, found := new.Device(r.ByID); found && d.Agent() {
+			may = c.Agents
+		}
+		return gone[r.ByID] || !ok || !may
 	})
 	for _, oc := range old.RunCommands.List {
 		if _, ok := new.RunCommands.Command(oc.ID); !ok {
@@ -153,6 +161,9 @@ type savedList struct {
 	// Allowed are the paired phones that may start commands now ("allow"), and Asking those this PC asks about first.
 	Allowed []string `json:"allowed"`
 	Asking  []string `json:"asking"`
+	// The paired computers whose AI agents may start the ones marked for agents (PROTOCOL 64), likewise.
+	AllowedPCs []string `json:"allowedPCs"`
+	AskingPCs  []string `json:"askingPCs"`
 }
 
 var runShells = runcmd.Shells // a variable for tests
@@ -162,7 +173,8 @@ func (s *Server) savedListNow() savedList {
 	m := s.runs()
 	out := savedList{On: c.RunCommands.On, Warned: c.RunCommands.Warned, Commands: []savedView{}, Shells: runShells(),
 		OS: runtime.GOOS, MaxText: config.MaxRunText, MaxName: config.MaxRunName, MaxCount: config.MaxRunCommands,
-		MaxTimeout: config.MaxRunTimeout, Allowed: []string{}, Asking: []string{}}
+		MaxTimeout: config.MaxRunTimeout, Allowed: []string{}, Asking: []string{},
+		AllowedPCs: []string{}, AskingPCs: []string{}}
 	for _, sc := range c.RunCommands.List {
 		v := savedView{SavedCommand: sc, TimeoutSec: sc.Timeout()}
 		if last, ok := m.Last(sc.ID); ok {
@@ -172,6 +184,12 @@ func (s *Server) savedListNow() savedList {
 	}
 	for _, d := range c.Devices {
 		if d.Agent() {
+			switch d.Perms[auth.PermJobs] {
+			case auth.Allow:
+				out.AllowedPCs = append(out.AllowedPCs, d.Name)
+			case auth.Ask:
+				out.AskingPCs = append(out.AskingPCs, d.Name)
+			}
 			continue
 		}
 		switch d.Perms[auth.PermRunSaved] {
@@ -255,13 +273,15 @@ type savedIn struct {
 	Phones     bool   `json:"phones"`
 	OneTap     bool   `json:"oneTap"`
 	Several    bool   `json:"several"`
+	Agents     bool   `json:"agents"`
+	Pull       bool   `json:"pull"`
 	At         *int   `json:"at"` // where in the list a new one goes (the end when absent)
 }
 
 func (in savedIn) command(id string) (config.SavedCommand, error) {
 	c := config.SavedCommand{ID: id, Name: strings.TrimSpace(in.Name), Icon: in.Icon, Text: in.Text, Shell: in.Shell,
 		Distro: strings.TrimSpace(in.Distro), Dir: strings.TrimSpace(in.Dir), TimeoutSec: in.TimeoutSec,
-		Phones: in.Phones, OneTap: in.OneTap, Several: in.Several}
+		Phones: in.Phones, OneTap: in.OneTap, Several: in.Several, Agents: in.Agents, Pull: in.Pull}
 	if c.Shell != config.ShellWSL {
 		c.Distro = ""
 	}

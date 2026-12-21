@@ -172,7 +172,8 @@ func (t workTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if !ok {
 		return refuse(errWorkOff)
 	}
-	if req.Body != nil && req.Body != http.NoBody && !workDirect(t.s, req.Context(), ip) {
+	// sound and text are in the body; a job's output is in the answer
+	if (req.Body != nil && req.Body != http.NoBody || pathUnder(req.URL.Path, jobsPath)) && !workDirect(t.s, req.Context(), ip) {
 		return refuse(errWorkRelay)
 	}
 	r2 := req.Clone(req.Context())
@@ -254,6 +255,10 @@ func (s *Server) workSend(ctx context.Context, method, id, path, contentType str
 			req.Body = io.NopCloser(bytes.NewReader(body))
 			resp, err = c.Do(req)
 		}
+	}
+	if errors.Is(err, errWorkRelay) && pathUnder(path, jobsPath) { // likewise; what it answers doesn't matter
+		s.workDo(ctx, http.MethodGet, id, workPath, "", nil, 64<<10, nil)
+		resp, err = c.Do(req)
 	}
 	if err != nil {
 		if u, ok := errors.AsType[*url.Error](err); ok {

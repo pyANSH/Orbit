@@ -13,7 +13,7 @@
   import { partsOff } from '../lib/features';
   import {
     ICONS, SHELL_LINE, SHELL_NAME, TIMEOUTS, copyName, createCommand, deleteCommand, draftOf, draftProblem, emptyDraft, getCommands, getRun, getShells,
-    guessShell, orderCommands, phonesLine, runLine, runTone, runWord, sameDraft, setCommandsOn, stopRun, suggestName, testCommand, textPreview, timeoutText,
+    guessShell, orderCommands, phonesLine, pcsLine, runLine, runTone, runWord, sameDraft, setCommandsOn, stopRun, suggestName, testCommand, textPreview, timeoutText,
     tookText, updateCommand, whereText, type CommandList, type Distro, type Draft, type Run, type SavedCommand, type Shell,
   } from '../lib/commands';
 
@@ -107,7 +107,7 @@
   });
   async function duplicate(c: SavedCommand) {
     if (!list) return;
-    const d = { ...draftOf(c), id: undefined, phones: false, name: copyName(c.name, list.commands.map((x) => x.name), list.maxName) };
+    const d = { ...draftOf(c), id: undefined, phones: false, agents: false, name: copyName(c.name, list.commands.map((x) => x.name), list.maxName) };
     const at = list.commands.findIndex((x) => x.id === c.id) + 1;
     if (await act(() => createCommand(d, at), took)) toast(`“${d.name}” added. Phones can’t run a copy until you allow it.`);
   }
@@ -196,6 +196,12 @@
       <button type="button" class="switch" role="switch" aria-checked={d.phones} aria-label="Phones can run this" onclick={() => (d.phones = !d.phones)}></button></div>
     <div class="opt" class:dim={!d.phones}><span class="grow">Safe to run with one tap<small>Off: the phone asks for a hold first, so a touch in a pocket runs nothing.</small></span>
       <button type="button" class="switch" role="switch" aria-checked={d.oneTap} aria-label="Safe to run with one tap" disabled={!d.phones} onclick={() => (d.oneTap = !d.oneTap)}></button></div>
+    <div class="opt"><span class="grow">Agents on your other computers can run this<small>Off: none can. It needs a folder, and “Run its agents’ jobs here” for that computer in Permissions.</small></span>
+      <button type="button" class="switch" role="switch" aria-checked={d.agents} aria-label="Agents on your other computers can run this" onclick={() => (d.agents = !d.agents)}></button></div>
+    {#if d.agents || d.pull}
+    <div class="opt"><span class="grow">Get the newest code first<small>Runs git pull --ff-only in the folder before the command. If that fails, the command doesn’t run.</small></span>
+      <button type="button" class="switch" role="switch" aria-checked={d.pull} aria-label="Get the newest code first" onclick={() => (d.pull = !d.pull)}></button></div>
+    {/if}
     {#if d.several}<!-- only where it was turned on -->
     <div class="opt"><span class="grow">Allow several runs at once<small>Off: a second start waits until the first has ended.</small></span>
       <button type="button" class="switch" role="switch" aria-checked={d.several} aria-label="Allow several runs at once" onclick={() => (d.several = !d.several)}></button></div>
@@ -322,8 +328,10 @@
   <h3 class="label" id="s-cmd-phones">Who can run them</h3>
   <div class="group">
     <div class="row"><Icon name="phone" /><span class="grow">{phonesLine(list.allowed, list.asking)}
-      <small>A phone needs “Run saved commands” in Permissions, and the command’s own “Phones” switch. Other PCs can’t run these.</small></span>
+      <small>A phone needs “Run saved commands” in Permissions, and the command’s own “Phones” switch.</small></span>
       <button type="button" class="btn sm press" onclick={() => openSheet('settings', 'perms')}>Permissions</button></div>
+    <div class="row"><Icon name="terminal" /><span class="grow">{pcsLine(list.allowedPCs, list.askingPCs)}
+      <small>Coding agents there see the marked commands’ names and folders, never their text, and get what a run prints. Off for every computer until you allow it.</small></span></div>
     <div class="row"><Icon name="clock" /><span class="grow">What a run keeps
       <small>The first 64 KB of what it prints and its last 5 results, in memory until Orbithread quits. At most 4 commands run at once.</small></span></div>
   </div>

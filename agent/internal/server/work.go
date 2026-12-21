@@ -115,18 +115,21 @@ func (s *Server) work() *workState {
 
 // workDev lets in only a paired PC with the permission, over the home network or Tailscale (see above). "ask" goes
 // through to the handler.
-func (s *Server) workDev(h http.HandlerFunc) http.Handler {
+func (s *Server) workDev(h http.HandlerFunc) http.Handler { return s.workDevFor(auth.PermWork, h) }
+
+// workDevFor is workDev for another permission (agents' jobs, work_jobs.go).
+func (s *Server) workDevFor(perm string, h http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ip, ok := remoteIP(r)
 		if via := viaOf(r); !ok || via != viaLAN && (via != "" || !IsTailscale(ip)) {
-			writeErr(w, http.StatusForbidden, "heavy work comes over the home network or Tailscale only")
+			writeErr(w, http.StatusForbidden, "work comes over the home network or Tailscale only")
 			return
 		}
-		s.devSoft(auth.PermWork, func(w http.ResponseWriter, r *http.Request) {
+		s.devSoft(perm, func(w http.ResponseWriter, r *http.Request) {
 			p := peerOf(r)
 			d, ok := s.cfg.Get().Device(p.DeviceID)
 			if p.Local || !ok || !d.Agent() || s.opt.Demo {
-				writeErr(w, http.StatusForbidden, "heavy work is for your paired computers only")
+				writeErr(w, http.StatusForbidden, "this is for your paired computers only")
 				return
 			}
 			h(w, r)

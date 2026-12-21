@@ -6,7 +6,7 @@ import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   ICONS, LIMITS, SHELL_NAME, TIMEOUTS, agoText, copyName, draftOf, draftProblem, emptyDraft, guessShell, phonesLine, runLine, runTone, runWord, sameDraft,
-  suggestName, textPreview, timeoutText, tookText, whereText, type Draft, type Run, type Shell,
+  pcsLine, suggestName, textPreview, timeoutText, tookText, whereText, type Draft, type Run, type Shell,
 } from '../src/lib/commands';
 import { FEATURES, FEATURE_ICON, FEATURE_UI } from '../src/lib/features';
 import { shownOf } from '../src/lib/featuregroups';
@@ -108,6 +108,9 @@ describe('the checks before saving mirror the agent’s (config/runcommands.go)'
     ['a distribution that is a flag', { shell: 'wsl' as Shell, distro: '--exec' }, /WSL distribution/],
     ['a Windows folder in WSL', { shell: 'wsl' as Shell, dir: 'C:\\Users' }, /Linux path/],
     ['a folder with a tab', { dir: '/a\tb' }, /folder/],
+    ['agents without a folder', { agents: true }, /folder first: agents/],
+    ['agents in the home folder', { agents: true, dir: '~' }, /folder first: agents/],
+    ['newest code without a folder', { pull: true }, /folder first: the newest code/],
     ['no time limit', { timeoutSec: 0 }, /time limit/],
     ['a time limit past an hour', { timeoutSec: 3601 }, 'The time limit is between 1 second and 60 minutes.'],
     ['half a second', { timeoutSec: 0.5 }, /time limit/],
@@ -119,6 +122,7 @@ describe('the checks before saving mirror the agent’s (config/runcommands.go)'
     expect(draftProblem(draft({ name: 'é'.repeat(40) }))).toBe('');
     expect(draftProblem(draft({ text: 'x'.repeat(8000) }))).toBe('');
     expect(draftProblem(draft({ text: 'é'.repeat(4001) }))).not.toBe(''); // bytes, as the agent counts
+    expect(draftProblem(draft({ agents: true, pull: true, dir: '/work/app' }))).toBe('');
     expect(draftProblem(draft({ shell: 'cmd', text: 'dir /b\r\n' }))).toBe(''); // the line break a paste ends with
     expect(draftProblem(draft({ shell: 'wsl', distro: 'Ubuntu-24.04', dir: '~' }))).toBe('');
     expect(draftProblem(draft({ shell: 'powershell', dir: 'C:\\My Projects\\app', timeoutSec: 3600 }))).toBe('');
@@ -133,7 +137,7 @@ describe('the checks before saving mirror the agent’s (config/runcommands.go)'
   });
   test('a new command is for nobody but this computer until the person says so', () => {
     const d = emptyDraft('powershell');
-    expect([d.phones, d.oneTap, d.several, d.timeoutSec, d.icon]).toEqual([false, false, false, 60, 'terminal']);
+    expect([d.phones, d.oneTap, d.several, d.agents, d.pull, d.timeoutSec, d.icon]).toEqual([false, false, false, false, false, 60, 'terminal']);
   });
 });
 
@@ -170,6 +174,10 @@ describe('how a run reads', () => {
     expect(phonesLine([], [])).toBe('No phone is allowed to run commands yet.');
     expect(phonesLine(['Pixel 8'], [])).toBe('Pixel 8 can run them.');
     expect(phonesLine(['A', 'B', 'C'], ['D'])).toBe('A, B and C can run them. D can ask: Orbithread asks here first, each time.');
+  });
+  test('whose agents can run the marked ones', () => {
+    expect(pcsLine()).toBe('No other computer’s agents are allowed to run commands yet.');
+    expect(pcsLine(['Laptop'], ['Mac'])).toBe('Agents on Laptop can run the marked ones. Agents on Mac can ask: Orbithread asks here first, each time.');
   });
   test('a copy gets a name the list doesn’t have, within the limit, and edits compare by what is saved', () => {
     expect(copyName('Backup', ['Backup'])).toBe('Backup copy');

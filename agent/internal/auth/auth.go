@@ -27,6 +27,7 @@ const (
 	PermHome          = "home"       // Home: smart devices, cameras and their clips (PROTOCOL 54)
 	PermRunSaved      = "run_saved"  // a phone starts a command saved on this PC's Commands page (PROTOCOL 57)
 	PermWork          = "heavy_work" // a PC's speech reading and Claude prompts done on this one (PROTOCOL 61)
+	PermJobs          = "agent_jobs" // a PC's AI agents start the saved commands marked for agents here (PROTOCOL 64)
 )
 
 // Decision is a permission value.

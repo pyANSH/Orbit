@@ -252,7 +252,7 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'integrations', label: 'Commands', anchor: 'cmd-on', words: 'commands command run saved script scripts terminal shell remote execute phone', feat: 'commands' },
     { cat: 'integrations', label: 'New command', anchor: 'cmd-new', words: 'commands command paste add new save script terminal shell wsl powershell command prompt cmd bash linux run', feat: 'commands' },
     { cat: 'integrations', label: 'Your commands', anchor: 'cmd-list', words: 'commands command saved list run test try output script terminal wsl powershell cmd folder time limit timeout edit delete duplicate order', feat: 'commands' },
-    { cat: 'integrations', label: 'Who can run commands', anchor: 'cmd-phones', words: 'commands command run phones phone allow permission who script terminal', feat: 'commands' },
+    { cat: 'integrations', label: 'Who can run commands', anchor: 'cmd-phones', words: 'commands command run phones phone allow permission who script terminal agents jobs computers', feat: 'commands' },
     { cat: 'about', label: 'Version', anchor: 'version', words: 'update updates version which' },
     { cat: 'about', label: 'Website and tour', anchor: 'guide', words: 'tour quick start help website source code github' },
     { cat: 'about', label: 'Open-source licences', anchor: 'licences', words: 'license licence gpl source code notices third party' },

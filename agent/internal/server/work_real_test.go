@@ -206,6 +206,18 @@ func workHelperProc(p *workProc) {
 				os.Remove(filepath.Join(p.dir, "allow"))
 				p.srv.setPerm(d.ID, auth.PermWork, auth.Allow)
 			}
+			if p.has("jobs") { // commands for the other PC's agents
+				p.cfg.Update(func(c *config.Config) error {
+					c.RunCommands = config.RunCommands{On: true, Warned: true, List: []config.SavedCommand{
+						{ID: "ctests00", Name: "Tests", Text: "basename \"$HOME\"; echo built", Shell: config.ShellSh, Dir: p.dir, Agents: true},
+						{ID: "cslow000", Name: "Slow", Text: "echo x >> slowran; echo begin; sleep 20", Shell: config.ShellSh, Dir: p.dir, Agents: true},
+						{ID: "cphones0", Name: "Phones only", Text: "echo no", Shell: config.ShellSh, Dir: p.dir, Phones: true},
+					}}
+					return nil
+				})
+				p.srv.setPerm(d.ID, auth.PermJobs, auth.Allow)
+				os.Remove(filepath.Join(p.dir, "jobs"))
+			}
 			if p.has("unpair") {
 				p.cfg.Update(func(c *config.Config) error { c.Devices = nil; return nil })
 				os.Remove(filepath.Join(p.dir, "unpair"))
@@ -522,6 +534,59 @@ func workLaptopProc(p *workProc) {
 		p.Errorf("left on the helper after it was killed and started again: %v", left)
 	}
 	p.cfg.Update(func(c *config.Config) error { c.Voice.Enabled, c.Voice.Work.Prompts = false, ""; return nil })
+
+	// an agent's jobs (PROTOCOL 64): refused until allowed there, only the marked commands, and one whose PC is killed
+	// is said to be lost and never started again
+	jobTok := linkTokenPrefix + auth.NewToken()
+	p.cfg.Update(func(c *config.Config) error {
+		c.AgentLink = &config.AgentLink{Token: auth.HashToken(jobTok)}
+		return nil
+	})
+	job := func(method, path, body string) (int, jobView, string) {
+		r := httptest.NewRequest(method, "http://127.0.0.1:17800"+path, strings.NewReader(body))
+		r.RemoteAddr = local
+		r.Header.Set("Authorization", "Bearer "+jobTok)
+		w := httptest.NewRecorder()
+		p.srv.Handler().ServeHTTP(w, r)
+		var v jobView
+		json.Unmarshal(w.Body.Bytes(), &v)
+		return w.Code, v, w.Body.String()
+	}
+	if c, _, b := job("POST", "/api/x/v1/jobs", `{"command":"Tests"}`); c == 200 {
+		p.Errorf("a job without the permission: %s", b)
+	} else {
+		p.Logf("a job without the permission: %d %s", c, b)
+	}
+	p.put("jobs", "1")
+	p.wait("the commands", 5*time.Second, func() bool { return !p.has("jobs") })
+	if c, _, b := job("POST", "/api/x/v1/jobs", `{"command":"Phones only"}`); c == 200 {
+		p.Errorf("a command that isn't for agents: %s", b)
+	}
+	_, jv, b := job("POST", "/api/x/v1/jobs", `{"command":"Tests"}`)
+	if jv.ID == "" {
+		p.Fatalf("the job: %s", b)
+	}
+	_, jv, b = job("GET", "/api/x/v1/jobs/run?wait=20&id="+jv.ID, "")
+	if jv.State != "done" || !strings.Contains(jv.Output, "help\nbuilt") {
+		p.Errorf("the job's end: %s", b)
+	}
+	p.Logf("the job: %s", b)
+	_, jv, b = job("POST", "/api/x/v1/jobs", `{"command":"Slow"}`)
+	p.wait("the slow job", 10*time.Second, func() bool { return p.has("slowran") })
+	pidText, _ := os.ReadFile(filepath.Join(p.dir, "pid"))
+	var pid int
+	fmt.Sscan(string(pidText), &pid)
+	syscall.Kill(pid, syscall.SIGKILL)
+	_, lostJob, b2 := job("GET", "/api/x/v1/jobs/run?wait=20&id="+jv.ID, "")
+	if lostJob.State != jobLost && lostJob.State != jobUnknown || lostJob.Why == "" {
+		p.Errorf("a job whose PC was killed: %s then %s", b, b2)
+	}
+	p.Logf("a job whose PC was killed: %s", b2)
+	again()
+	_, lostJob, b2 = job("GET", "/api/x/v1/jobs/run?id="+jv.ID, "")
+	if ran, _ := os.ReadFile(filepath.Join(p.dir, "slowran")); lostJob.State != jobUnknown || string(ran) != "x\n" {
+		p.Errorf("after the helper started again: %s, started %q", b2, ran)
+	}
 
 	// addresses that aren't the helper's: nothing goes there
 	for _, u := range []string{"http://1.1.1.1/x", "http://192.168.77.3:17801/x", "http://100.64.0.9:17800/x", "http://127.0.0.1:17800/x", "http://desk.lan/x"} {
