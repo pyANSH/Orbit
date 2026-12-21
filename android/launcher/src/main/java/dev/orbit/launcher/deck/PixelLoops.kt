@@ -142,13 +142,30 @@ object Equalizer {
     const val SEGMENTS = 11
 
     /** What band [i] does at frame [t] while something plays whose sound can't be measured (it is on the phone, or an older PC). */
-    fun decorative(i: Int, t: Int): Float =
+    fun decorative(i: Int, t: Int): Float = decorative(i, t.toFloat())
+
+    fun decorative(i: Int, t: Float): Float =
         ((0.25 + 0.75 * kotlin.math.abs(sin(t * 0.31 + i * 0.9) * sin(t * 0.17 + i * 0.4))) * (1 - i * 0.028)).toFloat()
 
-    /** One frame on: every level goes half the way to its goal, so blocks fall instead of jumping. */
-    fun ease(levels: FloatArray, goal: (Int) -> Float) {
-        for (i in levels.indices) levels[i] += (goal(i) - levels[i]) * 0.5f
+    /** [ms] on: every level nears its goal, fast up and slower down, so it leaps with the beat and sinks after it. */
+    fun ease(levels: FloatArray, ms: Float = PixelLoops.FRAME_MS.toFloat(), goal: (Int) -> Float) {
+        for (i in levels.indices) {
+            val way = goal(i) - levels[i]
+            levels[i] += way * (1f - kotlin.math.exp(-ms / if (way > 0) RISE_MS else FALL_MS))
+        }
     }
+
+    /** The marks over the bands: pushed up by them, falling back faster and faster ([speed], levels per second). */
+    fun caps(caps: FloatArray, speed: FloatArray, levels: FloatArray, ms: Float) {
+        for (i in caps.indices) {
+            speed[i] += ms / 1000f * 1.6f
+            caps[i] = (caps[i] - speed[i] * ms / 1000f).coerceAtLeast(0f)
+            if (caps[i] <= levels[i]) { caps[i] = levels[i]; speed[i] = 0f }
+        }
+    }
+
+    private const val RISE_MS = 55f
+    private const val FALL_MS = 170f
 
     /** Blocks lit for a level: always the lowest, so silence is a line and not a gap. */
     fun blocks(level: Float): Int = (level * SEGMENTS).roundToInt().coerceIn(1, SEGMENTS)

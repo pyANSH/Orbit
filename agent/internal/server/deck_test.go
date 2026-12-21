@@ -147,6 +147,31 @@ func TestDeckClaudeLimits(t *testing.T) {
 	}
 }
 
+// Claude Code's last numbers outlive a restart of Orbit: the next session may be hours away.
+func TestDeckClaudeLimitsKept(t *testing.T) {
+	withFakeDeck(t)
+	path := filepath.Join(t.TempDir(), "deck-claude.json")
+	old := deckClaudeFile
+	t.Cleanup(func() { deckClaudeFile = old })
+	deckClaudeFile = func() string { return path }
+	now := func() time.Time { return time.Unix(1797300000, 0) }
+	e := vaultEnv(t, func(o *Options) { o.Now = now })
+	tok := connectAgent(t, e)
+	if w := e.xreq("POST", "/api/x/v1/agent/limits", tok, `{"windows":{"five_hour":{"used":40,"resetsAt":1797307800}}}`); w.Code != 200 {
+		t.Fatalf("post: %d", w.Code)
+	}
+	again := vaultEnv(t, func(o *Options) { o.Now = now })
+	phone := again.pair(t, "android-1", "phone", deckIP)
+	if l := deckGet(t, again, deckPhone, phone).Limits; len(l) != 1 || l[0].Windows[0].Used != 40 {
+		t.Fatalf("after a restart: %+v", l)
+	}
+	os.WriteFile(path, []byte(`{"agent":"other","windows":[{"id":"5h","used":9,"resetsAt":1797307800}]}`), 0o600)
+	third := vaultEnv(t, func(o *Options) { o.Now = now })
+	if l := deckGet(t, third, deckPhone, third.pair(t, "android-1", "phone", deckIP)).Limits; len(l) != 0 {
+		t.Fatalf("a strange file: %+v", l)
+	}
+}
+
 func codexLine(at, rates string) string {
 	return `{"timestamp":"` + at + `","type":"event_msg","payload":{"type":"token_count","info":{"secret":"text"},"rate_limits":` + rates + `}}` + "\n"
 }

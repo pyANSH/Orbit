@@ -65,4 +65,11 @@ class ScenesTest {
         assertEquals(listOf("sleep"), Actions.forDevice(d).map { it.id })
         assertEquals("Shutting down", Actions.pendingVerb(Actions.SHUTDOWN))
     }
+
+    @Test fun everyIconThePcOffersLooksDifferent() {
+        val names = listOf("moon", "sun", "power", "film", "gamepad", "briefcase", "home", "coffee") // agent/internal/model SceneIcons
+        assertEquals(names.size, names.map(Scenes::iconRes).toSet().size)
+        assertFalse(R.drawable.ic_play in names.map(Scenes::iconRes)) // what an unknown one gets
+        assertFalse(R.drawable.ic_sleep in names.map(Scenes::iconRes)) // the Sleep action's
+    }
 }

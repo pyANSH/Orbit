@@ -55,8 +55,8 @@ text box and has no voice.
 |---|---|---|---|---|---|---|
 | Computers | Windows, Ubuntu 22.04/24.04, macOS (limited) | Windows, Linux, macOS (preview) | macOS, Windows, Linux | Linux; Windows (Microsoft Store); macOS unofficial | Windows (Linux limited) | Windows |
 | Phones | Android; iPhone experimental (sideload, works only while open) | Android | Android, iPhone and iPad, any browser | Android, iPhone | Android | Android; iPhone (Windows 11, fewer features) |
-| Account | None (Tailscale account for the network) | None | None | None | None | Microsoft account (Android) |
-| How devices connect | Tailscale; phones also on the home network | Local network, USB, Tailscale; opt-in relay over mobile data | Wi-Fi, USB, Tailscale, Bluetooth, Wi-Fi Direct | Local network | Same network | Microsoft's service; Bluetooth for calls |
+| Account | None (a Tailscale account to connect away from home) | None | None | None | None | Microsoft account (Android) |
+| How devices connect | Home network, or Tailscale (needed away from home) | Local network, USB, Tailscale; opt-in relay over mobile data | Wi-Fi, USB, Tailscale, Bluetooth, Wi-Fi Direct | Local network | Same network | Microsoft's service; Bluetooth for calls |
 | Telemetry | None | Anonymous daily count (can be turned off) | None | – (not stated) | – (not stated) | – (not stated) |
 | Several PCs and phones at once | ✓ every phone with every PC, PCs with each other | – (not stated) | ✓ Mesh | ✓ any paired devices | – | – |
 | Phone notifications on the PC | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -67,7 +67,7 @@ text box and has no voice.
 | Files | ✓ with resume, folders up to 8 GB, queued for offline devices; browse the phone's photos | ✓ with resume | ✓ | ✓ | ✓ | partial: photos |
 | Phone screen on the PC | partial: over your own adb, local dashboard only | ✓ up to 120 fps, phone apps in windows | ✓ | – | ✓ through scrcpy | ✓ some phones |
 | PC screen and control from the phone | ✓ (the PC asks before each session) | ✓ | ✓ | partial: touchpad and keyboard | – | – |
-| One mouse and keyboard across computers | – | – | ✓ | partial: a `shareinputdevices` plugin (not in the README) | – | – |
+| One mouse and keyboard across computers | ✓ Windows, macOS and Linux, and onto an Android phone | – | ✓ | partial: a `shareinputdevices` plugin (not in the README) | – | – |
 | Phone as webcam | partial: camera view in the PC dashboard (Windows) | ✓ | ✓ | – | – | – (not stated) |
 | Phone as microphone | ✓ Windows, with VB-CABLE | ✓ with VB-CABLE | ✓ | – | – | – |
 | Lock, sleep, shut down a PC | ✓ | ✓ lock, sleep, wake | ✓ | partial: lock, plus commands you set up | – | – |
@@ -80,9 +80,8 @@ text box and has no voice.
 | License | GPL-3.0-or-later | GPL-3.0-or-later (apps), MPL-2.0 (core) | GPL-3.0 | GPL (2.0-or-later and 3.0 files) | GPL-3.0 | Proprietary |
 
 **Where Orbithread is behind.** NectarLink and TwinDesk do more between one phone and one PC: phone apps in windows,
-fast mirroring, a real webcam, chat apps beside SMS. TwinDesk also shares one mouse and keyboard across computers and
-supports iPhone properly. Orbithread's iPhone app is experimental and must be sideloaded. Orbithread needs Tailscale between
-PCs; the others work on a plain home network. Orbithread's builds aren't code-signed (neither are NectarLink's or
+fast mirroring, a real webcam, chat apps beside SMS. TwinDesk also supports iPhone properly;
+Orbithread's iPhone app is experimental and must be sideloaded. Orbithread's downloads aren't code-signed (neither are NectarLink's or
 TwinDesk's), it doesn't update itself, and its Mac app hasn't been tested on a real Mac.
 
 **Where Orbithread is different.** It is built around many devices at once: every PC and phone you own on one screen,

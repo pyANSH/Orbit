@@ -26,6 +26,7 @@ class PrefsCodecTest {
     @Test fun theSidewaysDeckIsOnFromTheStart() {
         val p = LauncherPrefs()
         assertTrue(p.sidewaysDeck)
+        assertEquals(false, p.deckOneHz) // slower only for who asks for it
         assertTrue(p.deckAwake)
         assertTrue(p.keyPictures.isEmpty())
     }

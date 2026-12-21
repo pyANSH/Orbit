@@ -30,8 +30,11 @@ data class History(
     val lastAt: Long = 0,
 )
 
-/** One app's notifications as the suggestions know them: how many, the newest (minutes), and whether none of them alerts. */
-data class AppNotes(val count: Int, val newest: Long, val quiet: Boolean)
+/**
+ * One app's notifications as the suggestions know them: how many, the newest (minutes), whether none of them alerts, and
+ * whether one that does is from a person (only those bring an app into home's "Needs you").
+ */
+data class AppNotes(val count: Int, val newest: Long, val quiet: Boolean, val personal: Boolean = !quiet)
 
 /**
  * The six apps you are most likely to open next, worked out on the device from what the launcher itself saw, without
@@ -216,19 +219,20 @@ object Suggest {
 }
 
 /** One notification, as much of it as the suggestions look at: who posted it, when (minutes), and what kind it is. */
-data class Seen(val pkg: String, val at: Long, val ongoing: Boolean = false, val silent: Boolean = false, val summary: Boolean = false)
+data class Seen(val pkg: String, val at: Long, val ongoing: Boolean = false, val silent: Boolean = false, val summary: Boolean = false, val personal: Boolean = true, val offer: Boolean = false)
 
 /**
  * The notifications that are showing, boiled down to one [AppNotes] per package. An ongoing notification (music, a
  * download, a service such as Orbit's own) or a silent one doesn't alert, so an app with only those is [AppNotes.quiet]
- * and gets no dot and no boost. A group's summary isn't counted beside the notifications it sums up.
+ * and gets no dot and no boost; so is one with only what its app marks as an offer
+ * or a "you may like". Anything else gets its dot, and home's "Needs you" takes only what is from a person ([AppNotes.personal]). A group's summary isn't counted beside the notifications it sums up.
  */
 object NoteSignal {
     fun fold(active: List<Seen>, self: String = ""): Map<String, AppNotes> =
         active.filter { it.pkg != self && it.pkg.isNotEmpty() }.groupBy { it.pkg }.mapValues { (_, all) ->
-            val alerting = all.filter { !it.ongoing && !it.silent }
+            val alerting = all.filter { !it.ongoing && !it.silent && !it.offer }
             val counted = (alerting.ifEmpty { all }).let { list -> list.filter { !it.summary }.ifEmpty { list } }
-            AppNotes(counted.size, counted.maxOf { it.at }, quiet = alerting.isEmpty())
+            AppNotes(counted.size, counted.maxOf { it.at }, quiet = alerting.isEmpty(), personal = alerting.any { it.personal })
         }
 }
 

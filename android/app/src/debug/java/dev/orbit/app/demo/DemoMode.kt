@@ -268,6 +268,8 @@ private class DemoBackend(private val ctx: Context) : OrbitRepository.Demo {
     /** Desk PC's player; play/pause toggles it. */
     private var playing = true
     private var trackStart = System.currentTimeMillis() - 74_000L
+    private val songs = listOf("Midnight City" to "M83", "Nightcall" to "Kavinsky", "Teardrop" to "Massive Attack")
+    private var song = 0
     /** The laptop sleeps on Sleep / Shut down and wakes on Wake, so the ring drains and ignites on camera. */
     private var laptopAsleep = false
     // The other phone's controls (PHONE-LINK 3).
@@ -293,15 +295,15 @@ private class DemoBackend(private val ctx: Context) : OrbitRepository.Demo {
     }
 
     private fun deskMedia() = Media(
-        app = "Spotify", title = "Midnight City", artist = "M83", state = if (playing) MediaControl.PLAYING else MediaControl.PAUSED,
+        app = "Spotify", title = songs[song].first, artist = songs[song].second, state = if (playing) MediaControl.PLAYING else MediaControl.PAUSED,
         positionMs = (System.currentTimeMillis() - trackStart).coerceIn(0, 243_000), durationMs = 243_000, at = Times.now(),
         canPrev = true, canNext = true, canSeek = true, output = "Speakers (Realtek)",
     )
 
     private val scenes = listOf(
         Scene("goodnight", "Goodnight", "moon", listOf(SceneStep(DESK, Actions.SLEEP), SceneStep(LAPTOP, Actions.LOCK))),
-        Scene("movie", "Movie night", "play", listOf(SceneStep(DESK, Actions.PLAY_PAUSE))),
-        Scene("focus", "Focus", "lock", listOf(SceneStep(LAPTOP, Actions.MUTE_ON))),
+        Scene("movie", "Movie night", "film", listOf(SceneStep(DESK, Actions.PLAY_PAUSE))),
+        Scene("focus", "Focus", "briefcase", listOf(SceneStep(LAPTOP, Actions.MUTE_ON))),
     )
 
     override suspend fun state(): OrbitState {
@@ -379,7 +381,10 @@ private class DemoBackend(private val ctx: Context) : OrbitRepository.Demo {
         val d = st.device(deviceId) ?: return ActionOutcome(false, "Unknown device")
         when (action) {
             Actions.PLAY_PAUSE -> playing = !playing
-            Actions.NEXT, Actions.PREVIOUS -> trackStart = System.currentTimeMillis()
+            Actions.NEXT, Actions.PREVIOUS -> {
+                song = Math.floorMod(song + if (action == Actions.NEXT) 1 else -1, songs.size)
+                trackStart = System.currentTimeMillis()
+            }
             Actions.WAKE -> if (deviceId == LAPTOP) laptopAsleep = false
             Actions.SLEEP -> if (deviceId == LAPTOP && delaySec == 0) laptopAsleep = true
         }
@@ -495,7 +500,7 @@ private class DemoBackend(private val ctx: Context) : OrbitRepository.Demo {
     private val limitsFrom = System.currentTimeMillis() / 1000
 
     override fun bands(pcId: String): String {
-        val t = System.currentTimeMillis() / 90f
+        val t = (System.currentTimeMillis() % 10_000_000L) / 90f // as a Float the whole clock is too coarse to move
         return dev.orbit.shared.DeckBands.encode(FloatArray(dev.orbit.shared.DeckBands.COUNT) { i ->
             val beat = kotlin.math.abs(kotlin.math.sin(t * .31f + i * .9f) * kotlin.math.sin(t * .17f + i * .4f))
             (.25f + .75f * beat) * (1 - i * .028f)

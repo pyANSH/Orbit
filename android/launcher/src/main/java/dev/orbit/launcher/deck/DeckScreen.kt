@@ -115,7 +115,7 @@ fun DeckPage(state: DeckState, sections: List<DeckSection>, client: DeckClient, 
                             SectionLabel(section.label, Modifier.padding(start = 4.dp).semantics { heading() })
                             when (section) {
                                 DeckSection.Agents -> AgentCards(s, client)
-                                DeckSection.Shortcuts -> ShortcutGrid(s.shortcuts, layout.tiles, layout.gapDp, client)
+                                DeckSection.Shortcuts -> ShortcutGrid(s.shortcuts, layout.tiles, client)
                                 DeckSection.Playing -> NowPlaying(s.media, s.volumes, client)
                                 DeckSection.Home -> s.home?.let { HomeControls(it, client) }
                             }

@@ -13,6 +13,7 @@ import (
 // file stub clipStorage themselves.
 func TestMain(m *testing.M) {
 	clipStorage = func(*Server) (string, clipVault) { return "", nil }
+	deckClaudeFile = func() string { return "" }
 	hookPollGone = time.Hour // tests that ask permission don't poll all the time; TestAgentHookAbandoned lowers it
 	code := 1
 	func() {

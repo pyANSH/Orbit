@@ -859,8 +859,8 @@ the pressing ([PROTOCOL.md](PROTOCOL.md) 56). Both must come from the same relea
   deck). Then Orbithread's own line only when it matters: what is playing, or what to do when Orbithread is missing, off,
   unpaired or out of reach. The lower half is for the thumb: **Needs you** (only when something does) in one card:
   the agents' questions with Answer, what Orbithread's own "Needs you" says (a power action about to run, something left
-  behind, a low battery) and the apps with a notification waiting (with notifications for suggestions on); then a
-  row of six apps: the ones you pinned (up to six), and in the places left, the apps you are most likely to open next;
+  behind, a low battery) and the apps with a notification from a person waiting (a message, call, mail or reminder;
+  with notifications for suggestions on); then the apps you pinned (up to six); the suggested ones are in the app list;
   then the dock: All apps and the search bar, from the thumb's corner. Text and icons follow the wallpaper
   (dark text on a light one). The Home button always returns here; Back never leaves the home screen. A pull down
   opens the notification shade; a long press opens the launcher's settings [Phone]
@@ -908,27 +908,33 @@ the pressing ([PROTOCOL.md](PROTOCOL.md) 56). Both must come from the same relea
   outside Work. "Learn from all app use" (off until you turn it on; Android asks for usage access) also counts apps
   opened elsewhere. Short questions on first start (skippable) set it up. Everything stays on the phone [Phone]
 - **Notifications for suggestions** (off until you turn it on; Android asks for notification access): an app with a
-  notification waiting moves up among the six and its icon gets a small dot, on home and in the app list. The boost
-  halves every hour. The launcher looks only at which app a notification is from, when it came and whether it is
+  notification waiting moves up among the six and its icon gets a small dot, on home and in the app list; one its app marks as an offer or
+  a recommendation doesn't count. The boost halves every hour. The launcher looks only at which app a notification is
+  from, when it came, what kind the app or Android marks it as (a message, a call, an offer…) and whether it is
   ongoing or silent (music, downloads and services don't count); it never reads a title, a text or a name, keeps
   this in memory only and, having no internet permission, can't send it anywhere [Phone]
 - **Deck** (the second page): **Agents** (open questions with their answers; a question that takes words opens in
   Orbithread), **Shortcuts** (your Quick pins and the PCs' multi-step shortcuts as keys), **Now playing** (previous,
-  play or pause, next, progress, volume; the card takes its tint from the cover) and **Home** (lights, plugs,
+  play or pause, next, progress, volume; the controls take their colour from the cover) and **Home** (lights, plugs,
   switches and fans with a switch and brightness, and scenes). A section with nothing to show is left out [Phone]
 - **Keys that can't slip**: a shortcut that can't be undone (hibernate, sign out) runs only after a hold, with a ring
   that fills; a tap says "Hold to run". Shut down and restart run on the tap and show Undo for five seconds. The key
   itself says what came of the press. A shortcut that needs a choice, or that Orbithread's lock covers, opens Orbithread to
   finish [Phone]
-- **Use this device as a deck** (launcher settings): for a phone or tablet on a stand. The deck is the first page and
-  fills the screen (no status or navigation bar), the screen stays on while the device charges, and after a quiet
-  minute it rests on a dim clock with Orbithread's one line; any touch wakes it. On a wide screen the sections stand side
-  by side in two or three columns [Phone]
-- **Settings**: make it the home app, deck mode, right or left hand, where search goes, the app drawer as a list or a
-  grid, the next meeting (on or off), which deck sections show and in what order, the pinned apps and their
-  order, suggestions (on or off, notifications, the apps kept out of them, clear the history), Routines (each
-  moment, its days, hours and apps, places, learn from all app use, what Orbithread has learned, set up again), 12 or 24
-  hour clock [Phone]
+- **Use this device as a deck** (launcher settings): for a phone or tablet on a stand. The launcher still
+  opens on home, with the deck one swipe away; it fills the screen (no status or navigation bar) and the screen stays on while the device charges. The keys are
+  thin lines on plain black, and the whole layout moves a little every minute so nothing stays on the same pixels.
+  A phone's sideways deck also gets darker after a minute without a touch; a touch or a new question lights it up.
+  "1 Hz when the deck is dark" (launcher settings, off at first) makes it draw once a second then and ask for the
+  slowest refresh rate, down to 1 Hz on screens that support it.
+  There, a press sends light through the grid lines, a light runs around a key while its command works, and songs and
+  words slide to the next; with Android's animations off, nothing moves.
+  On a wide screen the sections stand side by side in two or three columns [Phone]
+- **Settings**: make it the home app, deck mode, 1 Hz for a dark deck, right or left hand, where search goes, the app
+  drawer as a list or a grid, the next meeting (on or off), which deck sections show and in what order, the pinned
+  apps and their order, suggestions (on or off, notifications, the apps kept out of them, clear the history), Routines
+  (each moment, its days, hours and apps, places, learn from all app use, what Orbithread has learned, set up again), 12 or
+  24 hour clock [Phone]
 - With Orbithread's app lock on, the deck shows shortcuts, media and volume; agents' questions (counted, not shown) and
   Home open in Orbithread. With Orbithread off, the deck says so and presses nothing
 - Animations follow Android's "Remove animations"; every control has a name for the screen reader and is at least

@@ -162,7 +162,7 @@ object RunCommands {
         "package" -> R.drawable.ic_archive
         "sparkles" -> R.drawable.ic_sparkles
         "moon" -> R.drawable.ic_sleep
-        "coffee" -> R.drawable.ic_bolt
+        "coffee" -> R.drawable.ic_coffee
         "music" -> R.drawable.ic_volume_up
         "lock" -> R.drawable.ic_lock
         else -> R.drawable.ic_terminal

@@ -98,7 +98,8 @@ private fun AgentCard(a: DeckAgent, client: DeckClient) {
     var sending by remember { mutableStateOf<Int?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(a.expiresAt) { while (a.expiresAt != null) { now = System.currentTimeMillis(); delay(1000) } }
+    val under = LocalUnderDeck.current
+    LaunchedEffect(a.expiresAt, under) { while (a.expiresAt != null && !under) { now = System.currentTimeMillis(); delay(1000) } }
 
     fun send(action: DeckAction, index: Int) {
         if (sending != null) return

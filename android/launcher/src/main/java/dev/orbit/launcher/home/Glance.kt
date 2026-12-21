@@ -31,7 +31,7 @@ data class GlanceLine(val text: String, val tap: GlanceTap = GlanceTap.None, val
 /**
  * The one line under the clock: the single thing about Orbit worth a glance right now. An agent waiting for you
  * beats everything; then what stands in the way (not installed, not set up, off, out of reach); then what is playing;
- * then who is online. Home itself shows [home]; the deck and the resting clock show this.
+ * then who is online. Home itself shows [home]; the deck shows this.
  */
 object Glance {
     fun line(link: OrbitLink, s: DeckSnapshot?): GlanceLine = when {

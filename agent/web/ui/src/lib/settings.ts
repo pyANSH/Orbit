@@ -29,7 +29,7 @@ export const CATS: SettingsCat[] = [
   { id: 'features', label: 'Features', icon: 'toggle', group: '', words: 'features turn on off enable disable switch use what orbit can do add' }, // lib/features.ts
   { id: 'general', label: 'General', icon: 'settings', group: 'pc', words: 'this pc this mac computer' },
   // the control screen (PROTOCOL 55, ControlScreenSettings.svelte): a page of its own (it was the end of General)
-  { id: 'control', label: 'Control screen', icon: 'monitor', group: 'pc', words: 'control screen second monitor display small screen side screen agent monitor agents dashboard panel kiosk stream deck edge light alerts' },
+  { id: 'control', label: 'Control screen', icon: 'monitor', group: 'pc', words: 'control screen second monitor display small screen side screen agent monitor agents dashboard panel kiosk macro pad control deck edge light alerts' },
   { id: 'look', label: 'Appearance', icon: 'sun', group: 'pc', words: 'look theme colour color customise customize home blocks order background wallpaper' },
   { id: 'privacy', label: 'Privacy mode & pause', icon: 'hide', group: 'pc', words: 'private screen share sharing presenting meeting pause break' },
   // Orbit power saver (PROTOCOL 18, SaverSettings.svelte): part of Coding and power's page; a section only where this
@@ -99,7 +99,7 @@ function allItems(h: SettingsHost): SettingsItem[] {
     ...(names.has('voice') ? [{ cat: 'general', label: 'Your own commands', anchor: 'voice-own', words: 'own commands phrase phrases custom add remember voice say type', feat: 'quick-search' }] : []),
     // the control screen (PROTOCOL 55, ControlScreenSettings.svelte): its own page. Its own window on a display you pick is
     // Windows only (WIN_ONLY); every computer shows it in its Orbit window and as the desk clock (55.5)
-    { cat: 'control', label: 'Control screen', anchor: 'control', words: 'control screen second monitor display small screen side screen dashboard panel kiosk stream deck agent monitor' },
+    { cat: 'control', label: 'Control screen', anchor: 'control', words: 'control screen second monitor display small screen side screen dashboard panel kiosk macro pad control deck agent monitor' },
     { cat: 'control', label: 'Control screen display', anchor: 'control-display', words: 'control screen monitor display pick second small side' },
     { cat: 'control', label: 'Keep the control screen on top', anchor: 'control-window', words: 'control screen always on top window black see-through transparent behind back desktop look' },
     { cat: 'control', label: 'Open the control screen', anchor: 'control-open', words: 'control screen open now close' },

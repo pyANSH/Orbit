@@ -35,6 +35,16 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   the PC. An ended session goes on in the background. Both are off until you turn them on in Settings → AI agents, and each
   phone needs the new *Write to AI agents* permission. Claude Code still asks before it runs what it always asks about.
   Codex and the other agents can be followed, not written to. Hooks in WSL: run `hook install claude --write` again.
+- **A black deck without a clock.** Orbithread Launcher's deck is keys and thin grid lines on plain black, always visible:
+  its clocks are gone, and the keys get the room when nothing plays. The layout moves a little every minute, home's too.
+  On its side, the deck also gets darker after a minute without a touch, and a touch or a new question lights it up.
+  Launcher settings can make the dark deck draw once a second, so a screen that supports 1 Hz can go down to it.
+- **The sideways deck moves.** A press tilts the key and sends light through the grid lines, a light runs around a key
+  while its command works, and a hold fills like water. Songs, covers and words slide to the next. With Android's
+  animations off, it stays still.
+- **"Needs you" on home is for people.** Only apps with a message, a call, a mail, a reminder or the like show there.
+  Other apps with a notification still get their dot; one marked as an offer or a recommendation gets neither.
+- **Shortcuts keep their icon on Android.** Film, briefcase, home and coffee all showed as a play button there.
 - **Your phone is a deck when you turn it sideways.** On Orbit Launcher's home, lay the phone on its side: music
   with an equalizer on the left, up to 12 of your shortcuts and commands as keys in the middle, and how much of
   your Claude Code and Codex limits is used, with how many agents are working, on the right. An agent's question

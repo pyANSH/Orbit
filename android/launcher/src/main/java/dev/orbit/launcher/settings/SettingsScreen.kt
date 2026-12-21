@@ -89,11 +89,17 @@ fun SettingsPage(
                     onClick = { haptics.confirm(); store.setSidewaysDeck(!prefs.sidewaysDeck) }, toggled = prefs.sidewaysDeck,
                 ) { OrbitSwitch(prefs.sidewaysDeck) }
                 Hairline(Modifier.padding(horizontal = 20.dp))
+                SettingRow(
+                    "1 Hz when the deck is dark",
+                    "After a minute without a touch, the sideways deck moves once a second instead of smoothly, to save battery. Screens that support 1 Hz can slow down to it.",
+                    onClick = { haptics.confirm(); store.setDeckOneHz(!prefs.deckOneHz) }, toggled = prefs.deckOneHz,
+                ) { OrbitSwitch(prefs.deckOneHz) }
+                Hairline(Modifier.padding(horizontal = 20.dp))
             }
             SettingRow(
                 "Use this device as a deck",
-                if (phone) "Upright too, for a phone on a stand: the deck comes first and fills the screen. After a quiet minute it rests on a clock."
-                else "For a tablet on a stand: the deck comes first and fills the screen. After a quiet minute it rests on a clock.",
+                if (phone) "Upright too, for a phone on a stand: full screen. The deck page (swipe left from home) stays visible."
+                else "For a tablet on a stand: full screen. The deck page (swipe left from home) stays visible.",
                 onClick = { haptics.confirm(); store.setDeckMode(!prefs.deckMode) }, toggled = prefs.deckMode,
             ) { OrbitSwitch(prefs.deckMode) }
             Hairline(Modifier.padding(horizontal = 20.dp))
@@ -187,10 +193,10 @@ fun SettingsPage(
                 SettingRow(
                     "Use notifications for suggestions",
                     when {
-                        notes -> "An app with a new notification moves up and its icon gets a dot. Orbithread Launcher looks only at which app it is from and when it came, never at what it says."
+                        notes -> "An app with a new notification moves up and its icon gets a dot. Orbithread Launcher looks only at which app it is from, its kind and when it came, never at what it says."
                         prefs.suggestNotes -> "Waiting for notification access. Tap to turn it on for Orbithread Launcher in Android's settings."
                         notesGranted -> "Off. Android's notification access for Orbithread Launcher is still on, but the launcher isn't listening; you can take it back in Android's settings."
-                        else -> "An app with a new notification moves up and its icon gets a dot. Opens Android's notification access. Orbithread Launcher looks only at which app a notification is from and when it came, never at what it says."
+                        else -> "An app with a new notification moves up and its icon gets a dot. Opens Android's notification access. Orbithread Launcher looks only at which app a notification is from, its kind and when it came, never at what it says."
                     },
                     onClick = { haptics.confirm(); onNotes(!notes) }, toggled = notes,
                 ) { OrbitSwitch(notes) }

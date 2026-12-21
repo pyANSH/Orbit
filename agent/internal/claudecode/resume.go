@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,7 +26,7 @@ type group interface{ end() }
 
 // ResumeOptions is one prompt for an ended session.
 type ResumeOptions struct {
-	Exe     string // Claude Code (Locate; in WSL its Linux path)
+	Exe     string // Claude Code (Find; in WSL its Linux path)
 	Dir     string // the session's folder (in WSL a Linux path)
 	Session string // ValidSession
 	Prompt  string
@@ -203,23 +202,4 @@ func (t *runOutput) last() string {
 		return ""
 	}
 	return l
-}
-
-// Locate is Claude Code on this computer: Find, and on Linux the PATH and its installers' folders.
-func Locate() (string, error) {
-	p, err := Find()
-	if !errors.Is(err, ErrUnsupported) || runtime.GOOS == "windows" {
-		return p, err
-	}
-	var cands []string
-	if p, err := exec.LookPath("claude"); err == nil {
-		cands = append(cands, p)
-	}
-	home, _ := os.UserHomeDir()
-	for _, p := range append(cands, macCandidates(home)...) {
-		if st, err := os.Stat(p); filepath.IsAbs(p) && err == nil && st.Mode().IsRegular() && st.Mode().Perm()&0o111 != 0 {
-			return p, nil
-		}
-	}
-	return "", ErrNotFound
 }

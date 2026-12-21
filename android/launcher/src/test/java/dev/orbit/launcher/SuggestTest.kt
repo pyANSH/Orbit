@@ -311,6 +311,12 @@ class SuggestTest {
         val t = monday9
         // posted
         assertEquals(mapOf("chat" to AppNotes(1, t, false)), NoteSignal.fold(listOf(Seen("chat", t))))
+        // not marked as from a person (many apps mark nothing): a dot, but no place in "Needs you"
+        assertEquals(mapOf("bank" to AppNotes(1, t, quiet = false, personal = false)), NoteSignal.fold(listOf(Seen("bank", t, personal = false))))
+        // marked as an offer: neither
+        assertEquals(mapOf("shop" to AppNotes(1, t, true)), NoteSignal.fold(listOf(Seen("shop", t, personal = false, offer = true))))
+        // an offer beside a message: the message counts
+        assertEquals(mapOf("shop" to AppNotes(1, t, false)), NoteSignal.fold(listOf(Seen("shop", t + 1, personal = false, offer = true), Seen("shop", t))))
         assertEquals(mapOf("chat" to AppNotes(2, t + 5, false), "mail" to AppNotes(1, t + 1, false)),
             NoteSignal.fold(listOf(Seen("chat", t), Seen("mail", t + 1), Seen("chat", t + 5))))
         // removed: what is no longer showing is no longer counted

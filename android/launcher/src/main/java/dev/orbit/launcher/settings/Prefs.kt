@@ -35,10 +35,12 @@ enum class ClockStyle(val id: String, val label: String) {
 
 /** Everything Orbit Launcher remembers. It lives in this app's own storage on this device and goes nowhere else. */
 data class LauncherPrefs(
-    /** "Use this device as a deck": the deck is the first page, full screen, and stays awake on a charger. */
+    /** "Use this device as a deck": full screen, and the screen stays awake on a charger. */
     val deckMode: Boolean = false,
     /** "Open the deck when turned sideways": a phone on its side is a full-screen deck, also under rotation lock. */
     val sidewaysDeck: Boolean = true,
+    /** The sideways deck, once dark, draws once a second and asks for the slowest screen. */
+    val deckOneHz: Boolean = false,
     /** "Keep the screen on while charging", for either deck. */
     val deckAwake: Boolean = true,
     /** What is drawn on a deck key, by the shortcut's handle: a pixel loop's id or a file of [dev.orbit.launcher.deck.KeyPictures]. */

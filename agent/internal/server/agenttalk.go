@@ -51,7 +51,7 @@ var (
 	talkPoll     = 400 * time.Millisecond // how often a waiting hook's request looks again
 	talkGone     = 12 * time.Second       // a session whose hook hasn't asked for this long isn't listening
 	talkConfirm  = 60 * time.Second       // handed over to a session at rest: it must take it within this
-	talkClaude   = claudecode.Locate      // (tests replace these)
+	talkClaude   = claudecode.Find        // (tests replace these)
 	talkWSLProbe = claudecode.ProbeWSL
 	talkResume   = func(o claudecode.ResumeOptions) (talkProc, error) { return claudecode.Resume(o) }
 	talkOS       = runtime.GOOS

@@ -22,11 +22,4 @@ object DeckTurn {
 
     /** The screen stays on only for a deck, only on a charger, and only while that setting is on. */
     fun staysOn(deckMode: Boolean, shown: Boolean, charging: Boolean, setting: Boolean): Boolean = (deckMode || shown) && charging && setting
-
-    /**
-     * A quiet minute ends in the resting clock: in deck mode on either deck, and on the sideways deck of a phone in
-     * everyday use while it is kept on (otherwise the screen turns off by itself). Never over an open page or sheet.
-     */
-    fun rests(deckMode: Boolean, onDeckPage: Boolean, shown: Boolean, staysOn: Boolean, covered: Boolean): Boolean =
-        !covered && ((deckMode && (onDeckPage || shown)) || (shown && staysOn))
 }
