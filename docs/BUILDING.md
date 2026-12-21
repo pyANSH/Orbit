@@ -115,6 +115,11 @@ Signing is automatic: Xcode needs to be signed in to the team (*Xcode → Settin
 Connect API key (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH` to the `.p8`). The bundle id `dev.orbit.ios` belongs
 to one team; set `ORBIT_IOS_BUNDLE_ID=com.yourname.orbit` for yours. All options: `ios/build.sh --help`.
 
+`ORBIT_IOS_PUSH=1` builds with iPhone push and agent calls (`ios/project-push.yml`). It needs a paid membership, and a
+relay to be of use ([spikes/IOS-PUSH.md](spikes/IOS-PUSH.md#building-with-push)). App Store Connect takes each build
+number once, so a build that uploads gets one from the time, and one in GitHub Actions from the run; set
+`ORBIT_IOS_BUILD` to choose it (higher than the last).
+
 ## Without a Mac: GitHub Actions
 
 `.github/workflows/apple.yml` builds the iPhone app (tests first) and the Mac app on GitHub's macOS runners on every
@@ -150,6 +155,7 @@ Pull requests never get them (no `pull_request` trigger in `release.yml`; `apple
 | `ORBIT_IOS_BUNDLE_ID` | bundle id for your team (default `dev.orbit.ios`) |
 | `ORBIT_IOS_EXPORT` | `development` (default), `release-testing` or `app-store-connect` |
 | `ORBIT_IOS_UPLOAD` | `1`: with `app-store-connect`, upload to TestFlight |
+| `ORBIT_IOS_PUSH` | `1`: a signed build with iPhone push and agent calls |
 
 `gh secret set NAME < file` sets one from a file without it passing through the clipboard (`base64 -w0 orbit.pfx |
 gh secret set ORBIT_SIGN_CERT_BASE64`). Delete the local base64 copies afterwards.

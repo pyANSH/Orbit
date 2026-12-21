@@ -6,7 +6,7 @@ import Security
 // iPhone push (docs/PROTOCOL.md 44): the crypto and the keychain items the app and the Notification Service
 // Extension share. Built into both targets (project.yml). The shared items live in the keychain access group
 // `<team>.dev.orbit.shared` (Info.plist key OrbitKeychainGroup), which only exists in a build signed with
-// Push.entitlements; without it every write here fails and push stays off.
+// project-push.yml; without it every write here fails and push stays off.
 
 enum PushKeychain {
     private static let service = "dev.orbit.push"

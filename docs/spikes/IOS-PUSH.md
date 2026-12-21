@@ -1,6 +1,6 @@
 # iPhone push: how AI agents reach an iPhone that isn't open
 
-Status: **decision proposed, prototype built** (2026-12-03). Owner review needed on the items in
+Status: **decision proposed; phases 1 and 2 written, never run on an iPhone** (2026-12-22). Owner review needed on the items in
 [Decisions for the owner](#decisions-for-the-owner).
 
 Builds on the iOS research tickets in [../wayfinder/ios-app/](../wayfinder/ios-app/MAP.md): 02 (background budget),
@@ -245,9 +245,9 @@ Settings → Labs → **iPhone push** on the PC (off by default). On the iPhone:
 calls ring like a phone call). A question while you're away: a time-sensitive notification "Claude Code asks:
 Deploy now?" with Yes / No / Reply; answering doesn't open the app.
 
-## Swift sketch: the Notification Service Extension (not built)
+## Swift sketch: the Notification Service Extension
 
-This is a sketch for the iOS work, **not compiled or run** (no Mac here). It needs iOS 17 (CryptoKit HPKE) and a
+The sketch the app started from, **not compiled or run**. The code is now in `ios/OrbitPush` and `ios/Orbit/Push`. It needs iOS 17 (CryptoKit HPKE) and a
 keychain access group shared by the app and the extension.
 
 ```swift
@@ -426,8 +426,9 @@ noted for the Linux build.
 
 Built in 5.0.0, never compiled with Xcode or run against Apple: the iOS side (`ios/Orbit/Push`, the extension
 `ios/OrbitPush`; PROTOCOL 44.7) and pushes for links, text, files and Find my phone a PC sends one iPhone
-(`agent/internal/server/iospush_msgs.go`). Not built: PushKit / CallKit, Live Activities, a deployed relay, the ntfy
-fallback, App Attest, a dashboard view of `GET /api/push`, the Windows ANCS spike.
+(`agent/internal/server/iospush_msgs.go`). Written on 2026-12-22, never compiled either: calls through PushKit and
+CallKit (`ios/Orbit/Push/AgentCallCenter.swift`), with the question spoken and the answer given on the screen. Not
+built: answering a call by voice, Live Activities, a deployed relay, the ntfy fallback, App Attest, a dashboard view of `GET /api/push`, the Windows ANCS spike.
 
 ### Building with push
 
@@ -435,15 +436,15 @@ Push stays off in every build until these steps are done (they need a paid Apple
 
 1. In the Apple developer portal, turn on **Push Notifications** and **Time Sensitive Notifications** for the App
    ID `dev.orbit.ios` (or your `ORBIT_IOS_BUNDLE_ID`), and register `<that id>.push` (the extension). Make an APNs key (.p8).
-2. In `ios/project.yml`, add under the `Orbit` target's `settings: base:` the line
-   `CODE_SIGN_ENTITLEMENTS: Orbit/Push.entitlements`, and under `OrbitPush`'s
-   `CODE_SIGN_ENTITLEMENTS: OrbitPush/OrbitPush.entitlements`. For TestFlight / App Store builds change
-   `aps-environment` in `Orbit/Push.entitlements` to `production`. `Orbit/Push.entitlements` keeps the app group of
-   the widgets and the share extension, which the setting would otherwise drop.
+2. Build with `ORBIT_IOS_PUSH=1 ORBIT_IOS_TEAM_ID=<team> ios/build.sh`. That uses `ios/project-push.yml`: `project.yml`
+   plus the push entitlements, the shared keychain group and the `voip` and `audio` background modes. In GitHub
+   Actions, set the repository variable `ORBIT_IOS_PUSH` to `1`. The archive says `aps-environment: development`;
+   Xcode's export changes it to `production` for TestFlight, ad hoc and the App Store.
 3. Run a relay: `agent/cmd/orbit-relay` with the .p8 key, the team id and the topic `dev.orbit.ios`, behind HTTPS.
-4. Build and install with `ios/build.sh` (signed, `ORBIT_IOS_TEAM_ID`).
+4. Install the build on the iPhone.
 5. On each PC: Settings → Labs → *iPhone push* on. On the iPhone: Settings → *Notifications while closed*, type
    the relay's address, turn it on and allow notifications. Settings shows "On for N PCs" or what is missing.
+   For calls that ring, also turn on *Agent calls ring like a phone call*.
 
 ## Decisions for the owner
 
@@ -451,8 +452,9 @@ Push stays off in every build until these steps are done (they need a paid Apple
    App Store build, on which host and domain, and which `.p8` (a topic-specific, production-only key is the safer
    choice). Starting one means updating PRIVACY.md, TERMS.md, TRANSPARENCY.md, DATA-DELETION.md and APP_PRIVACY.md.
 2. Accept the TRANSPARENCY change: "no server of its own" now has one exception, opt-in, open source and blind.
-3. Try CallKit for `call_me` (with spoken question / spoken answer) in an App Review submission, or keep calls as
-   time-sensitive alerts.
+3. Try CallKit for `call_me` in an App Review submission (written: the question is spoken, the answer is a tap), or
+   keep calls as time-sensitive alerts. Apple doesn't allow CallKit in China: the app turns it off by the iPhone's
+   region, which review may not accept; not offering the app there is the safe choice.
 4. Whether the official app may use a self-hosted relay (a field in the app's settings) or only self-builds do.
 
 [apns-send]: https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns

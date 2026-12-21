@@ -262,7 +262,7 @@ out only to:
 |---|---|---|
 | HTTPS to **GitHub** (`github.com/k2-fsa/sherpa-onnx` releases) | Only when you turn on voice commands or Dictation, or install another speech model or the natural voice | A plain download of the speech runtime (Windows, Mac; the Linux package carries its own) and the models, each checked against a SHA-256 built into Orbithread. Nothing of yours is sent; GitHub sees the download |
 | HTTPS to **a music player's cover address** (Linux) | When a player names its cover by a web address (`mpris:artUrl`, as Spotify does) and the song changes | One GET for the picture, at most 4 s, as the player itself would. Covers that are local files are read from disk |
-| HTTPS to the **push relay your iPhone registered** (PROTOCOL 44) | Only with Settings → Labs → *iPhone push* on (off by default) and a paired iPhone that registered for push, when an AI agent's question comes in while you're away from the PC, an agent calls, or this PC sends that iPhone a link, text, file or Find my phone | One signed `POST /v1/push` per message and phone (two more tries if the relay is down). It carries an address, the kind (alert or call) and the message sealed to your iPhone's key: the relay can't read it and never learns which PC sent it. The per-phone signing key is encrypted like pairing tokens. Turn the switch off, or unpair the iPhone |
+| HTTPS to the **push relay your iPhone registered** (PROTOCOL 44) | Only with Settings → Labs → *iPhone push* on (off by default) and a paired iPhone that registered for push, when an AI agent's question comes in while you're away from the PC, an agent calls, or this PC sends that iPhone a link, text, file or Find my phone | One signed `POST /v1/push` per message and phone (two more tries if the relay is down). It carries an address, the kind (alert or call) and the message sealed to your iPhone's key: the relay can't read it and isn't told which PC sent it, but it sees the internet address it came from, and when. The per-phone signing key is encrypted like pairing tokens. Turn the switch off, or unpair the iPhone |
 | **Home: your cameras and smart devices** on your home network (PROTOCOL 54) | Only with the *Home* feature on (off by default), and only at the private addresses you added or that answered discovery | ONVIF (HTTP) and RTSP to each camera at the address you typed (every address a camera answers with is forced back to that one); TCP 6668 to Tuya devices; LAN discovery: listening on UDP 6666, 6667 and 7000 for Tuya broadcasts for 6 s when you sync, and one WS-Discovery probe to 239.255.255.250:3702 when you press *Find cameras*. Camera passwords and device keys are sealed with DPAPI (your user only) in `Home\secrets.bin` |
 | HTTPS to **Tuya's cloud** (`openapi.tuyain.com` for India, or the region you pick) | Only with *Home* on and a Tuya cloud project you set up: when you save it, sync devices, a device can't be reached on your network, or a battery sensor is read (every 20 s, only while a sensor is armed or a routine needs it) | Requests signed with your project's Access Secret (never sent itself): the device list and models of the Smart Life account you linked to your project, device states and commands. Tuya sees which devices are read or switched and when |
 | **Home: Philips Hue bridges** on your home network (PROTOCOL 54.8) | Only with *Home* on and a bridge you linked: every 5 s while Home runs, and when you switch a light | HTTPS (the bridge's own certificate) to the bridge's private address only: its lights, rooms, zones and scenes, and the changes you make. *Find bridges* sends one mDNS question (`_hue._tcp`) to 224.0.0.251:5353 for 3 s. The username the bridge gave is sealed with DPAPI in `Home\secrets.bin` |
@@ -316,9 +316,9 @@ The iPhone app's **What leaves this device** page (Permissions and privacy) list
 ## iPhone app: widgets, share extension and files
 
 The iPhone app shares with its own widgets and its share extension, through an app group on that iPhone: the paired
-PCs (name and Tailscale address), the last device list and scenes, and a copy of each PC's pairing token in a
+PCs (name, addresses and pinned key), the last device list and scenes, and a copy of each PC's pairing token in a
 Keychain group (this device only, readable after the first unlock, like the app's own). That lets a widget's Lock
-button or *Share → Orbithread* reach a PC over Tailscale without the app open; unpairing a PC deletes its copy. Files a
+button or *Share → Orbithread* reach a PC over the home network or Tailscale without the app open; unpairing a PC deletes its copy. Files a
 PC sends are saved in the app's folder (Files › On My iPhone › Orbithread); partial downloads stay in the app's private
 storage for a day. Notes are read from and written to a PC each time; the iPhone keeps no copy. Nothing else leaves
 the iPhone, and nothing goes anywhere but your paired PCs.
@@ -328,9 +328,19 @@ the iPhone, and nothing goes anywhere but your paired PCs.
 | What | When | Where it goes |
 |---|---|---|
 | The microphone's sound (16 kHz mono) | Only while you use the iPhone as a PC's microphone, on that screen; leaving the screen or Orbithread stops it | That PC, over your Wi-Fi (pinned key) or Tailscale (PROTOCOL 29) |
-| The APNs push token and a per-PC public key | Only with Settings → *Notifications while closed* on (off by default) | The relay address you typed (`PUT /v1/devices`, signed), which passes pushes to Apple. Each PC gets its pair key and this iPhone's public box key (`PUT /api/push`). Turning it off removes both |
+| The APNs push token, a second one for calls if you turned on *Agent calls ring like a phone call*, and a per-PC public key | Only with Settings → *Notifications while closed* on (off by default) | The relay address you typed (`PUT /v1/devices`, signed), which passes pushes to Apple. Each PC gets its pair key and this iPhone's public box key (`PUT /api/push`). Turning it off removes them; removing a PC removes that PC's |
 | Notifications from your PCs | With push on | Sealed on the PC to a key only this iPhone holds; the relay and Apple see ciphertext and “Orbithread / New message”. The Notification Service Extension opens it on the iPhone |
-| Answers from a notification | You tap an answer button or Reply | The PC that asked, over Tailscale |
+| Agent calls | With push and *Agent calls ring like a phone call* on | The same way, as a VoIP push with nothing readable in it. The app opens it on the iPhone, shows it as a call (CallKit, not kept in Recents) and speaks the question with iOS's own voice; no sound is recorded or sent |
+| Answers from a notification | You tap an answer button or Reply | The PC that asked, over your home network (pinned key) or Tailscale; never the relay |
+
+What the push relay and Apple see, with push on:
+
+- **The relay**: the iPhone's push tokens; one made-up address per PC, so how many PCs you paired; the internet
+  addresses of your PCs and your iPhone; for each message its time, its size class (512, 1024 or 2600 bytes), whether
+  it is an alert or a call, its priority, and whether it replaces an earlier one. From that it can tell when and how
+  often your PCs reach you. It can't read a message, or the names of your PCs or agents.
+- **Apple**: that Orbithread on this iPhone got a notification or a call, for which made-up address, when, how big and
+  how urgent. Not what it says.
 
 ## Updates
 

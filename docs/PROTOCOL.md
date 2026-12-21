@@ -3678,25 +3678,40 @@ message, so a later push replaces the shown one, but not linkable to the message
   went out is final. 410 drops the target until the phone registers again. The message is in the Agent inbox and the
   phone's inbox either way, and the app shows it when it next opens.
 
-### 44.7 The phone (built in 5.0.0, preview: never run against Apple's servers)
+### 44.7 The phone (preview: never run against Apple's servers)
 
 Settings → *Notifications while closed* (off by default) takes the relay's `https://` address, asks for the
 notification permission, and registers as below. The box key, the address → PC map and the shown pushes live in the
 keychain group the app shares with its Notification Service Extension (`ios/OrbitPush`), which exists only in a
-build signed with `ios/Orbit/Push.entitlements`; the pair keys stay in the app's own keychain. A PC that answers
-409 or `on: false` is listed in Settings ("Turn on iPhone push in Orbithread on <PC>"). PCs no longer paired are removed
-from the relay on the next sync (each time the app comes to the front, at most daily unless something changed).
-Answers: an option button sends its text, Reply sends what was typed, both to `pc` after the iPhone is unlocked. A
-tap or an answer acts only on what the box says (5.1.1): the extension keeps the box (`o`, `t`) with the shown
-notification and the app opens it again (same pair-PC and expiry checks); its `id`, `pc`, link and answer buttons are
-used, the plain `id`, `pc`, `k`, `url` keys never, and a notification whose box doesn't open only opens Orbithread. A
-`ring` uses the system ringtone once and `timeSensitive`; there is no PushKit or Live Activity token yet, so calls
-arrive as time-sensitive alerts.
+build made with `ORBIT_IOS_PUSH=1` (`ios/project-push.yml`); the pair keys stay in the app's own keychain. A PC that
+answers 409 or `on: false` is listed in Settings ("Turn on iPhone push in Orbithread on <PC>").
 
-At pairing (right after `POST /api/pair`) and whenever APNs gives it a new token, for each paired PC: make (or
-reuse) the pair key, `PUT /v1/devices` on its relay, then `PUT /api/push` on the PC. On unpair: `DELETE
-/v1/devices/{to}`. The Notification Service Extension opens the box (Swift sketch in spikes/IOS-PUSH.md) and shows
-the title, body and answer buttons; a PushKit push is reported to CallKit at once.
+**Registering.** At pairing (right after `POST /api/pair`) and whenever APNs or PushKit gives it a new token, for each
+paired PC: make (or reuse) the pair key, `PUT /v1/devices` on the relay, then `PUT /api/push` on the PC. On unpair:
+`DELETE /api/push` on the PC and `DELETE /v1/devices/{to}` at once; what fails is tried again by the next sync (each
+time the app comes to the front, at most daily unless something changed).
+
+**Notifications.** The extension opens the box and shows the title, body and answer buttons. An option button sends
+its text, Reply sends what was typed, both to `pc` after the iPhone is unlocked, over the home network (pinned key) or
+Tailscale. An answer that doesn't arrive, or comes too late, says so in a notification. A tap opens the question. A
+tap or an answer acts only on what the box says (5.1.1): the extension keeps the box (`o`, `t`) with the shown
+notification and the app opens it again, with the same pair-PC check; for a question or a call it lets an expired one
+through, so that a late answer is reported instead of vanishing. The box's `id`, `pc`, link and answer buttons are
+used, the plain `id`, `pc`, `k`, `url` keys never, and a notification whose box doesn't open only opens Orbithread.
+A `ring` uses the system ringtone once and `timeSensitive`.
+
+**Calls.** Settings → *Agent calls ring like a phone call* (off by default) registers a PushKit token as `voipToken`;
+turning it off registers again without one, and calls come as time-sensitive notifications with answer buttons. They
+also do in a build without the `voip` background mode and when the iPhone's region is China, where Apple doesn't allow
+CallKit. A VoIP push is reported to CallKit at once, always: one that doesn't open, came twice or came while
+Orbithread is off shows for a moment and ends by itself. The call rings 30 s. While it rings, and while it is
+answered, the app asks the PC every 3 s whether the question is still open and ends the call when it isn't. Answering
+speaks the question and its options and opens the question in the app, where the answer is given (a locked iPhone has
+to be unlocked first); the call ends when the question is answered, or 3 minutes after it began to ring. Declined: the
+question stays open. Missed, or not let through by a Focus: a silent notification with the answer buttons. Answering
+by voice isn't built.
+
+With Orbithread open an `agent_call` rings in the app, without push. There is no Live Activity token yet.
 
 ## 45. Your phone's photos on your PCs (v4.9)
 

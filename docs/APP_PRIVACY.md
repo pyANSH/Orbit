@@ -30,7 +30,7 @@ packages. It has no analytics, ads or crash reporting of its own.
 | Clipboard text | With clipboard sync on, while Orbithread is open | No: to the user's own PCs |
 | Files and links the user sends | To the PC the user picks | No: to the user's own PC |
 | Battery level | To the user's paired PCs | No: to the user's own PCs |
-| Push token, pair addresses | With *Notifications while closed* on: to the push relay the user typed, which passes sealed pushes to Apple | See below |
+| Push tokens (notifications, and calls if turned on), pair addresses | With *Notifications while closed* on: to the push relay the user typed, which passes sealed pushes to Apple | See below |
 | Crash reports | Apple passes them on only if the user shares analytics with developers, or in TestFlight | See below |
 
 Not used: location, contacts, health, purchases, browsing history, search history, advertising identifier.
@@ -45,7 +45,7 @@ Not used: location, contacts, health, purchases, browsing history, search histor
   ([DATA-DELETION.md](DATA-DELETION.md)).
 
 **Push relay: not declared.** The maintainer runs no relay, and the app has no relay address built in: the user types
-the address of one they or someone they trust runs. What that relay keeps (the iPhone's push token, one pair address
+the address of one they or someone they trust runs. What that relay keeps (the iPhone's push tokens, one pair address
 per PC and when it was last used) never reaches the developer, so it isn't the developer's collection. If the
 maintainer ever runs a relay, declare *Identifiers → Device ID* (App Functionality, not linked to the user, not used
 for tracking), and update the privacy manifest and [PRIVACY.md](../PRIVACY.md).
@@ -61,7 +61,8 @@ them, declare *Diagnostics → Crash Data*: purpose App Functionality, not linke
 Apple asks for a `PrivacyInfo.xcprivacy` with a reason for each "required reason" API an app uses. The app has
 `ios/Privacy/App/PrivacyInfo.xcprivacy`; the widgets and the share extension share
 `ios/Privacy/Extension/PrivacyInfo.xcprivacy`, which has the user defaults row only. The notification service
-extension uses none of these APIs, so it has no manifest. Both files say no tracking and no tracking domains.
+extension uses none of these APIs, and its `ios/Privacy/Push/PrivacyInfo.xcprivacy` says so. All three say no tracking
+and no tracking domains.
 
 | API category | Reason | Where |
 |---|---|---|
