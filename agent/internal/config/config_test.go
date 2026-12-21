@@ -340,7 +340,7 @@ func TestExtensionsLoad(t *testing.T) {
 	// a disabled or unusable entry doesn't carry over
 	os.WriteFile(path, []byte(`{"id":"0123456789abcdef","name":"Desk","extensions":[{"id":"orbit-mcp","kind":"service","enabled":false,"token":"`+hash+`"}]}`), 0o600)
 	if s, _, _ := Load(path); s.Get().AgentLink != nil {
-		t.Fatal("a disabled Orbit MCP entry became the agent link")
+		t.Fatal("a disabled Coorbit MCP entry became the agent link")
 	}
 	for _, x := range []string{`"garbage"`, `[{"id":7}]`} {
 		os.WriteFile(path, []byte(`{"id":"0123456789abcdef","name":"Desk","extensions":`+x+`}`), 0o600)

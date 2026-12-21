@@ -9,7 +9,7 @@ blocked_by: []
 
 ## Question
 
-For an App Store-compliant iOS 26 app with no push: how often and how reliably can it run in the background, and what wakes it? Cover BGAppRefreshTask/BGProcessingTask timing, background URLSession, Core Bluetooth state restoration and background modes, location wake-ups (significant change, regions, visits), AlarmKit, critical alerts (entitlement rules), Live Activities updated without push, the local network permission, the multicast networking entitlement (needed to send Wake-on-LAN broadcasts), reading the Wi-Fi name, and battery/network/media facts an app can read. For each: what Orbit could use it for, and App Review risk.
+For an App Store-compliant iOS 26 app with no push: how often and how reliably can it run in the background, and what wakes it? Cover BGAppRefreshTask/BGProcessingTask timing, background URLSession, Core Bluetooth state restoration and background modes, location wake-ups (significant change, regions, visits), AlarmKit, critical alerts (entitlement rules), Live Activities updated without push, the local network permission, the multicast networking entitlement (needed to send Wake-on-LAN broadcasts), reading the Wi-Fi name, and battery/network/media facts an app can read. For each: what Coorbit could use it for, and App Review risk.
 
 ## Answer
 
@@ -23,4 +23,4 @@ Resolved 2026-11-05. Findings (38 cited sources): branch `research/ios-backgroun
 - Wake-on-LAN broadcasts need the multicast entitlement (Apple approval). Routing wake through an awake PC on the same LAN avoids it.
 - Live Activities update without push while the app runs, up to 8 h. `BGContinuedProcessingTask` (iOS 26) fits user-started large file sends.
 
-Open: can AlarmKit alarms be scheduled from a background wake; can the Go agent be a BLE peripheral on Windows and macOS; do background URLSession downloads honour Orbit's pinned key; can the iPhone see earbuds disconnect (left-behind); how App Review tests a self-hosted app without a PC.
+Open: can AlarmKit alarms be scheduled from a background wake; can the Go agent be a BLE peripheral on Windows and macOS; do background URLSession downloads honour Coorbit's pinned key; can the iPhone see earbuds disconnect (left-behind); how App Review tests a self-hosted app without a PC.

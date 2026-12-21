@@ -137,8 +137,8 @@ func (s *Server) raAuth(w http.ResponseWriter, r *http.Request) (config.RemoteAg
 		s.opt.Sleep(failDelay)
 		if n := s.fails.Add(key, now); n == maxFails {
 			logf("agents: %d requests with a wrong agent token from %s (%s) in a minute", n, id.Name, ip)
-			s.notify(platform.Note{Security: true, Title: "Orbit blocked " + nonEmpty(id.Name, ip.String()),
-				Text: "It tried to reach Orbit with a wrong or removed agent token 10 times in a minute."})
+			s.notify(platform.Note{Security: true, Title: "Coorbit blocked " + nonEmpty(id.Name, ip.String()),
+				Text: "It tried to reach Coorbit with a wrong or removed agent token 10 times in a minute."})
 		}
 		writeErr(w, http.StatusUnauthorized, "unauthorized")
 		return config.RemoteAgent{}, false
@@ -148,7 +148,7 @@ func (s *Server) raAuth(w http.ResponseWriter, r *http.Request) (config.RemoteAg
 		writeErr(w, http.StatusForbidden, "not available to agents on other machines")
 		return config.RemoteAgent{}, false
 	case raVault(r.Pattern) && !a.Notes:
-		writeErr(w, http.StatusForbidden, "notes not granted: switch on Notes for "+a.Name+" in Orbit (Settings → AI agents → Agents on other machines)")
+		writeErr(w, http.StatusForbidden, "notes not granted: switch on Notes for "+a.Name+" in Coorbit (Settings → AI agents → Agents on other machines)")
 		return config.RemoteAgent{}, false
 	}
 	s.raTouch(a, ip)
@@ -286,7 +286,7 @@ func (s *Server) raPair(w http.ResponseWriter, r *http.Request) {
 	}
 	c, ok := s.raUseCode(in.Code, ip.String())
 	if !ok {
-		writeErr(w, http.StatusForbidden, "wrong or expired code — show a new one in Orbit on the PC")
+		writeErr(w, http.StatusForbidden, "wrong or expired code — show a new one in Coorbit on the PC")
 		return
 	}
 	name := cmpOrStr(platform.CleanDisplay(strings.TrimSuffix(id.Name, "."), 64), platform.CleanDisplay(in.Name, 64))
@@ -311,7 +311,7 @@ func (s *Server) raPair(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	logf("agents: %s paired as an agent machine (%s, %s)", a.Name, a.ID, ip)
-	s.notify(platform.Note{Title: "Agent machine paired", Text: a.Name + " can reach you through Orbit now. " +
+	s.notify(platform.Note{Title: "Agent machine paired", Text: a.Name + " can reach you through Coorbit now. " +
 		"Remove it in Settings → AI agents → Agents on other machines."})
 	writeJSON(w, http.StatusOK, map[string]any{"token": tok, "id": a.ID, "name": a.Name, "pc": s.cfg.Get().Name,
 		"ring": a.Ring, "notes": a.Notes})

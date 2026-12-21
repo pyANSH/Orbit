@@ -21,7 +21,7 @@ import (
 )
 
 // ErrNotRunning: no running instance answered on the named pipe.
-var ErrNotRunning = errors.New("Orbit is not running")
+var ErrNotRunning = errors.New("Coorbit is not running")
 
 // soExclusiveAddrUse is SO_EXCLUSIVEADDRUSE (~SO_REUSEADDR): no other socket may bind the same address and port.
 const soExclusiveAddrUse = ^4
@@ -182,7 +182,7 @@ func pipeServe(name string, handle func(cmd string) string) (stop func(), err er
 	h, err := create(true) // fails if anyone (a squatter) already owns the name
 	if err != nil {
 		err = fmt.Errorf("named pipe %s is already taken%s: %w", name, pipeServerDesc(name16), err)
-		log.Printf("%v (tel: links, Send to and Jump List tasks won't reach this Orbit)", err)
+		log.Printf("%v (tel: links, Send to and Jump List tasks won't reach this Coorbit)", err)
 		return nil, err
 	}
 	var mu sync.Mutex

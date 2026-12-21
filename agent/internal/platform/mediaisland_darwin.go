@@ -523,7 +523,7 @@ func mxNewDisp() *mxDisp {
 		return d
 	}
 	d := &mxDisp{}
-	p := newIslandPanel("Orbit now playing", false)
+	p := newIslandPanel("Coorbit now playing", false)
 	p.onSettled = func() { // what changed during a motion shows once it ends (nothing is rebuilt during one)
 		mxm.Lock()
 		mxMediaQueue()
@@ -657,7 +657,7 @@ func mxRestMove(d *mxDisp, r iRect) {
 // mxRestBuild gives d's window an empty content box, the resting shape's (the card's content fades out).
 func mxRestBuild(d *mxDisp) ID {
 	r := mxRestOf(d, false)
-	cocoa.Send(d.p.panel, "setTitle:", cocoa.String("Orbit now playing (tucked away)"))
+	cocoa.Send(d.p.panel, "setTitle:", cocoa.String("Coorbit now playing (tucked away)"))
 	if mxClockShows(d) { // the clock's shape, with the time in it
 		r = mxRestShape(d)
 	}
@@ -758,7 +758,7 @@ func mxMediaHoverAreas() {
 			continue
 		}
 		if d.hov == nil {
-			d.hov = newHoverArea("Orbit hover area", func(in bool) { mxMediaZone(d, in) })
+			d.hov = newHoverArea("Coorbit hover area", func(in bool) { mxMediaZone(d, in) })
 		}
 		wings := int32(0)
 		if d == mxw.at {
@@ -1204,7 +1204,7 @@ func mxMediaCardLayout(box ID, w, h int32, dark bool) {
 		mxMediaDrawBtns(box, btns, frames, 0, looks, dark)
 		mxCardSection(box, w, dark)
 		mxMediaCaption(time.Now())
-		cocoa.Send(p.panel, "setTitle:", cocoa.String("Orbit: "+cardTitle(mxw.cards[0])))
+		cocoa.Send(p.panel, "setTitle:", cocoa.String("Coorbit: "+cardTitle(mxw.cards[0])))
 		return
 	}
 	st := mxStyle()
@@ -1314,7 +1314,7 @@ func mxMediaCardLayout(box ID, w, h int32, dark bool) {
 	}
 	mxMediaGear(w, dark)
 	mxMediaCaption(time.Now())
-	t := "Orbit: nothing playing"
+	t := "Coorbit: nothing playing"
 	if it != nil {
 		t = "Now playing on " + CleanDisplay(it.Device, 32) + ": " + mxMediaName(it)
 		if a := CleanDisplay(it.Artist, 64); a != "" {
@@ -1322,7 +1322,7 @@ func mxMediaCardLayout(box ID, w, h int32, dark bool) {
 		}
 	}
 	if cards {
-		t = "Orbit: " + cardTitle(mxw.cards[0]) + ". " + t
+		t = "Coorbit: " + cardTitle(mxw.cards[0]) + ". " + t
 	}
 	cocoa.Send(p.panel, "setTitle:", cocoa.String(t))
 }
@@ -1362,9 +1362,9 @@ func mxMediaWingsLayout(box ID, w, h int32, dark bool) {
 			mxw.lay.miniTime = mxLabel(box, mxFr(w-room+2, (h-16)/2, room-2-pad, 16), miniText(*m, time.Now()), mxWingsText,
 				mxSemibold, mxColor(acc, 1), true, 1)
 		}
-		t := "Orbit: Timer"
+		t := "Coorbit: Timer"
 		if n := CleanDisplay(m.Title, 80); n != "" {
-			t = "Orbit: " + n
+			t = "Coorbit: " + n
 		}
 		cocoa.Send(p.panel, "setTitle:", cocoa.String(t))
 		return
@@ -1380,7 +1380,7 @@ func mxMediaWingsLayout(box ID, w, h int32, dark bool) {
 		room := mxWingRoom(mxw.at.tuck, w) // right-aligned in what shows of the wing; a longer word truncates
 		mxLabel(box, mxFr(w-room+2, (h-16)/2, room-2-pad, 16), cardWord(c), mxWingsText, mxSemibold, mxColor(acc, 1),
 			false, 1)
-		cocoa.Send(p.panel, "setTitle:", cocoa.String("Orbit: "+cardTitle(c)+" (waiting)"))
+		cocoa.Send(p.panel, "setTitle:", cocoa.String("Coorbit: "+cardTitle(c)+" (waiting)"))
 		return
 	}
 	dim := func(v ID) { // a pending ⏮ or ⏭
@@ -1585,7 +1585,7 @@ func mxMediaSettingsLayout(box ID, w, h int32, dark bool) {
 		chips = append(chips, chip{b, mxFr(x, y, width(b), chipH)})
 		x += width(b) + 4
 	}
-	all := mxBtn{Act: "all_settings", Title: "All settings…", Tip: "Open Orbit's settings"}
+	all := mxBtn{Act: "all_settings", Title: "All settings…", Tip: "Open Coorbit's settings"}
 	chips = append(chips, chip{all, mxFr(w-pad-width(all), y, width(all), chipH)})
 
 	mxHit(box, mxFr(0, 0, w, h)) // swipes and right-clicks between the chips
@@ -1594,7 +1594,7 @@ func mxMediaSettingsLayout(box ID, w, h int32, dark bool) {
 		mxw.lay.btns = append(mxw.lay.btns, c.b)
 		p.mxPrefChip(box, c.f, c.b, len(mxw.lay.btns)-1, dark, accent)
 	}
-	cocoa.Send(p.panel, "setTitle:", cocoa.String("Orbit island settings"))
+	cocoa.Send(p.panel, "setTitle:", cocoa.String("Coorbit island settings"))
 }
 
 // mxBarIn is what the progress bar's run is planned from: its fill and the shown reading.
@@ -1737,7 +1737,7 @@ func mxMediaRunShortcut(host *MediaIslandHost, sc IslandShortcut) {
 	case mxw.sc.look(now, sc.ID) == scRunning:
 		return
 	case host == nil || host.Shortcut == nil:
-		mxw.sc.finished(now, sc.ID, "Orbit isn’t connected")
+		mxw.sc.finished(now, sc.ID, "Coorbit isn’t connected")
 	default:
 		mxw.sc.started(sc.ID)
 		id := sc.ID

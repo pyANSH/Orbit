@@ -201,10 +201,10 @@ enum Away {
 
     /// Settings → Connections, "Away from home".
     static func rowText(available: Bool) -> String {
-        available ? "On · through Tailscale" : "Off · Add Tailscale to use Orbit anywhere"
+        available ? "On · through Tailscale" : "Off · Add Tailscale to use Coorbit anywhere"
     }
 
-    static let how = "Install Tailscale on this iPhone and on your PCs, and sign in with the same account on each. Orbit then uses it by itself when a device isn't at home."
+    static let how = "Install Tailscale on this iPhone and on your PCs, and sign in with the same account on each. Coorbit then uses it by itself when a device isn't at home."
 
     /// A PC this iPhone can't reach from where it is, without Tailscale.
     static let notHome = "Not at home"

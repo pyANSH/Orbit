@@ -157,7 +157,7 @@
                   {/each}
                 </div>
               {:else}
-                <p class="note"><Icon name="keyboard" /><span>Type your answer in the Orbit window</span></p>
+                <p class="note"><Icon name="keyboard" /><span>Type your answer in the Coorbit window</span></p>
               {/if}
             {:else if m.kind === 'question'}
               <p class="note res {st}"><Icon name={st === 'answered' ? 'check_circle' : st === 'expired' ? 'clock' : 'close'} />

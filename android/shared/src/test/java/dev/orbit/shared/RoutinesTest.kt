@@ -122,7 +122,7 @@ class RoutinesTest {
     }
 
     @Test fun saveErrorsSayWhatToDo() {
-        val old = "This PC's Orbit doesn't take routines from a phone yet: update it, or change them on the PC"
+        val old = "This PC's Coorbit doesn't take routines from a phone yet: update it, or change them on the PC"
         assertEquals(old, Routines.saveError(403, "only available on this PC"))
         assertEquals(old, Routines.saveError(404, "not found"))
         assertEquals("Night: Pixel isn't allowed power controls on this PC", Routines.saveError(403, "Night: Pixel isn't allowed power controls on this PC"))

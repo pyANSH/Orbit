@@ -112,7 +112,7 @@ func runCoding(args []string) int {
 	resp, err := platform.PipeCall(line, 20*time.Second) // turning it on runs every step first
 	switch {
 	case errors.Is(err, platform.ErrNotRunning), errors.Is(err, platform.ErrUnsupported):
-		fmt.Fprintln(os.Stderr, "coding: Orbit isn't running. Start it, then try again.")
+		fmt.Fprintln(os.Stderr, "coding: Coorbit isn't running. Start it, then try again.")
 		return 1
 	case err != nil:
 		fmt.Fprintln(os.Stderr, "coding:", err)
@@ -124,7 +124,7 @@ func runCoding(args []string) int {
 	}
 	name, ok := strings.CutPrefix(resp, "ok ")
 	if !ok || !codingOutName(name) {
-		fmt.Fprintln(os.Stderr, "coding: Orbit is too old for this (update it)")
+		fmt.Fprintln(os.Stderr, "coding: Coorbit is too old for this (update it)")
 		return 1
 	}
 	path := filepath.Join(platform.DataDir(), codingOutDir, name+".txt")
@@ -146,7 +146,7 @@ func codingPipe(cmd string) (resp string, handled bool) {
 	}
 	srv := jobSrv.Load()
 	if srv == nil {
-		return "err Orbit is still starting", true
+		return "err Coorbit is still starting", true
 	}
 	f := strings.Fields(rest)
 	if len(f) == 0 {

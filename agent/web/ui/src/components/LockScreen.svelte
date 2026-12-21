@@ -70,7 +70,7 @@
             await api('/api/app/lock', { method: 'PUT', body: { mode: 'pin', pin: p }, raw: true });
             session.lockMode = 'pin';
             session.mustChangePin = false;
-            toast(host.hello ? `New PIN saved · ${host.hello} isn’t available, so the PIN unlocks Orbit` : 'New PIN saved · the PIN unlocks Orbit');
+            toast(host.hello ? `New PIN saved · ${host.hello} isn’t available, so the PIN unlocks Coorbit` : 'New PIN saved · the PIN unlocks Coorbit');
             start();
           } catch (e2) { msg((e2 as Error).message); }
         } else msg((err as Error).message);
@@ -97,7 +97,7 @@
       await api('/api/app/lock', { method: 'PUT', body: { mode: 'off' }, raw: true });
       session.lockMode = '';
       session.mustChangePin = false;
-      toast('Orbit lock off');
+      toast('Coorbit lock off');
       start();
     } catch (e) { msg((e as Error).message); }
   }
@@ -118,8 +118,8 @@
 <main class="gate">
   <form class="card" onsubmit={submit} novalidate>
     <span class="logo"><Icon name="lock" size={22} /></span>
-    <h1>{change ? 'Choose a new PIN' : 'Orbit is locked'}</h1>
-    <p class="muted">{change ? 'PINs now need at least 6 digits. Pick a new one to keep Orbit locked.' : session.lockMode === 'hello' ? `Use ${host.hello}, or your PIN if ${host.helloShort} isn’t available.` : 'Enter your PIN to open Orbit.'}</p>
+    <h1>{change ? 'Choose a new PIN' : 'Coorbit is locked'}</h1>
+    <p class="muted">{change ? 'PINs now need at least 6 digits. Pick a new one to keep Coorbit locked.' : session.lockMode === 'hello' ? `Use ${host.hello}, or your PIN if ${host.helloShort} isn’t available.` : 'Enter your PIN to open Coorbit.'}</p>
     {#key shake}
       <div class="ins" class:shake={shake > 0}>
         <input bind:this={input} bind:value={pin} onfocus={() => (padTo = 'pin')} class="input mono pin" type="password" inputmode="numeric" maxlength="16"

@@ -107,7 +107,7 @@ struct HomeView: View {
             // Turn Orbit off: always on Home, one tap and a question away.
             if !store.orbitOff {
                 Button { askOff = true } label: { Image(systemName: "power") }
-                    .accessibilityLabel("Turn Orbit off")
+                    .accessibilityLabel("Turn Coorbit off")
             }
         }
         // The greeting is Home's title; the bar says nothing (the back button of a device page still says "Home").
@@ -336,7 +336,7 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("\(a.name) doesn't know this iPhone any more", systemImage: "link.badge.plus")
                             .font(.subheadline.weight(.semibold))
-                        Text("It was removed in Orbit on that PC. Open **Pair a device** there and scan the code with this iPhone's Camera.")
+                        Text("It was removed in Coorbit on that PC. Open **Pair a device** there and scan the code with this iPhone's Camera.")
                             .font(.footnote).foregroundStyle(.secondary)
                         Button("Remove \(a.name) from this iPhone", role: .destructive) { store.unpair(a) }
                             .font(.footnote)
@@ -512,7 +512,7 @@ struct WelcomeView: View {
                 .foregroundStyle(.secondary)
             Text("Control your PCs and Macs")
                 .font(.title2.weight(.semibold))
-            Text("Install Orbit on a Windows PC or Mac. On the PC, open Orbit, then **Add a phone**, and scan its code here or with this iPhone's Camera, on the same Wi-Fi.")
+            Text("Install Coorbit on a Windows PC or Mac. On the PC, open Coorbit, then **Add a phone**, and scan its code here or with this iPhone's Camera, on the same Wi-Fi.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
             Button { showPair = true } label: {

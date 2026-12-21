@@ -334,6 +334,31 @@ func (a AgentPrefs) IsMuted(name string) bool {
 	return name != "" && slices.ContainsFunc(a.Muted, func(m string) bool { return strings.EqualFold(m, name) })
 }
 
+// OwnAgentName is what this PC's own MCP connection is called in the inbox and the Agents settings. Up to 5.1 it was
+// oldOwnAgentName; mutes and ladders are kept by name, so renameOwn carries them over.
+const (
+	OwnAgentName    = "Coorbit MCP"
+	oldOwnAgentName = "Orbit MCP"
+)
+
+func (a *AgentPrefs) renameOwn() (changed bool) {
+	for i, m := range a.Muted {
+		if strings.EqualFold(m, oldOwnAgentName) {
+			a.Muted[i], changed = OwnAgentName, true
+		}
+	}
+	for n, l := range a.Ladder {
+		if strings.EqualFold(n, oldOwnAgentName) {
+			delete(a.Ladder, n)
+			if _, ok := a.Ladder[OwnAgentName]; !ok {
+				a.Ladder[OwnAgentName] = l
+			}
+			changed = true
+		}
+	}
+	return changed
+}
+
 // Vault is Orbit Notes' settings (docs/NOTES.md 1, 4).
 type Vault struct {
 	Dir     string `json:"dir,omitempty"`     // the vault folder; "" = Documents/Orbit Vault
@@ -1069,7 +1094,7 @@ func (c *Config) fillDefaults(created bool) (changed bool) {
 	set(created, c.Island.newLook) // a new install's island: one look per OS (docs/SYNC.md 2f)
 	set(strings.TrimSpace(c.Name) == "", func() {
 		if c.Name = platform.Hostname(); c.Name == "" {
-			c.Name = "Orbit"
+			c.Name = "Coorbit"
 		}
 	})
 	set(c.Kind != "pc" && c.Kind != "laptop", func() {
@@ -1119,6 +1144,7 @@ func (c *Config) fillDefaults(created bool) (changed bool) {
 	set(c.fixRemoteAgents(), func() {}) // PROTOCOL 46
 	set(c.dropRetired(), func() {})     // features removed in 5.1
 	set(c.Agents.Questions != "" && c.Agents.Questions != QuestionsOrbit, func() { c.Agents.Questions = "" })
+	set(c.Agents.renameOwn(), func() {})
 	set(c.fixCoding(), func() {})
 	set(c.ControlScreen.fix(), func() {}) // PROTOCOL 55
 	set(c.Music.fix(), func() {})         // PROTOCOL 58

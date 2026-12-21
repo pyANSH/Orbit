@@ -16,8 +16,8 @@ import (
 // tel: links, toasts and the firewall rule come from the package manifest instead
 // (packaging/windows/msix/AppxManifest.xml.in).
 
-const storeManaged = "This copy of Orbit comes from the Microsoft Store: Windows installs, updates and removes it " +
-	"(Settings → Apps → Installed apps → Orbit → Uninstall)."
+const storeManaged = "This copy of Coorbit comes from the Microsoft Store: Windows installs, updates and removes it " +
+	"(Settings → Apps → Installed apps → Coorbit → Uninstall)."
 
 // installUsage: no install commands in the usage text.
 const installUsage = ""
@@ -33,7 +33,7 @@ func storeOnly(f flags) int {
 	platform.AttachConsole()
 	fmt.Fprintln(os.Stderr, storeManaged)
 	if !f.quiet {
-		platform.Alert("Orbit", storeManaged)
+		platform.Alert("Coorbit", storeManaged)
 	}
 	return 2
 }

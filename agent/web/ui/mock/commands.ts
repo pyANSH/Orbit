@@ -87,7 +87,7 @@ export function commandsMock(isOn: () => boolean, setOn: (on: boolean) => void) 
       return json(res, 200, r);
     }
     if (!rest.length && m === 'POST') {
-      if (list.length >= 40) return json(res, 400, { error: 'Orbit keeps 40 commands at most. Delete one first.' });
+      if (list.length >= 40) return json(res, 400, { error: 'Coorbit keeps 40 commands at most. Delete one first.' });
       const c = clean(b, b.id || 'c' + Math.random().toString(16).slice(2, 10));
       if (typeof c === 'string') return json(res, 400, { error: c });
       list.splice(typeof b.at === 'number' && b.at >= 0 && b.at < list.length ? b.at : list.length, 0, c);

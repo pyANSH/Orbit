@@ -229,7 +229,7 @@ func TestHookInstallAgents(t *testing.T) {
 				}
 			}
 			if n != 1 {
-				t.Errorf("%s: Orbit's %s hook %d times", c.agent, e.name, n)
+				t.Errorf("%s: Coorbit's %s hook %d times", c.agent, e.name, n)
 			}
 		}
 		if st, _ := os.Stat(path); c.before != "" && st.Mode().Perm() != 0o644 {
@@ -244,7 +244,7 @@ func TestHookInstallAgents(t *testing.T) {
 		after, err := os.ReadFile(path)
 		switch {
 		case c.before == "" && !os.IsNotExist(err):
-			t.Errorf("%s: Orbit's own file stays: %s", c.agent, after)
+			t.Errorf("%s: Coorbit's own file stays: %s", c.agent, after)
 		case c.before == "":
 			if m, _ := filepath.Glob(path + ".orbit-backup-*"); len(m) == 0 {
 				t.Errorf("%s: removed without a backup", c.agent)
@@ -297,7 +297,7 @@ func TestOpencodePlugin(t *testing.T) {
 	path := filepath.Join(dir, "plugins", "orbit.js")
 	c := hookCmd{prog: `C:\Program Files\Orbit\Orbit.exe`, args: []string{"hook", "opencode"}}
 	now := time.Now()
-	if msg, err := writeOpencodePlugin(path, c, false, now); err != nil || !strings.Contains(msg, "Added Orbit's plugin") {
+	if msg, err := writeOpencodePlugin(path, c, false, now); err != nil || !strings.Contains(msg, "Added Coorbit's plugin") {
 		t.Fatal(msg, err)
 	}
 	b, _ := os.ReadFile(path)
@@ -337,7 +337,7 @@ func TestOrbitHookRecognised(t *testing.T) {
 	for _, other := range []string{"echo orbit hook", "notify-send 'orbit hook'", "bash -c 'orbit hook'", "say orbit hook done", "myorbit hook",
 		"/opt/orbital hook", "orbit-notify hook", "orbit hooks", "orbit mcp", `"orbit hook"`, "logger orbit hook >> /tmp/x"} {
 		if orbitHookRe.MatchString(other) {
-			t.Errorf("%q taken for Orbit's", other)
+			t.Errorf("%q taken for Coorbit's", other)
 		}
 	}
 	// install and uninstall leave such a look-alike alone
@@ -359,7 +359,7 @@ func TestUnchangedSince(t *testing.T) {
 		t.Fatal("a file that still doesn't exist")
 	}
 	_ = os.WriteFile(path, []byte(`{"a":1}`), 0o600)
-	if err := unchangedSince(path, nil, false); err == nil || !strings.Contains(err.Error(), "changed while Orbit") {
+	if err := unchangedSince(path, nil, false); err == nil || !strings.Contains(err.Error(), "changed while Coorbit") {
 		t.Fatalf("created meanwhile: %v", err)
 	}
 	if unchangedSince(path, []byte(`{"a":1}`), true) != nil {

@@ -29,7 +29,7 @@ export function normRemote(r: any): RemoteList {
 
 // what the machine may do, in a few words
 export function scopeLine(a: { ring: boolean; notes: boolean }): string {
-  return ['messages and questions', a.ring && 'may ring your phone', a.notes && 'Orbit Notes'].filter(Boolean).join(' · ');
+  return ['messages and questions', a.ring && 'may ring your phone', a.notes && 'Coorbit Notes'].filter(Boolean).join(' · ');
 }
 
 // the agent-side commands once a machine is paired

@@ -26,7 +26,7 @@ object PointerListener {
     private const val TAG = "OrbitPointer"
     private const val RETRY_MIN_MS = 1_000L
     private const val RETRY_MAX_MS = 60_000L
-    private const val OFF = "Orbit is turned off on this phone"
+    private const val OFF = "Coorbit is turned off on this phone"
 
     private val started = AtomicBoolean(false)
     private val lock = Any()

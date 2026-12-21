@@ -303,7 +303,7 @@ func FitWindow(id uint64, w, h int) (restore func(), err error) {
 	old := win.b
 	err = axWithWindow(win, func(el uintptr) error {
 		if !axSetPoint(el, pos) || !axSetSize(el, size) {
-			return errors.New("the app didn't let Orbit resize its window")
+			return errors.New("the app didn't let Coorbit resize its window")
 		}
 		return nil
 	})

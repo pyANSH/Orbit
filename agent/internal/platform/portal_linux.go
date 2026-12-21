@@ -474,7 +474,7 @@ func portalInput(m Monitor, evs []InputEvent) error {
 			if s.remote {
 				return fmt.Errorf("the screen sharing dialog didn't allow remote control; %w", errNoUinput)
 			}
-			return fmt.Errorf("this desktop's portal has no remote control (RemoteDesktop) Orbit can keep; %w", errNoUinput)
+			return fmt.Errorf("this desktop's portal has no remote control (RemoteDesktop) Coorbit can keep; %w", errNoUinput)
 		}
 		return uinputSend(m, s.mons, evs)
 	}

@@ -156,14 +156,14 @@ describe('the page that is printed', () => {
   it('escapes names and values', () => {
     expect(paperHtml([['<b>', '<img src=x onerror=alert(1)>']], [], '', '')).not.toMatch(/<b>|<img/);
   });
-  it('paints the page margins white itself (Orbit’s window paints them in its dark background otherwise)', () => {
+  it('paints the page margins white itself (Coorbit’s window paints them in its dark background otherwise)', () => {
     const css = readFileSync(new URL('../src/lib/print.css', import.meta.url), 'utf8');
     expect(css).toMatch(/@page\s*{[^}]*background:\s*#fff/);
   });
 });
 
 describe('Download as PDF', () => {
-  it('the Orbit window on Windows saves it; browsers print; the Mac window has none', () => {
+  it('the Coorbit window on Windows saves it; browsers print; the Mac window has none', () => {
     expect(pdfWay(['Not A(Brand', 'Microsoft Edge', 'Microsoft Edge WebView2', 'Chromium'], 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0')).toBe('window');
     expect(pdfWay(['Microsoft Edge', 'Chromium'], 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0')).toBe('print');
     expect(pdfWay([], 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15')).toBe('print'); // Safari

@@ -53,7 +53,7 @@
         {:else}
           <small class="none">{q.trim() ? 'None match.' : 'None yet.'}</small>
         {/each}
-        <small>Kept up to {w.max}; past that the least used go first. They stay on this PC. Orbit can’t see what you change in other apps after a dictation.</small>
+        <small>Kept up to {w.max}; past that the least used go first. They stay on this PC. Coorbit can’t see what you change in other apps after a dictation.</small>
         {#if w.words.length}
           <button type="button" class="btn sm ghost press danger" disabled={busy} onclick={removeAll}>Delete all</button>
         {/if}

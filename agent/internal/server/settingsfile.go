@@ -205,10 +205,10 @@ func (s *Server) putSettingsFile(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case doc.Orbit != "settings" || doc.Settings == nil:
-		writeErr(w, http.StatusBadRequest, `that isn't an Orbit settings file: it has "orbit": "settings" and an object "settings"`)
+		writeErr(w, http.StatusBadRequest, `that isn't a Coorbit settings file: it has "orbit": "settings" and an object "settings"`)
 		return
 	case doc.Version > settingsFileVersion:
-		writeErr(w, http.StatusBadRequest, "that file is from a newer Orbit: update Orbit first")
+		writeErr(w, http.StatusBadRequest, "that file is from a newer Coorbit: update Coorbit first")
 		return
 	}
 	settingsFileMu.Lock()
@@ -453,21 +453,21 @@ func (s *Server) settingsPrompt() string {
 	c := s.cfg.Get()
 	now := s.settingsNow(c)
 	var b strings.Builder
-	b.WriteString(`Help me set up Orbit, the app that joins my computers and phones. Orbit reads its settings from one JSON file, and I want you to write that file for me.
+	b.WriteString(`Help me set up Coorbit, the app that joins my computers and phones. Coorbit reads its settings from one JSON file, and I want you to write that file for me.
 
 How to do it:
-1. Ask me first. Find out what I use Orbit for and what I want different: a few short questions at a time, in plain words, with choices where you can. Don't read the list below out to me and don't ask about every key.
+1. Ask me first. Find out what I use Coorbit for and what I want different: a few short questions at a time, in plain words, with choices where you can. Don't read the list below out to me and don't ask about every key.
 2. When you know enough, say in a few lines what you will change, and ask me if that is right.
 3. Then give me back exactly one JSON file in one code block, with nothing else in it:
 
 {"orbit": "settings", "version": 1, "settings": {"island.media": true, "theme.mode": "dark"}}
 
 Rules for the file:
-- Use only keys from the list below, written exactly as they are there, and only values of the kind that is stated. One wrong value and Orbit refuses the whole file.
+- Use only keys from the list below, written exactly as they are there, and only values of the kind that is stated. One wrong value and Coorbit refuses the whole file.
 - Put in only what should change. A key that isn't in the file stays as it is.
-- Don't invent keys. Devices, permissions, networks, passwords, folders, commands and whatever lets another device see or control this PC are not in this file: tell me to change those in Orbit itself.
+- Don't invent keys. Devices, permissions, networks, passwords, folders, commands and whatever lets another device see or control this PC are not in this file: tell me to change those in Coorbit itself.
 
-I will paste the file into Orbit (Settings, Settings file). Orbit shows me what would change before anything does.
+I will paste the file into Coorbit (Settings, Settings file). Coorbit shows me what would change before anything does.
 
 The settings (key: what it takes, what it does, what it is now):
 `)

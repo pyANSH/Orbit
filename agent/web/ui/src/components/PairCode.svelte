@@ -103,11 +103,11 @@
       {#if !code.lanCode}<p class="mono big" aria-label={`Pairing code ${code.display.split('').join(' ')}`}>{code.display}</p>{/if}
       <div class="ttl" aria-hidden="true"><i style:--f={Math.max(0, Math.min(1, left / Math.max(total, 300)))}></i></div>
       <p class="hint">Expires in {countdown(left)} · works once</p>
-      <p class="hint">Scan it with Orbit on your phone: Orbit → <b>Add</b> → <b>Scan QR</b> (iPhone: the Camera app works too).</p>
+      <p class="hint">Scan it with Coorbit on your phone: Coorbit → <b>Add</b> → <b>Scan QR</b> (iPhone: the Camera app works too).</p>
       {#if code.lanCode}
         <!-- the home network code (PROTOCOL 20.1b): Android phones and other PCs type it; the iPhone scans only -->
         <div class="typed" id="pair-lancode">
-          <small>Or type this code in Orbit on your Android phone, or on another PC</small>
+          <small>Or type this code in Coorbit on your Android phone, or on another PC</small>
           <p class="mono lan" aria-label={`Home network code ${code.lanCode.replace(/-/g, '').split('').join(' ')}`}>
             {#each code.lanCode.split('-') as g, k (k)}<span>{g}</span>{/each}
           </p>
@@ -119,9 +119,9 @@
   {:else}
     <div class="start">
       <span class="qi"><Icon name="qr" size={26} /></span>
-      <p class="hint">{code ? 'The code expired. Codes work for 5 minutes and only once.' : 'Show a one-time code, then scan it with Orbit on your phone, or type it on your phone or another PC.'}</p>
+      <p class="hint">{code ? 'The code expired. Codes work for 5 minutes and only once.' : 'Show a one-time code, then scan it with Coorbit on your phone, or type it on your phone or another PC.'}</p>
       {#if noWay && away.ask}
-        <p role="alert"><b>{askLine(away.ask)}</b> Orbit pairs your phone over it.</p>
+        <p role="alert"><b>{askLine(away.ask)}</b> Coorbit pairs your phone over it.</p>
         <button type="button" class="btn primary press" onclick={markHome} disabled={busy}>{#if busy}<span class="spin"></span>{/if}Yes, it’s my home network</button>
       {:else if err}<p class="err" role="alert">{err}</p>{/if}
       {#if noWay}<p class="hint">Or add Tailscale to pair from anywhere (Settings → Connections → Away from home).</p>{/if}

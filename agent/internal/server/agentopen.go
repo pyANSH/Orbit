@@ -101,7 +101,7 @@ func cmpErr(a, b error) error {
 func agentOpenOf(in *AgentOpen, agent string) *AgentOpen {
 	o, err := cleanOpen(in)
 	if err != nil {
-		logf("agents: %s sent an app to open that Orbit doesn't open: %v", platform.CleanDisplay(agent, 60), err)
+		logf("agents: %s sent an app to open that Coorbit doesn't open: %v", platform.CleanDisplay(agent, 60), err)
 		return nil
 	}
 	return o

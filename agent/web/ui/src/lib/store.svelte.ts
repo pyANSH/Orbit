@@ -124,7 +124,7 @@ export async function loadDevices(refresh = false) {
     settleOverrides();
   } catch (e) {
     const err = e as ApiError;
-    if (!err.cancelled && err.status !== 423) conn.error = err.status ? `Orbit couldn’t load your devices (${err.message})` : "Can’t reach Orbit. Trying again…";
+    if (!err.cancelled && err.status !== 423) conn.error = err.status ? `Coorbit couldn’t load your devices (${err.message})` : "Can’t reach Coorbit. Trying again…";
   }
 }
 
@@ -439,7 +439,7 @@ export function actState(id: string, a: string): '' | 'busy' | 'done' | 'failed'
 
 // allowLan: the click that lets the OS ask for the home-network firewall rule (V3-API 5, lanPrompt).
 export async function allowLan() {
-  try { await post('/api/connections/lan/allow', {}, { timeout: 30000 }); applyEvent(live, 'config', { lanPrompt: false }); toast(host.win ? 'Home network on — Windows may ask you to allow Orbit' : host.lanAsk ? `Home network on — ${host.lanAsk}` : 'Home network on'); return true; }
+  try { await post('/api/connections/lan/allow', {}, { timeout: 30000 }); applyEvent(live, 'config', { lanPrompt: false }); toast(host.win ? 'Home network on — Windows may ask you to allow Coorbit' : host.lanAsk ? `Home network on — ${host.lanAsk}` : 'Home network on'); return true; }
   catch (e) { toast((e as Error).message, { error: true }); return false; }
 }
 

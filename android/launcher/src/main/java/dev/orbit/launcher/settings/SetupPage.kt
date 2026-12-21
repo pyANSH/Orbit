@@ -52,7 +52,7 @@ import dev.orbit.launcher.ui.rememberHaptics
 import dev.orbit.ui.Orbit
 
 /** Said on the first page of setup and in Routines settings. */
-const val ROUTINE_PRIVACY = "This stays on your phone. Orbit Launcher has no internet permission, so nothing you answer or open can be shared with anyone."
+const val ROUTINE_PRIVACY = "This stays on your phone. Coorbit Launcher has no internet permission, so nothing you answer or open can be shared with anyone."
 
 /**
  * The first-run questions for Routines: a few short pages, skippable at any time (Skip, or Back). What fills your
@@ -121,7 +121,7 @@ fun SetupPage(onWifi: Boolean, onDone: (SetupAnswers, PlaceKind?) -> Unit, onSki
                         if (onWifi) {
                             Gap(h = 12.dp)
                             Text("Use this Wi-Fi as…", style = MaterialTheme.typography.titleMedium, color = c.text)
-                            Text("Optional. Work then shows on your home and work Wi-Fi: mark this one here, and the other in Launcher settings when you are there. Orbit keeps a scrambled code of how the network is set up, not its name; two networks set up alike can look the same.",
+                            Text("Optional. Work then shows on your home and work Wi-Fi: mark this one here, and the other in Launcher settings when you are there. Coorbit keeps a scrambled code of how the network is set up, not its name; two networks set up alike can look the same.",
                                 style = MaterialTheme.typography.bodySmall, color = c.muted)
                             Gap(h = 8.dp)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -131,7 +131,7 @@ fun SetupPage(onWifi: Boolean, onDone: (SetupAnswers, PlaceKind?) -> Unit, onSki
                             }
                         }
                         Gap(h = 16.dp)
-                        Text("$ROUTINE_PRIVACY What Orbit learns is kept for 60 days at most, and Launcher settings can clear it.", style = MaterialTheme.typography.bodyMedium, color = c.faint)
+                        Text("$ROUTINE_PRIVACY What Coorbit learns is kept for 60 days at most, and Launcher settings can clear it.", style = MaterialTheme.typography.bodyMedium, color = c.faint)
                     }
                 }
             }

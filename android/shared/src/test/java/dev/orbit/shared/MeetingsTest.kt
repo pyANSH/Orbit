@@ -93,7 +93,7 @@ class MeetingsTest {
     @Test fun earlyNotesAndHandWrittenRows() {
         val early = list().single { it.id == "Meetings/2026-11-20 11-17 Meeting" }
         assertEquals("Meetings/2026-11-20 11-17 Meeting/notes.md", early.notes)
-        assertEquals("Meeting", early.title, "Orbit's old “no title” title isn't shown")
+        assertEquals("Meeting", early.title, "Coorbit's old “no title” title isn't shown")
         val dana = list().single { it.title == "Kick-off with Dana" }
         assertEquals("Meetings/Kick-off with Dana.md", dana.id)
         assertNull(dana.folder)

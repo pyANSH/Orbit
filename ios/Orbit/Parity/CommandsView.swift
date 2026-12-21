@@ -20,7 +20,7 @@ struct CommandsView: View {
             }
             if loaded && list.isEmpty && error == nil {
                 Section {
-                    Text("No commands for phones on \(device.name). Save one in Orbit on \(device.name), Settings → Commands, and turn on Phones can run this.")
+                    Text("No commands for phones on \(device.name). Save one in Coorbit on \(device.name), Settings → Commands, and turn on Phones can run this.")
                         .foregroundStyle(.secondary)
                 }
             }

@@ -80,12 +80,12 @@ func (s *Server) launcherGate(h http.HandlerFunc) http.Handler {
 		default:
 			if !s.dashboardHost(r) || !s.sameOrigin(r) {
 				logf("launcher: %s %s refused: not the dashboard's origin (host %q, origin %q)", r.Method, r.URL.Path, r.Host, r.Header.Get("Origin"))
-				writeErr(w, http.StatusForbidden, "only available in the Orbit window on this PC")
+				writeErr(w, http.StatusForbidden, "only available in the Coorbit window on this PC")
 				return
 			}
 			if ok, err := s.peerIsUser(r); !ok {
 				logf("launcher: loopback peer is not this OS user (%v)", err)
-				writeErr(w, http.StatusForbidden, "only available in the Orbit window on this PC")
+				writeErr(w, http.StatusForbidden, "only available in the Coorbit window on this PC")
 				return
 			}
 		}

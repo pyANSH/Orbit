@@ -34,7 +34,7 @@
   let os = $state<OSPerm[] | null>(null);
   const loadOS = () => api('/api/os/perms').then((r) => (os = normOSPerms(r.perms))).catch(() => (os = []));
   async function openOS(p: OSPerm) {
-    try { await post(`/api/os/perms/${enc(p.id)}/open`, {}); toast(`Turn on Orbit under ${p.label}, then come back here`); }
+    try { await post(`/api/os/perms/${enc(p.id)}/open`, {}); toast(`Turn on Coorbit under ${p.label}, then come back here`); }
     catch (e) { toast((e as Error).message, { error: true }); }
   }
   const done = () => markDone('perms');

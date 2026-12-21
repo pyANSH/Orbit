@@ -50,7 +50,7 @@ export interface OrbitHost { x: number; y: number; angle: number; labelAbove: bo
  * this computer's ring, a host's and an accessory's; radius: the orbit. shown: how many hosts are on the orbit; the
  * rest (more) are listed under it. selfMoons: this computer's accessories, on a small arc over it.
  */
-export interface Orbit { size: number; centre: number; bubble: number; moon: number; radius: number; shown: number; more: number; hosts: OrbitHost[]; selfMoons: Pt[] }
+export interface Coorbit { size: number; centre: number; bubble: number; moon: number; radius: number; shown: number; more: number; hosts: OrbitHost[]; selfMoons: Pt[] }
 
 export const ORBIT_MIN = 440, ORBIT_MAX = 600;
 /** Narrower than this the orbit has no room for the names: the Rings style draws Groups instead (the phone falls back the same way). */
@@ -68,7 +68,7 @@ export const orbitSlots = (size: number) => (size >= 580 ? 10 : 8); // ten only 
  * stage `width` px wide (clamped to ORBIT_MIN..ORBIT_MAX; see orbitFits). The first host sits at 12 o'clock, the rest clockwise;
  * two hosts sit left and right. Bubbles shrink as hosts grow so neighbours keep a gap.
  */
-export function orbit(kids: number[], selfKids: number, width: number): Orbit {
+export function orbit(kids: number[], selfKids: number, width: number): Coorbit {
   const size = Math.max(ORBIT_MIN, Math.min(ORBIT_MAX, Math.floor(Number.isFinite(width) ? width : ORBIT_MIN)));
   const slots = orbitSlots(size), n = Math.min(kids.length, slots), more = kids.length - n;
   const centre = Math.round(Math.max(72, Math.min(112, size * 0.2)));

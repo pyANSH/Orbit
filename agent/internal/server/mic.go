@@ -205,7 +205,7 @@ func (s *Server) startMic(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "unknown device")
 		return
 	case dev.Source == "self" || !dev.Agent:
-		writeErr(w, http.StatusBadRequest, "the mic goes to another PC running Orbit")
+		writeErr(w, http.StatusBadRequest, "the mic goes to another PC running Coorbit")
 		return
 	case dev.Host == "":
 		writeErr(w, http.StatusBadGateway, dev.Name+" has no address")
@@ -290,7 +290,7 @@ func (s *Server) startMic(w http.ResponseWriter, r *http.Request) {
 		case http.StatusUnauthorized:
 			writeErr(w, http.StatusBadGateway, "this PC isn't paired with "+dev.Name+" — pair them first")
 		case http.StatusNotFound, http.StatusMethodNotAllowed:
-			writeErr(w, http.StatusNotImplemented, "Update Orbit on "+dev.Name+" to use its microphone")
+			writeErr(w, http.StatusNotImplemented, "Update Coorbit on "+dev.Name+" to use its microphone")
 		default:
 			writeErr(w, cmp.Or(resp.StatusCode, http.StatusBadGateway), cmp.Or(e.Error, "the mic was refused"))
 		}

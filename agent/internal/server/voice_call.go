@@ -253,7 +253,7 @@ func (v *voiceState) callHandled() {
 
 // callCard says on the island that Orbit started listening by itself; Cancel stops that meeting.
 func (v *voiceState) callCard(r *meetRun) {
-	v.s.ShowCard(platform.IslandCard{ID: callCardID, Kind: "info", Icon: "mic", Title: "Meeting detected", Text: "Orbit is listening",
+	v.s.ShowCard(platform.IslandCard{ID: callCardID, Kind: "info", Icon: "mic", Title: "Meeting detected", Text: "Coorbit is listening",
 		Accent: "live", Sticky: true, Until: time.Now().Add(callCardOn), Buttons: []platform.IslandButton{{ID: "cancel", Label: "Cancel"}}},
 		func(b string) {
 			if b == "cancel" && v.meetNow() == r && v.meetStop("") {
@@ -271,9 +271,9 @@ func (v *voiceState) callOffer(now time.Time, app string) {
 	v.meet.call.ask = a
 	v.meet.mu.Unlock()
 	mc := v.s.cfg.Get().Voice.Meeting
-	does, text := "listen", "Orbit can listen to it" // what a started meeting does (recorded: PROTOCOL 49.9)
+	does, text := "listen", "Coorbit can listen to it" // what a started meeting does (recorded: PROTOCOL 49.9)
 	if mc.Record {
-		does, text = "record", "Orbit can record it"
+		does, text = "record", "Coorbit can record it"
 	}
 	if k := v.s.launcherKeyName(); k != "" && mc.HotkeyOn() {
 		text = "Press " + k + " to " + does

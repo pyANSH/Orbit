@@ -143,6 +143,6 @@ final class SetupTourTests: XCTestCase {
 
     func testFooterWords() {
         XCTAssertTrue(Features.wordProblems(SetupTour.footer).isEmpty)
-        XCTAssertTrue(SetupTour.footer.hasPrefix("Orbit has no cloud."))
+        XCTAssertTrue(SetupTour.footer.hasPrefix("Coorbit has no cloud."))
     }
 }

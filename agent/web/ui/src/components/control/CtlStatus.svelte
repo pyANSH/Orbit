@@ -18,7 +18,7 @@
   const next = $derived(comingUp(self?.upcoming, tick)[0]);
   const pills = $derived([
     dndPaused() && { icon: 'moon', text: 'Do Not Disturb' },
-    saverOf(self) && { icon: 'eco', text: 'Orbit power saver' },
+    saverOf(self) && { icon: 'eco', text: 'Coorbit power saver' },
     self?.codingMode?.on && { icon: 'leaf', text: 'Coding mode' },
     self?.gaming && { icon: 'gamepad', text: 'Gaming mode' },
     priv.v?.on && { icon: 'hide', text: 'Privacy mode' },

@@ -16,7 +16,7 @@ import (
 // over the per-user named pipe ("saver <verb>"); it answers "ok <state, lines joined by " · ">" or "err <message>".
 
 const saverUsage = `usage: Orbit.exe saver on | off | toggle | status
-  on        turn Orbit power saver on (Orbit itself uses as little as it can)
+  on        turn Coorbit power saver on (Coorbit itself uses as little as it can)
   off       turn it off: voice and meeting reading come back
   toggle    on when off, off when on
   status    say whether it is on`
@@ -45,7 +45,7 @@ func runSaver(args []string) int {
 	resp, err := platform.PipeCall("saver "+verb, 10*time.Second)
 	switch {
 	case errors.Is(err, platform.ErrNotRunning), errors.Is(err, platform.ErrUnsupported):
-		fmt.Fprintln(os.Stderr, "saver: Orbit isn't running. Start it, then try again.")
+		fmt.Fprintln(os.Stderr, "saver: Coorbit isn't running. Start it, then try again.")
 		return 1
 	case err != nil:
 		fmt.Fprintln(os.Stderr, "saver:", err)
@@ -57,7 +57,7 @@ func runSaver(args []string) int {
 	}
 	text, ok := strings.CutPrefix(resp, "ok ")
 	if !ok {
-		fmt.Fprintln(os.Stderr, "saver: Orbit is too old for this (update it)")
+		fmt.Fprintln(os.Stderr, "saver: Coorbit is too old for this (update it)")
 		return 1
 	}
 	fmt.Println(strings.ReplaceAll(text, " · ", "\n"))
@@ -72,7 +72,7 @@ func saverPipe(cmd string) (resp string, handled bool) {
 	}
 	srv := jobSrv.Load()
 	if srv == nil {
-		return "err Orbit is still starting", true
+		return "err Coorbit is still starting", true
 	}
 	if _, err := saverVerb([]string{verb}); err != nil {
 		return "err bad command", true

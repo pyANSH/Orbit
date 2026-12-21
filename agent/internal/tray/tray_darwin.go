@@ -160,7 +160,7 @@ func build() {
 		cocoa.Send(img, "setTemplate:", true) // follows light/dark menu bars and the highlight
 		cocoa.Send(btn, "setImage:", img)
 	} else {
-		cocoa.Send(btn, "setTitle:", cocoa.String("Orbit"))
+		cocoa.Send(btn, "setTitle:", cocoa.String("Coorbit"))
 	}
 	cocoa.Send(btn, "setTarget:", target)
 	cocoa.Send(btn, "setAction:", cocoa.Sel("click:"))
@@ -169,7 +169,7 @@ func build() {
 
 	menu = cocoa.Retain(newMenu())
 	cocoa.Send(menu, "setDelegate:", target)
-	add(menu, "Open Orbit", "o", h.OnOpen)
+	add(menu, "Open Coorbit", "o", h.OnOpen)
 	if h.OnSearch != nil {
 		add(menu, "Quick Search…", "", h.OnSearch) // the quick launcher (PROTOCOL 23.4)
 	}
@@ -196,7 +196,7 @@ func build() {
 		mu.Unlock()
 	}
 	if h.OnSaver != nil {
-		si := add(menu, "Orbit Power Saver", "", h.OnSaver)
+		si := add(menu, "Coorbit Power Saver", "", h.OnSaver)
 		mu.Lock()
 		saverItem = si
 		mu.Unlock()
@@ -223,7 +223,7 @@ func build() {
 			}
 		}()
 	})
-	add(menu, "Quit Orbit", "q", func() {
+	add(menu, "Quit Coorbit", "q", func() {
 		go func() {
 			if h.OnQuit != nil {
 				h.OnQuit()
@@ -325,7 +325,7 @@ func autostart() bool { return h.Autostart != nil && h.Autostart() }
 
 func orDefault(s string) string {
 	if s == "" {
-		return "Orbit"
+		return "Coorbit"
 	}
 	return s
 }

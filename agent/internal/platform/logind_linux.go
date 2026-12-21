@@ -124,7 +124,7 @@ func logindInhibit(what, why string) (*os.File, error) {
 		return nil, err
 	}
 	var fd dbus.UnixFD
-	if err := dbusCall(conn, login1, login1Path, login1Mgr+".Inhibit", []any{&fd}, what, "Orbit", why, "block"); err != nil {
+	if err := dbusCall(conn, login1, login1Path, login1Mgr+".Inhibit", []any{&fd}, what, "Coorbit", why, "block"); err != nil {
 		return nil, fmt.Errorf("logind inhibit: %w", err)
 	}
 	return os.NewFile(uintptr(fd), "logind-inhibit"), nil

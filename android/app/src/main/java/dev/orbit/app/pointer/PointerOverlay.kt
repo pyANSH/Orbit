@@ -65,7 +65,7 @@ internal class PointerOverlay(private val app: Context, private val service: Con
         return try {
             task.get(WAIT_MS, TimeUnit.MILLISECONDS)
         } catch (t: Throwable) {
-            "the Orbit app didn't draw the pointer in time"
+            "the Coorbit app didn't draw the pointer in time"
         }
     }
 
@@ -87,7 +87,7 @@ internal class PointerOverlay(private val app: Context, private val service: Con
     private fun place(x: Float, y: Float): String? {
         if (service == null && !Settings.canDrawOverlays(app)) {
             remove()
-            return "Orbit isn't allowed to display over other apps (appops SYSTEM_ALERT_WINDOW is not allowed)"
+            return "Coorbit isn't allowed to display over other apps (appops SYSTEM_ALERT_WINDOW is not allowed)"
         }
         try {
             val wm = wm ?: windowManager().also { wm = it }
@@ -150,7 +150,7 @@ internal class PointerOverlay(private val app: Context, private val service: Con
         PixelFormat.TRANSLUCENT,
     ).apply {
         gravity = Gravity.TOP or Gravity.LEFT
-        title = "Orbit pointer"
+        title = "Coorbit pointer"
         windowAnimations = 0
         // place it on the cutout's side too: x, y are of the whole screen
         if (Build.VERSION.SDK_INT >= 30) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS

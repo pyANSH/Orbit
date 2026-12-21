@@ -117,14 +117,14 @@ func cmdSend(args []string) int {
 		fmt.Fprintln(os.Stderr, "send:", err)
 		fmt.Fprintln(os.Stderr, "usage: Orbit.exe send --device <id> [--text <text>] [<file>…]")
 		if !errors.Is(err, flag.ErrHelp) {
-			platform.Alert("Orbit", "Couldn't send: "+err.Error())
+			platform.Alert("Coorbit", "Couldn't send: "+err.Error())
 		}
 		return 2
 	}
 	dir := filepath.Join(platform.DataDir(), sendJobDir)
 	id, err := writeSendJob(dir, job)
 	if err != nil {
-		platform.Alert("Orbit", "Couldn't send: "+err.Error())
+		platform.Alert("Coorbit", "Couldn't send: "+err.Error())
 		return 1
 	}
 	cmd := "send " + id
@@ -144,13 +144,13 @@ func cmdSend(args []string) int {
 		return 0
 	}
 	os.Remove(filepath.Join(dir, id+".json"))
-	msg := "Orbit isn't running."
+	msg := "Coorbit isn't running."
 	if err == nil {
-		msg = "Orbit refused it (" + resp + ")."
+		msg = "Coorbit refused it (" + resp + ")."
 	}
 	platform.AttachConsole()
 	fmt.Fprintln(os.Stderr, "send:", msg)
-	platform.Alert("Orbit", "Couldn't send: "+msg)
+	platform.Alert("Coorbit", "Couldn't send: "+msg)
 	return 1
 }
 

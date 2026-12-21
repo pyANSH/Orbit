@@ -13,7 +13,7 @@ const raw = {
 };
 
 describe('your words', () => {
-  it('reads the list as sent (newest first), and nothing from an older Orbit', () => {
+  it('reads the list as sent (newest first), and nothing from an older Coorbit', () => {
     expect(wordsOf(null)).toBeNull();
     expect(wordsOf({ max: 500 })).toBeNull();
     const w = wordsOf(raw)!;

@@ -95,7 +95,7 @@ func Consent(peerName, perm, detail string) (allow, always bool) {
 	if content != "" {
 		content += "\n\n"
 	}
-	content += "Only allow this if you are expecting it. Orbit denies automatically if you don't answer."
+	content += "Only allow this if you are expecting it. Coorbit denies automatically if you don't answer."
 	if procTaskDialogIndirect.Find() == nil {
 		allow, always, err := consentTaskDialog(main, content)
 		if err == nil {
@@ -104,7 +104,7 @@ func Consent(peerName, perm, detail string) (allow, always bool) {
 		}
 		log.Printf("consent: task dialog: %v", err)
 	}
-	r, _, _ := procMessageBoxTimeoutW.Call(0, uintptr(unsafe.Pointer(wstr(main+"\n\n"+content))), uintptr(unsafe.Pointer(wstr("Orbit"))),
+	r, _, _ := procMessageBoxTimeoutW.Call(0, uintptr(unsafe.Pointer(wstr(main+"\n\n"+content))), uintptr(unsafe.Pointer(wstr("Coorbit"))),
 		mbYesNoDefault2|mbSetForeground|mbTopmost, 0, uintptr(consentTimeout/time.Millisecond))
 	allow = r == idYes
 	log.Printf("consent: %s %s", perm, map[bool]string{true: "allowed", false: "denied"}[allow])
@@ -115,7 +115,7 @@ func Consent(peerName, perm, detail string) (allow, always bool) {
 // commctrl.h, so it is laid out by hand (every field sits on a 4-byte boundary, so pack 1 = pack 4).
 func consentTaskDialog(main, content string) (allow, always bool, err error) {
 	ps := unsafe.Sizeof(uintptr(0))
-	strs := []*uint16{wstr("Orbit"), wstr(main), wstr(content), wstr("Always allow this device"), wstr(footer(consentTimeout)),
+	strs := []*uint16{wstr("Coorbit"), wstr(main), wstr(content), wstr("Always allow this device"), wstr(footer(consentTimeout)),
 		wstr("Allow"), wstr("Deny")}
 	// TASKDIALOG_BUTTON {int id; PCWSTR text} — packed too.
 	btnSize := 4 + ps

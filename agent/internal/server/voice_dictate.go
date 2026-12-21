@@ -82,7 +82,7 @@ const (
 	dictCantType   = "Couldn’t type it here"
 	dictKeysHeld   = "Let go of the keys to type: copy it instead"
 	dictAdminTitle = "Can’t type into a window run as administrator"
-	dictNoAccess   = "Allow Orbit in Accessibility to type: copy it instead"
+	dictNoAccess   = "Allow Coorbit in Accessibility to type: copy it instead"
 	dictIslandTill = "Click where the text should go, then dictate again"
 )
 
@@ -273,7 +273,7 @@ func dictKeyErr(role string, c config.VoiceDictation, err error) string {
 		return name + " is used by another app"
 	}
 	if errors.Is(err, platform.ErrDictAccess) {
-		return name + " needs Accessibility: turn Orbit on in System Settings → Privacy & Security → Accessibility"
+		return name + " needs Accessibility: turn Coorbit on in System Settings → Privacy & Security → Accessibility"
 	}
 	return "Couldn’t set up " + name
 }

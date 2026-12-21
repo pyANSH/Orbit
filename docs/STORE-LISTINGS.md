@@ -7,26 +7,26 @@ Play permissions), [BUILDING.md](BUILDING.md) (TestFlight upload).
 
 ## Every store
 
-- **Licence and source.** Say in every listing that Orbit is free software under the GNU GPL v3.0 or later and link
+- **Licence and source.** Say in every listing that Coorbit is free software under the GNU GPL v3.0 or later and link
   the source: `https://github.com/pyANSH/Orbit`. The store build must be built from a tagged release whose source is
   on that page.
 - **Name.** The listing name is the one the maintainer picks; don't put another company's product name into it
-  (no "Orbit for Tailscale", no "Orbit Phone Link").
+  (no "Coorbit for Tailscale", no "Coorbit Phone Link").
 - **No "Pomodoro".** It is a registered trademark whose owner asks app makers for a licence. The feature is called
   *focus timer*; say "focus timer" in names, subtitles, descriptions, keywords, screenshots and release notes.
-- **No "Dynamic Island".** It is Apple's name. Orbit's is *the island*. Don't compare Orbit's island to Apple's in a
+- **No "Dynamic Island".** It is Apple's name. Coorbit's is *the island*. Don't compare Coorbit's island to Apple's in a
   listing either.
-- **Other companies' names** only to say what Orbit works with: "works over Tailscale", "Ask Claude needs Claude
-  Code on your own account", "rings your phone". Never present another product's feature as Orbit's (Phone Link,
-  AirDrop, Continuity, Find My, Quick Share), and never use another company's logo. Orbit is not affiliated with or
+- **Other companies' names** only to say what Coorbit works with: "works over Tailscale", "Ask Claude needs Claude
+  Code on your own account", "rings your phone". Never present another product's feature as Coorbit's (Phone Link,
+  AirDrop, Continuity, Find My, Quick Share), and never use another company's logo. Coorbit is not affiliated with or
   endorsed by any of them ([TRADEMARK.md](../TRADEMARK.md)).
-- **Platform names.** "Orbit for iPhone", "Orbit for Android", "Orbit for Windows": the platform comes after "for",
-  never in front of Orbit's name ("iPhone Orbit") or as part of it.
+- **Platform names.** "Coorbit for iPhone", "Coorbit for Android", "Coorbit for Windows": the platform comes after "for",
+  never in front of Coorbit's name ("iPhone Coorbit") or as part of it.
 - **Store badges** (README, site, social posts): only the official badge artwork from Apple, Google or Microsoft,
   unchanged, at the sizes and spacing their guidelines give, with the legal line they ask for, linking to the live
   listing. No badge before the listing is live, and no home-made "Get it on …" buttons.
-- **Screenshots and video** show Orbit's own screens. Use demo data: no real people's names, messages or numbers, no
-  album art or app icons that aren't Orbit's, no other company's logo as the main subject.
+- **Screenshots and video** show Coorbit's own screens. Use demo data: no real people's names, messages or numbers, no
+  album art or app icons that aren't Coorbit's, no other company's logo as the main subject.
 - **The natural voice is not open source.** It is an optional download under its own licence (OpenRAIL-M, with use
   restrictions). Never call it open source or free software, never bundle it in a store package, and say "optional
   download" when it is mentioned.
@@ -39,7 +39,7 @@ Play permissions), [BUILDING.md](BUILDING.md) (TestFlight upload).
 - Partner Center → the Store listing's **Additional license terms**: "GNU General Public License v3.0 or later:
   https://github.com/pyANSH/Orbit/blob/main/LICENSE. Source code: https://github.com/pyANSH/Orbit". Without it,
   Microsoft's Standard Application License Terms apply, and they limit copying.
-- The description starts by saying that Orbit needs Tailscale (policy 10.2.4, [WINDOWS-STORE.md](WINDOWS-STORE.md)).
+- The description starts by saying that Coorbit needs Tailscale (policy 10.2.4, [WINDOWS-STORE.md](WINDOWS-STORE.md)).
 - Privacy policy URL: `https://github.com/pyANSH/Orbit/blob/main/PRIVACY.md`.
 
 ## Google Play

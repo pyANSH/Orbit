@@ -374,7 +374,7 @@ func New(opt Options) *Server {
 		panic(err)
 	}
 	if s.index, err = fs.ReadFile(sub, "index.html"); err != nil {
-		s.index = []byte(`<!doctype html><title>Orbit</title><p>Dashboard missing from this build.`)
+		s.index = []byte(`<!doctype html><title>Coorbit</title><p>Dashboard missing from this build.`)
 	}
 	s.static = http.FileServerFS(sub)
 	s.routes()

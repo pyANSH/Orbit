@@ -127,7 +127,7 @@ func onReady(h Handler) {
 		systray.SetIcon(icon)
 	}
 	systray.SetOnTapped(func() { tapped(h) }) // left click
-	open := systray.AddMenuItem("Open Orbit", "")
+	open := systray.AddMenuItem("Open Coorbit", "")
 	search := systray.AddMenuItem(searchLabel(""), "Search and run anything, like the dashboard's Ctrl+K")
 	if h.OnSearch == nil {
 		search.Hide()
@@ -147,12 +147,12 @@ func onReady(h Handler) {
 	coding2h.Hide()
 	saver := addSaver(h)
 	systray.AddSeparator()
-	power := systray.AddMenuItem(powerLabel(offNow), "Orbit stops syncing and showing anything until you turn it on")
+	power := systray.AddMenuItem(powerLabel(offNow), "Coorbit stops syncing and showing anything until you turn it on")
 	if h.OnPower == nil {
 		power.Hide()
 	}
 	auto := systray.AddMenuItemCheckbox("Start with Windows", "", autostart(h))
-	quit := systray.AddMenuItem("Quit Orbit", "")
+	quit := systray.AddMenuItem("Quit Coorbit", "")
 
 	refresh := func() {
 		if want := autostart(h); want != auto.Checked() {
@@ -287,7 +287,7 @@ func applyScenesLocked() {
 	}
 	sceneKids = nil
 	if len(scenesWant) == 0 {
-		k := scenesItem.AddSubMenuItem("No shortcuts yet", "Create shortcuts in Orbit")
+		k := scenesItem.AddSubMenuItem("No shortcuts yet", "Create shortcuts in Coorbit")
 		k.Disable()
 		sceneKids = append(sceneKids, k)
 	}
@@ -476,7 +476,7 @@ func Quit() {
 // clip fits the tooltip into NOTIFYICONDATA.szTip (128 UTF-16 units including the terminator).
 func clip(s string) string {
 	if s == "" {
-		return "Orbit"
+		return "Coorbit"
 	}
 	u := utf16.Encode([]rune(s))
 	if len(u) <= 127 {

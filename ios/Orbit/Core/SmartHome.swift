@@ -228,8 +228,8 @@ enum SmartHome {
         guard let a = e as? APIError else { return e.localizedDescription }
         switch a.status {
         case 409: return "Home isn’t running on \(pc)."
-        case 403: return "\(pc) didn’t allow Home for this iPhone. Allow it in Orbit on \(pc)."
-        case 404: return "Update Orbit on \(pc) to use Home from this iPhone."
+        case 403: return "\(pc) didn’t allow Home for this iPhone. Allow it in Coorbit on \(pc)."
+        case 404: return "Update Coorbit on \(pc) to use Home from this iPhone."
         default: return a.localizedDescription
         }
     }

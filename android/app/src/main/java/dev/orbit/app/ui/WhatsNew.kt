@@ -46,7 +46,7 @@ fun WhatsNewSheet(current: String, onDismiss: () -> Unit) {
             item(key = "head") {
                 Column(Modifier.padding(top = 4.dp, bottom = 12.dp)) {
                     Text("All release notes", style = MaterialTheme.typography.titleLarge, color = c.text)
-                    Text("Orbit $current", style = MaterialTheme.typography.bodySmall, color = c.muted)
+                    Text("Coorbit $current", style = MaterialTheme.typography.bodySmall, color = c.muted)
                 }
             }
             if (list.isEmpty()) item(key = "none") {

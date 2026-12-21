@@ -180,7 +180,7 @@ func (v *voiceState) notesWrite(d recDone) (notesOut, error) {
 			if _, cerr := claudecode.Args(with); cerr != nil {
 				return notesOut{}, errors.New("couldn't start Claude Code: " + err.Error())
 			}
-			logf("voice: the meeting's folder isn't reachable from where Claude Code runs: its notes are written from a copy in Orbit's data folder")
+			logf("voice: the meeting's folder isn't reachable from where Claude Code runs: its notes are written from a copy in Coorbit's data folder")
 			at, copied = cp, true
 		}
 		o = with
@@ -234,7 +234,7 @@ func (v *voiceState) notesSheetsFor(d *recDone, o *claudecode.Options, at string
 			with.AddDirs = append(slices.Clone(o.AddDirs), tmp)
 			if _, err := claudecode.Args(with); err != nil {
 				del()
-				logf("voice: the meeting's notes: no contact sheets: Orbit's data folder isn't reachable from where Claude Code runs")
+				logf("voice: the meeting's notes: no contact sheets: Coorbit's data folder isn't reachable from where Claude Code runs")
 				return notesSheets{}
 			}
 			*o = with

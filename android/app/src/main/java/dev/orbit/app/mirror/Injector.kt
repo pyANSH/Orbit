@@ -370,7 +370,7 @@ object Injector {
         }
 
         fun set(text: String): String = try {
-            val clip = ClipData.newPlainText("Orbit", text)
+            val clip = ClipData.newPlainText("Coorbit", text)
             // Android 13+: the clipboard preview says it came from another device
             if (Build.VERSION.SDK_INT >= 33) runCatching { clip.description.extras = PersistableBundle().apply { putBoolean(EXTRA_IS_REMOTE_DEVICE, true) } }
             call("setPrimaryClip", clip, setter) { setter = it }

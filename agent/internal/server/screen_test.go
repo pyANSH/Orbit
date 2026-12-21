@@ -342,7 +342,7 @@ func TestScreenSessionLifecycle(t *testing.T) {
 	banner.mu.Unlock()
 	open() // the banner's Open Orbit button: the window comes up, sharing goes on
 	if shown != 1 || !f.streaming(t2) {
-		t.Fatalf("Open Orbit: shown %d, streaming %v", shown, f.streaming(t2))
+		t.Fatalf("Open Coorbit: shown %d, streaming %v", shown, f.streaming(t2))
 	}
 	stop() // the banner's Stop button
 	<-done2

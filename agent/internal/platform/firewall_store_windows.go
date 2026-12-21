@@ -21,11 +21,11 @@ const FirewallFix = ""
 // FirewallState reports whether the package's rule lets inbound TCP reach this Orbit.exe on port.
 func FirewallState(port int) (state, detail string) {
 	if port != PackagePort {
-		return "bad", fmt.Sprintf("The Microsoft Store version of Orbit opens port %d only; set Orbit's port back to %d", PackagePort, PackagePort)
+		return "bad", fmt.Sprintf("The Microsoft Store version of Coorbit opens port %d only; set Coorbit's port back to %d", PackagePort, PackagePort)
 	}
 	exe, err := os.Executable()
 	if err != nil {
-		return "unknown", "Couldn't find Orbit's own path"
+		return "unknown", "Couldn't find Coorbit's own path"
 	}
 	rules, err := firewallRules()
 	if err != nil {
@@ -35,14 +35,14 @@ func FirewallState(port int) (state, detail string) {
 	case "ok":
 		return "ok", fmt.Sprintf("Windows Firewall lets your devices in on port %d on private networks (Tailscale is one)", port)
 	case "blocked":
-		return "bad", "A Windows Firewall rule blocks Orbit: allow it in Windows Security → Firewall & network protection → Allow an app through firewall"
+		return "bad", "A Windows Firewall rule blocks Coorbit: allow it in Windows Security → Firewall & network protection → Allow an app through firewall"
 	}
-	return "warn", "Windows Firewall shows no rule for Orbit yet; Windows adds it with the package (reinstall Orbit from the Microsoft Store if it stays missing)"
+	return "warn", "Windows Firewall shows no rule for Coorbit yet; Windows adds it with the package (reinstall Coorbit from the Microsoft Store if it stays missing)"
 }
 
 // FixFirewall is unsupported: the Store build never elevates.
 func FixFirewall(port int) error {
-	return errors.New("the Microsoft Store version of Orbit gets its firewall rule from Windows with the package; reinstall it from the Microsoft Store if the rule is missing")
+	return errors.New("the Microsoft Store version of Coorbit gets its firewall rule from Windows with the package; reinstall it from the Microsoft Store if the rule is missing")
 }
 
 // firewallRules reads every stored rule (readable without elevation).

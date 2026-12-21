@@ -374,7 +374,7 @@ func TestMCPFilesPutResolvesLinks(t *testing.T) {
 	os.WriteFile(filepath.Join(o.data, "config.json"), []byte("{}"), 0o600)
 	b, _ = json.Marshal(map[string]any{"local_path": home})
 	if text, isErr := toolText(t, session(t, o, initLine, callLine(21, "notes_import", string(b)))["21"]); isErr || !strings.Contains(text, "Imported 1 of 1") {
-		t.Fatalf("import of a folder that holds Orbit's: %q", text)
+		t.Fatalf("import of a folder that holds Coorbit's: %q", text)
 	}
 	if _, took := f.vault["Imported/home/OrbitData/config.json"]; took || string(f.vault["Imported/home/Notes/a.md"]) != "a" {
 		t.Fatalf("vault %v", f.vault)

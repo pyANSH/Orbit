@@ -47,8 +47,8 @@ export function launcherHint(k: VoiceKey): { text: string; tone: '' | 'err' } {
 // fallbackHint is the line under "Let Claude take what Orbit doesn't know".
 export function fallbackHint(k: VoiceKey): { text: string; tone: '' | 'err' } {
   if (!k.found) return { text: 'Needs Claude Code, which isn’t installed where Ask Claude looks for it.', tone: k.fallback ? 'err' : '' };
-  if (!k.fallback) return { text: 'Off: Orbit asks “Did you mean…?” when it isn’t sure.', tone: '' };
-  return { text: 'When Orbit isn’t sure what a sentence after the shortcut or “Orbit, …” means, Claude picks one of Orbit’s commands or answers it. Commands that can’t be undone ask first. Never in a meeting.', tone: '' };
+  if (!k.fallback) return { text: 'Off: Coorbit asks “Did you mean…?” when it isn’t sure.', tone: '' };
+  return { text: 'When Coorbit isn’t sure what a sentence after the shortcut or “Orbit, …” means, Claude picks one of Coorbit’s commands or answers it. Commands that can’t be undone ask first. Never in a meeting.', tone: '' };
 }
 
 // The switch's lines about what leaves the PC.

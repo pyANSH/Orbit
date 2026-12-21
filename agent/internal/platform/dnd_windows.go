@@ -69,7 +69,7 @@ var (
 	iidIQuietHoursSettings         = mustGUID("{6BFF4732-81EC-4FFB-AE67-B6C1BC29631F}")
 	iidIFocusSessionManagerStatics = mustGUID("{834DF764-CB9A-5D0A-AA9F-73DF4F249395}")
 	errDNDNotApplied               = errors.New("Windows didn't apply the Do Not Disturb change")
-	errDNDNotFromFocus             = errors.New("Do Not Disturb wasn't turned on by a focus session, so Orbit can't turn it off here")
+	errDNDNotFromFocus             = errors.New("Do Not Disturb wasn't turned on by a focus session, so Coorbit can't turn it off here")
 
 	dndRouteMu  sync.Mutex
 	dndRouteSel string

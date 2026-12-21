@@ -106,7 +106,7 @@ object SettingsCats {
         SettingsCat(page(Features.ALERTS), "Battery and left-behind", R.drawable.ic_battery, PAGES, "battery alerts low charged"),
         SettingsCat(page(Features.SYNC), "Sync and automation", R.drawable.ic_refresh, PAGES, "media pause others"),
         SettingsCat(page(Features.CALENDAR), "Calendar", R.drawable.ic_table, PAGES, "meetings events"),
-        SettingsCat(page(Features.NOTES), "Orbit Notes", R.drawable.ic_notes, PAGES, "notes"),
+        SettingsCat(page(Features.NOTES), "Coorbit Notes", R.drawable.ic_notes, PAGES, "notes"),
         SettingsCat(page(Features.MEETINGS), "Meetings", R.drawable.ic_meetings, PAGES, "meetings calls transcripts recordings minutes"),
         SettingsCat(page(Features.AGENTS), "AI agents", R.drawable.ic_terminal, PAGES, "ai agents claude codex mcp calls"),
         SettingsCat(page(Features.HOME), "Home", R.drawable.ic_plug, PAGES, "smart home lights plugs cameras clips routines tuya"),
@@ -116,7 +116,7 @@ object SettingsCats {
 
     // Ids are deep links too ("modules", "labs"…), so an id keeps its meaning when its label changes.
     val ALL = listOf(
-        SettingsCat(ORBIT_OFF, "Turn Orbit off", R.drawable.ic_power, "", "power stop everything"),
+        SettingsCat(ORBIT_OFF, "Turn Coorbit off", R.drawable.ic_power, "", "power stop everything"),
         SettingsCat(FEATURES, "Features", R.drawable.ic_sparkles, "", "switches"),
         SettingsCat(GENERAL, "General", R.drawable.ic_phone, "", "this phone device name battery background widget"),
         SettingsCat(LOOK, "Appearance", R.drawable.ic_show, "", "look theme colour color dark light customise customize home"),
@@ -167,7 +167,7 @@ object SettingsCats {
     /** Every setting the search finds; the label (or anchor) is the title of the row it scrolls to. */
     private val ENTRIES = listOf(
         // Never a feature's: found whatever is off (FeatureTableTest).
-        item("orbit-off", ORBIT_OFF, "Turn Orbit off", "turn on power pause stop everything flight airplane quiet"),
+        item("orbit-off", ORBIT_OFF, "Turn Coorbit off", "turn on power pause stop everything flight airplane quiet"),
         item("features", FEATURES, "Features", "turn on off switch calls notifications remote screen clipboard screenshots files find media alerts sync calendar notes agents"),
         item("name", GENERAL, "Name", "rename phone"),
         item("report", GENERAL, "Share battery and network", "report state"),
@@ -175,7 +175,7 @@ object SettingsCats {
         item("battery-opt", GENERAL, "Battery", "optimisation optimization unrestricted doze"),
         item("post-notifs", GENERAL, "Notifications", "allow post rings"),
         item("widget", GENERAL, "Widget devices", "widget home screen order"),
-        item("orbit-saver", GENERAL, "Orbit power saver", "eco save power battery energy low power refresh animations saver"),
+        item("orbit-saver", GENERAL, "Coorbit power saver", "eco save power battery energy low power refresh animations saver"),
         item("setup", GENERAL, "Run setup again", "onboarding welcome"),
         item("theme", LOOK, "Theme", "dark light system mode"),
         item("reduce-motion", LOOK, "Reduce motion", "animations"),
@@ -185,8 +185,8 @@ object SettingsCats {
         item("location", TRIGGERS, "Location", "gps background last seen left behind"),
         item("y-dnd", MISC, "Do Not Disturb on every device", "dnd quiet sync silent"),
         item("permissions", PERMS, "Permissions", "allow grant access location microphone camera sms notification nearby bluetooth contacts calendar photos revoke"),
-        item("lock", PERMS, "Lock Orbit", "pin password fingerprint face biometric"),
-        item("lock-actions", PERMS, "Also for power actions & screen control", "shut down restart sign out", anchor = "Lock Orbit"),
+        item("lock", PERMS, "Lock Coorbit", "pin password fingerprint face biometric"),
+        item("lock-actions", PERMS, "Also for power actions & screen control", "shut down restart sign out", anchor = "Lock Coorbit"),
         item("scan", PAIR, "Scan a pairing code", "qr pc phone camera"),
         item("phone-code", PAIR, "Show this phone's code", "pair phone qr"),
         item("add-device", PAIR, "Add a device", "bluetooth nas address earbuds watch tag other"),
@@ -200,7 +200,7 @@ object SettingsCats {
         item("otp", MODULES, "Sync codes", "otp 2fa sms one-time codes forward"),
         item("other-notifs", MODULES, "Show other devices' notifications", "mirror other phone", anchor = "Notifications"),
         item("m-remote", MODULES, "Remote control", "trackpad keyboard mouse"),
-        item("notif-list", MODULES, "Notifications in Orbit", "list inbox received mirrored alerts clear dismiss"),
+        item("notif-list", MODULES, "Notifications in Coorbit", "list inbox received mirrored alerts clear dismiss"),
         item("low-battery", ALERTS, "Low battery", "battery alert"),
         item("full-battery", ALERTS, "Fully charged", "charge 100"),
         item("calendar", CALENDAR, "Show my calendar on my PCs", "meetings events island join"),
@@ -236,7 +236,7 @@ object SettingsCats {
      */
     private val MOVED_ROWS: Map<String, Pair<String, String?>> = mapOf(
         SCREEN to (page(Features.SCREEN) to "Control from your PC"),
-        LOCK to (PERMS to "Lock Orbit"),
+        LOCK to (PERMS to "Lock Coorbit"),
         SYNC to (MISC to null),
         page(Features.SYNC) to (MISC to null),
         CLIPS to (page(Features.SCREENSHOTS) to null),

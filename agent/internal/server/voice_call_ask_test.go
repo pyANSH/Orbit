@@ -186,7 +186,7 @@ func askHotkeyOff(t *testing.T) {
 	me, c := askEnv(t)
 	me.cfg.Update(func(cf *config.Config) error { cf.Voice.Meeting.HotkeyOff = true; return nil })
 	c.hold(18*time.Second, "Zoom")
-	offered(t, me, "Orbit can listen to it")
+	offered(t, me, "Coorbit can listen to it")
 	if me.srv.LauncherHotkey() {
 		t.Fatal("the hotkey started it with its setting off")
 	}
@@ -199,7 +199,7 @@ func askByHand(t *testing.T) {
 	me, c := askEnv(t)
 	me.srv.opt.Shell = nil // no hotkey registered
 	c.hold(18*time.Second, "Zoom")
-	offered(t, me, "Orbit can listen to it")
+	offered(t, me, "Coorbit can listen to it")
 	if err := me.v.meetStart(); err != nil {
 		t.Fatal(err)
 	}

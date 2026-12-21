@@ -4,7 +4,7 @@ import { SAVER_LIST, everyText, noSeconds, normSaver, saverHere, saverOf, saverT
 import { reduced } from '../src/lib/ui.svelte';
 import { applySaver, saver } from '../src/lib/saver.svelte';
 
-describe('Orbit power saver gating', () => {
+describe('Coorbit power saver gating', () => {
   test('on only when the PC says so: orbitSaver, not the old powerSaver', () => {
     expect(saverOf({ orbitSaver: true })).toBe(true);
     expect(saverOf({ powerSaver: true })).toBe(false);

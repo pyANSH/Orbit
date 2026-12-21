@@ -33,7 +33,7 @@ test('unlockPin: wrong, wait, Hello instead, session gone', async () => {
   serve(
     { status: 401, body: { error: 'Wrong PIN · 2 tries left before a wait' } },
     { status: 429, body: { error: 'Wrong PIN — try again in 30 s' } },
-    { status: 409, body: { error: 'use Windows Hello to unlock Orbit' } },
+    { status: 409, body: { error: 'use Windows Hello to unlock Coorbit' } },
     { status: 401, body: { error: 'unauthorized' } },
   );
   expect(await unlockPin('1111')).toEqual({ ok: false, msg: 'Wrong PIN · 2 tries left before a wait' });

@@ -81,7 +81,7 @@
         if (res.status === 401 && j?.error === 'unauthorized') hooks.lost();
         ctl = null;
         if (res.status === 404) { after('gone'); return; } // no camera stream yet
-        say(j?.error || `Orbit couldn’t do that (${res.status}). Try again.`, true);
+        say(j?.error || `Coorbit couldn’t do that (${res.status}). Try again.`, true);
         return;
       }
       const reader = res.body!.getReader(), feed = videoParser((r) => onRec(r, c));
@@ -97,7 +97,7 @@
     } catch (e) {
       if (!c.signal.aborted && ctl === c) {
         stopStream();
-        if ((e as Error).name === 'TypeError') { say('Can’t reach Orbit', true); return; }
+        if ((e as Error).name === 'TypeError') { say('Can’t reach Coorbit', true); return; }
         say((e as Error).message, true);
       }
     }

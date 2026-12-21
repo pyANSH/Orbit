@@ -169,7 +169,7 @@ describe('how a run reads', () => {
   test('who can run them', () => {
     expect(phonesLine([], [])).toBe('No phone is allowed to run commands yet.');
     expect(phonesLine(['Pixel 8'], [])).toBe('Pixel 8 can run them.');
-    expect(phonesLine(['A', 'B', 'C'], ['D'])).toBe('A, B and C can run them. D can ask: Orbit asks here first, each time.');
+    expect(phonesLine(['A', 'B', 'C'], ['D'])).toBe('A, B and C can run them. D can ask: Coorbit asks here first, each time.');
   });
   test('a copy gets a name the list doesn’t have, within the limit, and edits compare by what is saved', () => {
     expect(copyName('Backup', ['Backup'])).toBe('Backup copy');

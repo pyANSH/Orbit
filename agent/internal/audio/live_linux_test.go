@@ -73,7 +73,7 @@ func TestLinuxLive(t *testing.T) {
 	for _, g := range groups {
 		for _, d := range g.Devices {
 			if strings.Contains(d.ID, "orbit_mic") {
-				t.Errorf("Groups lists Orbit's mic: %s", d.ID)
+				t.Errorf("Groups lists Coorbit's mic: %s", d.ID)
 			}
 		}
 	}

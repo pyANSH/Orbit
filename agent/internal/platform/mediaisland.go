@@ -732,7 +732,7 @@ func cardTitle(c IslandCard) string {
 	if t := CleanDisplay(c.Title, 80); t != "" {
 		return t
 	}
-	return "Orbit"
+	return "Coorbit"
 }
 
 // cardMore is the chip for the cards waiting behind the first ("+2"; "" for none).

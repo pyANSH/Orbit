@@ -250,12 +250,12 @@ func saver(s, _ string, c Ctx) *Command {
 	}
 	for _, r := range reSaverOff {
 		if r.MatchString(s) {
-			return &Command{Kind: KindAction, Action: off, Device: self.ID, Text: "Orbit power saver off"}
+			return &Command{Kind: KindAction, Action: off, Device: self.ID, Text: "Coorbit power saver off"}
 		}
 	}
 	for _, r := range reSaverOn {
 		if r.MatchString(s) {
-			return &Command{Kind: KindAction, Action: on, Device: self.ID, Text: "Orbit power saver on"}
+			return &Command{Kind: KindAction, Action: on, Device: self.ID, Text: "Coorbit power saver on"}
 		}
 	}
 	return nil

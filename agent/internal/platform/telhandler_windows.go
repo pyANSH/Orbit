@@ -48,12 +48,12 @@ func RegisterTelHandler(exePath string) error {
 		path   string
 		values map[string]string
 	}{
-		{telProgKey, map[string]string{"": "Orbit calls", "FriendlyTypeName": "Orbit calls", "URL Protocol": ""}},
+		{telProgKey, map[string]string{"": "Coorbit calls", "FriendlyTypeName": "Coorbit calls", "URL Protocol": ""}},
 		{telProgKey + `\DefaultIcon`, map[string]string{"": `"` + exePath + `",0`}},
-		{telProgKey + `\Application`, map[string]string{"ApplicationName": "Orbit", "ApplicationCompany": "Orbit",
+		{telProgKey + `\Application`, map[string]string{"ApplicationName": "Coorbit", "ApplicationCompany": "Coorbit",
 			"ApplicationDescription": "Call phone numbers with your phone"}},
 		{telProgKey + `\shell\open\command`, map[string]string{"": `"` + exePath + `" dial "%1"`}},
-		{telCapsKey, map[string]string{"ApplicationName": "Orbit", "ApplicationDescription": "Call phone numbers with your phone, from this PC"}},
+		{telCapsKey, map[string]string{"ApplicationName": "Coorbit", "ApplicationDescription": "Call phone numbers with your phone, from this PC"}},
 		{telCapsKey + `\URLAssociations`, map[string]string{"tel": telProgID, "callto": telProgID}},
 		{telRegAppsKey, map[string]string{telRegAppsName: telCapsKey}},
 	}

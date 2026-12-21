@@ -72,7 +72,7 @@ func askNotifications() {
 	cocoa.Main(func() {
 		blk := cocoa.Block(func(_ objc.Block, granted bool, err ID) {
 			if !granted {
-				log.Printf("notifications: not allowed (System Settings → Notifications → Orbit)")
+				log.Printf("notifications: not allowed (System Settings → Notifications → Coorbit)")
 			}
 		})
 		cocoa.Send(c, "requestAuthorizationWithOptions:completionHandler:", uint64(1|2|4), blk) // badge, sound, alert

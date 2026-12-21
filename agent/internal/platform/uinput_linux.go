@@ -44,7 +44,7 @@ const (
 	busVirtual                 = 0x06
 )
 
-var errNoUinput = errors.New("remote control needs write access to /dev/uinput: install Orbit's udev rule " +
+var errNoUinput = errors.New("remote control needs write access to /dev/uinput: install Coorbit's udev rule " +
 	"(sudo cp /usr/share/orbit/60-orbit-uinput.rules /etc/udev/rules.d/ — it holds KERNEL==\"uinput\", " +
 	"SUBSYSTEM==\"misc\", TAG+=\"uaccess\", OPTIONS+=\"static_node=uinput\" — then sudo udevadm control --reload && " +
 	"sudo udevadm trigger, or log out and in)")
@@ -229,7 +229,7 @@ func uinputSend(m Monitor, mons []Monitor, evs []InputEvent) error {
 		}
 		for _, r := range normalizeNewlines(e.Text) {
 			if _, _, ok := usKey(r); !ok {
-				return fmt.Errorf("can't type %q here: without a RemoteDesktop portal or xdotool, Orbit types through "+
+				return fmt.Errorf("can't type %q here: without a RemoteDesktop portal or xdotool, Coorbit types through "+
 					"/dev/uinput, which only has the keys of a US keyboard layout", r)
 			}
 		}

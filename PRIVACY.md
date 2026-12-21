@@ -1,10 +1,10 @@
-# Orbit privacy
+# Coorbit privacy
 
 *Last updated: 22 December 2026*
 
-Orbit is free, open-source software. It connects your own PCs and phones to each other. We, its maintainer and
-contributors, run no Orbit server and have no account system, so your data never reaches us and we store none of
-it. What Orbit keeps stays on your own devices. The one thing that can reach us is a crash report, and only if you
+Coorbit is free, open-source software. It connects your own PCs and phones to each other. We, its maintainer and
+contributors, run no Coorbit server and have no account system, so your data never reaches us and we store none of
+it. What Coorbit keeps stays on your own devices. The one thing that can reach us is a crash report, and only if you
 let your phone send them (see below).
 
 We run no push relay for the iPhone app either. Its *Notifications while closed* preview works only with a relay
@@ -14,50 +14,50 @@ used. It never sees what a push says or which PC sent it.
 
 ## Who we are
 
-Orbit is published at [github.com/pyANSH/Orbit](https://github.com/pyANSH/Orbit). To reach us, open an issue there.
+Coorbit is published at [github.com/pyANSH/Orbit](https://github.com/pyANSH/Orbit). To reach us, open an issue there.
 For anything private, use the repository's **Security** tab → **Report a vulnerability**: only you and the
 maintainers can see it ([SECURITY.md](SECURITY.md)).
 
 ## The short version
 
-- No account, no sign-up, no Orbit server.
+- No account, no sign-up, no Coorbit server.
 - No analytics, no tracking, no ads. We don't sell or share anything about you.
 - Your devices talk to each other directly: over your own Tailscale network, your home Wi-Fi, or Bluetooth.
-- Orbit doesn't check for updates and never updates itself.
+- Coorbit doesn't check for updates and never updates itself.
 - A few things leave your devices, each one named below, and almost all of them only when you turn them on.
 
 ## What stays on your devices
 
-Settings, pairings, logs, clipboard history, Orbit Notes, meeting recordings and files you receive are kept on the
+Settings, pairings, logs, clipboard history, Coorbit Notes, meeting recordings and files you receive are kept on the
 device they belong to. Logs leave out message text, phone numbers and tokens; on a PC with voice on, they do note
-the commands and questions you say to Orbit.
+the commands and questions you say to Coorbit.
 
-A PC also keeps, in Orbit's data folder: AI agents' questions and your answers, your *Ask Claude* chats, the words
+A PC also keeps, in Coorbit's data folder: AI agents' questions and your answers, your *Ask Claude* chats, the words
 Dictation learned from you, daily numbers on meetings, speech models, dictations and Claude Code calls (numbers only,
 never a word or a name), your presence benchmark, and, with
 *Home* on, your Home settings, camera clips and the keys for your devices (sealed with your user's key: DPAPI on
 Windows, the Keychain on a Mac, the Secret Service keyring on Linux). An Android phone keeps an offline copy of your
-Orbit Notes in the app's own storage. The iPhone keeps no copy of your notes: it reads and writes them on a PC each
+Coorbit Notes in the app's own storage. The iPhone keeps no copy of your notes: it reads and writes them on a PC each
 time, and keeps only a size-limited cache of the pictures in notes you opened.
 
 The music screen (Windows, off until you turn it on) listens to what your PC plays, to put moving bars and a mood on
 your screens. It keeps nothing: the sound is looked at a fraction of a second at a time, nothing is written to disk
 or the log, and nothing leaves the PC. The desktop clock (Windows, off until you turn it on) shows the same control
-screen page on your desktop, in a WebView2 window per display. That page comes from Orbit on the same PC, and the
+screen page on your desktop, in a WebView2 window per display. That page comes from Coorbit on the same PC, and the
 clock sends nothing anywhere.
 
 On iPhone, the app shares your paired PCs, the last device list and a copy of each PC's pairing token with its own
 widgets and share extension, on that iPhone only, so they can reach your PCs while the app is closed. Files your PCs
-send to it are saved in Files › On My iPhone › Orbit.
+send to it are saved in Files › On My iPhone › Coorbit.
 
 What one of your devices shares with another goes only to the devices you paired yourself, and only for the
 features you turned on: notifications, texts, calls, contacts' names, files, clipboard, notes, photos and videos,
 battery, location, the Wi-Fi name, your accessories' names and batteries, calendar, what's playing, the phone's
 microphone and camera, screen and sound. It travels:
 
-- **over Tailscale**, encrypted end to end (WireGuard). Orbit accepts only devices on your own Tailscale account;
-- **over your home Wi-Fi**, if you turn that on, encrypted (TLS 1.3, with keys checked at pairing). On it, Orbit
-  announces itself so your devices find each other; an unpaired device learns only that Orbit is there;
+- **over Tailscale**, encrypted end to end (WireGuard). Coorbit accepts only devices on your own Tailscale account;
+- **over your home Wi-Fi**, if you turn that on, encrypted (TLS 1.3, with keys checked at pairing). On it, Coorbit
+  announces itself so your devices find each other; an unpaired device learns only that Coorbit is there;
 - **over Bluetooth**, between devices next to each other.
 
 ## When something leaves your devices
@@ -67,29 +67,29 @@ Each of these is listed with what is sent and to whom. Everything not listed her
 | What | When | What is sent, and to whom |
 |---|---|---|
 | **Tailscale** | Whenever you use Tailscale | Tailscale's service knows your devices' names and addresses, and relays traffic it can't send directly. That traffic stays end-to-end encrypted: Tailscale can't read it. [Tailscale's privacy policy](https://tailscale.com/privacy-policy) covers your Tailscale account. |
-| **Speech models** (PCs) | Only when you turn on voice commands or Dictation, or install another speech model or the natural voice | Orbit downloads the files once from the sherpa-onnx project's releases on GitHub and checks each against a fingerprint built into Orbit. On Windows and Mac this includes the speech runtime; the Linux package carries its own. GitHub sees the download, like any download. Your voice is never sent: speech is turned into text on your PC. |
-| **Ask Claude** (PCs) | Only with *Ask Claude* on, when you ask a question | The words you said after “Orbit, ask Claude” go, as text, to Claude Code on your PC, which sends them to Anthropic under your own Claude account. Claude Code may read the folder you chose and your Orbit Notes, and search the web. Audio is never sent. |
-| **Claude for what Orbit doesn't know** (PCs) | Only with *Let Claude take what Orbit doesn't know* on, when Orbit isn't sure what you said | That sentence, as text, and the names of the commands Orbit offers go to your Claude Code, as above. Claude Code gets no tools and keeps no conversation. Audio is never sent. |
+| **Speech models** (PCs) | Only when you turn on voice commands or Dictation, or install another speech model or the natural voice | Coorbit downloads the files once from the sherpa-onnx project's releases on GitHub and checks each against a fingerprint built into Coorbit. On Windows and Mac this includes the speech runtime; the Linux package carries its own. GitHub sees the download, like any download. Your voice is never sent: speech is turned into text on your PC. |
+| **Ask Claude** (PCs) | Only with *Ask Claude* on, when you ask a question | The words you said after “Orbit, ask Claude” go, as text, to Claude Code on your PC, which sends them to Anthropic under your own Claude account. Claude Code may read the folder you chose and your Coorbit Notes, and search the web. Audio is never sent. |
+| **Claude for what Coorbit doesn't know** (PCs) | Only with *Let Claude take what Coorbit doesn't know* on, when Coorbit isn't sure what you said | That sentence, as text, and the names of the commands Coorbit offers go to your Claude Code, as above. Claude Code gets no tools and keeps no conversation. Audio is never sent. |
 | **Dictation cleanup** (PCs) | Only with *Clean up with Claude* on, after each dictation | The dictated text, with up to 150 of the words Dictation learned from you, goes to your Claude Code, as above. Audio is never sent. |
 | **Meeting answers** (PCs) | Only when you ask for an answer during a meeting | The last few minutes of the meeting's transcript (at most about 8,000 characters) and your *Instructions for Claude in meetings* go to your Claude Code, as above. Until you ask, the transcript stays in memory on your PC. |
 | **Meeting notes** (PCs) | Only with *Record meetings* and *Ask Claude* on, after a recorded meeting | The whole transcript goes to your Claude Code, which may look at the meeting's screenshots and your notes to write the notes. The audio is never sent. |
-| **AI agents you connect** | When an agent on your PC uses Orbit (Orbit MCP or hooks), or you answer an agent from your phone | What Orbit gives that agent (your answers, notes it reads) goes wherever that agent sends it. Orbit's hooks work with Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot CLI and opencode; each sends to its own provider (for Claude Code, Anthropic). Orbit itself calls no AI service. |
+| **AI agents you connect** | When an agent on your PC uses Coorbit (Coorbit MCP or hooks), or you answer an agent from your phone | What Coorbit gives that agent (your answers, notes it reads) goes wherever that agent sends it. Coorbit's hooks work with Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot CLI and opencode; each sends to its own provider (for Claude Code, Anthropic). Coorbit itself calls no AI service. |
 | **Home: Tuya's cloud** (PCs) | Only with *Home* on and a Tuya cloud project you set up | Requests signed with your project's key go to Tuya's cloud in the region you picked: your device list, device states and the commands you send. Tuya sees which devices are read or switched, and when. |
 | **Home: Hue discovery** (PCs) | Only when you press *Find bridges* with *Also ask Signify* ticked | One request with nothing of yours in it goes to Signify's `discovery.meethue.com`, which sees your network's public address. |
 | **Home: Home Assistant** (PCs) | Only with *Home* on and Home Assistant set up | Your access token and your requests go only to the Home Assistant address you typed. If that address is on the internet, your traffic goes there. |
-| **Home: Google Drive** (PCs) | Only with *Home* → Google Drive on and signed in with your own Google OAuth client | Camera clips are uploaded to an "Orbit Cameras" folder in your Drive, and old clips there are deleted. Orbit can see only files it made. Google's privacy policy covers your Drive. |
-| **Album art** (Linux) | When a music player gives a web address for its cover (Spotify does) | Orbit downloads the picture from that address, as the player itself would. That server sees the request. |
-| **A notes vault in a cloud folder** | Only if you put Orbit Notes in Google Drive, OneDrive, iCloud or another synced folder | That app uploads the folder, including any meeting recordings saved in it. Orbit itself sends nothing to it. |
-| **Phone location** (Android) | Only with location allowed (Locate, left-behind alerts) | Orbit asks Android for the location. On phones with Google services, Android's location service is Google's and follows Google's terms. Orbit sends nothing to Google itself and contains no Google library. While your phone is still on the same Wi-Fi, the left-behind watch asks for no location at all. |
-| **Find Hub tags** (Android) | When you tap Find on a Find Hub tag | Orbit opens Google's Find Hub app or its website. Orbit can't ring or locate those tags itself. |
+| **Home: Google Drive** (PCs) | Only with *Home* → Google Drive on and signed in with your own Google OAuth client | Camera clips are uploaded to an "Orbit Cameras" folder in your Drive, and old clips there are deleted. Coorbit can see only files it made. Google's privacy policy covers your Drive. |
+| **Album art** (Linux) | When a music player gives a web address for its cover (Spotify does) | Coorbit downloads the picture from that address, as the player itself would. That server sees the request. |
+| **A notes vault in a cloud folder** | Only if you put Coorbit Notes in Google Drive, OneDrive, iCloud or another synced folder | That app uploads the folder, including any meeting recordings saved in it. Coorbit itself sends nothing to it. |
+| **Phone location** (Android) | Only with location allowed (Locate, left-behind alerts) | Coorbit asks Android for the location. On phones with Google services, Android's location service is Google's and follows Google's terms. Coorbit sends nothing to Google itself and contains no Google library. While your phone is still on the same Wi-Fi, the left-behind watch asks for no location at all. |
+| **Find Hub tags** (Android) | When you tap Find on a Find Hub tag | Coorbit opens Google's Find Hub app or its website. Coorbit can't ring or locate those tags itself. |
 | **iPhone push** (preview) | Only with Settings → Labs → *iPhone push* on, and only for an iPhone that registered for it | An AI agent's question or call, and links, text, files and Find my phone a PC sends that iPhone, go through the push relay the iPhone registered to Apple's push service, sealed so the relay and Apple can't read them. On the iPhone it is off until you turn on *Notifications while closed* and type a relay's address. |
 | **Links you open** | Only when you click or tap one | A map of a location (Google Maps), Find Hub, the Play Store or Tailscale's download page opens in your browser or that app. |
-| **Crash reports** | Only if you let your phone share diagnostics | Orbit has no crash reporting of its own. If you allowed it, Android (Google) or iOS (Apple, also in TestFlight) can pass a crash report to us: where in the code it crashed, the device model and the system version. Not your data. |
-| **App stores** | If you install from Google Play or the Microsoft Store | The store installs and updates Orbit under its own privacy policy and gives us its usual statistics, such as install counts. Downloads from GitHub show us only a download count. |
+| **Crash reports** | Only if you let your phone share diagnostics | Coorbit has no crash reporting of its own. If you allowed it, Android (Google) or iOS (Apple, also in TestFlight) can pass a crash report to us: where in the code it crashed, the device model and the system version. Not your data. |
+| **App stores** | If you install from Google Play or the Microsoft Store | The store installs and updates Coorbit under its own privacy policy and gives us its usual statistics, such as install counts. Downloads from GitHub show us only a download count. |
 
 ## Phone permissions
 
-Every permission is optional. Orbit explains each one before Android asks, and works without it; only the feature
+Every permission is optional. Coorbit explains each one before Android asks, and works without it; only the feature
 that needs it stays off. You can take any of them back in Android's settings.
 
 | Permission | What it is for |
@@ -112,36 +112,36 @@ that needs it stays off. You can take any of them back in Android's settings.
 | Unrestricted battery, full-screen alerts | Rings and calls that arrive while the phone sleeps |
 
 The iPhone app asks for the camera when you open its pairing scanner (the Camera app scans the code too) or when a
-PC asks to use the iPhone's camera and you allow it (the video goes only to that PC, while Orbit is open), for Local
+PC asks to use the iPhone's camera and you allow it (the video goes only to that PC, while Coorbit is open), for Local
 Network only when you turn on Home network or scan a code from a PC without Tailscale, for the microphone only when
 you use the iPhone as a PC's microphone (the sound goes only to that PC, and only while that screen is open), for the
 calendar only when you turn on Calendar (your next 24 hours of meetings go to your PCs), for photos only when you
 turn on *Screenshots to your PCs* (new screenshots go to the PC you chose), and for notifications only when you turn
-on *Notifications while closed*. With clipboard sync on, text you copy goes to your PCs while Orbit is open; iOS asks
-before Orbit reads it, unless you allowed pasting in Settings. On a PC, what Orbit asks
+on *Notifications while closed*. With clipboard sync on, text you copy goes to your PCs while Coorbit is open; iOS asks
+before Coorbit reads it, unless you allowed pasting in Settings. On a PC, what Coorbit asks
 for (microphone for voice, Accessibility and Screen Recording on a Mac, one firewall rule on Windows) and why is in
 [docs/TRANSPARENCY.md](docs/TRANSPARENCY.md).
 
 ## Meeting recordings
 
-Recording is off until you turn on *Record meetings* on a PC. Before anything is saved, Orbit offers a message you
+Recording is off until you turn on *Record meetings* on a PC. Before anything is saved, Coorbit offers a message you
 can paste into the meeting chat to tell the others, and waits for **Start recording**; **Skip** deletes that
 meeting's recording. Recording other people usually needs their consent, and asking for it is up to you. Recordings
-are saved in your Orbit Notes folder on your PC; the audio and screenshots are deleted after 30 days unless you
+are saved in your Coorbit Notes folder on your PC; the audio and screenshots are deleted after 30 days unless you
 change that.
 
 ## Deleting everything
 
-- **Unpair a device** in Orbit to cut it off at once: its token stops working.
-- **Windows:** `Orbit.exe uninstall --purge` removes Orbit and its data folders. From the Microsoft Store, uninstall
-  Orbit in *Settings → Apps*; Windows deletes the package's data with it.
-- **Linux:** `orbit uninstall --purge`, then remove the package. Orbit's key stays in your keyring (Secret Service,
+- **Unpair a device** in Coorbit to cut it off at once: its token stops working.
+- **Windows:** `Orbit.exe uninstall --purge` removes Coorbit and its data folders. From the Microsoft Store, uninstall
+  Coorbit in *Settings → Apps*; Windows deletes the package's data with it.
+- **Linux:** `orbit uninstall --purge`, then remove the package. Coorbit's key stays in your keyring (Secret Service,
   application `orbit`) until you delete it there.
-- **Mac:** delete Orbit and `~/Library/Application Support/Orbit`. Orbit's key stays in your login Keychain
+- **Mac:** delete Coorbit and `~/Library/Application Support/Orbit`. Coorbit's key stays in your login Keychain
   (`dev.orbit.mac`) until you delete it in Keychain Access.
 - **Android and iPhone:** uninstall the app; the system deletes its data. On iPhone, remove each PC in Settings
   first: that also deletes the copy of its token in the iPhone's Keychain.
-- Files sent to you (`Downloads/Orbit`), screenshots saved on a phone (`Pictures/Orbit`) and your Orbit Notes
+- Files sent to you (`Downloads/Orbit`), screenshots saved on a phone (`Pictures/Orbit`) and your Coorbit Notes
   folder (with any meeting recordings) are ordinary folders. They stay until you delete them.
 
 We hold none of your data, so there is nothing to ask us to delete. Step by step, per device:
@@ -149,13 +149,13 @@ We hold none of your data, so there is nothing to ask us to delete. Step by step
 
 ## Terms
 
-Using Orbit is covered by the [terms of use](TERMS.md).
+Using Coorbit is covered by the [terms of use](TERMS.md).
 
 ## Children
 
-Orbit isn't made for children. It sends us nothing about anyone, children included.
+Coorbit isn't made for children. It sends us nothing about anyone, children included.
 
 ## Changes to this page
 
-When Orbit changes what it sends or keeps, we update this page and the date at the top. Every earlier version is in
+When Coorbit changes what it sends or keeps, we update this page and the date at the top. Every earlier version is in
 the repository's history.

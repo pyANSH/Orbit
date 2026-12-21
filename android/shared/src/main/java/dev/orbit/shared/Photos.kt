@@ -233,8 +233,8 @@ object Photos {
         localOrigin: Boolean, relayed: Boolean, hasPermission: Boolean,
     ): Refusal? = when {
         relayed || !localOrigin -> Refusal(403, "Only someone at $pcName can browse $phoneName's photos")
-        pcId !in shareWith -> Refusal(403, "$phoneName doesn't share its photos with $pcName. Turn it on in Orbit on the phone: Settings → Features → Files and photos.")
-        !hasPermission -> Refusal(409, "Orbit on $phoneName needs photo access. Open Orbit on the phone and allow it.")
+        pcId !in shareWith -> Refusal(403, "$phoneName doesn't share its photos with $pcName. Turn it on in Coorbit on the phone: Settings → Features → Files and photos.")
+        !hasPermission -> Refusal(409, "Coorbit on $phoneName needs photo access. Open Coorbit on the phone and allow it.")
         else -> null
     }
 

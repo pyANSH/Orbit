@@ -244,7 +244,7 @@ func lxInhibitIdle() func() {
 			}
 		case dbusHasOwner(conn, "org.freedesktop.ScreenSaver") &&
 			dbusCall(conn, "org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver", "org.freedesktop.ScreenSaver.Inhibit",
-				[]any{&c}, "Orbit", "Your mouse and keyboard are on another device") == nil:
+				[]any{&c}, "Coorbit", "Your mouse and keyboard are on another device") == nil:
 			rel = func() {
 				dbusCall(conn, "org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver", "org.freedesktop.ScreenSaver.UnInhibit", nil, c)
 			}

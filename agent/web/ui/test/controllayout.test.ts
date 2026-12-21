@@ -96,7 +96,7 @@ describe('colours', () => {
     expect(mix('#000000', '#ffffff', 0.5)).toBe('#808080');
     expect(mix('#ff0000', '#0000ff', 0.25)).toBe('#bf0040');
   });
-  test('themeVars: nothing for Orbit, everything for a theme, the rest from Orbit dark for single colours', () => {
+  test('themeVars: nothing for Coorbit, everything for a theme, the rest from Coorbit dark for single colours', () => {
     expect(themeVars({ theme: 'orbit', colors: {} })).toEqual({});
     const keys = ['--bg', '--surface', '--raised', '--raised-hover', '--line', '--text', '--muted', '--faint', '--accent', '--accent-text'];
     for (const t of THEMES.filter((x) => x.id !== 'orbit')) {

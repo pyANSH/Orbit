@@ -37,11 +37,11 @@ func TestMagicPacket(t *testing.T) {
 
 func TestDirectedBroadcast(t *testing.T) {
 	cases := map[string]string{
-		"192.168.1.20/24": "192.168.1.255",
-		"10.0.5.9/16":     "10.0.255.255",
+		"192.168.1.20/24":  "192.168.1.255",
+		"10.0.5.9/16":      "10.0.255.255",
 		"100.64.100.16/10": "", // Tailscale
-		"192.168.1.20/32": "",
-		"169.254.3.3/16":  "",
+		"192.168.1.20/32":  "",
+		"169.254.3.3/16":   "",
 	}
 	for cidr, want := range cases {
 		ip, n, _ := net.ParseCIDR(cidr)

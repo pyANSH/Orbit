@@ -82,7 +82,7 @@ object Notifier {
             }
         nm.createNotificationChannels(listOf(
             ch(CH_SERVICE, "Background connection", NotificationManager.IMPORTANCE_LOW,
-                "Keeps Orbit connected so messages, rings and files arrive. Safe to hide.", silent = true),
+                "Keeps Coorbit connected so messages, rings and files arrive. Safe to hide.", silent = true),
             ch(CH_OTHER, "Other devices", NotificationManager.IMPORTANCE_DEFAULT, "Notifications from your other phones"),
             ch(CH_RECEIVED, "Received", NotificationManager.IMPORTANCE_DEFAULT, "Links, text and files sent to this phone"),
             ch(CH_CLIPBOARD, "Clipboard", NotificationManager.IMPORTANCE_LOW, "Clipboard received from another device", silent = true),
@@ -111,7 +111,7 @@ object Notifier {
         )
         nm.createNotificationChannel(
             ch(CH_CONTROL, "PC control", NotificationManager.IMPORTANCE_LOW,
-                "Shown while a PC controls or sees this phone through Orbit, with Stop", silent = true),
+                "Shown while a PC controls or sees this phone through Coorbit, with Stop", silent = true),
         )
     }
 

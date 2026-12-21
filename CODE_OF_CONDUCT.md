@@ -1,6 +1,6 @@
 # Code of conduct
 
-Orbit is built in the open by people who use it on their own devices. Everyone who takes part in issues, pull
+Coorbit is built in the open by people who use it on their own devices. Everyone who takes part in issues, pull
 requests, discussions and reviews is expected to follow this.
 
 ## What we expect

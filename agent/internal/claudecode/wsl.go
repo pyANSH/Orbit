@@ -79,7 +79,7 @@ func (w *WSL) command(exe, dir string, args []string) ([]string, error) {
 		return nil, errors.New("not a WSL distribution's name: " + w.Distro)
 	}
 	if !LinuxPath(exe) || !LinuxPath(w.Shell) {
-		return nil, errors.New("Claude Code's path in WSL isn't one Orbit can pass")
+		return nil, errors.New("Claude Code's path in WSL isn't one Coorbit can pass")
 	}
 	if !LinuxPath(dir) {
 		return nil, errors.New("Claude's folder in WSL isn't a full Linux path")
@@ -227,7 +227,7 @@ func (m Mounts) Linux(p string) (string, error) {
 		lp = strings.TrimRight(lp, "/") + "/" + r
 	}
 	if !LinuxPath(lp) {
-		return "", errors.New(p + " isn't a path Orbit can give WSL")
+		return "", errors.New(p + " isn't a path Coorbit can give WSL")
 	}
 	return lp, nil
 }

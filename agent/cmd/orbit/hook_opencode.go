@@ -24,9 +24,9 @@ const opencodeMark = "orbit-opencode-plugin"
 // opencodePlugin is the plugin's source for the program and its arguments (c.prog, c.args).
 func opencodePlugin(c hookCmd) []byte {
 	argv, _ := json.Marshal(append([]string{c.prog}, c.args...))
-	return []byte(`// Orbit's opencode plugin (` + opencodeMark + `): tells Orbit what your opencode sessions do, for "Running now"
+	return []byte(`// Coorbit's opencode plugin (` + opencodeMark + `): tells Coorbit what your opencode sessions do, for "Running now"
 // and a status when one finishes or waits for you. Written by "orbit hook install opencode --write"; remove it with
-// "orbit hook uninstall opencode --write". It sends Orbit the session id, the folder, tool names with their command,
+// "orbit hook uninstall opencode --write". It sends Coorbit the session id, the folder, tool names with their command,
 // file or pattern, the first words of your prompt and what a permission is for: never file contents or tool output.
 import { spawn } from "node:child_process"
 
@@ -84,7 +84,7 @@ export const OrbitPlugin = async ({ directory }) => ({
 func installOpencode(out io.Writer, path string, c hookCmd, remove, write bool) int {
 	if !write {
 		if remove {
-			fmt.Fprintln(out, "Run again with --write to remove Orbit's plugin", path)
+			fmt.Fprintln(out, "Run again with --write to remove Coorbit's plugin", path)
 			return 0
 		}
 		fmt.Fprintf(out, "// Save as %s (or run this again with --write to do it for you):\n%s", path, opencodePlugin(c))
@@ -92,7 +92,7 @@ func installOpencode(out io.Writer, path string, c hookCmd, remove, write bool) 
 	}
 	msg, err := writeOpencodePlugin(path, c, remove, time.Now())
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "Orbit hook:", err)
+		fmt.Fprintln(os.Stderr, "Coorbit hook:", err)
 		return 1
 	}
 	fmt.Fprintln(out, msg)
@@ -110,13 +110,13 @@ func writeOpencodePlugin(path string, c hookCmd, remove bool, now time.Time) (st
 		case !exists:
 			return "Nothing to take out: " + path + " doesn't exist.", nil
 		case !bytes.Contains(old, []byte(opencodeMark)):
-			return "", fmt.Errorf("%s isn't Orbit's plugin (nothing was changed)", path)
+			return "", fmt.Errorf("%s isn't Coorbit's plugin (nothing was changed)", path)
 		}
-		return removeWithBackup(path, old, now, "Removed Orbit's plugin "+path+". Restart opencode.")
+		return removeWithBackup(path, old, now, "Removed Coorbit's plugin "+path+". Restart opencode.")
 	}
 	next := opencodePlugin(c)
 	if bytes.Equal(old, next) {
-		return "Orbit's plugin is already " + path + "; nothing changed.", nil
+		return "Coorbit's plugin is already " + path + "; nothing changed.", nil
 	}
 	if exists && !bytes.Contains(old, []byte(opencodeMark)) {
 		return "", fmt.Errorf("%s is another plugin; name another file with --settings (nothing was changed)", path)
@@ -125,5 +125,5 @@ func writeOpencodePlugin(path string, c hookCmd, remove bool, now time.Time) (st
 		return "", err
 	}
 	msg, err := saveWithBackup(path, old, exists, next, now, false, " Restart opencode to load it (opencode 1.x).")
-	return strings.Replace(msg, "Added Orbit's hooks to", "Added Orbit's plugin", 1), err
+	return strings.Replace(msg, "Added Coorbit's hooks to", "Added Coorbit's plugin", 1), err
 }

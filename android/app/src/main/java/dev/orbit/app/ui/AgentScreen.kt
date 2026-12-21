@@ -127,7 +127,7 @@ fun AgentScreen(openKey: String?, onBack: () -> Unit, onNote: (String) -> Unit) 
     if (confirmDelete) ConfirmDialog(
         "Delete all messages?", "Delete all",
         { confirmDelete = false; scope.launch { inbox.deleteAll()?.let { AgentInbox.toast(context, it, long = true) } } }, { confirmDelete = false },
-        text = "They go on every device. Questions still waiting for you stay. Orbit deletes messages itself after 30 days.",
+        text = "They go on every device. Questions still waiting for you stay. Coorbit deletes messages itself after 30 days.",
     )
     Column(Modifier.fillMaxSize().background(c.bg).navigationBarsPadding().imePadding()) {
         val waiting = remember(state.items, now.epochSecond / 5) { AgentMsgs.waiting(state.items, now).size }

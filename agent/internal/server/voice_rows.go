@@ -361,7 +361,7 @@ func recEnsureDB(vt *vault.Vault, folder string) {
 	if _, err := vt.CreateDB(folder, recMeetingsDB); err != nil {
 		logf("voice: couldn't make the Meetings database: %v", recErr(err))
 	} else {
-		logf("voice: made the Meetings database in Orbit Notes")
+		logf("voice: made the Meetings database in Coorbit Notes")
 	}
 }
 

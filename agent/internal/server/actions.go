@@ -381,7 +381,7 @@ func (s *Server) routeAction(w http.ResponseWriter, ctx context.Context, id stri
 	case req.Action == model.ActWake && dev.Wake != nil:
 		s.wake(w, dev.Wake.MAC, dev.Wake.Broadcast, dev.Name, dev.ID)
 	case dev.Off: // Orbit was turned off there (PROTOCOL 11.1): nothing is kept to run later
-		writeErr(w, http.StatusConflict, "Orbit is off on "+dev.Name+".")
+		writeErr(w, http.StatusConflict, "Coorbit is off on "+dev.Name+".")
 	case dev.Source == "self":
 		res, then, aerr := s.runLocal(req)
 		s.respond(w, res, aerr)
@@ -494,10 +494,10 @@ var phrases = map[string][2]string{ // [now, later]; %[1]s = device name, %[2]s 
 	model.ActAllowSleep:    {"%[1]s may sleep again"},
 	model.ActMuteOn:        {"Muted %[1]s"},
 	model.ActMuteOff:       {"Unmuted %[1]s"},
-	model.ActSaverOn:       {"Orbit power saver on for %[1]s"},
-	model.ActSaverOff:      {"Orbit power saver off for %[1]s"},
-	model.ActOrbitSaverOn:  {"Orbit power saver on for %[1]s"},
-	model.ActOrbitSaverOff: {"Orbit power saver off for %[1]s"},
+	model.ActSaverOn:       {"Coorbit power saver on for %[1]s"},
+	model.ActSaverOff:      {"Coorbit power saver off for %[1]s"},
+	model.ActOrbitSaverOn:  {"Coorbit power saver on for %[1]s"},
+	model.ActOrbitSaverOff: {"Coorbit power saver off for %[1]s"},
 	model.ActGamingOn:      {"%[1]s is in gaming mode for 3 hours"},
 	model.ActGamingOff:     {"Gaming mode off for %[1]s"},
 	model.ActCodingOn:      {"Coding mode on for %[1]s"},

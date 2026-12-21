@@ -162,7 +162,7 @@ object Routines {
      */
     fun saveError(code: Int, message: String): String = when {
         code == 404 || (code == 403 && message.contains("only available on this PC")) ->
-            "This PC's Orbit doesn't take routines from a phone yet: update it, or change them on the PC"
+            "This PC's Coorbit doesn't take routines from a phone yet: update it, or change them on the PC"
         code == 403 -> message.ifBlank { "This PC doesn't allow this phone to change routines" }
         else -> message
     }

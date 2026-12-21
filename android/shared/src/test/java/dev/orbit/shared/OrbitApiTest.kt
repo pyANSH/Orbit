@@ -355,7 +355,7 @@ class OrbitApiConnectFailureTest {
         kotlin.test.assertTrue(OrbitApi.isConnectFailure(eperm))
         kotlin.test.assertFalse(OrbitApi.dropped(eperm))
         kotlin.test.assertTrue(OrbitApi.bindRefused(java.io.IOException("x", java.io.IOException("ENONET (Machine is not on the network)"))))
-        kotlin.test.assertEquals("This network is blocked for Orbit (a VPN that can't be bypassed)", OrbitApi.connectMessage(eperm))
+        kotlin.test.assertEquals("This network is blocked for Coorbit (a VPN that can't be bypassed)", OrbitApi.connectMessage(eperm))
     }
 
     @org.junit.Test

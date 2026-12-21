@@ -94,6 +94,6 @@ describe('photos', () => {
     expect(photosError(404, 'not a paired phone', 'Pixel').retry).toBe(false);
     expect(photosError(504, '', 'Pixel').text).toBe('Pixel didn’t answer.');
     expect(photosError(501, 'Deleting needs Android 11', 'Pixel').retry).toBe(false);
-    expect(photosError(0, "Can't reach Orbit", 'Pixel')).toEqual({ text: "Can't reach Orbit", retry: true });
+    expect(photosError(0, "Can't reach Coorbit", 'Pixel')).toEqual({ text: "Can't reach Coorbit", retry: true });
   });
 });

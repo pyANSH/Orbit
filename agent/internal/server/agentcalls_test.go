@@ -53,9 +53,9 @@ func TestAgentCallPaces(t *testing.T) {
 		burstMax, hourMax, dayMax int
 		limit                     string // a burst over the limit is refused with this
 	}{
-		{"rarely", 15 * time.Minute, 1, 2, 6, "Orbit allows 1 call in 15 minutes from all agents together"},
-		{"normal", 10 * time.Minute, 2, 4, 15, "Orbit allows 2 calls in 10 minutes from all agents together"},
-		{"often", 10 * time.Minute, 3, 8, 30, "Orbit allows 3 calls in 10 minutes from all agents together"},
+		{"rarely", 15 * time.Minute, 1, 2, 6, "Coorbit allows 1 call in 15 minutes from all agents together"},
+		{"normal", 10 * time.Minute, 2, 4, 15, "Coorbit allows 2 calls in 10 minutes from all agents together"},
+		{"often", 10 * time.Minute, 3, 8, 30, "Coorbit allows 3 calls in 10 minutes from all agents together"},
 	} {
 		t.Run(tc.pace, func(t *testing.T) {
 			q := newQuietEnv(t)
@@ -93,7 +93,7 @@ func TestAgentCallPaces(t *testing.T) {
 						!strings.Contains(v.NextCall, " (in ") || v.State != "open" || v.Kind != "question" {
 						t.Fatalf("refused at %s: %+v", q.now.Format("15:04"), v)
 					}
-					if first && !strings.HasPrefix(v.NotCalled, "Call limit reached: Orbit allows ") {
+					if first && !strings.HasPrefix(v.NotCalled, "Call limit reached: Coorbit allows ") {
 						t.Fatalf("first refusal: %q", v.NotCalled)
 					}
 					first = false
@@ -126,8 +126,8 @@ func TestAgentCallPaces(t *testing.T) {
 			if day != tc.dayMax {
 				t.Fatalf("%d calls in the first day, want %d", day, tc.dayMax)
 			}
-			if !reasons[fmt.Sprintf("Call limit reached: Orbit allows %d calls a day from all agents together.", tc.dayMax)] ||
-				!reasons[fmt.Sprintf("Call limit reached: Orbit allows %d calls an hour from all agents together.", tc.hourMax)] {
+			if !reasons[fmt.Sprintf("Call limit reached: Coorbit allows %d calls a day from all agents together.", tc.dayMax)] ||
+				!reasons[fmt.Sprintf("Call limit reached: Coorbit allows %d calls an hour from all agents together.", tc.hourMax)] {
 				t.Fatalf("reasons: %v", reasons)
 			}
 		})
@@ -302,7 +302,7 @@ func TestAgentRefusedCallDelivers(t *testing.T) {
 	q.shown()
 	v := q.callPost(`{"kind":"question","title":"Three?","options":["Yes","No"],"call":true,"devices":"all"}`)
 	if v.Call != "" || v.State != "open" || v.Kind != "question" || v.Quiet || v.Rings != 0 ||
-		v.NotCalled != "Call limit reached: Orbit allows 2 calls in 10 minutes from all agents together." || v.NextCall != "Next call possible at 10:10 (in 10 min)." {
+		v.NotCalled != "Call limit reached: Coorbit allows 2 calls in 10 minutes from all agents together." || v.NextCall != "Next call possible at 10:10 (in 10 min)." {
 		t.Fatalf("refused: %+v", v)
 	}
 	if got := q.shown(); got != "toasts 1, cards 1, opens 0, phone 1" { // asked as a question: here and on the phone

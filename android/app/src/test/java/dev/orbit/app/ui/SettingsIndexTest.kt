@@ -14,7 +14,7 @@ class SettingsIndexTest {
     @Test fun findsNotificationsFromOtherDevices() {
         // Which apps pop up is decided on a notification itself; there is no row to find.
         assertTrue(labels("allowlist").isEmpty())
-        assertEquals(listOf(others to "Notifications in Orbit"), labels("inbox"))
+        assertEquals(listOf(others to "Notifications in Coorbit"), labels("inbox"))
     }
 
     @Test fun everyCategoryIsInAGroupAndEveryItemInACategory() {

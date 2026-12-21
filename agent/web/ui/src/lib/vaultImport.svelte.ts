@@ -202,7 +202,7 @@ export async function importFiles(list: ImportItem[], folder: string, o: { label
       } catch (e) {
         if ((e as ApiError).cancelled) return;
         send({ t: 'fail', path: it.path, size: it.file.size, reason: (e as Error).message });
-        if ((e as ApiError).network && importer.job && importer.job.failed.length >= 3 && importer.job.imported === 0) { my.abort(); send({ t: 'error', reason: 'Can’t reach Orbit' }); return; }
+        if ((e as ApiError).network && importer.job && importer.job.failed.length >= 3 && importer.job.imported === 0) { my.abort(); send({ t: 'error', reason: 'Can’t reach Coorbit' }); return; }
       }
       if (++sinceRefresh >= 25) { sinceRefresh = 0; o.onchange?.(); }
     }
@@ -225,7 +225,7 @@ export async function importArchive(zip: File, folder: string, o: { onchange?: (
     const r = await importZip(folder, zip, { signal: my.signal, onp: (loaded) => { send({ t: 'progress', path: zip.name, loaded }); if (loaded >= zip.size) send({ t: 'unpacking' }); } });
     send({ t: 'zipped', folder: r.folder, imported: r.imported || 0, skipped: r.skipped || [] });
   } catch (e) {
-    if (!(e as ApiError).cancelled) send({ t: 'error', reason: (e as ApiError).status === 404 ? 'Update Orbit on this PC to import .zip files.' : (e as Error).message });
+    if (!(e as ApiError).cancelled) send({ t: 'error', reason: (e as ApiError).status === 404 ? 'Update Coorbit on this PC to import .zip files.' : (e as Error).message });
   }
   if (ctl === my) ctl = null;
   o.onchange?.();

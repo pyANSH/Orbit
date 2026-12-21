@@ -1,7 +1,7 @@
 # Changelog
 
-What changed in each Orbit release. The same highlights show in the apps under **What's new**
-(`agent/web/ui/src/lib/shared/releases.json`); [docs/FEATURES.md](docs/FEATURES.md) lists everything Orbit does.
+What changed in each Coorbit release (called Orbit up to 5.1.7). The same highlights show in the apps under **What's new**
+(`agent/web/ui/src/lib/shared/releases.json`); [docs/FEATURES.md](docs/FEATURES.md) lists everything Coorbit does.
 
 ## Unreleased
 
@@ -10,6 +10,10 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 
 ### What you will notice
 
+- **Orbit is now called Coorbit.** The apps, the installers and the downloads have the new name. Install it over
+  what you have: your pairings, permissions, notes and settings stay. The `orbit` command, the wake word
+  (“Orbit, pause”), your data folders and `Orbit.exe` / `Orbit.app` on your PC or Mac keep their names, so your
+  agents' settings and your shortcuts keep working.
 - **Back to your agent's chat.** A message, question or report from an agent running in T3 Code has an
   **Open in T3 Code** button on the island, the toast and in the Agent inbox: your PC wakes its screen and opens
   that very chat (after you sign in, if it was locked).

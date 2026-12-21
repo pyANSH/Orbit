@@ -17,7 +17,7 @@ func addSaver(h Handler) <-chan struct{} {
 	if h.OnSaver == nil {
 		return nil
 	}
-	it := systray.AddMenuItemCheckbox("Orbit power saver", "Orbit itself uses as little power as it can", false)
+	it := systray.AddMenuItemCheckbox("Coorbit power saver", "Coorbit itself uses as little power as it can", false)
 	mu.Lock()
 	saverItem = it
 	applySaverLocked()

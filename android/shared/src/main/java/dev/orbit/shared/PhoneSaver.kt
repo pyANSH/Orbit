@@ -42,9 +42,9 @@ object PhoneSaver {
 
     /** The line under the phone's switch. */
     fun text(why: Why?): String = when (why) {
-        Why.OWN -> "On. Orbit refreshes less often and doesn't animate"
+        Why.OWN -> "On. Coorbit refreshes less often and doesn't animate"
         Why.BATTERY_SAVER -> "On with Android's Battery Saver"
-        Why.PC -> "On while a PC has Orbit power saver on"
+        Why.PC -> "On while a PC has Coorbit power saver on"
         null -> "Refresh less often and skip animations"
     }
 }

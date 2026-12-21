@@ -33,7 +33,7 @@
     {#if busy}
       <div class="bar" class:ind={job.phase === 'unpacking'} role="progressbar" aria-label="Import progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={job.phase === 'unpacking' ? undefined : pct}><i style:--p={`${pct}%`}></i></div>
       <p class="ln" aria-live="polite">
-        {#if job.phase === 'unpacking'}Orbit is unpacking it into the vault…
+        {#if job.phase === 'unpacking'}Coorbit is unpacking it into the vault…
         {:else if job.kind === 'zip'}{fmtSize(sentBytes(job))} of {fmtSize(job.totalBytes)} · {pct}%
         {:else}{job.done} of {job.total} file{job.total === 1 ? '' : 's'} · {fmtSize(sentBytes(job))} of {fmtSize(job.totalBytes)}{job.failed.length ? ` · ${job.failed.length} failed` : ''}{/if}
       </p>

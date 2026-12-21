@@ -251,7 +251,7 @@ func SetKeepAwake(on bool) error {
 	}
 	var errs []error
 	if awake.inhibit == nil {
-		f, err := logindInhibit("sleep:idle", "Kept awake from Orbit")
+		f, err := logindInhibit("sleep:idle", "Kept awake from Coorbit")
 		if err != nil {
 			errs = append(errs, err)
 		} else {
@@ -265,11 +265,11 @@ func SetKeepAwake(on bool) error {
 			switch {
 			case dbusHasOwner(conn, "org.gnome.SessionManager") &&
 				dbusCall(conn, "org.gnome.SessionManager", "/org/gnome/SessionManager", "org.gnome.SessionManager.Inhibit",
-					[]any{&c}, "orbit", uint32(0), "Kept awake from Orbit", uint32(inhibitSuspend|inhibitIdle)) == nil:
+					[]any{&c}, "orbit", uint32(0), "Kept awake from Coorbit", uint32(inhibitSuspend|inhibitIdle)) == nil:
 				awake.cookie, awake.gnome = c, true
 			case dbusHasOwner(conn, "org.freedesktop.ScreenSaver") &&
 				dbusCall(conn, "org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver", "org.freedesktop.ScreenSaver.Inhibit",
-					[]any{&c}, "Orbit", "Kept awake from Orbit") == nil:
+					[]any{&c}, "Coorbit", "Kept awake from Coorbit") == nil:
 				awake.cookie, awake.gnome = c, false
 			}
 		}

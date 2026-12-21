@@ -10,7 +10,7 @@ func installFlowLinux(f flags) (done bool, code int) { return false, 0 }
 func trayName() string { return "tray" }
 
 func uninstallText() string {
-	return "Remove Orbit from this PC?\n\nThis removes the program, its autostart entry, Start menu shortcut, Apps entry, " +
+	return "Remove Coorbit from this PC?\n\nThis removes the program, its autostart entry, Start menu shortcut, Apps entry, " +
 		"notification and tel: link registrations and its firewall rules (one admin prompt)."
 }
 

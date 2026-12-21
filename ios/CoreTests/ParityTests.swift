@@ -65,7 +65,7 @@ final class ParityTests: XCTestCase {
         XCTAssertFalse(c.shouldSend("  \n", hash: "h3", types: []))
         XCTAssertFalse(c.shouldSend(String(repeating: "a", count: ClipSync.maxBytes + 1), hash: "h4", types: []))
         c.received(hash: "h5", changeCount: 9)
-        XCTAssertFalse(c.changed(9), "Orbit's own write isn't a change")
+        XCTAssertFalse(c.changed(9), "Coorbit's own write isn't a change")
         XCTAssertFalse(c.shouldSend("from pc", hash: "h5", types: []), "never sent back")
 
         let m = ClipSync.message("hello", hash: "h1", from: "ios-1", now: Date())

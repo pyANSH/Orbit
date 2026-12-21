@@ -12,7 +12,7 @@ const phone: Device = { id: 'px', name: 'Pixel 8', kind: 'phone', source: 'repor
 function ctx(over: Partial<PalCtx> = {}): PalCtx {
   return {
     devices: [desk, lap, phone], selfId: SELF, scenes: [{ id: 's1', name: 'Goodnight', steps: [{ deviceId: 'lap', action: 'shutdown' }] }], ringing: {},
-    phone: null, contacts: null, settings: [{ label: 'Lock Orbit', icon: 'lock', words: 'pin hello', run: vi.fn() }],
+    phone: null, contacts: null, settings: [{ label: 'Lock Coorbit', icon: 'lock', words: 'pin hello', run: vi.fn() }],
     act: vi.fn(), openDevice: vi.fn(), runScene: vi.fn(), dial: vi.fn(), ...over,
   };
 }
@@ -59,7 +59,7 @@ describe('palette', () => {
   test('shortcuts and settings match; nothing typed shows shortcuts', () => {
     const c = ctx();
     expect(palItems('goodnight', c)[0]).toMatchObject({ k: 'Shortcut' });
-    expect(palItems('pin', c)[0]).toMatchObject({ k: 'Settings', label: 'Lock Orbit' });
+    expect(palItems('pin', c)[0]).toMatchObject({ k: 'Settings', label: 'Lock Coorbit' });
     expect(palItems('', c).map((i) => i.k)).toEqual(['Shortcut']);
   });
   test('calls: numbers and contacts only when a phone is given (calls module on)', () => {

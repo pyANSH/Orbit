@@ -111,7 +111,7 @@ fun OnboardingScreen(
                     else PrimaryButton("Next", { moved = true; step = ALLOW })
                 }
                 else -> {
-                    PrimaryButton("Open Orbit", onDone, Modifier.weight(1f))
+                    PrimaryButton("Open Coorbit", onDone, Modifier.weight(1f))
                 }
             }
         }
@@ -172,7 +172,7 @@ private fun ConnectStep(
         }
         Spacer(Modifier.height(24.dp))
         Title("Connect to your PC")
-        Body("On your PC: open Orbit, then Add a phone.")
+        Body("On your PC: open Coorbit, then Add a phone.")
         Spacer(Modifier.height(20.dp))
         if (paired.isEmpty()) {
             PrimaryButton("Scan the code on your PC", onScan, Modifier.fillMaxWidth(), icon = R.drawable.ic_qr)
@@ -198,7 +198,7 @@ private fun ConnectStep(
             if (results.values.any { it.error != null }) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Keep the PC on and Orbit open on it, with both on your home Wi-Fi.",
+                    "Keep the PC on and Coorbit open on it, with both on your home Wi-Fi.",
                     style = MaterialTheme.typography.bodySmall, color = c.muted, textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -221,12 +221,12 @@ private fun AllowStep(vm: MainViewModel) {
         LogoTile(56.dp)
         Spacer(Modifier.height(16.dp))
         Title("Allow the basics")
-        Body("So Orbit can stay connected to your PC and show its alerts, and questions and calls from AI agents.")
+        Body("So Coorbit can stay connected to your PC and show its alerts, and questions and calls from AI agents.")
         Spacer(Modifier.height(20.dp))
         BasicsRows(vm)
         Spacer(Modifier.height(12.dp))
         Text(
-            "Orbit asks for anything else only when you turn on a feature that needs it.",
+            "Coorbit asks for anything else only when you turn on a feature that needs it.",
             style = MaterialTheme.typography.bodySmall, color = Orbit.colors.muted, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
         )

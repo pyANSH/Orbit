@@ -78,10 +78,10 @@
   const change = $derived(locked && session.lockView === 'change');
   type LockRow = { id: 'hello' | 'orbit'; icon: string; label: string; sub: string };
   const lockRows: LockRow[] = $derived(!locked ? []
-    : change ? [{ id: 'orbit', icon: 'key', label: 'Choose a new PIN', sub: 'PINs now need at least 6 digits · opens Orbit' }]
+    : change ? [{ id: 'orbit', icon: 'key', label: 'Choose a new PIN', sub: 'PINs now need at least 6 digits · opens Coorbit' }]
     : [
       ...(session.lockMode === 'hello' && !noHello ? [{ id: 'hello' as const, icon: 'scan_face', label: `Use ${host.hello}`, sub: helloBusy ? `Waiting for ${host.helloShort}…` : 'Or type your PIN' }] : []),
-      { id: 'orbit', icon: 'orbit', label: 'Open Orbit', sub: 'Unlock it in the Orbit window' },
+      { id: 'orbit', icon: 'orbit', label: 'Open Coorbit', sub: 'Unlock it in the Coorbit window' },
     ]);
   $effect(() => { if (lockSel >= lockRows.length) lockSel = 0; });
 
@@ -195,7 +195,7 @@
   // hides this window itself.
   async function openOrbit() {
     try { await op({ op: 'open' }); }
-    catch { setNote({ msg: `Open Orbit from ${host.trayIcon} to unlock it.`, error: true }); }
+    catch { setNote({ msg: `Open Coorbit from ${host.trayIcon} to unlock it.`, error: true }); }
   }
 
   function lockRun(row: LockRow | undefined) {
@@ -341,20 +341,20 @@
 
 <svelte:window onfocus={shown} onblur={left} onkeydown={winKey} />
 
-<div class="launcher" bind:this={root} role="dialog" aria-label="Orbit quick search">
+<div class="launcher" bind:this={root} role="dialog" aria-label="Coorbit quick search">
   <div class="in">
     <Icon name={locked ? 'lock' : lv.listening ? 'mic' : 'search'} size={20} />
     {#if locked && !change}
       <input bind:this={input} bind:value={pin} onkeydown={key} oninput={() => { if (note?.error && !waitUntil) setNote(null); }} type="password" inputmode="numeric"
         maxlength="16" autocomplete="off" spellcheck="false" aria-label="PIN" disabled={!!waitUntil || unlocking}
         aria-controls="lr-list" aria-activedescendant={pin ? undefined : lockRows.length ? `lo-lock-${lockSel}` : undefined}
-        placeholder={unlocking ? 'Unlocking…' : 'Orbit is locked · enter your PIN'} />
+        placeholder={unlocking ? 'Unlocking…' : 'Coorbit is locked · enter your PIN'} />
     {:else}
       <input bind:this={input} bind:value={pal.q} oninput={() => { lv.typed(); pal.typed(); if (note && !note.error) setNote(null); }} onkeydown={key} type="text" role="combobox"
         aria-expanded="true" aria-controls="lr-list" aria-autocomplete="list" readonly={session.view !== 'app'}
         aria-activedescendant={session.view === 'app' ? (pal.items.length ? `lo-${pal.sel}` : undefined) : locked ? `lo-lock-${lockSel}` : undefined}
-        autocomplete="off" spellcheck="false" aria-label="Search Orbit"
-        placeholder={lv.listening ? lv.text || 'Listening… say what you want' : change ? 'Orbit needs a new PIN' : pal.phone ? 'Search or run… lock laptop, call mom' : 'Search or run… lock laptop, timer 25 tea'} />
+        autocomplete="off" spellcheck="false" aria-label="Search Coorbit"
+        placeholder={lv.listening ? lv.text || 'Listening… say what you want' : change ? 'Coorbit needs a new PIN' : pal.phone ? 'Search or run… lock laptop, call mom' : 'Search or run… lock laptop, timer 25 tea'} />
     {/if}
     {#if session.view === 'app' && (lv.can || lv.listening)}
       <button type="button" class="mic" class:on={lv.listening} aria-pressed={lv.listening} aria-label={lv.listening ? 'Stop listening' : 'Say it instead'}
@@ -399,7 +399,7 @@
     {:else if session.view === 'dead'}
       <span><kbd>Enter</kbd> start again</span><span><kbd>Esc</kbd> close</span>
     {:else}
-      <span>Orbit</span>
+      <span>Coorbit</span>
     {/if}
   </p>
 </div>

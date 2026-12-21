@@ -34,16 +34,16 @@ func OSPerms() []OSPerm {
 		osPerm("automation", "Automation: System Events", "Shut down, restart or log out this Mac from your other devices", automationPerm(), true),
 		osPerm("bluetooth", "Bluetooth", "Reach your phone over Bluetooth and show which accessories are connected", bluetoothPerm(), true),
 		osPerm("mic", "Microphone", "Hear voice commands and meetings, and use this Mac’s mic as a remote mic", micPerm(), true),
-		osPerm("fulldisk", "Full Disk Access", "See this Mac’s Focus (Do Not Disturb) so your other devices follow it. In System Settings add Orbit with +", fullDiskAccess(), true))
+		osPerm("fulldisk", "Full Disk Access", "See this Mac’s Focus (Do Not Disturb) so your other devices follow it. In System Settings add Coorbit with +", fullDiskAccess(), true))
 	if localNetworkRow() {
-		out = append(out, osPerm("localnet", "Local Network", "Reach your phone over your home Wi-Fi and wake devices there. macOS doesn’t let Orbit check this one", permUnknown, true))
+		out = append(out, osPerm("localnet", "Local Network", "Reach your phone over your home Wi-Fi and wake devices there. macOS doesn’t let Coorbit check this one", permUnknown, true))
 	}
 	return out
 }
 
 // reopenHint replaces a permission's line once Orbit has asked for it: macOS keeps answering "not allowed" to the
 // running Orbit after the switch is turned on (seen on macOS 27 for Accessibility), so Check again can't see it.
-const reopenHint = "Turned Orbit on in System Settings? Quit and reopen Orbit: macOS applies it at the next start"
+const reopenHint = "Turned Coorbit on in System Settings? Quit and reopen Coorbit: macOS applies it at the next start"
 
 // osPermPane is the System Settings → Privacy & Security pane of each permission.
 var osPermPane = map[string]string{

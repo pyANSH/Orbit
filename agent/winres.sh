@@ -19,7 +19,7 @@ cat >"$res/winres.json" <<EOF
   "RT_GROUP_ICON": {"APP": {"0000": "icon.ico"}},
   "RT_MANIFEST": {"#1": {"0409": {
     "identity": {"name": "Orbit", "version": "$NUMVER"},
-    "description": "Orbit — control your own devices",
+    "description": "Coorbit — control your own devices",
     "minimum-os": "win10",
     "execution-level": "as invoker",
     "ui-access": false,
@@ -39,13 +39,13 @@ cat >"$res/winres.json" <<EOF
     "fixed": {"file_version": "$NUMVER", "product_version": "$NUMVER"},
     "info": {"0409": {
       "Comments": "Open source: $ORBIT_URL",
-      "CompanyName": "Orbit (open source project)",
-      "FileDescription": "Orbit — control your own devices",
+      "CompanyName": "Coorbit (open source project)",
+      "FileDescription": "Coorbit — control your own devices",
       "FileVersion": "$VERSION",
       "InternalName": "orbit",
-      "LegalCopyright": "Copyright (c) Orbit contributors. Open source, see $ORBIT_URL",
+      "LegalCopyright": "Copyright (c) Coorbit contributors. Open source, see $ORBIT_URL",
       "OriginalFilename": "Orbit.exe",
-      "ProductName": "Orbit",
+      "ProductName": "Coorbit",
       "ProductVersion": "$VERSION"
     }}
   }}}

@@ -66,7 +66,7 @@ final class NotesFilesTests: XCTestCase {
 
     func testVaultErrorTexts() {
         XCTAssertTrue(Vault.errorText(403, "files permission needed", pc: "Desk").contains("allow Files"))
-        XCTAssertEqual(Vault.errorText(404, "", pc: "Desk"), "Update Orbit on Desk to use Notes.")
+        XCTAssertEqual(Vault.errorText(404, "", pc: "Desk"), "Update Coorbit on Desk to use Notes.")
         XCTAssertTrue(Vault.errorText(409, "changed", pc: "Desk").hasPrefix("It changed on another device"))
     }
 

@@ -115,6 +115,7 @@ func Install(opt InstallOptions) error {
 	if err := createShortcut(exe); err != nil {
 		return fmt.Errorf("start menu shortcut: %w", err)
 	}
+	removeOldShortcut(oldShortcutPath(), exe)
 	if err := registerUninstall(exe, opt.Version); err != nil {
 		return fmt.Errorf("uninstall entry: %w", err)
 	}
@@ -176,7 +177,7 @@ func copyReplacing(src, dst string, quitRunning func()) error {
 		}
 		if time.Now().After(deadline) {
 			os.Remove(tmp)
-			return fmt.Errorf("replace %s (is Orbit still running?): %w", dst, err)
+			return fmt.Errorf("replace %s (is Coorbit still running?): %w", dst, err)
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
@@ -259,6 +260,20 @@ func copyFile(src, dst string) error {
 // createShortcut writes the Start menu shortcut.
 func createShortcut(exe string) error { return writeShortcut(shortcutPath(), exe) }
 
+// removeOldShortcut deletes the Start menu shortcut an older version left under the app's old name, so an update
+// doesn't show the app twice. Only a link to exe goes: another program may own that name.
+func removeOldShortcut(lnk, exe string) {
+	if !isFile(lnk) {
+		return
+	}
+	if info, err := readShortcut(lnk); err != nil || !sameFile(info.target, exe) {
+		return
+	}
+	if err := os.Remove(lnk); err != nil {
+		log.Printf("install: the old shortcut: %v", err)
+	}
+}
+
 // writeShortcut writes lnk through the shell's ShellLink object (IShellLinkW + IPersistFile).
 func writeShortcut(lnk, exe string) error {
 	if err := os.MkdirAll(filepath.Dir(lnk), 0o755); err != nil {
@@ -324,9 +339,9 @@ func registerUninstall(exe, version string) error {
 	}
 	quoted := `"` + exe + `"`
 	for _, v := range [][2]string{
-		{"DisplayName", appName},
+		{"DisplayName", DisplayName},
 		{"DisplayVersion", version},
-		{"Publisher", appName},
+		{"Publisher", DisplayName},
 		{"DisplayIcon", exe + ",0"},
 		{"InstallLocation", InstallDir()},
 		{"InstallDate", time.Now().Format("20060102")},
@@ -392,6 +407,7 @@ func Uninstall(purge bool) error {
 	if err := SetAutostart(false); err != nil {
 		errs = append(errs, fmt.Errorf("autostart: %w", err))
 	}
+	removeOldShortcut(oldShortcutPath(), InstalledExe())
 	if err := os.Remove(shortcutPath()); err != nil && !os.IsNotExist(err) {
 		errs = append(errs, fmt.Errorf("shortcut: %w", err))
 	}

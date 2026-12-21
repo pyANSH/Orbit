@@ -247,7 +247,7 @@ object PhoneMedia {
         if (action !in MediaControl.TRANSPORT) return ActionOutcome(false, "Unknown media action")
         val c = controller
         if (c == null) {
-            val key = KEYS[action] ?: return ActionOutcome(false, "Turn on notification access in Orbit to seek")
+            val key = KEYS[action] ?: return ActionOutcome(false, "Turn on notification access in Coorbit to seek")
             val am = ctx.getSystemService(AudioManager::class.java) ?: return ActionOutcome(false, "No audio")
             am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key))
             am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))

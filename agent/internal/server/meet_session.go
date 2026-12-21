@@ -44,7 +44,7 @@ const meetRefreshLines = 8
 
 // The turns Orbit writes (on stdin). Each question carries the lines new since the session's last turn.
 const (
-	meetPrepAsk = `The meeting has just started%s. Before I ask anything, get ready: use your tools to look in my Orbit ` +
+	meetPrepAsk = `The meeting has just started%s. Before I ask anything, get ready: use your tools to look in my Coorbit ` +
 		`Notes and my earlier meetings (and the other tools you have) for what is likely to come up in this meeting, ` +
 		`such as the people, projects and topics, and the last meeting like it, and keep what you find in mind. ` +
 		`Don't summarise it. Reply with only: ready`

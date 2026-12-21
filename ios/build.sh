@@ -7,9 +7,9 @@ usage() {
   cat <<'USAGE'
 usage: ios/build.sh [ipa | sim | test | project] [--skip-tests] [-o DIR]
 
-  ipa       (default) build for iPhone into DIR/Orbit-iOS.ipa. Unsigned unless ORBIT_IOS_TEAM_ID is set
+  ipa       (default) build for iPhone into DIR/Coorbit-iOS.ipa. Unsigned unless ORBIT_IOS_TEAM_ID is set
             (unsigned: install it with a sideloading tool such as AltStore or Sideloadly, which re-signs it).
-  sim       build for the iOS Simulator into DIR/Orbit-iOS-simulator.zip (drag Orbit.app onto a Simulator).
+  sim       build for the iOS Simulator into DIR/Coorbit-iOS-simulator.zip (drag Orbit.app onto a Simulator).
   test      run the unit tests on an iPhone Simulator.
   project   only generate ios/Orbit.xcodeproj (then open it in Xcode).
 
@@ -85,8 +85,8 @@ case "$mode" in
     step "Building for the iOS Simulator"
     xb -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath "$build/dd" \
       CODE_SIGNING_ALLOWED=NO ${vers[@]+"${vers[@]}"} build
-    (cd "$build/dd/Build/Products/Release-iphonesimulator" && ditto -c -k --keepParent Orbit.app "$out/Orbit-iOS-simulator.zip")
-    echo "Wrote $out/Orbit-iOS-simulator.zip"
+    (cd "$build/dd/Build/Products/Release-iphonesimulator" && ditto -c -k --keepParent Orbit.app "$out/Coorbit-iOS-simulator.zip")
+    echo "Wrote $out/Coorbit-iOS-simulator.zip"
     exit 0 ;;
 esac
 
@@ -97,8 +97,8 @@ if [ -z "${ORBIT_IOS_TEAM_ID:-}" ]; then
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" ${vers[@]+"${vers[@]}"} build
   mkdir -p "$build/ipa/Payload"
   cp -R "$build/dd/Build/Products/Release-iphoneos/Orbit.app" "$build/ipa/Payload/"
-  (cd "$build/ipa" && rm -f "$out/Orbit-iOS.ipa" && zip -qry "$out/Orbit-iOS.ipa" Payload)
-  echo "Wrote $out/Orbit-iOS.ipa (unsigned: a sideloading tool signs it with your Apple ID when it installs it)"
+  (cd "$build/ipa" && rm -f "$out/Coorbit-iOS.ipa" && zip -qry "$out/Coorbit-iOS.ipa" Payload)
+  echo "Wrote $out/Coorbit-iOS.ipa (unsigned: a sideloading tool signs it with your Apple ID when it installs it)"
   exit 0
 fi
 
@@ -131,6 +131,6 @@ xcodebuild -exportArchive -archivePath "$build/Orbit.xcarchive" -exportPath "$bu
 if [ "$dest" = upload ]; then
   echo "Uploaded to App Store Connect: it shows up in TestFlight after processing."
 else
-  cp "$build/export/Orbit.ipa" "$out/Orbit-iOS.ipa"
-  echo "Wrote $out/Orbit-iOS.ipa (signed for team $ORBIT_IOS_TEAM_ID, $method)"
+  cp "$build/export/"*.ipa "$out/Coorbit-iOS.ipa"
+  echo "Wrote $out/Coorbit-iOS.ipa (signed for team $ORBIT_IOS_TEAM_ID, $method)"
 fi

@@ -121,7 +121,7 @@
     askBusy = true;
     const e = await answerHome(tag, home);
     askBusy = false;
-    if (e) toast(e, { error: true }); else { toast(home ? 'Home network saved' : 'Orbit won’t ask about this network again'); refreshConn(); load(); }
+    if (e) toast(e, { error: true }); else { toast(home ? 'Home network saved' : 'Coorbit won’t ask about this network again'); refreshConn(); load(); }
   }
   const m = $derived(mods());
   // ---- quick search: the launcher window a global hotkey opens over any app (PROTOCOL 23.4, shell.go) ----
@@ -207,7 +207,7 @@
     session.lockMode = lockModeOf(cfg.lock?.mode);
     if (body.pin) session.mustChangePin = false;
     lockEdit = '';
-    toast(session.lockMode ? (body.pin ? 'PIN saved' : 'Orbit lock on') : 'Orbit lock off');
+    toast(session.lockMode ? (body.pin ? 'PIN saved' : 'Coorbit lock on') : 'Coorbit lock off');
   }
   async function setLock(v: string) {
     if (v === (lockEdit || lockMode)) return;
@@ -405,7 +405,7 @@
   }
   function navVal(id: string) { // the narrow list shows a few current values, like a phone's settings
     if (id === 'paired') return !pairedState.list ? '' : pairedState.list.length ? String(pairedState.list.length) : 'None';
-    if (id === 'privacy') return !priv.v ? '' : priv.v.off ? 'Orbit is off' : priv.v.paused ? 'Paused' : priv.v.on ? 'On' : 'Off';
+    if (id === 'privacy') return !priv.v ? '' : priv.v.off ? 'Coorbit is off' : priv.v.paused ? 'Paused' : priv.v.on ? 'On' : 'Off';
     if (id === 'saver') return saverState.on ? 'On' : 'Off';
     if (id === 'look') return th.mode === 'system' ? 'System' : th.mode === 'dark' ? 'Dark' : 'Light';
     if (id === 'about') return session.boot?.version || '';
@@ -672,7 +672,7 @@
         {/each}
       </div>
     </div>
-    <div class="row pal" id="s-colour"><span class="grow">Colour<small>{th.palette === 'system' ? `Follows the ${host.osName} accent colour.` : th.palette === 'mono' ? 'Orbit’s own black and white.' : PALETTES.find((p) => p.id === th.palette)?.label}</small></span>
+    <div class="row pal" id="s-colour"><span class="grow">Colour<small>{th.palette === 'system' ? `Follows the ${host.osName} accent colour.` : th.palette === 'mono' ? 'Coorbit’s own black and white.' : PALETTES.find((p) => p.id === th.palette)?.label}</small></span>
       <div class="sw-row" role="radiogroup" aria-label="Accent colour">
         {#each PALETTES as p (p.id)}
           {@const c = p.id === 'system' ? sysAccent.color : p.color}
@@ -714,26 +714,26 @@
     </div>
     <h3 class="label">Pause</h3>
     <div class="group">
-      <div class="row pz" id="s-pause"><Icon name={v.off ? 'power' : 'pause'} /><span class="grow">{v.paused ? pausedText(v) : 'Pause Orbit'}
+      <div class="row pz" id="s-pause"><Icon name={v.off ? 'power' : 'pause'} /><span class="grow">{v.paused ? pausedText(v) : 'Pause Coorbit'}
         {#if v.off}<small>Nothing reaches or leaves {host.here}, and the microphone is free. This dashboard and Quick search still work.</small>
         <small>Stays off after a restart, until you turn it on.</small>
-        {:else}<small>Turns Orbit off for a while: no notifications, calls or sync.</small>
+        {:else}<small>Turns Coorbit off for a while: no notifications, calls or sync.</small>
         <small>Paired devices can’t reach or control {host.here} until it’s back.</small>{/if}</span>
         {#if v.off}
-          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={turnOn}>Turn Orbit on</button>
+          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={turnOn}>Turn Coorbit on</button>
         {:else if v.paused}
           <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={resume}>Resume</button>
         {:else}
-          <div class="seg" role="group" aria-label="Pause Orbit for">
+          <div class="seg" role="group" aria-label="Pause Coorbit for">
             {#each PAUSE_HOURS as h (h)}<button type="button" disabled={priv.busy} onclick={() => pause(h)}>{hoursLabel(h)}</button>{/each}
             <button type="button" disabled={priv.busy} onclick={() => turnOff()}>Until I turn it on</button>
           </div>
         {/if}
       </div>
       {#if priv.ask}
-        <div class="row" role="alertdialog" aria-label="Turn Orbit off"><Icon name="alert" /><span class="grow">{priv.ask}</span>
+        <div class="row" role="alertdialog" aria-label="Turn Coorbit off"><Icon name="alert" /><span class="grow">{priv.ask}</span>
           <button type="button" class="btn sm press" disabled={priv.busy} onclick={() => (priv.ask = '')}>Cancel</button>
-          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={() => turnOff(true)}>Stop it and turn Orbit off</button></div>
+          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={() => turnOff(true)}>Stop it and turn Coorbit off</button></div>
       {/if}
     </div>
   {:else if privTried}
@@ -750,7 +750,7 @@
       {#each agents as g (g.id)}
         <div class="row">
           <Icon name={KIND_ICON[g.kind] || 'pc'} />
-          <span class="grow"><b>{g.name}</b><small>{[g.online ? 'online' : 'offline', g.host, g.version && `Orbit ${g.version}`].filter(Boolean).join(' · ')}</small></span>
+          <span class="grow"><b>{g.name}</b><small>{[g.online ? 'online' : 'offline', g.host, g.version && `Coorbit ${g.version}`].filter(Boolean).join(' · ')}</small></span>
           {#if pairWith !== g.id}<button type="button" class="btn sm press" disabled={!g.online} onclick={() => { pairWith = g.id; agentCode = ''; agentMsg = ''; }}><Icon name="link" size={14} />Pair</button>{/if}
         </div>
         {#if pairWith === g.id}
@@ -824,7 +824,7 @@
         <small>Phones and PCs that view this screen can see and use admin prompts and apps that run as administrator.</small>
         {#if adminBusy}<small>Approve the Windows prompt on {host.here}, then type the password in the window that opens.</small>
         {:else if !admin.installed}<small>Windows asks for permission once, then you choose a password.</small>
-        {:else if !admin.password}<small class="err">No password yet. Admin mode set up by an older Orbit is still open to programs on this PC until you set a password or remove admin mode.</small>
+        {:else if !admin.password}<small class="err">No password yet. Admin mode set up by an older Coorbit is still open to programs on this PC until you set a password or remove admin mode.</small>
         {:else}<small>Phones ask for the admin password each time they turn it on.</small>{/if}
         {#if aerr}<small class="err" role="alert">{aerr}</small>{/if}</span>
         {#if adminBusy}<span class="spin" aria-label="Working"></span>{/if}
@@ -866,7 +866,7 @@
   <!-- 5.1 home first: Home network (the default), Away from home (Tailscale, optional), Bluetooth; the rest below -->
   {@const awayNow = awayOn(conn)}
   <div class="group">
-    <div class="row" id="s-c-lan"><Icon name="wifi" /><span class="grow">Home network<small>{!conn ? 'Checking…' : homeOn() === false ? 'Off. Your devices reach ' + host.here + ' only away from home or over Bluetooth.' : conn.lan?.active ? `On · ${homeName(conn.lan.label || conn.lan.network || '') || 'this network'} · your phones and PCs connect here, encrypted` : conn.lan?.prompt || live.config.lanPrompt ? 'Waiting for your OK to let Orbit through the firewall' : conn.lan?.error && conn.lan.error !== 'not on a trusted network' && conn.lan.error !== 'no home network connection' ? conn.lan.error : 'On · works when ' + host.here + ' is on one of your home networks'}</small></span>
+    <div class="row" id="s-c-lan"><Icon name="wifi" /><span class="grow">Home network<small>{!conn ? 'Checking…' : homeOn() === false ? 'Off. Your devices reach ' + host.here + ' only away from home or over Bluetooth.' : conn.lan?.active ? `On · ${homeName(conn.lan.label || conn.lan.network || '') || 'this network'} · your phones and PCs connect here, encrypted` : conn.lan?.prompt || live.config.lanPrompt ? 'Waiting for your OK to let Coorbit through the firewall' : conn.lan?.error && conn.lan.error !== 'not on a trusted network' && conn.lan.error !== 'no home network connection' ? conn.lan.error : 'On · works when ' + host.here + ' is on one of your home networks'}</small></span>
       {#if conn?.lan?.prompt || live.config.lanPrompt}
         <button type="button" class="btn sm primary press" onclick={() => allowLan().then((ok) => { if (ok) refreshConn(); })} title={host.lanAsk ? host.lanAsk[0].toUpperCase() + host.lanAsk.slice(1) : undefined}>Allow</button>
       {:else if cfg?.lan}{@render sw(homeOn() !== false, 'Home network', (v) => setHomeOn(v))}
@@ -877,14 +877,14 @@
         <button type="button" class="btn sm primary press" disabled={askBusy} onclick={() => answer(a.tag, true)}>Yes</button>
         <button type="button" class="btn sm press" disabled={askBusy} onclick={() => answer(a.tag, false)}>Not here</button></div>
     {:else if conn?.lan?.legacy?.length && !conn?.lan?.trusted}
-      <div class="row" id="s-c-trust"><span class="grow">Trust your home network again<small>Orbit now tells networks apart by their router, so {conn.lan.legacy.join(', ')} is no longer trusted.</small><small>Open this page on your home network and trust it here.</small></span>
+      <div class="row" id="s-c-trust"><span class="grow">Trust your home network again<small>Coorbit now tells networks apart by their router, so {conn.lan.legacy.join(', ')} is no longer trusted.</small><small>Open this page on your home network and trust it here.</small></span>
         {#if conn.lan.network}<button type="button" class="btn sm press" onclick={() => trustNetwork(conn.lan.network)}>Trust this network</button>{/if}</div>
     {/if}
     {#if cfg?.lan}
       {#each conn?.lan?.networks || [] as n (n.name)}
         <div class="row sub">
           <Icon name="home" />
-          <span class="grow">{n.label || homeName(n.show || n.name) || n.show || n.name}<small>{[n.label && homeName(n.show || n.name), n.current && 'On it now', n.legacy && 'From an older Orbit, matches no network'].filter(Boolean).join(' · ') || 'Home network'}</small></span>
+          <span class="grow">{n.label || homeName(n.show || n.name) || n.show || n.name}<small>{[n.label && homeName(n.show || n.name), n.current && 'On it now', n.legacy && 'From an older Coorbit, matches no network'].filter(Boolean).join(' · ') || 'Home network'}</small></span>
           {#if !n.legacy}<button type="button" class="ib sm press" onclick={() => { netEdit = netEdit === n.name ? '' : n.name; netLabel = n.label || ''; }} aria-label={`Rename ${n.label || n.show || n.name}`} title="Rename"><Icon name="edit" size={15} /></button>{/if}
           <HoldButton cls="ib sm" label={`forget ${n.label || n.show || n.name}`} onconfirm={() => forgetNetwork(n.name)}><Icon name="trash" size={15} /></HoldButton>
         </div>
@@ -899,7 +899,7 @@
     <div class="row" id="s-c-ts"><Icon name="globe" /><span class="grow">Away from home
       {#if !conn}<small>Checking…</small>
       {:else if awayNow}<small>On · through Tailscale{conn.tailscale?.ip ? ` · ${conn.tailscale.ip}` : ''}</small>
-      {:else}<small>Off · Add Tailscale to use Orbit anywhere</small><small>{AWAY_HOW}</small>{/if}</span>
+      {:else}<small>Off · Add Tailscale to use Coorbit anywhere</small><small>{AWAY_HOW}</small>{/if}</span>
       {#if conn && !awayNow}<button type="button" class="btn sm press" onclick={() => openUrl('https://tailscale.com/download')}>Get Tailscale</button>{/if}
       {#if awayNow}<span class="pill on">On</span>{/if}</div>
     <div class="row" id="s-c-bt"><Icon name="bluetooth" /><span class="grow">Bluetooth<small>{conn?.bt?.active ? 'On · paired phones nearby reach ' + host.here + ' without Wi-Fi' : conn?.bt?.error || 'Off'}</small></span>
@@ -917,8 +917,8 @@
 
 {#snippet lock()}
   <div class="group">
-    <div class="row" id="s-lock"><span class="grow">Lock Orbit<small>Asks for a PIN{host.hello ? ` or ${host.hello}` : ''} when this window opens, and after 5 minutes idle or hidden.</small></span>
-      <div class="seg" role="radiogroup" aria-label="Lock Orbit">
+    <div class="row" id="s-lock"><span class="grow">Lock Coorbit<small>Asks for a PIN{host.hello ? ` or ${host.hello}` : ''} when this window opens, and after 5 minutes idle or hidden.</small></span>
+      <div class="seg" role="radiogroup" aria-label="Lock Coorbit">
         {#each [['off', 'Off'], ['pin', 'PIN'], ['hello', host.helloShort]].filter(([k]) => k !== 'hello' || host.hello || lockMode === 'hello') as [k, l] (k)}
           <button type="button" role="radio" aria-checked={(lockEdit || lockMode) === k} onclick={() => setLock(k)}>{l}</button>
         {/each}
@@ -930,10 +930,10 @@
         <input class="input mono" type="password" inputmode="numeric" maxlength="16" bind:value={pin2} placeholder="Repeat PIN" aria-label="Repeat the PIN" autocomplete="new-password" />
         <button class="btn primary sm press">Save PIN</button>
         {#if lockEdit}<button type="button" class="btn sm press" onclick={() => (lockEdit = '')}>Cancel</button>{/if}
-        <small class:err={!!lockErr}>{lockErr || ((lockEdit || lockMode) === 'hello' ? `${host.hello} unlocks Orbit. The PIN is a backup when ${host.helloShort} isn’t available.` : 'Each wrong PIN makes you wait longer.')}</small>
+        <small class:err={!!lockErr}>{lockErr || ((lockEdit || lockMode) === 'hello' ? `${host.hello} unlocks Coorbit. The PIN is a backup when ${host.helloShort} isn’t available.` : 'Each wrong PIN makes you wait longer.')}</small>
       </form>
     {:else if lockMode !== 'off'}
-      <div class="row"><small class="grow">{lockMode === 'hello' ? `${host.hello} unlocks Orbit, or your PIN when ${host.helloShort} isn’t available.` : 'Your PIN unlocks Orbit.'}</small>
+      <div class="row"><small class="grow">{lockMode === 'hello' ? `${host.hello} unlocks Coorbit, or your PIN when ${host.helloShort} isn’t available.` : 'Your PIN unlocks Coorbit.'}</small>
         <button type="button" class="btn sm press" onclick={() => (lockEdit = lockMode)}>Change PIN</button></div>
     {/if}
   </div>
@@ -941,7 +941,7 @@
 
 {#snippet about()}
   <div class="group links">
-    <div class="row" id="s-version"><Icon name="orbit" /><span class="grow">Orbit {session.boot?.version || ''}</span></div>
+    <div class="row" id="s-version"><Icon name="orbit" /><span class="grow">Coorbit {session.boot?.version || ''}</span></div>
     <button type="button" class="row lk" id="s-guide" onclick={() => openUrl(SITE_URL)}><Icon name="globe" /><span class="grow">Website and tour</span><Icon name="external" size={15} /></button>
     <button type="button" class="row lk" id="s-privacy-page" onclick={() => openUrl(PRIVACY_URL)}><Icon name="shield" /><span class="grow">Privacy</span><Icon name="external" size={15} /></button>
     <button type="button" class="row lk" onclick={() => openUrl(SOURCE_URL)}><Icon name="terminal" /><span class="grow">Source code</span><Icon name="external" size={15} /></button>
@@ -955,7 +955,7 @@
     {/each}
     </div>
   </div>
-  <p class="hint">Copyright © Ayan Shrivastava (@pyANSH) and the Orbit contributors. Free software under the GNU GPL, version 3 or later, with no warranty.</p>
+  <p class="hint">Copyright © Ayan Shrivastava (@pyANSH) and the Coorbit contributors. Free software under the GNU GPL, version 3 or later, with no warranty.</p>
 {/snippet}
 
 <style>

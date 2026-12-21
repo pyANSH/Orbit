@@ -480,7 +480,7 @@ func mprisPick(states []string) int {
 // /usr/lib/systemd/user/orbit.service with the same content).
 func userUnit(exe string) string {
 	return `[Unit]
-Description=Orbit agent (your devices over Tailscale)
+Description=Coorbit agent (your devices over Tailscale)
 Documentation=https://github.com/pyANSH/Orbit/blob/main/docs/LINUX.md
 PartOf=graphical-session.target
 After=graphical-session.target
@@ -517,5 +517,5 @@ func ufwEnabled(conf string) bool {
 // UFWAllowArgs is the ufw rule that lets only Tailscale devices reach Orbit's port.
 func UFWAllowArgs(port int) []string {
 	return []string{"allow", "in", "on", "tailscale0", "to", "any", "port", strconv.Itoa(port), "proto", "tcp",
-		"comment", "Orbit (Tailscale only)"}
+		"comment", "Coorbit (Tailscale only)"}
 }

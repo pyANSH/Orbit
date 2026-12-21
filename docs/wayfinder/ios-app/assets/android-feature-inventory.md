@@ -1,4 +1,4 @@
-# Android app feature inventory (Orbit 4.1.x)
+# Android app feature inventory (Coorbit 4.1.x)
 
 Row list for the iOS verdict table (ticket 01). One row per user-facing capability of the current Android app,
 including phone-side behaviour that only serves the PCs. Built from the code and the post-2.0 docs, not from
@@ -19,7 +19,7 @@ turned on. Remote is on by default (`shared/Modules.kt`).
 
 | # | feature | Android API / permission / background mechanism | evidence |
 |---|---|---|---|
-| APP-01 | First-run onboarding: welcome, scan the PC's QR or enter address and code, done (re-runnable from Settings) | Compose UI; Orbit's QR scanner (CameraX + ZXing) | `app/ui/Onboarding.kt`, `app/ui/SettingsScreen.kt` "Run setup again" |
+| APP-01 | First-run onboarding: welcome, scan the PC's QR or enter address and code, done (re-runnable from Settings) | Compose UI; Coorbit's QR scanner (CameraX + ZXing) | `app/ui/Onboarding.kt`, `app/ui/SettingsScreen.kt` "Run setup again" |
 | APP-02 | Home: header with live "N of M online" count, Shortcuts row, 2-column device tile grid, floating mini player | Compose; live SSE stream while visible | `app/ui/HomeScreen.kt`, V3 1 |
 | APP-03 | Home "Can't reach your PCs" / "Tailscale is off" card with Open Tailscale, Retry and Connections | ConnectivityManager; `<queries>` for `com.tailscale.ipn` | `app/ui/HomeScreen.kt` Problem, `manifest` queries |
 | APP-04 | Empty state "Pair a PC to get started" with Scan QR / Enter code | Compose | `app/ui/HomeScreen.kt` |
@@ -33,7 +33,7 @@ turned on. Remote is on by default (`shared/Modules.kt`).
 | APP-12 | Settings screen with sections: This phone, Paired PCs, Paired phones, Sync, Calendar, PC media, Modules, Labs, Appearance, About | Compose | `app/ui/SettingsScreen.kt`, `app/ui/SettingsSections.kt` |
 | APP-13 | Theme: System / Dark / Light | Compose theming | `app/ui/SettingsScreen.kt` Appearance, `app/ui/Theme.kt` |
 | APP-14 | Reduce motion switch, also follows Android "Remove animations" | Settings.Global animator scale | `app/ui/SettingsScreen.kt` |
-| APP-15 | "What Orbit can do" full-screen story-style tour | Bundled `tour.json` asset | `app/ui/Tour.kt` |
+| APP-15 | "What Coorbit can do" full-screen story-style tour | Bundled `tour.json` asset | `app/ui/Tour.kt` |
 | APP-16 | "What's new": release notes up to the running version | Bundled `releases.json` asset | `app/ui/WhatsNew.kt`, releases |
 | APP-17 | Inline feedback on buttons (spinner then check or cross), toast host, Undo snackbar | Compose | `app/ui/Actionables.kt` |
 | APP-18 | Hold-to-confirm (600 ms) and slide-to-confirm controls for destructive actions | Compose gestures, haptics | `app/ui/Actionables.kt`, `shared/Actions.kt` HOLD_MS |
@@ -45,12 +45,12 @@ turned on. Remote is on by default (`shared/Modules.kt`).
 
 | # | feature | Android API / permission / background mechanism | evidence |
 |---|---|---|---|
-| SEC-01 | Pair a PC by scanning its QR | Orbit's QR scanner, CameraX + ZXing (CAMERA permission) | `app/ui/AddSheet.kt`, P 19.2 |
+| SEC-01 | Pair a PC by scanning its QR | Coorbit's QR scanner, CameraX + ZXing (CAMERA permission) | `app/ui/AddSheet.kt`, P 19.2 |
 | SEC-02 | Pair a PC by Tailscale address + port + 8-character code | HTTPS / HTTP to agent | `app/ui/AddSheet.kt`, P 19.2 |
 | SEC-03 | `orbit://pair` deep link opens the pair confirm (not browsable) | Intent filter VIEW, scheme `orbit` | `manifest` MainActivity, `app/ui/MainActivity.kt` |
 | SEC-04 | Paired PCs list with online state, trust label, Unpair | DataStore | `app/ui/SettingsScreen.kt` Paired PCs |
 | SEC-05 | Per-device tokens sealed at rest | Android Keystore AES-256-GCM | `app/data/SecretBox.kt`, P 19 |
-| SEC-06 | "Lock Orbit": fingerprint, face or PIN on open and after 1 min in background | BiometricPrompt, device credential | `app/lock/AppLock.kt`, `app/ui/LockGate.kt` |
+| SEC-06 | "Lock Coorbit": fingerprint, face or PIN on open and after 1 min in background | BiometricPrompt, device credential | `app/lock/AppLock.kt`, `app/ui/LockGate.kt` |
 | SEC-07 | "Also for power actions & screen control": auth before destructive actions, also from widgets, tiles, shortcuts, notifications | BiometricPrompt in a translucent activity | `app/lock/AuthActivity.kt`, `app/quick/QuickActivity.kt` |
 | SEC-08 | Telephony consent: full-screen "Desk PC wants to send an SMS / call" with Allow / Deny, unless the request came from the PC's own dashboard | USE_FULL_SCREEN_INTENT, show-when-locked activity | `app/tel/Consent.kt`, P 19.6 |
 | SEC-09 | Received files above 25 MB need a tap on Save; links never open automatically | Notification actions | `app/msg/FileSaver.kt`, `app/msg/MessageHandler.kt` |
@@ -70,7 +70,7 @@ turned on. Remote is on by default (`shared/Modules.kt`).
 | NET-07 | Live event stream (SSE) from PCs while the app is visible | HTTP SSE client in Activity onStart/onStop | `app/ui/MainActivity.kt`, `shared/Sse.kt`, V3 1 |
 | NET-08 | "Unrestricted battery" request and OEM Autostart hint | REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | `app/ui/SettingsSections.kt` BackgroundPanel |
 | NET-09 | Messages sent through a sticky "home agent" that fans out to other PCs and phones | HTTP `POST /api/msg` | `app/msg/Messenger.kt`, P 10 |
-| NET-10 | Ongoing service notification "Orbit · 3 of 6 online" that lists what Orbit is doing, with a Send clipboard button | Notification channel `orbit_service` | `app/service/OrbitService.kt`, `app/notify/Notifier.kt` |
+| NET-10 | Ongoing service notification "Coorbit · 3 of 6 online" that lists what Coorbit is doing, with a Send clipboard button | Notification channel `orbit_service` | `app/service/OrbitService.kt`, `app/notify/Notifier.kt` |
 
 ## 4. Devices and status (DEV)
 
@@ -123,9 +123,9 @@ turned on. Remote is on by default (`shared/Modules.kt`).
 
 | # | feature | Android API / permission / background mechanism | evidence |
 |---|---|---|---|
-| SEND-01 | Share sheet target "Orbit": text, links, one or many files to one device or All | ACTION_SEND / SEND_MULTIPLE activity | `app/share/ShareActivity.kt`, `manifest` |
+| SEND-01 | Share sheet target "Coorbit": text, links, one or many files to one device or All | ACTION_SEND / SEND_MULTIPLE activity | `app/share/ShareActivity.kt`, `manifest` |
 | SEND-02 | Send clipboard to devices (tile, service notification button, shortcut, Shortcuts chip) | Transparent focused activity to read the clipboard | `app/share/Clipboard.kt`, `app/share/ClipSync.kt` |
-| SEND-03 | Automatic clipboard sync: outgoing while an Orbit window is in front; incoming set silently from paired PCs | Primary-clip listener (foreground only) | `app/share/ClipSync.kt`, P 15 |
+| SEND-03 | Automatic clipboard sync: outgoing while a Coorbit window is in front; incoming set silently from paired PCs | Primary-clip listener (foreground only) | `app/share/ClipSync.kt`, P 15 |
 | SEND-04 | Receive clipboard from a PC: set on clipboard + silent "Clipboard from X" notification | ClipboardManager; Android 13 sensitive flag for codes | `app/msg/MessageHandler.kt` |
 | SEND-05 | Receive a link: notification naming the host, tap opens browser | Notification channel `received` | `app/msg/MessageHandler.kt` |
 | SEND-06 | Receive text: copied to clipboard + notification | Same | `app/msg/MessageHandler.kt` |
@@ -223,7 +223,7 @@ turned on. Remote is on by default (`shared/Modules.kt`).
 |---|---|---|---|
 | PL-01 | HTTPS server on port 17802 (Tailscale IP, and Wi-Fi IP on the home network or while pairing), only while the service runs | SSLServerSocket TLS 1.3, Keystore ECDSA key; inside the specialUse FGS | `app/phonelink/PhoneHost.kt`, `app/phonelink/PhoneTls.kt`, PL 1 |
 | PL-02 | LAN discovery as `_orbit._tcp` | NsdManager | `app/phonelink/PhoneHost.kt`, PL 1 |
-| PL-03 | Pair a phone: show a QR with a 5-minute code, or scan the other phone's code | QR rendering, Orbit's QR scanner | `app/ui/PhoneLinkSettings.kt`, PL 2 |
+| PL-03 | Pair a phone: show a QR with a 5-minute code, or scan the other phone's code | QR rendering, Coorbit's QR scanner | `app/ui/PhoneLinkSettings.kt`, PL 2 |
 | PL-04 | Trust levels per paired phone: full / control / ask; ask = Allow / Deny notification, 30 s default Deny | Notification actions | `app/phonelink/PhoneConsent.kt`, PL 2 |
 | PL-05 | Phone deck for another phone: sound mode ring / vibrate / silent | AudioManager.ringerMode; ACCESS_NOTIFICATION_POLICY for silent | `app/ui/PhoneDeck.kt`, `app/phonelink/PhoneControls.kt`, PL 3 |
 | PL-06 | Do Not Disturb on another phone | NotificationManager interruption filter | same |
@@ -234,7 +234,7 @@ turned on. Remote is on by default (`shared/Modules.kt`).
 | PL-11 | "Share location with my phones" (coarse, full trust only) | Location | `app/ui/PhoneLinkSettings.kt` |
 | PL-12 | Left-behind between phones, per-phone switch | Free signals then location fixes | `app/phonelink/PhoneLeftBehind.kt`, PL 4 |
 | PL-13 | Fallback through a PC relay (signed `phone_action`) when the direct path fails | `to:` Msgs | `app/phonelink/PhoneLink.kt`, `app/msg/MessageHandler.kt` |
-| PL-14 | Event stream from paired phones while Orbit is visible | SSE over pinned TLS | `app/phonelink/PhoneLink.kt` |
+| PL-14 | Event stream from paired phones while Coorbit is visible | SSE over pinned TLS | `app/phonelink/PhoneLink.kt` |
 | PL-15 | Send links, text, clipboard and screenshots between phones (trust applies) | `share` / `clipboard` / `phone_shot` Msgs | `app/msg/MessageHandler.kt`, P 31.4 |
 
 ## 14. Day-to-day automation (DAY)
@@ -261,13 +261,13 @@ turned on. Remote is on by default (`shared/Modules.kt`).
 
 ## 16. Updates (UPD)
 
-Removed in 4.7, with NTF-09 and PERM-12: Orbit doesn't update itself. Each device installs new versions by hand
+Removed in 4.7, with NTF-09 and PERM-12: Coorbit doesn't update itself. Each device installs new versions by hand
 from the release page, the Microsoft Store or Google Play.
 
 | # | feature | Android API / permission / background mechanism | evidence |
 |---|---|---|---|
 | UPD-01 | Updates from the user's own PCs: Ed25519-signed manifest, SHA-256 and signing-cert check, never a downgrade | HTTP download (not Bluetooth) | `app/update/PhoneUpdater.kt`, P 21.3 |
-| UPD-02 | "Orbit X is ready, tap to install" notification and Settings Updates row (Check / Install) | Channel `updates` | `app/update/PhoneUpdater.kt`, `app/ui/SettingsScreen.kt` |
+| UPD-02 | "Coorbit X is ready, tap to install" notification and Settings Updates row (Check / Install) | Channel `updates` | `app/update/PhoneUpdater.kt`, `app/ui/SettingsScreen.kt` |
 | UPD-03 | Install through the system installer | PackageInstaller session; REQUEST_INSTALL_PACKAGES | `app/update/UpdateInstallActivity.kt` |
 
 ## 17. Widgets (WID)
@@ -276,7 +276,7 @@ All widgets read cached state only; Glance (`androidx.glance`) AppWidgets.
 
 | # | feature | Android API / permission / background mechanism | evidence |
 |---|---|---|---|
-| WID-01 | Orbit widget (resizable): one device's ring + primary action, or every chosen device as rows | AppWidgetProvider (Glance) | `app/widget/OrbitWidget.kt`, `manifest` StatusWidgetReceiver |
+| WID-01 | Coorbit widget (resizable): one device's ring + primary action, or every chosen device as rows | AppWidgetProvider (Glance) | `app/widget/OrbitWidget.kt`, `manifest` StatusWidgetReceiver |
 | WID-02 | Widget devices picker (choose and order) | DataStore | `app/ui/SettingsScreen.kt` WidgetDevices |
 | WID-03 | Battery orbit: nested battery rings, lowest in the middle | Glance | `app/widget/PackWidgets.kt` |
 | WID-04 | Battery bars: one column per device | Glance | same |
@@ -348,7 +348,7 @@ One row per grant; the features column lists what depends on it.
 | PERM-01 | Network access for all PC traffic | INTERNET, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE | `manifest` |
 | PERM-02 | Nearby devices for accessories, tags, Bluetooth name | BLUETOOTH_CONNECT (BLUETOOTH on 11 and older) | `manifest` |
 | PERM-03 | Location for Wi-Fi name, last seen, Locate | ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION | `manifest`, `app/ui/SettingsSections.kt` |
-| PERM-04 | Background location for left-behind with Orbit closed | ACCESS_BACKGROUND_LOCATION | same |
+| PERM-04 | Background location for left-behind with Coorbit closed | ACCESS_BACKGROUND_LOCATION | same |
 | PERM-05 | Foreground services: specialUse, microphone, mediaPlayback, mediaProjection, camera | FOREGROUND_SERVICE_* | `manifest` |
 | PERM-06 | Post notifications | POST_NOTIFICATIONS | `manifest` |
 | PERM-07 | Battery optimisation exemption | REQUEST_IGNORE_BATTERY_OPTIMIZATIONS | `manifest` |
@@ -383,7 +383,7 @@ ADB 4, UPD 3, WID 13, QS 6, NTF 14, RPT 12, PERM 19. Total 236.
   action, but no app-window pin type exists in `shared/Quick.kt`. Probably dashboard-only.
 - Labs screen view (SCR-06/07) is switched on from the PC, not the phone; whether it counts as a shipped feature
   for parity is a judgement call.
-- `Orbit 2.0` tiles "Ring PC" and "Favourite scene" and the separate control / quick widgets are gone from the
+- `Coorbit 2.0` tiles "Ring PC" and "Favourite scene" and the separate control / quick widgets are gone from the
   manifest; the `@scene` alias still exists in `shared/Quick.kt` with no tile or static shortcut using it.
 - PROTOCOL 26.4 (calls and notifications "here") and 33 (pop-up filtering) are PC-side; the phone's only part is
   sending `category` (NOT-05).

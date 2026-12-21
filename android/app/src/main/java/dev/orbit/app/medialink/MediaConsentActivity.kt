@@ -121,8 +121,8 @@ class MediaConsentActivity : ComponentActivity() {
                     Text(
                         when (kind) {
                             MediaLinks.MIC -> "Your voice goes to apps on $pcName until you tap Stop."
-                            MediaLinks.CAMERA -> "The picture shows in Orbit on $pcName until you tap Stop."
-                            else -> "Android asks next whether Orbit may capture this phone's audio."
+                            MediaLinks.CAMERA -> "The picture shows in Coorbit on $pcName until you tap Stop."
+                            else -> "Android asks next whether Coorbit may capture this phone's audio."
                         },
                         style = MaterialTheme.typography.bodyMedium, color = c.muted, textAlign = TextAlign.Center,
                     )

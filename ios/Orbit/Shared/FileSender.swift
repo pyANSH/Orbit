@@ -142,7 +142,7 @@ enum FileSendError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .folder: return "Folders can't be sent from iPhone yet. Send the files in it."
-        case .unreadable(let n): return "Orbit can't read \(n). If it's in iCloud, download it in Files first."
+        case .unreadable(let n): return "Coorbit can't read \(n). If it's in iCloud, download it in Files first."
         case .changed(let n): return "\(n) changed while it was being sent. Send it again."
         }
     }

@@ -217,7 +217,7 @@
       <nav class="crumb" aria-label="Folder">
         {#each crumbs as c, i (i)}<button type="button" onclick={() => onopen(crumbs.slice(0, i + 1).join('/'))}>{c}</button><span aria-hidden="true">/</span>{:else}<span class="root">Vault</span>{/each}
       </nav>
-      <span class="st {status}" role="status" title={status === 'offline' ? 'Orbit isn’t answering. Your text is kept here and saved as soon as it is back.' : status === 'saved' ? `Saved · edited ${fmtWhen(note.mtime)}` : undefined}>
+      <span class="st {status}" role="status" title={status === 'offline' ? 'Coorbit isn’t answering. Your text is kept here and saved as soon as it is back.' : status === 'saved' ? `Saved · edited ${fmtWhen(note.mtime)}` : undefined}>
         {#if status === 'saving'}<span class="spin"></span>Saving…
         {:else if status === 'offline'}<Icon name="wifi_off" size={13} />Offline
         {:else if status === 'conflict'}<Icon name="alert" size={13} />Changed elsewhere

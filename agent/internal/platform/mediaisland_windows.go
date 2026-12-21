@@ -484,7 +484,7 @@ func runMediaIsland() {
 		return
 	}
 	hwnd, _, e := procCreateWindowExW.Call(wsExTopmost|wsExToolWindow|wsExNoActivate|wsExLayered,
-		uintptr(unsafe.Pointer(wstr(mediaClass))), uintptr(unsafe.Pointer(wstr("Orbit island"))), wsPopup,
+		uintptr(unsafe.Pointer(wstr(mediaClass))), uintptr(unsafe.Pointer(wstr("Coorbit island"))), wsPopup,
 		0, 0, 1, 1, 0, 0, uintptr(moduleHandle()), 0)
 	if hwnd == 0 {
 		log.Printf("media island: CreateWindowEx: %v", e)
@@ -1185,23 +1185,23 @@ func mediaPush() {
 
 // mediaTitle names the window for screen readers.
 func mediaTitle() {
-	t := "Orbit island"
+	t := "Coorbit island"
 	if mw.phase == phaseMini && mw.mini != nil {
-		t = "Orbit: Timer"
+		t = "Coorbit: Timer"
 		if n := CleanDisplay(mw.mini.Title, 80); n != "" {
-			t = "Orbit: " + n
+			t = "Coorbit: " + n
 		}
 	} else if mw.phase == phaseVoice {
-		t = "Orbit: Voice command" // not the words: they change several times a second
+		t = "Coorbit: Voice command" // not the words: they change several times a second
 	} else if len(mw.cards) > 0 {
-		t = "Orbit: " + cardTitle(mw.cards[0])
+		t = "Coorbit: " + cardTitle(mw.cards[0])
 	} else if it := mw.item; it != nil {
 		t = "Now playing on " + CleanDisplay(it.Device, 32) + ": " + mediaName(it)
 		if a := CleanDisplay(it.Artist, 64); a != "" {
 			t += " by " + a
 		}
 	}
-	if t == "Orbit island" && mediaRingOn() {
+	if t == "Coorbit island" && mediaRingOn() {
 		t += " · Batteries: " + batterySummary(mw.batts)
 	}
 	if t != mw.title { // only on a change, not every countdown tick

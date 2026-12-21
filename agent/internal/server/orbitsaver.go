@@ -53,7 +53,7 @@ import (
 //	PUT /api/saver (local) {on?, autoBelow?}
 
 const (
-	saverVoiceText  = "Paused by Orbit power saver"
+	saverVoiceText  = "Paused by Coorbit power saver"
 	saverShotFactor = 6 // a lean meeting's screenshots: every minute instead of every 10 s
 	saverDrainFirst = time.Minute
 	// levelOn is the loudness (RMS, 0..1) a lean meeting counts as someone speaking, for its 10-minute quiet stop.
@@ -62,7 +62,7 @@ const (
 )
 
 // errSaverMeet: a meeting that isn't recorded doesn't start while Orbit power saver is on (nothing would read it).
-var errSaverMeet = errors.New("Orbit power saver: only recorded meetings start (turn on Record meetings, or turn the mode off)")
+var errSaverMeet = errors.New("Coorbit power saver: only recorded meetings start (turn on Record meetings, or turn the mode off)")
 
 // The parts tests replace.
 var saverSuspendViews = platform.SuspendHiddenWebViews
@@ -94,7 +94,7 @@ func saverActionOn(a string) bool { return a == model.ActOrbitSaverOn || a == mo
 // setOrbitSaver switches the mode and returns the result message.
 func (s *Server) setOrbitSaver(on bool, why string) (string, error) {
 	if _, err := s.opt.Saver.Set(on, why, s.opt.Now()); err != nil {
-		return "", fmt.Errorf("couldn't save Orbit power saver: %w", err)
+		return "", fmt.Errorf("couldn't save Coorbit power saver: %w", err)
 	}
 	act := model.ActOrbitSaverOff
 	if on {
@@ -106,9 +106,9 @@ func (s *Server) setOrbitSaver(on bool, why string) (string, error) {
 // saverChanged runs after every switch (orbitsaver.Store.Watch): what the mode stops, or lets come back.
 func (s *Server) saverChanged(st orbitsaver.State) {
 	if st.On {
-		logf("Orbit power saver on (%s): voice paused, meetings record sound only, scans slower", st.Why)
+		logf("Coorbit power saver on (%s): voice paused, meetings record sound only, scans slower", st.Why)
 	} else {
-		logf("Orbit power saver off: voice and meeting reading are back")
+		logf("Coorbit power saver off: voice and meeting reading are back")
 	}
 	if !s.opt.Demo {
 		v := s.voice()
@@ -170,9 +170,9 @@ func (s *Server) SaverCommand(verb string) (string, error) {
 // saverText is the mode's state in a line or two, for the command line.
 func (s *Server) saverText() string {
 	st := s.opt.Saver.Get()
-	out := "Orbit power saver: off\n"
+	out := "Coorbit power saver: off\n"
 	if st.On {
-		out = "Orbit power saver: on since " + st.Since.Local().Format("15:04")
+		out = "Coorbit power saver: on since " + st.Since.Local().Format("15:04")
 		if st.Why == orbitsaver.WhyBattery {
 			out += " (the battery rule)"
 		}
@@ -201,12 +201,12 @@ func (s *Server) saverBattery(b *model.Battery) {
 		return
 	}
 	if on {
-		logf("Orbit power saver: on battery at %d%%, at or below %d%%: on", b.Level, st.AutoBelow)
+		logf("Coorbit power saver: on battery at %d%%, at or below %d%%: on", b.Level, st.AutoBelow)
 	} else {
-		logf("Orbit power saver: the charger is in: off")
+		logf("Coorbit power saver: the charger is in: off")
 	}
 	if _, err := s.setOrbitSaver(on, orbitsaver.WhyBattery); err != nil {
-		logf("Orbit power saver: %v", err)
+		logf("Coorbit power saver: %v", err)
 	}
 }
 
@@ -223,13 +223,13 @@ func batteryLevel(b *model.Battery) int {
 func (s *Server) saverQueueMeeting(dir string, start time.Time) {
 	title := "Meeting " + start.Local().Format("Mon 15:04")
 	if err := s.opt.SaverQueue.Add(orbitsaver.Job{Kind: orbitsaver.KindMeeting, Key: dir, Title: title}, s.opt.Now()); err != nil {
-		logf("Orbit power saver: couldn't queue the meeting: %v", err)
+		logf("Coorbit power saver: couldn't queue the meeting: %v", err)
 	}
 }
 
 // saverMeetingDone: a lean meeting ended; with the mode already off it is read now.
 func (s *Server) saverMeetingDone() {
-	s.voice().meetCard("Recorded: read and written up once Orbit power saver is off", "")
+	s.voice().meetCard("Recorded: read and written up once Coorbit power saver is off", "")
 	if !s.saverOn() {
 		go s.saverDrain()
 	}
@@ -259,12 +259,12 @@ func (s *Server) saverDrain() {
 			err := v.catchAgain(j.Key)
 			switch {
 			case err == nil:
-				logf("Orbit power saver: reading a meeting recorded while it was on")
+				logf("Coorbit power saver: reading a meeting recorded while it was on")
 				s.opt.SaverQueue.Done(j.Kind, j.Key)
 			case v.catchBusy(j.Key), errors.Is(err, errNoSound):
 				s.opt.SaverQueue.Done(j.Kind, j.Key)
 			default:
-				logf("Orbit power saver: couldn't read a recorded meeting yet: %v", err)
+				logf("Coorbit power saver: couldn't read a recorded meeting yet: %v", err)
 			}
 		default:
 			s.opt.SaverQueue.Done(j.Kind, j.Key) // a kind this Orbit doesn't know (a newer one's)
@@ -404,7 +404,7 @@ func (s *Server) saverStatus() *platform.IslandStatus {
 	if !s.saverOn() {
 		return nil
 	}
-	return &platform.IslandStatus{ID: "saver", Icon: "eco", Words: "Orbit power saver is on"}
+	return &platform.IslandStatus{ID: "saver", Icon: "eco", Words: "Coorbit power saver is on"}
 }
 
 // ---- the API ---------------------------------------------------------------------------------------------------

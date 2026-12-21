@@ -32,7 +32,7 @@ test('remembered per kind of screen, prototype-free', () => {
   expect(topWanted('screen')).toBe(false);
 });
 
-test('opens with the remembered choice, toggles, and the Orbit window is normal again on close', async () => {
+test('opens with the remembered choice, toggles, and the Coorbit window is normal again on close', async () => {
   rememberTop('mirror', true);
   const t = onTop('mirror', () => false);
   expect(t.can).toBe(false);

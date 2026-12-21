@@ -301,7 +301,7 @@ func (s *Server) savedCreate(w http.ResponseWriter, r *http.Request) {
 			return errors.New(msg)
 		}
 		if len(list) >= config.MaxRunCommands {
-			code, msg = http.StatusBadRequest, fmt.Sprintf("Orbit keeps %d commands at most. Delete one first.", config.MaxRunCommands)
+			code, msg = http.StatusBadRequest, fmt.Sprintf("Coorbit keeps %d commands at most. Delete one first.", config.MaxRunCommands)
 			return errors.New(msg)
 		}
 		at := len(list)

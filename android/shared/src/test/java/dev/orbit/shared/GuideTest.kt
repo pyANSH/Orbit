@@ -112,7 +112,7 @@ class GuideTest {
         assertEquals(listOf(Guide.Kind.NEW, Guide.Kind.NEW, Guide.Kind.NEW, Guide.Kind.SCENE, Guide.Kind.WALL, Guide.Kind.QUICK), s.map { it.kind })
         assertEquals(5, Guide.quickIndex(s))
         assertEquals("New in 4.1.7", Guide.heading(s[0]))
-        assertEquals("What Orbit can do", Guide.heading(s[3]))
+        assertEquals("What Coorbit can do", Guide.heading(s[3]))
         assertEquals("Quick start", Guide.heading(s[5]))
         val tourOnly = Guide.slides(emptyList(), tour, quickStart = false)
         assertEquals(listOf("s0", "wall"), tourOnly.map { it.id })

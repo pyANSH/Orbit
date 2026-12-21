@@ -106,7 +106,7 @@ func TestDictKeysLive(t *testing.T) {
 		}
 	}
 	if node == "" {
-		t.Fatal("Orbit's keyboard has no event node")
+		t.Fatal("Coorbit's keyboard has no event node")
 	}
 	f, err := os.Open(node)
 	if err != nil {

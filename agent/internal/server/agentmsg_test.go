@@ -93,7 +93,7 @@ func TestAgentMessages(t *testing.T) {
 	}
 	_, q2 := post(`{"kind":"question","title":"Name?"}`)
 	ptok := e.pair(t, "ph1", "phone", "100.64.1.9")
-	if w := e.req("POST", "/api/agent/messages/"+q2.ID+"/answer", "100.64.1.9:5000", ptok, `{"answer":"Orbit"}`); w.Code != 200 ||
+	if w := e.req("POST", "/api/agent/messages/"+q2.ID+"/answer", "100.64.1.9:5000", ptok, `{"answer":"Coorbit"}`); w.Code != 200 ||
 		!strings.Contains(w.Body.String(), `"answeredBy":"Dev ph1"`) {
 		t.Fatalf("phone answer: %d %s", w.Code, w.Body)
 	}
@@ -143,7 +143,7 @@ func TestAgentCallEscalation(t *testing.T) {
 	}
 	// two calls in 10 minutes at most
 	q3 := post()
-	if code, b := call(q3.ID, `{}`); code != 409 || !strings.Contains(b, "Call limit reached: Orbit allows 2 calls in 10 minutes") ||
+	if code, b := call(q3.ID, `{}`); code != 409 || !strings.Contains(b, "Call limit reached: Coorbit allows 2 calls in 10 minutes") ||
 		!strings.Contains(b, "Next call possible at 10:10 (in 7 min).") || !strings.Contains(b, `"nextCallAt":"2026-11-14T10:10:00Z"`) {
 		t.Fatalf("third call in 10 min: %d %s", code, b)
 	}
@@ -237,7 +237,7 @@ func TestAgentCallDirectAndBypass(t *testing.T) {
 	idle = time.Hour
 	ring(5)
 	now = now.Add(2 * time.Minute)
-	if code, _, b := call(`{}`); code != 409 || !strings.Contains(b, "rang 5 times, the most Orbit allows") {
+	if code, _, b := call(`{}`); code != 409 || !strings.Contains(b, "rang 5 times, the most Coorbit allows") {
 		t.Fatalf("a sixth ring: %d %s", code, b)
 	}
 	// answered: no more calls

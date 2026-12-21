@@ -27,7 +27,7 @@
   <Identity Name="@IDENTITY@" Publisher="@PUBLISHER@" Version="@VERSION@" ProcessorArchitecture="@ARCH@" />
 
   <Properties>
-    <DisplayName>Orbit</DisplayName>
+    <DisplayName>Coorbit</DisplayName>
     <PublisherDisplayName>@PUBLISHER_NAME@</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <Description>A private remote for your own devices over Tailscale.</Description>
@@ -50,12 +50,12 @@
   <Applications>
     <Application Id="Orbit" Executable="Orbit.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="Orbit"
+        DisplayName="Coorbit"
         Description="A private remote for your own devices over Tailscale."
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">
-        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" ShortName="Orbit" />
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" ShortName="Coorbit" />
         <uap:SplashScreen Image="Assets\SplashScreen.png" />
       </uap:VisualElements>
 
@@ -63,20 +63,20 @@
         <!-- Autostart in the tray, like the direct build's Run value (Parameters: start in the background). -->
         <desktop:Extension Category="windows.startupTask" Executable="Orbit.exe" EntryPoint="Windows.FullTrustApplication"
           uap10:Parameters="--background">
-          <desktop:StartupTask TaskId="OrbitStartup" Enabled="true" DisplayName="Orbit" />
+          <desktop:StartupTask TaskId="OrbitStartup" Enabled="true" DisplayName="Coorbit" />
         </desktop:Extension>
 
         <!-- tel: links: offered in Settings → Default apps; Windows asks before Orbit becomes the default. -->
         <uap:Extension Category="windows.protocol" Executable="Orbit.exe" EntryPoint="Windows.FullTrustApplication"
           uap10:Parameters="dial &quot;%1&quot;">
           <uap:Protocol Name="tel">
-            <uap:DisplayName>Orbit calls</uap:DisplayName>
+            <uap:DisplayName>Coorbit calls</uap:DisplayName>
           </uap:Protocol>
         </uap:Extension>
         <uap:Extension Category="windows.protocol" Executable="Orbit.exe" EntryPoint="Windows.FullTrustApplication"
           uap10:Parameters="dial &quot;%1&quot;">
           <uap:Protocol Name="callto">
-            <uap:DisplayName>Orbit calls</uap:DisplayName>
+            <uap:DisplayName>Coorbit calls</uap:DisplayName>
           </uap:Protocol>
         </uap:Extension>
 
@@ -95,8 +95,8 @@
         </desktop:Extension>
         <com:Extension Category="windows.comServer">
           <com:ComServer>
-            <com:ExeServer Executable="Orbit.exe" Arguments="-ToastActivated" DisplayName="Orbit notifications">
-              <com:Class Id="7D2C9B1E-4A6F-4E83-9C55-0B1D2E3F4A61" DisplayName="Orbit notification activator" />
+            <com:ExeServer Executable="Orbit.exe" Arguments="-ToastActivated" DisplayName="Coorbit notifications">
+              <com:Class Id="7D2C9B1E-4A6F-4E83-9C55-0B1D2E3F4A61" DisplayName="Coorbit notification activator" />
             </com:ExeServer>
           </com:ComServer>
         </com:Extension>

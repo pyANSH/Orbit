@@ -113,7 +113,7 @@ func ShowDial(number string) error {
 	}
 	phones := h.Phones()
 	if len(phones) == 0 {
-		return errors.New("no phone paired with Orbit can place calls")
+		return errors.New("no phone paired with Coorbit can place calls")
 	}
 	island.Lock()
 	island.seq++
@@ -401,7 +401,7 @@ func mxCallWingsLayout(d *mxDisp) {
 	box := p.newContent(w, h)
 	green := mxCallGreen(true) // on black
 	mxPulse(mxChip(box, mxFr(mxWingsPad, (h-8)/2, 8, 8), green, 1, 4))
-	title := "Orbit call"
+	title := "Coorbit call"
 	if len(mxc.vis) > 0 {
 		c := &mxc.st.cards[mxc.vis[0]]
 		title = mxCallA11y(c)
@@ -426,7 +426,7 @@ func mxCallCardLayout(d *mxDisp) {
 	secondary := mxSystemColor("secondaryLabelColor", cocoa.RGB(0xA1, 0xA1, 0xAA))
 	red := mxSystemColor("systemRedColor", cocoa.RGB(0xFF, 0x45, 0x3A))
 	white := cocoa.RGB(255, 255, 255)
-	title := "Orbit call"
+	title := "Coorbit call"
 	now := time.Now()
 	for i, ci := range mxc.vis {
 		c := &mxc.st.cards[ci]
@@ -514,7 +514,7 @@ func mxCallHoverArea(d *mxDisp) {
 		return
 	}
 	if d.hov == nil {
-		d.hov = newHoverArea("Orbit hover area", func(in bool) { mxMediaZone(d, in) })
+		d.hov = newHoverArea("Coorbit hover area", func(in bool) { mxMediaZone(d, in) })
 	}
 	wings := int32(0)
 	if d.call == mxCallShowsWings {
@@ -606,7 +606,7 @@ func mxCallA11y(c *mxCard) string {
 	case mxDial:
 		return "Call " + name + "?"
 	}
-	return "Orbit call"
+	return "Coorbit call"
 }
 
 // mxCallPress runs a button of the card on d: × hides its pill, a few act here, the rest run the agent's action on their own

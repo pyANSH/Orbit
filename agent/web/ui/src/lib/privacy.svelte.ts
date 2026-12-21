@@ -41,8 +41,8 @@ export const setPrivacy = (on: boolean) =>
 export const togglePrivacy = () => setPrivacy(!priv.v?.on);
 export const setPrivacyAuto = (auto: boolean) =>
   send('/api/privacy', 'PUT', { auto }, () => (auto ? 'Privacy mode turns on when you share your screen' : 'Privacy mode won’t turn on by itself'));
-export const pause = (hours: number) => send('/api/pause', 'PUT', { hours }, () => `Orbit paused for ${hoursLabel(hours)}`);
-export const resume = () => send('/api/pause', 'DELETE', undefined, () => 'Orbit is back on');
+export const pause = (hours: number) => send('/api/pause', 'PUT', { hours }, () => `Coorbit paused for ${hoursLabel(hours)}`);
+export const resume = () => send('/api/pause', 'DELETE', undefined, () => 'Coorbit is back on');
 
 // turnOff: "Turn Orbit off" (until turned on). During a meeting the agent asks first: the question waits in priv.ask
 // and turnOff(true) stops the meeting too. Answers whether Orbit is off now.
@@ -53,7 +53,7 @@ export async function turnOff(stop = false): Promise<boolean> {
     const v = normPrivacy(await api('/api/pause', { method: 'PUT', body: stop ? { off: true, stop: true } : { off: true } }));
     if (v) priv.v = v;
     priv.ask = '';
-    toast('Orbit is off');
+    toast('Coorbit is off');
     return true;
   } catch (e) {
     if ((e as ApiError).status === 409) priv.ask = (e as Error).message;
@@ -61,4 +61,4 @@ export async function turnOff(stop = false): Promise<boolean> {
     return false;
   } finally { priv.busy = false; }
 }
-export const turnOn = () => send('/api/pause', 'DELETE', undefined, () => 'Orbit is on');
+export const turnOn = () => send('/api/pause', 'DELETE', undefined, () => 'Coorbit is on');

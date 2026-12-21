@@ -29,7 +29,7 @@ object NotifActions {
     const val ERR_DEAD = "That button doesn't work any more"
     const val ERR_FAILED = "The phone couldn't do that"
     const val ERR_DECLINED = "Declined on the phone"
-    const val ERR_NO_ACCESS = "Orbit can't see this phone's notifications right now"
+    const val ERR_NO_ACCESS = "Coorbit can't see this phone's notifications right now"
     const val ERR_EXPIRED = "The request expired"
 
     /** A request sent at [sentAtMs] is too old at [nowMs]; one without a readable time counts as expired. */

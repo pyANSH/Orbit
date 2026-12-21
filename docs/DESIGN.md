@@ -1,4 +1,4 @@
-# Orbit design
+# Coorbit design
 
 Look and feel copied from Forge (shadcn "zinc", Geist): near-black canvas, 1 px hairline borders, no shadows,
 white primary button, small muted meta text, generous spacing, nothing decorative. Calm, dense, fast.
@@ -26,7 +26,7 @@ white primary button, small muted meta text, generous spacing, nothing decorativ
   Fallback `system-ui, 'Segoe UI Variable', 'Segoe UI', sans-serif`. Numbers use `font-variant-numeric: tabular-nums`.
 - Sizes: base 14, meta 12–13, section label 11 uppercase `letter-spacing:.06em` muted, title 18–20 weight 600.
 - Radius: cards 12, buttons/inputs 8, pills 999. Spacing on a 4 px grid; card padding 14–16; list gap 8.
-- Logo: Orbit's own, a ring with the island (a pill) riding it at the upper right: ring `text`, pill `live`, or all
+- Logo: Coorbit's own, a ring with the island (a pill) riding it at the upper right: ring `text`, pill `live`, or all
   one colour where icons are tinted. `design/gen-logo.py` writes every logo file and app icon from one drawing
   (`design/logo.svg` app icon, `logo-mark.svg`, `logo-mono.svg`); 16–32 px get their own pixel-snapped drawings.
 - Icons: lucide (ISC), stroke 2 (1.75 at ≥ 20 px), 16–18 px, color `muted` unless active.
@@ -44,7 +44,7 @@ white primary button, small muted meta text, generous spacing, nothing decorativ
 
 ```
 ┌───────────────────────────────────────────┐
-│ [◎] Orbit                    ⟳   ⚙        │  header: logo tile 34 px (Orbit's logo), title,
+│ [◎] Coorbit                    ⟳   ⚙        │  header: logo tile 34 px (Coorbit's logo), title,
 │     Desk PC · 100.64.100.16 · 4 of 6 online │  meta line muted; icon buttons right
 ├───────────────────────────────────────────┤
 │ DEVICES                                    │  section label
@@ -90,13 +90,13 @@ white primary button, small muted meta text, generous spacing, nothing decorativ
   the picked one ringed in the accent). The previews draw from `GET /api/island/look`, so the page holds no
   geometry. Text on the island keeps 4.5:1 and icons 3:1 in every combination.
 - Row overflow (⋯ on hover/expanded): Rename, Hide, Set Wake MAC, Remove (manual only).
-- Empty state: "No other devices yet. Install Orbit on your other PC and pair your phone." + `Pair phone` button.
+- Empty state: "No other devices yet. Install Coorbit on your other PC and pair your phone." + `Pair phone` button.
 - Remote (non-loopback) visitors without key: centered card "Enter network key" + input + Continue.
 
 ## Tray (Windows)
 
-Left click: open/focus window. Right-click menu: `Open Orbit`, `Notifications (n)` (opens the notification drawer), separator, `Lock`, `Sleep`, separator,
-`Start with Windows ✓`, `Quit Orbit`. Tooltip: `Orbit — 4 of 6 online · 2 charging` (`· 2 charging` only when something charges).
+Left click: open/focus window. Right-click menu: `Open Coorbit`, `Notifications (n)` (opens the notification drawer), separator, `Lock`, `Sleep`, separator,
+`Start with Windows ✓`, `Quit Coorbit`. Tooltip: `Coorbit — 4 of 6 online · 2 charging` (`· 2 charging` only when something charges).
 Taskbar button (normal window): overlay = `danger` disc with the unread count in white bold (`9+` above 9); thumbnail
 toolbar = previous / play-pause / next glyphs (white, near-black on a light taskbar), hidden without a media session.
 One-time tip card at the top of the dashboard: panel bg, line border, radius 12, title 13 px + muted 12 px text,
@@ -105,7 +105,7 @@ primary `Taskbar settings` + ghost `Got it`.
 ## Android app
 
 - Compose, dark scheme from the tokens by default (follows system; light scheme from light tokens).
-- Top bar: logo tile 28 dp + "Orbit" + meta "4 of 6 online"; actions Refresh, Settings. 1 dp progress line while syncing.
+- Top bar: logo tile 28 dp + "Coorbit" + meta "4 of 6 online"; actions Refresh, Settings. 1 dp progress line while syncing.
 - List of device cards exactly like the web rows (icon, name, dot, battery, meta). Accessories indented below
   their host. Tap a card → modal bottom sheet: big name, meta, battery, then an action grid (3 columns of
   64 dp tiles: icon + label). Destructive tiles ask "Shut down Desk PC?" in an AlertDialog.
@@ -120,11 +120,11 @@ primary `Taskbar settings` + ghost `Got it`.
 Both: background `bg` at 92 % opacity (`#EB09090B`), corner radius 20 dp (system radius on 12+), 12 dp padding,
 Geist not available in Glance → system font, sizes 12/13/15 sp.
 
-1. **Orbit status** (`StatusWidget`, default 4×2, resizable 2×1 … 5×4). Header row: `Orbit` + `4/6 online` + refresh
+1. **Coorbit status** (`StatusWidget`, default 4×2, resizable 2×1 … 5×4). Header row: `Orbit` + `4/6 online` + refresh
    icon (14 dp). Rows (one per selected device): kind icon 14 dp muted, name 13 sp (ellipsize), dot, battery `83%`
    right aligned with tiny bar (36×3 dp, color by level), network glyph. Accessories show their parent name as
    meta in narrow layouts. Narrow (2×N): only icon + `83%` grid tiles.
-2. **Orbit control** (`ControlWidget`, default 4×1, resizable). Configured per instance to one device
+2. **Coorbit control** (`ControlWidget`, default 4×1, resizable). Configured per instance to one device
    (config activity on add). Left: device name + dot + battery; right: up to 5 icon buttons
    (Shut down, Restart, Sleep, Lock, Wake). Destructive buttons use "tap again": first tap turns the icon
    `danger` + label "Tap again" for 4 s, second tap sends. After sending: button shows ✓ for 2 s or ✕ on error.
@@ -145,7 +145,7 @@ Geist not available in Glance → system font, sizes 12/13/15 sp.
 Principles: one tap for the common thing, two for anything else; no hunting in menus; state visible at a glance.
 
 - **Home = action surface.** Top: "Quick" row of big buttons the user pins (default: Find my phone, Lock all PCs,
-  Goodnight scene, Orbit power saver, Send clipboard). Then device cards; each card shows status + its 3 most-used actions
+  Goodnight scene, Coorbit power saver, Send clipboard). Then device cards; each card shows status + its 3 most-used actions
   inline (learned from usage counts, editable via long-press/right-click "Pin action").
 - **Command palette** (dashboard: Ctrl+K or just start typing; phone: search bar on top): fuzzy search over devices,
   actions ("lock laptop", "shutdown pc in 30"), scenes, contacts ("call mom"), settings. Enter runs it.

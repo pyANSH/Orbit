@@ -19,9 +19,9 @@ Compare at least: `NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved)` plu
 
 Yes. Watch the band with a 3-point transparent panel over the reveal zone that has `ignoresMouseEvents` set and an `activeAlways` `NSTrackingArea`; `mouseEntered` starts the visible reaction at once, and the rest before opening (set by the opening prototype) runs from there.
 
-- **Band panel (recommended).** On this Mac, a click at the top edge still reached the menu bar, and Orbit used no measurable CPU while the mouse moved elsewhere. No permission. Everything it needs is already in `agent/internal/cocoa` (`cocoa.Define`, `cocoa.After`). The one observed crossing arrived 0.19 ms after the event's hardware timestamp.
+- **Band panel (recommended).** On this Mac, a click at the top edge still reached the menu bar, and Coorbit used no measurable CPU while the mouse moved elsewhere. No permission. Everything it needs is already in `agent/internal/cocoa` (`cocoa.Define`, `cocoa.After`). The one observed crossing arrived 0.19 ms after the event's hardware timestamp.
 - **Weak point.** Only one crossing was observed (the probes were passive and the Mac was mostly idle), and Apple does not document tracking areas on a window that ignores mouse events. Checked further in Does a fixed panel with an animated clip work on this Mac?.
-- **Fallback: `NSEvent` global plus local monitor for `mouseMoved`.** Documented, no permission. 2 to 4 ms median latency, 9 to 13 ms p99, but about 0.55 ms of Orbit CPU for every mouse move anywhere on screen.
+- **Fallback: `NSEvent` global plus local monitor for `mouseMoved`.** Documented, no permission. 2 to 4 ms median latency, 9 to 13 ms p99, but about 0.55 ms of Coorbit CPU for every mouse move anywhere on screen.
 - **Rejected: a band that accepts mouse events.** It takes clicks on the top 1 to 3 points of the menu bar even when fully transparent (confirmed with Apple's hit test).
 - **Rejected: listen-only `CGEventTap`.** Without Input Monitoring the tap is created but stays disabled and gets no events, and ad-hoc builds would lose the grant on every rebuild.
 - **Not tested.** Both displays report 2× scale here, so mixed scale factors weren't exercised.

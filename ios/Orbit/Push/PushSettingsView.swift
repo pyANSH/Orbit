@@ -33,7 +33,7 @@ struct PushSettingsSection: View {
         } header: {
             Text("Notifications while closed (preview)")
         } footer: {
-            Text("Your PCs send agent questions, links, text, files and Find my phone through a relay to Apple’s push service, end-to-end encrypted: only this iPhone can read them. Turn on iPhone push in Orbit on each PC too (Settings → Labs). Find my phone can’t ring through the silent switch.")
+            Text("Your PCs send agent questions, links, text, files and Find my phone through a relay to Apple’s push service, end-to-end encrypted: only this iPhone can read them. Turn on iPhone push in Coorbit on each PC too (Settings → Labs). Find my phone can’t ring through the silent switch.")
         }
     }
 }

@@ -192,7 +192,7 @@ func (s *Server) shareCheckSpots(cfg config.Config, in []shareSpotJSON) ([]confi
 		case p.ID == "" || !finite(p.X) || !finite(p.Y) || math.Abs(p.X) > 1<<20 || math.Abs(p.Y) > 1<<20:
 			return nil, &sharemouse.PlaceError{Code: sharemouse.CodeBad, Msg: "That arrangement couldn't be read."}
 		case !known:
-			return nil, &sharemouse.PlaceError{Code: sharemouse.CodeUnknown, Msg: "One of the devices isn't one Orbit can share the mouse with."}
+			return nil, &sharemouse.PlaceError{Code: sharemouse.CodeUnknown, Msg: "One of the devices isn't one Coorbit can share the mouse with."}
 		case slices.ContainsFunc(puts, func(q put) bool { return q.id == p.ID }):
 			return nil, &sharemouse.PlaceError{Code: sharemouse.CodeBad, Msg: "A device is in the arrangement twice."}
 		}

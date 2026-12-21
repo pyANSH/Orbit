@@ -12,7 +12,7 @@ describe('meetauto', () => {
     expect(meetAuto({ auto: false })).toBe('off');
   });
   it('names the hotkey while it starts an offered meeting', () => {
-    expect(meetAutoHint(m)).toBe('When a call app uses the microphone, Orbit asks on screen first. Press Alt+Space or Start within 15 seconds to listen.');
+    expect(meetAutoHint(m)).toBe('When a call app uses the microphone, Coorbit asks on screen first. Press Alt+Space or Start within 15 seconds to listen.');
     expect(meetAutoHint({ ...m, record: true })).toContain('Press Alt+Space or Start within 15 seconds to record.');
     expect(meetAutoHint({ ...m, hotkey: false })).toContain('Press Start within 15 seconds to listen.');
     expect(meetAutoHint({ ...m, hotkeyName: '' })).toContain('Press Start within');

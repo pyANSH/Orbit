@@ -194,7 +194,7 @@ func TestNotesSheets(t *testing.T) {
 		t.Fatalf("notes %v:\n%s", err, b)
 	}
 	if list, _ := os.ReadDir(filepath.Join(claudeDir(), notesCopyDir)); len(list) != 0 {
-		t.Fatalf("left in Orbit's data folder: %d", len(list))
+		t.Fatalf("left in Coorbit's data folder: %d", len(list))
 	}
 	if _, err := os.Stat(filepath.Join(vt.Root(), recMeetings, "2026-12-09 — Twenty slides", notesSheetsDir)); !os.IsNotExist(err) {
 		t.Fatalf("sheets in the meeting's folder: %v", err)
@@ -256,7 +256,7 @@ func TestNotesWithoutPictures(t *testing.T) {
 		t.Fatalf("card %+v", c)
 	}
 	if list, _ := os.ReadDir(filepath.Join(claudeDir(), notesCopyDir)); len(list) != 0 {
-		t.Fatalf("left in Orbit's data folder: %d", len(list))
+		t.Fatalf("left in Coorbit's data folder: %d", len(list))
 	}
 
 	// Claude itself fails (not the time): no second try, the card says why

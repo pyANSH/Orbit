@@ -162,13 +162,13 @@ func TestPermissionDecision(t *testing.T) {
 		{agentMsg{State: "answered", Answer: server.PermSession},
 			`{"hookSpecificOutput":{"decision":{"behavior":"allow","updatedPermissions":[{"behavior":"allow","destination":"session","rules":[{"ruleContent":"npm test","toolName":"Bash"}],"type":"addRules"}]},"hookEventName":"PermissionRequest"}}`},
 		{agentMsg{State: "answered", Answer: server.PermDeny, AnsweredBy: "Pixel"},
-			`{"hookSpecificOutput":{"decision":{"behavior":"deny","message":"The user denied this in Orbit (on Pixel). Don't retry it; ask what to do instead if you're unsure."},"hookEventName":"PermissionRequest"}}`},
+			`{"hookSpecificOutput":{"decision":{"behavior":"deny","message":"The user denied this in Coorbit (on Pixel). Don't retry it; ask what to do instead if you're unsure."},"hookEventName":"PermissionRequest"}}`},
 		{agentMsg{State: "answered", Answer: server.PermTerminal}, ``},
 		{agentMsg{State: "answered", Answer: "use pnpm instead", AnsweredBy: "Pixel"}, // typed: a Deny with the user's words
-			`{"hookSpecificOutput":{"decision":{"behavior":"deny","message":"The user didn't allow this. They wrote on Pixel in Orbit: \"use pnpm instead\""},"hookEventName":"PermissionRequest"}}`},
+			`{"hookSpecificOutput":{"decision":{"behavior":"deny","message":"The user didn't allow this. They wrote on Pixel in Coorbit: \"use pnpm instead\""},"hookEventName":"PermissionRequest"}}`},
 		{agentMsg{State: "expired"}, ``},
 		{agentMsg{State: "expired", Fallback: "don't run it"}, // nobody answered while away: the safe default
-			`{"hookSpecificOutput":{"decision":{"behavior":"deny","message":"No answer from the user in Orbit before the question expired; go ahead with your fallback: don't run it."},"hookEventName":"PermissionRequest"}}`},
+			`{"hookSpecificOutput":{"decision":{"behavior":"deny","message":"No answer from the user in Coorbit before the question expired; go ahead with your fallback: don't run it."},"hookEventName":"PermissionRequest"}}`},
 		{agentMsg{State: "dismissed"}, ``},
 	} {
 		if got := string(permissionDecision(c.m, sugg)); got != c.want {
@@ -415,12 +415,12 @@ func TestHookCommand(t *testing.T) {
 			t.Errorf("%s: %s", in, got)
 		}
 		if !orbitHookRe.MatchString(got) {
-			t.Errorf("%s: not recognised as Orbit's", got)
+			t.Errorf("%s: not recognised as Coorbit's", got)
 		}
 	}
 	for _, other := range []string{"say done", "/opt/orbital hook", "orbit-notify hook", "echo orbit hooks"} {
 		if orbitHookRe.MatchString(other) {
-			t.Errorf("%q taken for Orbit's", other)
+			t.Errorf("%q taken for Coorbit's", other)
 		}
 	}
 	var out bytes.Buffer
@@ -479,9 +479,9 @@ func TestHookInstallWSL(t *testing.T) {
 }
 
 func TestHookContext(t *testing.T) {
-	ans := []byte(`{"presence":"Orbit: the user is back at their PC."}`)
+	ans := []byte(`{"presence":"Coorbit: the user is back at their PC."}`)
 	got := string(hookContext("PostToolUse", ans))
-	want := `{"hookSpecificOutput":{"additionalContext":"Orbit: the user is back at their PC.","hookEventName":"PostToolUse"}}`
+	want := `{"hookSpecificOutput":{"additionalContext":"Coorbit: the user is back at their PC.","hookEventName":"PostToolUse"}}`
 	if got != want {
 		t.Fatalf("PostToolUse: %s", got)
 	}
@@ -497,13 +497,13 @@ func TestHookContext(t *testing.T) {
 	// the other agents: each one's own output for text after a tool result
 	for _, c := range []struct{ src, event, in, want string }{
 		{"codex", "PostToolUse", `{"hook_event_name":"PostToolUse","session_id":"s","tool_name":"shell","cwd":"/p"}`,
-			`{"hookSpecificOutput":{"additionalContext":"Orbit: the user is back at their PC.","hookEventName":"PostToolUse"}}`},
+			`{"hookSpecificOutput":{"additionalContext":"Coorbit: the user is back at their PC.","hookEventName":"PostToolUse"}}`},
 		{"gemini", "gemini:AfterTool", `{"hook_event_name":"AfterTool","session_id":"s","tool_name":"run_shell_command","cwd":"/p"}`,
-			`{"hookSpecificOutput":{"additionalContext":"Orbit: the user is back at their PC.","hookEventName":"AfterTool"}}`},
+			`{"hookSpecificOutput":{"additionalContext":"Coorbit: the user is back at their PC.","hookEventName":"AfterTool"}}`},
 		{"cursor", "cursor:postToolUse", `{"hook_event_name":"postToolUse","conversation_id":"s","tool_name":"Shell","cwd":"/p"}`,
-			`{"additional_context":"Orbit: the user is back at their PC."}`},
+			`{"additional_context":"Coorbit: the user is back at their PC."}`},
 		{"copilot", "copilot:postToolUse", `{"hook_event_name":"postToolUse","sessionId":"s","toolName":"bash","cwd":"/p"}`,
-			`{"additionalContext":"Orbit: the user is back at their PC."}`},
+			`{"additionalContext":"Coorbit: the user is back at their PC."}`},
 	} {
 		var ev hookPost
 		switch c.src {

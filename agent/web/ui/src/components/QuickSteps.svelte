@@ -26,7 +26,7 @@
     shortcut: { icon: 'sleep', title: 'Make a shortcut', hint: 'One tap for “Goodnight”: lock, mute, sleep.', go: 'Create' },
     remote: { icon: 'monitor', title: 'Use another PC from here', hint: 'Its whole screen, or one window.', go: 'Open' },
   });
-  const NEED: Record<string, string> = { phone: 'Pair your phone first.', pc: 'Pair another PC that runs Orbit first.', labs: 'Turn on Screen view in Settings → Screen sharing.' };
+  const NEED: Record<string, string> = { phone: 'Pair your phone first.', pc: 'Pair another PC that runs Coorbit first.', labs: 'Turn on Screen view in Settings → Screen sharing.' };
   const NEED_GO: Record<string, string> = { pc: 'Pair', labs: 'Turn on' };
 
   function act(s: StepState) {

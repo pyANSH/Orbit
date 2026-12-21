@@ -103,7 +103,7 @@ func buttons(c platform.IslandCard) []string {
 func TestRecordMeeting(t *testing.T) {
 	re := newRecEnv(t)
 	re.cfg.Update(func(c *config.Config) error {
-		c.Voice.Meeting.Instructions = "I'm the release manager of Orbit."
+		c.Voice.Meeting.Instructions = "I'm the release manager of Coorbit."
 		return nil
 	})
 	re.setSay(func(q string) ([]claudecode.Line, claudecode.ResultInfo, error) {
@@ -130,7 +130,7 @@ func TestRecordMeeting(t *testing.T) {
 		t.Fatalf("recording before Start: pill %+v, %q", p, re.meetings(t))
 	}
 	if _, err := os.Stat(re.data); err == nil {
-		t.Fatal("Orbit's data folder has a recording before Start")
+		t.Fatal("Coorbit's data folder has a recording before Start")
 	}
 
 	re.srv.cardClicked(recCardID, "start")
@@ -208,7 +208,7 @@ func TestRecordMeeting(t *testing.T) {
 	o := re.opts[len(re.opts)-1]
 	q := re.convs[len(re.convs)-1].questions()
 	if filepath.Base(o.Prompt) != "notes-prompt.txt" || !o.NoWeb || !slices.Contains(o.AddDirs, re.srv.vaultDir()) || len(q) != 1 ||
-		!strings.HasPrefix(q[0], meetMine+"\nI'm the release manager of Orbit.\n\n"+notesAskHead) ||
+		!strings.HasPrefix(q[0], meetMine+"\nI'm the release manager of Coorbit.\n\n"+notesAskHead) ||
 		!strings.Contains(q[0], "[00:01] Them: Can you take the release on Friday?") {
 		t.Fatalf("Claude: %+v asked %q", o, q)
 	}

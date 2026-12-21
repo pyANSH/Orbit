@@ -7,7 +7,7 @@
 # PrivateTmp, ProtectSystem or private namespaces, and no NoNewPrivileges: the setup page's "Allow Orbit" firewall
 # fix runs pkexec (polkit's admin password prompt) to add the ufw rule.
 [Unit]
-Description=Orbit agent
+Description=Coorbit agent
 Documentation=@ORBIT_URL@
 PartOf=graphical-session.target
 After=graphical-session.target

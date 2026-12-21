@@ -114,7 +114,7 @@
   <ul class="steps" aria-label="Changes">
     {#each list as s (s.id)}
       <li class={s.status}><Icon name={stepIcon(s)} size={14} /><span class="grow">{s.name}{#if s.detail}<small>{s.detail}</small>{/if}{#if s.message}<small>{s.message}</small>{/if}
-        {#if s.code === 'needs-admin'}<small class="warn">Needs admin rights. Orbit asks once when Coding mode turns on.</small>{:else if s.code === 'unsupported'}<small>Not on this computer.</small>{/if}</span>
+        {#if s.code === 'needs-admin'}<small class="warn">Needs admin rights. Coorbit asks once when Coding mode turns on.</small>{:else if s.code === 'unsupported'}<small>Not on this computer.</small>{/if}</span>
         <small class="st">{STEP_LABEL[s.status] || s.status}</small></li>
     {:else}<li><small>No changes.</small></li>{/each}
   </ul>
@@ -134,8 +134,8 @@
       {#if view.reason}<small>{view.reason}</small>{/if}
       {#if presenceText(view.status, tnow)}<small>{presenceText(view.status, tnow)}</small>{/if}
       {#if autoText(view.status, tnow)}<small class="live">{autoText(view.status, tnow)}</small>{/if}
-      {#if view.status?.needsAdmin}<small class="warn">Two CPU settings need admin rights. Orbit skips them until you allow it.</small>{/if}
-      <small>Try it: Orbit makes every change for 5 minutes, then puts everything back.</small></span>
+      {#if view.status?.needsAdmin}<small class="warn">Two CPU settings need admin rights. Coorbit skips them until you allow it.</small>{/if}
+      <small>Try it: Coorbit makes every change for 5 minutes, then puts everything back.</small></span>
       <div class="btns">
         <button type="button" class="btn sm press" disabled={testBusy || !!left} onclick={runTest}><Icon name="timer" size={14} />{left ? `Testing · ${left}` : 'Test for 5 minutes'}</button>
         <button type="button" class="btn sm press" disabled={testBusy} onclick={runPreview}><Icon name="list" size={14} />Preview changes</button>
@@ -184,7 +184,7 @@
       <button type="button" class="switch" role="switch" aria-checked={c.profile.powerSaver} aria-label="System power saver" disabled={busy} onclick={() => flip('profile.powerSaver', c.profile.powerSaver, 'Power saver')}></button></div>
     <div class="row" id="s-cm-awake"><Icon name="coffee" /><span class="grow">Keep the PC awake<small>So agents keep running. The screen can still turn off.</small></span>
       <button type="button" class="switch" role="switch" aria-checked={c.profile.keepAwake} aria-label="Keep the PC awake" disabled={busy} onclick={() => flip('profile.keepAwake', c.profile.keepAwake, 'Keep awake')}></button></div>
-    {#if !mac}<div class="row" id="s-cm-elevate"><Icon name="shield" /><span class="grow">Ask for elevation when needed<small>Some PCs only allow CPU limits with admin rights. Orbit asks once each time.</small></span>
+    {#if !mac}<div class="row" id="s-cm-elevate"><Icon name="shield" /><span class="grow">Ask for elevation when needed<small>Some PCs only allow CPU limits with admin rights. Coorbit asks once each time.</small></span>
       <button type="button" class="switch" role="switch" aria-checked={(c.profile.elevate || 'ask') === 'ask'} aria-label="Ask for elevation when needed" disabled={busy || mac} onclick={() => set('profile.elevate', (c.profile.elevate || 'ask') === 'ask' ? 'never' : 'ask', 'Admin rights')}></button></div>{/if}
   </div>
 
@@ -200,7 +200,7 @@
 
   <h3 class="label">More</h3>
   <div class="group">
-    <div class="row col" id="s-cm-meter"><Icon name="plug" /><span class="grow">Power meter<small>{c.meter.enabled ? 'Reads the plug every 30 s and counts today’s units and cost.' : 'Not set up. With a smart plug, Orbit shows watts and today’s cost.'}</small>
+    <div class="row col" id="s-cm-meter"><Icon name="plug" /><span class="grow">Power meter<small>{c.meter.enabled ? 'Reads the plug every 30 s and counts today’s units and cost.' : 'Not set up. With a smart plug, Coorbit shows watts and today’s cost.'}</small>
       {#if c.meter.enabled && c.meter.source !== 'none' && view.meter}<small class="today">Now: {meterLine(view.meter)}</small>
         {#if view.meter.error}<small class="warn">Last read failed: {view.meter.error}</small>{/if}{/if}</span>
       {#if !c.meter.enabled && !meterOpen.v}

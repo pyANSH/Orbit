@@ -50,7 +50,7 @@ func runDial(args []string) int {
 	}
 	if runtime.GOOS != "windows" || errors.Is(err, platform.ErrUnsupported) {
 		platform.AttachConsole()
-		fmt.Fprintln(os.Stderr, "dial: Orbit isn't running")
+		fmt.Fprintln(os.Stderr, "dial: Coorbit isn't running")
 		return 1
 	}
 	// Not running (or still starting): start it in the tray, then hand the number over once it listens.
@@ -59,7 +59,7 @@ func runDial(args []string) int {
 		err = exec.Command(exe, "--background").Start()
 	}
 	if err != nil {
-		platform.Alert("Orbit", "Couldn't start Orbit to place the call: "+err.Error())
+		platform.Alert("Coorbit", "Couldn't start Coorbit to place the call: "+err.Error())
 		return 1
 	}
 	for deadline := time.Now().Add(dialStartWait); time.Now().Before(deadline); {
@@ -68,7 +68,7 @@ func runDial(args []string) int {
 			return dialResp(resp)
 		}
 	}
-	platform.Alert("Orbit", "Orbit didn't start in time to place the call. Try the link again.")
+	platform.Alert("Coorbit", "Coorbit didn't start in time to place the call. Try the link again.")
 	return 1
 }
 

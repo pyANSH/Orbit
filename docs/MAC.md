@@ -1,6 +1,6 @@
-# Orbit on macOS
+# Coorbit on macOS
 
-The Mac app is the same Go agent as `Orbit.exe`: the same API, dashboard, pairing and protocol. It is
+The Mac app is the same Go agent as `Coorbit.exe`: the same API, dashboard, pairing and protocol. It is
 cross-built on Linux/WSL with `CGO_ENABLED=0`; the native parts call AppKit, WebKit and the other system frameworks
 through `agent/internal/cocoa`, a small pure-Go Objective-C bridge built on purego. macOS 14 Sonoma or newer,
 Apple silicon and Intel (one universal binary).
@@ -9,32 +9,32 @@ Apple silicon and Intel (one universal binary).
 
 ```sh
 VERSION=3.2.0 ./build.sh          # everything, or only the Mac part:
-VERSION=3.2.0 agent/mac/build.sh /tmp/out   # → Orbit-mac.zip (Orbit.app) and Orbit.dmg
+VERSION=3.2.0 agent/mac/build.sh /tmp/out   # → Coorbit-mac.zip (Orbit.app) and Coorbit.dmg
 ```
 
 These are **unsigned** (Go's ad-hoc signature only). On your Mac, sign and notarize them with your Developer ID:
 
 ```sh
 xcrun notarytool store-credentials orbit-notary   # once: Apple ID + app-specific password + team
-ORBIT_NOTARY_PROFILE=orbit-notary agent/mac/sign.sh dist/Orbit-mac.zip
+ORBIT_NOTARY_PROFILE=orbit-notary agent/mac/sign.sh dist/Coorbit-mac.zip
 ```
 
 `sign.sh` signs Orbit.app with the hardened runtime (`agent/mac/Orbit.entitlements`: Apple Events only), notarizes
-and staples it, then builds, signs, notarizes and staples a compressed `Orbit.dmg`. Ship those two files.
+and staples it, then builds, signs, notarizes and staples a compressed `Coorbit.dmg`. Ship those two files.
 To try an unsigned build anyway, right-click Orbit.app → Open (macOS 15: *System Settings → Privacy & Security →
 Open Anyway*).
 
 ## First run
 
-Opening Orbit from the DMG or Downloads asks once: **Move to Applications** copies it to `/Applications` (or
-`~/Applications`) and turns on *Open at Login*. Orbit then lives in the menu bar:
+Opening Coorbit from the DMG or Downloads asks once: **Move to Applications** copies it to `/Applications` (or
+`~/Applications`) and turns on *Open at Login*. Coorbit then lives in the menu bar:
 
 - click the menu bar icon: the dashboard as a popover; right-click or Control-click: the menu;
-- *Open Orbit* (or opening the app again from Finder/Spotlight): the window. While the window is open Orbit has a
+- *Open Coorbit* (or opening the app again from Finder/Spotlight): the window. While the window is open Coorbit has a
   Dock icon (right-click it for devices and tasks) and the normal app menus (⌘C/⌘V, ⌘W, ⌘Q);
 - ⌃⌥O toggles the popover from anywhere.
 
-Orbit doesn't update itself. To update, open the new DMG the same way: Orbit offers to replace the installed app
+Coorbit doesn't update itself. To update, open the new DMG the same way: Coorbit offers to replace the installed app
 in one click.
 
 Setup's first page lists them all at once, each with its state and **Allow** (macOS's own prompt, or the right
@@ -50,7 +50,7 @@ pane of System Settings); nothing waits for them. Otherwise macOS asks the first
 | Screen Recording | first screen view, first *Play on <phone>* (the Mac's sound), first meeting | Screen view; the Mac's sound on the phone; the others' side of a meeting |
 | Microphone | first remote mic from this Mac, *Set up voice* (or voice commands turned on) | Remote mic from this Mac; voice commands and meetings hear nothing |
 | Location | first location request (laptops, config `location`) | Location in Find |
-| Full Disk Access | never asked: add Orbit in System Settings with + (setup's row opens the pane) | Reading Focus for Do Not Disturb sync |
+| Full Disk Access | never asked: add Coorbit in System Settings with + (setup's row opens the pane) | Reading Focus for Do Not Disturb sync |
 | Local Network (macOS 15+) | first home-network connection, Wake-on-LAN or phone screen over Wi-Fi | Those; Tailscale still works |
 | Keychain | first pairing secret | (asks only for ad-hoc builds after an update) |
 | Touch ID | app lock set to "Touch ID" | PIN is used instead |
@@ -60,14 +60,14 @@ A Developer ID signed build keeps them.
 
 ## What the Mac can't do (and why)
 
-- **Focus / Do Not Disturb without help.** No public API. Orbit reads the Focus you turn on by hand from
+- **Focus / Do Not Disturb without help.** No public API. Coorbit reads the Focus you turn on by hand from
   `~/Library/DoNotDisturb/DB/Assertions.json` (needs Full Disk Access; a scheduled Focus isn't recorded there) and
   switches it only through two shortcuts you make once in the Shortcuts app: **Orbit Focus On** (*Set Focus* → Do
   Not Disturb, On, until turned off) and **Orbit Focus Off** (*Set Focus* → Do Not Disturb, Off). Without them
-  Orbit only silences its own notifications here when your other devices go quiet.
-- **Bluetooth accessory battery from an API.** None is public: Orbit reads what macOS shows (`ioreg`,
+  Coorbit only silences its own notifications here when your other devices go quiet.
+- **Bluetooth accessory battery from an API.** None is public: Coorbit reads what macOS shows (`ioreg`,
   `system_profiler`), so a device macOS shows no battery for has none.
-- **A microphone without a driver.** macOS has no virtual microphone built in, and Orbit ships no driver: the
+- **A microphone without a driver.** macOS has no virtual microphone built in, and Coorbit ships no driver: the
   phone's mic and a remote mic play into BlackHole (or another virtual cable) you install yourself.
 - **Hibernate.** macOS decides when to hibernate (`hibernatemode` is the system's, and there's no "hibernate now").
   Power saver is Low Power Mode, after one administrator prompt (MAC-FEATURES.md).
@@ -85,12 +85,12 @@ A Developer ID signed build keeps them.
 3. Menu: every item; *Open at Login* tick follows System Settings → Login Items.
 4. Pair a phone; from the phone: lock (Accessibility prompt), sleep, volume, mute, media with Music/Spotify open,
    ring (notification with Stop), shutdown with a delay then Cancel.
-5. Notifications: a phone notification, a ringing call (Answer on phone / Decline buttons), click → opens Orbit.
+5. Notifications: a phone notification, a ringing call (Answer on phone / Decline buttons), click → opens Coorbit.
 6. Send a file from the phone (lands in ~/Downloads/Orbit, quarantined); send files from the dashboard (file picker).
 7. Clipboard sync both ways; app lock with Touch ID; a tel: link in Safari (asks before dialling).
 8. Media island and calls: the notch and the invisible pill on each display, opening, controls, a ringing call on
    every display; screen view/control from a phone.
-9. Log out of macOS while Orbit runs: logout must not be blocked.
+9. Log out of macOS while Coorbit runs: logout must not be blocked.
 10. Built but never run (5.0): Settings → Island → *Show the time* (the time beside the notch and on an external
     display, 12/24-hour from System Settings, it ticks on the minute); with Tailscale and Wi-Fi off, the paired phone
     reaches the Mac over Bluetooth (`bluetooth: serving RFCOMM` and `link from … opened` in `orbit.log`); on the
@@ -112,7 +112,7 @@ A Developer ID signed build keeps them.
     "Orbit, start meeting" during a call in Zoom, Teams in the browser and FaceTime (Screen & System Audio
     Recording prompt; both sides in the transcript), "Orbit, answer that", the hotkey; *When a call starts: Ask*
     on macOS 14.2+ ("Meeting detected" with the app's name; ends 30 s after the call); *Record meetings* (WAV,
-    transcript and notes in Orbit Notes, no screenshots). Playing the Mac's sound on the phone during a meeting
+    transcript and notes in Coorbit Notes, no screenshots). Playing the Mac's sound on the phone during a meeting
     keeps both going.
 
 Logs: `~/Library/Application Support/Orbit/data/` (`orbit.log`, and `crash.log` if the Go runtime crashed).

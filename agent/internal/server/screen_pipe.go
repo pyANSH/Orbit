@@ -390,7 +390,7 @@ func (s *Server) screenWindows(w http.ResponseWriter, r *http.Request) {
 	}
 	vs, ok := s.videoScreen()
 	if !ok {
-		writeErr(w, http.StatusConflict, "sharing one window needs Orbit on Windows or a Mac")
+		writeErr(w, http.StatusConflict, "sharing one window needs Coorbit on Windows or a Mac")
 		return
 	}
 	list, err := vs.Windows()

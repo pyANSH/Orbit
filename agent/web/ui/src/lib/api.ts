@@ -35,14 +35,14 @@ export async function api<T = any>(path: string, { method = 'GET', body, timeout
     data = await res.json().catch(() => null);
   } catch {
     const cancelled = !!signal?.aborted;
-    throw new ApiError(cancelled ? 'Cancelled' : ctl.signal.aborted ? 'No answer in time' : 'Can’t reach Orbit',
+    throw new ApiError(cancelled ? 'Cancelled' : ctl.signal.aborted ? 'No answer in time' : 'Can’t reach Coorbit',
       { network: true, cancelled, timeout: !cancelled && ctl.signal.aborted });
   } finally {
     clearTimeout(t);
     signal?.removeEventListener('abort', stop);
   }
   if (!res.ok) {
-    const err = new ApiError(typeof data?.error === 'string' ? data.error : `Orbit couldn’t do that (${res.status}). Try again.`, { status: res.status });
+    const err = new ApiError(typeof data?.error === 'string' ? data.error : `Coorbit couldn’t do that (${res.status}). Try again.`, { status: res.status });
     if (!raw && res.status === 401 && data?.error === 'unauthorized') hooks.lost();
     if (!raw && res.status === 423) hooks.locked();
     throw err;

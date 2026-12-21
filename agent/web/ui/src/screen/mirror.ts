@@ -110,7 +110,7 @@ export type MAct = 'back' | 'home' | 'recents' | 'rotate' | 'volume_up' | 'volum
 export const MIRROR_SHORTCUTS: Record<string, [MAct, string]> = {
   b: ['back', 'Back'], h: ['home', 'Home'], r: ['recents', 'Recent apps'], t: ['rotate', 'Rotate the phone'], u: ['volume_up', 'Volume up'],
   d: ['volume_down', 'Volume down'], p: ['power', 'Power (screen on / off)'], n: ['notifications', 'Notifications'], enter: ['full', 'Full screen on / off'],
-  a: ['apps', 'The phone’s apps'], s: ['sound', 'Play the phone’s sound here (the phone goes quiet)'], o: ['orbit', 'Back to Orbit (the phone moves to a window of its own)'], x: ['bye', 'Close'], slash: ['help', 'Keyboard shortcuts'],
+  a: ['apps', 'The phone’s apps'], s: ['sound', 'Play the phone’s sound here (the phone goes quiet)'], o: ['orbit', 'Back to Coorbit (the phone moves to a window of its own)'], x: ['bye', 'Close'], slash: ['help', 'Keyboard shortcuts'],
 };
 export const MIRROR_SHORTCUT_KEYS = Object.keys(MIRROR_SHORTCUTS);
 // mirrorShortcut: Ctrl+Alt+<key> → action, else null.
@@ -210,7 +210,7 @@ export function statsLines(s: MStats): string[] {
   if (i.e2e != null) parts.push(`phone → PC ≈${i.e2e}`);
   parts.push(`decode ${Math.round(s.decodeMs)}`);
   lines.push(`delay ms: ${parts.join(' · ')}`);
-  const how = [i.link ? LINK_NAMES[i.link] : '', i.mode === 'screenrecord' ? 'screenrecord' : i.mode ? 'Orbit capture' : '', p.drop ? `${p.drop} late dropped on the phone` : '', s.dropped ? `${s.dropped} dropped here` : '', `input ${s.input ? 'on' : 'off'}`];
+  const how = [i.link ? LINK_NAMES[i.link] : '', i.mode === 'screenrecord' ? 'screenrecord' : i.mode ? 'Coorbit capture' : '', p.drop ? `${p.drop} late dropped on the phone` : '', s.dropped ? `${s.dropped} dropped here` : '', `input ${s.input ? 'on' : 'off'}`];
   lines.push(how.filter(Boolean).join(' · '));
   return lines;
 }

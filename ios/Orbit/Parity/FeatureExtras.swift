@@ -15,22 +15,22 @@ struct FeatureExtras: View {
         switch id {
         case "clipboard":
             Section {
-                Text("What you copy goes to your devices when you come back to Orbit, and while it’s open. What your devices copy lands on this iPhone’s clipboard while Orbit is open.")
+                Text("What you copy goes to your devices when you come back to Coorbit, and while it’s open. What your devices copy lands on this iPhone’s clipboard while Coorbit is open.")
                 Button("Open iOS Settings") { openSettings() }
             } footer: {
-                Text("So that iOS doesn’t ask each time: Settings → Orbit → Paste from Other Apps → Allow. Passwords from password managers are never sent.")
+                Text("So that iOS doesn’t ask each time: Settings → Coorbit → Paste from Other Apps → Allow. Passwords from password managers are never sent.")
             }
         case "remote", "commands", "home":
             Section {
                 Text(id == "remote" ? "Open a PC’s page and tap Remote: drag to move its pointer, tap to click, two fingers to scroll, and type with this iPhone’s keyboard."
-                     : id == "commands" ? "A PC’s page shows Commands when that PC has saved commands for phones (Orbit on the PC, Settings → Commands)."
+                     : id == "commands" ? "A PC’s page shows Commands when that PC has saved commands for phones (Coorbit on the PC, Settings → Commands)."
                      : "A PC’s page shows Home when that PC has Home on and lets this iPhone use it.")
                     .foregroundStyle(.secondary)
             }
         case "calendar":
             Section {
                 if sync.calendarAllowed {
-                    Label("Orbit can read your calendars", systemImage: "checkmark.circle")
+                    Label("Coorbit can read your calendars", systemImage: "checkmark.circle")
                 } else {
                     Button("Allow calendar access") { Task { await sync.askCalendar() } }
                     if sync.calendarAccess == .denied || sync.calendarAccess == .restricted {
@@ -38,24 +38,24 @@ struct FeatureExtras: View {
                     }
                 }
             } footer: {
-                Text("Your next 24 hours of meetings go to your PCs while Orbit is open, and every 15 minutes while it stays open. Turning this off makes your PCs forget them.")
+                Text("Your next 24 hours of meetings go to your PCs while Coorbit is open, and every 15 minutes while it stays open. Turning this off makes your PCs forget them.")
             }
         case "alerts":
             Section {
-                Text("While Orbit is open, a notification tells you when one of your devices drops to 15%.")
+                Text("While Coorbit is open, a notification tells you when one of your devices drops to 15%.")
                     .foregroundStyle(.secondary)
             }
             Section {
-                Text("To keep your PCs up to date while Orbit is closed: Shortcuts → Automation → Battery Level (or Charger), then add Orbit’s Report battery to my PCs.")
+                Text("To keep your PCs up to date while Coorbit is closed: Shortcuts → Automation → Battery Level (or Charger), then add Coorbit’s Report battery to my PCs.")
                     .foregroundStyle(.secondary)
             } header: {
                 Text("This iPhone’s battery")
             } footer: {
-                Text("iOS doesn’t let Orbit run in the background. Leaving earbuds behind can’t be noticed on an iPhone: it doesn’t tell apps when they disconnect.")
+                Text("iOS doesn’t let Coorbit run in the background. Leaving earbuds behind can’t be noticed on an iPhone: it doesn’t tell apps when they disconnect.")
             }
         case "sync":
             Section {
-                Text("Settings → Focus → a Focus (Do Not Disturb, Sleep, Work…) → Add Filter → Orbit, and turn on Do Not Disturb on my PCs. When that Focus turns on or off, your PCs follow.")
+                Text("Settings → Focus → a Focus (Do Not Disturb, Sleep, Work…) → Add Filter → Coorbit, and turn on Do Not Disturb on my PCs. When that Focus turns on or off, your PCs follow.")
                     .foregroundStyle(.secondary)
                 Button("Open iOS Settings") { openSettings() }
             } footer: {
@@ -75,7 +75,7 @@ struct FeatureExtras: View {
                     }
                 }
             } footer: {
-                Text("A screenshot you take goes to that PC when you come back to Orbit, or right away while it’s open. To send one by hand, use Share → Orbit. Needs Full Access to Photos.")
+                Text("A screenshot you take goes to that PC when you come back to Coorbit, or right away while it’s open. To send one by hand, use Share → Coorbit. Needs Full Access to Photos.")
             }
         default:
             EmptyView()

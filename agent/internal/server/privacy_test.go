@@ -112,7 +112,7 @@ func TestTurnOrbitOff(t *testing.T) {
 	}
 	// a paired device gets the pause's 503, worded for off: no "until"
 	w = e.req("GET", "/api/status", tsPeer, testKey, "")
-	if w.Code != 503 || errorOf(t, w) != "Orbit is off on Desk." || !strings.Contains(w.Body.String(), `"off":true`) ||
+	if w.Code != 503 || errorOf(t, w) != "Coorbit is off on Desk." || !strings.Contains(w.Body.String(), `"off":true`) ||
 		strings.Contains(w.Body.String(), "until") || w.Header().Get("Retry-After") == "" {
 		t.Errorf("a paired device while off: %d %s", w.Code, w.Body)
 	}
@@ -129,7 +129,7 @@ func TestTurnOrbitOff(t *testing.T) {
 	if w := e.req("GET", "/api/privacy", local, testKey, ""); w.Code != 200 {
 		t.Errorf("dashboard while off: %d", w.Code)
 	}
-	if _, err := e.srv.voiceRun("lock"); err == nil || err.Error() != "Orbit is off" {
+	if _, err := e.srv.voiceRun("lock"); err == nil || err.Error() != "Coorbit is off" {
 		t.Errorf("voice while off: %v", err)
 	}
 	// still off much later: no end
@@ -175,7 +175,7 @@ func TestTimedPauseUnchangedByOff(t *testing.T) {
 		strings.Contains(w.Body.String(), `"off"`) {
 		t.Errorf("timed pause refusal: %s", w.Body)
 	}
-	if _, err := e.srv.voiceRun("lock"); err == nil || err.Error() != "Orbit is paused" {
+	if _, err := e.srv.voiceRun("lock"); err == nil || err.Error() != "Coorbit is paused" {
 		t.Errorf("voice while paused: %v", err)
 	}
 	e.srv.opt.Now = func() time.Time { return time.Now().Add(2 * time.Hour) }
@@ -211,7 +211,7 @@ func TestTurnOffAsksDuringAMeeting(t *testing.T) {
 	v.meet.run = &meetRun{rec: &meetRec{state: recOn}}
 	v.meet.mu.Unlock()
 	w := e.req("PUT", "/api/pause", local, testKey, `{"off":true}`)
-	if w.Code != 409 || errorOf(t, w) != "A meeting is being recorded. Stop it and turn Orbit off?" || !strings.Contains(w.Body.String(), `"meeting":"record"`) {
+	if w.Code != 409 || errorOf(t, w) != "A meeting is being recorded. Stop it and turn Coorbit off?" || !strings.Contains(w.Body.String(), `"meeting":"record"`) {
 		t.Errorf("during a recording: %d %s", w.Code, w.Body)
 	}
 	if e.cfg.Get().Privacy.Off {
@@ -255,7 +255,7 @@ func TestPhoneTurnedOff(t *testing.T) {
 	if w := e.req("GET", "/api/devices", local, testKey, ""); !strings.Contains(w.Body.String(), `"off":true`) {
 		t.Fatalf("the device list doesn't say off: %s", w.Body)
 	}
-	if w := e.req("POST", "/api/devices/android-7/action", local, testKey, `{"action":"ring"}`); w.Code != 409 || !strings.Contains(w.Body.String(), "Orbit is off on Phone android-7") {
+	if w := e.req("POST", "/api/devices/android-7/action", local, testKey, `{"action":"ring"}`); w.Code != 409 || !strings.Contains(w.Body.String(), "Coorbit is off on Phone android-7") {
 		t.Fatalf("ring an off phone: %d %s", w.Code, w.Body)
 	}
 	e.srv.send(e.srv.newMsg(model.MsgRing, "android-7", model.RingBody{}))

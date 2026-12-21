@@ -326,7 +326,7 @@ func TestLxKind(t *testing.T) {
 		{"touchpad", lxCaps{Name: "SYNA2393:00 Touchpad", Ev: ev(lxEvKey, lxEvAbs), Key: setBits(lxBtnLeft, lxBtnToolFin, lxBtnTouch), Abs: setBits(lxAbsX, lxAbsY)}, false, false, true},
 		{"touchscreen", lxCaps{Name: "ELAN Touchscreen", Ev: ev(lxEvKey, lxEvAbs), Key: setBits(lxBtnToolFin, lxBtnTouch), Abs: setBits(lxAbsX, lxAbsY), P: setBits(lxPropDir)}, false, false, false},
 		{"tablet", lxCaps{Name: "Wacom", Ev: ev(lxEvKey, lxEvAbs), Key: setBits(lxBtnToolPen, lxBtnToolFin, lxBtnTouch), Abs: setBits(lxAbsX, lxAbsY)}, false, false, false},
-		{"Orbit's own virtual keyboard", lxCaps{Name: "Orbit remote keyboard", Ev: ev(lxEvKey), Key: setBits(1, 28, 30, 44, 57)}, false, false, false},
+		{"Coorbit's own virtual keyboard", lxCaps{Name: "Orbit remote keyboard", Ev: ev(lxEvKey), Key: setBits(1, 28, 30, 44, 57)}, false, false, false},
 		{"keyboard with a pointing stick", lxCaps{Name: "ThinkPad Keyboard", Ev: ev(lxEvKey, lxEvRel), Key: setBits(28, 30, 44, 57, lxBtnLeft), Rel: setBits(lxRelX, lxRelY)}, true, true, false},
 	}
 	for _, c := range cases {
@@ -361,7 +361,7 @@ func TestLxNeedsHowSupported(t *testing.T) {
 	if !strings.Contains(got[0].Text, "read the keyboard") {
 		t.Errorf("text doesn't say what it allows: %s", got[0].Text)
 	}
-	got = lxNeeds(lxNeedState{Input: true, X11: true, X11Err: "the display refused Orbit: Authorization required"})
+	got = lxNeeds(lxNeedState{Input: true, X11: true, X11Err: "the display refused Coorbit: Authorization required"})
 	if len(got) != 1 || got[0].ID != NeedLinuxX11 || got[0].Command != lxXhostCommand || !strings.Contains(got[0].Text, "Authorization required") {
 		t.Fatalf("x11: %+v", got)
 	}

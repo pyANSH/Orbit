@@ -52,7 +52,7 @@
   const busy = (f: GroupFeature) => !!feats.busy && f.parts.includes(feats.busy);
 </script>
 
-<p class="hint intro">Pick what Orbit does on {host.here}. What you turn off is hidden and stops running, and its settings are kept for when you turn it back on.</p>
+<p class="hint intro">Pick what Coorbit does on {host.here}. What you turn off is hidden and stops running, and its settings are kept for when you turn it back on.</p>
 
 <section class="part" aria-labelledby="f-on">
   <h3 class="sh" id="f-on">Turned on{#if onCount}<span class="n">{onCount}</span>{/if}</h3>

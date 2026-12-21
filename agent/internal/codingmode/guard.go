@@ -29,9 +29,10 @@ var (
 	osName = "Windows"
 )
 
-// isOrbitName: Orbit's program (Orbit.exe on Windows, Orbit in the Mac app).
+// isOrbitName: the app's own program (Orbit.exe on Windows, Orbit in the Mac app).
 func isOrbitName(name string) bool {
-	return strings.EqualFold(name, "Orbit.exe") || strings.EqualFold(name, "Orbit")
+	return slices.ContainsFunc([]string{"Orbit.exe", "Orbit", "Coorbit.exe", "Coorbit-arm64.exe"},
+		func(n string) bool { return strings.EqualFold(n, name) }) // Coorbit: run straight from the download
 }
 
 // Guard is what the never-kill rules look at besides the process: Orbit's pid, the foreground window's process
@@ -48,7 +49,7 @@ type Guard struct {
 func NeverKill(p Proc, cfg Config, g Guard) (reason string, soft bool) {
 	switch {
 	case p.PID == g.Self || isOrbitName(p.Name):
-		return "Orbit itself", false
+		return "Coorbit itself", false
 	case p.Owner == OwnerSystem:
 		return "a " + osName + " service", false
 	case p.Owner == OwnerOther:

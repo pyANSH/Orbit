@@ -82,7 +82,7 @@ func TestUpgradeHookFile(t *testing.T) {
 		}
 	}
 	if orbitPost == nil || orbitPost["async"] != nil || orbitPost["timeout"] != float64(5) {
-		t.Fatalf("Orbit's PostToolUse not updated to synchronous with its command kept: %v\n%s", orbitPost, b)
+		t.Fatalf("Coorbit's PostToolUse not updated to synchronous with its command kept: %v\n%s", orbitPost, b)
 	}
 	if !mine {
 		t.Fatalf("the user's own hook was touched:\n%s", b)
@@ -111,7 +111,7 @@ func TestUpgradeHookFileLeavesOthersAlone(t *testing.T) {
 	const theirs = `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/opt/other/notify-me","async":true}]}]}}`
 	writeFile(t, path, theirs)
 	if msg, err := upgradeHookFile("claude", path, time.Now()); msg != "" || err != nil {
-		t.Fatalf("a file without Orbit's hooks: %q %v", msg, err)
+		t.Fatalf("a file without Coorbit's hooks: %q %v", msg, err)
 	}
 	if b, _ := os.ReadFile(path); string(b) != theirs {
 		t.Fatalf("changed:\n%s", b)

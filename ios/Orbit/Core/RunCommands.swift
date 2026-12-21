@@ -122,7 +122,7 @@ enum RunCommands {
         case 409: return "It’s already running on \(pc)."
         case 429: return "\(pc) is running too many commands. Try again in a moment."
         case 403: return "\(pc) didn’t allow it. Allow this iPhone to run commands on \(pc)."
-        case 503: return "Orbit is paused or off on \(pc)."
+        case 503: return "Coorbit is paused or off on \(pc)."
         default: return a.localizedDescription
         }
     }

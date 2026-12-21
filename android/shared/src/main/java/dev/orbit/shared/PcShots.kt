@@ -91,7 +91,7 @@ object PcShots {
         409 -> "$pcName is locked"
         429 -> "Slow down"
         401 -> message?.takeIf { it.isNotBlank() } ?: "Not paired (pair $pcName again)"
-        404, 405, 501 -> "Update Orbit on $pcName to take screenshots"
+        404, 405, 501 -> "Update Coorbit on $pcName to take screenshots"
         413 -> "The screenshot is too large"
         0 -> message?.takeIf { it.isNotBlank() }?.let { "$pcName: $it" } ?: "Can't reach $pcName"
         else -> "Couldn't take a screenshot of $pcName" + (message?.takeIf { it.isNotBlank() && !it.startsWith("HTTP ") }?.let { ": $it" } ?: "")

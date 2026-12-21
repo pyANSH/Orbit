@@ -157,7 +157,7 @@
       await playPhoneSound(`/api/devices/${enc(id)}/mirror/audio`, c.signal);
       if (!c.signal.aborted) toast('The phone’s sound stopped. It plays on the phone again.');
     } catch (e) {
-      if (!c.signal.aborted) toast((e as Error).name === 'TypeError' ? 'Can’t reach Orbit' : (e as Error).message, { error: true });
+      if (!c.signal.aborted) toast((e as Error).name === 'TypeError' ? 'Can’t reach Coorbit' : (e as Error).message, { error: true });
     } finally {
       if (soundCtl === c) { soundCtl = null; sound = false; }
     }
@@ -208,7 +208,7 @@
       await readRecords(reader, (r) => onRec(r, c), (n) => { rx = Date.now(); nBytes += n; });
       if (!c.signal.aborted && ctl === c) { ctl = null; live = false; if (!err) say('The phone’s screen closed.', true); }
     } catch (e) {
-      if (!c.signal.aborted && ctl === c) { ctl = null; live = false; say((e as Error).name === 'TypeError' ? 'Can’t reach Orbit' : (e as Error).message, true); }
+      if (!c.signal.aborted && ctl === c) { ctl = null; live = false; say((e as Error).name === 'TypeError' ? 'Can’t reach Coorbit' : (e as Error).message, true); }
     } finally { if (ctl === c || !ctl) clearInterval(tickT); }
   }
 
@@ -253,7 +253,7 @@
       return;
     }
     if (m === 'full' && host.mac && !document.fullscreenElement) { domFull = true; document.documentElement.requestFullscreen?.().catch(() => { domFull = false; }); }
-    const r = await post<{ native?: boolean }>('/api/app/window', m === 'app' ? { mode: 'app', title: `${name} — Orbit`, ...(box || {}) } : { mode: m }).catch(() => null);
+    const r = await post<{ native?: boolean }>('/api/app/window', m === 'app' ? { mode: 'app', title: `${name} — Coorbit`, ...(box || {}) } : { mode: m }).catch(() => null);
     if (m === 'full') { if ((!r || r.native === false) && !document.fullscreenElement && !domFull) { domFull = true; await document.documentElement.requestFullscreen?.().catch(() => { domFull = false; }); } }
     else if (document.fullscreenElement) { domFull = false; document.exitFullscreen().catch(() => {}); }
   }
@@ -432,7 +432,7 @@
     { label: 'Power (screen on or off)', icon: 'power', run: () => act('power') },
     { label: stats ? 'Hide stats' : 'Show stats', icon: 'gauge', run: () => toggleStats() },
     { label: isPinned(pinId) ? 'Remove from Home' : 'Pin to Home', icon: isPinned(pinId) ? 'pin_off' : 'pin', sep: true, run: () => togglePin(pinId, `Phone screen · ${name}`) },
-    { label: pop ? 'Show Orbit' : 'Back to Orbit', icon: 'orbit', run: () => act('orbit') },
+    { label: pop ? 'Show Coorbit' : 'Back to Coorbit', icon: 'orbit', run: () => act('orbit') },
     { label: 'Keyboard shortcuts', icon: 'help', run: () => act('help') },
   ]);
 
@@ -481,7 +481,7 @@
         <button type="button" class="ib sm" onclick={() => closeSheet()} aria-label="Close"><Icon name="close" size={16} /></button>
       </header>
       {#if way && viaApp}
-        <p class="lead">This PC shows and controls {name} through the <b>Orbit app</b> on it.</p>
+        <p class="lead">This PC shows and controls {name} through the <b>Coorbit app</b> on it.</p>
         {#if loading}
           <p class="muted"><span class="spin"></span> Checking…</p>
         {:else}
@@ -494,10 +494,10 @@
               <p class="muted small">Trying makes the phone show a notification that opens it. On Android 14 and later, tap Start on the phone when it asks.</p>
               <div class="acts"><button type="button" class="btn sm primary press" onclick={start}><Icon name="refresh" size={14} />Try again</button></div>
             {:else if way.app === 'update'}
-              <p>Update Orbit on {name}, then try again.</p>
+              <p>Update Coorbit on {name}, then try again.</p>
               <div class="acts"><button type="button" class="btn sm press" disabled={loading} onclick={() => load(true)}><Icon name="refresh" size={14} />Check again</button></div>
             {:else}
-              <p>{name} is offline. Open Orbit on the phone, then try again.</p>
+              <p>{name} is offline. Open Coorbit on the phone, then try again.</p>
               <div class="acts"><button type="button" class="btn sm press" disabled={loading} onclick={() => load(true)}><Icon name="refresh" size={14} />Check again</button></div>
             {/if}
           </div>
@@ -505,7 +505,7 @@
           <button type="button" class="link" disabled={busy === 'via'} onclick={() => switchTo('adb')}>Use Wireless debugging instead (it brings the phone’s sound)</button>
         {/if}
       {:else}
-      <p class="lead">Orbit shows and controls an Android phone through Google’s <b>adb</b> and the phone’s <b>Wireless debugging</b> (Android 11 or newer). Orbit installs nothing on this PC for it.</p>
+      <p class="lead">Coorbit shows and controls an Android phone through Google’s <b>adb</b> and the phone’s <b>Wireless debugging</b> (Android 11 or newer). Coorbit installs nothing on this PC for it.</p>
       {#if loading && !st}
         <p class="muted"><span class="spin"></span> Checking…</p>
       {:else}
@@ -517,7 +517,7 @@
               {#if st?.adb}
                 <p class="muted mono small" title={st.adb}>Found · {st.version || 'adb'} · {st.adb}</p>
               {:else}
-                <p>Install Android platform-tools (free, from Google), then check again — or tell Orbit where <span class="mono">adb</span> is.</p>
+                <p>Install Android platform-tools (free, from Google), then check again — or tell Coorbit where <span class="mono">adb</span> is.</p>
                 <div class="row">
                   <button type="button" class="btn sm primary press" onclick={() => openUrl(PLATFORM_TOOLS)}><Icon name="link" size={14} />Get platform-tools</button>
                   <button type="button" class="btn sm press" disabled={loading} onclick={() => load(true)}><Icon name="refresh" size={14} />Check again</button>
@@ -552,7 +552,7 @@
             <div>
               <b>Connect</b>
               {#if step === 'connect'}
-                <p>Turn on <i>Wireless debugging</i> on the phone (it needs Wi-Fi). Orbit finds its port, or type the number after the colon under <i>IP address &amp; Port</i>.</p>
+                <p>Turn on <i>Wireless debugging</i> on the phone (it needs Wi-Fi). Coorbit finds its port, or type the number after the colon under <i>IP address &amp; Port</i>.</p>
                 <form onsubmit={connect}>
                   <input class="input mono port" bind:value={connPort} inputmode="numeric" placeholder="Port (optional)" aria-label="Wireless debugging port" autocomplete="off" />
                   <button class="btn sm primary press" disabled={busy === 'connect'}>{#if busy === 'connect'}<span class="spin"></span>Finding the phone…{:else}Connect{/if}</button>
@@ -568,12 +568,12 @@
         </ol>
         {#if st?.adb}
           <p class="ip muted small">
-            {#if st.host}Phone address used: <span class="mono">{st.host}</span> (its Tailscale address when it has one){:else}<span class="bad">Orbit doesn’t know {name}’s address yet — open Orbit on the phone so it checks in.</span>{/if}
+            {#if st.host}Phone address used: <span class="mono">{st.host}</span> (its Tailscale address when it has one){:else}<span class="bad">Coorbit doesn’t know {name}’s address yet — open Coorbit on the phone so it checks in.</span>{/if}
           </p>
         {/if}
         {#if setupErr}<p class="bad small" role="alert">{setupErr}</p>{/if}
         {#if st?.serial}<button type="button" class="link danger" disabled={busy === 'forget'} onclick={forget}>Disconnect and forget {name}</button>{/if}
-        {#if way && !st?.connected}<button type="button" class="link" disabled={busy === 'via'} onclick={() => switchTo('app')}>No pairing: use the Orbit app on the phone instead</button>{/if}
+        {#if way && !st?.connected}<button type="button" class="link" disabled={busy === 'via'} onclick={() => switchTo('app')}>No pairing: use the Coorbit app on the phone instead</button>{/if}
       {/if}
       {/if}
     </div>

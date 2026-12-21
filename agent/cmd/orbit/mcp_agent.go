@@ -51,7 +51,7 @@ var mcpAgentTools = []map[string]any{
 	{"name": "get_answer", "description": "Check (and wait up to 4 minutes) for the answer to a question asked earlier with ask or call_me.",
 		"inputSchema": schema(map[string]any{"id": str("The question's id.")}, "id")},
 	{"name": "report", "description": "Send the user a completion report when you finish a substantial task: what was done, results, " +
-		"what's left. Saved in their Orbit notes (Agents/Reports/) and shown in Orbit's agent inbox, with a notification.",
+		"what's left. Saved in their Coorbit notes (Agents/Reports/) and shown in Coorbit's agent inbox, with a notification.",
 		"inputSchema": schema(map[string]any{"title": str("A few words, under 60 characters, e.g. \"Refactor of the billing module\"."),
 			"summary": str("The report, Markdown: done, results (tests, numbers), open issues, next steps."),
 			"status":  map[string]any{"type": "string", "enum": []string{"success", "partial", "failed"}, "default": "success"}}, "title", "summary")},
@@ -73,7 +73,7 @@ const callMeText = "Call the user: their phones show a full-screen incoming call
 	"shows an urgent island card; they answer it like ask. Only when you're blocked and it can't wait: notify for news, " +
 	"ask when it can wait. Call with a new question (question, options…), or ring about one you asked earlier " +
 	"(question_id) that went unanswered. It rings as a priority call (through Silent / Do Not Disturb / Focus): keep " +
-	"that for when waiting costs something real, else set priority false. Orbit limits calls for all agents together " +
+	"that for when waiting costs something real, else set priority false. Coorbit limits calls for all agents together " +
 	"(a few an hour and a day, as the user chose; a question rings at most twice, the second time 10 minutes after the " +
 	"first; more often only in the user's alarm mode). When a call doesn't ring, the question still reaches the user as " +
 	"a notification and the answer says when the next call is possible: that's not an error, don't retry earlier or try " +
@@ -117,7 +117,7 @@ func (s *mcpServer) agentPost(ctx context.Context, tool string, body map[string]
 	case err != nil:
 		return m, err
 	case st == http.StatusNotFound:
-		return m, errors.New("This Orbit is too old for agent messages. Update Orbit, then try again.")
+		return m, errors.New("This Coorbit is too old for agent messages. Update Coorbit, then try again.")
 	case st != http.StatusOK:
 		return m, refusal(st, b)
 	}
@@ -177,9 +177,9 @@ func (s *mcpServer) agentAlert(ctx context.Context, raw json.RawMessage) (string
 	}
 	if m.DND {
 		if devices == "all" {
-			return fmt.Sprintf("Do Not Disturb is on: kept quietly in Orbit's agent inbox on this computer, and sent to the user's other devices (id %s).", m.ID), nil
+			return fmt.Sprintf("Do Not Disturb is on: kept quietly in Coorbit's agent inbox on this computer, and sent to the user's other devices (id %s).", m.ID), nil
 		}
-		return fmt.Sprintf("Kept in Orbit's agent inbox: Do Not Disturb is on (id %s).", m.ID), nil
+		return fmt.Sprintf("Kept in Coorbit's agent inbox: Do Not Disturb is on (id %s).", m.ID), nil
 	}
 	return fmt.Sprintf("Shown on this computer (island card and notification)%s (id %s).", map[bool]string{true: " and sent to all devices"}[devices == "all"], m.ID), nil
 }
@@ -257,9 +257,9 @@ func (s *mcpServer) agentReport(ctx context.Context, raw json.RawMessage) (strin
 		quiet = " " + m.line(inInbox)
 	}
 	if m.Note != "" {
-		return fmt.Sprintf("Report delivered and saved as %s in the user's Orbit notes.%s", m.Note, quiet), nil
+		return fmt.Sprintf("Report delivered and saved as %s in the user's Coorbit notes.%s", m.Note, quiet), nil
 	}
-	return "Report delivered to Orbit's agent inbox." + quiet, nil
+	return "Report delivered to Coorbit's agent inbox." + quiet, nil
 }
 
 func (s *mcpServer) agentCallMe(ctx context.Context, raw json.RawMessage) (string, error) {
@@ -330,9 +330,9 @@ func (s *mcpServer) call(ctx context.Context, a callArgs, news bool) (text strin
 	case st == http.StatusConflict: // Orbit's rules: the question stays as it was, the answer says when to try again
 		return "Not called. " + apiError(b), false, nil
 	case st == http.StatusNotFound:
-		return "", false, errors.New("No such question (or this Orbit is too old for calls).")
+		return "", false, errors.New("No such question (or this Coorbit is too old for calls).")
 	case st == http.StatusBadRequest && strings.Contains(apiError(b), "agents can't call directly"):
-		return "", false, errors.New("This Orbit is too old to call with a new question: ask first, then call_me with its question_id.")
+		return "", false, errors.New("This Coorbit is too old to call with a new question: ask first, then call_me with its question_id.")
 	case st != http.StatusOK:
 		return "", false, refusal(st, b)
 	case posted.Quiet && news: // kept in the inbox as an alert: nothing to wait for

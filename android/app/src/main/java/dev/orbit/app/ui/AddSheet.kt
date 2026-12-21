@@ -101,7 +101,7 @@ private fun SheetTitle(title: String, onBack: (() -> Unit)? = null) {
 private fun AddMenu(onScan: () -> Unit, onPick: (AddMode) -> Unit) {
     SheetTitle("Add")
     Panel {
-        SettingRow("Scan QR from PC", "On your PC: open Orbit, then Add a phone", onScan, R.drawable.ic_qr)
+        SettingRow("Scan QR from PC", "On your PC: open Coorbit, then Add a phone", onScan, R.drawable.ic_qr)
         Divider()
         SettingRow("Type a code", "The code under the QR on your PC, on the same Wi-Fi", { onPick(AddMode.Code) }, R.drawable.ic_link)
         Divider()
@@ -144,7 +144,7 @@ private fun CodeForm(vm: MainViewModel, onBack: () -> Unit, onAddress: () -> Uni
     }
 
     SheetTitle("Type a code", onBack)
-    Text("On your PC: open Orbit, then Add a phone, and type the code shown under the QR. Keep this phone on the same Wi-Fi as the PC.",
+    Text("On your PC: open Coorbit, then Add a phone, and type the code shown under the QR. Keep this phone on the same Wi-Fi as the PC.",
         style = MaterialTheme.typography.bodySmall, color = c.muted)
     Spacer(Modifier.height(12.dp))
     Field(
@@ -176,7 +176,7 @@ private fun AddressForm(vm: MainViewModel, settings: SettingsData?, onBack: () -
             host.isBlank() -> "Enter an address"
             !Tailnet.isAcceptableHost(host.trim()) -> "Use the PC's Tailscale address (100.x.y.z) or its Tailscale name"
             p == null -> "Port must be 1–65535"
-            !PairCode.isValid(code) -> "Enter the 8-character code from Orbit on your PC → Pair a device"
+            !PairCode.isValid(code) -> "Enter the 8-character code from Coorbit on your PC → Pair a device"
             else -> null
         }
         if (error != null || p == null) return
@@ -274,14 +274,14 @@ private fun BluetoothChooser(
 
     SheetTitle("Bluetooth devices", onBack)
     Text(
-        "Choose what to show in Orbit and the widget. None chosen: every connected device that reports its battery.",
+        "Choose what to show in Coorbit and the widget. None chosen: every connected device that reports its battery.",
         style = MaterialTheme.typography.bodySmall, color = c.muted,
     )
     Spacer(Modifier.height(12.dp))
     val items = list
     when {
         !granted -> {
-            Text("Allow Nearby devices so Orbit can see your Bluetooth devices.", style = MaterialTheme.typography.bodyMedium, color = c.text)
+            Text("Allow Nearby devices so Coorbit can see your Bluetooth devices.", style = MaterialTheme.typography.bodyMedium, color = c.text)
             Spacer(Modifier.height(12.dp))
             PrimaryButton("Allow", onRequest, Modifier.fillMaxWidth())
         }
@@ -382,7 +382,7 @@ private fun FindHubTagForm(vm: MainViewModel, onBack: () -> Unit, onDone: () -> 
 
     SheetTitle("Find Hub tag", onBack)
     Text(
-        "Orbit can't ring or locate a Find Hub tag itself, because Google keeps its ring key encrypted in your account, " +
+        "Coorbit can't ring or locate a Find Hub tag itself, because Google keeps its ring key encrypted in your account, " +
             "so its tile opens Find Hub instead.",
         style = MaterialTheme.typography.bodySmall, color = c.muted,
     )
@@ -435,7 +435,7 @@ private fun BluetoothTagFlow(vm: MainViewModel, granted: Boolean, onRequest: () 
         busy = false
         val picked = (if (r.resultCode == Activity.RESULT_OK) TagPairing.picked(r.data) else null) ?: return@rememberLauncherForActivityResult
         if (TagGatt.accessoryId(picked.mac)?.let { TagStore.get(context, it) } != null) {
-            error = "That tag is already in Orbit"
+            error = "That tag is already in Coorbit"
             return@rememberLauncherForActivityResult
         }
         step = TagStep.Checking(picked.name)
@@ -468,7 +468,7 @@ private fun BluetoothTagFlow(vm: MainViewModel, granted: Boolean, onRequest: () 
     val st = step
     when {
         !granted -> {
-            Text("Allow Nearby devices so Orbit can connect to the tag.", style = MaterialTheme.typography.bodyMedium, color = c.text)
+            Text("Allow Nearby devices so Coorbit can connect to the tag.", style = MaterialTheme.typography.bodyMedium, color = c.text)
             Spacer(Modifier.height(12.dp))
             PrimaryButton("Allow", onRequest, Modifier.fillMaxWidth())
         }
@@ -476,8 +476,8 @@ private fun BluetoothTagFlow(vm: MainViewModel, granted: Boolean, onRequest: () 
             Text("This phone can't add Bluetooth tags.", style = MaterialTheme.typography.bodyMedium, color = c.muted)
         st == TagStep.Pick -> {
             Text(
-                "Press the tag's button so it shows up. Orbit rings tags that use the standard Bluetooth alert; " +
-                    "tags made for their own app can't be controlled by Orbit.",
+                "Press the tag's button so it shows up. Coorbit rings tags that use the standard Bluetooth alert; " +
+                    "tags made for their own app can't be controlled by Coorbit.",
                 style = MaterialTheme.typography.bodySmall, color = c.muted,
             )
             FormError(error)
@@ -485,7 +485,7 @@ private fun BluetoothTagFlow(vm: MainViewModel, granted: Boolean, onRequest: () 
             PrimaryButton("Find my tag", { find(all = false) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_search, busy = busy)
             Spacer(Modifier.height(8.dp))
             GhostButton("My tag isn't listed", { find(all = true) }, Modifier.fillMaxWidth(), enabled = !busy)
-            Text("Shows every Bluetooth device nearby; Orbit checks the one you pick.", style = MaterialTheme.typography.bodySmall,
+            Text("Shows every Bluetooth device nearby; Coorbit checks the one you pick.", style = MaterialTheme.typography.bodySmall,
                 color = c.faint, modifier = Modifier.padding(top = 6.dp))
         }
         st is TagStep.Checking -> {
@@ -494,7 +494,7 @@ private fun BluetoothTagFlow(vm: MainViewModel, granted: Boolean, onRequest: () 
             ProgressLine(true)
         }
         st == TagStep.Unsupported -> {
-            Text("This tag uses its own app and can't be controlled by Orbit.", style = MaterialTheme.typography.bodyMedium, color = c.text)
+            Text("This tag uses its own app and can't be controlled by Coorbit.", style = MaterialTheme.typography.bodyMedium, color = c.text)
             Text("If it is in Google's Find Hub, add it as a Find Hub tag instead.", style = MaterialTheme.typography.bodySmall,
                 color = c.muted, modifier = Modifier.padding(top = 4.dp))
             Spacer(Modifier.height(16.dp))
@@ -503,7 +503,7 @@ private fun BluetoothTagFlow(vm: MainViewModel, granted: Boolean, onRequest: () 
         st is TagStep.Ready -> {
             val f = st.checked.features
             Text(
-                listOfNotNull("Rings from Orbit", st.checked.battery?.let { "battery $it%" }).joinToString(" · "),
+                listOfNotNull("Rings from Coorbit", st.checked.battery?.let { "battery $it%" }).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall.merge(Tabular), color = c.muted,
             )
             Spacer(Modifier.height(12.dp))

@@ -66,7 +66,7 @@ func SetupNotifications(iconPNG []byte) {
 	k, _, err := registry.CreateKey(registry.CURRENT_USER, toastAppKey, registry.SET_VALUE)
 	if err == nil {
 		defer k.Close()
-		err = errors.Join(k.SetStringValue("DisplayName", toastAppID), k.SetStringValue("CustomActivator", toastCLSID.String()))
+		err = errors.Join(k.SetStringValue("DisplayName", DisplayName), k.SetStringValue("CustomActivator", toastCLSID.String()))
 		if icon != "" {
 			err = errors.Join(err, k.SetStringValue("IconUri", icon))
 		}

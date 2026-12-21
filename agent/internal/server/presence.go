@@ -378,7 +378,7 @@ func (s *Server) calibrate(ctx context.Context) (map[string]any, error) {
 	card := platform.IslandCard{ID: presenceCardID, Kind: "info", Icon: "phone", Until: s.now().Add(10 * time.Second)}
 	if len(saved) == 0 {
 		card.Title, card.Accent = "Couldn't measure your phone", "warn"
-		card.Text = "It didn't answer. Is Orbit running on it? Try again."
+		card.Text = "It didn't answer. Is Coorbit running on it? Try again."
 		if len(offWifi) > 0 {
 			card.Text = offWifi[0] + " isn't on Wi-Fi. Connect it to your home Wi-Fi and try again."
 		}

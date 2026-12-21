@@ -234,7 +234,7 @@ func (s *Server) shareFilesCall(ctx context.Context, dev model.Device, sub strin
 		return nil
 	}
 	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusMethodNotAllowed {
-		return fmt.Errorf("%s runs an Orbit that takes no files with the mouse yet", dev.Name)
+		return fmt.Errorf("%s runs a Coorbit that takes no files with the mouse yet", dev.Name)
 	}
 	var e struct {
 		Error string `json:"error"`

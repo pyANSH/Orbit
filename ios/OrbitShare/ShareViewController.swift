@@ -77,7 +77,7 @@ final class ShareModel: ObservableObject {
             if case .file(let u, _) = it { return sum + ((try? FileSender.size(of: u)) ?? 0) }
             return sum
         }
-        if out.isEmpty { error = "Orbit can't send this. Share a file, a photo, text or a link." }
+        if out.isEmpty { error = "Coorbit can't send this. Share a file, a photo, text or a link." }
     }
 
     /// What one attachment is, in this order: a file, a web link, text, any other data as a file.
@@ -134,11 +134,11 @@ final class ShareModel: ObservableObject {
 
     func send() {
         // Turn Orbit off, and Files and sending off in Features: the share target says so and sends nothing.
-        if AppGroup.readSwitches() { error = "\(OrbitOff.message). Turn it on in Orbit to send."; return }
+        if AppGroup.readSwitches() { error = "\(OrbitOff.message). Turn it on in Coorbit to send."; return }
         if !Features.isOn("files") { error = "Files and sending is turned off in Features."; return }
         guard let snap = snapshot, let pc = snap.agent(target) else { return }
         guard let client = snap.client(pc.id) else {
-            error = "Open Orbit once, then share again."
+            error = "Open Coorbit once, then share again."
             return
         }
         AppGroup.lastShareTarget = pc.id
@@ -214,14 +214,14 @@ struct ShareSheet: View {
                         }
                     }
                 } else {
-                    Text("Open Orbit and pair a PC first. Then you can share to it from here.")
+                    Text("Open Coorbit and pair a PC first. Then you can share to it from here.")
                         .foregroundStyle(.secondary)
                 }
                 if let e = model.error {
                     Label(e, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Color.orange)
                 }
             }
-            .navigationTitle("Orbit")
+            .navigationTitle("Coorbit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.cancel() } }

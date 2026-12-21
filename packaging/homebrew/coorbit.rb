@@ -1,25 +1,25 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Homebrew cask for the Orbit Mac app (template). docs/BUILDING.md "Publishing to Homebrew and winget".
+# Homebrew cask for the Coorbit Mac app (template). docs/BUILDING.md "Publishing to Homebrew and winget".
 #
 # Before publishing:
 #   1. Replace OWNER with the GitHub owner of the repository (the same OWNER as ORBIT_URL in build.sh).
 #   2. Set version to the release's version, without the "v" (the tag is v#{version}).
-#   3. Set sha256 to the hash of that release's Orbit.dmg. It is the Orbit.dmg line of the release's SHA256SUMS:
-#        grep ' Orbit.dmg$' dist/SHA256SUMS | cut -d' ' -f1
+#   3. Set sha256 to the hash of that release's Coorbit.dmg. It is the Coorbit.dmg line of the release's SHA256SUMS:
+#        grep ' Coorbit.dmg$' dist/SHA256SUMS | cut -d' ' -f1
 #      or, from the published file: curl -sL <url> | shasum -a 256
-#   4. Copy this file to Casks/orbit.rb in a tap repository named OWNER/homebrew-orbit, then:
-#        brew install --cask OWNER/orbit/orbit
+#   4. Copy this file to Casks/coorbit.rb in a tap repository named OWNER/homebrew-coorbit, then:
+#        brew install --cask OWNER/coorbit/coorbit
 #
 # The release DMG is not signed or notarized (./build.sh mac without --sign), so this cask belongs in your own tap:
 # the main homebrew/cask repository only takes apps that pass Gatekeeper. Once releases are signed and notarized
 # (./build.sh mac --sign), drop the quarantine caveat below and consider submitting to homebrew/cask.
 
-cask "orbit" do
+cask "coorbit" do
   version "0.0.0"
   sha256 "0000000000000000000000000000000000000000000000000000000000000000"
 
-  url "https://github.com/pyANSH/Orbit/releases/download/v#{version}/Orbit.dmg"
-  name "Orbit"
+  url "https://github.com/pyANSH/Orbit/releases/download/v#{version}/Coorbit.dmg"
+  name "Coorbit"
   desc "Lets AI agents reach you on your PC or phone, and links all your devices over Tailscale"
   homepage "https://github.com/pyANSH/Orbit"
 
@@ -43,13 +43,13 @@ cask "orbit" do
   ]
 
   caveats <<~EOS
-    Orbit needs Tailscale on every device, signed in to the same account:
+    Coorbit needs Tailscale on every device, signed in to the same account:
       https://tailscale.com/download
 
-    This build isn't notarized. The first time, right-click Orbit in Applications and choose Open
+    This build isn't notarized. The first time, right-click Coorbit in Applications and choose Open
     (or System Settings → Privacy & Security → Open Anyway).
 
-    Orbit for Mac is limited and hasn't been tested on a real Mac yet:
+    Coorbit for Mac is limited and hasn't been tested on a real Mac yet:
       https://github.com/pyANSH/Orbit/blob/main/docs/MAC.md
   EOS
 end

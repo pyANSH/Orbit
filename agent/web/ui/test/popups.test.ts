@@ -9,7 +9,7 @@ describe('popups', () => {
     expect(popupsOf({ mode: 'loud', apps: 'x', inOrbitOnly: 'yes' })).toEqual({ mode: 'important', apps: [], quiet: undefined, inOrbitOnly: false });
     expect(popupsOf({ mode: 'none', apps: ['com.a', 7, ''], inOrbitOnly: true })).toMatchObject({ mode: 'none', apps: ['com.a'], inOrbitOnly: true });
   });
-  test('Allow pop-ups is offered only in In Orbit only, for an app that stays quiet', () => {
+  test('Allow pop-ups is offered only in In Coorbit only, for an app that stays quiet', () => {
     const p = popupsOf({ inOrbitOnly: true, apps: ['com.whatsapp'] });
     expect(canAllowPopups(p, 'com.shop')).toBe(true);
     expect(canAllowPopups(p, 'com.whatsapp')).toBe(false); // allowed already

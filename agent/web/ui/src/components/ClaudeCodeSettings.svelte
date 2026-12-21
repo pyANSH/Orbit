@@ -62,7 +62,7 @@
   <h3 class="label">Claude Code</h3>
   <div class="group">
     <div class="row" id="s-voice-claude"><Icon name="message" /><span class="grow">Ask Claude<small class:ok={status.tone === 'ok'} class:err={status.tone === 'err'}>{status.text}</small>
-        <small>Anything in Quick search that isn’t an Orbit command, or “Orbit, ask Claude …”. It reads its folder, your notes and the web, and can’t change or run anything.</small></span>
+        <small>Anything in Quick search that isn’t a Coorbit command, or “Orbit, ask Claude …”. It reads its folder, your notes and the web, and can’t change or run anything.</small></span>
       <button type="button" class="switch" role="switch" aria-checked={v.claude.enabled} aria-label="Ask Claude" disabled={busy || (!v.claude.found && !v.claude.enabled)} onclick={flip}></button></div>
     {#if place?.where}
       <div class="row" id="s-voice-claude-where"><Icon name="terminal" /><span class="grow">Claude Code runs{#if errs.where}<small class="err" role="alert">{errs.where}</small>{/if}</span>

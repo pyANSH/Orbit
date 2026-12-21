@@ -47,7 +47,7 @@ final class CameraCenter: ObservableObject {
         let granted = await AVCaptureDevice.requestAccess(for: .video)
         guard granted else {
             ask = nil
-            error = "Orbit can’t use the camera. Allow it in Settings → Orbit → Camera."
+            error = "Coorbit can’t use the camera. Allow it in Settings → Coorbit → Camera."
             try? await store.client(pc).stopCamera()
             return
         }
@@ -124,7 +124,7 @@ struct CameraLinkView: View {
                 Spacer()
                 Image(systemName: "video.fill").font(.system(size: 56)).foregroundStyle(Color.accentColor)
                 Text("\(a.pcName) wants to use this iPhone’s camera").font(.title3.weight(.semibold)).multilineTextAlignment(.center)
-                Text("It shows in Orbit’s camera window on \(a.pcName). The camera stops when you leave this screen or Orbit.")
+                Text("It shows in Coorbit’s camera window on \(a.pcName). The camera stops when you leave this screen or Coorbit.")
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 Spacer()
                 Button { Task { await center.allow() } } label: { Text(center.starting ? "Starting…" : "Allow").frame(maxWidth: .infinity) }

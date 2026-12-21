@@ -33,5 +33,8 @@ func shortcutPath() string {
 	if err != nil || dir == "" {
 		dir = filepath.Join(knownFolder("APPDATA", windows.FOLDERID_RoamingAppData), "Microsoft", "Windows", "Start Menu", "Programs")
 	}
-	return filepath.Join(dir, appName+".lnk")
+	return filepath.Join(dir, DisplayName+".lnk")
 }
+
+// oldShortcutPath is the Start menu shortcut of versions up to 5.1, when the app was called Orbit.
+func oldShortcutPath() string { return filepath.Join(filepath.Dir(shortcutPath()), appName+".lnk") }

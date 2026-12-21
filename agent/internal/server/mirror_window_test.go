@@ -167,7 +167,7 @@ func TestWindowStreams(t *testing.T) {
 		W, H    int
 		Encoder string
 	}
-	if json.Unmarshal(cfg.body, &c) != nil || c.W != 720 || c.H != 1600 || c.Encoder != "Orbit capture" {
+	if json.Unmarshal(cfg.body, &c) != nil || c.W != 720 || c.H != 1600 || c.Encoder != "Coorbit capture" {
 		t.Fatalf("config (1080×2400 fitted within 1600): %s", cfg.body)
 	}
 	if k := mirrorNext(t, recs, recFrame, &infos); k.flags&1 == 0 {
@@ -323,7 +323,7 @@ func TestWindowLimitsAndRefusals(t *testing.T) {
 			t.Errorf("%s: %d %s", q, w.Code, w.Body)
 		}
 	}
-	for flag, want := range map[string]string{"oldwin": "too old for this — update it", "oldandroid": "Android 11 or newer", "noapp": "Install Orbit on the phone"} {
+	for flag, want := range map[string]string{"oldwin": "too old for this — update it", "oldandroid": "Android 11 or newer", "noapp": "Install Coorbit on the phone"} {
 		f.touch(flag)
 		if w := e.req("GET", "/api/devices/android-1/mirror/stream"+winQuery, local, testKey, ""); w.Code != 409 || !strings.Contains(w.Body.String(), want) {
 			t.Errorf("%s: %d %s", flag, w.Code, w.Body)
@@ -426,8 +426,8 @@ func TestWindowAppsWithoutStreamAndAudio(t *testing.T) {
 	}
 	connectFake(t, e)
 	f.touch("noapp")
-	if w := e.req("GET", "/api/devices/android-1/mirror/apps", local, testKey, ""); w.Code != 409 || !strings.Contains(w.Body.String(), "Install Orbit") {
-		t.Errorf("apps, no Orbit app: %d %s", w.Code, w.Body)
+	if w := e.req("GET", "/api/devices/android-1/mirror/apps", local, testKey, ""); w.Code != 409 || !strings.Contains(w.Body.String(), "Install Coorbit") {
+		t.Errorf("apps, no Coorbit app: %d %s", w.Code, w.Body)
 	}
 	os.Remove(f.path("noapp"))
 	for range 2 {

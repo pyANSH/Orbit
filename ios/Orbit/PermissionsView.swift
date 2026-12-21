@@ -41,14 +41,14 @@ struct PermissionsView: View {
                 Section {
                     MicPushPermissionRows()
                 } header: {
-                    Text("What Orbit can use")
+                    Text("What Coorbit can use")
                 }
                 Section {
                     AskedRow(icon: "camera", title: "Camera",
                              why: "Only to scan the pairing code your PC shows. Asked when you open the scanner.",
                              state: cameraState)
                     AskedRow(icon: "wifi", title: "Local Network",
-                             why: "To reach your PCs over your home Wi-Fi. Asked the first time Orbit connects there.",
+                             why: "To reach your PCs over your home Wi-Fi. Asked the first time Coorbit connects there.",
                              state: store.home.enabled ? "Home network on" : "Home network off")
                 } header: {
                     Text("Asked when needed")
@@ -69,11 +69,11 @@ struct PermissionsView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("No other permissions")
                             .font(.subheadline.weight(.semibold))
-                        Text("Orbit for iPhone doesn't ask for location, contacts, photos or Bluetooth. It reads your clipboard only when you tap Paste.")
+                        Text("Coorbit for iPhone doesn't ask for location, contacts, photos or Bluetooth. It reads your clipboard only when you tap Paste.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 2)
-                    Button("Orbit in iPhone Settings") {
+                    Button("Coorbit in iPhone Settings") {
                         if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) }
                     }
                     .font(.footnote)
@@ -91,7 +91,7 @@ struct PermissionsView: View {
                     .listRowInsets(EdgeInsets())
                 }
             }
-            .navigationTitle(firstRun ? "Welcome to Orbit" : "Permissions and privacy")
+            .navigationTitle(firstRun ? "Welcome to Coorbit" : "Permissions and privacy")
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showDetails) { PrivacyDetailsView() }
             .task(id: phase) {

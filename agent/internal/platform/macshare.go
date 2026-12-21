@@ -658,16 +658,16 @@ const (
 // for it in this run already (macOS often applies a newly turned-on switch only after Orbit reopens).
 func macShareNeeds(accessibility, inputMonitoring, askedAX, askedIM bool) []ShareNeed {
 	out := []ShareNeed{}
-	reopen := " If it's on already, quit and reopen Orbit."
+	reopen := " If it's on already, quit and reopen Coorbit."
 	if !accessibility {
-		t := "Allow Orbit to control this Mac: System Settings → Privacy & Security → Accessibility, turn on Orbit."
+		t := "Allow Coorbit to control this Mac: System Settings → Privacy & Security → Accessibility, turn on Coorbit."
 		if askedAX {
 			t += reopen
 		}
 		out = append(out, ShareNeed{ID: NeedMacAccessibility, Text: t, Action: "open"})
 	}
 	if !inputMonitoring {
-		t := "Allow Orbit to read the keyboard and mouse: System Settings → Privacy & Security → Input Monitoring, turn on Orbit."
+		t := "Allow Coorbit to read the keyboard and mouse: System Settings → Privacy & Security → Input Monitoring, turn on Coorbit."
 		if askedIM {
 			t += reopen
 		}

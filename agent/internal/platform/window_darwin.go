@@ -143,7 +143,7 @@ func createWindow(u string) {
 	w := cocoa.Send(cocoa.Send(cocoa.Class("NSWindow"), "alloc"), "initWithContentRect:styleMask:backing:defer:",
 		cocoa.Rect{W: winW, H: winH}, uint64(style), uint64(2), false) // NSBackingStoreBuffered
 	cocoa.Send(w, "setReleasedWhenClosed:", false)
-	cocoa.Send(w, "setTitle:", cocoa.String("Orbit"))
+	cocoa.Send(w, "setTitle:", cocoa.String("Coorbit"))
 	cocoa.Send(w, "setTitlebarAppearsTransparent:", true) // the title bar takes the page's background colour
 	cocoa.Send(w, "setTitleVisibility:", int64(1))        // NSWindowTitleHidden
 	cocoa.Send(w, "setBackgroundColor:", mac.bg)
@@ -362,14 +362,14 @@ func setMainMenu() {
 	}
 	mac.menuSet = true
 	bar := cocoa.New("NSMenu")
-	app := submenu(bar, "Orbit")
-	item(app, "About Orbit", "orderFrontStandardAboutPanel:", "", 0)
+	app := submenu(bar, "Coorbit")
+	item(app, "About Coorbit", "orderFrontStandardAboutPanel:", "", 0)
 	sepItem(app)
-	item(app, "Hide Orbit", "hide:", "h", modCommand)
+	item(app, "Hide Coorbit", "hide:", "h", modCommand)
 	item(app, "Hide Others", "hideOtherApplications:", "h", modCommand|modOption)
 	item(app, "Show All", "unhideAllApplications:", "", 0)
 	sepItem(app)
-	item(app, "Quit Orbit", "terminate:", "q", modCommand)
+	item(app, "Quit Coorbit", "terminate:", "q", modCommand)
 
 	edit := submenu(bar, "Edit")
 	item(edit, "Undo", "undo:", "z", modCommand)

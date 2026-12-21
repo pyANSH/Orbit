@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=Orbit
+Name=Coorbit
 GenericName=Device remote
 Comment=Control your own phone and computers over Tailscale
 Exec=orbit
 Icon=orbit
 Terminal=false
 Categories=Network;Utility;
-Keywords=remote;phone;android;iphone;tailscale;clipboard;files;notifications;calls;
+Keywords=orbit;remote;phone;android;iphone;tailscale;clipboard;files;notifications;calls;
 StartupNotify=false

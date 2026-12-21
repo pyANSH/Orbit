@@ -36,7 +36,7 @@ type linNode struct {
 const (
 	orbitMicSink   = "orbit_mic_sink"
 	orbitMicSource = "orbit_mic"
-	orbitMicName   = "Orbit Mic"
+	orbitMicName   = "Coorbit Mic"
 )
 
 // isOrbitMic: one of the virtual mic's two nodes.
@@ -289,9 +289,9 @@ func pwCatArgs(record bool, target string, rate, channels int, monitor bool, lat
 		args = []string{"--record"}
 	}
 	args = append(args, "--raw", "--format", "s16", "--rate", strconv.Itoa(rate), "--channels", strconv.Itoa(channels),
-		"--latency", strconv.Itoa(latencyMs)+"ms", "-P", "{ node.name = orbit node.description = Orbit media.role = Communication }")
+		"--latency", strconv.Itoa(latencyMs)+"ms", "-P", "{ node.name = orbit node.description = Coorbit media.role = Communication }")
 	if monitor {
-		args[len(args)-1] = "{ node.name = orbit-loopback node.description = Orbit stream.capture.sink = true }"
+		args[len(args)-1] = "{ node.name = orbit-loopback node.description = Coorbit stream.capture.sink = true }"
 	}
 	if target != "" {
 		args = append(args, "--target", target)
@@ -306,7 +306,7 @@ func pacatArgs(record bool, device string, rate, channels int, latencyMs int) []
 		args = []string{"--record"}
 	}
 	args = append(args, "--raw", "--format=s16le", "--rate="+strconv.Itoa(rate), "--channels="+strconv.Itoa(channels),
-		"--latency-msec="+strconv.Itoa(latencyMs), "--client-name=Orbit", "--stream-name=Orbit")
+		"--latency-msec="+strconv.Itoa(latencyMs), "--client-name=Coorbit", "--stream-name=Coorbit")
 	if device != "" {
 		args = append(args, "--device="+device)
 	}

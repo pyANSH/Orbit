@@ -14,7 +14,7 @@
 <main class="gate">
   <div class="card">
     <span class="logo"><Icon name="orbit" size={24} /></span>
-    <h1>Reopen Orbit from the {host.tray}</h1>
+    <h1>Reopen Coorbit from the {host.tray}</h1>
     <p class="muted">{session.deadMsg}</p>
     <button type="button" class="btn wide press" onclick={retry} disabled={busy}><Icon name="refresh" size={16} />Try again</button>
   </div>

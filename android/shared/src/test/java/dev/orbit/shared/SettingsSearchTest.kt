@@ -17,14 +17,14 @@ class SettingsSearchTest {
         Item("look", "Theme", "dark light system"),
         Item("look", "Reduce motion", "animations"),
         Item("sync", "Sync Do Not Disturb", "dnd quiet"),
-        Item("lock", "Lock Orbit", "pin fingerprint", anchor = "Lock Orbit"),
-        Item("lock", "Also for power actions", "shut down", anchor = "Lock Orbit"),
+        Item("lock", "Lock Coorbit", "pin fingerprint", anchor = "Lock Coorbit"),
+        Item("lock", "Also for power actions", "shut down", anchor = "Lock Coorbit"),
     )
     private fun find(q: String) = SettingsSearch.search(q, cats, items)
 
     @Test fun everyWordMustStartAWord() {
         assertEquals(listOf("Theme"), find("dark").single().items.map { it.label })
-        assertEquals(listOf("Lock Orbit"), find("pin").single().items.map { it.label })
+        assertEquals(listOf("Lock Coorbit"), find("pin").single().items.map { it.label })
         assertEquals(listOf("Sync Do Not Disturb"), find("do not").single().items.map { it.label })
         assertTrue(find("ark").isEmpty()) // inside a word: no match
         assertTrue(find("dark pin").isEmpty())
@@ -46,6 +46,6 @@ class SettingsSearchTest {
     @Test fun blankFindsNothingAndAnchorDefaultsToLabel() {
         assertTrue(find("  ").isEmpty())
         assertEquals("Theme", items[0].target)
-        assertEquals("Lock Orbit", items[4].target)
+        assertEquals("Lock Coorbit", items[4].target)
     }
 }

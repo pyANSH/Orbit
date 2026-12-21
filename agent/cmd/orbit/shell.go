@@ -27,7 +27,7 @@ import (
 
 // jumpTasks are the Jump List's Tasks, in order; their names are the --task allowlist (plus device:<id>).
 var jumpTasks = []struct{ name, title, desc string }{
-	{"open", "Open Orbit", "Open the Orbit dashboard"},
+	{"open", "Open Coorbit", "Open the Coorbit dashboard"},
 	{"find-phone", "Find my phone", "Ring your phones"},
 	{"lock-all", "Lock all PCs", "Lock every PC that is online"},
 	{"send-clipboard", "Send clipboard to phone", "Send this PC's clipboard text to your phones"},
@@ -81,7 +81,7 @@ func runTask(srv *server.Server, task string) {
 // findPhones rings every phone (tray, Jump List).
 func findPhones(srv *server.Server) {
 	if n := srv.RingPhones(); n == 0 {
-		platform.Notify(platform.Note{Title: "No phones yet", Text: "Open Orbit on your phone and pair it with this PC.", Silent: true})
+		platform.Notify(platform.Note{Title: "No phones yet", Text: "Open Coorbit on your phone and pair it with this PC.", Silent: true})
 	}
 }
 
@@ -92,7 +92,7 @@ func sendClipboard(srv *server.Server) {
 	case err != nil:
 		platform.Notify(platform.Note{Title: "Clipboard not sent", Text: err.Error(), Silent: true})
 	case n == 0:
-		platform.Notify(platform.Note{Title: "No phones yet", Text: "Open Orbit on your phone and pair it with this PC.", Silent: true})
+		platform.Notify(platform.Note{Title: "No phones yet", Text: "Open Coorbit on your phone and pair it with this PC.", Silent: true})
 	default:
 		platform.Notify(platform.Note{Title: "Clipboard sent", Text: plural(n, "phone"), Silent: true})
 	}
@@ -356,7 +356,7 @@ func jumpItems(devs []model.Device, removed []string) (tasks, devices []platform
 		if name == "" {
 			continue
 		}
-		desc := "Open " + name + " in Orbit"
+		desc := "Open " + name + " in Coorbit"
 		if !d.Online {
 			desc += " (offline)"
 		}
@@ -458,7 +458,7 @@ func tooltipText(devs []model.Device, viewers int) string {
 			on++
 		}
 	}
-	s := "Orbit — "
+	s := "Coorbit — "
 	if viewers > 0 {
 		s += "Screen shared · "
 	}

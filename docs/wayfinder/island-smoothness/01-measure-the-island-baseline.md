@@ -24,7 +24,7 @@ Record the numbers and how to rerun the measurement, so later tickets and the fi
 
 ## Resolution
 
-Measured on 2026-11-05 with Orbit 4.1.5 (`mac-fixes`), macOS 27.2, M4, on the BenQ 4K (main display, 1920 × 1080 points) and the built-in Liquid Retina, both 60 Hz. Eight opens and closes per display, four play/pause and two next clicks on the BenQ, four play/pause on the built-in, and two each of play/pause and next sent to Music with AppleScript. Both displays gave the same numbers within noise.
+Measured on 2026-11-05 with Coorbit 4.1.5 (`mac-fixes`), macOS 27.2, M4, on the BenQ 4K (main display, 1920 × 1080 points) and the built-in Liquid Retina, both 60 Hz. Eight opens and closes per display, four play/pause and two next clicks on the BenQ, four play/pause on the built-in, and two each of play/pause and next sent to Music with AppleScript. Both displays gave the same numbers within noise.
 
 | What | Now | Target |
 |---|---|---|

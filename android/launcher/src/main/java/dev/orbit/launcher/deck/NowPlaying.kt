@@ -168,7 +168,7 @@ fun NowPlaying(media: List<DeckMedia>, volumes: List<DeckVolume>, client: DeckCl
 internal suspend fun controlMedia(client: DeckClient, m: DeckMedia, action: String): String? {
     if (action == MediaControl.PLAY_PAUSE) client.optimistic { s -> s.copy(media = s.media.map { if (it.id == m.id) it.copy(playing = !it.playing, at = System.currentTimeMillis(), positionMs = position(it)) else it }) }
     val r = client.run(DeckAction(type = Deck.MEDIA, id = m.id, arg = action))
-    return if (r?.ok == true) null else r?.message?.ifBlank { null } ?: "Orbit didn't answer."
+    return if (r?.ok == true) null else r?.message?.ifBlank { null } ?: "Coorbit didn't answer."
 }
 
 internal fun position(m: DeckMedia, now: Long = System.currentTimeMillis()): Long? {
@@ -221,7 +221,7 @@ private fun VolumeRow(v: DeckVolume, client: DeckClient, color: Color, named: Bo
                 sent = value
                 scope.launch {
                     val r = client.run(DeckAction(type = Deck.VOLUME, id = v.id, value = value))
-                    if (r?.ok != true) { sent = null; onProblem(r?.message?.ifBlank { null } ?: "Orbit didn't answer.") }
+                    if (r?.ok != true) { sent = null; onProblem(r?.message?.ifBlank { null } ?: "Coorbit didn't answer.") }
                 }
             }, "Volume on ${v.device}", color = color)
         }

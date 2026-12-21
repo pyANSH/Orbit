@@ -28,7 +28,7 @@ func init() {
 }
 
 var mcpCodingTools = []map[string]any{
-	{"name": "coding_mode", "description": "Orbit's Coding mode on this PC: a low-power profile while agents work and nobody " +
+	{"name": "coding_mode", "description": "Coorbit's Coding mode on this PC: a low-power profile while agents work and nobody " +
 		"is at the PC (CPU capped, boost off, busy apps throttled). status: is it on, why, until when. pause: turn it off for " +
 		"1–60 minutes for a heavy run (a full build, a big test suite); the user sees who paused it and why on the island, " +
 		"and it comes back by itself. resume: end your pause early. Pausing works only if the user allows it.",
@@ -37,14 +37,14 @@ var mcpCodingTools = []map[string]any{
 			"minutes": map[string]any{"type": "integer", "minimum": 1, "maximum": 60, "description": "pause: how long (required)."},
 			"reason":  str("pause: what the heavy run is, a few words (\"full build\"); shown to the user."),
 		})},
-	{"name": "power_hogs", "description": "The processes using the most CPU or GPU on this PC, from Orbit's watchdog: " +
+	{"name": "power_hogs", "description": "The processes using the most CPU or GPU on this PC, from Coorbit's watchdog: " +
 		"CPU and GPU %, minutes over the limit, estimated watts, parent process, whether it lost its parent (orphaned), " +
 		"and whether it is protected or may never be ended. Readings come once a minute.",
 		"inputSchema": schema(map[string]any{}), "annotations": map[string]any{"readOnlyHint": true}},
-	{"name": "kill_process", "description": "End one process on this PC (by pid): Orbit closes it politely, then by force " +
+	{"name": "kill_process", "description": "End one process on this PC (by pid): Coorbit closes it politely, then by force " +
 		"after a grace time; only that process, never its children. A process you started yourself (your own process " +
 		"tree) ends at once; anything else is asked to the user first (Kill / Don't kill) and this waits for the answer. " +
-		"Orbit, Windows' own processes, services, other users' and security software are never ended. Only use it for " +
+		"Coorbit, Windows' own processes, services, other users' and security software are never ended. Only use it for " +
 		"something stuck or burning power that you are sure about.",
 		"inputSchema": schema(map[string]any{
 			"pid":    map[string]any{"type": "integer", "minimum": 1, "description": "The process id (from power_hogs)."},
@@ -74,7 +74,7 @@ func (s *mcpServer) codingCall(ctx context.Context, tool, method, path string, b
 	case st == http.StatusNotFound && strings.Contains(path, "/kill"):
 		return nil, "", errors.New(apiError(b))
 	case st == http.StatusNotFound:
-		return nil, "", errors.New("This Orbit is too old for Coding mode. Update Orbit.")
+		return nil, "", errors.New("This Coorbit is too old for Coding mode. Update Coorbit.")
 	case st == http.StatusBadRequest || st == http.StatusConflict:
 		return nil, "", errors.New(apiError(b))
 	}
@@ -148,7 +148,7 @@ func (s *mcpServer) codingModeTool(ctx context.Context, raw json.RawMessage) (st
 	}
 	var v codingView
 	if err := json.Unmarshal(b, &v); err != nil {
-		return "", errors.New("Orbit sent an answer this tool can't read. Update Orbit.")
+		return "", errors.New("Coorbit sent an answer this tool can't read. Update Coorbit.")
 	}
 	switch a.Action {
 	case "pause":
@@ -185,11 +185,11 @@ func (s *mcpServer) powerHogsTool(ctx context.Context, _ json.RawMessage) (strin
 		Watchdog bool        `json:"watchdog"`
 	}
 	if err := json.Unmarshal(b, &out); err != nil {
-		return "", errors.New("Orbit sent an answer this tool can't read. Update Orbit.")
+		return "", errors.New("Coorbit sent an answer this tool can't read. Update Coorbit.")
 	}
 	if len(out.Hogs) == 0 {
 		if !out.Watchdog {
-			return "Orbit's watchdog is off in Settings → Coding mode, so there are no readings.", nil
+			return "Coorbit's watchdog is off in Settings → Coding mode, so there are no readings.", nil
 		}
 		return "No process is busy right now (readings come once a minute).", nil
 	}
@@ -277,7 +277,7 @@ func (s *mcpServer) killProcessTool(ctx context.Context, raw json.RawMessage) (s
 	for {
 		var k codingKillAnswer
 		if err := json.Unmarshal(b, &k); err != nil {
-			return "", errors.New("Orbit sent an answer this tool can't read. Update Orbit.")
+			return "", errors.New("Coorbit sent an answer this tool can't read. Update Coorbit.")
 		}
 		if t, done := k.text(); done {
 			return t, nil

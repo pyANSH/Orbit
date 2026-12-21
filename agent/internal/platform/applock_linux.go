@@ -138,7 +138,7 @@ func verifyFinger(message string) (bool, error) {
 		return false, err
 	}
 	if message == "" {
-		message = "Unlock Orbit"
+		message = "Unlock Coorbit"
 	}
 	note := notify(Note{Title: message, Text: "Touch the fingerprint reader", Silent: true, Security: true}, 0, nil)
 	defer func() {

@@ -81,7 +81,7 @@
     const failed = await setFeatures(r.changes);
     applying = false;
     if (!failed.length) return true;
-    applyErr = `Orbit couldn’t change ${list(failed)}. Your choice is kept: try again, or skip this and change them later in Settings → Features.`;
+    applyErr = `Coorbit couldn’t change ${list(failed)}. Your choice is kept: try again, or skip this and change them later in Settings → Features.`;
     return false;
   }
   async function next() { if (await apply()) go(1); }
@@ -182,10 +182,10 @@
   function done() { setOnboarded(); save(KG.seenVersion, session.boot?.version || ''); }
   function finish() { done(); closeSheet(); }
   const DETAILS = 'https://github.com/pyANSH/Orbit/blob/main/docs/TRANSPARENCY.md';
-  const failHint = (r: TestResult) => (r.via === 'lan' || !r.ip.startsWith('100.') ? 'Check that the phone is on the same Wi-Fi with Orbit open.' : 'Check that Orbit is open on the phone.');
+  const failHint = (r: TestResult) => (r.via === 'lan' || !r.ip.startsWith('100.') ? 'Check that the phone is on the same Wi-Fi with Coorbit open.' : 'Check that Coorbit is open on the phone.');
 </script>
 
-<div class="ob" role="dialog" aria-modal="true" aria-label="Set up Orbit">
+<div class="ob" role="dialog" aria-modal="true" aria-label="Set up Coorbit">
   <div class="dots" aria-label={`Page ${i + 1} of ${PAGES.length}: ${PAGE_TITLE[page]}`}>
     {#each PAGES as p, k (p)}<i class:on={k <= i} class:cur={k === i}></i>{/each}
   </div>
@@ -200,7 +200,7 @@
             <button type="button" class="chip press" aria-pressed={sameSet(choice, s)} onclick={() => pick(s)}>{p.label}</button>
           {/each}
         </div>
-        <ul class="gcards" aria-label="What to use Orbit for">
+        <ul class="gcards" aria-label="What to use Coorbit for">
           {#each groups as g (g.id)}
             {@const st = groupState(g, choice)}
             {@const n = chosenOf(g, choice)}
@@ -259,7 +259,7 @@
             </button>
             {#if awayOpen}
               <div class="ahow">
-                <p>Orbit works on your home network as it is. To reach your devices from anywhere, and to get left-behind alerts and agent machines, add Tailscale (free).</p>
+                <p>Coorbit works on your home network as it is. To reach your devices from anywhere, and to get left-behind alerts and agent machines, add Tailscale (free).</p>
                 <p>{AWAY_HOW}</p>
               </div>
               {#each ts.filter((c) => c.state !== 'ok' && c.fix) as c (c.id)}
@@ -285,7 +285,7 @@
             {:else if testErr}<p class="err">{testErr}</p>{/if}
           </div>
         {:else}
-          <p class="muted">No Orbit on your phone yet? Android: Google Play. iPhone: TestFlight or the Releases page.</p>
+          <p class="muted">No Coorbit on your phone yet? Android: Google Play. iPhone: TestFlight or the Releases page.</p>
           <div class="card"><PairCode auto onpaired={gotPhone} /></div>
         {/if}
         {#if applyErr}
@@ -293,7 +293,7 @@
         {/if}
         {#if later.length}<p class="muted note">{list(later)} {later.length === 1 ? 'needs' : 'need'} a short setup first. Turn {later.length === 1 ? 'it' : 'them'} on in Settings → Features.</p>{/if}
         <div class="end">
-          <button type="button" class="btn primary wide press" onclick={finish}>Open Orbit</button>
+          <button type="button" class="btn primary wide press" onclick={finish}>Open Coorbit</button>
         </div>
       {/if}
     </div>

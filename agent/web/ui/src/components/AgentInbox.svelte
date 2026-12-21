@@ -90,7 +90,7 @@
       {:else if !shown.length}
         <div class="empty"><Icon name="sparkles" size={22} />
           <p>{agents.list.length ? 'Nothing of this kind.' : 'No messages from agents yet.'}</p>
-          <small>Claude Code and other agents can ask you questions, send alerts and leave reports here (Orbit’s MCP tools: ask, alert, report, call_me), and ask you to approve a command (Orbit hook).</small></div>
+          <small>Claude Code and other agents can ask you questions, send alerts and leave reports here (Coorbit’s MCP tools: ask, alert, report, call_me), and ask you to approve a command (Coorbit hook).</small></div>
       {/if}
       <ul>
         {#each shown as m (m.id)}

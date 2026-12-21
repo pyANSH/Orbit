@@ -65,7 +65,7 @@ function sceneHTML(kind, s, layer) {
   const bar = b.bar ? `<div style="position:absolute;left:${b.x}px;top:${b.y - b.bar}px;width:${b.w}px;height:${b.bar}px;background:#18181b;
       border-radius:${b.r}px ${b.r}px 0 0;border-bottom:1px solid #27272a;display:flex;align-items:center;padding:0 14px;gap:10px;font-size:15px;color:#a1a1aa">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fafafa" stroke-width="2"><circle cx="12" cy="12" r="3" fill="#fafafa"/><ellipse cx="12" cy="12" rx="10" ry="4.6" transform="rotate(-30 12 12)"/></svg>
-      Orbit<span style="margin-left:auto;letter-spacing:22px">–□✕</span></div>` : '';
+      Coorbit<span style="margin-left:auto;letter-spacing:22px">–□✕</span></div>` : '';
   const radius = b.bar ? `0 0 ${b.r}px ${b.r}px` : `${b.r}px`;
   const ring = kind === 'phone' ? 'box-shadow:0 0 0 14px #1c1c20,0 0 0 15px #3f3f46' : kind === 'watch' ? 'box-shadow:0 0 0 22px #1c1c20,0 0 0 24px #3f3f46' : '';
   if (layer === 'mask') return `<body style="background:#000"><div style="width:${b.w}px;height:${b.h}px;border-radius:${radius};background:#fff"></div></body>`;

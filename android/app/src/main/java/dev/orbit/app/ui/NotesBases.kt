@@ -76,7 +76,7 @@ private fun typeName(type: String) = when (type) {
 
 /** What went wrong asking a PC about bases; a PC with an older Orbit answers 404 / 405. */
 private fun baseError(vault: NotesVault, r: ApiResult.Err, pc: String, path: String?): String =
-    if ((r.code == 404 && path == null) || r.code == 405) "Update Orbit on ${pc.ifBlank { "your PC" }} to use bases." else vault.errorText(r, pc)
+    if ((r.code == 404 && path == null) || r.code == 405) "Update Coorbit on ${pc.ifBlank { "your PC" }} to use bases." else vault.errorText(r, pc)
 
 @Composable
 internal fun BasesPage(vault: NotesVault, list: LazyListState, onOpen: (VaultBase) -> Unit) {
@@ -98,7 +98,7 @@ internal fun BasesPage(vault: NotesVault, list: LazyListState, onOpen: (VaultBas
                 NotesEmpty(R.drawable.ic_cloud_off, "Bases need a PC", "$error Their rows are notes, so you can still read them offline under Browse.", "Try again") { tries++ }
             }
             shown == null -> item("loading") { NotesEmpty(R.drawable.ic_layout, "Looking for bases…") }
-            shown.isEmpty() -> item("empty") { NotesEmpty(R.drawable.ic_layout, "No bases yet", "Make one in Orbit or Obsidian on a PC: a .base file in your vault.") }
+            shown.isEmpty() -> item("empty") { NotesEmpty(R.drawable.ic_layout, "No bases yet", "Make one in Coorbit or Obsidian on a PC: a .base file in your vault.") }
             else -> items(shown, key = { it.path }, contentType = { "row" }) { b ->
                 val folder = b.path.substringBeforeLast('/', "")
                 NotesRow(R.drawable.ic_layout, b.label, listOfNotNull(folder.ifEmpty { null }, viewsText(b.views)).joinToString(" · "), onClickLabel = "Open") { onOpen(b) }
@@ -280,7 +280,7 @@ private fun LazyListScope.cardsView(r: VaultBaseResult, open: (VaultBaseRow) -> 
 
 private fun LazyListScope.boardView(r: VaultBaseResult, open: (VaultBaseRow) -> Unit) {
     if (r.groupBy == null || r.groups.isEmpty()) {
-        item("nogroup") { NotesEmpty(R.drawable.ic_layout, "This board has no columns yet", "Pick what its columns are (Group by) in Orbit on a PC.") }
+        item("nogroup") { NotesEmpty(R.drawable.ic_layout, "This board has no columns yet", "Pick what its columns are (Group by) in Coorbit on a PC.") }
         return
     }
     val cols = VaultBases.shown(r)
@@ -314,7 +314,7 @@ private val DayFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault(
 private fun LazyListScope.calendarView(r: VaultBaseResult, open: (VaultBaseRow) -> Unit) {
     val dateId = r.view.date
     if (dateId.isNullOrBlank()) {
-        item("nodate") { NotesBanner("This calendar has no date property yet. Pick one in Orbit on a PC.", tint = Orbit.colors.muted) }
+        item("nodate") { NotesBanner("This calendar has no date property yet. Pick one in Coorbit on a PC.", tint = Orbit.colors.muted) }
     }
     val agenda = VaultBases.agenda(r.rows, dateId)
     val cols = VaultBases.shown(r).filter { it.id != dateId }

@@ -8,13 +8,13 @@ Builds on the iOS research tickets in [../wayfinder/ios-app/](../wayfinder/ios-a
 
 ## The problem
 
-Orbit's iPhone app works only while it is open. iOS suspends it seconds after it leaves the screen, and a suspended
+Coorbit's iPhone app works only while it is open. iOS suspends it seconds after it leaves the screen, and a suspended
 app can't hold a socket, poll `/api/inbox` (PROTOCOL 11) or be reached over Tailscale. So an AI agent's `ask`,
-`reach_me` or `call_me` never reaches an iPhone, and neither do phone notifications from other devices. Orbit's
+`reach_me` or `call_me` never reaches an iPhone, and neither do phone notifications from other devices. Coorbit's
 audience (developers running AI agents) is mostly iPhone and Mac, so this is the biggest gap in the product.
 
-Since 4.8, agents ask their questions through Forge when it is installed, and Orbit's `call_me` rings as a priority
-call. Orbit still carries every call and the questions that come to it ("Always Orbit", or no Forge), so the iPhone
+Since 4.8, agents ask their questions through Forge when it is installed, and Coorbit's `call_me` rings as a priority
+call. Coorbit still carries every call and the questions that come to it ("Always Coorbit", or no Forge), so the iPhone
 gap is mostly about calls; Forge reaching an iPhone is Forge's own problem and out of scope here.
 
 The only way to wake a suspended iPhone app over the network is Apple's push service (APNs). APNs needs:
@@ -24,7 +24,7 @@ The only way to wake a suspended iPhone app over the network is Apple's push ser
 - a sender that holds an APNs auth key (`.p8`) of the team that owns the app's bundle id. Only that team's key can
   push to the app ([token-based connection][apns-token]).
 
-That is at odds with Orbit's "no cloud, no account" model. This document picks the smallest server that keeps the
+That is at odds with Coorbit's "no cloud, no account" model. This document picks the smallest server that keeps the
 model honest: one that can't read anything, can't tell who you are, and that anyone can run.
 
 ## What Apple's documentation says (the facts the plan rests on)
@@ -48,8 +48,8 @@ Live Activity text, below), and whether Cloudflare Workers can reach APNs over H
 
 | | (a) Own relay, E2E encrypted | (b) ntfy / third-party push | (c) No push: local notifications, background refresh | (d) PushKit + CallKit for `call_me` | (e) Live Activities |
 |---|---|---|---|---|---|
-| Reaches a suspended app | yes | into **their** app, not Orbit's | no | yes, and launches the app | updates an activity the app started |
-| Answer buttons, reply | yes (notification actions) | no (a link into Orbit at best) | — | yes (the call UI, then the app) | no (tap opens the app) |
+| Reaches a suspended app | yes | into **their** app, not Coorbit's | no | yes, and launches the app | updates an activity the app started |
+| Answer buttons, reply | yes (notification actions) | no (a link into Coorbit at best) | — | yes (the call UI, then the app) | no (tap opens the app) |
 | Who can read it | only the phone | the service, unless the sender encrypts and their app can't decrypt anyway | — | only the phone (with (a)'s box) | the relay, unless the widget decrypts |
 | Needs Apple membership | yes | no (their app's) | no | yes | yes |
 | Fits "no cloud" | a server that sees nothing, self-hostable | a third party sees every message | fully | rides on (a) | rides on (a) |
@@ -58,7 +58,7 @@ Live Activity text, below), and whether Cloudflare Workers can reach APNs over H
 ### (a) A tiny self-hostable relay ("orbit-relay")
 
 Every sender of an APNs push to the official app needs the maintainer's key, so the key can't go on users' PCs
-(a leaked key pushes to every Orbit user; a topic-specific key limits it to Orbit's topics but not to one user,
+(a leaked key pushes to every Coorbit user; a topic-specific key limits it to Coorbit's topics but not to one user,
 ticket 03). A relay holds the key and forwards only what it can't read:
 
 - The **phone** keeps an X25519 "box" key and, per paired PC, an Ed25519 "pair" key. It registers its APNs tokens
@@ -80,13 +80,13 @@ own team runs `orbit-relay` with their own key and bundle id; the phone tells ea
 
 ### (b) ntfy or another third-party push service
 
-ntfy, Pushover and Bark deliver into **their own** app; only the bundle owner's key can wake Orbit's app (ticket 03).
-So an ntfy message can't show Orbit's answer buttons, can't run Orbit's extension and can't decrypt anything.
+ntfy, Pushover and Bark deliver into **their own** app; only the bundle owner's key can wake Coorbit's app (ticket 03).
+So an ntfy message can't show Coorbit's answer buttons, can't run Coorbit's extension and can't decrypt anything.
 ntfy's self-hosted mode for iOS still forwards a "poll request" through ntfy.sh to wake its app, then the app polls
 your server ([ntfy: iOS instant notifications][ntfy]); its docs don't mention end-to-end encryption.
 
 Useful only as a **fallback for self-builders without a paid Apple account**: a PC could post "Claude asks: Deploy
-now? — open Orbit" to the user's own ntfy topic with an `orbit://agent/<id>` link. Not built; low priority.
+now? — open Coorbit" to the user's own ntfy topic with an `orbit://agent/<id>` link. Not built; low priority.
 
 ### (c) Time-sensitive local notifications and background refresh only
 
@@ -115,7 +115,7 @@ Risks:
 - The ring still follows the silent switch. Breaking through Silent needs Critical Alerts (granted only for
   medical, home security and public safety, ticket 02); not pursued.
 
-Ticket 03 ruled VoIP pushes out because Orbit's *other* pushes aren't calls. That stays true: only `call_me` /
+Ticket 03 ruled VoIP pushes out because Coorbit's *other* pushes aren't calls. That stays true: only `call_me` /
 escalated questions use PushKit; everything else is an alert.
 
 ### (e) Live Activities / Dynamic Island for "agent working / needs you"
@@ -181,12 +181,12 @@ phone                                   relay                         PC (over T
 When APNs hands the app a new token (reinstall, restore), it repeats `PUT /v1/devices` for each pair key; the PCs
 need nothing new. Unpairing deletes the target on the PC (it lives on the paired device record) and the app calls
 `DELETE /v1/devices/{to}`. `on: false` tells the app that the PC's Labs switch is off, so it can say "Turn on
-iPhone push in Orbit on <PC>".
+iPhone push in Coorbit on <PC>".
 
 ### Privacy analysis
 
 - **Content**: end-to-end encrypted with HPKE to a key that never leaves the phone's keychain. The relay and Apple
-  see ciphertext and a fixed placeholder ("Orbit / New message"). The push kind and the pair address are bound as
+  see ciphertext and a fixed placeholder ("Coorbit / New message"). The push kind and the pair address are bound as
   associated data, so a relay can't pass an alert off as a call or one PC's push off as another's; the phone also
   checks the sender PC, freshness and duplicates (PROTOCOL 44.5). Plaintext is padded to 512 / 1024 / 2600
   bytes, and the collapse id is a keyed hash of the message id, so neither length nor collapse id identifies a
@@ -195,13 +195,13 @@ iPhone push in Orbit on <PC>".
   name, Apple ID, Tailscale identity or PC. One phone with three PCs has three addresses; the relay can link them
   only through the shared APNs token.
 - **Metadata the relay does see**: when pushes happen, their size, kind and priority, the PC's IP address (it can
-  sit behind Tailscale exit nodes or a proxy; nothing in Orbit needs it), and the phone's IP when it registers.
+  sit behind Tailscale exit nodes or a proxy; nothing in Coorbit needs it), and the phone's IP when it registers.
   The prototype logs no IP addresses and no content: only APNs error statuses with a shortened address (and, in
   `-dry-run`, the size and a token prefix of each push).
-- **Apple** sees the same as for any app: that the Orbit app got a push.
+- **Apple** sees the same as for any app: that the Coorbit app got a push.
 - **Compromised relay**: it can drop, delay or replay-within-APNs pushes and learn timing; it can't read or forge
   content (it lacks the box key) and can't push to a pair without the pair key except by sending garbage the
-  extension rejects (shown as the placeholder). A stolen APNs key lets the thief push placeholders to any Orbit
+  extension rejects (shown as the placeholder). A stolen APNs key lets the thief push placeholders to any Coorbit
   user: revoke the key in the developer portal, publish a new relay build.
 - **Compromised PC**: holds its own pair key, so it can push to that phone only, and is rate-limited.
 
@@ -314,7 +314,7 @@ final class NotificationService: UNNotificationServiceExtension {
               let m = try? JSONDecoder().decode(PushMessage.self, from: plain),
               m.pc == pair.pcId,                                // a PC can't speak for another
               Freshness.accept(id: m.id, kind: m.k, ring: m.n ?? 0, sent: m.s, expires: m.e) else {
-            handler(content) // the placeholder: "Orbit / New message"; opening the app fetches it
+            handler(content) // the placeholder: "Coorbit / New message"; opening the app fetches it
             return
         }
         content.title = m.a.map { "\($0) asks" } ?? "Question"
@@ -358,7 +358,7 @@ not the extension (`kind: "call"` boxes use associated data `"call\n" + to`).
 
 ## iPhone notifications on a PC over Bluetooth (ANCS)
 
-The other direction: getting an iPhone's own notifications (texts, WhatsApp, calls) onto a PC without any Orbit
+The other direction: getting an iPhone's own notifications (texts, WhatsApp, calls) onto a PC without any Coorbit
 app running on the phone, the way Microsoft Phone Link and Intel Unison do.
 
 ### What ANCS is
@@ -384,9 +384,9 @@ No reply text. AMS (Apple Media Service) is the sibling for now playing.
   ([Windows GATT server][win-gatt]). Phone Link is first-party and not bound by this (ticket 04).
 - Workaround found in ticket 04: since iOS 13 an iPhone app that connects to an accessory over Core Bluetooth lets
   iOS ask the user to share system notifications with it ("Share System Notifications" in that device's Bluetooth
-  settings). So the Orbit iOS app would, once, connect to a small GATT service the PC publishes (custom UUID,
+  settings). So the Coorbit iOS app would, once, connect to a small GATT service the PC publishes (custom UUID,
   `GattServiceProvider`, connectable), pair/bond, and the user turns sharing on. After that the PC, as a central,
-  reconnects to the bonded iPhone and reads ANCS; the Orbit app plays no further part.
+  reconnects to the bonded iPhone and reads ANCS; the Coorbit app plays no further part.
 - Constraints: pairing must be LE Secure Connections with bonding; the bond survives reboots, but reconnection
   after the iPhone's address rotates relies on the stored IRK; only one Bluetooth radio, shared with Phone Link
   (both subscribing to the same characteristics works at the GATT level, but both see each other's Data Source
@@ -395,8 +395,8 @@ No reply text. AMS (Apple Media Service) is the sibling for now playing.
   iPhone opened, and whether one bond covers Classic and LE). The only open-source Windows client found (ImBridge)
   has never run against a real iPhone.
 
-**Verdict, Windows: feasible, with a one-time step in the Orbit iOS app; worth a hardware spike after push phase
-1.** It's the only path to *all* iPhone notifications (not just Orbit's) on a PC, and needs no relay, no Apple
+**Verdict, Windows: feasible, with a one-time step in the Coorbit iOS app; worth a hardware spike after push phase
+1.** It's the only path to *all* iPhone notifications (not just Coorbit's) on a PC, and needs no relay, no Apple
 account and no network. Push (this document) is still needed for agents, because it works anywhere, not just
 within Bluetooth range.
 
@@ -404,7 +404,7 @@ within Bluetooth range.
 
 Apple doesn't expose ANCS to Mac apps (ticket 04), a Mac can't send the solicitation either, and the iOS opt-in
 works only for iOS-to-accessory. It also isn't needed: since macOS 15, iPhone Mirroring brings iPhone
-notifications to the Mac natively. **Verdict, macOS: not allowed and not needed.** Orbit on a Mac shows its own
+notifications to the Mac natively. **Verdict, macOS: not allowed and not needed.** Coorbit on a Mac shows its own
 agent messages; the iPhone's notifications come from Apple.
 
 ### Linux

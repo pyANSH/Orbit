@@ -30,7 +30,7 @@ const BUILT: Record<string, { label: string; icon: string; run: () => unknown }>
   privacy: { label: 'Privacy mode', icon: 'hide', run: togglePrivacy },
   gaming: { label: 'Gaming mode', icon: 'gamepad', run: () => toggleGaming() }, // PROTOCOL 18.1
   coding: { label: 'Coding mode', icon: 'leaf', run: () => toggleCoding() }, // PROTOCOL 53
-  saver: { label: 'Orbit power saver', icon: 'eco', run: () => toggleSaver() }, // PROTOCOL 18
+  saver: { label: 'Coorbit power saver', icon: 'eco', run: () => toggleSaver() }, // PROTOCOL 18
 };
 
 export const order = $state({ ids: normShortcuts(load(K.shortcuts, SHORTCUTS_DEFAULT)) });

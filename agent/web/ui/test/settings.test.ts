@@ -98,16 +98,16 @@ describe('deep links', () => {
 describe('search', () => {
   test('finds a setting by its keywords and names its category', () => {
     expect(found('dark')).toEqual([['look', ['Theme']]]);
-    expect(found('pin')).toEqual([['perms', ['Lock Orbit']]]);
+    expect(found('pin')).toEqual([['perms', ['Lock Coorbit']]]);
     expect(found('localhost')).toEqual([]);
     expect(found('downloads')).toEqual([['clips', ['Save files to']]]); // the watcher is always on
     expect(found('zoom')).toEqual([['privacy', ['Turn on while I share my screen']]]);
     expect(found('admin')).toEqual([['screen', ['Admin mode']]]);
   });
-  test('Privacy mode, Pause Orbit and the island in screen shares', () => {
+  test('Privacy mode, Pause Coorbit and the island in screen shares', () => {
     const anchors = (q: string) => searchSettings(q, win).flatMap((h) => h.items.map((i) => i.anchor));
     expect(anchors('privacy mode')).toEqual(expect.arrayContaining(['privacy-mode']));
-    expect(anchors('pause orbit')).toEqual(['pause']);
+    expect(anchors('pause coorbit')).toEqual(['pause']);
     expect(anchors('island screen share')).toEqual(['i-share']);
   });
   test('every word has to match the start of a word', () => {
@@ -119,7 +119,7 @@ describe('search', () => {
   });
   test('words follow the host', () => {
     expect(found('touch')).toEqual([]);
-    expect(found('touch', mac)).toEqual([['perms', ['Lock Orbit']]]);
+    expect(found('touch', mac)).toEqual([['perms', ['Lock Coorbit']]]);
     expect(found('open at login', mac)).toEqual([['general', ['Open at Login']]]);
   });
   test('case, apostrophes and blanks', () => {

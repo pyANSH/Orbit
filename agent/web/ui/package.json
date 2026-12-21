@@ -3,7 +3,7 @@
   "private": true,
   "version": "3.0.0",
   "type": "module",
-  "description": "Orbit PC dashboard (Svelte 5). Built into ../static, which the Go agent embeds.",
+  "description": "Coorbit PC dashboard (Svelte 5). Built into ../static, which the Go agent embeds.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

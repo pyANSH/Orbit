@@ -58,7 +58,7 @@ func (s *Server) appPDF(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(io.LimitReader(r.Body, 4096))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&in); err != nil {
-		writeErr(w, http.StatusBadRequest, `send {"title"} or {"show":true}; Orbit chooses where the file goes`)
+		writeErr(w, http.StatusBadRequest, `send {"title"} or {"show":true}; Coorbit chooses where the file goes`)
 		return
 	}
 	if in.Show {

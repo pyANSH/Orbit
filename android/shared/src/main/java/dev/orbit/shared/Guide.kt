@@ -125,7 +125,7 @@ object Guide {
     fun heading(s: Slide): String = when (s.kind) {
         Kind.NEW -> "New in ${s.version}"
         Kind.QUICK -> "Quick start"
-        else -> "What Orbit can do"
+        else -> "What Coorbit can do"
     }
 
     /** How long [s] stays up with auto-advance. */

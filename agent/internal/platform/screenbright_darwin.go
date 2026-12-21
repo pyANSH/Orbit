@@ -541,7 +541,7 @@ func (k *macBrightKeys) loop() {
 		if port == 0 {
 			if !said {
 				said = true
-				log.Printf("brightness keys: macOS doesn't let Orbit watch them yet (Accessibility): trying again every 20 s")
+				log.Printf("brightness keys: macOS doesn't let Coorbit watch them yet (Accessibility): trying again every 20 s")
 			}
 			for i := 0; i < 40 && !k.quit.Load(); i++ {
 				time.Sleep(500 * time.Millisecond)

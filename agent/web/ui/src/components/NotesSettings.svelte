@@ -40,7 +40,7 @@
 </div>
 
 <div class="group" id="s-n-sync">
-  <div class="row"><Icon name="swap" /><span class="grow">On all your PCs<small>{st?.inDrive ? 'The folder is in Google Drive, so Drive keeps it the same everywhere.' : 'Your other paired PCs keep the same notes by themselves. Phones read and write them through Orbit.'}</small>
+  <div class="row"><Icon name="swap" /><span class="grow">On all your PCs<small>{st?.inDrive ? 'The folder is in Google Drive, so Drive keeps it the same everywhere.' : 'Your other paired PCs keep the same notes by themselves. Phones read and write them through Coorbit.'}</small>
     {#if st && !st.sync}<small>Sync is off here. The settings file can turn it back on.</small>{/if}</span></div>
   {#if st?.sync}
     {#each info?.sync.peers || [] as p (p.id)}

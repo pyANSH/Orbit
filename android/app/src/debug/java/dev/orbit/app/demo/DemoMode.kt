@@ -111,10 +111,10 @@ private val PHRASES = mapOf(
     Actions.KEEP_AWAKE_OFF to ("%s may sleep again" to null),
     Actions.MUTE_ON to ("Muted %s" to null),
     Actions.MUTE_OFF to ("Unmuted %s" to null),
-    Actions.POWER_SAVER_ON to ("Orbit power saver on for %s" to null),
-    Actions.POWER_SAVER_OFF to ("Orbit power saver off for %s" to null),
-    Actions.ORBIT_SAVER_ON to ("Orbit power saver on for %s" to null),
-    Actions.ORBIT_SAVER_OFF to ("Orbit power saver off for %s" to null),
+    Actions.POWER_SAVER_ON to ("Coorbit power saver on for %s" to null),
+    Actions.POWER_SAVER_OFF to ("Coorbit power saver off for %s" to null),
+    Actions.ORBIT_SAVER_ON to ("Coorbit power saver on for %s" to null),
+    Actions.ORBIT_SAVER_OFF to ("Coorbit power saver off for %s" to null),
 )
 
 object DemoMode {

@@ -17,9 +17,9 @@ user's own PC shares its mouse with the phone over adb (below); the app never as
 
 ## App description for reviewers
 
-Orbit is a companion app for the user's own computers. The user installs the Orbit desktop app on their Windows,
+Coorbit is a companion app for the user's own computers. The user installs the Coorbit desktop app on their Windows,
 macOS or Linux PCs and pairs this phone with each PC (QR code or one-time code). The phone and the PCs then talk
-directly to each other over the user's own Tailscale network or home Wi-Fi; there is no Orbit server, and no data is
+directly to each other over the user's own Tailscale network or home Wi-Fi; there is no Coorbit server, and no data is
 sent to the developer or any third party. On the PC the user sees the phone's battery, notifications, texts and
 calls, and can reply to texts, answer or decline calls, send files and links, and ring the phone. From the phone the
 user can lock, sleep, wake and control their PCs.
@@ -31,7 +31,7 @@ turns on the feature that needs it (turning on Calls & SMS asks for phone, answe
 names are a separate switch on that page that asks for contacts), and Settings → Permissions lists them by feature,
 with no buttons for features that are off. A sensitive one (SMS, call log, phone, contacts, location, background
 location, notification access, Control from your PC) is asked for only after an in-app prominent disclosure ("Before
-you allow": what Orbit accesses, where it goes, why, and how to turn it off), followed by Android's own prompt or
+you allow": what Coorbit accesses, where it goes, why, and how to turn it off), followed by Android's own prompt or
 settings page; "Not now" there skips it.
 
 Test instructions for review: the features need a paired PC. Provide a review build of the desktop agent and a test
@@ -45,12 +45,12 @@ Tailscale account, or a demo video (see "Open items").
 **Core functionality / permitted exception (select):**
 - *Cross-device synchronization or transfer of SMS or calls*: the user reads, is notified about and replies to their
   texts, and sees, answers, declines and places their phone calls, on their own paired computers.
-- *Connected device companion app*: Orbit is the phone-side companion of the Orbit desktop app on the user's own
+- *Connected device companion app*: Coorbit is the phone-side companion of the Coorbit desktop app on the user's own
   PCs; pairing is per device and confirmed on both sides.
 
 **Declaration text (draft):**
 
-> Orbit syncs the user's SMS and calls with the user's own computers, which run the Orbit desktop app and are paired
+> Coorbit syncs the user's SMS and calls with the user's own computers, which run the Coorbit desktop app and are paired
 > with this phone. With the optional "Calls & SMS" feature on:
 >
 > - READ_SMS: shows the user's SMS conversations on their paired PCs so they can read and reply there. One-time
@@ -58,20 +58,20 @@ Tailscale account, or a demo video (see "Open items").
 > - RECEIVE_SMS: shows a new text on the user's PCs when it arrives.
 > - SEND_SMS: sends the reply the user typed on their own PC. Every text is confirmed on the phone first, unless
 >   the user chose "Always allow" for that PC on the phone (one setting per PC, off by default).
-> - READ_CALL_LOG: Android provides the ringing caller's number only with this permission; Orbit uses it to show who
+> - READ_CALL_LOG: Android provides the ringing caller's number only with this permission; Coorbit uses it to show who
 >   is calling on the user's PCs, and lists recent calls there when the user opens Calls on a PC.
 >
 > Each paired PC reads the SMS conversations, contacts and call log only if the user allows it for that PC on the
 > phone (asked while pairing, off by default).
 >
 > The data goes only to the user's own paired devices, directly over the user's Tailscale network or home network
-> (encrypted). Orbit has no servers; nothing is sent to the developer or third parties, and nothing is used for ads.
+> (encrypted). Coorbit has no servers; nothing is sent to the developer or third parties, and nothing is used for ads.
 > The feature is off by default; it is turned on in Settings → Calls & SMS after an in-app disclosure, and turned
 > off there ("Share calls & SMS with my devices") or in Android's settings.
 
 In-app disclosure shown before the prompt (`Disclosure.kt`, SMS and CALLS):
 
-- SMS: "Your text messages: Orbit reads your SMS conversations, is told when a new SMS arrives, and sends the texts
+- SMS: "Your text messages: Coorbit reads your SMS conversations, is told when a new SMS arrives, and sends the texts
   you write on your PCs (a text asked for from anywhere but that PC's own screen is confirmed here first)." Why:
   "Lets you read, get notified about and reply to your texts from your PCs: cross-device SMS sync."
 - Calls: "Your phone's call state (ringing, in a call), the caller's number from the call log, recent calls, your
@@ -79,7 +79,7 @@ In-app disclosure shown before the prompt (`Disclosure.kt`, SMS and CALLS):
   your PCs with the caller's name, lets you answer, decline or hang up from a PC, place a call from a PC ("call
   mom"), and lists recent calls there."
 - Both: "Where it goes: Only to your own paired devices (your PCs and phones), directly over Tailscale or your home
-  network. Orbit has no servers: nothing is sent to the developer or to any third party, and it isn't used for ads."
+  network. Coorbit has no servers: nothing is sent to the developer or to any third party, and it isn't used for ads."
 
 **Video:** record pairing a PC, turning on Calls & SMS (disclosure → Android prompt), an incoming text and call
 showing on the PC, a reply sent from the PC, and the off switch.
@@ -98,13 +98,13 @@ after foreground location).
 > position stays on the phone.
 >
 > Background location: left-behind alerts and Find. When the user's earbuds, watch or Bluetooth tag disconnect while
-> Orbit is closed, Orbit records where, so the user can see where they last had it, and warns them if they walk
+> Coorbit is closed, Coorbit records where, so the user can see where they last had it, and warns them if they walk
 > away without it. This happens when the accessory disconnects, with the app in the background, so it needs "Allow
 > all the time". The position is shown only on the user's own paired devices; there is no server.
 
-In-app disclosure (`BACKGROUND_LOCATION`): "Orbit collects location data to enable left-behind alerts and Find
+In-app disclosure (`BACKGROUND_LOCATION`): "Coorbit collects location data to enable left-behind alerts and Find
 (where this phone and your accessories were last seen) even when the app is closed or not in use: when an accessory
-disconnects, Orbit notes where, and warns you if you walk away without it."
+disconnects, Coorbit notes where, and warns you if you walk away without it."
 
 **Video:** the disclosure, the foreground prompt, the separate "Allow all the time" step, then a left-behind alert
 after an accessory disconnects.
@@ -117,7 +117,7 @@ after an accessory disconnects.
 | `medialink.MicLinkService` | `microphone` | `FOREGROUND_SERVICE_MICROPHONE`, `RECORD_AUDIO` | "Use as PC microphone": streams the phone's microphone to one paired PC while the user has started it; a notification with Stop shows the whole time. |
 | `medialink.ListenLinkService` | `mediaPlayback` | `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | "Play on this phone": plays a paired PC's audio on the phone (and its earphones) until the user stops it. |
 | `medialink.SpeakersLinkService` | `mediaProjection` | `FOREGROUND_SERVICE_MEDIA_PROJECTION` | "Play on <PC> speakers": with Android's screen-capture consent, captures the audio this phone plays (AudioPlaybackCapture) and plays it on a paired PC. Only audio; the screen is not shared. |
-| `control.ControlCaptureService` | `mediaProjection` | `FOREGROUND_SERVICE_MEDIA_PROJECTION` | Phone screen without adb: when the user opens this phone's screen in Orbit on their own paired PC and chose "Orbit app" there, Android's screen-capture prompt asks on the phone (every time on Android 14+); after Start, the screen is encoded as H.264 and sent only to that PC until the viewer closes, the user taps Stop in the ongoing "<PC> is controlling this phone" notification, or stops the casting. Nothing is stored. |
+| `control.ControlCaptureService` | `mediaProjection` | `FOREGROUND_SERVICE_MEDIA_PROJECTION` | Phone screen without adb: when the user opens this phone's screen in Coorbit on their own paired PC and chose "Coorbit app" there, Android's screen-capture prompt asks on the phone (every time on Android 14+); after Start, the screen is encoded as H.264 and sent only to that PC until the viewer closes, the user taps Stop in the ongoing "<PC> is controlling this phone" notification, or stops the casting. Nothing is stored. |
 | `medialink.CameraLinkService` | `camera` | `FOREGROUND_SERVICE_CAMERA`, `CAMERA` | Shows the phone's camera in a paired PC's dashboard, only after the user allows that PC's request on the phone; notification with Stop. |
 
 **Video:** one per type: start the feature, show the notification, stop it.
@@ -137,9 +137,9 @@ No separate Play declaration form, but it falls under the User Data policy and n
 In-app disclosure: "The notifications that appear on this phone (app name, title and text) and what's playing in
 media apps."
 
-### Orbit Launcher's notification and usage access (a separate app, `dev.orbit.launcher`)
+### Coorbit Launcher's notification and usage access (a separate app, `dev.orbit.launcher`)
 
-Orbit Launcher is a second app with its own listing, if it goes to Play. Its declaration for these special accesses:
+Coorbit Launcher is a second app with its own listing, if it goes to Play. Its declaration for these special accesses:
 
 | Access | Why | Notes |
 |---|---|---|
@@ -153,22 +153,22 @@ Play's Accessibility API policy: an app that isn't an accessibility tool (`isAcc
 API only for a core feature, must say so in the store listing, must show the prominent disclosure and get consent
 before the user turns it on, and must fill in the Accessibility declaration in the Play Console with a short video.
 
-> Lets the user's own PC, paired with Orbit, use this phone with its mouse and keyboard without adb (Wireless
-> debugging): Orbit draws the PC's mouse pointer, performs taps, drags, scrolls and Back / Home / Recents where the
+> Lets the user's own PC, paired with Coorbit, use this phone with its mouse and keyboard without adb (Wireless
+> debugging): Coorbit draws the PC's mouse pointer, performs taps, drags, scrolls and Back / Home / Recents where the
 > user clicks on the PC (dispatchGesture, performGlobalAction), and types, copies and pastes in the focused text field
 > (Android 13+ through the service's input method, older versions by editing that field). It acts only on input from
 > a control stream the phone itself opened to a PC it is paired with, shows an ongoing "<PC> is controlling this
-> phone" notification with Stop while it does, and does nothing while Orbit is turned off. The only screen content it
+> phone" notification with Stop while it does, and does nothing while Coorbit is turned off. The only screen content it
 > reads is the focused editable field and its selection, when the user types, pastes or copies there; no event is
 > read, nothing is logged or stored, and nothing goes anywhere but that PC. Turned on by the user in Android's
-> Accessibility settings after the in-app disclosure; Orbit never turns it on itself.
+> Accessibility settings after the in-app disclosure; Coorbit never turns it on itself.
 
 In-app disclosure (`Disclosure.CONTROL`, shown before Android's Accessibility settings open): "Only the text field
 you're typing in, and only when your PC types, pastes or copies there: its text and what's selected. Nothing else on
-the screen is read, and nothing is recorded or logged." with the why: "Orbit uses Android's Accessibility service so a
+the screen is read, and nothing is recorded or logged." with the why: "Coorbit uses Android's Accessibility service so a
 PC you paired can use this phone with its mouse and keyboard …".
 
-**Video:** turn the service on through Orbit's disclosure, move the PC's mouse onto the phone, click, scroll, type,
+**Video:** turn the service on through Coorbit's disclosure, move the PC's mouse onto the phone, click, scroll, type,
 copy and paste, show the notification and its Stop, turn the service off.
 
 ## Full-screen intent (`USE_FULL_SCREEN_INTENT`)
@@ -179,7 +179,7 @@ Android 14+ grants it by default only to calling and alarm apps; Play asks for a
 > declined; (2) find-my-phone ringing; (3) a full-screen confirmation when one of the user's PCs asks this phone to
 > place a call or send an SMS. All are time-sensitive and started by the user from their own devices.
 
-Maintainer: confirm Orbit qualifies; otherwise the app must fall back to heads-up notifications when the
+Maintainer: confirm Coorbit qualifies; otherwise the app must fall back to heads-up notifications when the
 permission is denied (check `NotificationManager.canUseFullScreenIntent()` handling).
 
 ## Other permissions worth a note
@@ -191,13 +191,13 @@ permission is denied (check `NotificationManager.canUseFullScreenIntent()` handl
 | `READ_CALENDAR` | Opt-in "Show my calendar on my PCs": the next 24 h of events | Asked when that switch is turned on or on the Permissions page; declare in Data safety |
 | `READ_MEDIA_IMAGES` | Opt-in "Send new screenshots to <PC>" and "Share photos with <PC>" (both off by default) | Data safety: photos (screenshots; with "Share photos with", the photos the user browses from their own paired PC) |
 | `READ_MEDIA_VIDEO` (Android 13+) | Opt-in "Share photos with <PC>" (off by default): the user's own paired PC shows the phone's videos next to its photos, plays or saves one when the user asks there. Core to the feature (a gallery of the phone on the user's PC); the photo picker can't serve it, since the user browses from the PC, not the phone | Data safety: videos (sent only to the user's own paired PCs over their Tailscale network, never to a server) |
-| `RECORD_AUDIO`, `CAMERA` | Microphone and camera links above. The microphone also records a spoken answer to an AI agent's question: only while Orbit is on screen and after the user taps Speak (asked for at that first tap, after Orbit says what it is for), at most 60 s, kept in memory and sent only to the user's own PC that asked, which writes it down and sends back the text; when that PC can't, Android's on-device recognizer (`SpeechRecognizer.createOnDeviceSpeechRecognizer`, never a cloud recognizer) writes it down on the phone. The user checks the text before anything is sent | Data safety: audio, camera, not stored |
+| `RECORD_AUDIO`, `CAMERA` | Microphone and camera links above. The microphone also records a spoken answer to an AI agent's question: only while Coorbit is on screen and after the user taps Speak (asked for at that first tap, after Coorbit says what it is for), at most 60 s, kept in memory and sent only to the user's own PC that asked, which writes it down and sends back the text; when that PC can't, Android's on-device recognizer (`SpeechRecognizer.createOnDeviceSpeechRecognizer`, never a cloud recognizer) writes it down on the phone. The user checks the text before anything is sent | Data safety: audio, camera, not stored |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Settings → "Unrestricted battery", so find-my-phone and sends arrive while the phone sleeps | Restricted by Play policy: confirm the use case is acceptable or open the system battery settings page instead of the direct request |
 | `ACCESS_NOTIFICATION_POLICY` | Do Not Disturb set from the user's own PC (PC-only since phone-to-phone control was removed) | Normal permission; the user allows it in Android's Do Not Disturb access page |
-| `REQUEST_COMPANION_RUN_IN_BACKGROUND`, `REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE` | Bluetooth tags picked in the system's Companion Device dialog (left-behind, last seen); Orbit never scans | |
+| `REQUEST_COMPANION_RUN_IN_BACKGROUND`, `REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE` | Bluetooth tags picked in the system's Companion Device dialog (left-behind, last seen); Coorbit never scans | |
 | `BLUETOOTH_CONNECT` | Battery of connected earbuds, ringing a tag, a "within Bluetooth range" check for a paired PC, and the Bluetooth link to a paired PC (RFCOMM: calls, texts, notifications and clipboard when there is no network) | Asked when the user adds a Bluetooth device or tag, or turns on left-behind alerts; not part of Calls & SMS. The Bluetooth link carries the same data as the Wi-Fi link, only to bonded, paired devices |
 | `SYSTEM_ALERT_WINDOW` | Shared mouse and keyboard: while the user's own PC's mouse is on the phone, a small mouse pointer is drawn where it is (Android draws none for it); never focusable or touchable, gone when the mouse leaves | Never requested in the app: the user's PC grants it over adb (Wireless debugging, which the user turned on and paired) with `appops set`. Nothing is read through it |
-| `dev.orbit.permission.DECK` (Orbit's own, `signature`) | Guards the provider Orbit Launcher reads its deck from (shortcuts, what is playing, Home, agents' questions). Android grants it only to an app signed with Orbit's key, and the provider checks the caller's signature again | Not a platform permission and never asked for; no other app can hold it. Orbit Launcher is a separate app with its own listing, if it goes to Play |
+| `dev.orbit.permission.DECK` (Coorbit's own, `signature`) | Guards the provider Coorbit Launcher reads its deck from (shortcuts, what is playing, Home, agents' questions). Android grants it only to an app signed with Coorbit's key, and the provider checks the caller's signature again | Not a platform permission and never asked for; no other app can hold it. Coorbit Launcher is a separate app with its own listing, if it goes to Play |
 | `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `VIBRATE`, `POST_NOTIFICATIONS` | Restart the background connection; ring with the screen off (≤ 30 s); notifications | Normal |
 
 ## Data safety form (notes for the maintainer)
@@ -205,7 +205,7 @@ permission is denied (check `NotificationManager.canUseFullScreenIntent()` handl
 - Data types handled: SMS, call log, contacts, approximate and precise location, notification content (app
   activity / messages), audio, camera, photos and videos (screenshots, and "Share photos with <PC>"; both opt-in),
   calendar (opt-in), device identifiers needed for pairing. Also: files and documents (files the user sends),
-  clipboard text and Orbit Notes (other user-generated content; the phone keeps an offline copy of the notes), the
+  clipboard text and Coorbit Notes (other user-generated content; the phone keeps an offline copy of the notes), the
   screen as video and the focused text field (Control from your PC), what's playing in media apps, the Wi-Fi name,
   the phone's addresses, battery and the names and batteries of its Bluetooth accessories (device or other IDs), and,
   only for a PC that controls the phone over Wireless debugging, the names of installed apps that have a launcher
@@ -216,9 +216,9 @@ permission is denied (check `NotificationManager.canUseFullScreenIntent()` handl
   current guidance whether a direct device-to-device transfer counts. Mark: encrypted in transit; not shared with
   third parties; user can request deletion (unpair / uninstall removes it).
 - Privacy policy URL: <https://github.com/pyANSH/Orbit/blob/main/PRIVACY.md> ([PRIVACY.md](../PRIVACY.md)).
-- Data deletion: Play asks for a page on how users delete their data and account. Orbit has no account; use
+- Data deletion: Play asks for a page on how users delete their data and account. Coorbit has no account; use
   <https://github.com/pyANSH/Orbit/blob/main/docs/DATA-DELETION.md> ([DATA-DELETION.md](DATA-DELETION.md)).
-- Nothing goes to the developer or to a third party: no Orbit server, no analytics, ads or crash reporting SDK. The
+- Nothing goes to the developer or to a third party: no Coorbit server, no analytics, ads or crash reporting SDK. The
   app links only open-source libraries that run on the phone (AndroidX, Jetpack Compose, CameraX, ZXing core,
   kotlinx); the build refuses Play services, ML Kit and Firebase (`android/build.gradle.kts`).
 

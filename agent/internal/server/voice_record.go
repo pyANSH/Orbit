@@ -61,7 +61,7 @@ var recDataDir = func() string { return filepath.Join(platform.DataDir(), "meeti
 
 // recPill is the island's steady sign while a meeting is recorded (meetPill while it's only listened to): red with the
 // record dot, where meetPill is a green mic, so the two are never confused.
-var recPill = &platform.IslandMini{Icon: "record", Title: "Orbit is recording the meeting", Text: "Recording", Accent: "bad", Steady: true}
+var recPill = &platform.IslandMini{Icon: "record", Title: "Coorbit is recording the meeting", Text: "Recording", Accent: "bad", Steady: true}
 
 // A recording's states.
 const (
@@ -376,7 +376,7 @@ func (v *voiceState) recFinish(r *meetRun, end int, lines []voice.Line) int {
 		logf("voice: recording: %s", strings.Join(errs, "; "))
 	}
 	if r.lean { // only the sound: read and written up once Orbit power saver is off (orbitsaver.go)
-		logf("voice: meeting recorded while Orbit power saver is on: %d screenshots, read after the mode ends", len(rec.shots))
+		logf("voice: meeting recorded while Coorbit power saver is on: %d screenshots, read after the mode ends", len(rec.shots))
 		v.s.saverMeetingDone()
 		return -1
 	}

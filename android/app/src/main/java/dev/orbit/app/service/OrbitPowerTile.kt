@@ -33,9 +33,9 @@ class OrbitPowerTileService : TileService() {
         val off = OrbitPower.isOff(applicationContext)
         qsTile?.apply {
             state = if (off) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
-            label = "Orbit"
+            label = "Coorbit"
             if (Build.VERSION.SDK_INT >= 29) subtitle = if (off) "Off" else "On"
-            contentDescription = if (off) "Orbit is off. Turn Orbit on" else "Orbit is on. Turn Orbit off"
+            contentDescription = if (off) "Coorbit is off. Turn Coorbit on" else "Coorbit is on. Turn Coorbit off"
             updateTile()
         }
     }

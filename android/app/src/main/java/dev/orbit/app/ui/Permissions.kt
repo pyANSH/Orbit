@@ -120,7 +120,7 @@ private val PERM_TEXTS = listOf(
     PermText(PermFeatures.NOTIFICATIONS, "Notifications",
         "Alerts from your PC, rings, files, and AI agents' questions and calls. Without it they arrive silently.", R.drawable.ic_bell),
     PermText(PermFeatures.BATTERY, "Stay connected in the background",
-        "Keeps Orbit connected to your PC while the phone sleeps. Without it, alerts and files can wait until you open Orbit.",
+        "Keeps Coorbit connected to your PC while the phone sleeps. Without it, alerts and files can wait until you open Coorbit.",
         R.drawable.ic_battery),
     PermText(PermFeatures.SMS, "SMS", "Read and reply to your texts on your PCs. Without it, texts stay on this phone.", R.drawable.ic_send),
     PermText(PermFeatures.PHONE, "Phone", "Shows calls on your PCs and places them from there. Without it, calls don't appear.", R.drawable.ic_phone),
@@ -134,7 +134,7 @@ private val PERM_TEXTS = listOf(
         "Do Not Disturb follows your PCs, and AI agents' priority calls ring through it. Without it, neither works here.", R.drawable.ic_bell_off),
     PermText(PermFeatures.LOCATION, "Location", "Where you left your earbuds, Locate, and how far away your devices are. Without it, none of these.", R.drawable.ic_map_pin),
     PermText(PermFeatures.BG_LOCATION, "Location all the time",
-        "Left-behind alerts and Locate with Orbit closed (choose “Allow all the time”). Without it, only while Orbit is open.", R.drawable.ic_radar),
+        "Left-behind alerts and Locate with Coorbit closed (choose “Allow all the time”). Without it, only while Coorbit is open.", R.drawable.ic_radar),
     PermText(PermFeatures.BLUETOOTH, "Nearby devices",
         "Earbud and watch battery, left-behind alerts, Bluetooth tags. Without it, none of these.", R.drawable.ic_bluetooth),
     PermText(PermFeatures.MIC, "Microphone",
@@ -154,7 +154,7 @@ private val PERM_TEXTS = listOf(
 /** First run's one line per basic: what it is for, nothing about what's missing (nothing is yet). */
 private val FIRST_RUN_WHY = mapOf(
     PermFeatures.NOTIFICATIONS to "Shows your PC's alerts, and AI agents' questions and calls.",
-    PermFeatures.BATTERY to "Keeps Orbit connected to your PC while the phone sleeps.",
+    PermFeatures.BATTERY to "Keeps Coorbit connected to your PC while the phone sleeps.",
 )
 
 /**
@@ -399,7 +399,7 @@ fun PermissionsScreen(vm: MainViewModel, focus: String? = null, onOpenSetting: (
                 if (onOpenSetting != null) LockSection(vm, focus == LOCK_FOCUS)
                 DevicePermissions(vm)
                 Spacer(Modifier.height(8.dp))
-                Panel { SettingRow("App info", "Everything Android lists for Orbit", { openAppInfo(context) }, icon = R.drawable.ic_settings) }
+                Panel { SettingRow("App info", "Everything Android lists for Coorbit", { openAppInfo(context) }, icon = R.drawable.ic_settings) }
                 Spacer(Modifier.height(48.dp))
                 Spacer(Modifier.navigationBarsPadding())
             }
@@ -627,14 +627,14 @@ internal val LEAVES: List<Triple<Int, String, String>> = listOf(
     Triple(R.drawable.ic_pc, "Your own devices",
         "Notifications, texts, calls, files, clipboard, battery and (if you allow it) location go only to the PCs and " +
             "phones you paired: over your home Wi-Fi (TLS with a key pinned at pairing), Tailscale if you use it away " +
-            "from home (encrypted by WireGuard) or Bluetooth between them. On your home Wi-Fi, Orbit announces itself so your devices find each other. " +
-            "Orbit has no servers, no analytics, no ads and no tracking."),
+            "from home (encrypted by WireGuard) or Bluetooth between them. On your home Wi-Fi, Coorbit announces itself so your devices find each other. " +
+            "Coorbit has no servers, no analytics, no ads and no tracking."),
     Triple(R.drawable.ic_globe, "Tailscale (optional)",
         "Only if you add it for away from home: Tailscale's service connects your devices and relays traffic it can't send directly. That traffic stays " +
             "end-to-end encrypted: Tailscale can't read it. Tailscale's own privacy policy applies to your account."),
     Triple(R.drawable.ic_map_pin, "Location",
         "Locate and left-behind alerts ask Android for this phone's location. On phones with Google services, Android's " +
-            "location service is Google's and follows Google's own terms. Orbit sends nothing to Google itself, and " +
+            "location service is Google's and follows Google's own terms. Coorbit sends nothing to Google itself, and " +
             "the QR scanner works on this phone alone."),
     Triple(R.drawable.ic_sparkles, "AI agents on your PC",
         "Answers and messages you send to an AI agent on your PC (Claude Code, Codex …) go to that agent, which may " +
@@ -644,14 +644,14 @@ internal val LEAVES: List<Triple<Int, String, String>> = listOf(
             "Stop): text you copy there goes to that PC, and this screen only after Android's own prompt. Nothing else " +
             "on the screen is read, and nothing is recorded."),
     Triple(R.drawable.ic_alert, "Crash reports",
-        "Orbit has none of its own. If you let Android share usage & diagnostics, Android reports any app's crashes " +
+        "Coorbit has none of its own. If you let Android share usage & diagnostics, Android reports any app's crashes " +
             "to Google, and for the Google Play version Google shows the developer the crash (where in the code, " +
             "phone model, Android version), not your data."),
     Triple(R.drawable.ic_external, "Links you open",
         "The Play Store, Tailscale's download page, a map of a location or Find Hub open in their own app or your " +
             "browser, only when you tap them."),
     Triple(R.drawable.ic_refresh, "Updates",
-        "Orbit never checks for updates and downloads nothing from the internet. Google Play updates the Play " +
+        "Coorbit never checks for updates and downloads nothing from the internet. Google Play updates the Play " +
             "version; the GitHub version you update by hand."),
 )
 
@@ -675,7 +675,7 @@ internal fun LeavesScreen(onClose: () -> Unit) {
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "The full list, for Orbit on every device: docs/TRANSPARENCY.md in Orbit's source code.",
+                    "The full list, for Coorbit on every device: docs/TRANSPARENCY.md in Coorbit's source code.",
                     style = MaterialTheme.typography.bodySmall, color = c.faint, modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
@@ -724,7 +724,7 @@ private fun DevicePermissions(vm: MainViewModel) {
                 val there = if (k == null) {
                     when {
                         a.id !in online -> "Offline · open it to see what ${a.name} allows"
-                        failed[a.id] == true -> "Couldn't read · ${a.name} may need an Orbit update"
+                        failed[a.id] == true -> "Couldn't read · ${a.name} may need a Coorbit update"
                         else -> "Checking…"
                     }
                 } else listOf("mic" to "Microphone", "listen" to "Listen", "media" to "Media & speakers")
@@ -733,14 +733,14 @@ private fun DevicePermissions(vm: MainViewModel) {
                 listOf(MediaLinks.MIC, MediaLinks.CAMERA).forEach { kind ->
                     val key = MediaLinks.allowKey(a.id, kind)
                     if (key in s.mediaAllow) {
-                        SettingRow("Your ${MediaLinks.label(kind)} · always allowed", "${a.name} starts it without asking while Orbit is open",
+                        SettingRow("Your ${MediaLinks.label(kind)} · always allowed", "${a.name} starts it without asking while Coorbit is open",
                             icon = if (kind == MediaLinks.CAMERA) R.drawable.ic_camera else R.drawable.ic_mic) {
                             TextBtn("Revoke", { scope.launch { OrbitSettings.get(context).setMediaAllow(key, false) } })
                         }
                     }
                 }
             }
-            if (s.agents.isNotEmpty()) Hint("What a PC allows this phone is set on that PC: Orbit → Settings → Paired devices → this phone. Each PC asks before starting your mic or camera unless you chose Always allow.")
+            if (s.agents.isNotEmpty()) Hint("What a PC allows this phone is set on that PC: Coorbit → Settings → Paired devices → this phone. Each PC asks before starting your mic or camera unless you chose Always allow.")
             phones.phones.forEachIndexed { i, p ->
                 if (i > 0 || s.agents.isNotEmpty()) Divider()
                 SettingRow(p.name, "What ${p.name} may do on this phone", icon = R.drawable.ic_phone)

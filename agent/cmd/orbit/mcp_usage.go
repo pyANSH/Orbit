@@ -22,7 +22,7 @@ func init() {
 
 var mcpUsageTool = map[string]any{
 	"name": "usage",
-	"description": "What Orbit spent on this PC, counted per day (numbers only, read-only): meetings (how many, minutes " +
+	"description": "What Coorbit spent on this PC, counted per day (numbers only, read-only): meetings (how many, minutes " +
 		"listened and recorded, started by itself or by hand); each speech model by use (commands, shortcut, dictation, " +
 		"meeting, after, again): readings, seconds of sound read and of compute, times it was too slow, stretches a " +
 		"meeting skipped; Claude by use and model: calls, seconds waited, failures by kind, and the tokens and price " +
@@ -69,7 +69,7 @@ func (s *mcpServer) usageTool(ctx context.Context, raw json.RawMessage) (string,
 	case err != nil:
 		return "", err
 	case st == http.StatusNotFound:
-		return "", errors.New("This Orbit is too old to count what it spends. Update Orbit.")
+		return "", errors.New("This Coorbit is too old to count what it spends. Update Coorbit.")
 	case st != http.StatusOK:
 		return "", refusal(st, b)
 	}

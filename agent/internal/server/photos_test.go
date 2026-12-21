@@ -215,7 +215,7 @@ func TestPhotosRefusedAndTimeout(t *testing.T) {
 	e := newLinkEnv(t)
 	ch := e.dash("GET", "/api/devices/ph1/photos", "")
 	_, b := e.photoReq(t)
-	e.phone("POST", "/api/phone/photos/"+b.Req, `{"error":"Photos aren't shared with Desk. Turn it on in Orbit on the phone.","status":403}`)
+	e.phone("POST", "/api/phone/photos/"+b.Req, `{"error":"Photos aren't shared with Desk. Turn it on in Coorbit on the phone.","status":403}`)
 	if res := waitDash(t, ch); res.Code != 403 || !strings.Contains(res.Body.String(), "aren't shared with Desk") {
 		t.Fatalf("refused: %d %s", res.Code, res.Body)
 	}

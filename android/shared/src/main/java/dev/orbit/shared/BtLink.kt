@@ -38,13 +38,13 @@ object BtStatus {
         val pc = i.pcName.ifBlank { "the PC" }
         return when {
             !i.switchOn -> Result(Kind.SWITCH_OFF, "Off on this phone", Fix.TURN_ON)
-            !i.permission -> Result(Kind.NO_PERMISSION, "Allow Nearby devices for Orbit", Fix.ALLOW)
+            !i.permission -> Result(Kind.NO_PERMISSION, "Allow Nearby devices for Coorbit", Fix.ALLOW)
             !i.adapterOn -> Result(Kind.PHONE_BT_OFF, "Bluetooth is off on this phone", Fix.BLUETOOTH_SETTINGS)
             i.inUse && i.addr != null -> Result(Kind.IN_USE, "In use (paired, ${i.addr})")
             i.btOff && i.btState == Bt.STATE_NO_RADIO -> Result(Kind.PC_NO_RADIO, "$pc has no Bluetooth")
-            i.btOff && i.btState == Bt.STATE_ERROR -> Result(Kind.PC_ERROR, "Bluetooth on $pc isn't working right now (Orbit keeps trying)")
+            i.btOff && i.btState == Bt.STATE_ERROR -> Result(Kind.PC_ERROR, "Bluetooth on $pc isn't working right now (Coorbit keeps trying)")
             i.btOff -> Result(Kind.PC_OFF, "Bluetooth is off on $pc")
-            i.addr == null -> Result(Kind.NO_ADDRESS, "Waiting for $pc to share its Bluetooth address — open Orbit on the PC once while on Tailscale")
+            i.addr == null -> Result(Kind.NO_ADDRESS, "Waiting for $pc to share its Bluetooth address — open Coorbit on the PC once while on Tailscale")
             !i.bonded -> Result(Kind.NOT_BONDED, "Not paired over Bluetooth — pair this phone with $pc in Bluetooth settings", Fix.BLUETOOTH_SETTINGS)
             else -> Result(Kind.READY, "Ready (paired, ${i.addr})")
         }

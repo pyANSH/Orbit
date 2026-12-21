@@ -617,7 +617,7 @@ func (rl *Relay) notification(d Device, in pushrelay.PushRequest, now time.Time)
 	n.Expiration = now.Add(ttl).Unix()
 	var payload any
 	alert := func() any {
-		aps := map[string]any{"alert": map[string]string{"title": "Orbit", "body": "New message"}, "mutable-content": 1,
+		aps := map[string]any{"alert": map[string]string{"title": "Coorbit", "body": "New message"}, "mutable-content": 1,
 			"sound": "default"}
 		if n.Priority == 10 {
 			aps["interruption-level"] = "time-sensitive"

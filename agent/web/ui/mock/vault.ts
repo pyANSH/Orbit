@@ -50,7 +50,7 @@ const LONG = '# Home network\n\n' + PARA + '\n\n' + ['Cabling', 'Wi-Fi', 'Addres
 function seed(): Map<string, Item> {
   const m = new Map<string, Item>();
   const put = (p: string, content: string, ago: number) => m.set(p, { content, mtime: now - ago * 60000 });
-  put('Welcome.md', `# Welcome to Orbit Notes\n\nYour notes live in a plain folder on this PC and stay in sync with your other PCs. Open the same folder in **Obsidian** and it just works.\n\n- [[Ideas]] — a scratchpad\n- [[Projects/Orbit launch|Orbit launch]] — a project page\n- Files you drop in **Shared files** reach every PC\n\n> [!tip] For AI agents\n> Claude Code and other agents can search, read and write these notes with Orbit's MCP tools.\n\n#orbit #start\n`, 300);
+  put('Welcome.md', `# Welcome to Coorbit Notes\n\nYour notes live in a plain folder on this PC and stay in sync with your other PCs. Open the same folder in **Obsidian** and it just works.\n\n- [[Ideas]] — a scratchpad\n- [[Projects/Orbit launch|Orbit launch]] — a project page\n- Files you drop in **Shared files** reach every PC\n\n> [!tip] For AI agents\n> Claude Code and other agents can search, read and write these notes with Coorbit's MCP tools.\n\n#orbit #start\n`, 300);
   put('Guides/Home network.md', LONG, 300);
   put('Ideas.md', `---\ntags: [ideas]\n---\n# Ideas\n\n- [ ] Notes widget on the island\n- [x] Sync the vault between PCs\n- [ ] ==Daily review== routine for agents\n\nSee also [[Welcome]] and [[Not written yet]].\n`, 40);
   put('Projects/Orbit launch.md', `---\nstatus: doing\nowner: Alex\ndue: 2026-11-30\n---\n# Orbit launch\n\n| Step | Owner | Done |\n|---|---|:-:|\n| Landing page | Alex | ✓ |\n| Release notes | Claude | |\n\n\`\`\`bash\n./build.sh --release\n\`\`\`\n\n![[Files/screenshot.png]]\n`, 15);
@@ -71,7 +71,7 @@ function seed(): Map<string, Item> {
   m.set('Files/build.log', { bytes: Buffer.from(Array.from({ length: 60 }, (_, i) => `12:${String(i).padStart(2, '0')}:07 INFO  step ${i + 1}/60  ${i % 7 ? 'compile' : 'test'} ok (${(i * 37) % 900} ms)`).join('\n') + '\n12:59:59 DONE  build passed\n'), mtime: now - 50 * 60000 });
   // a recorded meeting (voice_notes.go): the note, and its folder with the transcript, both sides' sound, screenshots
   const mt = 'Meetings/2026-12-09 — Release planning', ml = '2026-12-09%20—%20Release%20planning/';
-  put(`${mt}.md`, `---\nmeeting: 2026-12-09T10:00\ntags: [meeting, meeting-notes]\nsummary: Ship 5.0 on Thursday; notes on the phone first.\n---\n# Release planning\n\n## Decisions\n\n- Ship 5.0 on **Thursday**.\n- Files in notes open inside Orbit.\n\n![The release board](${ml}shots/0001.jpg)\n\n## Recording\n\n- [Transcript](${ml}transcript.md)\n- [My microphone](${ml}audio-me.wav)\n- [The PC's sound](${ml}audio-them.wav)\n- Screenshots (1, in shots/): [00:42](${ml}shots/0001.jpg)\n`, 35);
+  put(`${mt}.md`, `---\nmeeting: 2026-12-09T10:00\ntags: [meeting, meeting-notes]\nsummary: Ship 5.0 on Thursday; notes on the phone first.\n---\n# Release planning\n\n## Decisions\n\n- Ship 5.0 on **Thursday**.\n- Files in notes open inside Coorbit.\n\n![The release board](${ml}shots/0001.jpg)\n\n## Recording\n\n- [Transcript](${ml}transcript.md)\n- [My microphone](${ml}audio-me.wav)\n- [The PC's sound](${ml}audio-them.wav)\n- Screenshots (1, in shots/): [00:42](${ml}shots/0001.jpg)\n`, 35);
   put(`${mt}/transcript.md`, `# Release planning: transcript\n\n**[00:00] Me:** Let's look at the board.\n\n**[00:42] Them:** Thursday works for us.\n`, 35);
   m.set(`${mt}/audio-me.wav`, { bytes: wav(6, 330), mtime: now - 35 * 60000 });
   m.set(`${mt}/audio-them.wav`, { bytes: wav(6, 247), mtime: now - 35 * 60000 });
@@ -79,7 +79,7 @@ function seed(): Map<string, Item> {
   // checklists from AI agents (docs/NOTES.md 8): one half done, one all done
   const iso = (ago: number) => new Date(now - ago * 60000).toISOString().replace(/\.\d+Z$/, 'Z');
   put('Checklists/Set up the new laptop.md', `---\ntype: checklist\nmade: ${iso(120)}\nby: Claude Code\nkeep: 7\n---\nDo these in order. The backup must finish before you sign out of the old one.\n\n` +
-    `- [x] Back up the old laptop\n  Settings → Backup → Back up now. About 20 minutes.\n- [x] Sign in to the new laptop with your account\n- [x] Install Orbit and pair it with your phone\n` +
+    `- [x] Back up the old laptop\n  Settings → Backup → Back up now. About 20 minutes.\n- [x] Sign in to the new laptop with your account\n- [x] Install Coorbit and pair it with your phone\n` +
     `- [ ] Copy the Documents folder\n  Use the USB drive, not the cloud: it is faster.\n- [ ] Install the printer driver\n- [ ] Turn on disk encryption\n- [ ] Sign out of the old laptop\n`, 110);
   put('Checklists/Ship 5.1.md', `---\ntype: checklist\nmade: ${iso(26 * 60)}\nby: Codex\nkeep: 3\n---\n- [x] Merge the release branch\n- [x] Build the installers\n- [x] Upload them\n  Windows, macOS and Linux.\n- [x] Post the release notes\n`, 60);
   return m;

@@ -240,7 +240,7 @@ func init() {
 // same dashboard session (route it like unlock: the local session, locked or not).
 func (s *Server) helloChallenge(w http.ResponseWriter, r *http.Request) {
 	if !s.dashboardRequest(r) {
-		writeErr(w, http.StatusForbidden, "only available in the Orbit window on this PC")
+		writeErr(w, http.StatusForbidden, "only available in the Coorbit window on this PC")
 		return
 	}
 	sh := sessionHash(r)
@@ -249,7 +249,7 @@ func (s *Server) helloChallenge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.cfg.Get().Lock.Mode != config.LockHello {
-		writeErr(w, http.StatusBadRequest, "Windows Hello isn't turned on for Orbit")
+		writeErr(w, http.StatusBadRequest, "Windows Hello isn't turned on for Coorbit")
 		return
 	}
 	nonce := auth.NewToken()
@@ -282,7 +282,7 @@ func (s *Server) takeNonce(sh, nonce string) bool {
 // dashboard session unlocked.
 func (s *Server) unlock(w http.ResponseWriter, r *http.Request) {
 	if !s.dashboardRequest(r) {
-		writeErr(w, http.StatusForbidden, "only available in the Orbit window on this PC")
+		writeErr(w, http.StatusForbidden, "only available in the Coorbit window on this PC")
 		return
 	}
 	var in struct {
@@ -295,7 +295,7 @@ func (s *Server) unlock(w http.ResponseWriter, r *http.Request) {
 	}
 	cfg := s.cfg.Get()
 	if !cfg.Locked() {
-		writeErr(w, http.StatusConflict, "Orbit isn't locked")
+		writeErr(w, http.StatusConflict, "Coorbit isn't locked")
 		return
 	}
 	if in.Hello {
@@ -303,7 +303,7 @@ func (s *Server) unlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if cfg.Lock.Mode == config.LockHello && s.opt.HelloAvailable() {
-		writeErr(w, http.StatusConflict, "use Windows Hello to unlock Orbit")
+		writeErr(w, http.StatusConflict, "use Windows Hello to unlock Coorbit")
 		return
 	}
 	g, unlock := s.lockedGuard()
@@ -332,7 +332,7 @@ func (s *Server) unlock(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) unlockHello(w http.ResponseWriter, r *http.Request, cfg config.Config, nonce string) {
 	if cfg.Lock.Mode != config.LockHello {
-		writeErr(w, http.StatusBadRequest, "Windows Hello isn't turned on for Orbit")
+		writeErr(w, http.StatusBadRequest, "Windows Hello isn't turned on for Coorbit")
 		return
 	}
 	if !s.takeNonce(sessionHash(r), nonce) {
@@ -347,7 +347,7 @@ func (s *Server) unlockHello(w http.ResponseWriter, r *http.Request, cfg config.
 	rc := http.NewResponseController(w) // the prompt may stay open longer than the server timeouts
 	rc.SetReadDeadline(time.Time{})
 	rc.SetWriteDeadline(time.Now().Add(helloTimeout + 10*time.Second))
-	ok, err := s.opt.VerifyUser("Unlock Orbit")
+	ok, err := s.opt.VerifyUser("Unlock Coorbit")
 	switch {
 	case errors.Is(err, platform.ErrUnsupported):
 		writeErr(w, http.StatusConflict, "Windows Hello isn't available — use your PIN")

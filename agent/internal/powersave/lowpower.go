@@ -158,7 +158,7 @@ func SudoersRule(user string) string {
 			}
 		}
 	}
-	return "# Orbit: Low Power Mode (power saver, Coding mode) without a password prompt. Remove this file to undo.\n" +
+	return "# Coorbit: Low Power Mode (power saver, Coding mode) without a password prompt. Remove this file to undo.\n" +
 		user + " ALL=(root) NOPASSWD: " + strings.Join(cmds, ", ") + "\n"
 }
 

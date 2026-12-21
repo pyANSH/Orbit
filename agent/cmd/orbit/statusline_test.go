@@ -68,7 +68,7 @@ func TestStatuslineMerge(t *testing.T) {
 		t.Fatalf("twice: %q %v", msg, err)
 	}
 	if _, err := writeStatusline(path, `"C:\Program Files\Orbit\Orbit.exe" statusline`, false, time.Now()); err != nil || strings.Contains(read(), cmd) {
-		t.Fatalf("Orbit moved: %v\n%s", err, read()) // its own line is updated
+		t.Fatalf("Coorbit moved: %v\n%s", err, read()) // its own line is updated
 	}
 	if _, err := writeStatusline(path, cmd, true, time.Now()); err != nil || strings.Contains(read(), "statusLine") {
 		t.Fatalf("uninstall: %v\n%s", err, read())

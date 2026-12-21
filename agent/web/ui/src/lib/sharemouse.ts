@@ -55,7 +55,7 @@ export function soundLine(d: ShareDevice, here: string): string {
     case 'offline': return `Starts when ${d.name} is online.`;
     case 'refused': return `${d.name} said no. Allow it there, on the question it shows or under Devices, then turn this off and on.`;
     case 'cant': return `${d.name} can't share what it plays right now.`;
-    case 'update': return `${d.name} needs a newer Orbit for this.`;
+    case 'update': return `${d.name} needs a newer Coorbit for this.`;
     case 'nooutput': return `${here} has nothing to play sound on.`;
     default: return `Connecting to ${d.name}.`;
   }
@@ -533,7 +533,7 @@ export const STATE_WORDS: Record<ShareState, { short: string; line: string }> = 
   ready: { short: 'Ready', line: 'Ready' },
   offline: { short: 'Offline', line: 'Offline. It works again once it’s back.' },
   setup: { short: 'Needs setting up', line: 'Set up Phone screen for this phone' }, // an older agent: no "why" (stateWords)
-  update: { short: 'Needs an update', line: 'Update Orbit on this device' },
+  update: { short: 'Needs an update', line: 'Update Coorbit on this device' },
   ask: { short: 'Will ask first', line: 'That PC will ask the first time the mouse arrives' },
   refused: { short: 'Not allowed', line: 'That PC doesn’t allow it. On that PC, turn on “Let my other PCs use their mouse and keyboard here” in Shared mouse and keyboard.' },
 };
@@ -547,7 +547,7 @@ export const SETUP_WORDS: Record<Via, { short: string; line: string }> = {
 // stateWords: a device's state in words, a phone's setup by its "why".
 export function stateWords(d: Pick<ShareDevice, 'state' | 'why' | 'kind'>): { short: string; line: string } {
   if (d.state === 'setup' && d.why) return SETUP_WORDS[d.why];
-  if (d.state === 'update' && d.kind === 'phone') return { short: STATE_WORDS.update.short, line: 'Update Orbit on this phone' };
+  if (d.state === 'update' && d.kind === 'phone') return { short: STATE_WORDS.update.short, line: 'Update Coorbit on this phone' };
   return STATE_WORDS[d.state];
 }
 

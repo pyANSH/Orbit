@@ -149,7 +149,7 @@ func (s *Server) authenticate(w http.ResponseWriter, r *http.Request, allowLocke
 		s.opt.Sleep(failDelay)
 		if n := s.fails.Add(key, now); n == maxFails {
 			logf("auth: %d failed attempts from %s (%s)", n, who, key)
-			s.notify(platform.Note{Security: true, Title: "Orbit blocked " + nonEmpty(who, key),
+			s.notify(platform.Note{Security: true, Title: "Coorbit blocked " + nonEmpty(who, key),
 				Text: "It tried to connect with a wrong or revoked pairing 10 times in a minute."})
 		}
 		writeErr(w, http.StatusUnauthorized, "unauthorized")

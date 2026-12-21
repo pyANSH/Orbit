@@ -162,7 +162,7 @@ struct SetupBar: View {
                 Button("Later", action: later)
                     .buttonStyle(.borderless)
                     .foregroundStyle(.secondary)
-                    .accessibilityHint("Hides Set up Orbit. The features count on Home opens it again.")
+                    .accessibilityHint("Hides Set up Coorbit. The features count on Home opens it again.")
             }
             .disabled(working)
             .font(.subheadline.weight(.medium))
@@ -245,7 +245,7 @@ struct SetupCountChip: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(c.text)
-        .accessibilityHint("Opens Set up Orbit")
+        .accessibilityHint("Opens Set up Coorbit")
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
             tick &+= 1
         }

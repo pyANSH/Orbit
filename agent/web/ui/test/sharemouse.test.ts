@@ -35,13 +35,13 @@ describe('what the agent sends', () => {
   test('how and needs (SHAREX-CONTRACT 3): an older agent is "edge" with nothing to allow', () => {
     expect(normShare({ can: true })).toMatchObject({ how: 'edge', needs: [] });
     const s = normShare({ can: true, how: 'keys', back: 'Control+Option+Esc', needs: [
-      { id: 'mac-accessibility', text: 'Allow Orbit in Accessibility.', action: 'open', command: 'ignored' },
+      { id: 'mac-accessibility', text: 'Allow Coorbit in Accessibility.', action: 'open', command: 'ignored' },
       { id: 'linux-input', text: 'Run this once.', action: 'copy', command: 'sudo true' },
       { id: 'no-command', text: 'Run this.', action: 'copy' }, { id: 'no-text', action: 'open' }, { id: 'odd', text: 'x', action: 'call' }, null,
     ] });
     expect(s.how).toBe('keys');
     expect(s.needs).toEqual([
-      { id: 'mac-accessibility', text: 'Allow Orbit in Accessibility.', action: 'open' },
+      { id: 'mac-accessibility', text: 'Allow Coorbit in Accessibility.', action: 'open' },
       { id: 'linux-input', text: 'Run this once.', action: 'copy', command: 'sudo true' },
     ]);
     expect(normShare({ can: false, needs: [{ id: 'a', text: 'b', action: 'open' }] }).needs).toEqual([]); // nothing to allow where it can't share
@@ -267,7 +267,7 @@ describe('phones: the way of control', () => {
     expect(stateWords(ph({ via: 'app', why: 'app' })).line).toBe('On the phone, turn on Control from your PC');
     expect(stateWords(ph({ via: 'adb', why: 'adb' })).line).toBe('Set up Wireless debugging for this phone');
     expect(stateWords(ph({})).line).toBe('Set up Phone screen for this phone'); // an older agent
-    expect(stateWords({ kind: 'phone', state: 'update' }).line).toBe('Update Orbit on this phone');
+    expect(stateWords({ kind: 'phone', state: 'update' }).line).toBe('Update Coorbit on this phone');
     const s = normShare({ screens: [{ index: 0, x: 0, y: 0, w: 2560, h: 1440 }], devices: [{ id: 'p', name: 'Pixel', kind: 'phone', tile: PHONE, state: 'setup', via: 'app', why: 'app' }] });
     expect(deviceLabel(s, s.devices[0])).toBe('Pixel, phone. Not placed. On the phone, turn on Control from your PC.');
   });

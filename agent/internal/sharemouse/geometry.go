@@ -196,7 +196,7 @@ func Check(screens []Screen, places []Place, tiles map[string]Size, names map[st
 		}
 		t, ok := tiles[p.ID]
 		if !ok {
-			return nil, &PlaceError{CodeUnknown, "One of the devices isn't one Orbit can share the mouse with."}
+			return nil, &PlaceError{CodeUnknown, "One of the devices isn't one Coorbit can share the mouse with."}
 		}
 		i, ok := screenAt(screens, p.Screen)
 		if !ok {

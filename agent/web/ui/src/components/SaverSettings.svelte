@@ -19,14 +19,14 @@
 </script>
 
 {#if v}
-  <h3 class="label">Orbit itself</h3>
+  <h3 class="label">Coorbit itself</h3>
   <div class="group">
-    <div class="row" id="s-saver"><Icon name="eco" /><span class="grow">Orbit power saver
-      <small>Orbit uses as little as it can: voice, meetings and animations pause, and it looks around less often. Your apps stay as they are.</small>
+    <div class="row" id="s-saver"><Icon name="eco" /><span class="grow">Coorbit power saver
+      <small>Coorbit uses as little as it can: voice, meetings and animations pause, and it looks around less often. Your apps stay as they are.</small>
       {#if v.on}<small class="on">On{v.since ? ` since ${since(v.since)}` : ''}{v.why === 'battery' ? ', for the low battery' : ''}.</small>{/if}
       {#if v.waiting.length}<small>{v.waiting.length} recorded {v.waiting.length === 1 ? 'meeting waits' : 'meetings wait'} for it to end, to be written up.</small>{/if}</span>
-      <button type="button" class="switch" role="switch" aria-checked={v.on} aria-label="Orbit power saver" disabled={saver.busy}
-        onclick={() => set({ on: !v.on }, v.on ? 'Orbit power saver off' : 'Orbit power saver on')}></button></div>
+      <button type="button" class="switch" role="switch" aria-checked={v.on} aria-label="Coorbit power saver" disabled={saver.busy}
+        onclick={() => set({ on: !v.on }, v.on ? 'Coorbit power saver off' : 'Coorbit power saver on')}></button></div>
     {#if v.hasBattery}
     <div class="row" id="s-saver-auto"><span class="grow">Turn on by itself on battery
       <small>{v.autoBelow ? `On at ${v.autoBelow}% or less on battery, off again on the charger.` : 'Off: only you turn it on.'}</small></span>

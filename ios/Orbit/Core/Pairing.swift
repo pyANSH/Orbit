@@ -80,9 +80,9 @@ struct PairLink: Equatable {
     static func explain(_ p: Problem) -> String {
         switch p {
         case .notPairing, .incomplete: return "That pairing code isn't valid. Show a new code on the PC."
-        case .newerVersion: return "That code is from a newer Orbit. Update Orbit on this iPhone."
+        case .newerVersion: return "That code is from a newer Coorbit. Update Coorbit on this iPhone."
         case .noTailscale: return "That code has no address this iPhone can use. Connect the PC to your home Wi-Fi, then show a new code."
-        case .notTailnet: return "That code points outside your Tailscale network, so Orbit won't use it."
+        case .notTailnet: return "That code points outside your Tailscale network, so Coorbit won't use it."
         }
     }
 }

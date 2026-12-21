@@ -13,7 +13,7 @@ import (
 // session (the page goes with it). Main thread only, like the dashboard window.
 
 const (
-	popTitle = "Orbit screen"
+	popTitle = "Coorbit screen"
 	popW     = 1280 // points, at most 85 % of the screen's visible area
 	popH     = 800
 	popMinW  = 480

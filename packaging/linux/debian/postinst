@@ -9,7 +9,7 @@ configure)
 	# Orbit listens on TCP 17800 on loopback + its Tailscale addresses only; let the tailnet in when ufw filters
 	# (ufw skips a rule that already exists). Remove with: ufw delete allow in on tailscale0 to any port 17800 proto tcp
 	if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q '^Status: active'; then
-		ufw allow in on tailscale0 to any port 17800 proto tcp comment 'Orbit (Tailscale only)' >/dev/null 2>&1 </dev/null || true
+		ufw allow in on tailscale0 to any port 17800 proto tcp comment 'Coorbit (Tailscale only)' >/dev/null 2>&1 </dev/null || true
 	fi
 	# Usually done by the hicolor-icon-theme / desktop-file-utils triggers already; harmless when it is.
 	if command -v gtk-update-icon-cache >/dev/null 2>&1; then
@@ -19,7 +19,7 @@ configure)
 		update-desktop-database -q /usr/share/applications >/dev/null 2>&1 || true
 	fi
 	if [ -z "$2" ]; then
-		echo "Orbit: start it from the app menu, or run 'systemctl --user enable --now orbit' to start it at login."
+		echo "Coorbit: start it from the app menu, or run 'systemctl --user enable --now orbit' to start it at login."
 	fi
 	;;
 abort-upgrade | abort-remove | abort-deconfigure) ;;

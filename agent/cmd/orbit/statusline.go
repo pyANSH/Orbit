@@ -126,12 +126,12 @@ func statusline(b []byte, now time.Time) (string, statusPost) {
 // orbitStatusRe recognises Orbit's own status line command, like orbitHookRe.
 var orbitStatusRe = regexp.MustCompile(`(?i)^\s*(?:"(?:[^"]*[\\/])?orbit(?:\.exe)?"|'(?:[^']*[\\/])?orbit(?:\.exe)?'|(?:[^\s"']*[\\/])?orbit(?:\.exe)?)\s+statusline\s*$`)
 
-var errForeignStatus = errors.New("there is another status line already, and Orbit doesn't replace it: take it out yourself first if you want Orbit's")
+var errForeignStatus = errors.New("there is another status line already, and Coorbit doesn't replace it: take it out yourself first if you want Coorbit's")
 
 func runStatuslineInstall(verb string, args []string, out io.Writer) int {
 	fs := flag.NewFlagSet("statusline "+verb, flag.ContinueOnError)
 	write := fs.Bool("write", false, "change Claude Code's settings file (default: only print)")
-	exe := fs.String("exe", "", "the Orbit program as Claude Code runs it (default: this one; from WSL: /mnt/c/…/Orbit.exe)")
+	exe := fs.String("exe", "", "the Coorbit program as Claude Code runs it (default: this one; from WSL: /mnt/c/…/Orbit.exe)")
 	settings := fs.String("settings", "", "the settings file (default: ~/.claude/settings.json)")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -146,7 +146,7 @@ func runStatuslineInstall(verb string, args []string, out io.Writer) int {
 	command := shellProg(cmpOr(strings.TrimSpace(*exe), hookExe())) + " statusline"
 	if !*write {
 		if verb == "uninstall" {
-			fmt.Fprintln(out, "Run again with --write to take Orbit's status line out of", path)
+			fmt.Fprintln(out, "Run again with --write to take Coorbit's status line out of", path)
 			return 0
 		}
 		b, _, _ := mergeStatusline(nil, command, false)
@@ -155,7 +155,7 @@ func runStatuslineInstall(verb string, args []string, out io.Writer) int {
 	}
 	msg, err := writeStatusline(path, command, verb == "uninstall", time.Now())
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "Orbit statusline:", err)
+		fmt.Fprintln(os.Stderr, "Coorbit statusline:", err)
 		return 1
 	}
 	fmt.Fprintln(out, msg)
@@ -190,23 +190,23 @@ func writeStatusline(path, command string, remove bool, now time.Time) (string, 
 	}
 	if !changed {
 		if remove {
-			return "Orbit's status line isn't in " + path + "; nothing changed.", nil
+			return "Coorbit's status line isn't in " + path + "; nothing changed.", nil
 		}
-		return "Orbit's status line is already in " + path + "; nothing changed.", nil
+		return "Coorbit's status line is already in " + path + "; nothing changed.", nil
 	}
 	backup, err := replaceFile(path, old, exists, next, now)
 	if err != nil {
 		return "", err
 	}
-	msg := "Set Orbit's status line in " + path + "."
+	msg := "Set Coorbit's status line in " + path + "."
 	if remove {
-		msg = "Took Orbit's status line out of " + path + "."
+		msg = "Took Coorbit's status line out of " + path + "."
 	}
 	if backup != "" {
 		msg += " The previous file is kept as " + backup + "."
 	}
 	if !remove {
-		msg += " Claude Code shows it after its next answer; Orbit gets the numbers once Claude Code is connected to it (its hooks or MCP server)."
+		msg += " Claude Code shows it after its next answer; Coorbit gets the numbers once Claude Code is connected to it (its hooks or MCP server)."
 	}
 	return msg, nil
 }

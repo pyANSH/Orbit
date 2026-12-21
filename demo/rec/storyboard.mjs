@@ -13,7 +13,7 @@ const mobile = fs.existsSync(mobilePath) ? JSON.parse(fs.readFileSync(mobilePath
 const mob = group => mobile.filter(m => m.group === group).map(m => ({ type: 'clip', ...m }));
 
 export const storyboard = [
-  { type: 'title', kicker: 'Orbit 2.0', title: 'All your devices.<br>One remote.', seconds: 5,
+  { type: 'title', kicker: 'Coorbit 2.0', title: 'All your devices.<br>One remote.', seconds: 5,
     sub: 'A tiny KDE-Connect-style app for your own devices over Tailscale: Windows PCs, Android phones, Wear OS watch and Bluetooth earbuds.',
     chips: ['Windows app + tray', 'Android app + widgets', 'Wear OS app + tile', 'Over Tailscale only', '~10 MB'] },
   scene('onboarding'),
@@ -45,7 +45,7 @@ export const storyboard = [
   feat('Pairing & security'),
   scene('security'), scene('pair'),
   feat('Footprint'),
-  { type: 'title', kicker: 'Orbit 2.0', title: 'Built. Signed. Ready.', seconds: 6,
-    sub: '<code>Orbit.exe</code> · <code>Orbit-arm64.exe</code> · <code>Orbit-phone.apk</code> · <code>Orbit-watch.apk</code>, in Downloads\\Orbit.',
+  { type: 'title', kicker: 'Coorbit 2.0', title: 'Built. Signed. Ready.', seconds: 6,
+    sub: '<code>Coorbit.exe</code> · <code>Coorbit-arm64.exe</code> · <code>Coorbit-phone.apk</code> · <code>Coorbit-watch.apk</code>, in Downloads\\Orbit.',
     chips: ['Full feature list: docs/FEATURES.md'] },
 ];

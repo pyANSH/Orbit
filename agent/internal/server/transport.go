@@ -407,7 +407,7 @@ func (s *Server) serveLAN(srv *http.Server, ip netip.Addr, ln net.Listener) {
 }
 
 // lanAskFirst is the transport's error while lanAuto waits for the user to allow it through the firewall.
-const lanAskFirst = "waiting for you to allow Orbit on this network"
+const lanAskFirst = "waiting for you to allow Coorbit on this network"
 
 // setLANPrompt records whether the dashboard should ask "Allow Orbit on your home network?" and tells it (a
 // "config" event) when that changes. Callers hold alt.mu.

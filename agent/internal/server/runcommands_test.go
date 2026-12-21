@@ -443,7 +443,7 @@ func TestPhoneRunNeedsThePermission(t *testing.T) {
 	re.setPerm("android-1", auth.PermRunSaved, auth.Allow)
 	re.req("PUT", "/api/pause", local, testKey, `{"hours":1}`)
 	if w := re.asPhone("POST", "/api/run/commands/"+id); w.Code != 503 {
-		t.Errorf("while Orbit is paused: %d %s", w.Code, w.Body)
+		t.Errorf("while Coorbit is paused: %d %s", w.Code, w.Body)
 	}
 	if re.count() != 1 {
 		t.Errorf("%d commands ran", re.count())

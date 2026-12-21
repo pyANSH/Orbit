@@ -12,14 +12,14 @@ packaging/linux/build-deb.sh dist amd64   # just one package, using the dashboar
 Needs Go, `dpkg-deb` and `curl` (any Linux or WSL; no root, no fakeroot). ImageMagick (`convert`) adds the smaller icon
 sizes; without it the package ships the 256x256 icon only. Environment: `VERSION` (a `-` becomes `~` in the
 Debian version, so `4.7.0-beta` sorts before `4.7.0`), `SOURCE_DATE_EPOCH`, `ORBIT_URL` (Homepage), `MAINTAINER`
-(the default `Orbit contributors <orbit@localhost>` is a placeholder: forks and distributors set their own). The
+(the default `Coorbit contributors <orbit@localhost>` is a placeholder: forks and distributors set their own). The
 build is reproducible: same source, Go, `VERSION` and `SOURCE_DATE_EPOCH` give the same .deb.
 
-AppImage: `./build.sh linux` also builds `dist/Orbit-<version>-{x86_64,aarch64}.AppImage` when `APPIMAGETOOL`
+AppImage: `./build.sh linux` also builds `dist/Coorbit-<version>-{x86_64,aarch64}.AppImage` when `APPIMAGETOOL`
 points at [appimagetool](https://github.com/AppImage/appimagetool/releases) (an AppImage itself: download, `chmod
 +x`, no install) or `appimagetool` is on PATH. Recipe and limits: `appimage/build-appimage.sh`.
 
-Orbit doesn't update itself: apt updates the package from a new `.deb`, an AppImage is replaced by a new download.
+Coorbit doesn't update itself: apt updates the package from a new `.deb`, an AppImage is replaced by a new download.
 
 ## What's in the .deb
 
@@ -42,11 +42,11 @@ on GNOME); suggests `tailscale`, `ffmpeg`, `xdotool`, `power-profiles-daemon`.
 
 ## Firewall (ufw)
 
-Orbit listens on TCP 17800 on loopback and the Tailscale addresses only. When ufw is installed and active at
+Coorbit listens on TCP 17800 on loopback and the Tailscale addresses only. When ufw is installed and active at
 install time, `postinst` adds
 
 ```sh
-ufw allow in on tailscale0 to any port 17800 proto tcp comment 'Orbit (Tailscale only)'
+ufw allow in on tailscale0 to any port 17800 proto tcp comment 'Coorbit (Tailscale only)'
 ```
 
 It never turns ufw on, and a failure there never fails the install. If you enable ufw later, run that line
@@ -54,7 +54,7 @@ yourself (with sudo). `apt purge orbit` deletes the rule again; `apt remove` kee
 
 ## Input without the RemoteDesktop portal (optional uinput rule)
 
-Orbit types and moves the pointer through the RemoteDesktop portal. On desktops without it, it can fall back to
+Coorbit types and moves the pointer through the RemoteDesktop portal. On desktops without it, it can fall back to
 `/dev/uinput`, which the logged-in user can't open by default. The package ships a rule for that but doesn't
 install it, because it lets every program of the user at the seat inject input:
 

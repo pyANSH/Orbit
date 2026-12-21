@@ -218,9 +218,9 @@ func upgradeHooks(now time.Time) []string {
 		msg, err := upgradeHookFile(a, defaultHookFile(a), now)
 		switch {
 		case err != nil:
-			log.Printf("agent hooks: couldn't update Orbit's %s hooks: %v", a, err)
+			log.Printf("agent hooks: couldn't update Coorbit's %s hooks: %v", a, err)
 		case msg != "":
-			log.Printf("agent hooks: updated Orbit's %s hooks to this version: %s", a, msg)
+			log.Printf("agent hooks: updated Coorbit's %s hooks to this version: %s", a, msg)
 			done = append(done, a)
 		}
 	}

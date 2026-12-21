@@ -82,7 +82,7 @@ function xhrSend<T>(url: string, body: Blob, o: { name?: string; onp?: (loaded: 
       if (x.status >= 200 && x.status < 300 && o.ok(j)) resolve(j);
       else reject(new ApiError(j?.error || (x.status === 413 ? 'Too big for the vault (512 MB at most)' : `Upload failed (${x.status})`), { status: x.status }));
     };
-    x.onerror = () => { done(); reject(new ApiError('Can’t reach Orbit', { network: true })); };
+    x.onerror = () => { done(); reject(new ApiError('Can’t reach Coorbit', { network: true })); };
     x.onabort = () => { done(); reject(new ApiError('Cancelled', { cancelled: true })); };
     x.send(body);
   });
@@ -318,7 +318,7 @@ export function syncStatus(info: Pick<VaultInfo, 'sync'> | null | undefined, now
   if (!info) return null;
   const peers = info.sync?.peers || [];
   if (!info.sync?.on) return { tone: 'off', text: 'Sync is off', detail: 'Notes stay on this PC. Turn sync on in Settings → Notes.' };
-  if (!peers.length) return { tone: 'off', text: 'Only on this PC', detail: 'Pair another PC running Orbit to keep the same notes there.' };
+  if (!peers.length) return { tone: 'off', text: 'Only on this PC', detail: 'Pair another PC running Coorbit to keep the same notes there.' };
   const bad = peers.filter((p) => p.lastError), good = peers.filter((p) => !p.lastError);
   const pending = peers.reduce((n, p) => n + (p.pending || 0), 0);
   const lines = peers.map((p) => `${p.name}: ${p.lastError || (peerTime(p) ? `synced ${fmtWhen(peerTime(p), now)}` : 'not synced yet')}${p.pending ? ` · ${p.pending} to go` : ''}`).join('\n');

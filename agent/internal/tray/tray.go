@@ -49,9 +49,9 @@ type Handler struct {
 // powerLabel is the "Turn Orbit off" item's title.
 func powerLabel(off bool) string {
 	if off {
-		return "Turn Orbit on"
+		return "Turn Coorbit on"
 	}
-	return "Turn Orbit off"
+	return "Turn Coorbit off"
 }
 
 // Scene is one entry of the "Scenes" submenu.

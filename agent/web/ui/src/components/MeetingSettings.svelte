@@ -27,7 +27,7 @@
       <span class="seg" role="group" aria-label="When a call starts">
         {#each MEET_AUTO as a (a.mode)}<button type="button" aria-pressed={meetAuto(m) === a.mode} disabled={busy} onclick={() => save({ autoMode: a.mode as MeetAuto })}>{a.label}</button>{/each}
       </span></div>
-    <div class="row" id="s-voice-record"><Icon name="film" /><span class="grow">Recording<small>{m.record ? 'On. The sound, transcript and notes are kept in Orbit Notes.' : 'Off. Orbit follows the meeting and keeps nothing.'}</small></span>
+    <div class="row" id="s-voice-record"><Icon name="film" /><span class="grow">Recording<small>{m.record ? 'On. The sound, transcript and notes are kept in Coorbit Notes.' : 'Off. Coorbit follows the meeting and keeps nothing.'}</small></span>
       <button type="button" class="btn sm press" onclick={() => openSheet('settings', 'voice-record-on')}>Change in Voice</button></div>
   </div>
 

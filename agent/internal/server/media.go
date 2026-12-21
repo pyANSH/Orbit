@@ -431,7 +431,7 @@ func (s *Server) outputTarget(id string) (model.Device, *apiError) {
 	case dev.Source == "self":
 		return dev, nil
 	case !dev.Agent || dev.Note == "not paired":
-		return dev, &apiError{http.StatusBadRequest, "only PCs running Orbit switch outputs from here"}
+		return dev, &apiError{http.StatusBadRequest, "only PCs running Coorbit switch outputs from here"}
 	}
 	return dev, nil
 }
@@ -472,7 +472,7 @@ func (s *Server) relay(w http.ResponseWriter, ctx context.Context, dev model.Dev
 	case resp.StatusCode == http.StatusUnauthorized:
 		writeErr(w, http.StatusBadGateway, dev.Name+" no longer accepts this PC — pair them again")
 	case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusMethodNotAllowed:
-		writeErr(w, http.StatusNotImplemented, "Update Orbit on "+dev.Name+" to control its media")
+		writeErr(w, http.StatusNotImplemented, "Update Coorbit on "+dev.Name+" to control its media")
 	case err != nil || !json.Valid(data):
 		writeErr(w, http.StatusBadGateway, "Unexpected reply from "+dev.Name)
 	default:

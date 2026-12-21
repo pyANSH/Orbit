@@ -82,7 +82,7 @@ func TestSyncPlayStart(t *testing.T) {
 	e.srv.markOrbitMedia()
 	clk.add(4 * time.Second)
 	if e.srv.observeMedia(playing("Spotify")) != nil {
-		t.Fatal("a play-start Orbit caused was sent")
+		t.Fatal("a play-start Coorbit caused was sent")
 	}
 	e.srv.observeMedia(paused)
 	clk.add(2 * time.Second) // 6 s after the command: the user's own
@@ -457,8 +457,8 @@ func TestSyncDNDSecurity(t *testing.T) {
 		t.Fatal("not following")
 	}
 	e.srv.notify(platform.Note{Title: "quiet"})
-	e.srv.notify(platform.Note{Title: "Orbit blocked x", Security: true})
-	if got := e.desk.titles(); !slices.Equal(got, []string{"Orbit blocked x"}) {
+	e.srv.notify(platform.Note{Title: "Coorbit blocked x", Security: true})
+	if got := e.desk.titles(); !slices.Equal(got, []string{"Coorbit blocked x"}) {
 		t.Fatalf("toasts %v", got)
 	}
 }
@@ -628,7 +628,7 @@ func TestIslandConfigAPI(t *testing.T) {
 		}
 	}
 	if put(`{"island":{"accent":""}}`) != 200 || look().Accent != 0 || e.cfg.Get().Island.Accent != "" {
-		t.Fatal("accent: Same as Orbit refused")
+		t.Fatal("accent: Same as Coorbit refused")
 	}
 	if put(`{"island":{"rest":"hidden"}}`) != 200 || e.cfg.Get().Island.Bar || look().Rest != platform.RestHidden {
 		t.Fatal("rest hidden: the bar is still on")

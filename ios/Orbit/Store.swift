@@ -175,7 +175,7 @@ final class Store: ObservableObject {
         }
         let ping = try await AgentClient(host: h, port: input.port).ping()
         guard ping.app == "orbit", PairLink.validID(ping.id) else {
-            throw APIError(message: "That address isn't running Orbit.", kind: .badAnswer)
+            throw APIError(message: "That address isn't running Coorbit.", kind: .badAnswer)
         }
         return PairLink(id: ping.id, name: ping.name ?? ping.id, host: h, port: input.port,
                         code: code.trimmingCharacters(in: .whitespaces))

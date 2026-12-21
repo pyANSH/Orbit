@@ -576,7 +576,7 @@ func TestMacShareNeeds(t *testing.T) {
 		t.Errorf("%+v", n)
 	}
 	n = macShareNeeds(true, false, false, true)
-	if len(n) != 1 || n[0].ID != NeedMacInputMonitoring || !strings.Contains(n[0].Text, "quit and reopen Orbit") {
+	if len(n) != 1 || n[0].ID != NeedMacInputMonitoring || !strings.Contains(n[0].Text, "quit and reopen Coorbit") {
 		t.Errorf("asked: %+v", n)
 	}
 }

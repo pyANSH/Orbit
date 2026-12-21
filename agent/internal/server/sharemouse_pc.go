@@ -875,7 +875,7 @@ func (s *Server) shareIn(w http.ResponseWriter, r *http.Request) {
 				in.leave(false)
 			}
 			if !s.cfg.Get().ShareMouse.Accept || s.paused() {
-				why = "this PC takes no mouse now (turned off, or Orbit is paused)"
+				why = "this PC takes no mouse now (turned off, or Coorbit is paused)"
 				return // the deferred end releases everything
 			}
 			if dv, ok := s.cfg.Get().Device(p.DeviceID); !ok || peerFor(dv).Can(auth.PermScreenControl) == auth.Deny {

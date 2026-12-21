@@ -18,7 +18,7 @@ import (
 // and the hovered pill opens to the controls card with its buttons as click targets, above the idle text (a quiet
 // card doesn't hide it). ORBIT_RENDER_PILLS=<dir> also writes them as PNGs for a look.
 var (
-	testHeldPill      = IslandMini{Icon: "pause", Title: "Orbit paused listening to the meeting", Text: "Paused", Accent: "warn", Steady: true}
+	testHeldPill      = IslandMini{Icon: "pause", Title: "Coorbit paused listening to the meeting", Text: "Paused", Accent: "warn", Steady: true}
 	testVoiceHeldPill = IslandMini{Icon: "pause", Title: "Voice commands are paused", Text: "Voice paused", Accent: "warn", Steady: true}
 	testRecControls   = IslandCard{ID: "voice-meeting-controls", Kind: "info", Icon: "record", Title: "Recording this meeting",
 		Text: "Copy the consent message to share it", Accent: "bad", Quiet: true,

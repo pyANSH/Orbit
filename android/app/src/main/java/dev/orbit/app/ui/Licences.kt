@@ -69,7 +69,7 @@ fun LicencesSheet(onDismiss: () -> Unit) {
                 Column(Modifier.padding(top = 4.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Open-source licences", style = MaterialTheme.typography.titleLarge, color = c.text)
                     Text(
-                        "Copyright © Ayan Shrivastava (@pyANSH) and the Orbit contributors. Orbit is free software under the GNU General Public License, " +
+                        "Copyright © Ayan Shrivastava (@pyANSH) and the Coorbit contributors. Coorbit is free software under the GNU General Public License, " +
                             "version 3 or later, and comes with no warranty. " +
                             "It uses the open-source components listed here, under their own licences.",
                         style = MaterialTheme.typography.bodyMedium, color = c.muted,

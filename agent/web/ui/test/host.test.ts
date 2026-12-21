@@ -19,11 +19,11 @@ test('hostOS: the boot JSON wins, the user agent is the fallback', () => {
 test('hostWords: Mac and Windows wording', () => {
   const m = hostWords('darwin'), w = hostWords('windows');
   expect(m).toMatchObject({ mac: true, osName: 'macOS', here: 'this Mac', Here: 'This Mac', tray: 'menu bar', hello: 'Touch ID', helloShort: 'Touch ID', login: 'Open at Login', mod: '⌘' });
-  expect(m.trayIcon).toBe('the Orbit icon in the menu bar');
+  expect(m.trayIcon).toBe('the Coorbit icon in the menu bar');
   expect(m.lanAsk).toBe('macOS may ask to allow incoming connections');
   expect(m.log).toMatch(/^~\/Library\/Application Support\/Orbit\//);
   expect(w).toMatchObject({ mac: false, osName: 'Windows', here: 'this PC', Here: 'This PC', tray: 'tray', hello: 'Windows Hello', helloShort: 'Hello', login: 'Start with Windows', mod: 'Ctrl' });
-  expect(w.trayIcon).toBe('the Orbit icon in the taskbar tray');
+  expect(w.trayIcon).toBe('the Coorbit icon in the taskbar tray');
   expect(w.log).toBe('%LOCALAPPDATA%\\Orbit\\orbit.log');
   expect(hostWords('')).toEqual(w);
   // the home-network note on network profiles: Windows only

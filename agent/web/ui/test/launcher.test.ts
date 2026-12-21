@@ -3,7 +3,7 @@
 import { expect, test } from 'vitest';
 import { deviceIntent, intentArg, isThenable, parseSheetIntent, sheetIntent, sizeReport } from '../src/lib/launcher';
 
-test('sheetIntent: what the launcher asks the Orbit window to open', () => {
+test('sheetIntent: what the launcher asks the Coorbit window to open', () => {
   expect(sheetIntent('settings')).toBe('sheet:settings');
   expect(sheetIntent('settings', 'pair')).toBe('sheet:settings:pair');
   expect(sheetIntent('rules')).toBe('sheet:rules');
@@ -17,7 +17,7 @@ test('sheetIntent: what the launcher asks the Orbit window to open', () => {
   expect(sheetIntent('')).toBe('');
 });
 
-test('parseSheetIntent: the Orbit window reads them back, strictly', () => {
+test('parseSheetIntent: the Coorbit window reads them back, strictly', () => {
   expect(parseSheetIntent('sheet:settings')).toEqual({ sheet: 'settings', arg: '' });
   expect(parseSheetIntent('sheet:settings:pair')).toEqual({ sheet: 'settings', arg: 'pair' });
   expect(parseSheetIntent('sheet:mirror:ph:2')).toEqual({ sheet: 'mirror', arg: 'ph:2' }); // ids may hold ":"

@@ -122,7 +122,7 @@ func TestClaudeNotesTools(t *testing.T) {
 	if st := claudecode.ToolStatus("mcp__orbit-notes__notes_search"); st != "Reading your notes…" {
 		t.Fatalf("status %q", st)
 	}
-	if l := logs(); strings.Contains(l, "can't read Orbit Notes") || strings.Contains(l, "42,000") {
+	if l := logs(); strings.Contains(l, "can't read Coorbit Notes") || strings.Contains(l, "42,000") {
 		t.Fatalf("log %q", l)
 	}
 
@@ -323,7 +323,7 @@ func TestClaudeNotesToolsCant(t *testing.T) {
 	if len(o.AddDirs) != 0 || o.MCPConfig != "" || len(o.MCPServers) != 0 {
 		t.Fatalf("options %+v", o)
 	}
-	if l := logs(); !strings.Contains(l, "voice: Claude Code can't read Orbit Notes: Windows programs can't be started there (WSL's interop is off)") {
+	if l := logs(); !strings.Contains(l, "voice: Claude Code can't read Coorbit Notes: Windows programs can't be started there (WSL's interop is off)") {
 		t.Fatalf("log %q", l)
 	}
 	if left, _ := filepath.Glob(filepath.Join(claudeDir(), "ask-*")); len(left) != 0 {

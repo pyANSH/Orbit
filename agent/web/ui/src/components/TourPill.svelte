@@ -16,9 +16,9 @@
 </script>
 
 <div class="tp" class:mini class:away={!!toastState.cur}>
-  <button type="button" class="go press" onclick={() => openGuide('tour')} aria-label="What can Orbit do? Take the tour" title="What can Orbit do?">
+  <button type="button" class="go press" onclick={() => openGuide('tour')} aria-label="What can Coorbit do? Take the tour" title="What can Coorbit do?">
     <span class="orb" aria-hidden="true"><i></i></span>
-    <span class="tx">What can Orbit do?</span>
+    <span class="tx">What can Coorbit do?</span>
   </button>
   <button type="button" class="x press" onclick={hide} aria-label="Hide the tour button" title="Hide"><Icon name="close" size={12} stroke={2.4} /></button>
 </div>

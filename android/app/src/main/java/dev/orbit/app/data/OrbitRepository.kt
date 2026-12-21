@@ -1044,7 +1044,7 @@ class OrbitRepository private constructor(private val app: Context) {
 
     private fun mediaOutcome(r: ApiResult<ActionResult>, d: Device): ActionOutcome = when (r) {
         is ApiResult.Ok -> ActionOutcome(r.value.ok, r.value.message?.takeIf { it.isNotBlank() } ?: if (r.value.ok) "Sent" else "${d.name}: failed")
-        is ApiResult.Err -> ActionOutcome(false, if (r.code == 404) "Update Orbit on your PC for media controls" else r.message)
+        is ApiResult.Err -> ActionOutcome(false, if (r.code == 404) "Update Coorbit on your PC for media controls" else r.message)
     }
 
     /** `GET /api/audio/outputs` of paired PC [deviceId] (PROTOCOL 22.3). */
@@ -1085,7 +1085,7 @@ class OrbitRepository private constructor(private val app: Context) {
      * Confirmation (hold) and app-lock auth are the caller's. Records usage.
      */
     suspend fun runQuick(q: QuickAction, delaySec: Int = 0): QuickOutcome = when (q) {
-        is QuickAction.SendClipboard -> QuickOutcome(false, "Open Orbit to send the clipboard")
+        is QuickAction.SendClipboard -> QuickOutcome(false, "Open Coorbit to send the clipboard")
         is QuickAction.RunScene -> runScene(q.sceneId).let { QuickOutcome(it.ok, it.message) }
         // A saved command (PROTOCOL 57): started by its id; how it ends shows in its row and its sheet.
         is QuickAction.SavedCommand -> PcCommands.get(app).let { cmds ->
@@ -1097,7 +1097,7 @@ class OrbitRepository private constructor(private val app: Context) {
         is QuickAction.OnDevice, is QuickAction.AllPcs -> coroutineScope {
             val st = _state.value
             val label = (q as? QuickAction.OnDevice)?.action ?: (q as QuickAction.AllPcs).action
-            if (Actions.isScreen(label)) return@coroutineScope QuickOutcome(false, "Open Orbit to view the screen")
+            if (Actions.isScreen(label)) return@coroutineScope QuickOutcome(false, "Open Coorbit to view the screen")
             val targets = Quick.targets(q, st.devices)
             if (targets.isEmpty()) {
                 return@coroutineScope QuickOutcome(false, if (q is QuickAction.AllPcs) "No PC online" else "Device not found")
@@ -1190,7 +1190,7 @@ class OrbitRepository private constructor(private val app: Context) {
             }
         }
         val paths = listOfNotNull(local.await()) + remote.awaitAll().filterNotNull()
-        if (paths.isEmpty()) ActionOutcome(false, "Can't wake it: no PC with Orbit is online, and this phone isn't on the home network")
+        if (paths.isEmpty()) ActionOutcome(false, "Can't wake it: no PC with Coorbit is online, and this phone isn't on the home network")
         else ActionOutcome(true, "Wake sent via " + paths.joinToString(" + "))
     }
 
@@ -1219,10 +1219,10 @@ class OrbitRepository private constructor(private val app: Context) {
         val h = host.trim().removeSuffix(".")
         if (!Tailnet.isAcceptableHost(h)) return null to "Use the PC's Tailscale address (100.x.y.z) or its Tailscale name"
         val ping = links.tailnetPing(h, port, PING_TIMEOUT)
-        if (ping is ApiResult.Err) return null to "Can't reach Orbit at $h: ${ping.message}"
+        if (ping is ApiResult.Err) return null to "Can't reach Coorbit at $h: ${ping.message}"
         val p: Ping = (ping as ApiResult.Ok).value
         // The id decides whether this replaces an existing pairing ("Replace pairing" dialog): it must be a real one.
-        if (p.id.isBlank() || p.id.length > 64) return null to "$h didn't answer as Orbit. If it runs Orbit, update it there."
+        if (p.id.isBlank() || p.id.length > 64) return null to "$h didn't answer as Coorbit. If it runs Coorbit, update it there."
         return PairInfo(p.id, p.name.ifBlank { h }, h, port, code) to null
     }
 
@@ -1251,7 +1251,7 @@ class OrbitRepository private constructor(private val app: Context) {
         val name = resp.agentName.trim().filterNot { it.isISOControl() }.take(64).ifBlank { info.name }
         val old = s.agent(resp.agentId)
         if (old != null && !(confirmedReplace && resp.agentId == info.id)) {
-            return ActionOutcome(false, "${old.name} is already paired. To replace that pairing, scan its code in Orbit (Settings → Pair a device)")
+            return ActionOutcome(false, "${old.name} is already paired. To replace that pairing, scan its code in Coorbit (Settings → Pair a device)")
         }
         val peer = (old?.links ?: PeerLinks()).merge(info)
         // A QR without a Tailscale address (home-network pairing) keeps the Tailscale address already known.

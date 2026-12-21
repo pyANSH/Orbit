@@ -365,7 +365,7 @@ func (s *Server) fetchShot(ctx context.Context, dev model.Device, in shotReq) ([
 	case http.StatusUnauthorized:
 		return nil, &apiError{http.StatusBadGateway, "this PC isn't paired with " + dev.Name + " — pair them first"}
 	case http.StatusNotFound, http.StatusMethodNotAllowed:
-		return nil, &apiError{http.StatusNotImplemented, "Update Orbit on " + dev.Name + " to take screenshots"}
+		return nil, &apiError{http.StatusNotImplemented, "Update Coorbit on " + dev.Name + " to take screenshots"}
 	default:
 		var e struct {
 			Error string `json:"error"`

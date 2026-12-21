@@ -107,7 +107,7 @@ func TestXwSetupWire(t *testing.T) {
 
 // setupOK is a server's successful setup answer with one screen whose root is root.
 func setupOK(root uint32) []byte {
-	vendor := "Orbit test"
+	vendor := "Coorbit test"
 	var extra []byte
 	h := make([]byte, 32)
 	binary.LittleEndian.PutUint16(h[16:], uint16(len(vendor)))

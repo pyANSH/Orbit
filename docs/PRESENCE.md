@@ -1,7 +1,7 @@
 # Presence: at the PC or away
 
 Agents (MCP `reach_me`) put things on this screen while the user is at the PC and ring their phone when they're
-away. This file describes how Orbit decides.
+away. This file describes how Coorbit decides.
 
 ## 1. Signals
 
@@ -12,7 +12,7 @@ away. This file describes how Orbit decides.
   (dBm) once a second, notes its access point (BSSID, which needs location), and checks Bluetooth reach. It answers
   with `POST /api/presence/report {id, dbm[], ap, bt, btWhy, screen}`. The benchmark stored for each phone is the mean, the
   SD, the min and max, the AP and `bt`. It is saved in `presence.json` next to the config.
-- **Bluetooth reach.** The phone tries an RFCOMM connect to the PC's Orbit service (bonded PC, stored address) and
+- **Bluetooth reach.** The phone tries an RFCOMM connect to the PC's Coorbit service (bonded PC, stored address) and
   closes it at once. A successful connect means the phone is in Bluetooth range. Windows doesn't expose RSSI for a
   classic link, so this is only a yes/no (the BLE signal below adds distance). It tries the authenticated socket, then the insecure one. `bt` is null
   when it can't be checked (no address, not paired, no Nearby devices permission, radio off); `btWhy` then says why,
@@ -24,7 +24,7 @@ away. This file describes how Orbit decides.
   stored in the benchmark as `ble` and shown as `phone.ble` / `phone.deskBle`. Nothing is heard (and the rule below
   is skipped) when the phone doesn't advertise from its paired address: the Android app doesn't advertise yet, so
   this only works when the phone's own adverts carry its identity address, which Windows reports for LE-bonded
-  devices. A phone-side beacon (advertise Orbit's service UUID during a probe) needs Android's
+  devices. A phone-side beacon (advertise Coorbit's service UUID during a probe) needs Android's
   `BLUETOOTH_ADVERTISE` runtime permission and is left for a later Android change. macOS and Linux: not yet.
 - **Probe.** When the PC is idle, a presence query sends `presence_probe {samples: 3}` and waits up to 10 s.
 - **Inbox poll.** Every inbox long poll (≤ 25 s apart) carries `?wifi=<dBm>&ap=<bssid>&screen=0|1`. It is the
@@ -34,7 +34,7 @@ away. This file describes how Orbit decides.
 
 1. Input in the last 2 min means **at the PC**.
 2. Phone off Wi-Fi means **away**.
-3. If there's no benchmark or no phone data, Orbit goes by input alone: idle under 10 min means at the PC.
+3. If there's no benchmark or no phone data, Coorbit goes by input alone: idle under 10 min means at the PC.
 4. Phone on a different AP than the benchmark means **away**.
 5. Bluetooth reachable at the desk but not now means **away**.
 5b. The phone's BLE advertisements heard more than 12 dB weaker than at the desk mean **away** (only when both the
@@ -46,8 +46,8 @@ away. This file describes how Orbit decides.
 
 ## 3. API
 
-- `GET /api/x/v1/presence` (Orbit's MCP server, docs/PROTOCOL.md 40; 12 a minute, then 429) returns `{atPC, confident, reason, idleSec, calibrated, phone?}`.
-- `POST /api/x/v1/presence/calibrate` (Orbit's MCP server, 3 a minute) and `POST /api/presence/calibrate` (local) return `{saved}`
+- `GET /api/x/v1/presence` (Coorbit's MCP server, docs/PROTOCOL.md 40; 12 a minute, then 429) returns `{atPC, confident, reason, idleSec, calibrated, phone?}`.
+- `POST /api/x/v1/presence/calibrate` (Coorbit's MCP server, 3 a minute) and `POST /api/presence/calibrate` (local) return `{saved}`
   after up to 45 s.
 - `GET /api/presence` (local) returns `{presence, desk}`.
 - `POST /api/presence/report` (paired phone) answers a probe. An unknown or expired id gets 404.

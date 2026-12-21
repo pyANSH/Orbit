@@ -21,9 +21,9 @@ const ALL: Check[] = [
 ];
 
 describe('setup', () => {
-  test('two pages: what to use Orbit for (with this PC), then the phone', () => {
+  test('two pages: what to use Coorbit for (with this PC), then the phone', () => {
     expect(PAGES).toEqual(['pc', 'phone']);
-    expect(PAGE_TITLE).toEqual({ pc: 'What do you want to use Orbit for?', phone: 'Add your phone' });
+    expect(PAGE_TITLE).toEqual({ pc: 'What do you want to use Coorbit for?', phone: 'Add your phone' });
   });
   test('page 1 lists only the rows the picked features need', () => {
     expect(pageOneRows(ALL, (id) => id !== 'firewall').map((r) => r.id)).toEqual(['autostart']);

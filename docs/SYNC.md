@@ -78,11 +78,11 @@ Config (`island`, PUT partial like the rest; defaults in brackets):
 | `background` ["art"] | `art` (follows the music), `dark`, `light`, `system` or `glass` (see-through) (2f) |
 | `outline` ["thin"] | `none`, `thin`, `accent` (a ring in the accent) or `glow` (2f; Windows only for now) |
 | `corners` ["round"] | `round`, `soft` or `square` (2f) |
-| `accent` [""] | the island's accent as `"#rrggbb"`; `""` is Same as Orbit (2f). Any other value is refused |
+| `accent` [""] | the island's accent as `"#rrggbb"`; `""` is Same as Coorbit (2f). Any other value is refused |
 | `showTime` [false] | the resting shape shows the time (24-hour, "14:05") in every look (2f). Off: just the small bar. Windows only for now: the Mac ignores it |
 | `showDate` [false] | with `showTime`, the date before the time, short and in the user's own words and order ("Tue 8 Dec · 21:15", "Tue, Dec 8 · 9:15 PM"); on the Mac in the left wing beside a notch (2f). Ignored without `showTime` |
 | `batteryRing` [true] | the battery ring (2e); `false` turns it off wherever `batteryRingAt` points |
-| `batteryRingAt` ["taskbar"] | where the battery ring shows (2e, Windows): `taskbar` (Orbit's notification-area icon becomes the ring; the default since 4.9) or `island` (the island's right, in every look). Any other value is refused; a missing or unknown stored value is `taskbar`. Dashboard → Settings → Island → *Battery ring*: In the taskbar / On the island / Off (= `batteryRing` false, the place kept). The Mac and Linux ignore it |
+| `batteryRingAt` ["taskbar"] | where the battery ring shows (2e, Windows): `taskbar` (Coorbit's notification-area icon becomes the ring; the default since 4.9) or `island` (the island's right, in every look). Any other value is refused; a missing or unknown stored value is `taskbar`. Dashboard → Settings → Island → *Battery ring*: In the taskbar / On the island / Off (= `batteryRing` false, the place kept). The Mac and Linux ignore it |
 | `floatShortcuts` [true] | Home's shortcuts float in their own pill beside the open island, in every player (2f: *Beside it*); off = in the island (*In the island*). Windows only for now |
 | `floatStatus` [true] | what is on (voice listening or paused, a meeting heard, recorded or paused with its time, Claude thinking) shows on the island's right: closed, four dots at the bar's right end; open, icons in a pill, the mirror of `floatShortcuts`, with voice commands' mic (PROTOCOL 49.19); a click opens that icon's controls. Off = in the island as before. Dashboard → Settings → Island → *Status on the right*. Windows only for now |
 | `answerStay` ["read"] | how long Claude's answers stay on the island (PROTOCOL 49.19): `read` (6 s + 0.35 s a word, 10 s to 2 min, held while pointed at) or `closed` (until closed). Any other value is refused; a missing or unknown stored value is `read`. Dashboard → Settings → Island → *Answers stay* |
@@ -289,20 +289,20 @@ the text colour normally, amber at 30 % or less, red at 15 % or less, green whil
 mouse on the ring names them in the text column (a column per device: name, level, a bolt while charging); the
 window title (screen readers) lists them too. `island.batteryRing` off hides it.
 
-**In the taskbar.** With `island.batteryRingAt` `taskbar` the island doesn't draw the ring; Orbit's tray icon becomes it instead, whether or not the media island is on: the same
-arcs, order and tones on a faint track around a small Orbit dot, the dot and normal arcs in the taskbar's text colour
+**In the taskbar.** With `island.batteryRingAt` `taskbar` the island doesn't draw the ring; Coorbit's tray icon becomes it instead, whether or not the media island is on: the same
+arcs, order and tones on a faint track around a small Coorbit dot, the dot and normal arcs in the taskbar's text colour
 (white on a dark taskbar, near-black on a light one, from `SystemUsesLightTheme`). The tooltip's first line names the
 levels ("Pixel 8 64% · Buds 40% · This PC 81% charging"; names shortened, then left out, to fit the 127-character
-tooltip), then Orbit's usual status when both fit. No device with a battery: the normal Orbit icon. The icon is drawn
+tooltip), then Coorbit's usual status when both fit. No device with a battery: the normal Coorbit icon. The icon is drawn
 in pure Go (`platform/trayring.go`, anti-aliased) at 16, 20, 24, 32, 40, 48 and 64 px into one `.ico` with PNG
 entries — the tray library loads the icon at the large-icon size and the shell halves it, so both sets are native —
 and only when what it shows changes: each level to the nearest 5 %, its tone, the taskbar's theme (checked on the
-island's refresh, no timer of its own). The tray library writes each icon to `%TEMP%\systray_temp_icon_<md5>`; Orbit
+island's refresh, no timer of its own). The tray library writes each icon to `%TEMP%\systray_temp_icon_<md5>`; Coorbit
 deletes the previous ring's file when it changes. Agent: `server/media_island.go` → `platform.SetTrayBatteries` →
 `tray.SetRing`. `ORBIT_TRAY_PREVIEW=<dir> go test -run TrayRingPreview ./internal/platform` writes previews.
 
 While the dashboard window is open its taskbar button and title bar show the same ring (`WM_SETICON`, small and big
-at the window's DPI, drawn by the same code), and Orbit's own icon again when there is no ring. The ring follows the
+at the window's DPI, drawn by the same code), and Coorbit's own icon again when there is no ring. The ring follows the
 island's refresh: at once on start, on every `devices` event while the media island is on, else within 2 s (a phone
 that reports later included).
 
@@ -339,7 +339,7 @@ Behaviour (peeks, cards, calls, the edge, drag and drop, the timer pill) is the 
 | `background` | `art`, `dark`, `light`, `system`, `glass` [`art`] | Follows the music (tinted by the album art), Dark, Light, Same as system, See-through (82 %; Cover always takes the art's tint) |
 | `outline` | `none`, `thin`, `accent`, `glow` [`thin`] | none, a hairline a shade off the body, a 2 px ring in the accent, a soft glow of the accent |
 | `corners` | `round`, `soft`, `square` [`round`] | the open island's corners: 20, 12 or 4 px (the Mac: its bottom ones, 8 to 24 points), and the bar's ends |
-| `accent` | `"#rrggbb"` or `""` [`""`] | the accent: `""` is Same as Orbit (Settings → Appearance's colour, else the album art's). It colours what the accent colours (progress, the bar while something plays, rings, glows), moved towards white or black until it reads at 3:1 on the island and its chip text at 4.5:1 |
+| `accent` | `"#rrggbb"` or `""` [`""`] | the accent: `""` is Same as Coorbit (Settings → Appearance's colour, else the album art's). It colours what the accent colours (progress, the bar while something plays, rings, glows), moved towards white or black until it reads at 3:1 on the island and its chip text at 4.5:1 |
 
 `island.width` and `island.opening` (how it opens: `classic`, `swell`, `bouncy`, `snappy`; both islands follow it
 since 5.0) are as before. Cards, calls' folded wings, voice and the recording pill take the look's corners,
@@ -349,7 +349,7 @@ against what is under them in every combination (the render tests check every la
 **From the twenty designs.** A config written before these keys (no `rest`) takes the nearest combination of its
 `design` (or, before designs, of `layout`) by this table, once, when it loads; `design` and `layout` stay as they
 were. Changing a choice writes the nearest old `design` and `layout` back (`notch`, `minimal`, `compact` or
-`classic`), so an older Orbit reading the same config or a synced one draws something close and ignores the new
+`classic`), so an older Coorbit reading the same config or a synced one draws something close and ignores the new
 keys. A PUT with only `design` or `layout` (an older dashboard) puts on the table's look and keeps `bar`. On the Mac
 the migrated look rests Hidden (`bar` off): it had nothing there before. New installs get Notch, Card, Follows the
 music, Thin line, Round, with `bar` on.
@@ -405,7 +405,7 @@ their urgent notification; codes (OTP) don't show.
 `DELETE` takes it down early), then
 three groups, each choice a row of small previews with its name (a radio group: arrows, Home and End move and
 pick): *At rest* (Shape, Show the time, Show the date, the battery ring on Windows, How it opens), *Open* (Player,
-Shortcuts, Shortcut style, Width) and *Colour* (Accent: Same as Orbit, the theme's swatches or your own colour;
+Shortcuts, Shortcut style, Width) and *Colour* (Accent: Same as Coorbit, the theme's swatches or your own colour;
 Background, Outline, Corners).
 
 **Proof.** The Windows render tests run offscreen (`platform.test.exe`): `TestIslandLookLegibility` draws every
@@ -427,7 +427,7 @@ Rules (both sides must implement them identically):
   (`appliedFromSync`) and never re-broadcast. Only play-*starts* trigger `media_sync`; pauses never do.
 - **Ordering**: newest `at` wins (clock skew tolerance 2 s; PCs clamp `at` like other msgs). A device ignores
   `media_sync` whose `at` is older than its own latest play-start.
-- **Orbit's own sounds are not media**: ring tones and find tones never trigger sync.
+- **Coorbit's own sounds are not media**: ring tones and find tones never trigger sync.
 - **Calls**: while a call is active, media sync pauses but never auto-resumes anything.
 - Permissions: `media_sync` → media; `dnd_sync` / `sync_settings` → notify-free "control" level (map to the media
   permission in `msgPerm`) so "control" trust devices participate. **Turning DND sync on** (a `sync_settings` with
@@ -444,15 +444,15 @@ As built (agent, `server/sync.go`):
 - `sync_settings` applies when its `at` is strictly newer than the stored `sync.at`; it is relayed (phones' inboxes,
   other PCs) but never re-sent by the receiver.
 - `media_sync` with `device` = this PC is ignored; otherwise the PC pauses its Windows media if playing and its own
-  latest play-start is not newer than `at` (a play-start from before Orbit looked counts as oldest). It also drops a
+  latest play-start is not newer than `at` (a play-start from before Coorbit looked counts as oldest). It also drops a
   call's pending "resume media after the call". `media_sync` waits in a phone's inbox for 2 min only (like `ring`).
 - Play-start detection: while `sync.media` is on the PC reads its media session every second (through the 2 s
   cache); a paused/stopped/none → playing transition is a play-start. The first reading after switching on is a
-  baseline. Not sent: within 5 s of a media command Orbit issued on this PC (`POST /api/media`, the play/pause /
+  baseline. Not sent: within 5 s of a media command Coorbit issued on this PC (`POST /api/media`, the play/pause /
   next / previous / pause_media actions, a call pausing or resuming media) or of a pause it applied from
   `media_sync`, and while a call is in progress (answered/placed, not ringing).
 - PCs never send `media_sync` for a phone: a phone's report going to `playing` is only shown. Phones send their own.
-- DND: read every 3 s; the first reading is a baseline; a change within 5 s of one Orbit applied from `dnd_sync` is
+- DND: read every 3 s; the first reading is a baseline; a change within 5 s of one Coorbit applied from `dnd_sync` is
   not sent. `dnd_sync` older than the newest DND change this PC has seen (local or received) is ignored.
 
 Extra message (dashboard DND switch for one device): `dnd_set` `{on:bool}`, `to` = that device id, permission media.
@@ -468,33 +468,33 @@ Sent by `POST /api/devices/{id}/dnd {"on":bool}` (local session) to a paired pho
 - **Windows**: read the state with documented APIs where possible (`SHQueryUserNotificationState` → QUNS_QUIET_TIME,
   or the Focus/DND state the shell exposes); set it with the most transparent available method — document the
   exact mechanism (registry value / API) in docs/TRANSPARENCY.md. If Windows offers no safe way to *set* DND on a
-  given build, the PC still *sends* its DND changes and, on receive, only suppresses Orbit's own toasts + shows
+  given build, the PC still *sends* its DND changes and, on receive, only suppresses Coorbit's own toasts + shows
   "Phone is in Do Not Disturb" — say so in the settings row instead of pretending.
 - Dashboard + phone show each device's DND state (`dnd` on the Device, V3-API).
 
 As built: flat fields on `Status`, phone `Report` (also phone-link phones, same `POST /api/report`) and `Device`:
-`"dnd": bool` (absent = unknown), `"dndSettable"?: true`, `"dndFollowing"?: "<device name>"`. `dndSettable` = Orbit
+`"dnd": bool` (absent = unknown), `"dndSettable"?: true`, `"dndFollowing"?: "<device name>"`. `dndSettable` = Coorbit
 can switch it there → `caps` gets `"dnd"` (phones: send it while DND access is granted; Android currently sends only
 `dnd`, so phones show their state without a dashboard switch). `dndFollowing` (PCs only): this PC can't switch
-Windows' DND and keeps Orbit's own toasts quiet because that device is in DND (`dnd` is then true). Times (`at`,
+Windows' DND and keeps Coorbit's own toasts quiet because that device is in DND (`dnd` is then true). Times (`at`,
 `time`) may carry fractions of a second (RFC 3339 with milliseconds, as Android sends).
 
-**Windows, as built** (`platform/dnd_windows.go`): Microsoft documents no API for the Do not disturb toggle. Orbit
+**Windows, as built** (`platform/dnd_windows.go`): Microsoft documents no API for the Do not disturb toggle. Coorbit
 uses the shell's own out-of-process `QuietHoursSettings` COM server (CLSID `f53321fa-34f8-4b7f-b9a3-361877cb94cf`,
 interface `IQuietHoursSettings` `6bff4732-81ec-4ffb-ae67-b6c1bc29631f`, undocumented) — what Settings and the
 notification centre's bell call. Read: `UserSelectedProfile` other than `Microsoft.QuietHoursProfile.Unrestricted`,
 or `SHQueryUserNotificationState` = `QUNS_QUIET_TIME` (documented; automatic rules). Set: `UserSelectedProfile` =
 `.PriorityOnly` (on) / `.Unrestricted` (off), read back to confirm. Publishing the WNF state
 `WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED` is ignored by Windows 11's shell (tested on 26300) and the CloudStore
-blob doesn't apply live, so neither is used to switch. Where that server is missing, Orbit falls back to Windows
+blob doesn't apply live, so neither is used to switch. Where that server is missing, Coorbit falls back to Windows
 11's documented `Windows.UI.Shell.FocusSessionManager` (22H2+): on = start a focus session (DND comes on with it
-when Settings → System → Focus → *Turn on do not disturb* is on, the default; Orbit checks it did and ends the
+when Settings → System → Focus → *Turn on do not disturb* is on, the default; Coorbit checks it did and ends the
 session again if not), off = end it (an error when DND is on for another reason). Reading then also counts a
 running focus session, and without the COM server it uses the shell's *active* profile read from that WNF state
 (`NtQueryWnfStateData`, read only; it counts automatic rules such as gaming or a full-screen app, so it isn't used
 while the COM profile reads). The COM route is checked on Windows 11 26H2 (build 26300), where it still drives the
 Do not disturb toggle. Probe a machine with `ORBIT_PROBE=1 … -test.run TestDNDProbe -test.v`. `settable` = a
-route answered (a failure is retried after a minute, since Orbit may start before the shell). Where neither is
+route answered (a failure is retried after a minute, since Coorbit may start before the shell). Where neither is
 there: no `"dnd"` cap; on a received `dnd_sync` the PC
-follows by silencing Orbit's own toasts and shows "Do Not Disturb · following <device>"; the Settings row says
+follows by silencing Coorbit's own toasts and shows "Do Not Disturb · following <device>"; the Settings row says
 "Windows can't switch Do Not Disturb automatically on this PC".

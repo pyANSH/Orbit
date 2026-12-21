@@ -316,7 +316,7 @@ func TestMCPReconnectsAfter401(t *testing.T) {
 	if f.connects != 1 || len(f.notifies) != 1 {
 		t.Errorf("connects %d, notifies %v", f.connects, f.notifies)
 	}
-	if f.asked["name"] != "Orbit MCP" {
+	if f.asked["name"] != "Coorbit MCP" {
 		t.Errorf("connect request %v", f.asked)
 	}
 	if tok := o.loadToken(); tok != "orbx_new" {
@@ -343,7 +343,7 @@ func TestMCPConnectPendingThenAllowed(t *testing.T) {
 	got := session(t, o, callLine(1, "notify", `{"message":"done"}`), callLine(2, "island", `{"message":"hi"}`))
 	for _, id := range []string{"1", "2"} {
 		text, isErr := toolText(t, got[id])
-		if !isErr || !strings.Contains(text, "allow 'Orbit MCP' in Orbit") {
+		if !isErr || !strings.Contains(text, "allow 'Coorbit MCP' in Coorbit") {
 			t.Errorf("%s: %q %v", id, text, isErr)
 		}
 	}
@@ -392,7 +392,7 @@ func TestMCPOrbitNotRunning(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "endpoint.json"), []byte(`{"url":"http://`+addr+`"}`), 0o600)
 	got := session(t, newMCPOrbit(dir), callLine(1, "notify", `{"message":"done"}`))
-	if text, isErr := toolText(t, got["1"]); !isErr || !strings.Contains(text, "Orbit isn't running on this computer") {
+	if text, isErr := toolText(t, got["1"]); !isErr || !strings.Contains(text, "Coorbit isn't running on this computer") {
 		t.Errorf("%q %v", text, isErr)
 	}
 }
@@ -487,7 +487,7 @@ func TestMCPConnectSharedBetweenProcesses(t *testing.T) {
 	t.Cleanup(func() { o1.releaseLock(); o2.releaseLock() })
 	for _, o := range []*mcpOrbit{o1, o2} {
 		got := session(t, o, callLine(1, "notify", `{"message":"done"}`))
-		if text, isErr := toolText(t, got["1"]); !isErr || !strings.Contains(text, "allow 'Orbit MCP' in Orbit") {
+		if text, isErr := toolText(t, got["1"]); !isErr || !strings.Contains(text, "allow 'Coorbit MCP' in Coorbit") {
 			t.Errorf("%q %v", text, isErr)
 		}
 	}
@@ -553,19 +553,19 @@ func TestMCPPresenceNote(t *testing.T) {
 	f, o := newFakeOrbit(t)
 	saveToken(t, o, "orbx_ok")
 	f.tokens["orbx_ok"] = true
-	f.presence = "Orbit: the user stepped away from their PC at 15:04."
+	f.presence = "Coorbit: the user stepped away from their PC at 15:04."
 	hooked := mcpClaudeHooked
 	t.Cleanup(func() { mcpClaudeHooked = hooked })
 	mcpClaudeHooked = func() bool { return false }
 	s := newMCPServer(o, io.Discard)
 	s.client = "codex-mcp-client"
-	if got := s.presenceNote(context.Background()); got != "Orbit: the user stepped away from their PC at 15:04." {
+	if got := s.presenceNote(context.Background()); got != "Coorbit: the user stepped away from their PC at 15:04." {
 		t.Fatalf("note: %q", got)
 	}
 	if got := s.presenceNote(context.Background()); got != "" {
 		t.Fatalf("told twice: %q", got)
 	}
-	f.presence = "Orbit: the user is back at their PC."
+	f.presence = "Coorbit: the user is back at their PC."
 	mcpClaudeHooked = func() bool { return true }
 	s.client = "claude-code"
 	if got := s.presenceNote(context.Background()); got != "" {
@@ -579,7 +579,7 @@ func TestHookWake(t *testing.T) {
 	saveToken(t, o, "orbx_ok")
 	f.tokens["orbx_ok"] = true
 	f.wakes = []map[string]any{{"state": "open"}, {"state": "answered", "title": "Migrate?", "answer": "Yes, back up first", "by": "Pixel"}}
-	if got := hookWake(context.Background(), o, 4242); got != `Orbit: the user answered your question "Migrate?" on Pixel: Yes, back up first` {
+	if got := hookWake(context.Background(), o, 4242); got != `Coorbit: the user answered your question "Migrate?" on Pixel: Yes, back up first` {
 		t.Fatalf("wake: %q", got)
 	}
 	if got := hookWake(context.Background(), o, 4242); got != "" {

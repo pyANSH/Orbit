@@ -418,7 +418,7 @@ func TestAgentCallsInQuietTime(t *testing.T) {
 	q.settings(`{"quiet":{},"muted":["Codex"]}`)
 	q.shown()
 	for _, body := range []string{`{}`, `{"priority":true}`} {
-		if code, b := call(m.ID, body); code != 409 || !strings.Contains(b, "Codex is muted in Orbit") {
+		if code, b := call(m.ID, body); code != 409 || !strings.Contains(b, "Codex is muted in Coorbit") {
 			t.Fatalf("muted call %s: %d %s", body, code, b)
 		}
 	}

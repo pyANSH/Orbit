@@ -227,7 +227,7 @@ func TestLauncherSessionLock(t *testing.T) {
 	_, dash := exchangeLaunch(t, e, e.srv.LaunchURL())
 	locked, lnch := exchangeLaunch(t, e, e.srv.LauncherURL())
 	if !locked || code(lnch, "GET", "/api/paired", "") != 423 || code(lnch, "POST", "/api/app/open", `{"intent":"palette"}`) != 423 {
-		t.Fatal("the launcher must start locked while the Orbit window is")
+		t.Fatal("the launcher must start locked while the Coorbit window is")
 	}
 	for _, body := range []string{`{"op":"hide"}`, `{"op":"size","h":90}`, `{"op":"open"}`, `{"op":"orbit"}`,
 		`{"op":"hold","on":true}`, `{"op":"hold","on":false}`, `{"op":"reset"}`} {
@@ -257,11 +257,11 @@ func TestLauncherSessionLock(t *testing.T) {
 	}
 	unlockAs(e, dash)
 	if code(lnch, "GET", "/api/paired", "") != 200 {
-		t.Fatal("the launcher must follow the Orbit window's unlock")
+		t.Fatal("the launcher must follow the Coorbit window's unlock")
 	}
 	locked, l2 := exchangeLaunch(t, e, e.srv.LauncherURL())
 	if locked || code(l2, "GET", "/api/paired", "") != 200 {
-		t.Fatal("a fresh launcher must start unlocked while the Orbit window is")
+		t.Fatal("a fresh launcher must start unlocked while the Coorbit window is")
 	}
 	if code(lnch, "GET", "/api/paired", "") != 401 {
 		t.Fatal("a reloaded launcher replaces its last session")
@@ -270,7 +270,7 @@ func TestLauncherSessionLock(t *testing.T) {
 	// ... but not once the Orbit window has been idle, nor after a relock.
 	now = now.Add(6 * time.Minute)
 	if code(lnch, "GET", "/api/paired", "") != 423 {
-		t.Fatal("the launcher must relock when the Orbit window is idle")
+		t.Fatal("the launcher must relock when the Coorbit window is idle")
 	}
 	unlockAs(e, dash)
 	if code(lnch, "GET", "/api/paired", "") != 200 {
@@ -352,7 +352,7 @@ func TestLauncherSessionChurn(t *testing.T) {
 		now = now.Add(11 * time.Minute)
 		_, lnch = exchangeLaunch(t, e, e.srv.LauncherURL())
 		if withCookie(e, dash, "GET", "/api/paired", "").Code != 200 {
-			t.Fatalf("launcher load %d evicted the Orbit window", i)
+			t.Fatalf("launcher load %d evicted the Coorbit window", i)
 		}
 	}
 	n := 0

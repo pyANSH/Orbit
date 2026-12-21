@@ -161,9 +161,9 @@ func xwSetupReplyFull(r io.Reader) (st xwSetup, err error) {
 	switch h[0] {
 	case 0: // failed: h[1] is the reason's length
 		reason := extra[:min(int(h[1]), len(extra))]
-		return st, fmt.Errorf("the display refused Orbit: %s", strings.TrimSpace(string(reason)))
+		return st, fmt.Errorf("the display refused Coorbit: %s", strings.TrimSpace(string(reason)))
 	case 2:
-		return st, errors.New("the display asks for an authentication Orbit doesn't do")
+		return st, errors.New("the display asks for an authentication Coorbit doesn't do")
 	case 1:
 	default:
 		return st, fmt.Errorf("X11 setup: unexpected answer %d", h[0])

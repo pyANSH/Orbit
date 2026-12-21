@@ -352,11 +352,11 @@ func (s *Server) linkAgentHook(w http.ResponseWriter, r *http.Request) {
 func hookPresenceNote(told string, since time.Time) string {
 	switch told {
 	case "away":
-		return "Orbit: the user stepped away from their PC at " + since.Format("15:04") + " (no keyboard or mouse input since). " +
+		return "Coorbit: the user stepped away from their PC at " + since.Format("15:04") + " (no keyboard or mouse input since). " +
 			"Questions now reach their phone. Group anything that can wait into one question, keep going on work that " +
-			"doesn't need them, and choose safe defaults where you can. Orbit will say when they're back."
+			"doesn't need them, and choose safe defaults where you can. Coorbit will say when they're back."
 	case "desk":
-		return "Orbit: the user is back at their PC. Questions show on its screen again."
+		return "Coorbit: the user is back at their PC. Questions show on its screen again."
 	}
 	return ""
 }
@@ -696,7 +696,7 @@ func (s *Server) hookAsk(ctx context.Context, key string, ss AgentSession, in ho
 	}
 	s.amsg.mu.Unlock()
 	if (open >= hookMaxAsks || ext != linkID && mine >= raMaxAsks) && !hushed { // an agent machine can't crowd out this PC's agents
-		return AgentMsg{}, fmt.Errorf("%d permission requests are already waiting in Orbit: this one is asked in the terminal", max(open, mine))
+		return AgentMsg{}, fmt.Errorf("%d permission requests are already waiting in Coorbit: this one is asked in the terminal", max(open, mine))
 	}
 	away, wait := false, hookWaitHere
 	if !hushed {

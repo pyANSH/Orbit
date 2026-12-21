@@ -23,7 +23,7 @@ func TestChecklistFromAgent(t *testing.T) {
 	e.phone(t, "android-1")
 	tok := connectAgent(t, e)
 	if f := pathFeature("/api/x/v1/vault/checklist"); f != "notes" {
-		t.Fatalf("the route belongs to %q, not Orbit Notes", f)
+		t.Fatalf("the route belongs to %q, not Coorbit Notes", f)
 	}
 	for _, bad := range []string{`{"items":["a"]}`, `{"title":"T","items":[]}`, `{"title":"T","items":[" "]}`, `{"title":"T","items":[3]}`,
 		`{"title":"T","items":["a"],"keepDays":0}`, `{"title":"T","items":["a"],"keepDays":31}`, `{"title":"T","items":["a"` + strings.Repeat(`,"a"`, 50) + `]}`} {

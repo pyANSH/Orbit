@@ -16,7 +16,7 @@ export type View = 'boot' | 'dead' | 'lock' | 'app';
 const RELOCK_MS = 5 * 60000;
 
 export const host = $state(hostWords(hostOS('', globalThis.navigator?.userAgent)));
-const deadText = () => `This window isn’t signed in any more. Click ${host.trayIcon} (or start Orbit again) to open a fresh window.`;
+const deadText = () => `This window isn’t signed in any more. Click ${host.trayIcon} (or start Coorbit again) to open a fresh window.`;
 
 export const session = $state({
   view: 'boot' as View,
@@ -88,7 +88,7 @@ export async function bootSession(doc: Document = document, loc: Location = loca
   if (loc.hash) history.replaceState(null, '', loc.pathname + loc.search + (session.launcher ? LAUNCHER_HASH : session.desk ? deskHash(session.desk) : session.control ? CONTROL_HASH : ''));
   const b = readBoot(doc.querySelector('meta[name="orbit-boot"]')?.getAttribute('content'));
   Object.assign(host, hostWords(hostOS(b?.os, globalThis.navigator?.userAgent)));
-  if (!b) return dead(`Orbit only opens in its own window on ${host.here}. Click ${host.trayIcon} to open it.`);
+  if (!b) return dead(`Coorbit only opens in its own window on ${host.here}. Click ${host.trayIcon} to open it.`);
   session.boot = b;
   session.selfId = b.id;
   session.lockMode = lockModeOf(b.lock);
@@ -100,7 +100,7 @@ export async function bootSession(doc: Document = document, loc: Location = loca
     if (r.locked) showLock(); else start();
   } catch (e) {
     const err = e as ApiError;
-    if (!(await resume())) dead(err.status === 401 ? `This window has expired. Open Orbit again from the ${host.tray}.` : err.status === 403 ? `${err.message}.` : '');
+    if (!(await resume())) dead(err.status === 401 ? `This window has expired. Open Coorbit again from the ${host.tray}.` : err.status === 403 ? `${err.message}.` : '');
   }
 }
 
