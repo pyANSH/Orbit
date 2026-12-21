@@ -44,7 +44,7 @@ export function workOf(x: any): Work | null {
 // choicesOf are the places kind k can run on: here, Automatic, then each device; one that can't now is there with the
 // reason, and can't be picked (the one picked stays listed).
 export function choicesOf(w: Work, k: WorkKind, here: string): { id: string; label: string; off: boolean }[] {
-  const devs = w.devices.map((d) => ({ id: d.id, label: d.can.includes(k.id) ? d.name : `${d.name} (${d.known ? shortWhy(d.why) : 'looking…'})`, off: !d.can.includes(k.id) && k.where !== d.id }));
+  const devs = w.devices.map((d) => ({ id: d.id, label: d.can.includes(k.id) ? d.name : `${d.name} (${d.known ? shortWhy(d.why || (k.id === 'prompts' ? 'no Claude Code' : 'no speech model')) : 'looking…'})`, off: !d.can.includes(k.id) && k.where !== d.id }));
   const gone = k.where && k.where !== AUTO && !w.devices.some((d) => d.id === k.where) ? [{ id: k.where, label: 'A device that isn’t paired any more', off: false }] : [];
   return [{ id: '', label: `On ${here}`, off: false }, ...(w.auto ? [{ id: AUTO, label: 'Automatic', off: false }] : []), ...devs, ...gone];
 }

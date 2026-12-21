@@ -21,12 +21,15 @@ import (
 //   - A dictation stays here when this computer reads it well by itself (workSwift) and isn't low on battery: nothing is
 //     faster than not sending it.
 //   - A meeting goes away when a device is quicker, or this computer runs on battery.
+//   - Claude's work stays here unless Claude Code isn't on this computer, or it runs on battery, is short of memory or
+//     has no processor to spare.
 //   - A device that fails is skipped for workDown; the next one does the job, and in the end this computer.
 
 const (
 	workSwift    = 1500 // ms for 10 s of sound: a computer this quick reads its dictations itself
 	workLow      = 25   // % of battery below which an unplugged device isn't used, and this one hands work over
 	workGuess    = 4000 // ms, for a speech model nobody measured yet: behind every measured one that is any good
+	workFull     = 0.85 // of the processor in use: this computer hands Claude's work over
 	workMemLeast = 1 << 30
 	workMemTight = 3 << 30
 )
@@ -100,7 +103,7 @@ func (s *Server) workRanked(kind string) []string {
 		if !workOnline(s, d.ID) {
 			continue
 		}
-		est := workEstimate(p.offer, workModelFor(c, kind), true, p.rtt)
+		est := workEstimateFor(c, kind, p.offer, p.rtt)
 		if est == 0 {
 			continue
 		}
@@ -132,6 +135,15 @@ func (s *Server) workSwitch(kind, dev, better string) bool {
 	return now == 0 || workEstimate(b.offer, want, true, b.rtt) < now/2
 }
 
+// workEstimateFor is workEstimate for a kind; Claude's work counts as a fixed amount of it.
+func workEstimateFor(c config.Voice, kind string, o workOffer, rtt time.Duration) float64 {
+	if kind == config.WorkPrompts {
+		o.Models = []workModel{{ID: config.WorkPrompts, Ms: 1000}}
+		return workEstimate(o, config.WorkPrompts, false, rtt)
+	}
+	return workEstimate(o, workModelFor(c, kind), true, rtt)
+}
+
 // workModelFor is the speech model chosen here for a kind.
 func workModelFor(c config.Voice, kind string) string {
 	if kind == config.WorkMeetings {
@@ -154,6 +166,13 @@ func (s *Server) workAuto(kind string) []string {
 		return nil
 	}
 	c := s.cfg.Get().Voice
+	if kind == config.WorkPrompts { // the thinking is done at Anthropic: another device only helps when this one is short
+		b := here.Battery
+		if !here.Claude || b != nil && !b.Plugged || here.CPU > workFull || here.MemFree > 0 && here.MemFree < workMemLeast {
+			return ids
+		}
+		return nil
+	}
 	want := workModelFor(c, kind)
 	have := want != config.SpeechLight && slices.ContainsFunc(here.Models, func(m workModel) bool { return m.ID == want })
 	if !have { // only the light model reads here: a better one elsewhere is what Automatic is for

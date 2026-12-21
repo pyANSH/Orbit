@@ -51,7 +51,7 @@ Reply with the tidied text between <text> and </text>. After it, only when the s
 // speech model read it); the cleanup's checks are on the reply without them.
 func (v *voiceState) dictClean(text, read string) (string, []voice.WordFix) {
 	c := v.s.cfg.Get().Voice
-	if !c.Dictation.Clean || !voice.HasWords(text) {
+	if !c.Dictation.Clean || c.Work.NoClaude || !voice.HasWords(text) {
 		return text, nil
 	}
 	v.s.HideCard(dictCardID)

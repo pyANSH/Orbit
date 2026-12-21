@@ -647,7 +647,7 @@ func (v *voiceState) meetAnswer() error {
 	case r.lean:
 		err = errors.New("Orbithread power saver: Claude reads this meeting once the mode is off")
 	case !v.claudeOn():
-		err = errors.New("Turn on “Ask Claude” in Settings")
+		err = errors.New(v.claudeOffWhy("Turn on “Ask Claude” in Settings"))
 	case r.empty():
 		err = errors.New("Nothing was heard yet")
 	}

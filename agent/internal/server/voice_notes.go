@@ -105,7 +105,7 @@ func (v *voiceState) recNotes(d recDone) {
 		v.notesCard(d.file(recTranscript), "Meeting saved", "Recording and transcript saved; no notes: under a minute of speech")
 		return
 	case !v.claudeOn():
-		v.notesCard(d.file(recTranscript), "Meeting saved", "Recording and transcript saved. Turn on “Ask Claude” for notes")
+		v.notesCard(d.file(recTranscript), "Meeting saved", "Recording and transcript saved. "+v.claudeOffWhy("Turn on “Ask Claude” for notes"))
 		return
 	}
 	v.notesRun(d)
@@ -154,6 +154,9 @@ type notesOut struct {
 // a limit that grows with the meeting (voice_notes_sheets.go). When that takes too long, it asks once more with the
 // transcript alone, within the same limit.
 func (v *voiceState) notesWrite(d recDone) (notesOut, error) {
+	if out, ok := v.workNotes(d); ok { // on another device (work_claude.go)
+		return out, nil
+	}
 	o, err := v.claudeOptionsFor(v.s.cfg.Get().Voice.MeetModel()) // meetings' own model (PROTOCOL 49.20)
 	if err != nil {
 		return notesOut{}, err

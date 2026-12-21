@@ -15,12 +15,12 @@ import (
 // Settings' side of heavy work (PROTOCOL 61): where each kind runs, and the paired PCs it could run on.
 //
 //	GET /api/work/local (local) → workView
-//	PUT /api/work/local (local) {where?: {kind: "" | "auto" | id}, order?: [id], out?: [id]} → workView (400 with the reason a choice is refused)
+//	PUT /api/work/local (local) {where?: {kind: "" | "auto" | id}, order?: [id], out?: [id], noClaude?: bool} → workView (400 with the reason a choice is refused)
 
 const workLookOld = 5 * time.Second // while the page is open the devices are asked again when what's known is older
 
 // workKindsOn are the kinds that can run elsewhere.
-var workKindsOn = []string{config.WorkDictation, config.WorkMeetings}
+var workKindsOn = []string{config.WorkDictation, config.WorkMeetings, config.WorkPrompts}
 
 type workView struct {
 	Kinds   []workKindView   `json:"kinds"`
@@ -28,6 +28,8 @@ type workView struct {
 	Here    workOffer        `json:"here"` // this computer
 	Name    string           `json:"name"`
 	Auto    bool             `json:"auto"` // this Orbithread knows Automatic
+	// NoClaude: Claude is kept out of dictations, meetings and questions, here and for other devices
+	NoClaude bool `json:"noClaude"`
 }
 
 type workKindView struct {
@@ -66,6 +68,10 @@ func workAble(p workPeer, kind string) string {
 	switch {
 	case p.err != "":
 		return p.err
+	case kind == config.WorkPrompts:
+		if !p.offer.Claude {
+			return "Claude Code isn't on it, or Claude is kept out there"
+		}
 	case len(p.offer.Models) == 0:
 		return "no speech model is on it: get one there, in Settings → Voice"
 	}
@@ -74,7 +80,7 @@ func workAble(p workPeer, kind string) string {
 
 func (s *Server) workViewNow() workView {
 	cfg := s.cfg.Get()
-	v := workView{Kinds: []workKindView{}, Devices: []workDeviceView{}, Here: s.workHere(), Name: s.cfg.Name(), Auto: true}
+	v := workView{Kinds: []workKindView{}, Devices: []workDeviceView{}, Here: s.workHere(), Name: s.cfg.Name(), Auto: true, NoClaude: cfg.Voice.Work.NoClaude}
 	v.Here.Allowed = true
 	a := s.workAsks()
 	a.mu.Lock()
@@ -98,6 +104,9 @@ func (s *Server) workViewNow() workView {
 				} else if dv.Why == "" {
 					dv.Why = why
 				}
+			}
+			if p.err == "" && len(dv.Can) > 0 {
+				dv.Why = "" // it does some of them
 			}
 			if p.err == "" {
 				dv.Offer = p.offer
@@ -138,6 +147,8 @@ func (s *Server) putWorkLocal(w http.ResponseWriter, r *http.Request) {
 		Where map[string]string `json:"where"`
 		Order []string          `json:"order"`
 		Out   []string          `json:"out"`
+
+		NoClaude *bool `json:"noClaude"`
 	}
 	if !decode(w, r, &in) {
 		return
@@ -172,6 +183,9 @@ func (s *Server) putWorkLocal(w http.ResponseWriter, r *http.Request) {
 			c.Voice.Work.Set(kind, where)
 		}
 		c.Voice.Work.SetLists(in.Order, in.Out)
+		if in.NoClaude != nil {
+			c.Voice.Work.NoClaude = *in.NoClaude
+		}
 		return nil
 	}); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())

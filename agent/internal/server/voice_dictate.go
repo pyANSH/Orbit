@@ -1081,7 +1081,7 @@ func (s *Server) dictView() dictView {
 	dv.Copy, dv.Pointer, dv.PointerOK = c.Dictation.Copy, c.Dictation.Pointer, pointerSupported()
 	dv.Clean, dv.CleanModel, dv.FastModel = c.Dictation.Clean, c.Dictation.CleanModel, config.ClaudeModelFast
 	if dv.Supported {
-		dv.Found, _ = v.claudeStatus()
+		dv.Found = v.claudeAny()
 	}
 	v.dict.mu.Lock()
 	dv.HoldErr, dv.ToggleErr = v.dict.errs[dictHold], v.dict.errs[dictToggle]

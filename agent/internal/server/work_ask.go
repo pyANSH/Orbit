@@ -350,7 +350,7 @@ func (s *Server) workLookAll(ctx context.Context) {
 		a.mu.Unlock()
 		c := s.cfg.Get().Voice
 		for _, kind := range workKindsOn { // how fast this one is, once
-			if m := workModelFor(c, kind); c.Work.Where(kind) == config.WorkAuto && m != config.SpeechLight {
+			if m := workModelFor(c, kind); kind != config.WorkPrompts && c.Work.Where(kind) == config.WorkAuto && m != config.SpeechLight {
 				s.workMeasure(m)
 			}
 		}
@@ -370,6 +370,7 @@ func (s *Server) watchWork(ctx context.Context) {
 	}
 	kick := a.kick
 	a.mu.Unlock()
+	workClaudeSweep()
 	t := time.NewTicker(workEvery)
 	defer t.Stop()
 	for {

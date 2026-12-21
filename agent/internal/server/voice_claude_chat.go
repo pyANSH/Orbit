@@ -89,6 +89,7 @@ type claudeChat struct {
 	last     time.Time // its last question
 	turns    []chatTurn
 	owner    *meetSess // a meeting's: its session
+	away     bool      // its last answers came from another device (work_claude.go): Claude Code here doesn't know them
 	resuming bool      // its process was started with --resume and hasn't answered yet
 }
 
@@ -670,7 +671,7 @@ func (s *Server) postClaudeChat(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusConflict, chatErrOff)
 		return
 	}
-	if ok, _ := v.claudeStatus(); !ok {
+	if !v.claudeAny() {
 		writeErr(w, http.StatusConflict, chatErrMissing)
 		return
 	}

@@ -205,6 +205,7 @@ function allItems(h: SettingsHost): SettingsItem[] {
     ...(names.has('meetings') ? [{ cat: 'integrations', label: 'Listen to meetings', anchor: 'voice-use-meet', words: 'meeting meetings listen speech model whisper parakeet transcript', feat: 'voice', always: true },
       { cat: 'integrations', label: 'Listen to meetings and record them', anchor: 'voice-record-on', words: 'record recording meeting audio notes notetaker minutes summary action items', feat: 'voice', always: true }] : []),
     { cat: 'integrations', label: 'Heavy work runs on', anchor: 'voice-work', words: 'heavy work another device computer pc server offload remote dictation meetings speech model strongest automatic helper', feat: 'voice' },
+    { cat: 'integrations', label: 'Keep Claude out', anchor: 'voice-work-claude', words: 'claude anthropic private privacy local only no ai cleanup answers notes heavy work', feat: 'voice' },
     { cat: 'integrations', label: 'Your words', anchor: 'voice-dictate-words', words: 'dictation dictate words names spelling correction vocabulary', feat: 'dictation' },
     { cat: 'integrations', label: 'Ask Claude', anchor: 'voice-claude', words: 'claude code ai assistant question ask answer voice anthropic quick search resume terminal', feat: 'claude', always: true },
     { cat: 'integrations', label: 'Where Claude Code runs', anchor: 'voice-claude-where', words: 'claude code wsl linux ubuntu windows subsystem runs place', feat: 'claude' },

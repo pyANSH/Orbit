@@ -490,7 +490,7 @@ func (s *Server) keyView() keyView {
 		kv.Launcher = "voice"
 	}
 	if kv.Claude {
-		kv.Found, _ = v.claudeStatus()
+		kv.Found = v.claudeAny()
 	}
 	return kv
 }

@@ -46,11 +46,11 @@
         {/if}</div>
     {/each}
     {#if w.noClaude !== null}
-      <div class="row"><Icon name="lock" /><span class="grow">Keep Claude out<small>Dictation and meetings send nothing to Claude: no cleanup, answers or notes, here or for another device.</small></span>
+      <div class="row" id="s-voice-work-claude"><Icon name="lock" /><span class="grow">Keep Claude out<small>Dictation and meetings send nothing to Claude: no cleanup, answers or notes, here or for another device.</small></span>
         <button type="button" class="switch" role="switch" aria-checked={w.noClaude} aria-label="Keep Claude out" disabled={busy}
           onclick={() => save({ noClaude: !w!.noClaude }, w!.noClaude ? 'Claude may be used again' : 'Claude is kept out')}></button></div>
     {/if}
-    <div class="row"><span class="grow"><small>Sound and text go straight to the device you choose, over your home network or Tailscale, encrypted all the way, and it keeps neither. Nothing is sent while Tailscale reports a relay on the way. When it can’t be reached, {host.here} does the work.{#if w.kinds.some((k) => k.id === 'prompts')}{' '}Claude’s part goes to Anthropic whichever device runs it.{/if}</small></span></div>
+    <div class="row"><span class="grow"><small>Sound and text go straight to the device you choose, over your home network or Tailscale, encrypted all the way, and it keeps neither. Nothing is sent while Tailscale reports a relay on the way. When it can’t be reached, {host.here} does the work.{#if w.kinds.some((k) => k.id === 'prompts')}{' '}Claude’s part goes to Anthropic whichever device runs it; a question may read that device’s Orbit Notes when it lets {host.here} use its files.{/if}</small></span></div>
   </div>
 {/if}
 

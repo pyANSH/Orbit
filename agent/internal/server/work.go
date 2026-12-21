@@ -74,6 +74,7 @@ func init() {
 		s.mux.Handle("GET "+workPath, s.workDev(s.workOfferHTTP))
 		s.mux.Handle("POST "+workPath+"/ready", s.workDev(s.workReadyHTTP))
 		s.mux.Handle("POST "+workPath+"/read", s.workDev(s.workReadHTTP))
+		s.mux.Handle("POST "+workPath+"/claude", s.workDev(s.workClaudeHTTP)) // work_claude.go
 		s.cfg.Watch(s.workConfig)
 	})
 }
@@ -86,6 +87,7 @@ type workState struct {
 	speed  map[string]int // speech model → ms for 10 s of sound (workNoted); nil: not read from its file yet
 	bench  map[string]bool
 	hold   workHold
+	claude workClaudeSeen
 	ask    workAsker
 }
 
@@ -97,8 +99,9 @@ type workGrant struct {
 }
 
 type workJob struct {
-	dev  string
-	stop context.CancelFunc
+	dev    string
+	claude bool // a question for Claude
+	stop   context.CancelFunc
 }
 
 var workStates sync.Map // *Server → *workState
@@ -200,7 +203,7 @@ func (s *Server) workConfig(old, new config.Config) {
 	}
 	st.mu.Lock()
 	for j := range st.jobs {
-		if gone(j.dev) {
+		if gone(j.dev) || j.claude && new.Voice.Work.NoClaude {
 			j.stop()
 		}
 	}
@@ -242,7 +245,7 @@ func (s *Server) workBegin(w http.ResponseWriter, r *http.Request) (ctx context.
 		return nil, nil, false
 	}
 	ctx, stop := context.WithCancel(r.Context())
-	j := &workJob{dev: p.DeviceID, stop: stop}
+	j := &workJob{dev: p.DeviceID, claude: r.URL.Path == workPath+"/claude", stop: stop}
 	st.jobs[j] = struct{}{}
 	return ctx, func() {
 		stop()
@@ -261,6 +264,7 @@ type workOffer struct {
 	Why     string      `json:"why,omitempty"` // … why not
 	Asks    bool        `json:"asks,omitempty"`
 	Models  []workModel `json:"models"` // the speech models on it
+	Claude  bool        `json:"claude"` // Claude Code is on it, and not kept out
 	Cores   int         `json:"cores"`
 	CPU     float64     `json:"cpu"` // how much of the processor is in use, 0..1 (-1: not known)
 	MemFree int64       `json:"memFree,omitempty"`
@@ -295,6 +299,7 @@ func (s *Server) workHere() workOffer {
 	if s.reg != nil {
 		o.Battery = workPowerOf(s.reg.SelfStatus().Battery)
 	}
+	o.Claude = s.workClaudeHas()
 	st := s.work()
 	for _, id := range workModels() {
 		o.Models = append(o.Models, workModel{ID: id, Name: modelName(id), Hindi: slices.Contains(config.SpeechHindiModels, id),

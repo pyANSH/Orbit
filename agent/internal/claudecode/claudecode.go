@@ -95,6 +95,8 @@ type Options struct {
 	// user's customisations (CLAUDE.md, hooks, plugins, skills) stay out (--safe-mode) and nothing is kept on disk.
 	// No MCP servers, folders to read or resume.
 	Quick bool
+	// Forget: the conversation isn't kept on disk: one for another of the person's devices (PROTOCOL 61).
+	Forget bool
 	// RunMax is how long one answer may run before it's stopped (0 = RunMax, 3 min): a long meeting's notes get more.
 	RunMax time.Duration
 }
@@ -163,6 +165,9 @@ func Args(o Options) ([]string, error) {
 	} else { // places it never reads, whatever its folder; deny rules win over --allowedTools
 		a = append(a, "--disallowedTools")
 		a = append(a, DenyRules(o)...)
+		if o.Forget {
+			a = append(a, "--no-session-persistence")
+		}
 	}
 	if o.MCPConfig != "" {
 		mcp, err := path(o.MCPConfig)
@@ -184,7 +189,7 @@ func Args(o Options) ([]string, error) {
 		a = append(a, "--add-dir", ld)
 	}
 	if o.Resume != "" {
-		if !ValidSession(o.Resume) {
+		if o.Forget || !ValidSession(o.Resume) {
 			return nil, errors.New("not a session id: " + o.Resume)
 		}
 		a = append(a, "--resume", o.Resume)
