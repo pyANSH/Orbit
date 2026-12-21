@@ -509,6 +509,7 @@ func (s *Server) uninstallModel(w http.ResponseWriter, r *http.Request) {
 	}
 	// Dictation keeps its models a while after the last dictation: not this time
 	v.dictLetGo()
+	s.workLetGo()             // … nor does what another PC used it for (work.go)
 	for i := 0; i < 50; i++ { // the listener lets go of the model when it restarts without it
 		v.heavy.mu.Lock()
 		loaded := v.heavy.eng != nil && v.heavy.id == id || v.ownLoaded(id)

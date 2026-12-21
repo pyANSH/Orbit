@@ -121,6 +121,8 @@ type Voice struct {
 	// Listen is how voice listens (PROTOCOL 49.22): ListenLive ("", always listening for "Orbit, …") or ListenDemand
 	// (only when a shortcut, a meeting or an answer's follow-up asks for it)
 	Listen string `json:"listen,omitempty"`
+	// Work is where heavy work runs: here, or on another paired PC (PROTOCOL 61, voice_work.go)
+	Work VoiceWork `json:"work,omitzero"`
 }
 
 // How voice listens (Voice.Listen, PROTOCOL 49.22).
@@ -574,6 +576,9 @@ func (v *Voice) fix() (changed bool) {
 	}
 	if v.Listen != ListenLive && v.Listen != ListenDemand {
 		v.Listen, changed = ListenLive, true
+	}
+	if v.Work.fix() {
+		changed = true
 	}
 	if v.fixUses() { // PROTOCOL 49.20 (voice_uses.go)
 		changed = true

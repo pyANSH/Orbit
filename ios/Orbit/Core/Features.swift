@@ -52,7 +52,7 @@ enum Features {
     /// fallback for an older file (OrbitOffTests checks they match).
     static let ownWords: [Feature] = [
         Feature(id: "clipboard", name: "Clipboard sync",
-                line: "Copy on this iPhone and paste on your PCs, and the other way round, while Orbithread is open."),
+                line: "Copy on this iPhone, paste on your PCs, and the other way round, while Orbithread is open."),
         Feature(id: "remote", name: "Remote control", line: "Use this iPhone as a trackpad and keyboard for your PCs."),
         Feature(id: "commands", name: "Commands", line: "Run the commands you saved on your PCs from this iPhone."),
         Feature(id: "home", name: "Home", line: "Your smart devices and cameras at home, through your PC, from anywhere."),

@@ -115,6 +115,7 @@ func (s *Server) saverChanged(st orbitsaver.State) {
 		voicePoke(v.changed) // the listener goes, or comes back (voiceState.manage)
 		if st.On {
 			v.dictCancel()
+			s.workLetGo() // nor what another PC used here (work.go)
 			if !v.meetOn() {
 				v.claudeShutdown()
 			}

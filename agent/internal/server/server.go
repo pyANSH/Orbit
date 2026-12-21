@@ -538,6 +538,8 @@ func (s *Server) Handler() http.Handler {
 		case r.URL.Path == "/api/files" && r.Method == http.MethodPost,
 			strings.HasPrefix(r.URL.Path, "/api/uploads/") && r.Method == http.MethodPut: // PROTOCOL 43.1
 			limit = maxFile
+		case r.URL.Path == workPath+"/read": // a stretch of sound another PC sends to be read (work.go)
+			limit = workMaxSound + 1
 		case strings.HasSuffix(r.URL.Path, "/screen/input"):
 			limit = maxMsg // paste events carry up to 1 MB of text
 		case strings.HasPrefix(r.URL.Path, "/api/devices/") && strings.HasSuffix(r.URL.Path, "/mirror/push") && r.Method == http.MethodPost:
@@ -637,6 +639,7 @@ func (s *Server) Start(addr string) error {
 		go s.watchPrivacy(ctx)    // privacy mode and the pause, PROTOCOL 48 (privacy.go)
 		go s.watchShareMouse(ctx) // shared mouse and keyboard, PROTOCOL 51 (sharemouse.go)
 		go s.watchPCSound(ctx)    // another PC's sound played here (pcsound.go)
+		go s.watchWork(ctx)       // what the other PCs can do for this one, PROTOCOL 61 (work_ask.go)
 		go s.watchBrightKeys(ctx) // brightness keys for the screen the pointer is on (sharebright.go)
 		s.startPriority()         // above normal while the shared mouse or sound is used (sharepriority.go)
 		s.usageStart(ctx)         // what Orbit spends, counted: PROTOCOL 49.21 (usage.go)

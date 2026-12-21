@@ -52,8 +52,8 @@ export function fallbackHint(k: VoiceKey): { text: string; tone: '' | 'err' } {
 }
 
 // The switch's lines about what leaves the PC.
-export const FALLBACK_SENDS = 'Your words go to Claude Code as text, with the names of the commands it may pick. The sound never leaves this PC.';
-export const CLEAN_SENDS = 'Your words go to Claude Code as text. The sound never leaves this PC.';
+export const FALLBACK_SENDS = 'Your words go to Claude Code as text, with the names of the commands it may pick. The sound doesn’t.';
+export const CLEAN_SENDS = 'Your words go to Claude Code as text, never the sound.';
 
 // cleanHint is the line under "Clean up with Claude".
 export function cleanHint(on: boolean, found: boolean): { text: string; tone: '' | 'err' } {

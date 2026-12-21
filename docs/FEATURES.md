@@ -153,7 +153,7 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   microphone ("Me") and what the PC plays ("Them") on the PC, with the speech model above. With *When a call
   starts* (*Ask* by default, needs voice commands on), a call in Zoom, Teams, Slack, Discord, a browser and other call
   apps that keeps the microphone 15 s shows "Meeting detected" on the island: **Start** or the Orbithread hotkey within 15 s
-  starts it (*Start by itself* starts it at once, with **Cancel**; *Off* does nothing); it stops when the call ends. Dictation apps such as Wispr Flow never count. When someone asks you something, "Orbithread,
+  starts it (*Start by itself* starts it at once, with **Cancel**; *Off* does nothing); it stops when the call ends. Dictation apps such as Wispr Flow never count. When someone asks you something, "Orbit,
   answer that" (or *Answer that* in Settings or the quick launcher, or the Orbithread hotkey, Alt+Space by default, during
   a meeting; press it twice to open the launcher) asks Claude and shows a reply you can say, in one to three
   sentences, on the island; it's never read aloud. With Ask Claude on, Claude follows the whole meeting in one

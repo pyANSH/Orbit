@@ -31,6 +31,7 @@ export const PERM_TEXT: Record<string, PermText> = {
   approve: { label: 'Approve what AI agents ask to run', hint: 'Answer yes or no when an AI agent on {here} asks to run something.', icon: 'sparkles' },
   home: { label: 'Home', hint: 'Switch the smart devices {here} controls, watch its cameras and their clips.', icon: 'home' },
   run_saved: { label: 'Run saved commands', hint: 'Start the commands from Settings → Commands on {here} that are marked for phones, and see their output.', icon: 'terminal', for: 'phone' },
+  heavy_work: { label: 'Do heavy work for this device', hint: 'Read its dictation and meetings, and run its Claude prompts, on {here}. Only over your home network or Tailscale. The sound and text are deleted here when each job ends.', icon: 'server', for: 'pc' },
 };
 
 const humanize = (n: string) => n.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());

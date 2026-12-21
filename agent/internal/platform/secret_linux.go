@@ -62,7 +62,9 @@ func storedKey(create bool) ([]byte, error) {
 	}
 	if testing.Testing() { // a test binary never touches the user's keyring
 		key := make([]byte, 32)
-		if _, err := rand.Read(key); err != nil {
+		if k := os.Getenv("ORBIT_TEST_SECRET_KEY"); len(k) == len(key) { // a test that starts its process again
+			copy(key, k)
+		} else if _, err := rand.Read(key); err != nil {
 			return nil, err
 		}
 		secretKey.key = key

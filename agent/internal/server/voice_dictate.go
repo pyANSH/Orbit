@@ -578,6 +578,7 @@ type dictModels struct {
 	heavy string      // the model that reads dictations, loaded ("" = none: the light one reads them)
 	read  heavyReader // … it
 	free  func()      // … letting go of it
+	far   *workReader // dictations are read on another device (PROTOCOL 61); it loads the model here only when it must
 }
 
 // dictLoad loads the models for a dictation (once; the one that reads them again when Settings chose another).
@@ -591,6 +592,9 @@ func (v *voiceState) dictLoad(m *dictModels, c config.Voice) error {
 	}
 	want := c.DictSpeech() // Dictation's own, or the commands' (PROTOCOL 49.20)
 	if want == config.SpeechLight {
+		want = ""
+	}
+	if v.dictAway(m, c, want) {
 		want = ""
 	}
 	if m.heavy != want {
@@ -609,10 +613,37 @@ func (v *voiceState) dictLoad(m *dictModels, c config.Voice) error {
 	return nil
 }
 
+// dictAway sets up the reading of dictations on another device when that is chosen (false: they're read here).
+func (v *voiceState) dictAway(m *dictModels, c config.Voice, model string) bool {
+	if len(v.s.workCan(config.WorkDictation)) == 0 {
+		if m.far != nil {
+			m.far.Close()
+			m.far = nil
+		}
+		return false
+	}
+	lang := ""
+	if c.DictReadLang() != config.SpeechEnglish && (c.DictHindi() || model == "") { // no model here: the other device may have one
+		lang = c.DictReadLang()
+	}
+	if m.far == nil || m.far.model != model || m.far.lang != lang {
+		if m.far != nil {
+			m.far.Close()
+		}
+		m.far = &workReader{v: v, kind: config.WorkDictation, model: model, lang: lang, use: useDictation,
+			lost: func(why string) { v.dictSay(why+". Reading it here", "") }}
+	}
+	go m.far.warm()
+	return true
+}
+
 // dictFree lets the models go (freed unless voice commands or a meeting use them).
 func (v *voiceState) dictFree(m *dictModels) {
 	if m.free != nil {
 		m.free()
+	}
+	if m.far != nil {
+		m.far.Close()
 	}
 	if m.eng != nil {
 		v.release()
@@ -679,6 +710,9 @@ func (v *voiceState) dictListen(r *dictRun, m *dictModels) (string, bool) {
 // loaded, in Hindi and English when Dictation's language says so (as heavyQuestion reads a question), else in English;
 // nil: the light model reads them. The words shown while someone speaks are the light model's either way.
 func (v *voiceState) dictFinal(c config.Voice, m *dictModels) voice.Transcriber {
+	if m.far != nil {
+		return m.far
+	}
 	if m.read == nil {
 		return nil
 	}

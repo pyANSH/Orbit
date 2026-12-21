@@ -13,7 +13,7 @@ import (
 // AllPerms lists every permission in display order (PROTOCOL 19.5).
 var AllPerms = []string{PermPower, PermMedia, PermRing, PermWake, PermNotify, PermClipboard, PermFiles, PermTelephony,
 	PermLocation, PermScenes, PermRelay, PermScreenView, PermScreenControl, PermCommands,
-	PermMic, PermListen, PermApprove, PermHome, PermRunSaved}
+	PermMic, PermListen, PermApprove, PermHome, PermRunSaved, PermWork}
 
 // askFirst are the permissions every trust level but "ask" still asks for by default (screen, saved commands with
 // output, PROTOCOL 28; a phone's mic and listening to this PC, PROTOCOL 29); "Always allow" on the
@@ -41,7 +41,7 @@ func IsPC(kind string) bool { return kind == "pc" || kind == "laptop" || kind ==
 
 // DefaultPerms are the permissions a newly paired device gets: phones allow everything except screen, commands,
 // mic and listen (ask) and relay (deny); PCs allow everything except those, approve and home (ask). Running the
-// commands saved on this PC (run_saved, PROTOCOL 57) is denied for both until the person allows it here.
+// commands saved on this PC (run_saved, PROTOCOL 57) and heavy work for a PC (heavy_work, PROTOCOL 61) are denied for both until the person allows it here.
 func DefaultPerms(kind string) map[string]Decision {
 	m := make(map[string]Decision, len(AllPerms))
 	for _, p := range AllPerms {
@@ -59,6 +59,7 @@ func DefaultPerms(kind string) map[string]Decision {
 		m[PermRelay] = Deny
 	}
 	m[PermRunSaved] = Deny // nobody until the person here allows them (PROTOCOL 57)
+	m[PermWork] = Deny     // nor does this PC work for another one until then (PROTOCOL 61)
 	return m
 }
 
@@ -68,6 +69,7 @@ func FillPerms(perms map[string]Decision, kind string) map[string]Decision {
 	out := DefaultPerms(kind)
 	if allAsk(perms) {
 		out = TrustPerms(TrustAsk, kind)
+		out[PermWork] = Deny // off until the person here says so, however the device was set before it existed
 	}
 	for p, d := range perms {
 		if KnownPerm(p) && d.Valid() {
@@ -81,7 +83,7 @@ func FillPerms(perms map[string]Decision, kind string) map[string]Decision {
 func allAsk(perms map[string]Decision) bool {
 	n := 0
 	for p, d := range perms {
-		if !KnownPerm(p) {
+		if !KnownPerm(p) || p == PermWork {
 			continue
 		}
 		if d != Ask {
@@ -130,7 +132,7 @@ func TrustPerms(level, kind string) map[string]Decision {
 
 // TrustOf names the level perms matches, or TrustCustom. Screen view/control (and a PC's approve and home) may be
 // "allow" in full and control too: "Always allow" on the consent prompt sets them without leaving the level. Nor does
-// run_saved leave it: that is a permission given on its own, for any level.
+// run_saved or heavy_work leave it: those are permissions given on their own, for any level.
 func TrustOf(perms map[string]Decision, kind string) string {
 	for _, level := range TrustLevels {
 		want := TrustPerms(level, kind)
@@ -140,7 +142,7 @@ func TrustOf(perms map[string]Decision, kind string) string {
 			if got == "" {
 				got = want[p]
 			}
-			if p == PermRunSaved && level != TrustAsk {
+			if p == PermWork || p == PermRunSaved && level != TrustAsk {
 				continue
 			}
 			if got != want[p] && !((askFirst(p) || p == PermApprove || p == PermHome) && level != TrustAsk && got == Allow) {

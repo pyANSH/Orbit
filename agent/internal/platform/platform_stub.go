@@ -121,3 +121,5 @@ func FreeSpace(dir string) (uint64, error) {
 
 func home() string           { h, _ := os.UserHomeDir(); return h }
 func ensure(p string) string { _ = os.MkdirAll(p, 0o700); return p }
+
+func loadNow() Load { return Load{CPU: -1} }

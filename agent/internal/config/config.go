@@ -1318,6 +1318,7 @@ func (c Config) clone() Config {
 	out.Voice.Mid = cloneBool(c.Voice.Mid)
 	// PROTOCOL 49.7
 	out.Voice.Claude = c.Voice.Claude.clone()
+	out.Voice.Work = c.Voice.Work.clone()
 	out.CodingMode = c.CodingMode.Clone()
 	if c.MeetingWake != nil { // PROTOCOL 39
 		w := *c.MeetingWake

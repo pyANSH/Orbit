@@ -26,7 +26,7 @@ var settingForbid = []struct{ prefix, why string }{
 	{"voice.claude.mcp", whyRuns}, {"voice.claude.where", whyPath}, {"voice.claude.distro", whyPath}, {"voice.claude.wslDir", whyPath},
 	{"voice.claude.dir", whyPath}, {"coding.profile.elevate", whyRuns}, {"coding.meter.tuya", whySecret}, {"rules", whyRuns}, {"scenes", whyRuns},
 	{"adb", whyPath}, {"phoneVia", whyPath}, {"vault.dir", whyPath}, {"screenshots.folder", whyPath}, {"filesFolder", whyPath}, {"files.folder", whyPath}, {"home", whySecret},
-	{"voice.mic", whyThisPC}, {"control.monitor", whyThisPC}, {"deskClock.monitor", whyThisPC}, {"island.pos", whyThisPC},
+	{"voice.work", whyAccess}, {"voice.mic", whyThisPC}, {"control.monitor", whyThisPC}, {"deskClock.monitor", whyThisPC}, {"island.pos", whyThisPC},
 	// what lets another device see or control this PC
 	{"shareMouse.accept", whyControl}, {"features.screen", whyControl}, {"features.remote", whyControl}, {"features.sharemouse", whyControl},
 	{"shareMouse.places", whyThisPC}, {"shareMouse.spots", whyThisPC}, {"shareMouse.sound", whyThisPC},

@@ -28,6 +28,8 @@ type Node struct {
 	UserID   int64
 	Tags     []string
 	Shared   bool // ShareeNode: shared into this tailnet from another one
+	// Direct: packets go straight between the two devices now; false: through a relay, or nothing was sent lately
+	Direct bool
 }
 
 // Has reports whether ip is one of the node's Tailscale addresses.
@@ -63,11 +65,12 @@ type rawNode struct {
 	UserID       int64
 	Tags         []string
 	ShareeNode   bool
+	CurAddr      string // the address packets go straight to ("" = none: a relay, or idle)
 }
 
 func (r rawNode) node(key string) Node {
 	n := Node{ID: r.ID, HostName: r.HostName, DNSName: strings.TrimSuffix(r.DNSName, "."), OS: r.OS,
-		IPs: r.TailscaleIPs, Online: r.Online, UserID: r.UserID, Tags: r.Tags, Shared: r.ShareeNode}
+		IPs: r.TailscaleIPs, Online: r.Online, UserID: r.UserID, Tags: r.Tags, Shared: r.ShareeNode, Direct: r.CurAddr != ""}
 	if n.ID == "" {
 		n.ID = r.PublicKey
 	}
