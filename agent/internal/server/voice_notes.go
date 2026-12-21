@@ -42,7 +42,7 @@ var recOpenPath = platform.OpenPath
 // short spoken answers).
 const notesPrompt = `You write the notes of a meeting from its transcript, for the user's own notes. ` +
 	`Reply with the notes in plain Markdown and nothing else: no preamble, no closing remarks. ` +
-	`Don't create files, documents or artifacts: your reply is saved as the note.` + "\n"
+	`Don't create files, documents or artifacts: your reply is saved as the note.` + "\n" + claudecode.AllAgesKeep
 
 // notesAskHead, a sentence about the screenshots (when there are some) and notesAskTail are the instruction that goes
 // before the transcript (notesAsk).

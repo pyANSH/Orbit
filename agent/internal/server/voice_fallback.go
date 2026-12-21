@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"orbit/internal/claudecode"
 	"orbit/internal/model"
 	"orbit/internal/platform"
 	"orbit/internal/voice"
@@ -59,7 +60,8 @@ RUN <id> when the sentence asks for one of the listed commands. Copy the id exac
 ANSWER <answer> when the sentence is a question you can answer from what you know: one to three short, plain sentences in the language of the question, without Markdown.
 ASK when answering needs something you don't have here: the user's own notes or files, the news, the weather, prices or anything else from the web, or a longer conversation.
 NONE when it asks for something no listed command does, or makes no sense.
-`
+
+What follows ANSWER: ` + claudecode.AllAges
 
 // fallbackAsks: target id can hurt, so when Claude picked it the island asks first (PROTOCOL 49.20). The one list:
 // what locks, sleeps, shuts down or restarts a PC, rings a phone, a device's own commands (they may do anything,

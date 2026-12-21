@@ -235,7 +235,7 @@ func (v *voiceState) claudeWSLOptions(c config.VoiceClaude) (claudecode.Options,
 	if err := os.MkdirAll(pd, 0o700); err != nil {
 		return claudecode.Options{}, err
 	}
-	if err := os.WriteFile(prompt, []byte(claudecode.Prompt), 0o600); err != nil {
+	if err := os.WriteFile(prompt, []byte(v.claudePrompt()), 0o600); err != nil {
 		return claudecode.Options{}, err
 	}
 	w := &claudecode.WSL{Exe: exe, Distro: info.Distro, Shell: info.Shell, Interop: info.Interop,

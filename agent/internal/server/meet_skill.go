@@ -67,6 +67,8 @@ func meetSkill(instructions string, notes bool, folder string, servers []string)
 			"for the user, never to send, post, change or delete anything.\n")
 	}
 	b.WriteString("\nYou have no web access in a meeting.\n")
+	b.WriteString("\n## Suitable for all ages\n\n" + claudecode.AllAges +
+		"The transcript itself stays as people said it; this is about what you say.\n")
 	if instructions = strings.TrimSpace(instructions); instructions != "" {
 		b.WriteString("\n## The user's own instructions for meetings\n\n" + instructions + "\n")
 	}
