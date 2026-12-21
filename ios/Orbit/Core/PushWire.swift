@@ -3,7 +3,7 @@ import Foundation
 
 // iPhone push through a relay (docs/PROTOCOL.md 44, docs/spikes/IOS-PUSH.md): the parts without CryptoKit, shared by
 // the app and the Notification Service Extension. A PC seals each push to this iPhone's box key; the relay and Apple
-// see only ciphertext and the placeholder "Orbit / New message". The crypto itself is in Push/PushBox.swift.
+// see only ciphertext and the placeholder "Orbithread / New message". The crypto itself is in Push/PushBox.swift.
 
 /// The plaintext inside a box (PROTOCOL 44.5).
 struct PushMessage: Codable, Equatable {
@@ -53,6 +53,13 @@ enum PushRules {
         guard m.s <= t + skew, m.s >= t - maxAge else { return false }
         return !seen.contains(m.seenKey)
     }
+
+    /// The kinds a push can be sealed as (PROTOCOL 44.4): the relay reads the kind to choose how it delivers, so it is
+    /// part of what the box is sealed with. A call without PushKit comes as an ordinary alert, still sealed as `call`.
+    static let kinds = ["alert", "call"]
+
+    /// Whether the message inside may come under that kind: a relay can't turn a text into a call, or a call into one.
+    static func fits(_ m: PushMessage, kind: String) -> Bool { (m.k == "call") == (kind == "call") }
 
     static func remember(_ key: String, in seen: [String]) -> [String] {
         var s = seen.filter { $0 != key }
@@ -108,7 +115,15 @@ struct PushContent: Equatable {
     /// The notification category for a set of answers ("agent.Yes|No+text"); "" without answers.
     var category: String {
         guard !options.isEmpty || allowText else { return "" }
-        return "agent." + options.joined(separator: "|") + (allowText ? "+text" : "")
+        // An option may hold the separators itself: two different sets must never share buttons.
+        let safe = options.map { o in ["\\", "|", "+"].reduce(o) { $0.replacingOccurrences(of: $1, with: "\\" + $1) } }
+        return "agent." + safe.joined(separator: "|") + (allowText ? "+text" : "")
+    }
+
+    /// The answer behind a notification's button `o:<n>` (PushNotification.optionPrefix), as the agent wrote it.
+    func option(_ action: String, prefix: String) -> String? {
+        guard action.hasPrefix(prefix), let i = Int(action.dropFirst(prefix.count)), options.indices.contains(i) else { return nil }
+        return options[i]
     }
 
     private static func nonEmpty(_ s: String?) -> String? {
@@ -164,6 +179,8 @@ struct RelayRegistration: Codable {
     var key: String
     var env: String
     var token: String
+    /// PushKit's token, for calls. Left out: the relay forgets one it had and sends calls as alerts.
+    var voipToken: String? = nil
 }
 
 /// `PUT /api/push` on a PC (PROTOCOL 44.6): the relay, the pair's Ed25519 seed and this iPhone's X25519 public key.
