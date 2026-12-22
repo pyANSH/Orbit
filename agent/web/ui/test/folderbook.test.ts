@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, test } from 'vitest';
 import { bookOf, chaptersOf, findMark, numbered, shareRead, shelfOf, sortMarks } from '../src/lib/folderbook';
 import { buildTree, hiddenFile, type Entry } from '../src/lib/notes.svelte';
