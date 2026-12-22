@@ -208,6 +208,16 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   was found on a new branch, opens a pull request and reports back. Each row shows Waiting, With agent, Done 4 of 5 or
   Needs you, with the pull request's link. **Copy agent prompt**, or `orbit routine prompt`, gives the scheduled task's
   prompt.
+  **Phone meetings** (Android; the Meetings screen's **Record**): the phone records a meeting or a test session and a
+  paired Windows PC or Mac you choose (*Process on*, remembered) reads it and writes the notes or test report, with an
+  optional routine from that PC. The phone records with the screen off or Orbit in the background until **Stop** (a
+  notification with the time, **Pause** / **Resume**, **Stop** and, for a test session, **Issue**; the screen also
+  has a mark with an optional note); paused time is left out. Sound is 16 kHz WAV; the camera is off, a photo every
+  5–60 s (ones that look the same are skipped), or a 720p video, from which the phone takes a picture every 10 s and
+  15 around each mark. The phone can't record the other side of a phone call: use the speaker. After Stop the
+  recording is sent (resumable, retried; "Sending 40%", "Waiting for Desk PC to come online"), deleted from the phone
+  once the PC has it, and "Notes ready" follows; one never sent is kept 7 days with **Retry** and **Delete**. An older
+  PC says "Update Orbithread on <PC> to process recordings" [Phone]
 - **Dictation (Windows and Mac, off by default; Settings → Voice → Dictation).** Hold a shortcut, speak, and let go: the words
   are typed into the app you're in, as Wispr Flow does, offline and free. Or press the hands-free shortcut once to start
   and again to stop. The island stays as it is: a microphone beside it says you're dictating (a pencil while it
@@ -768,7 +778,7 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   title, the summary's first line, and "No notes yet" or "Notes are being written" when it has none; search finds
   titles, people and summaries. A meeting opens on its Notes, Transcript and Pictures, shown by the phone's own note
   reader (pictures in place, sound playing under the notes on Android); "Open in Notes" opens the same note in Notes
-  to edit it. Read-only: starting, stopping, writing notes and Read again stay on the PC. It reads the vault Notes
+  to edit it. Writing notes and Read again stay on the PC; Android also records (Phone meetings, above). It reads the vault Notes
   reads (Android: the phone's own copy, also offline; iPhone: a paired PC), and is offered only with the phone's
   Meetings switch and Orbit Notes on and a meeting to show or a paired Windows PC or Mac; off, there is no entry, no
   screen and a link into it lands on Home [Phone]
