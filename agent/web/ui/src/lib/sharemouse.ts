@@ -41,6 +41,7 @@ export interface Share {
   screens: Screen[]; devices: ShareDevice[]; now: string;
   arrange?: boolean; // this PC's own screens can be dragged too (PUT "screens")
   bright: boolean; // brightness keys act on the screen the pointer is on: this PC's own keys, and another PC's whose mouse is here
+  pointer: number; // the pointer's size on every connected device, 1..POINTER_MAX; 0: each device's own
 }
 export interface PlaceOf extends Place { id: string }
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -64,6 +65,13 @@ export function soundLine(d: ShareDevice, here: string): string {
     default: return `Connecting to ${d.name}.`;
   }
 }
+export const POINTER_MAX = 15; // as Windows' own setting counts them; 1 is the normal pointer
+
+// pointerLine: what the page says under "Pointer size".
+export const pointerLine = (n: number): string => n > 0
+  ? `Size ${n} of ${POINTER_MAX}, on this PC, your other Windows PCs and your phones while they are connected. A device that disconnects goes back to its own size.`
+  : 'Each device uses its own size. Move the slider to use one size on this PC, your other Windows PCs and your phones.';
+
 export const BACK_KEY = 'Ctrl+Alt+Esc'; // fixed in this version (contract 1); GET says it as "back"
 
 // ---- what the agent sends ----
@@ -107,6 +115,7 @@ export function normShare(v: unknown): Share {
   const can = o.can === true;
   return {
     can, on: o.on === true, clipboard: o.clipboard !== false, accept: o.accept !== false, bright: o.bright !== false,
+    pointer: Math.min(Math.max(Math.round(num(o.pointer)), 0), POINTER_MAX),
     back: typeof o.back === 'string' && o.back ? o.back : BACK_KEY, how: o.how === 'keys' ? 'keys' : 'edge', needs: can ? needs : [],
     screens, devices, now: typeof o.now === 'string' ? o.now : '',
     ...(can && o.arrange === true && screens.length > 1 ? { arrange: true } : {}),

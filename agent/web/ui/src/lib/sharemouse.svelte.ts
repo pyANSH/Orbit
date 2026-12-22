@@ -109,6 +109,13 @@ export function setSound(id: string, on: boolean) {
   put({ sound: devices.filter((d) => d.sound).map((d) => d.id) });
 }
 
+// setPointer: one pointer size on every connected device; 0: each device's own again.
+export function setPointer(n: number) {
+  if (!sm.share) return;
+  sm.share = { ...sm.share, pointer: n };
+  put({ pointer: n });
+}
+
 // setOption: "clipboard", "accept" or "bright".
 export function setOption(k: 'clipboard' | 'accept' | 'bright', v: boolean) {
   if (!sm.share) return;

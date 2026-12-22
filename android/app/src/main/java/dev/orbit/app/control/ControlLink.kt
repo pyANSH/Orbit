@@ -62,6 +62,10 @@ object ControlLink {
     private val refusedUntil = ConcurrentHashMap<String, Long>()
     private val lock = Any()
 
+    /** The pointer's size the PC asked for on this stream (0 = the phone's own): it ends with the stream. */
+    @Volatile var pointerSize = 0
+        private set
+
     /** The PC that controls this phone through a stream now, or null. */
     val controllingPc: String? get() = current?.takeIf { it.live }?.pcId
     /** Its name as paired. */
@@ -119,7 +123,7 @@ object ControlLink {
                 if (ControlRules.keepSession(cur.pcId == pc.id, cur.job?.isActive == true, quiet)) return
                 if (cur.pcId == pc.id && cur.job?.isActive == true) ControlLog.w("stream to ${pc.id} heard nothing for ${quiet / 1000} s: replaced")
             }
-            Session(pc.id, pc.name, gens.incrementAndGet()).also { current = it; cur?.job?.cancel() }
+            Session(pc.id, pc.name, gens.incrementAndGet()).also { current = it; pointerSize = 0; cur?.job?.cancel() }
         }
         ControlLog.w("opening the control stream to ${pc.id}")
         s.job = scope.launch { run(app, s) }
@@ -142,7 +146,7 @@ object ControlLink {
     private fun end(app: Context, s: Session) {
         s.live = false
         s.replies.close()
-        val wasCurrent = synchronized(lock) { (current === s).also { if (it) current = null } }
+        val wasCurrent = synchronized(lock) { (current === s).also { if (it) { current = null; pointerSize = 0 } } }
         // lift any finger and let go of keys: a newer stream starts from nothing too
         ControlService.instance?.releaseAll()
         if (wasCurrent) ControlNotice.update(app)
@@ -157,6 +161,7 @@ object ControlLink {
             val state = if (OrbitOff.off) ControlRules.Service.OFF else ControlState.refresh(app)
             val why = ControlRules.busyWhy(state, OrbitOff.off)
             val l = ControlLines.parse(raw)
+            if (l is ControlLines.PointerSize) pointerSize = l.n // kept for when the service is there
             if (why == null) {
                 // Android is (re)starting the service: the stream stays good; what it says to do is lost meanwhile
                 if (l is ControlLines.Ping) say(ControlLines.pong(l.n))
@@ -178,6 +183,7 @@ object ControlLink {
         when (l) {
             is ControlLines.Pointer -> svc.pointer(l.x, l.y, l.buttons, say)
             ControlLines.Hide -> svc.hide()
+            is ControlLines.PointerSize -> { pointerSize = l.n; svc.pointerSizeChanged() }
             is ControlLines.Wheel -> svc.wheel(l.dx, l.dy, say)
             is ControlLines.Key -> svc.key(l.code, l.up, say)
             is ControlLines.Text -> svc.text(l.text, say)

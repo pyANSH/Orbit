@@ -76,6 +76,8 @@ object ControlLines {
     /** The mouse at ([x], [y]), 0..1 of the screen as it is turned now, with [buttons] held (1 left, 2 right, 4 middle). */
     data class Pointer(val x: Float, val y: Float, val buttons: Int) : Line
     data object Hide : Line
+    /** The pointer's size while this stream lasts, 1..[PointerLines.MAX_SIZE]; 0 = the phone's own. */
+    data class PointerSize(val n: Int) : Line
     /** Wheel notches at the pointer: +[dy] = wheel up (content moves down), +[dx] = right. */
     data class Wheel(val dx: Float, val dy: Float) : Line
     /** Android key [code] went down, or up when [up]. */
@@ -109,6 +111,10 @@ object ControlLines {
                 Pointer(x, y, (o.num("b")?.toInt() ?: 0) and MirrorCommands.BUTTONS_MASK)
             }
             "h" -> Hide
+            "ps" -> {
+                val n = o.num("n")?.takeIf { it == Math.floor(it) && it >= 0 && it <= PointerLines.MAX_SIZE } ?: return Bad("bad pointer size")
+                PointerSize(n.toInt())
+            }
             "w" -> {
                 val dx = o.num("dx") ?: 0.0
                 val dy = o.num("dy") ?: 0.0

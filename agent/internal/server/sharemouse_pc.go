@@ -329,6 +329,9 @@ func (l *pcLink) connect(ctx context.Context) bool {
 	if m, ok := l.s.shareSpotLine(l.dev.ID); ok { // where that PC lies here, as a person arranged it
 		l.send(m)
 	}
+	if m, ok := l.s.sharePointerLine(); ok && watched { // the pointer's size, as a person chose it here
+		l.send(m)
+	}
 	l.broken.Store(false)
 	l.lastPong.Store(l.s.now().UnixNano())
 	l.heard.Store(time.Now().UnixNano())
@@ -420,9 +423,14 @@ func (l *pcLink) handle(m shareLine) {
 		}
 	case "spot":
 		l.s.shareSpotHeard(l.dev.ID, l.dev.Name, m)
+	case "ptr":
+		l.s.sharePointerHeard(l.dev.ID, m)
 	case "consent":
 		if m.OK {
 			l.setState("ready")
+			if m, ok := l.s.sharePointerLine(); ok && l.s.shareAroundID(l.dev.ID) { // it takes one only from a PC it allows
+				l.send(m)
+			}
 		} else {
 			l.setState("refused")
 		}
@@ -567,6 +575,13 @@ func (l *pcLink) send(m shareLine) {
 }
 
 // knock: the mouse was pushed towards a PC that asks its person first; ask now (the mouse stays here).
+// connected: the link stands now.
+func (l *pcLink) connected() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.out != nil
+}
+
 func (l *pcLink) knock() { l.send(shareLine{T: "knock"}) }
 
 func (l *pcLink) Enter(pos sharemouse.FPoint) bool {
@@ -927,6 +942,9 @@ func (s *Server) shareIn(w http.ResponseWriter, r *http.Request) {
 	if m, ok := s.shareSpotLine(p.DeviceID); ok { // where that PC lies here, as a person arranged it
 		in.write(m)
 	}
+	if m, ok := s.sharePointerLine(); ok && s.shareAroundID(p.DeviceID) {
+		in.write(m)
+	}
 	lines := make(chan shareLine, 256)
 	var readErr error // set before lines is closed
 	go func() {
@@ -1092,6 +1110,10 @@ func (in *shareInSession) handle(m shareLine) bool {
 		}
 	case "adminproof":
 		in.adminProofHeard(m)
+	case "ptr": // the pointer's size as a person chose it there (sharepointer.go)
+		if in.granted.Load() {
+			s.sharePointerHeard(in.p.DeviceID, m)
+		}
 	case "vol": // that PC's volume keys changed this PC's sound as it plays there (sharevolume.go)
 		if in.entered.Load() && m.N >= 0 && m.N <= 100 {
 			volumeShow(float64(m.N)/100, m.Off)

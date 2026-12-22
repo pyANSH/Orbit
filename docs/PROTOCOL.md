@@ -2006,9 +2006,9 @@ the display is released, closing its apps; the agent also runs the `pkill` above
   the abstract local socket `@dev.orbit.pointer`, takes a connection only from uid 0 or 2000 (peer credentials; others
   are closed) and only one at a time (a new one closes the old and hides the pointer). The PC reaches it with
   `adb forward tcp:0 localabstract:dev.orbit.pointer`. On connect the app writes `orbit-pointer 1\n`; then lines from
-  the PC: `m X Y` (show the pointer with its tip at X, Y, 0..1 of the screen as it is turned now, the injector's space)
-  and `h` (hide); anything else is ignored, a line over 256 bytes ends the connection. After the first `m` the app
-  writes one line, `ok` or `error <why>` (not allowed to display over other apps, no window, Orbithread turned off on the
+  the PC: `m X Y` (show the pointer with its tip at X, Y, 0..1 of the screen as it is turned now, the injector's space),
+  `h` (hide) and `s N` (the pointer's size, 0 … 15, until the connection ends: 51.2a); anything else is ignored, a line
+  over 256 bytes ends the connection. After the first `m` the app writes one line, `ok` or `error <why>` (not allowed to display over other apps, no window, Orbithread turned off on the
   phone, nothing drawn within 3 s). The end of the connection hides the pointer; so does the end of the app's process.
   - Waking it: `adb shell am broadcast --include-stopped-packages -n dev.orbit/dev.orbit.app.pointer.PointerWake`
     (exported, protected by `android.permission.DUMP`, which adb's shell user holds and apps can't). Granting it:
@@ -6532,7 +6532,9 @@ goes away.)
   `PointerWake`) | `ask` (that PC asks its person first) | `refused` (that PC said no or has `accept` off).
 - `now`: the id of the device the mouse is on, `""` while it is here.
 
-`PUT` body: any of `{clipboard, accept, places}`. `places` replaces the whole arrangement (`[]` unplaces all).
+`GET` also has `pointer`, 51.2a.
+
+`PUT` body: any of `{clipboard, accept, places, pointer}`. `places` replaces the whole arrangement (`[]` unplaces all).
 Answer: 200 with the `GET` body, or 400 `{"error": "<sentence>", "code": …}`:
 
 | code | when |
@@ -6546,6 +6548,21 @@ Answer: 200 with the `GET` body, or 400 `{"error": "<sentence>", "code": …}`:
 
 Event `sharemouse` (no payload) on the dashboard's event stream when `now`, a `state`, the screens, the device
 list or `needs` changes; the dashboard refetches `GET`.
+
+### 51.2a One pointer size on every device
+
+`pointer` in `GET` and `PUT`: 1 … 15 as Windows' own setting counts them (32 px, 16 more per step), 0 = each device's
+own size (`bad` otherwise). Kept as `shareMouse.pointer` with `shareMouse.pointerAt`, when it was chosen
+(`server/sharepointer.go`). It holds only while devices are connected, and no device's own setting is overwritten:
+
+- **This PC** (Windows) shows it while a PC is linked or a phone can be reached, and its own size 5 s after the last
+  one went, at once when Orbithread is paused or quits. It is set without saving it, so signing in again also ends it,
+  and a size a killed process left is put back at the next start.
+- **Another Windows PC:** the line `ptr {n, ts}` on the mouse link, both ways, when the link comes up (or its person
+  allows it) and on a change. The newest `ts` counts on both, `n: 0` too. The receiving PC takes it only with screen
+  control allowed, and goes back to its own size 5 s after the link ended. Not sent to or taken from a Mac or Linux.
+- **An Android phone:** `ps` on the control stream (52.4) or `s N` on the pointer socket (24), when the mouse arrives
+  and on a change. The arrow is drawn 1 + (n − 1) / 2 times its normal size until the stream or connection ends.
 
 ### 51.3 How the mouse leaves and comes back (sharing PC, Windows)
 
@@ -6691,6 +6708,7 @@ Sharing PC → receiving PC:
 | `wheel` | `dx, dy` | wheel notches (fractions add up) |
 | `key` | `vk, sc, ext, up` | a Windows virtual key (1–254) with its scan code; `up` on release |
 | `leave` | | the mouse goes back; everything held is released |
+| `ptr` | `n, ts` | the pointer's size as chosen on the sender (51.2a); also the other way |
 | `clip` | `text` | the sharing PC's clipboard, on arrival |
 | `clipget` | `n` | the receiving PC's clipboard, on leaving; answered by `clip {n, text?}` |
 | `ping` | `n` | every 250 ms while the mouse is there, 10 s otherwise; answered by `pong {n}` |
@@ -6846,6 +6864,7 @@ stream). Unknown `t`: ignored by the phone.
 | `{"t":"hello","v":1}` | first line |
 | `{"t":"p","x","y","b"}` | the mouse at x, y (0..1 of the screen as turned now), buttons `b` (1 left, 2 right, 4 middle). Left newly held: a finger down at the pointer, held while moving: a drag, released: it lifts (tap or long press by Android's timing). Right newly held: Back; middle: Home |
 | `{"t":"h"}` | the mouse left: hide the pointer, lift any finger still down |
+| `{"t":"ps","n"}` | draw the pointer in size `n` (1 … 15, 0 = its own) until this stream ends (51.2a) |
 | `{"t":"w","dx","dy"}` | wheel notches (+dy = wheel up = content moves down, +dx = right) where the last `p` or `touch` was (the shared mouse always sends a `p` on arrival, before any `w`). From Phone screen's viewer it also carries `x`, `y` (0..1) of the viewer's pointer; the phone of this version ignores them |
 | `{"t":"k","c","up"}` | Android key code `c` down / up (Windows keys mapped with the table of 51.4; keys without one are dropped). The phone tracks Shift, Ctrl, Alt, Meta; Esc = Back, Alt+Tab = Recents, Ctrl+C / X / V copy, cut and paste in the focused field |
 | `{"t":"text","s"}` | type this text in the focused field (at most 4096 characters) |

@@ -127,6 +127,8 @@ class ControlService : AccessibilityService() {
 
     fun pointer(x: Float, y: Float, b: Int, reply: (String) -> Unit) = h.post { onPointer(x, y, b, reply) }
     fun hide() = h.post { onHide() }
+    /** The PC changed the pointer's size ([ControlLink.pointerSize]). */
+    fun pointerSizeChanged() = h.post { overlay?.size(ControlLink.pointerSize) }
     fun wheel(dx: Float, dy: Float, reply: (String) -> Unit) = h.post { onWheel(dx, dy, reply) }
     fun touch(a: MirrorCommands.TouchAction, x: Float, y: Float, reply: (String) -> Unit) = h.post { onTouch(a, x, y, reply) }
     fun key(code: Int, up: Boolean, reply: (String) -> Unit) = h.post { onKey(code, up, reply) }
@@ -164,6 +166,7 @@ class ControlService : AccessibilityService() {
         val g = geometry()
         val p = ControlGestures.Pt(MirrorCommands.scale(x, g.w), MirrorCommands.scale(y, g.h))
         at = p
+        overlay?.size(ControlLink.pointerSize)
         overlay?.move(x, y)
         val ch = ButtonChange.of(buttons, b)
         buttons = b

@@ -28,11 +28,11 @@
   import PhoneControl from './PhoneControl.svelte';
   import { DIFF, stateOf, twoWays } from '../lib/phonecontrol';
   import { pc, watchPhoneControl } from '../lib/phonecontrol.svelte';
-  import { dragDone, fixNeed, loadShare, moveScreen, setAdmin, setDevices, setOption, setSound, sm } from '../lib/sharemouse.svelte';
+  import { dragDone, fixNeed, loadShare, moveScreen, setAdmin, setDevices, setOption, setPointer, setSound, sm } from '../lib/sharemouse.svelte';
   import { host } from '../lib/session.svelte';
   import { toast } from '../lib/ui.svelte';
   import {
-    EDGES, SIDE_WORD, backKeys, jumpKeys, capRect, deviceLabel, fitCaps, stateWords, firstFree, firstSpot, fromPx, isAround, isPlaced, landing, nudge, nudgeAround, nudgeDisplay, nudgeSpot, ownLayout, placeCaps, capSpots, settleDisplay, surfaceOf, throughWords, tidy, placeAt, screenOf, settle, settleScreen, sides, soundLine, spotOnSide, tileRect, toPx, touchOf, vertical, view, whereOf, withPlace, withSpot,
+    POINTER_MAX, pointerLine, EDGES, SIDE_WORD, backKeys, jumpKeys, capRect, deviceLabel, fitCaps, stateWords, firstFree, firstSpot, fromPx, isAround, isPlaced, landing, nudge, nudgeAround, nudgeDisplay, nudgeSpot, ownLayout, placeCaps, capSpots, settleDisplay, surfaceOf, throughWords, tidy, placeAt, screenOf, settle, settleScreen, sides, soundLine, spotOnSide, tileRect, toPx, touchOf, vertical, view, whereOf, withPlace, withSpot,
     type Edge, type Place, type Point, type Rect, type Screen, type ShareDevice, type View,
   } from '../lib/sharemouse';
   import { openAccess, openSheet, reduced } from '../lib/ui.svelte';
@@ -328,6 +328,7 @@
   // a device dragged from the list follows the pointer (one on the drawing is drawn there itself)
   // ---- what to allow first ----
   let opening = $state('');
+  let ptrDraft = $state(0); // the pointer size while its slider is dragged (0: not dragged)
   async function openFix(id: string) {
     opening = id;
     try { await fixNeed(id); } finally { opening = ''; }
@@ -542,6 +543,14 @@
     {/each}
   </div>
   {/if}
+  <h3 class="label" id="s-share-pointer">Pointer size</h3>
+  <div class="group">
+    <div class="row"><Icon name="mouse" /><span class="grow">
+      <input class="psize" type="range" min="1" max={POINTER_MAX} step="1" value={ptrDraft || share.pointer || 1} aria-label="Pointer size on every device"
+        oninput={(e) => (ptrDraft = Number(e.currentTarget.value))} onchange={(e) => { ptrDraft = 0; setPointer(Number(e.currentTarget.value)); }} />
+      <small>{pointerLine(ptrDraft || share.pointer)}</small></span>
+      {#if share.pointer > 0}<button type="button" class="btn sm press" onclick={() => { ptrDraft = 0; setPointer(0); }}>Use own sizes</button>{/if}</div>
+  </div>
   {@render accept()}
 {/if}
 
@@ -569,6 +578,7 @@
   .sub { padding: 0 4px 8px; }
   .group + .group { margin-top: 10px; }
   kbd { font-size: 12px; }
+  .psize { display: block; width: 100%; max-width: 320px; margin: 2px 0 4px; accent-color: var(--live); }
 
   .arr { position: relative; margin: 2px 0 12px; touch-action: pan-y; user-select: none; -webkit-user-select: none; overflow: hidden; }
   .arr.dragging { overflow: visible; } /* a device dragged past the drawing's margin stays in sight */

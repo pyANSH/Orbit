@@ -161,7 +161,8 @@ type shareState struct {
 	running bool                       // the watcher goroutine runs
 	stopW   context.CancelFunc
 	tiles   map[string]sharemouse.Size
-	needs   shareNeedsState // what the person must allow first (sharemouse_needs.go)
+	needs   shareNeedsState   // what the person must allow first (sharemouse_needs.go)
+	ptr     sharePointerState // one pointer size on every device (sharepointer.go)
 }
 
 func (s *Server) smState() *shareState {
@@ -441,6 +442,8 @@ type smView struct {
 	// Bright: brightness keys act on the screen the pointer is on (sharebright.go): this PC's own, and those of
 	// another PC whose mouse is here.
 	Bright bool `json:"bright"`
+	// Pointer: the pointer's size on every connected device (sharepointer.go), 1..15; 0: each device's own.
+	Pointer int `json:"pointer"`
 }
 
 func (s *Server) shareCan() bool { return s.opt.Demo || s.smState().host.Supported() }
@@ -453,6 +456,7 @@ func (s *Server) smView() smView {
 	v := smView{Can: s.shareCan(), On: cfg.ShareMouse.On, Clipboard: cfg.ShareMouse.Clipboard, Accept: cfg.ShareMouse.Accept,
 		Back: s.shareBackKey(), How: platform.ShareHowEdge, Needs: []platform.ShareNeed{}, Screens: []shareScreenJSON{}, Devices: []shareDeviceJSON{}}
 	v.Bright = !cfg.ShareMouse.BrightOff
+	v.Pointer = s.sharePointerChosen()
 	if !v.Can {
 		return v
 	}
@@ -563,6 +567,7 @@ func (s *Server) putShareMouse(w http.ResponseWriter, r *http.Request) {
 		Clipboard *bool               `json:"clipboard"`
 		Accept    *bool               `json:"accept"`
 		Bright    *bool               `json:"bright"`
+		Pointer   *int                `json:"pointer"` // 1..15, or 0: each device's own size (sharepointer.go)
 		Places    *[]sharemouse.Place `json:"places"`
 		Spots     *[]shareSpotJSON    `json:"spots"`
 		Screens   *[]sharePointAt     `json:"screens"`
@@ -571,6 +576,10 @@ func (s *Server) putShareMouse(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxSharePut)
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		shareRefuse(w, sharemouse.CodeBad, "That arrangement couldn't be read.")
+		return
+	}
+	if in.Pointer != nil && (*in.Pointer < 0 || *in.Pointer > platform.PointerSizeMax) {
+		shareRefuse(w, sharemouse.CodeBad, "That pointer size doesn't exist.")
 		return
 	}
 	if in.Screens != nil { // this PC's own screens were dragged: nothing else comes with that
@@ -658,6 +667,9 @@ func (s *Server) putShareMouse(w http.ResponseWriter, r *http.Request) {
 		if in.Bright != nil {
 			c.ShareMouse.BrightOff = !*in.Bright
 		}
+		if in.Pointer != nil {
+			s.sharePointerSet(c, *in.Pointer)
+		}
 		if in.Sound != nil {
 			c.ShareMouse.Sound = s.pcSoundCheck(*in.Sound)
 		}
@@ -687,6 +699,10 @@ func (s *Server) putShareMouse(w http.ResponseWriter, r *http.Request) {
 		if old, had := spotOf(cfg.ShareMouse.Spots, sp.ID); !had || old != sp {
 			s.shareSpotTell(sp.ID)
 		}
+	}
+	if in.Pointer != nil {
+		s.sharePointerApply()
+		s.sharePointerTell()
 	}
 	if in.Accept != nil && !*in.Accept {
 		s.shareInEndAll() // the other PCs' mice leave at once
@@ -727,6 +743,7 @@ func (s *Server) watchShareMouse(ctx context.Context) {
 		s.shareReconcile(ctx, kicked)
 		select {
 		case <-ctx.Done():
+			s.sharePointerEnd()
 			s.shareStop(sharemouse.ByQuit)
 			return
 		case <-st.kick:
@@ -759,6 +776,11 @@ func (s *Server) shareStop(why string) {
 // stopped: the dashboard hears only of changes (kicked).
 func (s *Server) shareReconcile(ctx context.Context, kicked bool) {
 	st := s.smState()
+	toPhone := false // the mouse can go to a phone now
+	defer func() {
+		st.ptr.phones.Store(toPhone)
+		s.sharePointerApply()
+	}()
 	cfg := s.cfg.Get()
 	why := ""
 	switch {
@@ -854,6 +876,7 @@ func (s *Server) shareReconcile(ctx context.Context, kicked bool) {
 		if state != "ready" && state != "ask" {
 			continue
 		}
+		toPhone = toPhone || d.phone
 		t := sharemouse.Target{Link: l, Sink: osSink{Sink: sink, keys: shareKeys(d.dev)}, State: state}
 		if pc, ok := sink.(*pcLink); ok && state == "ask" {
 			t.Knock = pc.knock

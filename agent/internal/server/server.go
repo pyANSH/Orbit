@@ -667,6 +667,9 @@ func (s *Server) Start(addr string) error {
 // home network, Bluetooth) wait for their in-flight handlers, then message work started by requests is waited for
 // (bounded by ctx and shutdownWait); work a late handler tries to start after that is dropped (goBG).
 func (s *Server) Shutdown(ctx context.Context) error {
+	if !s.opt.Demo {
+		s.sharePointerEnd() // this PC's own pointer size, before the process is gone (sharepointer.go)
+	}
 	s.linkStop() // endpoint.json goes (agentlink.go)
 	if s.http != nil && !s.opt.Demo {
 		s.codingEnd() // the PC's settings come back (coding.go)

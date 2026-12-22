@@ -32,6 +32,9 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   swapped, and the mouse follows the picture. Devices no longer lie on top of each other, which could also keep the mouse
   from reaching the other PC. A phone that touches both PCs' screens leads to both. “Will ask first” goes away as soon as you allow it on that PC, and the page
   says which PC decides and where to allow it.
+- **One pointer size on all your devices.** Settings → Shared mouse and keyboard → *Pointer size* makes the mouse pointer
+  bigger on this PC, your other Windows PCs and your Android phones at once. A device that disconnects goes back to its
+  own size, and *Use own sizes* does that for all of them. Your own Windows setting is never overwritten.
 - **Change works on a recording's controls (Windows).** Clicking the recording icon and then *Change* showed the choice of
   window behind the controls, where nobody could see it. It now shows in front, and the controls come back after it.
 - **Two Windows PCs find each other again after a network change.** When a laptop changes Wi-Fi or wakes up, the shared

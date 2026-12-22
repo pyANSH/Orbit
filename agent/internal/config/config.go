@@ -167,6 +167,11 @@ type ShareMouse struct {
 	// Dim: the screens whose picture Orbit makes darker because their backlight can't be reached, and how far
 	// (platform.BrightResult.Key → 0..1). Such dimming ends with the process, so it is put back at the start.
 	Dim map[string]float64 `json:"dim,omitempty"`
+	// Pointer: the mouse pointer's size on every device while they are connected, 1..15 as Windows counts them (0: each
+	// device's own size). PointerAt (Unix milliseconds) is when a person last chose it here; between two Windows PCs the
+	// newest choice counts, a reset too (server/sharepointer.go).
+	Pointer   int   `json:"pointer,omitempty"`
+	PointerAt int64 `json:"pointerAt,omitempty"`
 	// Admin: for each Windows PC (device id), the key its admin password makes (PBKDF2 with that PC's salt and
 	// iterations), typed once on this PC. With it this PC answers that PC's admin helper, and its mouse and keyboard
 	// work on UAC prompts and windows run as administrator there (server/shareadmin.go). Only the key is kept.

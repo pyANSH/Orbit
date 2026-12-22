@@ -164,6 +164,7 @@ type phoneSess struct {
 	x, y     float64
 	buttons  uint8
 	hiddenAt time.Time
+	sized    int // the pointer size this connection was told (the goroutine that writes the pointer only)
 
 	// the pointer: the newest wish, written by its own goroutine
 	pmu     sync.Mutex
@@ -384,6 +385,7 @@ func (ps *phoneSess) connectPointer(rewake bool) error {
 			return err
 		}
 	}
+	ps.sized = 0 // a new connection starts with the phone's own size
 	ps.pmu.Lock()
 	old, port := ps.conn, ps.port
 	ps.conn = nil
@@ -452,8 +454,24 @@ func (ps *phoneSess) writePointer(l string) error {
 	return err
 }
 
+// writeSize tells the app how big to draw the pointer, when that changed ("s N", before the "m" it holds for).
+func (ps *phoneSess) writeSize() {
+	if n := int(ps.l.s.smState().ptr.now.Load()); n != ps.sized && ps.writePointer("s "+strconv.Itoa(n)) == nil {
+		ps.sized = n
+	}
+}
+
+// resize draws the pointer again in the size that holds now.
+func (ps *phoneSess) resize() {
+	select {
+	case ps.kick <- struct{}{}:
+	default:
+	}
+}
+
 // firstM sends the connection's first "m" and reads the app's answer: ok, or why it can't draw.
 func (ps *phoneSess) firstM(x, y float64) (string, bool) {
+	ps.writeSize()
 	if err := ps.writePointer("m " + unit(x) + " " + unit(y)); err != nil {
 		return err.Error(), false
 	}
@@ -500,6 +518,7 @@ func (ps *phoneSess) pointerLoop() {
 		}
 		l := "h"
 		if w.visible {
+			ps.writeSize()
 			l = "m " + unit(w.x) + " " + unit(w.y)
 		}
 		if err := ps.writePointer(l); err != nil && w.visible {
