@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"mime"
 	"net/http"
 	"net/url"
@@ -206,6 +207,10 @@ func (s *Server) vaultRoutes() {
 		{"POST", "/dbs", s.vaultCreateDB},
 		{"POST", "/query", s.vaultQuery},
 		{"POST", "/rows", s.vaultAddRow},
+		{"GET", "/books", s.vaultBooks}, // vault_book.go
+		{"POST", "/books", s.vaultMakeBook},
+		{"GET", "/marks", s.vaultMarks},
+		{"POST", "/marks", s.vaultSetMarks},
 		{"GET", "/bases", s.vaultBases},
 		{"GET", "/base", s.vaultReadBase},
 		{"PUT", "/base", s.vaultWriteBase},
@@ -457,6 +462,9 @@ func (s *Server) vaultMove(w http.ResponseWriter, r *http.Request) {
 	if err := v.MoveBy(in.From, in.To, vaultOrigin(r)); err != nil {
 		vaultErr(w, err)
 		return
+	}
+	if err := v.MoveMarks(in.From, in.To, vaultOrigin(r)); err != nil { // the move itself is done
+		log.Printf("notes: the bookmarks of a moved note stay where they were: %v", err)
 	}
 	ok(w)
 }

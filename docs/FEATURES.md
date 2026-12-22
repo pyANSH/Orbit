@@ -495,6 +495,9 @@ step, with progress and "Add a step". Notes lists the live ones at the top. They
 trash) after the days set in Settings → Notes → *Keep checklists for* (1, 3, 7 or 30 days, or until you delete them;
 7 by default); "Keep longer" on one checklist adds 7 days. Android shows the same page; the iPhone shows it as a
 normal note. The Notes settings page has one more row for it (4 in all).
+**Books**: a folder of numbered chapters, or of units with chapters inside, reads as one book on the PC, Mac and Linux:
+pages turn from chapter to chapter, with contents, bookmarks, highlights in four colours and notes on them. It is found
+by itself, or an AI agent makes one (`book_create`) and reads your marks (`book_marks`). Phones show the chapters as notes.
 Details: [NOTES.md](NOTES.md).
 
 ## Home: smart devices and cameras

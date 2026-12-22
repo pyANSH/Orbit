@@ -3,6 +3,7 @@
 import { ApiError, api, enc, hooks, post } from './api';
 import type { ChecklistInfo } from './checklist';
 import { fileKind } from './fileview';
+import type { BookInfo, Mark, NewMark } from './folderbook';
 import type { Host } from './host';
 import { toast } from './ui.svelte';
 
@@ -54,6 +55,10 @@ export const vault = {
   query: (path: string, o: { where?: Filter[]; sort?: SortBy[]; limit?: number; text?: string } = {}) =>
     post<{ db?: DB; rows: Row[] }>('/api/vault/query', { path, ...o }),
   addRow: (db: string, title: string, props: Record<string, unknown> = {}, body = '') => post<Note>('/api/vault/rows', { db, title, props, body }),
+  books: async () => (await api<{ books: BookInfo[] }>('/api/vault/books')).books || [],
+  makeBook: (path: string, o: { title?: string; description?: string; order?: string[] } = {}) => post<BookInfo>('/api/vault/books', { path, ...o }),
+  marks: async (path: string) => (await api<{ marks: Mark[] }>(`/api/vault/marks${q(path)}`)).marks || [],
+  setMarks: async (book: string, set: NewMark[], del: string[] = []) => (await post<{ marks: Mark[] }>('/api/vault/marks', { book, set, del })).marks || [],
   settings: () => api<VaultSettings>('/api/vault/settings'),
   putSettings: (s: { dir?: string; sync?: boolean; checklistDays?: number }) => api<VaultSettings>('/api/vault/settings', { method: 'PUT', body: s }),
   syncNow: () => post('/api/vault/sync'),
@@ -108,6 +113,8 @@ export function importZip(folder: string, zip: Blob, o: { onp?: (loaded: number)
 export const baseName = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 export const parentOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 export const joinPath = (dir: string, name: string) => (dir ? `${dir}/${name}` : name);
+// hiddenFile: a file Orbit keeps in a folder of notes: a database's fields, a book's bookmarks (docs/NOTES.md 2, 10)
+export const hiddenFile = (p: string) => /^(_database|_book( \(conflict .*\).*)?)\.json$/i.test(baseName(p));
 export const stem = (name: string) => name.replace(/\.[^./]+$/, '');
 export const extOf = (p: string) => (/\.([^./]+)$/.exec(p)?.[1] || '').toLowerCase();
 export const isPdf = (p: string) => extOf(p) === 'pdf';
@@ -169,7 +176,7 @@ export function buildTree(entries: Entry[]): TreeNode[] {
   };
   for (const e of [...entries].sort((a, b) => a.path.length - b.path.length)) {
     if (e.kind === 'folder') { const kids = dir(e.path); const n = dirs.get(e.path.toLowerCase())!; n.entry = e; void kids; continue; }
-    if (baseName(e.path) === '_database.json') continue; // a database's schema shows as the database
+    if (hiddenFile(e.path)) continue; // a database's schema shows as the database
     dir(parentOf(e.path)).push({ entry: e, name: baseName(e.path), children: [] });
   }
   const sort = (l: TreeNode[]) => {

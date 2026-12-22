@@ -120,6 +120,10 @@ segments, control or bidi characters, `<>:"|?*`, a trailing space or dot, or a W
 | POST | `/api/vault/base/query` | `{path?, base?, view?, text?, limit?, from?}` | Result (section 9). `base` instead of `path`: a ```` ```base ```` block of a note (its YAML text, or the tree as JSON), `from` that note's path |
 | POST | `/api/vault/base/row` | `{path, view?, title, props?, folder?}` | Note (the new row, section 9) |
 | POST | `/api/vault/base/from-db?path=` | | `{path}`: writes `<database folder>/<name>.base` for the database (section 9); 409 if it exists |
+| GET | `/api/vault/books` | | the books made with a `_book.json` title (section 10) |
+| POST | `/api/vault/books` | `{path, title?, description?, order?}` | the book: makes the folder `path` a book, or changes it |
+| GET | `/api/vault/marks?path=` | | the bookmarks and highlights in a folder or note |
+| POST | `/api/vault/marks` | `{book, set?, del?}` | adds or changes marks (`set`), removes them by id (`del`) |
 | GET | `/api/vault/settings` | | `{dir, defaultDir, sync, checklistDays, dirWarning?}` (dashboard only). `dirWarning`: the folder chosen before v5.1.1 is one `dir` now refuses; it keeps working, the text asks to move it |
 | PUT | `/api/vault/settings` | `{dir?, sync?, checklistDays?}` | same (dashboard only). `checklistDays`: 1, 3, 7, 30, or 0 = until deleted (section 8). `dir` (also `/api/vault/relocate`) may not be a drive's root, the home folder or above, a Startup folder, a hidden folder in the home folder (`.config`, `.local`, `.ssh`…), `AppData` (Windows), `~/Library` (macOS; its iCloud and Google Drive folders are fine), the system's settings and cache folders, or Documents or Desktop themselves (400) |
 | POST | `/api/vault/reveal` | `{path}` | `{ok}` show the note or file in this computer's file manager (dashboard only); 400 for an empty path |
@@ -217,6 +221,8 @@ from a temporary copy; nothing reaches the Files app unless the person shares it
   puts the list between `<untrusted source="phone notifications">` lines, one JSON object a line.
 - `notes_import` (local folder or .zip → vault folder): bulk import (an Obsidian vault, a Notion export, a folder of files)
 - `checklist` (title, items, intro, keep_days): a checklist the user follows and ticks (section 8)
+- `book_create` (folder, title, description, order): make a folder of notes one book (section 10); `book_marks` (path):
+  what the user bookmarked and highlighted, with their remarks
 
 The first call of any tool asks Orbithread to connect (an "Orbithread MCP" approval in Orbithread, once; Revoke in Settings
 → AI agents). Agents with file access can also read and write the vault folder directly; Orbithread picks changes up by itself.
@@ -678,3 +684,21 @@ follow its fields' types.
 `file.ext == "md"` and `!file.name.startsWith("_")`; a **Table** view (`file.name` and the fields as `order`), a
 **Board** grouped by the first `select` field and a **Calendar** on the first `date` field, when there are such
 fields.
+
+## 10. Books
+
+A folder of notes that reads from start to end, in the dashboard on Windows, macOS and Linux.
+
+- **Found by itself:** a folder whose notes, or whose folders (units) and their notes, are numbered (`00 — Start.md`,
+  `01 — Water/01.2 — The boiler.md`). Numbers sort as numbers: `01.10` comes after `01.2`. Any other folder: *Read as a
+  book* on its page, or the agents' `book_create`, which can give a title and an order.
+- **Reading:** the last page of a chapter turns to the next one. *Book* on a chapter opens the whole book there. Only the
+  open chapter and its neighbours are laid out, so long books open fast. The place is kept per computer.
+- **Marks:** B bookmarks the page; selected words can be highlighted (yellow, green, blue, pink; H is yellow), with a note.
+  M lists them all. A highlight is kept by its place and its words, so it is found again after the chapter is edited;
+  when its words are gone the list says so.
+- **The file:** `_book.json` in the book's folder: `{title?, description?, order?, marks: [{id, path, kind: bookmark |
+  highlight, at, len?, quote, color?, note?, made, edited?}]}`, `path` relative to the folder. Notes themselves are never
+  changed. It syncs like any file; marks from both sides of a sync conflict are merged by id, the latest edit wins.
+  Moving or renaming a chapter or folder in Orbithread moves its marks.
+- Phones show the chapters as notes, without the reader or the marks.

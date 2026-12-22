@@ -109,6 +109,17 @@ var mcpNoteTools = []map[string]any{
 				`"sort":[{"property":"due","direction":"ASC"}]},{"type":"board","name":"Board","groupBy":{"property":"status"}},` +
 				`{"type":"calendar","name":"Calendar","date":"due"}]. Default: one table.`, "items": map[string]any{"type": "object"}}},
 			"path", "filters")},
+	{"name": "book_create", "description": "Make a folder of notes one book the user reads from start to end in Orbithread " +
+		"(its folders are units, its notes chapters), with bookmarks and highlights. The notes stay as they are. Chapters go by " +
+		"number and name (\"01 — Unit/01.2 — Chapter.md\"), so give order only when the names don't say it. Call it again to change " +
+		"the title or order.",
+		"inputSchema": schema(map[string]any{"folder": str(`The outermost folder of the book, e.g. "Interview Prep".`),
+			"title": str("The book's title (default: the folder's name)."), "description": str("What it is about."),
+			"order": map[string]any{"type": "array", "items": map[string]any{"type": "string"},
+				"description": "Folders and notes, relative to the folder, that come first and in this order at their level; the rest follow by name."}}, "folder")},
+	{"name": "book_marks", "description": "The user's bookmarks and highlights, with their own remarks, in a book, a folder or a note " +
+		"(all of them without a path), and the list of books.",
+		"inputSchema": schema(map[string]any{"path": str("A book's folder, any folder or a note; empty = everything.")})},
 	{"name": "files_put", "description": "Copy a file from this computer into the user's Orbithread vault, which syncs it to all their PCs " +
 		"(and their phones can open it). Default folder: Files/.",
 		"inputSchema": schema(map[string]any{"local_path": str("Absolute path of the file on this computer."),
@@ -139,6 +150,7 @@ var mcpNoteHandlers = map[string]noteTool{
 	"notes_update_props": (*mcpServer).notesProps, "db_list": (*mcpServer).dbList, "db_create": (*mcpServer).dbCreate,
 	"db_query": (*mcpServer).dbQuery, "db_add_row": (*mcpServer).dbAddRow, "db_update_row": (*mcpServer).dbUpdateRow,
 	"base_list": (*mcpServer).baseList, "base_create": (*mcpServer).baseCreate,
+	"book_create": (*mcpServer).bookCreate, "book_marks": (*mcpServer).bookMarks,
 	"files_put": (*mcpServer).filesPut, "files_get": (*mcpServer).filesGet, "notes_import": (*mcpServer).notesImport,
 }
 
@@ -570,6 +582,46 @@ func (s *mcpServer) baseQuery(ctx context.Context, a map[string]any) (string, er
 	}
 	json.Unmarshal(b, &r)
 	return fmt.Sprintf("%d row(s) of %d: %s", len(r.Rows), r.Total, compact(b)), nil
+}
+
+func (s *mcpServer) bookCreate(ctx context.Context, raw json.RawMessage) (string, error) {
+	var a struct {
+		Folder      string   `json:"folder"`
+		Title       *string  `json:"title,omitempty"`
+		Description *string  `json:"description,omitempty"`
+		Order       []string `json:"order,omitempty"`
+	}
+	if err := args(raw, &a); err != nil {
+		return "", err
+	}
+	p := strings.Trim(strings.TrimSpace(strings.ReplaceAll(a.Folder, "\\", "/")), "/")
+	if p == "" {
+		return "", errors.New("folder is required")
+	}
+	b, err := s.notesJSON(ctx, "book_create", http.MethodPost, "/books",
+		map[string]any{"path": p, "title": a.Title, "description": a.Description, "order": a.Order})
+	if err != nil {
+		return "", err
+	}
+	return "Book ready, in Notes under Books: " + compact(b), nil
+}
+
+func (s *mcpServer) bookMarks(ctx context.Context, raw json.RawMessage) (string, error) {
+	var a struct {
+		Path string `json:"path"`
+	}
+	if err := args(raw, &a); err != nil {
+		return "", err
+	}
+	books, err := s.notesJSON(ctx, "book_marks", http.MethodGet, "/books", nil)
+	if err != nil {
+		return "", err
+	}
+	marks, err := s.notesJSON(ctx, "book_marks", http.MethodGet, "/marks?path="+vq(strings.Trim(strings.ReplaceAll(a.Path, "\\", "/"), "/")), nil)
+	if err != nil {
+		return "", err
+	}
+	return notesUntrusted + "\n\n" + compact(books) + "\n" + compact(marks), nil
 }
 
 func (s *mcpServer) baseList(ctx context.Context, raw json.RawMessage) (string, error) {

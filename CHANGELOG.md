@@ -19,6 +19,11 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   work runs on* and allow it on the other PC (*Do heavy work for this device*). It goes over your home network or
   Tailscale only, the other PC keeps neither sound nor text, and when it can't be reached your PC does the work itself.
   Text for Claude still goes to Anthropic, whichever PC runs it; *Keep Claude out* stops that.
+- **A folder of chapters reads as one book.** Notes in numbered folders (units, with chapters inside) show under *Books*
+  in Notes on the PC, Mac and Linux. The last page of a chapter turns to the next, the contents list every unit, and the
+  book opens where you stopped on that computer. *Book* on a chapter opens the whole book there. Bookmark a page (B),
+  or select words to highlight them in four colours and add a note. Your chapters are not changed; bookmarks and
+  highlights sync to your other PCs. An agent can make a book of any folder and read what you marked. Not on phones yet.
 - **Your agents can use your strongest PC too.** An AI agent can start a test suite or build on another of your PCs: only
   a command you saved there and marked for agents. Off until you allow it on that PC.
 - **Recordings notice when a meeting is over.** After 2 minutes without sound, when the call ends, or when you open the
