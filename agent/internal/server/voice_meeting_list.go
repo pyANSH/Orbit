@@ -76,7 +76,7 @@ type meetingView struct {
 	Kind     string      `json:"kind"`
 	Imported bool        `json:"imported,omitempty"`
 	Import   *importView `json:"import,omitempty"`
-	Jobs     []jobView   `json:"jobs,omitempty"`
+	Jobs     []meetJobView   `json:"jobs,omitempty"`
 	Routine  *routineRow `json:"routine,omitempty"` // the hand-off that shows on the row (jobLatest)
 }
 

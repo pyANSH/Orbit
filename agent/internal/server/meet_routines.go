@@ -78,10 +78,10 @@ func init() {
 		s.mux.Handle("PUT /api/meeting/routines", s.localOnly(s.routinesPut))
 		s.mux.Handle("POST /api/meeting/routines/hand", s.localOnly(s.routinesHand))
 		s.mux.Handle("POST /api/meeting/jobs/cancel", s.localOnly(s.jobsCancel))
-		s.mux.Handle("GET /api/meeting/jobs", s.localOnly(s.jobsList))
+		s.mux.Handle("GET /api/meeting/jobs", s.localOnly(s.meetJobsList))
 		s.mux.Handle("POST /api/meeting/jobs/take", s.localOnly(s.jobsTake))
 		s.mux.Handle("POST /api/meeting/jobs/update", s.localOnly(s.jobsUpdate))
-		s.mux.Handle("GET /api/x/v1/meeting/jobs", s.linkAuth(s.jobsList)) // Orbit's MCP server (agentlink.go)
+		s.mux.Handle("GET /api/x/v1/meeting/jobs", s.linkAuth(s.meetJobsList)) // Orbit's MCP server (agentlink.go)
 		s.mux.Handle("POST /api/x/v1/meeting/jobs/take", s.linkAuth(s.jobsTake))
 		s.mux.Handle("POST /api/x/v1/meeting/jobs/update", s.linkAuth(s.jobsUpdate))
 	})
@@ -117,8 +117,8 @@ type jobIssue struct {
 	Note  string `json:"note"`
 }
 
-// jobView is a job in the lists.
-type jobView struct {
+// meetJobView is a job in the lists.
+type meetJobView struct {
 	ID          string     `json:"id"`
 	Meeting     string     `json:"meeting"` // the meeting's folder name now (what the meetings list's id is)
 	Title       string     `json:"title"`
@@ -151,7 +151,7 @@ type routineRow struct {
 }
 
 // jobLatest is the row's hand-off: the newest not cancelled, else the newest (nil: none). jobs: oldest first.
-func jobLatest(jobs []jobView) *routineRow {
+func jobLatest(jobs []meetJobView) *routineRow {
 	if len(jobs) == 0 {
 		return nil
 	}
@@ -172,8 +172,8 @@ type jobAt struct {
 	dir, file, brief string
 }
 
-func (j jobAt) view() jobView {
-	v := jobView{ID: j.ID, Meeting: filepath.Base(j.dir), Title: j.Title, Date: j.Date, Kind: nonEmpty(j.Kind, meetKindMeeting),
+func (j jobAt) view() meetJobView {
+	v := meetJobView{ID: j.ID, Meeting: filepath.Base(j.dir), Title: j.Title, Date: j.Date, Kind: nonEmpty(j.Kind, meetKindMeeting),
 		Routine: j.Routine, RoutineName: j.RoutineName, State: j.State, Project: j.Project, Issues: j.Count,
 		TakenBy: j.TakenBy, TakenAt: j.TakenAt, DoneAt: j.DoneAt, Summary: j.Summary, Links: j.Links}
 	for _, is := range j.Issues {
@@ -573,7 +573,7 @@ func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 // ---- routes ---------------------------------------------------------------------------------------------------
 
 func (s *Server) routinesView() map[string]any {
-	jobs := []jobView{}
+	jobs := []meetJobView{}
 	for _, j := range s.voice().jobsAll() {
 		jobs = append(jobs, j.view())
 	}
@@ -673,9 +673,9 @@ func (s *Server) jobsCancel(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, j.view())
 }
 
-func (s *Server) jobsList(w http.ResponseWriter, r *http.Request) {
+func (s *Server) meetJobsList(w http.ResponseWriter, r *http.Request) {
 	state := nonEmpty(r.URL.Query().Get("state"), jobWaiting)
-	jobs := []jobView{}
+	jobs := []meetJobView{}
 	for _, j := range s.voice().jobsAll() {
 		if state == "all" || j.State == state {
 			jobs = append(jobs, j.view())
