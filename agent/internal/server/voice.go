@@ -638,6 +638,11 @@ func (s *Server) voiceRun(intent string) (string, error) {
 			return "", err
 		}
 		return "Claude is thinking…", nil
+	case voice.MeetingTest: // PROTOCOL 61
+		if _, err := s.voice().testBegin("", "", false); err != nil {
+			return "", err
+		}
+		return "Test session: say what's wrong as you go", nil
 	}
 	a, ok := voiceActions[intent]
 	if !ok {
