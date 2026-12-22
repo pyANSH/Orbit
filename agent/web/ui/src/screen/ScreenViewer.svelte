@@ -6,7 +6,7 @@
   // Modes: 'screen' (the Orbit window, toolbar), 'app' (one shared window in a window of its own shape, no chrome),
   // 'full' (borderless over the monitor). Typing goes through a hidden textarea (IME, dictation, Ctrl+V) unless the
   // keyboard is captured natively (/api/app/keys); Ctrl+Alt shortcuts arrive from either side.
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import Icon from '../components/Icon.svelte';
   import Menu, { type Item } from '../components/Menu.svelte';
   import { api, enc, hooks, post, type ApiError } from '../lib/api';
@@ -15,8 +15,10 @@
   import { appShortcut, pref, screenShortcut, setPref } from '../lib/prefs';
   import { isPinned, noteApp, togglePin } from '../lib/shortcuts.svelte';
   import { host } from '../lib/session.svelte';
-  import { byId, sendDropTo } from '../lib/store.svelte';
+  import { byId, selfId, sendDropTo } from '../lib/store.svelte';
   import { closeSheet, toast } from '../lib/ui.svelte';
+  import { pcCamBusy, pcCamFor, pcCamLabel, pcCamPick, pcCamSaid, pcCamShown } from '../lib/webcam';
+  import { pcCam, setPcCam, watchPcCam } from '../lib/webcam.svelte';
   import { streamFormat, grabOf, type Grab,
     BTN, PRESETS, PRESET_ORDER, SCR_KEYS, SHORTCUT_KEYS, appBox, canvasBox, cursorCss, cursorPng, filterWins, fitSize, inputQueue, isCtl, keyEvent,
     nextPreset, presetOf, rememberedWindow, shortcutAction, shortcutCap, shortcutFor, shortcutLabel, streamScale, takePart, tileParser, videoParser,
@@ -28,6 +30,15 @@
   let { id, pop = false, take = '' }: { id: string; pop?: boolean; take?: string } = $props();
   const d = $derived(byId(id));
   const name = $derived(nameOf(d) || 'the other PC');
+  // this PC's camera as that PC's webcam (PROTOCOL 29.8); it goes on when this window closes, as its device page shows
+  const camFor = $derived(pcCamFor(d, selfId())), cam = $derived(pcCam(id));
+  $effect(() => { if (camFor) return watchPcCam(id); });
+  let camWas = untrack(() => pcCam(id).phase);
+  $effect(() => {
+    const said = pcCamSaid(camWas, cam, name);
+    if (said) toast(said, { error: cam.phase === 'error' });
+    camWas = cam.phase;
+  });
 
   type Mode = 'screen' | 'app' | 'full';
   let mons = $state<{ width: number; height: number; primary: boolean }[]>([]), mon = $state(0);
@@ -843,6 +854,10 @@
     {#if control}
       <button type="button" class="ib sm" bind:this={keysBtn} onclick={() => (menu = menu === 'keys' ? '' : 'keys')} aria-label="Keys: Win, Alt+Tab and more" aria-haspopup="menu"><Icon name="keyboard" size={15} /></button>
       <button type="button" class="ib sm" disabled={!session} onclick={pasteClip} aria-label={`Paste ${host.here}’s clipboard there`}><Icon name="clipboard" size={15} /></button>
+    {/if}
+    {#if camFor && pcCamShown(cam)}
+      <button type="button" class="ib sm" class:on={cam.phase === 'on'} disabled={pcCamBusy(cam)} aria-busy={pcCamBusy(cam)} aria-pressed={cam.phase === 'on'} onclick={() => setPcCam(id, name, cam.phase !== 'on')}
+        aria-label={pcCamLabel(name, host.here)} title={cam.phase === 'on' ? pcCamPick(name) : pcCamLabel(name, host.here)}>{#if pcCamBusy(cam)}<span class="spin"></span>{:else}<Icon name="webcam" size={15} />{/if}</button>
     {/if}
     <button type="button" class="ib sm" onclick={toOrbit} aria-label={pop ? 'Show Orbithread' : canPop ? 'Back to Orbithread: open this screen in a new window' : 'Back to Orbithread: close this screen'}
       title={pop ? 'Show Orbithread · Ctrl+Alt+O' : canPop ? 'Open in a new window, back to Orbithread · Ctrl+Alt+O' : 'Close the screen, back to Orbithread · ⌃⌥O'}><Icon name="orbit" size={15} /></button>

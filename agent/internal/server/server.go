@@ -560,9 +560,9 @@ func (s *Server) Handler() http.Handler {
 		if n := vaultBodyLimit(r); n > 0 { // docs/NOTES.md 3
 			limit = n
 		}
-		pipe := r.URL.Path == "/api/screen/input" && r.URL.Query().Get("pipe") == "1"                        // lines are limited one by one
-		screenUp := r.URL.Path == "/api/control/screen" && r.Method == http.MethodPost                       // a phone's screen through the Orbit app (control.go)
-		if r.URL.Path != "/api/screen/mic" && !pipe && !phoneLinkStream(r) && !photoUpload(r) && !screenUp { // open-ended audio / video streams (mic.go, phonelink.go)
+		pipe := r.URL.Path == "/api/screen/input" && r.URL.Query().Get("pipe") == "1"                                                          // lines are limited one by one
+		screenUp := r.URL.Path == "/api/control/screen" && r.Method == http.MethodPost                                                         // a phone's screen through the Orbit app (control.go)
+		if r.URL.Path != "/api/screen/mic" && r.URL.Path != "/api/pc/camera" && !pipe && !phoneLinkStream(r) && !photoUpload(r) && !screenUp { // open-ended audio / video streams (mic.go, phonelink.go, webcam.go)
 			r.Body = http.MaxBytesReader(baseWriter(w), r.Body, limit)
 		}
 		s.mux.ServeHTTP(w, r)
@@ -676,6 +676,8 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	s.StopCalls()
 	s.StopMics()
 	s.StopPhoneLinks() // phone ↔ PC media streams (phonelink.go)
+	s.StopWebcam()     // another device's camera as this PC's webcam (webcam.go)
+	s.StopCameras()    // this PC's camera as another PC's webcam (webcam_send.go)
 	s.StopAdb()        // Orbit's own adb server (adb_idle.go)
 	s.stopClipWatch()
 	s.stopPush()                   // iPhone pushes in flight (iospush.go)

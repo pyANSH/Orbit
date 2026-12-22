@@ -368,8 +368,8 @@ var permNames = map[string]string{auth.PermPower: "power controls", auth.PermMed
 	auth.PermClipboard: "the clipboard", auth.PermFiles: "files", auth.PermTelephony: "calls and messages",
 	auth.PermLocation: "location", auth.PermScenes: "scenes", auth.PermRelay: "relaying",
 	auth.PermScreenView: "viewing the screen", auth.PermScreenControl: "controlling the screen",
-	auth.PermCommands: "running saved commands",    // PROTOCOL 28
-	auth.PermMic:      "using its microphone here", // PROTOCOL 29
+	auth.PermCommands: "running saved commands",              // PROTOCOL 28
+	auth.PermMic:      "using its microphone or camera here", // PROTOCOL 29
 	auth.PermListen:   "listening to this PC",
 	auth.PermApprove:  "approving what AI agents ask to run", // PROTOCOL 19.5
 	auth.PermHome:     "Home (smart devices and cameras)",    // PROTOCOL 54

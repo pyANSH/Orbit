@@ -2441,7 +2441,7 @@ camera, handoff and full-quality listening over it ("Needs Tailscale or the home
 | `mic` | the phone's microphone → this PC's virtual cable (VB-CABLE "CABLE Input"), for apps on the PC that use "CABLE Output" as their mic | **`mic`** (new) | ask (every trust level; "Always allow" keeps the level) |
 | `listen` | what this PC plays (WASAPI loopback of the default output) → the phone's speaker / headphones | **`listen`** (new) | ask (as `mic`) |
 | `speakers` | what the phone plays (AudioPlaybackCapture, Android 10+) → this PC's default speakers ("Play on PC speakers") | `media` | as `media` |
-| `camera` | the phone's camera → a viewer window in this PC's dashboard. **Not a webcam**: Windows only takes new cameras from drivers or registered COM media sources (out of scope); apps on the PC can't pick it | none beyond the ticket | only when this PC's dashboard asked (ticket) |
+| `camera` | the phone's camera → a viewer window in this PC's dashboard, and (Windows) this PC's webcam in call apps (29.8) | none beyond the ticket; **`mic`** when the phone starts it as the webcam | only when this PC's dashboard asked (ticket), or as the webcam |
 Only phones (kind phone/tablet) may open these; paired PCs get 403. A **ticket** (29.3) — minted when the user at this
 PC started the link from the dashboard or the island — stands in for the PC-side permission once (the user at the
 PC asked for it). The phone side always decides for itself (29.5).
@@ -2452,7 +2452,7 @@ it ends.
 
 ### 29.2 Phone → PC
 - `GET /api/phone/link` (any paired phone) → `{"cable":"CABLE Input"|"","loopback":bool,"speakers":bool,
-  "perms":{"mic","listen","media":"allow|ask|deny"},"active":["mic",…]}` — what this PC can do (cable installed,
+  "perms":{"mic","listen","media":"allow|ask|deny"},"active":["mic",…],"webcam":{…}}` (`webcam`: 29.8) — what this PC can do (cable installed,
   loopback capture available (Windows), default speakers present) and this phone's decisions, for the PC card.
 - `POST /api/phone/link {"kind","ticket"?,"low"?:bool,"mute"?:bool}` → the permission check (an `ask` prompts on the PC now, 30 s),
   then `200 {"stream":"<id>","kind","rate","channels","mic"?:"CABLE Input"}`. `stream` is single use, valid 30 s,
@@ -2516,6 +2516,7 @@ it ends.
   one keeps its bytes for Copy only while the card shows, and only the newest 3).
 
 ### 29.4 PC → phone: Msg `media_link`
+(`"webcam":true` with a camera `start`: this PC uses it as its webcam, 29.8.)
 Body `{"kind":"mic"|"listen"|"speakers"|"camera","op":"start"|"stop"|"switch"|"torch","ticket"?,"low"?,"facing"?,"on"?}`,
 to one phone, expires from the inbox after 2 min (like `ring`). The phone acts only on messages from a paired PC
 (`from` is one of its PCs) and passes `ticket` back in `POST /api/phone/link`.
@@ -2605,6 +2606,40 @@ own (muted) stream to them holds them. So for `listen`:
   `DELETE /api/phone/link/listen` switches the PC back to its previous output (unless the user picked another).
 - Otherwise the stream runs as before; when the echo guard mutes the PC and its default output is Bluetooth, the PC
   first moves to another (non-Bluetooth) output for the link's length and moves back after it ends.
+
+### 29.8 A phone's or another PC's camera as this PC's webcam (Windows)
+
+A call app on this PC picks **"OBS Virtual Camera"** and shows the camera of a paired phone, or of the laptop the person
+sits at. Orbithread installs no camera driver, as it installs no virtual cable: OBS Studio brings the virtual camera
+(free, obsproject.com), which reads NV12 pictures from a named piece of shared memory (`OBSVirtualCamVideo`). Orbithread
+writes there itself, so OBS doesn't have to run. One device at a time: the newest wins. OBS running its own virtual
+camera keeps it ("OBS is using …").
+
+- The webcam is one more viewer of the camera stream (29.2). It decodes the records (Microsoft's H.264 decoder), turns
+  the picture by `rotation`, fits it into 1280×720 on black and writes it. While nothing new comes, the last picture is
+  written again every 100 ms: the virtual camera takes 1/3 s without one for the end. A picture that doesn't decode
+  waits for the next key frame; 60 in a row end the webcam.
+- `webcam` in `GET /api/phone/link` and `GET /api/devices/{id}/link`: `{"supported":bool,"ready":bool,
+  "name":"OBS Virtual Camera","hint"?}` — `supported`: Windows; `ready`: the virtual camera is installed; `hint`: what to
+  install. `links.camera.webcam` (29.3): that phone is the webcam now; its `error` also says why it last stopped.
+- **From this PC's dashboard**: `POST /api/devices/{id}/link {"kind":"camera","op":"start","webcam":true}` (front camera
+  unless `facing` says otherwise), or `{"kind":"camera","op":"webcam","on":bool}` for a camera that runs. Off: the
+  camera goes off too unless a viewer shows it. 409 with the hint when there is no virtual camera.
+- **From the phone**: `POST /api/phone/link {"kind":"camera","webcam":true}` without a ticket. It needs this PC's `mic`
+  permission for the phone ("Its microphone or camera, here"; ask by default). `"webcam":"OBS Virtual Camera"` in the
+  answer. Without `webcam` a phone still can't start its camera itself.
+- **From another PC** (`mic` permission, paired PCs only): `POST /api/pc/camera/ask` → `{"stream","webcam"}` (`ask`
+  prompts here; `stream`: single use, 30 s), then `POST /api/pc/camera?stream=…`, body = camera records, streamed. Its
+  `200 {"ok":true}` comes at once (full duplex) and ends when this PC no longer uses the camera. That PC opens its
+  camera only after this answer, so its light never comes on for nothing.
+- On the PC that lends its camera (local): `POST /api/devices/{id}/webcam {"camera"?}` → `{"on":true,"camera"}`; `GET`
+  → `{"on","camera","error","supported"}`, with `?list=1` also `"cameras":[{"id","name"}]`; `DELETE`. 1280×720, up to
+  30 fps, 2500 kbps; on a slow connection pictures are skipped instead of queued and the bit rate goes down to 400 kbps.
+  `supported`: Windows.
+- A security notification "<device>: Is this PC's webcam", once per device and run, when it wasn't started here. The
+  webcam ends when the device is unpaired or its `mic` permission is narrowed.
+- The sound goes its own way: a phone's `mic` link, or the microphone of the PC that plays this PC's sound (`/api/pc/mic`),
+  both through the virtual cable.
 
 ## 30. (removed) Home Assistant (MQTT) bridge
 

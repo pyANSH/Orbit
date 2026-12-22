@@ -68,7 +68,7 @@ text box and has no voice.
 | Phone screen on the PC | partial: over your own adb, local dashboard only | ✓ up to 120 fps, phone apps in windows | ✓ | – | ✓ through scrcpy | ✓ some phones |
 | PC screen and control from the phone | ✓ (the PC asks before each session) | ✓ | ✓ | partial: touchpad and keyboard | – | – |
 | One mouse and keyboard across computers | ✓ Windows, macOS and Linux, and onto an Android phone | – | ✓ | partial: a `shareinputdevices` plugin (not in the README) | – | – |
-| Phone as webcam | partial: camera view in the PC dashboard (Windows) | ✓ | ✓ | – | – | – (not stated) |
+| Phone as webcam | ✓ (Windows, with OBS Studio installed) | ✓ | ✓ | – | – | – (not stated) |
 | Phone as microphone | ✓ Windows, with VB-CABLE | ✓ with VB-CABLE | ✓ | – | – | – |
 | Lock, sleep, shut down a PC | ✓ | ✓ lock, sleep, wake | ✓ | partial: lock, plus commands you set up | – | – |
 | Wake-on-LAN | ✓ | ✓ | ✓ | – | – | – |
@@ -80,7 +80,7 @@ text box and has no voice.
 | License | GPL-3.0-or-later | GPL-3.0-or-later (apps), MPL-2.0 (core) | GPL-3.0 | GPL (2.0-or-later and 3.0 files) | GPL-3.0 | Proprietary |
 
 **Where Orbithread is behind.** NectarLink and TwinDesk do more between one phone and one PC: phone apps in windows,
-fast mirroring, a real webcam, chat apps beside SMS. TwinDesk also supports iPhone properly;
+fast mirroring, a webcam without OBS Studio, chat apps beside SMS. TwinDesk also supports iPhone properly;
 Orbithread's iPhone app is experimental and must be sideloaded. Orbithread's downloads aren't code-signed (neither are NectarLink's or
 TwinDesk's), it doesn't update itself, and its Mac app hasn't been tested on a real Mac.
 

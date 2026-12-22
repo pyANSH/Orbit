@@ -211,6 +211,8 @@ type extras struct {
 	quota  fileQuota
 	screen screenState
 	mic    micState
+	webcam webcamState // another device's camera as this PC's webcam (webcam.go)
+	camera cameraState // this PC's camera as another PC's webcam (webcam_send.go)
 	remote remoteInput
 	mirror mirrorState // phone mirrors over adb (mirror.go)
 	adb    adbUse      // Orbit's own adb server, stopped when unused (adb_idle.go)

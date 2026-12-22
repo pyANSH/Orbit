@@ -282,6 +282,11 @@ Each link runs only while you use it, with a notification and Stop on the phone.
 - **Play on <PC> speakers**: what the phone plays comes out of the PC (Android's screen-capture consent, audio only)
   [Phone → PC]
 - **Camera**: the phone's camera in the PC dashboard, after you allow it on the phone [Phone → PC]
+- **Use as PC webcam**: a call app on the PC (Teams, Meet, Zoom) shows the phone's camera. Pick “OBS Virtual Camera” as
+  the camera there. Needs [OBS Studio](https://obsproject.com/) on the PC for its virtual camera; OBS doesn't have to run
+  [Phone → PC]
+- **This PC's camera on another PC**: the same with your laptop's camera, while a call runs on your PC at home (that
+  PC's page, or the toolbar while you control it). Both on Windows [PC → PC]
 - **Remote mic** while controlling another PC: this PC's microphone plays into VB-CABLE on the controlled PC [PC]
 
 ## Find, ring, location and left-behind
@@ -844,8 +849,8 @@ Features (those that need an iOS permission start off).
   or a Focus that silences Orbithread (Critical Alerts needs an entitlement from Apple) [iPhone]
 - The iPhone's camera in a PC's camera window: when the PC's dashboard asks (`media_link` with a ticket) and Orbithread is
   open, the iPhone asks first (Allow / Don't allow), then streams H.264 (portrait 720×1280, 30 fps) until Stop, the
-  PC's stop or leaving Orbithread; Switch flips front and back, the PC's torch works on the back camera. Not a webcam
-  apps on the PC can pick ([PROTOCOL 29](PROTOCOL.md)) [iPhone]
+  PC's stop or leaving Orbithread; Switch flips front and back, the PC's torch works on the back camera. The PC can use
+  it as its webcam too, while Orbithread stays open on the iPhone ([PROTOCOL 29.8](PROTOCOL.md)) [iPhone]
 
 Not on the iPhone, because iOS doesn't let an app do it: mirroring other apps' notifications to the PCs, calls and
 texts, letting a PC see or control the iPhone's screen (phone screen, shared mouse onto the phone), sending the

@@ -82,8 +82,8 @@
 
     <!-- PROTOCOL 29 phone ↔ PC media, each asked only when first needed: the mic for "Use as PC microphone" (and,
          with the system's screen-capture consent, "Play on <PC> speakers", which records what this phone plays); the
-         camera when a paired PC's dashboard asks and the user allows it. Each running link is a foreground service of
-         its own type with a notification and Stop. The mic also records a spoken answer to an agent's question, only
+         camera for "Use as PC webcam", or when a paired PC's dashboard asks and the user allows it. Each running link
+         is a foreground service of its own type with a notification and Stop. The mic also records a spoken answer to an agent's question, only
          while Orbit is on screen and the user tapped Speak (docs/PROTOCOL.md 40). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />

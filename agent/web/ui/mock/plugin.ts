@@ -316,6 +316,23 @@ export function orbitMock(): Plugin {
           return json(res, 200, d || {});
         }
         if (p === '/api/clipboard' || p === '/api/msg' || p === '/api/files') return json(res, 200, { ok: true, fileId: 'f1' });
+        // this PC's camera as another PC's webcam (PROTOCOL 29.8): that PC "asks" for 2.5 s
+        const wc = /^\/api\/devices\/([^/]+)\/webcam$/.exec(p);
+        if (wc) {
+          const d = find(decodeURIComponent(wc[1]));
+          if (!d) return json(res, 404, { error: 'unknown device' });
+          const on = st.pcCam.to === d.id;
+          if (m === 'GET') return json(res, 200, { on, camera: on ? st.pcCam.camera : '', error: '', supported: true, ...(url.searchParams.get('list') === '1' ? { cameras: st.pcCams } : {}) });
+          if (m === 'DELETE') { if (on) st.pcCam = { to: '', camera: '' }; return json(res, 200, { on: false }); }
+          const c = b.camera ? st.pcCams.find((x) => x.id === b.camera) : st.pcCams[0];
+          if (!c) return json(res, 409, { error: 'That camera isn’t connected' });
+          setTimeout(() => {
+            if (!d.online) return json(res, 502, { error: `Couldn’t reach ${d.name}` });
+            st.pcCam = { to: d.id, camera: c.name };
+            json(res, 200, { on: true, camera: c.name });
+          }, 2500);
+          return;
+        }
         // phone ↔ PC media (PROTOCOL 29.3): start → waiting → on after 2.5 s (Q never answers: the ticket runs out)
         const lk = /^\/api\/devices\/([^/]+)\/link(?:\/(\w+))?$/.exec(p);
         if (lk) {
@@ -328,10 +345,17 @@ export function orbitMock(): Plugin {
           if (!['mic', 'listen', 'speakers', 'camera'].includes(k)) return json(res, 400, { error: 'unknown kind' });
           if (b.op === 'start') {
             if (k === 'mic' && !st.link.cable) return json(res, 409, { error: 'Install VB-CABLE on Desk PC (free, vb-audio.com/Cable), then pick “CABLE Output” as the microphone in your call app' });
-            links[k] = { on: false, waiting: true, ...(k === 'listen' && b.low ? { low: true } : {}) };
+            if (k === 'camera' && b.webcam && !st.link.webcam.ready) return json(res, 409, { error: st.link.webcam.hint });
+            links[k] = { on: false, waiting: true, ...(k === 'listen' && b.low ? { low: true } : {}), ...(k === 'camera' && b.webcam ? { webcam: true } : {}) };
             if (d.online) setTimeout(() => { if (links[k]?.waiting) links[k] = { ...links[k], on: true, waiting: false, since: new Date().toISOString() }; }, 2500);
             else setTimeout(() => { if (links[k]?.waiting) links[k] = { on: false, waiting: false }; }, 12000);
             return json(res, 200, { ok: true, waiting: true });
+          }
+          if (k === 'camera' && b.op === 'webcam') {
+            if (b.on && !links.camera?.on) return json(res, 409, { error: 'The camera isn’t on' });
+            if (b.on && !st.link.webcam.ready) return json(res, 409, { error: st.link.webcam.hint });
+            if (links.camera?.on) links.camera = b.on || camSubs.get(d.id)?.size ? { ...links.camera, webcam: !!b.on } : { on: false, waiting: false };
+            return json(res, 200, { ok: true });
           }
           if (k === 'camera' && (b.op === 'switch' || b.op === 'torch')) {
             if (!links.camera?.on) return json(res, 409, { error: 'The camera isn’t on' });

@@ -14,6 +14,10 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   what you have: your pairings, permissions, notes and settings stay. The `orbit` command, the wake word
   (“Orbit, pause”), your data folders and `Orbit.exe` / `Orbit.app` on your PC or Mac keep their names, so your
   agents' settings and your shortcuts keep working.
+- **Your phone or laptop is your PC's webcam.** A Teams, Meet or Zoom call on your Windows PC can show your phone's
+  camera (*Use as PC webcam* in the Android app) or your Windows laptop's camera (*Use this PC's camera on …*, also in the
+  toolbar while you control that PC), over your home network or Tailscale. Pick “OBS Virtual Camera” in the call app.
+  It needs OBS Studio installed on that PC; OBS doesn't have to run.
 - **Heavy work on your strongest PC.** Dictation, meetings and Claude's prompts can run on another of your PCs: one you
   pick, or *Automatic*, which takes the strongest one that is free. Off until you choose it in Settings → Voice → *Heavy
   work runs on* and allow it on the other PC (*Do heavy work for this device*). It goes over your home network or

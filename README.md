@@ -345,7 +345,7 @@ Found a vulnerability? Report it privately as described in [SECURITY.md](SECURIT
   Orbithread, over the same Tailscale account ([below](#agents-on-another-machine)); there is no relay outside your tailnet.
 
 <details>
-<summary><b>More: phone as a PC microphone, clipboard on Android</b></summary>
+<summary><b>More: phone as a PC microphone or webcam, clipboard on Android</b></summary>
 
 ### Using your phone as a PC microphone
 
@@ -353,6 +353,12 @@ Found a vulnerability? Report it privately as described in [SECURITY.md](SECURIT
 PC apps can pick as a microphone ("CABLE Output"). The remote mic works the same way when you control another PC.
 Both need **VB-CABLE**, a separate driver from VB-Audio that you download and install yourself:
 <https://vb-audio.com/Cable/>. Orbithread never bundles or installs it. Without it, these features are unavailable.
+
+### Using your phone or laptop as a PC webcam
+
+*Use as PC webcam* on the phone, or *Use this PC's camera on …* on a Windows laptop, shows that camera in Teams, Meet or
+Zoom on your Windows PC: pick **OBS Virtual Camera** as the camera there. It needs
+[OBS Studio](https://obsproject.com/) installed on that PC, which you download yourself; OBS doesn't have to run.
 
 ### Clipboard on Android
 

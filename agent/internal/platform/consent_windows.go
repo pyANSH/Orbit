@@ -66,7 +66,7 @@ var permText = map[string]string{
 	auth.PermWork:          "use this PC for its heavy work: speech reading and Claude prompts", // PROTOCOL 61
 	auth.PermJobs:          "run a saved command on this PC for an AI agent",                    // PROTOCOL 64
 	auth.PermPrompt:        "write to an AI agent on this PC, which then works here",            // PROTOCOL 62
-	auth.PermMic:           "use its microphone as a microphone on this PC",                     // PROTOCOL 29
+	auth.PermMic:           "use its microphone or camera as one of this PC's",                  // PROTOCOL 29
 	auth.PermListen:        "play this PC's sound on it",
 }
 
