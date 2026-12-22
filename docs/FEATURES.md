@@ -160,7 +160,11 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   conversation: when it starts, Claude reads up on your Orbithread notes and earlier meetings; every few minutes and with
   each question it gets what was said; it remembers what you asked, can read the whole transcript, your earlier
   recorded meetings and your notes, and never invents facts. A question never waits: one asked while Claude reads up
-  goes first. *Instructions for Claude in meetings* (who you are, your role) are part of its instructions, and Claude
+  goes first. *Context for Claude* on the Meetings page takes a text and files (PDF, Word, PowerPoint, text, pictures; at
+  most 30, 30 MB each) before the meeting or during it: Claude reads them first and answers from them instead of
+  searching. They are the folder *Meeting context* in Orbithread Notes, so notes and files put there count too, with the
+  notes they link to; a recorded meeting of a minute or more takes them into its own folder, else they stay until you
+  clear them. *Instructions for Claude in meetings* (who you are, your role) are part of its instructions, and Claude
   Code's own MCP servers can be allowed one by one (none by default). The transcript stays in memory and is dropped
   when the meeting ends; a steady pill on the island (on Windows, a dot with the time at the closed bar's right end) shows it's listening. Hover or tap the pill for **Pause** /
   **Resume** (nothing is heard meanwhile; the transcript says how long it was paused; Claude's conversation stays) and

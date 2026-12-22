@@ -24,6 +24,10 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   book opens where you stopped on that computer. *Book* on a chapter opens the whole book there. Bookmark a page (B),
   or select words to highlight them in four colours and add a note. Your chapters are not changed; bookmarks and
   highlights sync to your other PCs. An agent can make a book of any folder and read what you marked. Not on phones yet.
+- **Give Claude the context of a meeting.** On the Meetings page, type what it is about or add files (PDF, Word,
+  PowerPoint, text, pictures), before the meeting or while it is on. Claude reads them first and answers from them
+  instead of searching. They are in the folder *Meeting context* in Notes, so you or an agent can also put notes there.
+  A recorded meeting keeps them with its notes. Their text goes to Anthropic, like everything you ask Claude.
 - **Your agents can use your strongest PC too.** An AI agent can start a test suite or build on another of your PCs: only
   a command you saved there and marked for agents. Off until you allow it on that PC.
 - **Recordings notice when a meeting is over.** After 2 minutes without sound, when the call ends, or when you open the

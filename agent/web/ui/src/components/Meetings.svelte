@@ -10,6 +10,7 @@
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import Ask from '../notes/Ask.svelte';
   import Icon from './Icon.svelte';
+  import MeetContext from './MeetContext.svelte';
   import Menu, { type Item } from './Menu.svelte';
   import Sheet from './Sheet.svelte';
   import { ApiError } from '../lib/api';
@@ -254,6 +255,7 @@
             {/if}
           </div>
         {/if}
+        {#if voice?.meeting.supported && voice.claude.enabled}<MeetContext on={voice.meeting.on} />{/if}
         {#if all}<p class="all" role="status"><Icon name="list_checks" size={14} />{all}</p>{/if}
 
         {#if list.length}

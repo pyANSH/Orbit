@@ -68,7 +68,7 @@ export const vault = {
 export const fileUrl = (p: string, download = false) => `/api/vault/file${q(p)}${download ? '&download=1' : ''}`;
 
 // xhrSend: a raw body with upload progress (fetch has none) and cancel. → the JSON answer
-function xhrSend<T>(url: string, body: Blob, o: { name?: string; onp?: (loaded: number) => void; signal?: AbortSignal; ok: (j: any) => boolean }): Promise<T> {
+export function xhrSend<T>(url: string, body: Blob, o: { name?: string; onp?: (loaded: number) => void; signal?: AbortSignal; ok: (j: any) => boolean }): Promise<T> {
   return new Promise((resolve, reject) => {
     if (o.signal?.aborted) return reject(new ApiError('Cancelled', { cancelled: true }));
     const x = new XMLHttpRequest();

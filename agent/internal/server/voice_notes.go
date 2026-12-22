@@ -301,6 +301,7 @@ func (v *voiceState) notesQuestion(d recDone, o claudecode.Options, at string, s
 	if in := strings.TrimSpace(v.s.cfg.Get().Voice.Meeting.Instructions); in != "" {
 		b.WriteString(meetMine + "\n" + in + "\n\n")
 	}
+	b.WriteString(meetCtxNotes(d.dir)) // what the owner gave for it (meet_context.go)
 	shots, sheets := len(d.shots) > 0, len(sh.list) > 0
 	b.WriteString(notesAsk(shots, sheets, unseen) + "\n\nThe meeting: " + d.title() + ".\n\nTranscript:\n\n" + d.transcript())
 	if !shots || unseen {

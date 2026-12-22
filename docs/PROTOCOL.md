@@ -4946,6 +4946,24 @@ notes (49.9). With it off, nothing of the meeting leaves the PC.
 | DELETE | `/api/voice/models/{id}/install` | deletes it, the others stay (if it's chosen, the model goes back to `light`, so the listener lets go of it; the runtime stays while listening or the natural voice uses it); 409 while it downloads or while a meeting is read with it; 400 for `light` |
 | POST / DELETE | `/api/voice/heavy/install` | the same for `heavy` |
 
+**Context.** What the owner gives Claude about a meeting, before it or during it, is the files in the vault's folder
+`Meeting context/` (without a vault: `meeting-context` in Orbithread's data folder): `Context.md` is the text typed on
+the Meetings page, the rest was uploaded there or put in the folder by hand, by an agent or by another PC. At most 30
+files are given, each up to 30 MB: text files and the text of `.docx` and `.pptx` in the turn itself (40,000 characters
+each, 100,000 together, then cut), PDFs and pictures as copies in the session's own `context` folder, which Claude may
+read; notes linked from its notes come along; other kinds are not given. With a context, the session's silent first
+turn asks Claude to read it and to search only for what it names but doesn't explain. A change during the meeting is
+read in a silent turn 2 s later, or comes with the next question; each version is sent once. When a recording of at
+least a minute ends, the folder moves to `<the meeting's folder>/context/`, where its notes read the text; otherwise
+it stays until it is cleared. All local only:
+
+| Method | Path | |
+|---|---|---|
+| GET | `/api/voice/meeting/context` | {text, files[{name, size, read}], folder?} (`read` false: a kind or size Claude isn't given; `folder`: its vault path) |
+| PUT | `/api/voice/meeting/context` | {text}: replaces `Context.md` ("" removes it) → as GET |
+| POST | `/api/voice/meeting/context/file` | the file as the body, its name in `X-Orbit-Name` (percent-encoded) → as GET; 415 a kind Claude can't read, 413 too big, 409 too many |
+| DELETE | `/api/voice/meeting/context` | `?name=` one file, else all (to the vault's `.trash`) → as GET |
+
 ### 49.9 Recording meetings and notes
 
 Off by default: config `voice.meeting.record` (Settings → Voice commands → Recording → *Record meetings*). With it on,
