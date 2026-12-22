@@ -70,6 +70,9 @@ type Config struct {
 	// --- end PROTOCOL 27 ---
 	// --- smart triggers (PROTOCOL 26) ---
 	Rules []Rule `json:"rules"` // this PC's rules (rules.go), at most MaxRules
+	// MeetingRoutines hand meetings to coding agents (PROTOCOL 61, meetroutines.go), at most MaxMeetingRoutines.
+	// Never in the settings file (they hold folders), never synced.
+	MeetingRoutines []MeetingRoutine `json:"meetingRoutines,omitempty"`
 	// --- end PROTOCOL 26 ---
 	// --- developer flow (PROTOCOL 28) ---
 	WatchDownloads bool `json:"watchDownloads"` // tell phones when a long download finishes (default on)
@@ -1269,7 +1272,8 @@ func (c Config) clone() Config {
 		}
 		out.Devices[i] = d
 	}
-	out.Rules = CloneRules(c.Rules) // PROTOCOL 26
+	out.Rules = CloneRules(c.Rules)                        // PROTOCOL 26
+	out.MeetingRoutines = CloneRoutines(c.MeetingRoutines) // PROTOCOL 61
 	// PROTOCOL 25
 	out.DND, out.Island.Meetings = c.DND.clone(), cloneBool(c.Island.Meetings)
 	out.Popups.Apps = slices.Clone(c.Popups.Apps) // PROTOCOL 33
