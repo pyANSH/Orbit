@@ -50,6 +50,8 @@ func TestCloudSignAndDevices(t *testing.T) {
 			json.NewEncoder(w).Encode(map[string]any{"success": true, "result": map[string]any{"model": model}})
 		case strings.HasSuffix(r.URL.Path, "/status"):
 			json.NewEncoder(w).Encode(map[string]any{"success": true, "result": []map[string]any{{"code": "doorcontact_state", "value": true}}})
+		case strings.HasSuffix(r.URL.Path, "/shadow/properties/issue") && string(body) == `{"properties":"{\"temp_value\":700}"}`:
+			json.NewEncoder(w).Encode(map[string]any{"success": true, "result": map[string]any{}})
 		case strings.HasSuffix(r.URL.Path, "/commands") && strings.Contains(string(body), `"code":"switch_led"`):
 			json.NewEncoder(w).Encode(map[string]any{"success": true, "result": true})
 		default:
@@ -72,6 +74,9 @@ func TestCloudSignAndDevices(t *testing.T) {
 		t.Fatalf("status %+v %v", st, err)
 	}
 	if err := c.CloudSet(ctx, "d1", map[string]any{"switch_led": true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.ThingSet(ctx, "d1", map[string]any{"temp_value": 700}); err != nil {
 		t.Fatal(err)
 	}
 	if tokens != 1 {

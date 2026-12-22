@@ -68,6 +68,36 @@ func TestTuyaLightCaps(t *testing.T) {
 	}
 }
 
+// A "type B" bulb whose thing model calls its data points bright_value, temp_value and colour_data (numbers 20–24)
+// still takes colour in the 0–1000 form: a 0–255 colour is ignored by the bulb.
+func TestTypeBColourWithPlainCodes(t *testing.T) {
+	lamp := Device{ID: "b1", Name: "Smart Bulb", Kind: "light", Cloud: true, DPs: []tuya.DP{
+		{ID: 20, Code: "switch_led", Type: "bool"},
+		{ID: 21, Code: "work_mode", Type: "enum", Range: []string{"white", "colour", "scene", "music"}},
+		{ID: 22, Code: "bright_value", Type: "value", Min: fp(10), Max: fp(1000)},
+		{ID: 23, Code: "temp_value", Type: "value", Min: fp(0), Max: fp(1000)},
+		{ID: 24, Code: "colour_data", Type: "string"},
+	}}
+	st := DeviceState{Mode: ModeWhite}
+	vals, err := values(lamp, st, Command{Color: &HSV{H: 120, S: 100, V: 50}})
+	if err != nil || vals["colour_data"] != `{"h":120,"s":1000,"v":500}` || vals["work_mode"] != ModeColour {
+		t.Errorf("colour: %v %v", vals, err)
+	}
+	temp := 70
+	vals, err = values(lamp, st, Command{Temp: &temp})
+	if err != nil || vals["temp_value"] != 700 || vals["work_mode"] != ModeWhite {
+		t.Errorf("warmth: %v %v", vals, err)
+	}
+	got := stateOf(lamp, map[string]any{"work_mode": "colour", "colour_data": `{"h":120,"s":1000,"v":500}`})
+	if got.Color == nil || *got.Color != (HSV{120, 100, 50}) {
+		t.Errorf("read back %+v", got.Color)
+	}
+	v1 := Device{ID: "a1", Kind: "light", DPs: lightModelV1}
+	if f := colourFormat(v1, "colour_data"); f != "colour_data" {
+		t.Errorf("type A format %s", f)
+	}
+}
+
 // Colour as the bulbs send it on the home network (hex) and through the cloud (JSON).
 func TestTuyaColourFormats(t *testing.T) {
 	for _, tc := range []struct {

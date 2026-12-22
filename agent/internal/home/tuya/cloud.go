@@ -346,6 +346,16 @@ func (c *Cloud) CloudSet(ctx context.Context, id string, values map[string]any) 
 		map[string]any{"commands": cmds}, nil)
 }
 
+// ThingSet writes data points (code → value) through the device's thing model, the codes Model returns.
+func (c *Cloud) ThingSet(ctx context.Context, id string, values map[string]any) error {
+	props, err := json.Marshal(values)
+	if err != nil {
+		return err
+	}
+	return c.do(ctx, http.MethodPost, "/v2.0/cloud/thing/"+url.PathEscape(id)+"/shadow/properties/issue", nil,
+		map[string]any{"properties": string(props)}, nil)
+}
+
 // CloudStatuses reads up to 20 devices' data points in one request, by device id then code.
 func (c *Cloud) CloudStatuses(ctx context.Context, ids []string) (map[string]map[string]any, error) {
 	if len(ids) == 0 || len(ids) > 20 {
