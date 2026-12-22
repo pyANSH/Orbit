@@ -200,7 +200,10 @@ object Meetings {
     }
 
     /** A paired PC that records meetings (Windows or a Mac running Orbit). */
-    fun records(devices: List<Device>): Boolean = devices.any { it.agent && it.os?.lowercase() in RECORDING_OS }
+    fun records(devices: List<Device>): Boolean = devices.any { it.agent && recordsOn(it.os) }
+
+    /** Whether a PC of this platform records meetings (and so processes a phone's recordings, [PhoneMeetings]). */
+    fun recordsOn(os: String?): Boolean = os?.lowercase() in RECORDING_OS
 
     /**
      * Whether Home offers Meetings: the Meetings switch on this phone, Orbit Notes on (the meetings are notes), and
