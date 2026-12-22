@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -136,6 +137,31 @@ func colourFormat(d Device, code string) string {
 	return code
 }
 
+// modelCodes gives a cloud reading the names of the device's own model: for some bulbs the status API says temp_value_v2
+// where the model (and so every command) says temp_value.
+func modelCodes(d Device, vals map[string]any) map[string]any {
+	out := maps.Clone(vals)
+	for _, codes := range [][]string{brightCodes, tempCodes, colourCodes} {
+		dp, ok := dpByCode(d, codes...)
+		if !ok {
+			continue
+		}
+		if _, has := vals[dp.Code]; has {
+			continue
+		}
+		for _, c := range codes {
+			if v, has := vals[c]; has {
+				if _, own := dpByCode(d, c); !own {
+					out[dp.Code] = v
+					delete(out, c)
+					break
+				}
+			}
+		}
+	}
+	return out
+}
+
 // parseColour reads colour_data / colour_data_v2 as the cloud sends it (JSON: h 0–360, s and v 0–1000, or 0–255 for
 // colour_data) or the bulb on the home network (hex: hhhhssssvvvv for v2, rrggbb0hhhssvv for colour_data).
 func parseColour(code string, v any) (HSV, bool) {
@@ -256,6 +282,25 @@ func localColours(d Device, cur DeviceState, num map[string]any) map[string]any 
 		}
 		if c, ok := parseColour(colourFormat(d, code), s); ok {
 			out[k] = encodeColour(colourFormat(d, code), c, true)
+		}
+	}
+	return out
+}
+
+// thingColours turns the colours in a command's data points (by code) into the hex the bulb takes: the thing model's
+// API passes a "string" data point on unchanged, and a bulb ignores JSON there. A "json" one keeps its JSON.
+func thingColours(d Device, codes map[string]any) map[string]any {
+	out := maps.Clone(codes)
+	for _, code := range colourCodes {
+		s, ok := codes[code].(string)
+		if !ok || !strings.HasPrefix(s, "{") {
+			continue
+		}
+		if dp, ok := dpByCode(d, code); ok && dp.Type == "json" {
+			continue
+		}
+		if c, ok := parseColour(colourFormat(d, code), s); ok {
+			out[code] = encodeColour(colourFormat(d, code), c, true)
 		}
 	}
 	return out
