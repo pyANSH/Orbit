@@ -395,6 +395,9 @@ func readShareLineErr(br *bufio.Reader) (shareLine, error) {
 		if len(bytes.TrimSpace(b)) > 0 {
 			var m shareLine
 			if jerr := json.Unmarshal(b, &m); jerr != nil {
+				if err != nil { // the connection ended in the middle of a line
+					return shareLine{}, fmt.Errorf("%w, %d bytes into a line", err, len(b))
+				}
 				return shareLine{}, fmt.Errorf("a line that isn't a message: %w", jerr)
 			}
 			return m, nil

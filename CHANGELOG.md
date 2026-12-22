@@ -30,7 +30,7 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 - **Shared mouse between two Windows PCs: arrange everything as it stands on your desk.** A phone can sit beside the other
   PC's screens too, and the mouse goes on to it from there. The other PC's screens can be moved one by one, for example
   swapped, and the mouse follows the picture. Devices no longer lie on top of each other, which could also keep the mouse
-  from reaching the other PC. “Will ask first” goes away as soon as you allow it on that PC, and the page
+  from reaching the other PC. A phone that touches both PCs' screens leads to both. “Will ask first” goes away as soon as you allow it on that PC, and the page
   says which PC decides and where to allow it.
 - **Change works on a recording's controls (Windows).** Clicking the recording icon and then *Change* showed the choice of
   window behind the controls, where nobody could see it. It now shows in front, and the controls come back after it.

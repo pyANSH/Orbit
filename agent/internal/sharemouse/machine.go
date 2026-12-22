@@ -255,7 +255,7 @@ func (m *Machine) SetTargets(ts []Target) {
 		// a PC on the plane has a link for every stretch that leads to it: the one the mouse went through, if it is
 		// still there
 		i := slices.IndexFunc(ts, func(t Target) bool {
-			return same(t) && t.Link.Screen.Index == m.on.Link.Screen.Index && t.Link.Edge == m.on.Link.Edge
+			return same(t) && t.Link.On == m.on.Link.On && t.Link.Screen.Index == m.on.Link.Screen.Index && t.Link.Edge == m.on.Link.Edge
 		})
 		if i < 0 {
 			i = slices.IndexFunc(ts, same)
@@ -474,17 +474,25 @@ func (m *Machine) Input(evs []Event, overflow bool) {
 			if e.DX*e.DX+e.DY*e.DY > m.bigMove[0]*m.bigMove[0]+m.bigMove[1]*m.bigMove[1] {
 				m.bigMove = m.lastMove
 			}
-			out, over := l.Out(pos)
+			l, out, over := m.outAt(pos)
 			settled := m.inward >= float64(ArriveIn) || m.clock.Now().Sub(m.since) >= ArriveGuard
 			_, backer := sink.(DragBacker)
 			drag := m.buttons == 1 && m.awayDrag && backer // files held there come home with the button
 			if out && (m.buttons == 0 || drag) && settled {
 				at := l.Back(pos, over)
+				if l.Side && l.On != "" {
+					if !m.hopBack(l.On, at) { // it stays on the phone, and isn't asked with every move
+						m.hopFrom = m.clock.Now().Add(Cooldown)
+						m.pos = l.Hold(pos)
+						sink.Move(m.pos, m.buttons)
+					}
+					continue
+				}
 				if l.On == "" {
 					m.back(ByEdge, &at, drag)
 					return
 				}
-				if !m.hopBack(at) { // the PC it came from is gone: home
+				if !m.hopBack(l.On, at) { // the PC it came from is gone: home
 					at = l.Home(pos)
 					m.back(ByEdge, &at, false)
 					return
@@ -553,6 +561,41 @@ func (m *Machine) Input(evs []Event, overflow bool) {
 			sink.Key(e.K, e.Up)
 		}
 	}
+}
+
+// outAt is the link the mouse leaves its device by at pos, and by how many pixels it is out (out false: it is not, and
+// the link is the one it came by). A phone may have more sides that lead somewhere than the one it was put down with.
+func (m *Machine) outAt(pos FPoint) (l Link, out bool, over int) {
+	l = m.on.Link
+	if l.World != nil {
+		out, over = l.Out(pos)
+		return l, out, over
+	}
+	if !l.Side {
+		if out, over = l.Out(pos); out {
+			return l, out, over
+		}
+	}
+	for _, side := range []bool{false, true} { // the side it was put down with first
+		for _, t := range m.targets {
+			o := t.Link
+			if o.ID != l.ID || o.Side != side || !o.leads(pos) {
+				continue
+			}
+			if side && o.On != "" && (m.buttons != 0 || m.clock.Now().Before(m.hopFrom) || !m.canHopBack(o.On)) {
+				continue
+			}
+			if out, over = o.Out(pos); out {
+				return o, out, over
+			}
+		}
+	}
+	return l, false, 0
+}
+
+// canHopBack reports whether the PC id could take the mouse from a phone beside it.
+func (m *Machine) canHopBack(id string) bool {
+	return slices.ContainsFunc(m.targets, func(t Target) bool { return t.Link.ID == id && t.Link.World != nil && t.State == "ready" })
 }
 
 // hopAt is the phone at a side of the PC the mouse is on that pos has gone out through, from m.pos on that display,
@@ -635,14 +678,14 @@ func (m *Machine) hop(pos FPoint, dx, dy int) bool {
 	return true
 }
 
-// hopBack takes the mouse from a phone at a PC's screen back to that PC, at p on this PC's desktop; false: that PC
-// can't take it now.
-func (m *Machine) hopBack(p Point) bool {
+// hopBack takes the mouse from a phone to the PC id whose screen the phone lies at, at p on this PC's desktop; false:
+// that PC can't take it now.
+func (m *Machine) hopBack(id string, p Point) bool {
 	now := m.clock.Now()
 	for i := range m.targets {
 		t := &m.targets[i]
 		w := t.Link.World
-		if t.Link.ID != m.on.Link.On || w == nil || t.State != "ready" {
+		if t.Link.ID != id || w == nil || t.State != "ready" {
 			continue
 		}
 		at := w.hold(FPoint{float64(p.X - w.Origin.X), float64(p.Y - w.Origin.Y)})

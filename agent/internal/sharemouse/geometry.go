@@ -296,6 +296,10 @@ type Link struct {
 	// Screen is then that display, on this PC's desktop, and Screens this PC's own.
 	On      string
 	Screens []Screen
+	// Side: another side of the phone than the one it was put down with, which lies on this screen or display too
+	// (around.go). Only Span of it leads here; Full is that whole side of the phone, on this PC's desktop.
+	Side bool
+	Full Span
 }
 
 // Links turns the resolved arrangement into links. A place that would cover a stretch another screen touches, or
@@ -378,7 +382,8 @@ func (l Link) Enter(p Point) FPoint {
 	if l.World != nil {
 		return l.World.enter(l.Edge, p)
 	}
-	t := (float64(l.along(p)-l.Span.From) + 0.5) / float64(l.Span.To-l.Span.From)
+	f := l.full()
+	t := (float64(l.along(p)-f.From) + 0.5) / float64(f.To-f.From)
 	t = min(max(t, 0), 1)
 	w, h := float64(l.Tile.W), float64(l.Tile.H)
 	switch l.Edge {
@@ -416,6 +421,27 @@ func (l Link) Out(pos FPoint) (bool, int) {
 		return false, 0
 	}
 	return true, int(math.Ceil(over))
+}
+
+// full is the stretch the device's whole facing side lies on.
+func (l Link) full() Span {
+	if l.Side {
+		return l.Full
+	}
+	return l.Span
+}
+
+// leads reports whether pos (tile pixels), out through the link's side, is where that side leads to its screen.
+func (l Link) leads(pos FPoint) bool {
+	if !l.Side {
+		return true
+	}
+	v, run := pos.X, float64(Run(l.Tile, l.Edge))
+	if l.Edge.vertical() {
+		v = pos.Y
+	}
+	a := float64(l.Full.From) + min(max(v/run, 0), 1)*float64(l.Full.To-l.Full.From)
+	return a >= float64(l.Span.From) && a < float64(l.Span.To)
 }
 
 // In is how far pos (tile pixels) is from the side facing this PC, inwards (0 on it or outside).
@@ -475,7 +501,8 @@ func (l Link) Back(pos FPoint, over int) Point {
 		t = pos.X / run
 	}
 	t = min(max(t, 0), 1)
-	a := l.Span.From + int(t*float64(l.Span.To-l.Span.From))
+	f := l.full()
+	a := f.From + int(t*float64(f.To-f.From))
 	a = min(max(a, l.Span.From), l.Span.To-1)
 	in := 1 + min(max(over, 0), 64)
 	s := l.Screen

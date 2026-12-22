@@ -218,7 +218,8 @@ func CheckAround(screens []Screen, pcs []PCRects, places []Place, tiles map[stri
 	return out, nil
 }
 
-// LinksAround turns what ResolveAround gave into links.
+// LinksAround turns what ResolveAround gave into links: the side each phone was put down with, and every other side
+// of it that lies on a screen or a display too (Side), so the mouse crosses wherever the picture shows them touching.
 func LinksAround(screens []Screen, pcs []PCRects, places []Place, tiles map[string]Size) []Link {
 	all := surfaces(screens, pcs)
 	var out []Link
@@ -237,8 +238,41 @@ func LinksAround(screens []Screen, pcs []PCRects, places []Place, tiles map[stri
 			l.Screens = screens
 		}
 		out = append(out, l)
+		r := TileRect(all[i].s, p.Edge, p.At, t)
+		for j, a := range all {
+			if j == i {
+				continue
+			}
+			for _, e := range []Edge{Right, Left, Top, Bottom} {
+				if sp, full, ok := touch(a.s, e, r); ok {
+					out = append(out, Link{ID: p.ID, On: a.on, Screen: a.s, Edge: e, Span: sp, Tile: t, Screens: screens, Side: true, Full: full})
+				}
+			}
+		}
 	}
 	return out
+}
+
+// touch is the stretch of side e of s that r lies on, and r's whole side there; ok false: they don't meet there.
+func touch(s Screen, e Edge, r Rect) (sp, full Span, ok bool) {
+	gap := 0
+	switch e {
+	case Right:
+		gap = r.X - (s.X + s.W)
+	case Left:
+		gap = r.X + r.W - s.X
+	case Bottom:
+		gap = r.Y - (s.Y + s.H)
+	default:
+		gap = r.Y + r.H - s.Y
+	}
+	full = Span{r.X, r.X + r.W}
+	if e.vertical() {
+		full = Span{r.Y, r.Y + r.H}
+	}
+	start := edgeStart(s, e)
+	sp = Span{max(full.From, start), min(full.To, start+EdgeLen(s, e))}
+	return sp, full, abs(gap) <= Touch && sp.To-sp.From >= MinTouch
 }
 
 // Joined reports whether every one of rects can be reached from screens over sides that lie on each other: no

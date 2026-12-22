@@ -6465,6 +6465,10 @@ nothing new: it gets positions in its own desktop's pixels as before (51.5), so 
   both links and tells the first PC `leave` and the phone `enter`. It takes a push outward, and never happens with a
   button held or in a corner. When the phone doesn't take the mouse it stays on the PC; when the PC is gone on the
   way back, the mouse comes home. While that PC is off, the phone keeps its place and can't be reached; the page says so.
+- **Every side that touches.** A phone keeps one stored place, but each other side of it that lies on a screen or a
+  display for 16 px or more leads there too, both ways, at the matching point: from a phone left of this PC's screen up
+  to the display above it. Off it, the mouse stays on the phone while a button is held, or while that PC is off, asks
+  first or doesn't take it. Two phones side by side don't lead to each other.
 - **Its displays laid out here.** `shareMouse.layouts`: `[{id, scale, own, for, at}]`, in that PC's pixels. `own`: its
   displays as it last said, for while it is off. `at`: the top left corners the person gave the displays `for`. They
   count while it has exactly those displays; with others its own layout is used until they are back. Every position
