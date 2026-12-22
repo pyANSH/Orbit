@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Meeting routines (src/lib/meetroutines.ts, PROTOCOL 61): routines and hand-offs made safe, a row's kind and hand-off,
+// the templates and checks, recordings' names.
+import { describe, expect, it } from 'vitest';
+import { cancellable, isWebLink, jobOne, kindBadges, linkLabel, meetingRoutineOf, newRoutine, recordingOk, routineChip, routineOne, routineProblem,
+  routinesOf, TEMPLATES, tidy, titleFromFile, whenWords } from '../src/lib/meetroutines';
+import { matches, meetingOne } from '../src/lib/meetings';
+
+describe('routines and hand-offs made safe', () => {
+  it('keeps well-formed routines with defaults', () => {
+    const r = routinesOf({ routines: [null, { id: '' }, { id: 'r1', name: 'Fix', when: 'nonsense', project: '/home/u/shop' }, { id: 'r2', on: false, autoHand: false, when: 'test' }],
+      jobs: [{ id: 'm:r1', meeting: 'm', state: 'taken', issues: [1, 2] }, { id: 'm2:r1', title: 'Shop test', state: '??', issues: 4 }, { state: 'done' }],
+      agentPrompt: 'Call meeting_job_take.' });
+    expect(r.routines.map((x) => [x.id, x.on, x.when, x.autoHand])).toEqual([['r1', true, 'all', true], ['r2', false, 'test', false]]);
+    expect(r.jobs.map((j) => [j.id, j.title, j.state, j.issues])).toEqual([['m:r1', 'm', 'taken', 2], ['m2:r1', 'Shop test', 'waiting', 4]]);
+    expect(r.agentPrompt).toBe('Call meeting_job_take.');
+    expect(routinesOf(null)).toEqual({ routines: [], jobs: [], agentPrompt: '' });
+    expect(routineOne([])).toBeNull();
+    expect(jobOne({ id: 7 })).toBeNull();
+  });
+
+  it('a row’s hand-off keeps only web links', () => {
+    const r = meetingRoutineOf({ id: 'm:r1', routineName: 'Fix', state: 'partial', links: ['https://github.com/a/b/pull/12', 'javascript:alert(1)', 'file:///c', 3], fixed: 4, total: 5 })!;
+    expect(r.links).toEqual(['https://github.com/a/b/pull/12']);
+    expect(meetingRoutineOf(null)).toBeNull();
+    expect(isWebLink('http://x/y')).toBe(true);
+    expect(isWebLink('https://x/ y')).toBe(false);
+    expect(linkLabel('https://github.com/a/b/pull/12')).toBe('PR #12');
+    expect(linkLabel('https://gitlab.com/a/b/-/merge_requests/3')).toBe('PR #3');
+    expect(linkLabel('https://example.com/run/9/')).toBe('example.com/run/9');
+  });
+
+  it('the meetings list reads kind, imported and routine, absent or not', () => {
+    const plain = meetingOne({ id: 'a' })!;
+    expect([plain.kind, plain.imported, plain.routine]).toEqual(['meeting', false, null]);
+    const t = meetingOne({ id: 'b', title: 'Checkout', kind: 'test', imported: true, routine: { id: 'b:r1', routineName: 'Fix what testing found', state: 'waiting' } })!;
+    expect(t.kind).toBe('test');
+    expect(kindBadges(t)).toEqual(['Test', 'Imported']);
+    expect(kindBadges(plain)).toEqual([]);
+    expect(matches(t, 'test session fix')).toBe(true);
+    expect(matches(plain, 'test')).toBe(false);
+  });
+});
+
+describe('words', () => {
+  it('a hand-off’s chip', () => {
+    expect(routineChip({ state: 'waiting', fixed: 0, total: 0 })).toEqual({ text: 'Waiting', tone: '' });
+    expect(routineChip({ state: 'taken', fixed: 0, total: 5 }).text).toBe('With agent');
+    expect(routineChip({ state: 'working', fixed: 0, total: 5 }).tone).toBe('busy');
+    expect(routineChip({ state: 'done', fixed: 4, total: 5 })).toEqual({ text: 'Done 4 of 5', tone: 'ok' });
+    expect(routineChip({ state: 'done', fixed: 0, total: 0 }).text).toBe('Done');
+    expect(routineChip({ state: 'partial', fixed: 3, total: 5 })).toEqual({ text: 'Done 3 of 5 · needs you', tone: 'warn' });
+    expect(routineChip({ state: 'failed', fixed: 0, total: 5 })).toEqual({ text: 'Needs you', tone: 'warn' });
+    expect(cancellable('waiting') && cancellable('taken') && !cancellable('done') && !cancellable('cancelled')).toBe(true);
+  });
+
+  it('a routine’s line', () => {
+    const r = { ...newRoutine('fix-tests', 'r1'), project: '/home/u/shop', titleHas: ' shop ' };
+    expect(whenWords(r)).toBe('Test sessions · title has “shop” · /home/u/shop');
+    expect(whenWords({ ...newRoutine('', 'r2'), autoHand: false })).toBe('All · no project folder yet · only when you hand it');
+  });
+});
+
+describe('templates and checks', () => {
+  it('templates fill name, when and instructions', () => {
+    const fix = newRoutine('fix-tests', 'a'), agreed = newRoutine('do-agreed', 'b'), blank = newRoutine();
+    expect([fix.name, fix.when, fix.on, fix.autoHand]).toEqual(['Fix what testing found', 'test', true, true]);
+    expect([agreed.name, agreed.when]).toEqual(['Do what the meeting agreed', 'meetings']);
+    expect(agreed.instructions).toMatch(/nothing to do/);
+    expect(blank.name).toBe('');
+    expect(blank.id).toMatch(/^r[a-z0-9]+$/);
+    expect(TEMPLATES).toHaveLength(2);
+  });
+
+  it('a routine needs a name, a unique one and a full project path', () => {
+    const r = { ...newRoutine('fix-tests', 'a'), project: 'C:\\code\\shop' };
+    expect(routineProblem(r)).toBe('');
+    expect(routineProblem({ ...r, project: '/home/u/shop' })).toBe('');
+    expect(routineProblem({ ...r, project: '\\\\nas\\shop' })).toBe('');
+    expect(routineProblem({ ...r, name: ' ' })).toMatch(/name/);
+    expect(routineProblem(r, [{ ...r, id: 'b', name: 'fix what testing found ' }])).toMatch(/Another/);
+    expect(routineProblem(r, [r])).toBe('');
+    expect(routineProblem({ ...r, project: '' })).toMatch(/project folder/);
+    expect(routineProblem({ ...r, project: 'shop' })).toMatch(/full path/);
+    expect(tidy({ ...r, name: ' Fix ', project: ' /x ' })).toMatchObject({ name: 'Fix', project: '/x' });
+  });
+
+  it('recordings by name', () => {
+    expect(['a.WAV', 'b.mp4', 'c.mkv', 'd.opus'].every(recordingOk)).toBe(true);
+    expect(['a.txt', 'b', 'c.wav.exe'].some(recordingOk)).toBe(false);
+    expect(titleFromFile('Shop_test  run.mov')).toBe('Shop test run');
+    expect(titleFromFile('.mp3')).toBe('Recording');
+  });
+});
