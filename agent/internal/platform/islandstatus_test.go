@@ -88,15 +88,46 @@ func TestStatusCards(t *testing.T) {
 	if got := ids(statusCards(cards, list, "")); !slices.Equal(got, []string{"otp:1", "voice-claude", "other-quiet"}) {
 		t.Fatalf("listed %q", got)
 	}
-	if got := ids(statusFirst(statusCards(cards, list, "voice-meeting-controls"), "voice-meeting-controls")); !slices.Equal(got,
+	if got := ids(statusFirst(statusCards(cards, list, "voice-meeting-controls"), "voice-meeting-controls", statusHad(cards))); !slices.Equal(got,
 		[]string{"voice-meeting-controls", "otp:1", "voice-claude", "other-quiet"}) {
 		t.Fatalf("clicked: %q", got)
 	}
 	if got := ids(statusCards(cards, nil, "")); len(got) != 4 { // nothing on (or the switch off): today's list
 		t.Fatalf("without a status %q", got)
 	}
-	if got := ids(statusFirst(cards, "")); !slices.Equal(got, ids(cards)) {
+	if got := ids(statusFirst(cards, "", nil)); !slices.Equal(got, ids(cards)) {
 		t.Fatal("nothing clicked reorders")
+	}
+}
+
+// Change on the recording's controls: the question it asks is in front of the controls (the island shows only the first
+// card), also when it's asked again; answered, the controls are back in front.
+func TestStatusQuestionBeforeControls(t *testing.T) {
+	const ctl = "voice-meeting-controls"
+	at := time.Date(2026, 12, 22, 23, 41, 0, 0, time.UTC)
+	other, controls := IslandCard{ID: "job"}, IslandCard{ID: ctl, Quiet: true}
+	ask := IslandCard{ID: "voice-record-shots", Title: "Which window?", Sticky: true, Until: at}
+	first := func(had []string, cards ...IslandCard) string { return statusFirst(cards, ctl, had)[0].ID }
+	had := statusHad([]IslandCard{other, controls})
+	if got := first(had, other, controls); got != ctl {
+		t.Fatalf("clicked: %s first", got)
+	}
+	if got := first(had, other, IslandCard{ID: "news", Until: at}, controls); got != ctl {
+		t.Fatalf("news: %s first", got)
+	}
+	if got := first(had, other, ask, controls); got != ask.ID {
+		t.Fatalf("asked: %s first", got)
+	}
+	if got := first(had, other, controls); got != ctl {
+		t.Fatalf("answered: %s first", got)
+	}
+	had = statusHad([]IslandCard{ask, controls}) // the icon clicked while the question waits: the controls
+	if got := first(had, ask, controls); got != ctl {
+		t.Fatalf("clicked again: %s first", got)
+	}
+	ask.Until = at.Add(5 * time.Second)
+	if got := first(had, ask, controls); got != ask.ID {
+		t.Fatalf("asked again: %s first", got)
 	}
 }
 

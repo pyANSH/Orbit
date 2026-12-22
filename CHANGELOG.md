@@ -32,6 +32,8 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   swapped, and the mouse follows the picture. Devices no longer lie on top of each other, which could also keep the mouse
   from reaching the other PC. “Will ask first” goes away as soon as you allow it on that PC, and the page
   says which PC decides and where to allow it.
+- **Change works on a recording's controls (Windows).** Clicking the recording icon and then *Change* showed the choice of
+  window behind the controls, where nobody could see it. It now shows in front, and the controls come back after it.
 - **Two Windows PCs find each other again after a network change.** When a laptop changes Wi-Fi or wakes up, the shared
   mouse links to it again within seconds. Until then the page says *Connecting…*, not *Offline*, for a PC that is there.
 - **A folder of chapters reads as one book.** Notes in numbered folders (units, with chapters inside) show under *Books*
