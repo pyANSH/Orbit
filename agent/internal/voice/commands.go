@@ -32,7 +32,7 @@ const (
 	MeetingOn     = "meeting_on"
 	MeetingOff    = "meeting_off"
 	MeetingAnswer = "meeting_answer"
-	MeetingTest   = "meeting_test" // a test session (PROTOCOL 61)
+	MeetingTest   = "meeting_test" // a test session (PROTOCOL 66)
 )
 
 // Command is one thing that can be said after the wake word.

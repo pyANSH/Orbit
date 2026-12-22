@@ -26,7 +26,7 @@ import (
 	"orbit/internal/voice"
 )
 
-// Importing a recording (PROTOCOL 61.1): a meeting or a test session recorded elsewhere (a phone's voice memo, a
+// Importing a recording (PROTOCOL 66.1): a meeting or a test session recorded elsewhere (a phone's voice memo, a
 // screen recording) becomes one of Orbit's recordings and is read, written up and handed over as one recorded here.
 // The upload goes to Meetings/<date> <time> <title>/ (the date: the file's own, when the page sends it, else now) with
 // a marker saying its kind and imported: true; the file is kept as source.<ext> and is deleted with the audio by the

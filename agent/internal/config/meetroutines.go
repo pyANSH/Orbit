@@ -11,7 +11,7 @@ import (
 	"unicode/utf8"
 )
 
-// Meeting routines (PROTOCOL 61): "meetings like this → this project, these instructions, hand to a coding agent".
+// Meeting routines (PROTOCOL 66): "meetings like this → this project, these instructions, hand to a coding agent".
 // Config "meetingRoutines", edited on the Meetings page (GET / PUT /api/meeting/routines), never in the settings
 // file (PROTOCOL 59: they hold folders). The server package makes the hand-offs; this file only holds their shape and
 // the checks.

@@ -194,7 +194,7 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   time (24 hours of reading at most), never the waiting; stopped before the end, what it read is kept, and the next Read
   again with the same model goes on from there ("Continuing: 118 of 341 already read"). A meeting that isn't recorded
   keeps nothing.
-  **Recordings, test sessions and routines** (the Meetings page; PROTOCOL 61): **Add a recording** takes an audio or
+  **Recordings, test sessions and routines** (the Meetings page; PROTOCOL 66): **Add a recording** takes an audio or
   video file (wav, mp3, m4a, aac, ogg, opus, flac, webm, mp4, mov, mkv; all but wav need ffmpeg), a meeting or a screen
   recording of someone testing, and reads it like a recorded meeting, with frames of a video as its pictures; the row
   shows how far it got. **Start a test session** records only your microphone while you use an app: say what's wrong

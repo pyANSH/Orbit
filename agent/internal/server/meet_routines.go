@@ -22,7 +22,7 @@ import (
 	"orbit/internal/platform"
 )
 
-// Meeting routines and their hand-offs to coding agents (PROTOCOL 61.5, 61.6). A routine (config "meetingRoutines",
+// Meeting routines and their hand-offs to coding agents (PROTOCOL 66.5, 66.6). A routine (config "meetingRoutines",
 // config/meetroutines.go) says "meetings like this → this project, these instructions". Once a meeting's notes (or a
 // test session's report) are written, every routine that is on, hands over by itself and matches (its when and
 // titleHas) makes a job; a test session or import started for a routine makes a job for exactly that one, on or not.

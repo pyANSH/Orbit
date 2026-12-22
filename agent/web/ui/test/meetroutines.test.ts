@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Meeting routines (src/lib/meetroutines.ts, PROTOCOL 61): routines and hand-offs made safe, a row's kind and hand-off,
+// Meeting routines (src/lib/meetroutines.ts, PROTOCOL 66): routines and hand-offs made safe, a row's kind and hand-off,
 // the templates and checks, recordings' names.
 import { describe, expect, it } from 'vitest';
 import { cancellable, isWebLink, jobOne, kindBadges, linkLabel, meetingRoutineOf, newRoutine, recordingOk, routineChip, routineOne, routineProblem,

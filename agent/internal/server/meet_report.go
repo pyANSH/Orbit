@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-// A test session's report (PROTOCOL 61.4). A meeting of kind "test" (a test session, live or imported) gets a test
+// A test session's report (PROTOCOL 66.4). A meeting of kind "test" (a test session, live or imported) gets a test
 // report instead of meeting notes, by the same runner and rules as the notes (voice_notes.go): Claude gets the
 // transcript with times, the issues marked while testing (issues.json, meet_test_session.go) with their screenshots'
 // full paths, the other screenshots on contact sheets, and reportAsk. It answers Markdown (summary, user stories,

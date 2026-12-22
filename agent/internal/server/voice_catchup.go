@@ -152,7 +152,7 @@ type catchMark struct {
 	From    int           `json:"from"`            // the meeting's clock when recording started, in 16 kHz samples
 	Gaps    [][2]int      `json:"gaps,omitempty"`  // the pauses on that clock (left out of the audio)
 	Skipped []voice.Place `json:"skipped,omitempty"`
-	// what kind of meeting it is (PROTOCOL 61): "" or "meeting", or "test" (a test session); imported from a file;
+	// what kind of meeting it is (PROTOCOL 66): "" or "meeting", or "test" (a test session); imported from a file;
 	// the routine it was started or imported for ("": any that matches); the title it was given ("": none)
 	Kind     string `json:"kind,omitempty"`
 	Imported bool   `json:"imported,omitempty"`
@@ -897,7 +897,7 @@ func (v *voiceState) catchDone(dir string, mk catchMark) (recDone, bool) {
 	_, terr := os.Stat(filepath.Join(dir, recTranscript))
 	if err != nil {
 		d = recDone{dir: dir, call: mk.Call}
-		d.kindOf(mk) // PROTOCOL 61
+		d.kindOf(mk) // PROTOCOL 66
 		d.start, _ = time.Parse(time.RFC3339, mk.Start)
 		d.start = d.start.Local()
 		d.at = d.start

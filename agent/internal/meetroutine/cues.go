@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// Issue cues of a test session (PROTOCOL 61.2): words that, said while testing an app, mean "something is wrong
+// Issue cues of a test session (PROTOCOL 66.2): words that, said while testing an app, mean "something is wrong
 // here, note it". English only; a finished transcript line with one of them marks an issue (the server keeps the
 // screenshots of that moment). The whole list is here and nowhere else.
 var Cues = []string{

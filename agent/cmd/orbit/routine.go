@@ -3,7 +3,7 @@
 package main
 
 // `Orbit routine prompt`: prints the prompt for a scheduled task (T3 Code, Claude Code) that picks up meeting
-// hand-offs through Orbit's MCP tools (meeting_job_take…, PROTOCOL 61). The same words as the Meetings page's
+// hand-offs through Orbit's MCP tools (meeting_job_take…, PROTOCOL 66). The same words as the Meetings page's
 // Copy agent prompt; no running Orbit needed.
 
 import (

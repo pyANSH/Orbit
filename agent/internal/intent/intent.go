@@ -30,7 +30,7 @@ const (
 	KindMeetingAnswer = "meeting_answer" // suggest an answer in the meeting
 	KindRecordOn      = "record_on"      // start a recorded meeting
 	KindRecordOff     = "record_off"     // end the meeting, so its recording is saved
-	KindTestOn        = "test_on"        // start a test session (PROTOCOL 61)
+	KindTestOn        = "test_on"        // start a test session (PROTOCOL 66)
 	KindScene         = "scene"          // Scene: a shortcut's id
 )
 

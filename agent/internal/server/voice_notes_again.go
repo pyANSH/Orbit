@@ -140,7 +140,7 @@ func (v *voiceState) recLoad(dir string) (recDone, error) {
 	}
 	d := recDone{dir: dir, start: mark.Start.Local(), call: mark.Call}
 	if mk, ok := catchMarkOf(dir); ok {
-		d.kindOf(mk) // PROTOCOL 61
+		d.kindOf(mk) // PROTOCOL 66
 	}
 	began := d.start
 	if st, err := os.Stat(filepath.Join(dir, recMarker)); err == nil {

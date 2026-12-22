@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
-  // The Meetings page's two ways in besides a live meeting (PROTOCOL 61, lib/meetroutines.ts): Add a recording (an
+  // The Meetings page's two ways in besides a live meeting (PROTOCOL 66, lib/meetroutines.ts): Add a recording (an
   // audio or video file: a meeting, or someone testing an app; Orbithread reads it, writes its notes or test report,
   // and hands it to the routine chosen) and Start a test session (talk while you test; spoken issues and the Orbit
   // shortcut mark issues with screenshots). A small dialog over the page, like notes/Ask.svelte.

@@ -96,7 +96,7 @@ type meetRec struct {
 	call, model    string
 	skipped        []voice.Place
 	marking, dirty bool
-	// a test session's (PROTOCOL 61, meet_test_session.go): its kind ("test"; "" a meeting), the routine chosen for
+	// a test session's (PROTOCOL 66, meet_test_session.go): its kind ("test"; "" a meeting), the routine chosen for
 	// it and its title
 	kind, routine, title string
 }
@@ -442,7 +442,7 @@ type recDone struct {
 	shotsAt []string
 	// the pauses on the meeting's clock (left out of the audio)
 	gaps [][2]int
-	// PROTOCOL 61: the meeting's kind ("" a meeting, "test"), imported from a file, the routine chosen for it, and the
+	// PROTOCOL 66: the meeting's kind ("" a meeting, "test"), imported from a file, the routine chosen for it, and the
 	// title it was given ("": none, the call's or "Meeting")
 	kind     string
 	imported bool

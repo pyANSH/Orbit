@@ -367,7 +367,7 @@ func (v *voiceState) notesQuestion(d recDone, o claudecode.Options, at string, s
 func notesFile(d recDone, n notesParts, shotsAt []string, prefix string) string {
 	props := map[string]any{"meeting": d.at.Format("2006-01-02T15:04"), "tags": []any{"meeting", "meeting-notes"},
 		"date": d.begin().Format("2006-01-02T15:04")}
-	if d.kind == meetKindTest { // PROTOCOL 61
+	if d.kind == meetKindTest { // PROTOCOL 66
 		props["kind"] = meetKindTest
 	}
 	if d.imported {

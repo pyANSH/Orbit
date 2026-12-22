@@ -15,7 +15,7 @@ import (
 	"orbit/internal/meetroutine"
 )
 
-// End to end (PROTOCOL 61): a routine is set up on the page, a test recording is added for it, read by the speech
+// End to end (PROTOCOL 66): a routine is set up on the page, a test recording is added for it, read by the speech
 // model and written up by Claude as a test report; that makes a hand-off whose brief names the project, the steps
 // and the warning about what people said; an agent takes it with its token and reports it done with each issue's
 // state and the pull request, which lands in routine.json, on the meeting's row and in a notification.

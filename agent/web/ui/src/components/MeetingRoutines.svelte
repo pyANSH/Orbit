@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
-  // The Meetings page's Routines panel (PROTOCOL 61, lib/meetroutines.ts): each routine says "meetings like this →
+  // The Meetings page's Routines panel (PROTOCOL 66, lib/meetroutines.ts): each routine says "meetings like this →
   // this project, these instructions, hand to a coding agent". Add one from a template (Fix what testing found, Do
   // what the meeting agreed) or blank, edit, turn off, delete; Copy agent prompt copies the prompt for a scheduled
   // task in T3 Code or Claude Code that picks the hand-offs up through Orbithread's MCP tools. Under them the

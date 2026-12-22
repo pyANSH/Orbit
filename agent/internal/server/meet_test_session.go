@@ -22,7 +22,7 @@ import (
 	"orbit/internal/voice"
 )
 
-// Test sessions (PROTOCOL 61.2): a recording of the owner testing an app, started from Settings ("Start test
+// Test sessions (PROTOCOL 66.2): a recording of the owner testing an app, started from Settings ("Start test
 // session"), POST /api/voice/meeting/test or "Orbit, start testing". It is a meeting (voice_meeting.go) recorded at
 // once with no consent card (only the owner's own microphone and screen are in it; the PC's sound only when asked),
 // whose marker says kind "test", and whose notes are a test report (meet_report.go).

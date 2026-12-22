@@ -71,7 +71,7 @@ type meetingView struct {
 	Failed     string     `json:"failed,omitempty"`    // why the last try at its notes failed (since Orbit started)
 	Reading    *catchView `json:"reading,omitempty"`   // a pass reading it (GET /notes' reading)
 	Kept       *keptView  `json:"kept,omitempty"`      // a Read again that stopped part way, kept for the next one
-	// PROTOCOL 61: "meeting" or "test" (a test session); imported from a file; the import's step until it is read
+	// PROTOCOL 66: "meeting" or "test" (a test session); imported from a file; the import's step until it is read
 	// (decoding, frames, failed with its error); its hand-offs to routines
 	Kind     string      `json:"kind"`
 	Imported bool        `json:"imported,omitempty"`
@@ -330,7 +330,7 @@ func (v *voiceState) meetDetail(f meetFound, cur string, reading map[string]catc
 	if m.Reading == nil || m.Reading.Ended {
 		m.Kept = catchKeptOf(f.dir)
 	}
-	if mk, ok := catchMarkOf(f.dir); ok { // PROTOCOL 61
+	if mk, ok := catchMarkOf(f.dir); ok { // PROTOCOL 66
 		m.Kind, m.Imported = mk.Kind, mk.Imported
 	}
 	m.Kind = nonEmpty(m.Kind, meetKindMeeting)

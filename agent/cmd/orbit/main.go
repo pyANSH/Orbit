@@ -117,7 +117,7 @@ func run(args []string) int {
 		if cmd == "coding" { // its own verbs and flags (coding.go, PROTOCOL 53)
 			return runCoding(rest[1:])
 		}
-		if cmd == "routine" { // meeting routines: print the scheduled-task prompt (routine.go, PROTOCOL 61)
+		if cmd == "routine" { // meeting routines: print the scheduled-task prompt (routine.go, PROTOCOL 66)
 			return runRoutine(rest[1:], os.Stdout, os.Stderr)
 		}
 		if cmd == "saver" { // Orbit power saver: on | off | toggle | status (saver.go, PROTOCOL 18)

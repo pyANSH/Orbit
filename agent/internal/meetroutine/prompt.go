@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package meetroutine holds the words a coding agent gets for a meeting routine (PROTOCOL 61): the steps written
+// Package meetroutine holds the words a coding agent gets for a meeting routine (PROTOCOL 66): the steps written
 // into each hand-off's brief (handoff.md) and the prompt for a scheduled task that picks hand-offs up. Both the
 // server (which writes briefs) and the `orbit routine prompt` command use them, so they never drift apart.
 package meetroutine

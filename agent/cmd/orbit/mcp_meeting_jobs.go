@@ -2,7 +2,7 @@
 
 package main
 
-// Meeting hand-off tools of `Orbit mcp` (PROTOCOL 61, meeting routines): a meeting routine turns a meeting, an
+// Meeting hand-off tools of `Orbit mcp` (PROTOCOL 66, meeting routines): a meeting routine turns a meeting, an
 // imported recording or a test session into a job with a self-contained brief; a coding agent (a scheduled task in
 // T3 Code or Claude Code, see `orbit routine prompt`) lists them (meeting_jobs), claims one (meeting_job_take) and
 // reports back (meeting_job_update). Orbit only prepares, queues and tracks; it never runs the agent.

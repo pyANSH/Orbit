@@ -8080,13 +8080,13 @@ settings file (59).
 at the bottom of the windows and see-through where the page is transparent, as the desktop clock (58.6), in front only
 while the desktop itself is (Win+D). An open control screen changes at once. In the settings file it is `control.onTop`.
 
-## 61. Meeting routines: imports, test sessions and hand-offs to coding agents
+## 66. Meeting routines: imports, test sessions and hand-offs to coding agents
 
 Go: `server/meet_import.go`, `server/meet_test_session.go`, `server/meet_report.go`, `server/meet_routines.go`,
 `config/meetroutines.go`, `meetroutine/`. Everything here is on the PC only (local routes, or agents' token on this PC);
 nothing is synced but the files in the vault's Meetings folder.
 
-### 61.1 Importing a recording
+### 66.1 Importing a recording
 
 ```
 POST /api/voice/meeting/import   (local) multipart/form-data:
@@ -8106,13 +8106,13 @@ POST /api/voice/meeting/import   (local) multipart/form-data:
 - A video (mp4, mov, mkv, webm, avi, m4v, wmv, flv, mpg, mpeg, ts, 3gp) with ffmpeg: its first frame and frames at
   scene changes, at most one per 10 s and 240 in all, go to `shots/0001.jpg…` (at most 1920 wide), each file's time its
   moment in the recording, as a meeting's screenshots.
-- Then it is read as Read again does (49.9), then come its notes (a test report for kind test, 61.4) and its routines
-  (61.5). The notes' question says it was imported: one source, nobody is "Me".
+- Then it is read as Read again does (49.9), then come its notes (a test report for kind test, 66.4) and its routines
+  (66.5). The notes' question says it was imported: one source, nobody is "Me".
 - Until reading starts the meetings list's row has `import`: `{"step":"decoding"|"frames"|"failed","error"?}`, and
   `reading` as a waiting Read again pass with `words` "Decoding the recording" or "Taking the video's pictures"
   (failed: `ended` true, `result` the error); then the real pass's `reading` takes over.
 
-### 61.2 Test sessions
+### 66.2 Test sessions
 
 ```
 POST /api/voice/meeting/test   (local) {"routine"?:"fix","title"?:"Checkout","sound"?:false}
@@ -8138,16 +8138,16 @@ intent `test_on`).
   `[{"n":1,"at":65,"said":"<the line before> <the line>","shots":["issue-01-1-00-01-02.jpg",…],"window":"<title of the window in front>","source":"voice"|"hotkey"}]`
   (`at`: seconds into the recording).
 
-### 61.3 Kinds on the meetings list
+### 66.3 Kinds on the meetings list
 
 `GET /api/voice/meeting/list`'s meetings have `kind` ("meeting" or "test"; "" for a row with no recording),
-`imported` (true when imported), `import` (61.1), `jobs`: the meeting's hand-offs as in 61.6's list, and `routine`:
+`imported` (true when imported), `import` (66.1), `jobs`: the meeting's hand-offs as in 66.6's list, and `routine`:
 the one the row shows (the newest not cancelled, else the newest), `{"id" (the job's),"routine","routineName","state",
 "summary"?,"links"?,"fixed","total"}`. The note's
 row in the Meetings database gets `kind: test` and `imported: true` when so, and links to `issues.json` and
 `report.json` when they are there.
 
-### 61.4 Test reports
+### 66.4 Test reports
 
 A recording of kind test gets a test report instead of notes, by the notes' runner and rules (49.9: Claude, the
 transcript with times, the screenshots or contact sheets), with the system prompt in `report-prompt.txt` and, after
@@ -8164,7 +8164,7 @@ Orbit takes the block off the note and writes it as `report.json` in the folder.
 `report.json` is made from `issues.json`: one issue each (`title` the words said, `actual` them too), no stories,
 `"fromIssues":true`.
 
-### 61.5 Routines
+### 66.5 Routines
 
 Config `meetingRoutines` (at most 20; never in the settings file, never synced), edited on the Meetings page:
 
@@ -8172,7 +8172,7 @@ Config `meetingRoutines` (at most 20; never in the settings file, never synced),
 {"id":"fix","name":"Fix what testing found","on":true,"when":"test"|"meetings"|"imported"|"all",
  "titleHas":"","project":"C:\\code\\shop","forge":"","instructions":"","autoHand":true}
 
-GET /api/meeting/routines (local) → {"routines":[…],"jobs":[61.6 list items, newest first],"agentPrompt":"…"}
+GET /api/meeting/routines (local) → {"routines":[…],"jobs":[66.6 list items, newest first],"agentPrompt":"…"}
 PUT /api/meeting/routines (local) {"routines":[…]} → the same; 400 {error} for a bad routine
 POST /api/meeting/routines/hand (local) {"meeting":"<list id>","routine":"fix"} → the job; 404 no such meeting or
      routine, 409 no notes yet, or handed to that routine already (one cancelled or failed is made anew)
@@ -8187,7 +8187,7 @@ POST /api/meeting/routines/hand (local) {"meeting":"<list id>","routine":"fix"} 
 - `agentPrompt` is `meetroutine.SchedulePrompt()`, the prompt for a scheduled agent task that works through jobs (also
   `orbit routine prompt`).
 
-### 61.6 Jobs (hand-offs)
+### 66.6 Jobs (hand-offs)
 
 A job lives in the meeting's folder: `handoff.md` (the brief) and `routine.json` (its state); a second routine's are
 `handoff-<routine id>.md` and `routine-<routine id>.json`. The note's row gets the properties `routine` (the

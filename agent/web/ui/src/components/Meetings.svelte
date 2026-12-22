@@ -6,7 +6,7 @@
   // what can be done to it. The meetings stay in Orbit Notes (Meetings/ and its database); Open in Notes edits them
   // there. The gear opens Meetings' settings. Live: the list again every few seconds while something happens to a
   // meeting (a meeting on, a reading, notes being written), else now and then and on each vault change. Meeting
-  // routines (PROTOCOL 61, lib/meetroutines.ts): Add a recording, Start a test session, the Routines panel, each row's
+  // routines (PROTOCOL 66, lib/meetroutines.ts): Add a recording, Start a test session, the Routines panel, each row's
   // kind and hand-off, and Hand to routine in a meeting's menu; all hidden while Orbit has no routines (an older one).
   import '../lib/md.css';
   import { onDestroy, onMount, tick, untrack } from 'svelte';

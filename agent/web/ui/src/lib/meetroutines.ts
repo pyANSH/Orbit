@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Meeting routines (PROTOCOL 61), for the Meetings page (components/Meetings.svelte, MeetingRoutines.svelte,
+// Meeting routines (PROTOCOL 66), for the Meetings page (components/Meetings.svelte, MeetingRoutines.svelte,
 // MeetingAdd.svelte): a routine says "meetings like this → this project, these instructions, hand to a coding agent".
 // After a meeting's notes (or a test session's report) are written, Orbit makes a hand-off (a job) for each routine
 // that matches; a coding agent picks it up through Orbit's MCP tools and reports back. Here: the routines and jobs
