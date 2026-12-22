@@ -96,6 +96,9 @@ type meetRec struct {
 	call, model    string
 	skipped        []voice.Place
 	marking, dirty bool
+	// a test session's (PROTOCOL 61, meet_test_session.go): its kind ("test"; "" a meeting), the routine chosen for
+	// it and its title
+	kind, routine, title string
 }
 
 func (m *meetRec) now() int {
@@ -215,7 +218,11 @@ func (v *voiceState) recStart(r *meetRun) error {
 	r.mu.Lock()
 	r.t.All = true
 	r.mu.Unlock()
-	m.startShots(v, r)
+	if r.test != nil {
+		r.test.startShots(v, r) // the screen the window in front is on, kept for issues (meet_test_session.go)
+	} else {
+		m.startShots(v, r)
+	}
 	v.s.pushTimerPill()
 	logf("voice: recording the meeting")
 	if r.lean { // queued now, so a crash or a restart during the meeting still gets it read (orbitsaver.go)
@@ -232,6 +239,9 @@ func (m *meetRec) open(v *voiceState, r *meetRun) error {
 	}
 	from := r.pos()
 	m.start, m.call, m.model, m.from = r.start, r.call, r.model, from
+	if r.test != nil { // a test session (meet_test_session.go)
+		m.kind, m.routine, m.title = meetKindTest, r.test.routine, r.test.title
+	}
 	mark, _ := json.Marshal(m.mark()) // {start, call, model, from}: voice_catchup.go
 	if err := os.WriteFile(filepath.Join(dir, recMarker), mark, 0o600); err != nil {
 		os.RemoveAll(dir)
@@ -253,10 +263,19 @@ func (m *meetRec) open(v *voiceState, r *meetRun) error {
 // recFolder makes the meeting's folder: Meetings/<date> <time> <title> in the vault, else in Orbit's data folder.
 func (v *voiceState) recFolder(r *meetRun) (dir, note string, err error) {
 	title := "Meeting"
-	if r.call != "" {
+	switch {
+	case r.test != nil:
+		title = nonEmpty(r.test.title, "Test session")
+	case r.call != "":
 		title = r.call + " call"
 	}
-	name := r.start.Format("2006-01-02 15-04") + " " + vault.SafeName(title)
+	return v.recMakeFolder(r.start, title)
+}
+
+// recMakeFolder makes a recording's folder, Meetings/<date> <time> <title> (numbered when taken), in the vault, else
+// in Orbit's data folder.
+func (v *voiceState) recMakeFolder(start time.Time, title string) (dir, note string, err error) {
+	name := start.Format("2006-01-02 15-04") + " " + vault.SafeName(title)
 	base, rel := recDataDir(), ""
 	if vt, verr := v.s.vaultOpen(); verr == nil {
 		base, rel = filepath.Join(vt.Root(), recMeetings), recMeetings+"/"
@@ -369,7 +388,7 @@ func (v *voiceState) recFinish(r *meetRun, end int, lines []voice.Line) int {
 	}
 	m.me, m.them = nil, nil
 	rec := recDone{dir: m.dir, note: m.note, at: m.at, start: r.start, call: r.call, from: m.from, shots: m.shots.files(), why: m.why,
-		shotsWhy: m.shots.why, gaps: slices.Clone(m.gaps)}
+		shotsWhy: m.shots.why, gaps: slices.Clone(m.gaps), kind: m.kind, routine: m.routine, name: m.title}
 	skipped := slices.Clone(m.skipped)
 	m.mu.Unlock()
 	if len(errs) > 0 {
@@ -423,6 +442,12 @@ type recDone struct {
 	shotsAt []string
 	// the pauses on the meeting's clock (left out of the audio)
 	gaps [][2]int
+	// PROTOCOL 61: the meeting's kind ("" a meeting, "test"), imported from a file, the routine chosen for it, and the
+	// title it was given ("": none, the call's or "Meeting")
+	kind     string
+	imported bool
+	routine  string
+	name     string
 }
 
 // stamp is a line's time in the audio (since recording started, less the pauses before it), "mm:ss" (or "h:mm:ss").
@@ -469,7 +494,12 @@ func (d *recDone) transcript() string {
 // title is the meeting's name in its notes.
 func (d *recDone) title() string {
 	t := "Meeting"
-	if d.call != "" {
+	switch {
+	case d.name != "":
+		t = d.name
+	case d.kind == meetKindTest:
+		t = "Test session"
+	case d.call != "":
 		t = d.call + " call"
 	}
 	return t + ", " + d.at.Format("2 January 2006 15:04")
@@ -488,7 +518,12 @@ func (v *voiceState) recWriteTranscript(d *recDone) error {
 	var b strings.Builder
 	b.WriteString(vault.SetProps("", map[string]any{"meeting": d.at.Format("2006-01-02T15:04"), "tags": []any{"meeting"}}))
 	b.WriteString("\n# Transcript: " + d.title() + "\n\n")
-	b.WriteString("Written down on this PC by a speech model, so some words may be misheard. Me is the microphone, Them the PC's sound.\n\n")
+	switch {
+	case d.imported:
+		b.WriteString("Written down on this PC by a speech model from an imported recording, so some words may be misheard. Everyone in it is Them.\n\n")
+	default:
+		b.WriteString("Written down on this PC by a speech model, so some words may be misheard. Me is the microphone, Them the PC's sound.\n\n")
+	}
 	for _, l := range d.lines {
 		fmt.Fprintf(&b, "**[%s] %s:** %s\n\n", d.stamp(l.From), l.Who, l.Text)
 	}
@@ -661,7 +696,7 @@ func recSweepIn(base, cur string, keep int, now time.Time) {
 	}
 	for _, e := range list {
 		dir := filepath.Join(base, e.Name())
-		if !e.IsDir() || dir == cur {
+		if !e.IsDir() || dir == cur || importOf(dir) != nil { // being recorded, or imported (meet_import.go)
 			continue
 		}
 		b, err := os.ReadFile(filepath.Join(dir, recMarker))
@@ -670,8 +705,12 @@ func recSweepIn(base, cur string, keep int, now time.Time) {
 		}
 		var mark struct {
 			Start time.Time `json:"start"`
+			Added time.Time `json:"added"` // imported: kept from when it was added, not from when it was recorded
 		}
 		_ = json.Unmarshal(b, &mark)
+		if !mark.Added.IsZero() {
+			mark.Start = mark.Added
+		}
 		for _, name := range []string{recMeFile, recThemFile} { // a crash: the header is at most recFlushEvery behind
 			part := filepath.Join(dir, "."+name+".part")
 			if _, err := os.Stat(part); err == nil {
@@ -689,7 +728,7 @@ func recSweepIn(base, cur string, keep int, now time.Time) {
 			continue
 		}
 		gone, shown := 0, recShownShots(dir)
-		for _, name := range []string{recMeFile, recThemFile, recShotsDir, catchKeptFile} {
+		for _, name := range append([]string{recMeFile, recThemFile, recShotsDir, catchKeptFile}, importSources(dir)...) {
 			p := filepath.Join(dir, name)
 			if name == recShotsDir && len(shown) > 0 {
 				gone += recSweepShots(p, shown)

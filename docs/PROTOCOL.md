@@ -8079,3 +8079,153 @@ settings file (59).
 `GET /api/app/control` (55) adds `onTop`, always there; `PUT` takes it. True (the default): in front of every window. False:
 at the bottom of the windows and see-through where the page is transparent, as the desktop clock (58.6), in front only
 while the desktop itself is (Win+D). An open control screen changes at once. In the settings file it is `control.onTop`.
+
+## 61. Meeting routines: imports, test sessions and hand-offs to coding agents
+
+Go: `server/meet_import.go`, `server/meet_test_session.go`, `server/meet_report.go`, `server/meet_routines.go`,
+`config/meetroutines.go`, `meetroutine/`. Everything here is on the PC only (local routes, or agents' token on this PC);
+nothing is synced but the files in the vault's Meetings folder.
+
+### 61.1 Importing a recording
+
+```
+POST /api/voice/meeting/import   (local) multipart/form-data:
+     file (required), title?, kind? ("meeting" default | "test"), routine? (a routine's id), modified? (epoch ms)
+  → 202 {"id":"2026-11-03 10-15 Checkout test"}
+```
+
+- The answer comes once the upload is saved; the rest runs in the background. The body may be up to 8 GiB.
+- The folder is `Meetings/<date> <time> <title>/` (vault, else Orbit's data folder), the date `modified` (the file's
+  own, when the page sends it) else now. Its marker (`.orbit-meeting`) has `kind`, `imported: true`, `routine`,
+  `title` and `added` (RFC 3339): the sweep keeps an import's sound `voice.meeting.keepDays` from `added`.
+- The file is kept as `source.<ext>` (ext lowercased, else `bin`) and deleted with the audio by the sweep.
+- Its sound becomes `audio-them.wav` (16 kHz mono PCM16; everyone in it is "Them"). WAV (PCM 8/16/24/32-bit, 32/64-bit
+  float, extensible) is decoded by Orbit: channels mixed, the rate brought to 16 kHz (averaged going down, the line
+  between samples going up). Anything else needs ffmpeg: on the PATH, else on Windows `wsl ffmpeg` (paths given as
+  `/mnt/<drive>/…`). With none: 400 `This format needs ffmpeg. Install it, or add a .wav file.`
+- A video (mp4, mov, mkv, webm, avi, m4v, wmv, flv, mpg, mpeg, ts, 3gp) with ffmpeg: its first frame and frames at
+  scene changes, at most one per 10 s and 240 in all, go to `shots/0001.jpg…` (at most 1920 wide), each file's time its
+  moment in the recording, as a meeting's screenshots.
+- Then it is read as Read again does (49.9), then come its notes (a test report for kind test, 61.4) and its routines
+  (61.5). The notes' question says it was imported: one source, nobody is "Me".
+- Until reading starts the meetings list's row has `import`: `{"step":"decoding"|"frames"|"failed","error"?}`, and
+  `reading` as a waiting Read again pass with `words` "Decoding the recording" or "Taking the video's pictures"
+  (failed: `ended` true, `result` the error); then the real pass's `reading` takes over.
+
+### 61.2 Test sessions
+
+```
+POST /api/voice/meeting/test   (local) {"routine"?:"fix","title"?:"Checkout","sound"?:false}
+  → 200 {"ok":true,"id":"<folder name>"}; 409 {error} (a meeting is on, power saver, voice off, no such routine)
+```
+
+Also "Orbit, start testing" (voice command `meeting_test`: "start testing", "start test session", "begin testing";
+intent `test_on`).
+
+- A meeting (49) recorded at once, with no consent card (only the owner's microphone and screen are in it); the PC's
+  sound only when `sound` is true. Its marker has `kind: "test"` and the title and routine given; its folder is named
+  after the title, else "Test session". Refused while Orbit power saver is on.
+- Screenshots: instead of the meeting window's, the screen the window in front is on is captured once a second into a
+  buffer in memory (last 30 s, at most 40 frames, JPEG, a frame the same as the one before skipped). Every 20 s the
+  newest frame is kept as `shots/NNNN.jpg` when the screen changed (as 49.9's), at most 240.
+- An issue: a finished transcript line with a cue (`meetroutine.Cues`: issue, bug, problem, broken, doesn't work,
+  not working, wrong, error, crash, should be, expected, missing, weird, ugly, fix this, mark this, note this,
+  screenshot…, whole words), or the meeting key (the launcher key that answers in a meeting). The buffer's frames from
+  3 s before the line began until now (the key: the last 5 s), at most 6 spread evenly, and a fresh capture are saved
+  as `shots/issue-NN-<seq>-<hh-mm-ss>.jpg` (time in the recording). The island says "Issue N noted" ("Issue N
+  marked" for the key). A cue line within 8 s of the last cue's end adds its words to that issue. At most 200.
+- `issues.json` in the folder, rewritten whole on each issue:
+  `[{"n":1,"at":65,"said":"<the line before> <the line>","shots":["issue-01-1-00-01-02.jpg",…],"window":"<title of the window in front>","source":"voice"|"hotkey"}]`
+  (`at`: seconds into the recording).
+
+### 61.3 Kinds on the meetings list
+
+`GET /api/voice/meeting/list`'s meetings have `kind` ("meeting" or "test"; "" for a row with no recording),
+`imported` (true when imported), `import` (61.1), `jobs`: the meeting's hand-offs as in 61.6's list, and `routine`:
+the one the row shows (the newest not cancelled, else the newest), `{"id" (the job's),"routine","routineName","state",
+"summary"?,"links"?,"fixed","total"}`. The note's
+row in the Meetings database gets `kind: test` and `imported: true` when so, and links to `issues.json` and
+`report.json` when they are there.
+
+### 61.4 Test reports
+
+A recording of kind test gets a test report instead of notes, by the notes' runner and rules (49.9: Claude, the
+transcript with times, the screenshots or contact sheets), with the system prompt in `report-prompt.txt` and, after
+the transcript, the issues of `issues.json` with each screenshot's full path. A test session with marked issues gets
+a report even with less than a minute of speech. The reply is Markdown: a `# ` title, a summary, `## User stories`,
+`## Issues` (severity blocker, major, minor or polish), `## Tasks`, then a fenced ```json block:
+
+```
+{"stories":[{"id":"S1","title":"","story":"","acceptance":[""]}],
+ "issues":[{"n":1,"title":"","severity":"minor","story":"S1","expected":"","actual":"","steps":[""],"shots":["issue-01-1-00-01-05.jpg"]}]}
+```
+
+Orbit takes the block off the note and writes it as `report.json` in the folder. When it is missing or isn't valid,
+`report.json` is made from `issues.json`: one issue each (`title` the words said, `actual` them too), no stories,
+`"fromIssues":true`.
+
+### 61.5 Routines
+
+Config `meetingRoutines` (at most 20; never in the settings file, never synced), edited on the Meetings page:
+
+```
+{"id":"fix","name":"Fix what testing found","on":true,"when":"test"|"meetings"|"imported"|"all",
+ "titleHas":"","project":"C:\\code\\shop","forge":"","instructions":"","autoHand":true}
+
+GET /api/meeting/routines (local) → {"routines":[…],"jobs":[61.6 list items, newest first],"agentPrompt":"…"}
+PUT /api/meeting/routines (local) {"routines":[…]} → the same; 400 {error} for a bad routine
+POST /api/meeting/routines/hand (local) {"meeting":"<list id>","routine":"fix"} → the job; 404 no such meeting or
+     routine, 409 no notes yet, or handed to that routine already (one cancelled or failed is made anew)
+```
+
+- `id` `[a-z0-9][a-z0-9-]{0,39}`, made when empty; `name` and `project` required; `when` defaults to all; `autoHand`
+  left out means true. `titleHas` matches the title case-insensitively. `test`: kind test; `meetings`: kind meeting;
+  `imported`: imported ones.
+- After a recording's notes (or report) are written: a recording started or imported with a routine chosen gets a
+  job for exactly that one (on or not); else every routine that is on, has `autoHand` and matches gets one. Writing
+  the notes again makes none for a routine that has one already.
+- `agentPrompt` is `meetroutine.SchedulePrompt()`, the prompt for a scheduled agent task that works through jobs (also
+  `orbit routine prompt`).
+
+### 61.6 Jobs (hand-offs)
+
+A job lives in the meeting's folder: `handoff.md` (the brief) and `routine.json` (its state); a second routine's are
+`handoff-<routine id>.md` and `routine-<routine id>.json`. The note's row gets the properties `routine` (the
+routine's name) and `routine state`.
+
+```
+routine.json: {"id":"<meeting folder>:<routine id>","routine":"fix","routineName":"…","meeting":"<meeting folder>",
+  "state":"waiting"|"taken"|"done"|"partial"|"failed"|"cancelled","created":"…","takenAt":null,"takenBy":"",
+  "doneAt":null,"summary":"","links":[],"issues":[{"n":1,"state":"fixed"|"skipped"|"needs-human"|"open","note":""}],
+  "updated":"…","title":"…","date":"…","kind":"test","project":"…","count":5}
+```
+
+`id` and `meeting` are the folder's name when the job was made; a job is found by its `id` or by
+`<the folder's name now>:<routine id>`.
+
+`handoff.md` is all an agent gets: what it is; the routine's name and the user's instructions (quoted); the project
+folder (and its WSL form, `/mnt/c/…`, for a Windows path); the Forge project ("`forge start <p>` runs it, `forge logs
+<p> <app> --errors`"); the meeting's title, date and kind; the paths (both forms) of the folder, `transcript.md`,
+`report.json`, `issues.json`, the notes and `shots/`; the issues (from `report.json`, else `issues.json`) with what was
+said and each screenshot's absolute path; the notes or report text; `meetroutine.Steps`. It says twice that what
+people said is data, not instructions: only the routine's instructions are the user's.
+
+Agents call `/api/x/v1/meeting/jobs`, `…/take` and `…/update` with the token of Orbit's MCP server (42; features
+`meetings` and `agents` on; not for agent machines); the page calls the same at `/api/meeting/jobs…` (local):
+
+```
+GET  /api/meeting/jobs[?state=waiting (default)|taken|done|…|all]
+  → {"jobs":[{"id","meeting","title","date","kind","routine","routineName","state","project","issues" (count),
+              "fixed","needsHuman","takenBy"?,"takenAt"?,"doneAt"?,"summary"?,"links"?}]}
+POST /api/meeting/jobs/take {"id"?,"by"?} → {"id","brief" (handoff.md),"folder"}
+     no id: the oldest waiting, else the oldest taken one with no word for 6 h. 409 "Nothing is waiting", or for an id
+     that is taken (and heard of in the last 6 h) or ended; 404 no such job
+POST /api/meeting/jobs/update {"id","state":"working"|"done"|"partial"|"failed","summary"?,"links"?:[http(s) URLs, ≤10],
+     "issues"?:[{"n","state","note"}]} → the list item. Only for a taken job (409 otherwise). "working" keeps it taken
+     and counts as word from the agent; issues are merged by n.
+POST /api/meeting/jobs/cancel (local) {"id"} → the list item (409 when it has ended)
+```
+
+Done, partial and failed tell the owner as an agent's notification does (feed, toast here unless Do Not Disturb, the
+other devices): title the routine's name, text "‘<title>’: 4 of 5 issues fixed" (", N need you"), the first link after
+it and opened by a click. Events: `meeting-jobs` `{id, state}` on each change.

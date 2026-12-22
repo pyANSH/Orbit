@@ -152,6 +152,13 @@ type catchMark struct {
 	From    int           `json:"from"`            // the meeting's clock when recording started, in 16 kHz samples
 	Gaps    [][2]int      `json:"gaps,omitempty"`  // the pauses on that clock (left out of the audio)
 	Skipped []voice.Place `json:"skipped,omitempty"`
+	// what kind of meeting it is (PROTOCOL 61): "" or "meeting", or "test" (a test session); imported from a file;
+	// the routine it was started or imported for ("": any that matches); the title it was given ("": none)
+	Kind     string `json:"kind,omitempty"`
+	Imported bool   `json:"imported,omitempty"`
+	Routine  string `json:"routine,omitempty"`
+	Title    string `json:"title,omitempty"`
+	Added    string `json:"added,omitempty"` // imported: when (RFC 3339; the sweep keeps its sound from then)
 }
 
 // catchMarkOf reads dir's marker (false: there's none).
@@ -194,7 +201,7 @@ func markWrite(dir string, mk catchMark, at time.Time) error {
 // mark is m's marker now (m.mu held).
 func (m *meetRec) mark() catchMark {
 	return catchMark{Start: m.start.Format(time.RFC3339), Call: m.call, Model: m.model, From: m.from,
-		Gaps: slices.Clone(m.gaps), Skipped: slices.Clone(m.skipped)}
+		Gaps: slices.Clone(m.gaps), Skipped: slices.Clone(m.skipped), Kind: m.kind, Routine: m.routine, Title: m.title}
 }
 
 // keepSkipped keeps the places the backlog dropped and writes them into the marker soon (off the caller's goroutine): only
@@ -890,6 +897,7 @@ func (v *voiceState) catchDone(dir string, mk catchMark) (recDone, bool) {
 	_, terr := os.Stat(filepath.Join(dir, recTranscript))
 	if err != nil {
 		d = recDone{dir: dir, call: mk.Call}
+		d.kindOf(mk) // PROTOCOL 61
 		d.start, _ = time.Parse(time.RFC3339, mk.Start)
 		d.start = d.start.Local()
 		d.at = d.start

@@ -535,6 +535,8 @@ func (s *Server) Handler() http.Handler {
 		switch {
 		case r.URL.Path == "/api/msg":
 			limit = maxMsg
+		case r.URL.Path == "/api/voice/meeting/import" && r.Method == http.MethodPost:
+			limit = importMax // a recording to import (meet_import.go)
 		case r.URL.Path == "/api/files" && r.Method == http.MethodPost,
 			strings.HasPrefix(r.URL.Path, "/api/uploads/") && r.Method == http.MethodPut: // PROTOCOL 43.1
 			limit = maxFile

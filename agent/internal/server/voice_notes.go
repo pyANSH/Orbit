@@ -101,7 +101,7 @@ const notesShotsAsk = `Where a screenshot shows what the notes are talking about
 // recNotes writes the notes of a finished recording, or says on the island why there are none.
 func (v *voiceState) recNotes(d recDone) {
 	switch {
-	case d.spoken() < notesMinSpeech:
+	case d.spoken() < notesMinSpeech && !(d.kind == meetKindTest && len(issuesRead(d.dir)) > 0): // a short test with issues still gets its report
 		v.notesCard(d.file(recTranscript), "Meeting saved", "Recording and transcript saved; no notes: under a minute of speech")
 		return
 	case !v.claudeOn():
@@ -127,7 +127,11 @@ func (v *voiceState) notesRun(d recDone) {
 	var f recFile
 	if err == nil {
 		d.shotsAt, d.shotsUnseen = out.at, out.unseen
-		n = notesSplit(out.text)
+		text := out.text
+		if d.kind == meetKindTest { // the report's JSON goes to report.json (meet_report.go)
+			text = reportSave(d, text)
+		}
+		n = notesSplit(text)
 		f, err = v.recPlaceNotes(&d, n)
 	}
 	if err != nil {
@@ -140,6 +144,7 @@ func (v *voiceState) notesRun(d recDone) {
 	runs.end(d.dir, "")
 	logf("voice: the meeting's notes written in %s", time.Since(t0).Round(time.Second))
 	v.notesCard(f, "Meeting notes saved", nonEmpty(n.title, d.title()))
+	v.s.routinesAfterNotes(d, f) // hand it to the routines it matches (meet_routines.go)
 }
 
 // notesOut are Claude's notes, where the screenshots it was given are (the meeting's folder, or its copy, as Orbit
@@ -159,8 +164,12 @@ func (v *voiceState) notesWrite(d recDone) (notesOut, error) {
 		return notesOut{}, err
 	}
 	o.Prompt = filepath.Join(claudeDir(), "notes-prompt.txt")
-	o.NoWeb = true                                             // the transcript holds other people's words: no web, so they can't have Claude send files out
-	if err := promptWrite(o.Prompt, notesPrompt); err != nil { // other notes may be written at the same time
+	o.NoWeb = true // the transcript holds other people's words: no web, so they can't have Claude send files out
+	prompt := notesPrompt
+	if d.kind == meetKindTest { // a test session's report (meet_report.go)
+		o.Prompt, prompt = filepath.Join(claudeDir(), "report-prompt.txt"), reportPrompt
+	}
+	if err := promptWrite(o.Prompt, prompt); err != nil { // other notes may be written at the same time
 		return notesOut{}, err
 	}
 	at, copied := d.dir, false // where Claude reads the screenshots
@@ -299,15 +308,25 @@ func (v *voiceState) notesQuestion(d recDone, o claudecode.Options, at string, s
 		b.WriteString(meetMine + "\n" + in + "\n\n")
 	}
 	shots, sheets := len(d.shots) > 0, len(sh.list) > 0
-	b.WriteString(notesAsk(shots, sheets, unseen) + "\n\nThe meeting: " + d.title() + ".\n\nTranscript:\n\n" + d.transcript())
-	if !shots || unseen {
-		return b.String()
-	}
 	claudePath := func(p string) string {
 		if lp, err := o.Path(p); err == nil {
 			return lp
 		}
 		return p
+	}
+	ask, what := notesAsk(shots, sheets, unseen), "The meeting: "
+	if d.kind == meetKindTest {
+		ask, what = reportAsk(shots, sheets, unseen), "The test session: "
+	}
+	if d.imported {
+		ask += " " + importAsk
+	}
+	b.WriteString(ask + "\n\n" + what + d.title() + ".\n\nTranscript:\n\n" + d.transcript())
+	if d.kind == meetKindTest {
+		b.WriteString(reportIssues(d, func(p string) string { return claudePath(filepath.Join(at, filepath.FromSlash(p))) }, unseen))
+	}
+	if !shots || unseen {
+		return b.String()
 	}
 	list := d.shots
 	if sheets {
@@ -338,6 +357,12 @@ func (v *voiceState) notesQuestion(d recDone, o claudecode.Options, at string, s
 func notesFile(d recDone, n notesParts, shotsAt []string, prefix string) string {
 	props := map[string]any{"meeting": d.at.Format("2006-01-02T15:04"), "tags": []any{"meeting", "meeting-notes"},
 		"date": d.begin().Format("2006-01-02T15:04")}
+	if d.kind == meetKindTest { // PROTOCOL 61
+		props["kind"] = meetKindTest
+	}
+	if d.imported {
+		props["imported"] = true
+	}
 	if len(n.with) > 0 {
 		props["with"] = n.with
 	}
@@ -351,6 +376,11 @@ func notesFile(d recDone, n notesParts, shotsAt []string, prefix string) string 
 	}
 	b.WriteString("\n" + notesImages(n.body, d.shots, shotsAt, prefix) + "\n\n## Recording\n\n- [Transcript](" + prefix + recTranscript + ")\n")
 	for _, f := range []struct{ name, label string }{{recMeFile, "My microphone"}, {recThemFile, "The PC's sound"}} {
+		if _, err := os.Stat(filepath.Join(d.dir, f.name)); err == nil {
+			b.WriteString("- [" + f.label + "](" + prefix + f.name + ")\n")
+		}
+	}
+	for _, f := range []struct{ name, label string }{{issuesFile, "The issues marked while testing"}, {reportFile, "The report as data"}} {
 		if _, err := os.Stat(filepath.Join(d.dir, f.name)); err == nil {
 			b.WriteString("- [" + f.label + "](" + prefix + f.name + ")\n")
 		}

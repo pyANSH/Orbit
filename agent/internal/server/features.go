@@ -53,7 +53,7 @@ var features = []feature{
 	{id: "notes", paths: []string{"/api/vault", "/api/x/v1/vault"}},
 	{id: "voice", get: func(c config.Config) bool { return c.Voice.Enabled }, set: func(c *config.Config, on bool) { c.Voice.Enabled = on }},
 	{id: "dictation", get: func(c config.Config) bool { return c.Voice.Dictation.On }, set: func(c *config.Config, on bool) { c.Voice.Dictation.On = on }},
-	{id: "meetings", paths: []string{"/api/voice/meeting"}},
+	{id: "meetings", paths: []string{"/api/voice/meeting", "/api/meeting", "/api/x/v1/meeting"}},
 	{id: "claude", get: func(c config.Config) bool { return c.Voice.Claude.Enabled }, set: func(c *config.Config, on bool) { c.Voice.Claude.Enabled = on }},
 	{id: "agents", paths: []string{"/api/x/v1/agent/", "/api/x/v1/connect", "/api/x/v1/presence", "/api/x/v1/usage", "/api/agent/", "/api/agentlink", "/api/agents/remote", "/api/presence"}},
 	{id: "quick-search", shell: true},
