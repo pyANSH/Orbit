@@ -224,8 +224,8 @@ func (s *mcpServer) meetingJobTake(ctx context.Context, raw json.RawMessage) (st
 		if a.ID == "" && (st == http.StatusConflict || st == http.StatusNotFound) {
 			// nothing waiting: not an error, the scheduled task's cue to stop
 			why := strings.TrimSuffix(apiError(b), ".")
-			if why == "" {
-				why = "none waiting"
+			if why == "" || strings.EqualFold(why, "Nothing is waiting") {
+				return "Nothing is waiting. There is nothing to do: stop.", nil
 			}
 			return "Nothing is waiting (" + why + "). There is nothing to do: stop.", nil
 		}

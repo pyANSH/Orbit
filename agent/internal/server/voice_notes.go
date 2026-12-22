@@ -14,8 +14,10 @@ import (
 	"time"
 
 	"orbit/internal/claudecode"
+	"orbit/internal/meetroutine"
 	"orbit/internal/platform"
 	"orbit/internal/vault"
+	"orbit/internal/voice"
 )
 
 // Notes after a recorded meeting (PROTOCOL 49.9). When a recorded meeting ends with at least notesMinSpeech of
@@ -98,10 +100,18 @@ const notesShotsAsk = `Where a screenshot shows what the notes are talking about
 	`its own topic, so a reader sees it next to the words about it: never two pictures in a row, never in the ` +
 	`summary, never the same one twice, never one that only shows faces. Only the ones that add something.`
 
+// hasIssues: a test session marked issues (issues.json), or someone said one (an imported recording has no marks).
+func (d *recDone) hasIssues() bool {
+	if len(issuesRead(d.dir)) > 0 {
+		return true
+	}
+	return slices.ContainsFunc(d.lines, func(l voice.Line) bool { _, ok := meetroutine.Cue(l.Text); return ok })
+}
+
 // recNotes writes the notes of a finished recording, or says on the island why there are none.
 func (v *voiceState) recNotes(d recDone) {
 	switch {
-	case d.spoken() < notesMinSpeech && !(d.kind == meetKindTest && len(issuesRead(d.dir)) > 0): // a short test with issues still gets its report
+	case d.spoken() < notesMinSpeech && !(d.kind == meetKindTest && d.hasIssues()): // a short test with issues still gets its report
 		v.notesCard(d.file(recTranscript), "Meeting saved", "Recording and transcript saved; no notes: under a minute of speech")
 		return
 	case !v.claudeOn():

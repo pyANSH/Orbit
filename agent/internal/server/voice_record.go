@@ -728,6 +728,14 @@ func recSweepIn(base, cur string, keep int, now time.Time) {
 			continue
 		}
 		gone, shown := 0, recShownShots(dir)
+		for _, is := range issuesRead(dir) { // a test session's issue screenshots: its hand-off's brief points at them
+			for _, n := range is.Shots {
+				if shown == nil {
+					shown = map[string]bool{}
+				}
+				shown[filepath.Base(filepath.FromSlash(n))] = true
+			}
+		}
 		for _, name := range append([]string{recMeFile, recThemFile, recShotsDir, catchKeptFile}, importSources(dir)...) {
 			p := filepath.Join(dir, name)
 			if name == recShotsDir && len(shown) > 0 {

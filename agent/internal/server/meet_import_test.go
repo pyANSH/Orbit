@@ -142,7 +142,7 @@ func (re *recEnv) importReq(t *testing.T, name string, file []byte, fields map[s
 // with no ffmpeg is refused with the words the page shows.
 func TestImportWav(t *testing.T) {
 	re := newRecEnv(t)
-	re.eng.texts = map[int]string{1: "the search box is broken", 2: "it should show results"}
+	re.eng.texts = map[int]string{1: "the search box is slow", 2: "it should show results"} // no issue said: no report, the folder keeps its name
 	oldPoll, oldFF := catchPoll, importFFmpeg
 	t.Cleanup(func() { catchPoll, importFFmpeg = oldPoll, oldFF })
 	catchPoll = 10 * time.Millisecond
@@ -185,7 +185,7 @@ func TestImportWav(t *testing.T) {
 		return strings.Contains(string(b), "it should show results")
 	})
 	b, _ := os.ReadFile(filepath.Join(dir, recTranscript))
-	if !strings.Contains(string(b), "the search box is broken") || !strings.Contains(string(b), "imported") {
+	if !strings.Contains(string(b), "the search box is slow") || !strings.Contains(string(b), "imported") {
 		t.Fatalf("transcript:\n%s", b)
 	}
 	if st, err := os.Stat(filepath.Join(dir, "source.wav")); err != nil || st.Size() < 32000*12*4 {
