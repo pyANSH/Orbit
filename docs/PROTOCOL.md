@@ -6454,6 +6454,35 @@ Agent: `internal/sharemouse` (pure decisions), `internal/server/sharemouse*.go`,
   without rewriting `config.json`; it goes back when the screen does.
 - A device that isn't paired any more, an iPhone, an accessory or this PC is never a target.
 
+### 51.1a Two Windows PCs and the phones round them
+
+Only when this PC is Windows, for each other PC that is Windows (`compat.ShareMouse.Around`); with none, everything
+is as in 51.1. Agent: `internal/sharemouse/around.go`, `internal/server/sharemouse_around.go`. The other PC needs
+nothing new: it gets positions in its own desktop's pixels as before (51.5), so an older Orbithread works there.
+
+- **Phones at the other PC.** A place may have `on`: the id of the PC whose display `screen` is (its index in that PC's
+  `displays`). The mouse goes from that display straight to the phone, and back to the matching point: this PC holds
+  both links and tells the first PC `leave` and the phone `enter`. It takes a push outward, and never happens with a
+  button held or in a corner. When the phone doesn't take the mouse it stays on the PC; when the PC is gone on the
+  way back, the mouse comes home. While that PC is off, the phone keeps its place and can't be reached; the page says so.
+- **Its displays laid out here.** `shareMouse.layouts`: `[{id, scale, own, for, at}]`, in that PC's pixels. `own`: its
+  displays as it last said, for while it is off. `at`: the top left corners the person gave the displays `for`. They
+  count while it has exactly those displays; with others its own layout is used until they are back. Every position
+  is turned back into that PC's own desktop display by display (`Remap`), so what is drawn is what is crossed. Every
+  display must be reachable from this PC's screens over sides that touch. That PC's own mouse keeps its Windows layout:
+  with a layout here, its `spot` line says a place at which its own layout lies beside this PC. A newer `spot` from it
+  drops the layout.
+- **Nothing lies on anything.** A stored place that clashes (a phone where a PC lies, from before) is used at the
+  nearest free side, this PC's screens and the same side first, without rewriting `config.json`. A PC that would lie on
+  a screen or on another such PC is moved off it.
+- `GET`: these PCs have `around: true`, and `own` (their displays as Windows has them) while a layout counts; a phone's
+  `place` may have `on`. `PUT` `places` take `on`; a PC in `spots` (`{id, x, y}`, the top left of the box round its
+  displays) takes `displays`: `[{x, y}]` from there, in `GET`'s order. Missing: as they lie now; `[]`: back to its own
+  layout. More refusals: `inner` / `overlap` for a phone that would lie on a screen or another phone, `apart` for a
+  display that touches nothing.
+- The other PC says `consent {ok: true}` by itself when its person sets *Control the screen* to Allow for this PC while
+  the link is open, so `ask` goes away without a knock.
+
 ### 51.2 `GET` / `PUT /api/sharemouse` (this PC's dashboard only)
 
 Both behind `localOnly` (the dashboard session on this PC); a paired device gets 403.
@@ -6493,7 +6522,8 @@ goes away.)
 - `can`: this PC can share its own mouse (`platform.ShareMouseSupported()`: Windows, macOS, Linux; `--demo`
   everywhere), even while `needs` isn't empty. False: `screens` and `devices` are `[]`.
 - `os`: as the registry has it, lower case (`windows`, `darwin`, `linux`, `android`).
-- `state`: `ready` | `offline` | `setup` (a phone without adb / Wireless debugging set up here, or whose Orbithread app
+- `state`: `ready` | `offline` | `linking` (a Windows PC of a Windows PC: it is online, its link isn't up and is tried
+  again) | `setup` (a phone without adb / Wireless debugging set up here, or whose Orbithread app
   is turned off) | `update` (the Orbithread there is too old: no `/api/sharemouse/in`, no `caps pointer keys`, no
   `PointerWake`) | `ask` (that PC asks its person first) | `refused` (that PC said no or has `accept` off).
 - `now`: the id of the device the mouse is on, `""` while it is here.
@@ -6664,6 +6694,10 @@ Sharing PC → receiving PC:
 Receiving PC → sharing PC: `hello {v: 1, w, h, consent: "ok" | "ask"}` first, `size {w, h}` when its desktop
 changes, `in`, `no {why}`, `cant {why: locked | game | error}` (input can't be injected now), `consent {ok}`,
 `pong {n}`, `clip {n, text?}`. Unknown types are ignored both ways.
+
+Between two Windows PCs the link looks after itself: the receiving PC says `bye {why}` before it ends the request
+(for the sharing PC's log); the sharing PC drops a link whose `hello` doesn't come within 8 s or on which nothing was
+heard for 35 s, tries again at least every 5 s while that PC is online, and at once when it comes online.
 
 The receiving PC injects with the screen's input path (`SendInputEvents`, kind `vk` for keys), takes one PC's
 mouse at a time (`busy`), doesn't send its own mouse away while another PC's is here, releases every key and
@@ -8255,7 +8289,7 @@ Claude's prompts. The PC that asks is "this PC" below, the other the helper. Cod
 
 ### 61.2 Settings
 
-Settings → Voice → *Heavy work runs on*, shown once a PC is paired. Config `voice.work` =
+Settings → Voice → *Heavy work runs on*, shown once a PC is paired; between two Windows PCs on the other PC's page (65). Config `voice.work` =
 `{dictation, meetings, prompts, order, out, noClaude}`: each kind `""` (this PC, the default), `"auto"` or a device's id.
 
 `GET /api/work/local` (this PC's dashboard) → `{kinds: [{id, where, last?}], devices: [{id, name, kind, os?, known, can[],
@@ -8521,3 +8555,38 @@ A job: `{id, device, name, state, exit, ms, output, cut, error, why}`. `state` i
 reached now; it may still be running) or `unknown` (nobody can say whether it started or how it ended, such as after the
 other Orbithread restarted). At most 20 starts a minute. The MCP tools are `pc_jobs`, `pc_job_run` and `pc_job_check` (with
 `stop`).
+
+## 65. Permissions and work between two Windows PCs
+
+The page of a paired Windows PC, on a Windows PC, has *Permissions and work*: what that PC may do here
+(`PATCH /api/paired/{id}`, as in Settings → Permissions), what this PC may do there, and which device does each feature's
+work (`/api/work/local`, 61.2; the same stored value as before). When either side is a Mac, Linux or a phone, nothing in
+this section applies: the routes answer 404 and every text and answer is as it was. Code: `internal/server/peerperms.go`,
+`web/ui/src/lib/access.ts`.
+
+### 65.1 Rules
+
+- **Each PC decides about itself.** A PC reads its own row in the other one's table and can ask for a permission. Only the
+  person at the PC that is asked can give it, and the answer is stored there. No default changes.
+- **A question is the consent prompt of 19.5** and names the PC and the permission in plain words. *Allow* with *Always
+  allow this device* stores `allow`; *Allow* alone stores `ask` where it was `deny`, so the person is asked each time; no
+  answer in 30 s, or a no, changes nothing.
+- One question per device at a time and 8 in 10 minutes. The answer isn't stored when the device was unpaired or paired
+  anew while the question was open.
+- `run_saved` can't be asked for: it is for phones.
+
+### 65.2 Routes
+
+| Route | Answer |
+|---|---|
+| `GET /api/peer/perms` (the paired PC) | `{name, perms: {permission: allow \| ask \| deny}}`, the caller's own row |
+| `POST /api/peer/perms/ask` `{perm}` (the paired PC) | `{decision}` once it's answered, at once when allowed already. 400: unknown permission, or `run_saved`; 401: no longer paired; 403: a no; 429: a question is open, or too many |
+| `GET /api/devices/{id}/perms` (local) | `{state, name, perms?, error?}`; `state` is `ok`, `older` (its Orbithread has no such route), `unpaired` (only that PC may use this one) or `away` |
+| `POST /api/devices/{id}/perms/ask` `{perm}` (local) | the other PC's answer; 501 for an older one, 502 when it can't be reached |
+
+### 65.3 Refusals
+
+A 403 for a permission is `{error, perm, pc: {id, name}}`: the text names both PCs and what was refused, and the window
+offers to ask for it. While its person is being asked, a PC sends `102 Processing`, and the PC that waits then gives it the
+30 s of the prompt instead of its usual limit. An older Orbithread sends neither, and is treated as before. Once a
+permission is given, what waited after a refusal (heavy work, sound, Notes sync) tries again at once.

@@ -51,6 +51,8 @@ type Place struct {
 	Screen int    `json:"screen"`
 	Edge   Edge   `json:"edge"`
 	At     int    `json:"at"`
+	// On: the PC whose display Screen is, a phone at another PC's screen (around.go); "" = one of this PC's own.
+	On string `json:"on,omitempty"`
 }
 
 // Defaults of the tile sizes until the device says (PROTOCOL 51.1).
@@ -154,6 +156,7 @@ const (
 	CodeInner   = "inner"
 	CodeUnknown = "unknown"
 	CodeBad     = "bad"
+	CodeApart   = "apart" // a display of a PC lies against no other screen (around.go)
 )
 
 // PlaceError is a refused arrangement: Code is one of the Code* constants, the message a sentence for people.
@@ -289,6 +292,10 @@ type Link struct {
 	// World: the device is another PC on the plane (world.go): positions count from its Origin and cross at the
 	// same point. nil: one tile on this side (a phone), the stretch mapped onto the tile's whole facing side.
 	World *World
+	// On: a phone at a display of this PC on the plane (around.go): the mouse goes there from that PC and back to it.
+	// Screen is then that display, on this PC's desktop, and Screens this PC's own.
+	On      string
+	Screens []Screen
 }
 
 // Links turns the resolved arrangement into links. A place that would cover a stretch another screen touches, or
@@ -481,6 +488,15 @@ func (l Link) Back(pos FPoint, over int) Point {
 		return Point{a, max(s.Y, s.Y+s.H-1-in)}
 	}
 	return Point{a, min(s.Y+s.H-1, s.Y+in)}
+}
+
+// Home is Back when the mouse comes home whatever the device sits at: a point of this PC's screens.
+func (l Link) Home(pos FPoint) Point {
+	p := l.Back(pos, 0)
+	if l.On == "" {
+		return p
+	}
+	return nearestOn(l.Screens, float64(p.X), float64(p.Y))
 }
 
 // Hold keeps pos on the device on every side (dragging, or just arrived).

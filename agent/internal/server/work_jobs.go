@@ -109,7 +109,7 @@ func (s *Server) jobsList(w http.ResponseWriter, r *http.Request) {
 	p := peerOf(r)
 	perm := s.jobsPerm(p)
 	if perm == auth.Deny {
-		writeErr(w, http.StatusForbidden, permMessage(p, auth.PermJobs))
+		s.deny(w, p, auth.PermJobs)
 		return
 	}
 	m := s.runs()
@@ -136,7 +136,7 @@ func (s *Server) jobsStart(w http.ResponseWriter, r *http.Request) {
 	p := peerOf(r)
 	find := func() (c config.SavedCommand, perm auth.Decision, ok bool) {
 		if perm = s.jobsPerm(p); perm == auth.Deny {
-			writeErr(w, http.StatusForbidden, permMessage(p, auth.PermJobs))
+			s.deny(w, p, auth.PermJobs)
 			return c, perm, false
 		}
 		if why := s.workRest(); why != "" {

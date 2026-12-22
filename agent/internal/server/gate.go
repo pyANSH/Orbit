@@ -306,7 +306,7 @@ func (s *Server) devSoft(perm string, h http.HandlerFunc) http.Handler {
 			return
 		}
 		if p.Can(perm) == auth.Deny {
-			writeErr(w, http.StatusForbidden, permMessage(p, perm))
+			s.deny(w, p, perm)
 			return
 		}
 		h(w, r.WithContext(auth.WithPeer(r.Context(), p)))
@@ -326,7 +326,7 @@ func (s *Server) devQuiet(perm string, h http.HandlerFunc) http.Handler {
 			return
 		}
 		if p.Can(perm) != auth.Allow {
-			writeErr(w, http.StatusForbidden, permMessage(p, perm))
+			s.denyQuiet(w, p, perm)
 			return
 		}
 		h(w, r.WithContext(auth.WithPeer(r.Context(), p)))
@@ -386,16 +386,17 @@ func permMessage(p *auth.Peer, perm string) string {
 // permission and detail at a time). It writes 403 when refused.
 func (s *Server) permit(w http.ResponseWriter, r *http.Request, perm, detail string) bool {
 	p := peerOf(r)
+	s.tellAsking(w, r, p, perm)
 	if s.allowed(p, perm, detail) {
 		return true
 	}
-	writeErr(w, http.StatusForbidden, permMessage(p, perm))
+	s.deny(w, p, perm)
 	return false
 }
 
 type consentCall struct {
-	done  chan struct{}
-	allow bool
+	done          chan struct{}
+	allow, always bool
 }
 
 // maxConsentsPerDevice is how many consent dialogs one device may have waiting (shown or queued) at a time.
@@ -409,8 +410,17 @@ func (s *Server) allowed(p *auth.Peer, perm, detail string) bool {
 	default:
 		return false
 	}
+	allow, always := s.consent(p, perm, detail)
+	if allow && always {
+		s.setPerm(p.DeviceID, perm, auth.Allow)
+	}
+	return allow
+}
+
+// consent asks the person at this PC whether p may use perm, whatever is stored. always: they ticked "Always allow".
+func (s *Server) consent(p *auth.Peer, perm, detail string) (allow, always bool) {
 	if s.opt.Demo {
-		return false
+		return false, false
 	}
 	// The detail is part of the key: a waiter may only ride on a dialog that showed the user the same thing.
 	// A request with another detail (a different command, action or port) gets its own dialog.
@@ -419,7 +429,7 @@ func (s *Server) allowed(p *auth.Peer, perm, detail string) bool {
 	if c, ok := s.consents[key]; ok {
 		s.authMu.Unlock()
 		<-c.done
-		return c.allow
+		return c.allow, c.always
 	}
 	if s.consents == nil {
 		s.consents = map[string]*consentCall{}
@@ -435,23 +445,20 @@ func (s *Server) allowed(p *auth.Peer, perm, detail string) bool {
 	if pending >= maxConsentsPerDevice {
 		s.authMu.Unlock()
 		logf("consent: %s %s refused: %d questions from it are waiting already", p.Name, perm, pending)
-		return false
+		return false, false
 	}
 	c := &consentCall{done: make(chan struct{})}
 	s.consents[key] = c
 	s.authMu.Unlock()
 
-	allow, always := auth.Consent(p.Name, perm, detail)
-	if allow && always {
-		s.setPerm(p.DeviceID, perm, auth.Allow)
-	}
+	allow, always = auth.Consent(p.Name, perm, detail)
 	logf("consent: %s %s → %v", p.Name, perm, allow)
-	c.allow = allow
+	c.allow, c.always = allow, always
 	s.authMu.Lock()
 	delete(s.consents, key)
 	s.authMu.Unlock()
 	close(c.done)
-	return allow
+	return allow, always
 }
 
 func (s *Server) setPerm(id, perm string, d auth.Decision) {

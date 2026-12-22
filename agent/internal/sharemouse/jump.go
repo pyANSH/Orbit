@@ -34,7 +34,7 @@ func (m *Machine) jumpTarget(side Edge, p Point, known bool) *Target {
 	onScreen := -1 // Index of the screen p is on
 	if known {
 		for _, t := range m.targets {
-			if s := t.Link.Screen; p.X >= s.X && p.X < s.X+s.W && p.Y >= s.Y && p.Y < s.Y+s.H {
+			if s := t.Link.Screen; t.Link.On == "" && p.X >= s.X && p.X < s.X+s.W && p.Y >= s.Y && p.Y < s.Y+s.H {
 				onScreen = s.Index
 				break
 			}
@@ -45,7 +45,7 @@ func (m *Machine) jumpTarget(side Edge, p Point, known bool) *Target {
 		bestD := 0
 		for i := range m.targets {
 			l := m.targets[i].Link
-			if l.Edge != side || !match(l.Screen) {
+			if l.On != "" || l.Edge != side || !match(l.Screen) {
 				continue
 			}
 			a := at(l)

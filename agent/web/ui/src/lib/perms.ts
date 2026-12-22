@@ -63,12 +63,13 @@ export function permNames(agent: readonly unknown[] | null | undefined, perms?: 
 export interface PermRow { name: string; value: Decision | ''; text: PermText; other: boolean }
 
 // permRows: one row per permission with its decision ('' = not set: the agent fills in its default); `other` marks
-// a permission that only matters for the other kind of device (shown last, dimmed).
-export function permRows(names: string[], perms: Record<string, unknown> | null | undefined, o: { pc: boolean; here?: string }): PermRow[] {
+// a permission that only matters for the other kind of device (shown last, dimmed). win: both are Windows PCs, where
+// Shared mouse plays the other PC's sound: "listen" matters.
+export function permRows(names: string[], perms: Record<string, unknown> | null | undefined, o: { pc: boolean; here?: string; win?: boolean }): PermRow[] {
   const p = perms && typeof perms === 'object' ? perms : {};
   const rows = names.map((name) => {
     const text = permText(name, o.here, o.pc);
-    return { name, value: decisionOf(p[name]), text, other: !!text.for && text.for !== (o.pc ? 'pc' : 'phone') };
+    return { name, value: decisionOf(p[name]), text, other: !(o.win && name === 'listen') && !!text.for && text.for !== (o.pc ? 'pc' : 'phone') };
   });
   return [...rows.filter((r) => !r.other), ...rows.filter((r) => r.other)];
 }

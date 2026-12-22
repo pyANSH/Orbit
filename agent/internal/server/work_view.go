@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"orbit/internal/auth"
 	"orbit/internal/config"
 )
 
@@ -173,7 +174,12 @@ func (s *Server) putWorkLocal(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusBadRequest, "not one of your paired computers")
 			return
 		}
-		if why := workAble(s.workLookAt(r.Context(), where), kind); why != "" {
+		p := s.workLookAt(r.Context(), where)
+		if p.denied && s.winPeer(where) {
+			writeJSON(w, http.StatusForbidden, refusal{Error: p.err, Perm: auth.PermWork, PC: &refuseBy{d.ID, d.Name}})
+			return
+		}
+		if why := workAble(p, kind); why != "" {
 			writeErr(w, http.StatusBadRequest, d.Name+": "+why)
 			return
 		}

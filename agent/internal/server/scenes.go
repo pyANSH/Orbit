@@ -328,7 +328,7 @@ func (s *Server) runScene(w http.ResponseWriter, r *http.Request) {
 			}
 			asked[perm] = true
 			if !s.allowed(p, perm, sc.Name) {
-				writeErr(w, http.StatusForbidden, permMessage(p, perm))
+				s.deny(w, p, perm)
 				return
 			}
 		}

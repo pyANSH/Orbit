@@ -44,4 +44,16 @@ func TestShareMouseDefaults(t *testing.T) {
 	if st.Get().ShareMouse.Places[0].ID != "a" {
 		t.Fatal("places shared between copies")
 	}
+	// Places at another PC's display and the PCs' layouts are kept; a file from before has neither.
+	os.WriteFile(path, []byte(`{"shareMouse":{"places":[{"id":"p","screen":1,"edge":"right","at":10,"on":"z"}],"layouts":[{"id":"z","own":[{"x":0,"y":0,"w":1920,"h":1080}],"at":[{"x":5,"y":6}]}]}}`), 0o600)
+	c, _ = Read(path)
+	if sm := c.ShareMouse; sm.Places[0].On != "z" || len(sm.Layouts) != 1 || sm.Layouts[0].Own[0].W != 1920 || sm.Layouts[0].At[0].Y != 6 {
+		t.Fatalf("layouts: %+v", sm)
+	}
+	st = Memory(Config{ShareMouse: ShareMouse{Layouts: []ShareLayout{{ID: "z"}}}})
+	g = st.Get()
+	g.ShareMouse.Layouts[0].ID = "y"
+	if st.Get().ShareMouse.Layouts[0].ID != "z" {
+		t.Fatal("layouts shared between copies")
+	}
 }

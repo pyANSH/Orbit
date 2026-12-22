@@ -9,8 +9,9 @@ package compat
 // The clipboard (text and images) goes across, and with the shared mouse its text and the copied files.
 func init() {
 	register(Profile{
-		Pair:      Pair{Windows, Windows},
-		Clipboard: Clipboard{Text: true, Images: true, ImageMax: 8 << 20, Mouse: true, MouseFiles: true},
-		Files:     Files{WindowsNames: true, LinkExt: ".url"},
+		Pair:       Pair{Windows, Windows},
+		ShareMouse: ShareMouse{Around: true},
+		Clipboard:  Clipboard{Text: true, Images: true, ImageMax: 8 << 20, Mouse: true, MouseFiles: true},
+		Files:      Files{WindowsNames: true, LinkExt: ".url"},
 	})
 }

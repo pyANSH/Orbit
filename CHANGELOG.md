@@ -23,6 +23,17 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   work runs on* and allow it on the other PC (*Do heavy work for this device*). It goes over your home network or
   Tailscale only, the other PC keeps neither sound nor text, and when it can't be reached your PC does the work itself.
   Text for Claude still goes to Anthropic, whichever PC runs it; *Keep Claude out* stops that.
+- **Two Windows PCs: who may do what, and who does the work, in one place.** The other PC's page has *Permissions and
+  work*: what it may do here, what this PC may do there, and which device does dictation, meetings and Claude's prompts.
+  *Ask … to allow* shows the question on the other PC, and someone there answers it. A refusal now names the PC and the
+  permission. An action the other PC asks about first waits for the answer instead of saying it couldn't be reached.
+- **Shared mouse between two Windows PCs: arrange everything as it stands on your desk.** A phone can sit beside the other
+  PC's screens too, and the mouse goes on to it from there. The other PC's screens can be moved one by one, for example
+  swapped, and the mouse follows the picture. Devices no longer lie on top of each other, which could also keep the mouse
+  from reaching the other PC. “Will ask first” goes away as soon as you allow it on that PC, and the page
+  says which PC decides and where to allow it.
+- **Two Windows PCs find each other again after a network change.** When a laptop changes Wi-Fi or wakes up, the shared
+  mouse links to it again within seconds. Until then the page says *Connecting…*, not *Offline*, for a PC that is there.
 - **A folder of chapters reads as one book.** Notes in numbered folders (units, with chapters inside) show under *Books*
   in Notes on the PC, Mac and Linux. The last page of a chapter turns to the next, the contents list every unit, and the
   book opens where you stopped on that computer. *Book* on a chapter opens the whole book there. Bookmark a page (B),

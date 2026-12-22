@@ -57,6 +57,11 @@ type ShareMouse struct {
 	// Windows' for the peer (platform.ShareTargetKeys → sharemouse_darwin.go keys.remap.windows). Mac host,
 	// Windows peer only.
 	WindowsShortcuts bool
+
+	// Around: the peer PC's displays can be laid out by the person in this PC's arrangement, phones can sit at them,
+	// and nothing lies on anything else there (server/sharemouse_around.go). Without it the peer keeps its own layout
+	// and a phone sits at this PC's own screens only.
+	Around bool
 }
 
 // Files is how files sent to the peer are named (server/crossfs.go).

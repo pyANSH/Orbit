@@ -3,6 +3,7 @@
 // Transitions (tile → device view shared element; crossfade with reduced motion).
 import { saver } from './saver.svelte'; // Orbit power saver forces reduced motion
 import { tick } from 'svelte';
+import { refusalIn } from './access';
 import { api } from './api';
 import { guideArg, normMarks, type GuideAt, type Mark } from './guide';
 import { K, KG, load, save } from './prefs';
@@ -20,6 +21,7 @@ export type Sheet = '' | 'settings' | 'shortcuts' | 'player' | 'onboarding' | 's
 
 export const ui = $state({
   device: '' as string, // device view open (id)
+  access: '' as string, // what its Permissions and work section opens at: 'work', 'there' or a permission (openAccess)
   sheet: '' as Sheet,
   sheetArg: '' as string,
   palette: false,
@@ -33,15 +35,16 @@ export const ui = $state({
 export const reduced = () => saver.on || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 // ---- toast + undo ----
-export interface Toast { id: number; msg: string; error: boolean; undo?: { until: number; run: () => Promise<string | void> | void } }
+export interface Toast { id: number; msg: string; error: boolean; undo?: { until: number; run: () => Promise<string | void> | void }; fix?: { label: string; run: () => void } }
 export const toastState = $state({ cur: null as Toast | null });
 let toastT = 0, seq = 0;
 
 export function toast(msg: string, o: { error?: boolean; ms?: number; undo?: Toast['undo'] } = {}) {
-  const t: Toast = { id: ++seq, msg, error: !!o.error, undo: o.undo };
+  const no = o.error ? refusalIn(msg) : null; // refused by another Windows PC: the way to ask it (lib/access.ts)
+  const t: Toast = { id: ++seq, msg, error: !!o.error, undo: o.undo, fix: no ? { label: `Ask ${no.name}`, run: () => { hideToast(); openAccess(no.id, no.perm); } } : undefined };
   toastState.cur = t;
   clearTimeout(toastT);
-  const ms = o.undo ? Math.max(1500, o.undo.until - Date.now()) : o.ms ?? (o.error ? 4500 : 2600);
+  const ms = o.undo ? Math.max(1500, o.undo.until - Date.now()) : o.ms ?? (no ? 9000 : o.error ? 4500 : 2600);
   if (ms) toastT = window.setTimeout(() => { if (toastState.cur?.id === t.id) toastState.cur = null; }, ms);
 }
 export const hideToast = () => { toastState.cur = null; };
@@ -90,7 +93,9 @@ export async function morph(change: () => void, shared = '') {
   vt.finished.catch(() => {}).finally(clear);
 }
 
-export const openDevice = (id: string) => morph(() => { ui.device = id; }, ui.wide ? '' : id);
+export const openDevice = (id: string) => morph(() => { ui.device = id; ui.access = ''; }, ui.wide ? '' : id);
+// openAccess: a paired Windows PC's page at its Permissions and work section ('work', 'there', or a permission there)
+export const openAccess = (id: string, at = 'there') => morph(() => { ui.sheet = ''; ui.sheetArg = ''; ui.device = id; ui.access = at; });
 export const closeDevice = () => { const id = ui.device; return morph(() => { ui.device = ''; }, ui.wide ? '' : id); };
 // 'claude' (the island's Reply, the "last answer" shortcut): Quick search's palette with Claude's last answer, no window of its own
 export const openSheet = (s: Sheet, arg = '') => s === 'claude' ? (ui.paletteAsk = true, Promise.resolve(openPalette())) : morph(() => { ui.sheet = s; ui.sheetArg = arg; });

@@ -68,6 +68,11 @@ var permText = map[string]string{
 	auth.PermPrompt:        "write to an AI agent on this PC, which then works here",            // PROTOCOL 62
 	auth.PermMic:           "use its microphone or camera as one of this PC's",                  // PROTOCOL 29
 	auth.PermListen:        "play this PC's sound on it",
+	auth.PermRing:          "make this PC ring",
+	auth.PermWake:          "wake other devices through this PC",
+	auth.PermTelephony:     "share calls and texts with this PC",
+	auth.PermLocation:      "see where this PC is",
+	auth.PermHome:          "use this PC's smart devices and cameras", // PROTOCOL 54
 }
 
 // consentState is the dialog being shown (one at a time; the callback is created once).

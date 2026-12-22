@@ -17,13 +17,15 @@
 //   now     the mouse is on the phone
 //   ways    phones on both ways of control (CTRL-CONTRACT 3): Pixel 8 on the Orbit app, Galaxy A55 on the Orbit app
 //           but off on the phone, Pixel on Wireless debugging not set up; a Mac
+//   around  Windows beside a Windows laptop with two screens, phones round both: they can sit at the laptop's screens and
+//           those can be laid out (PUT "spots" with "displays", as the agent stores it)
 //   many    twelve PCs and phones placed around two screens (there is no limit on how many)
 // A phone's "via", and in every scene but "states" its state ("setup" with its "why"), come from the phone control
 // mock (mock/phonecontrol.ts), so changing its way on the page changes its row.
 // POST {"now": "<id>"|""} moves the mouse there; "quiet": true sends no event (an open page then sends a place the
 // changed screens refuse: the page's 400). Never built.
 import type { ServerResponse } from 'node:http';
-import { judge, type Share, type ShareNeed } from '../src/lib/sharemouse.ts';
+import { judge, spotsOf, tidy, type Share, type ShareNeed } from '../src/lib/sharemouse.ts';
 import { A55, MANY_PHONES, PIXEL } from './phonecontrol.ts';
 
 const PHONE = { w: 432, h: 960 }, MAC = { w: 1920, h: 1080 }, LAPTOP = { w: 1536, h: 960 };
@@ -46,6 +48,14 @@ function sceneOf(name: string): Share {
     case 'two': return { ...base, screens: [S0, S1], devices: [
       { ...pixel, state: 'ready', place: { screen: 1, edge: 'right', at: 60 } },
       { ...mac, state: 'ready', place: { screen: 0, edge: 'top', at: 320 } }] };
+    case 'around': {
+      const s = [{ index: 0, x: 0, y: 0, w: 1920, h: 1080, primary: true }, { index: 1, x: 0, y: -1080, w: 1920, h: 1080, primary: false }];
+      const sh: Share = { ...base, screens: s, devices: [
+        { id: 'laptop-z', name: 'Laptop', kind: 'pc', os: 'windows', tile: { w: 3840, h: 1080 }, state: 'ask', free: true, around: true, spot: { x: 1920, y: 108 }, displays: [{ x: 0, y: 0, w: 1920, h: 1080 }, { x: 1920, y: 0, w: 1920, h: 1080 }] },
+        { ...pixel, state: 'ready', place: { screen: 1, edge: 'left', at: 120 } },
+        { id: A55, name: 'Galaxy A55', kind: 'phone', os: 'android', tile: PHONE, state: 'ready', place: { screen: 0, edge: 'right', at: 120 } }] };
+      return { ...sh, devices: tidy(sh) };
+    }
     case 'none': return { ...base, screens: [S0], devices: [] };
     case 'cant': return { ...base, can: false, screens: [], devices: [] };
     case 'mac-needs': return { ...onMac, needs: [NEED_AX, NEED_IM], screens: [{ ...S0, w: 3024, h: 1964 }], devices: [
@@ -99,6 +109,7 @@ function sceneOf(name: string): Share {
 const SAY: Record<string, string> = {
   inner: 'Another screen is on that side there. Put the device somewhere else.',
   overlap: 'Two devices can’t share the same part of a side.',
+  apart: 'Every screen must lie against another screen, or the mouse can’t get there.',
   unknown: 'That device isn’t one of yours any more.',
   bad: 'Orbithread couldn’t read that.',
 };
@@ -140,14 +151,26 @@ export function shareMock(publish: (type: string, data: unknown) => void, on: ()
     const next = { ...st };
     if ('clipboard' in b) { if (typeof b.clipboard !== 'boolean') { json(res, 400, { error: SAY.bad, code: 'bad' }); return true; } next.clipboard = b.clipboard; }
     if ('accept' in b) { if (typeof b.accept !== 'boolean') { json(res, 400, { error: SAY.bad, code: 'bad' }); return true; } next.accept = b.accept; }
+    if (Array.isArray(b.spots) && st.devices.some((d) => d.around)) {
+      next.devices = st.devices.map((d) => {
+        if (!d.free) return d;
+        const p = (b.spots as ReturnType<typeof spotsOf>).find((x) => x.id === d.id);
+        const { spot: _, ...rest } = d;
+        if (!p) return rest;
+        const rs = !p.displays ? d.displays! : p.displays.length ? d.displays!.map((r, i) => ({ ...r, ...p.displays![i] })) : (d.own ?? d.displays!);
+        const own = !p.displays ? d.own : p.displays.length ? (d.own ?? d.displays) : undefined;
+        const { own: _o, ...plain } = rest;
+        return { ...plain, displays: rs, tile: { w: Math.max(...rs.map((r) => r.x + r.w)), h: Math.max(...rs.map((r) => r.y + r.h)) }, spot: { x: p.x, y: p.y }, ...(own ? { own } : {}) };
+      });
+    }
     if ('places' in b) {
       if (!st.can) { json(res, 400, { error: SAY.bad, code: 'bad' }); return true; }
-      const j = judge(st, b.places);
+      const j = judge(next, b.places);
       if ('code' in j) { json(res, 400, { error: SAY[j.code], code: j.code }); return true; }
-      next.devices = st.devices.map((d) => {
+      next.devices = next.devices.map((d) => {
         const p = j.places.find((x) => x.id === d.id);
         const { place: _, ...rest } = d;
-        return p ? { ...rest, place: { screen: p.screen, edge: p.edge, at: p.at } } : rest;
+        return p ? { ...rest, place: { screen: p.screen, edge: p.edge, at: p.at, ...(p.on ? { on: p.on } : {}) } } : rest;
       });
     }
     st = next;

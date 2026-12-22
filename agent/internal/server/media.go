@@ -442,7 +442,7 @@ func (s *Server) relay(w http.ResponseWriter, ctx context.Context, dev model.Dev
 		writeErr(w, http.StatusBadGateway, dev.Name+" has no address")
 		return
 	}
-	ctx, cancel := context.WithTimeout(ctx, relayWait)
+	ctx, cancel := s.askWait(ctx, w, dev.ID, relayWait)
 	defer cancel()
 	var rd io.Reader
 	if body != nil {

@@ -180,6 +180,13 @@ func (l *appLink) Leave(held []sharemouse.Key, buttons uint8) {
 	}()
 }
 
+// giveClip hands over text that came after the mouse did.
+func (l *appLink) giveClip(text string) {
+	if c := l.conn(); c != nil {
+		c.sendJSON(map[string]string{"t": "clip", "s": clampShareText(text)})
+	}
+}
+
 func (l *appLink) Alive(now time.Time) (bool, string) {
 	c := l.conn()
 	switch {

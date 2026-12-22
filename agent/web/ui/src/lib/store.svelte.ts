@@ -5,6 +5,7 @@
 // the HTTP answer from older agents) settle it, and shutdown/restart get an Undo until `undoUntil`.
 import { saver } from './saver.svelte'; // Orbit power saver (PROTOCOL 18)
 import { slowMs } from './saver';
+import { refusalIn, waitFor } from './access';
 import { api, enc, post, type ApiError } from './api';
 import { sendDrop, sendFileList } from './transfers.svelte'; // PROTOCOL 43
 import { hexId, own, playingList } from './core';
@@ -228,7 +229,8 @@ function onAction(a: TrackedAction) {
   if (a.state === 'failed' && !a.quiet) {
     delete extra.over[a.device];
     if (a.action === 'ring') delete extra.ringing[a.device];
-    toast(`${nameOf(byId(a.device)) || 'Device'}: ${a.error || a.message || 'That didn’t work'}`, { error: true });
+    const no = a.error && refusalIn(a.error); // names the PC itself
+    toast(no ? a.error! : `${nameOf(byId(a.device)) || 'Device'}: ${a.error || a.message || 'That didn’t work'}`, { error: true });
   }
   if (a.state === 'done' && a.undoUntil && !a.quiet) showUndo(a);
 }
@@ -256,7 +258,7 @@ export async function run(d: Device, a: string, body: Record<string, unknown> = 
   live.actions[actionId] = { actionId, device: d.id, action: a, state: 'pending', at: Date.now(), local: true, quiet: o.quiet };
   optimistic(d, a, body);
   try {
-    const r = await post(actionPath(d), payload, { timeout: a === 'wake' ? 15000 : 12000 });
+    const r = await post(actionPath(d), payload, { timeout: a === 'wake' ? 15000 : waitFor(host.win, d, 12000) });
     const delay = Number(payload.delaySec) || 0;
     const undoUntil = delay > 0 && DELAYABLE.has(a) && UNDOABLE.has(a) ? new Date(now() + delay * 1000).toISOString() : undefined;
     const prev = live.actions[actionId];
@@ -289,7 +291,7 @@ export async function media(d: Device, action: string, extraBody: Record<string,
   if (action === 'play_pause') override(d.id, { media: { state: m.state === 'playing' ? 'paused' : 'playing', positionMs: posNow(m), at } }, 25000, base);
   if (action === 'seek') override(d.id, { media: { positionMs: Number(extraBody.positionMs) || 0, at } }, 25000, base);
   try {
-    await post(mediaPath(d), { action, ...extraBody });
+    await post(mediaPath(d), { action, ...extraBody }, { timeout: waitFor(host.win, d, 10000) });
     if (action === 'output_picker') toast(`Choose the output on ${nameOf(d)}`);
     if (conn.mode !== 'stream') window.setTimeout(() => loadDevices(!isSelf(d, selfId()) && !!d.agent), isSelf(d, selfId()) ? 600 : 1500);
   } catch (e) {

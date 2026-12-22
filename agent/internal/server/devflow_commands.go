@@ -359,7 +359,12 @@ func (s *Server) runDeviceCommand(w http.ResponseWriter, r *http.Request) {
 		var e struct {
 			Error string `json:"error"`
 		}
-		json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&e)
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		if no, ok := refusalOf(resp.StatusCode, b); ok {
+			writeJSON(w, resp.StatusCode, no)
+			return
+		}
+		json.Unmarshal(b, &e)
 		if e.Error == "" && resp.StatusCode == http.StatusNotFound {
 			e.Error = "Update Orbithread on " + dev.Name + " to run commands with output"
 		}

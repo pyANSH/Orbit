@@ -150,6 +150,8 @@ type ShareMouse struct {
 	Accept    bool         `json:"accept"`
 	Places    []SharePlace `json:"places,omitempty"`
 	Spots     []ShareSpot  `json:"spots,omitempty"`
+	// Layouts: what this PC knows of the other Windows PCs' displays, and how the person laid them out here.
+	Layouts []ShareLayout `json:"layouts,omitempty"`
 	// Sound: the PCs whose sound plays on this one while they are online (server/pcsound.go). Each mutes its own
 	// speakers meanwhile.
 	Sound []string `json:"sound,omitempty"`
@@ -190,13 +192,39 @@ type ShareSpot struct {
 	Off bool    `json:"off,omitempty"`
 }
 
+// ShareLayout is another Windows PC's displays (internal/sharemouse/around.go), all in that PC's own desktop pixels.
+// Own: as it last said them (Scale of its pixels to one of its units), so they are drawn, and phones stay at them,
+// while it is off. At: the corners a person gave them here, for as long as the PC has the displays For; with others
+// its own layout counts, and this one again when they are back.
+type ShareLayout struct {
+	ID    string       `json:"id"`
+	Scale float64      `json:"scale,omitempty"`
+	Own   []ShareRect  `json:"own,omitempty"`
+	For   []ShareRect  `json:"for,omitempty"`
+	At    []SharePoint `json:"at,omitempty"`
+}
+
+// ShareRect is one display, SharePoint its top left corner.
+type ShareRect struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+	W int `json:"w"`
+	H int `json:"h"`
+}
+
+type SharePoint struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+
 // SharePlace is one placed device: on screen index Screen, side Edge (left | right | top | bottom), At pixels from
-// the start of that edge.
+// the start of that edge. On: the other PC whose display Screen is; "" = one of this PC's own.
 type SharePlace struct {
 	ID     string `json:"id"`
 	Screen int    `json:"screen"`
 	Edge   string `json:"edge"`
 	At     int    `json:"at"`
+	On     string `json:"on,omitempty"`
 }
 
 // MaxSharePlaces is an abuse bound on the arrangement, not a device limit (PROTOCOL 51.1, 52): any number of PCs
@@ -955,7 +983,7 @@ func Memory(c Config) *Store {
 		c.Island = defaults().Island
 		c.Island.newLook()
 	}
-	if sm := c.ShareMouse; !sm.On && !sm.Clipboard && !sm.Accept && sm.Places == nil && sm.Spots == nil && sm.Sound == nil &&
+	if sm := c.ShareMouse; !sm.On && !sm.Clipboard && !sm.Accept && sm.Places == nil && sm.Spots == nil && sm.Layouts == nil && sm.Sound == nil &&
 		!sm.BrightOff && sm.Dim == nil && sm.Admin == nil && sm.SoundVol == nil {
 		c.ShareMouse = defaults().ShareMouse
 	}
@@ -1276,6 +1304,7 @@ func (c Config) clone() Config {
 	out.PCShots.Targets = slices.Clone(c.PCShots.Targets)
 	out.ShareMouse.Places = slices.Clone(c.ShareMouse.Places)
 	out.ShareMouse.Spots = slices.Clone(c.ShareMouse.Spots)
+	out.ShareMouse.Layouts = slices.Clone(c.ShareMouse.Layouts) // (a layout's displays are never changed in place)
 	out.ShareMouse.Sound = slices.Clone(c.ShareMouse.Sound)
 	out.ShareMouse.Dim = maps.Clone(c.ShareMouse.Dim)
 	out.ShareMouse.SoundVol = maps.Clone(c.ShareMouse.SoundVol)

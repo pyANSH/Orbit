@@ -2,6 +2,8 @@
 // fetch wrapper for the agent's JSON API. The dashboard session is an HttpOnly cookie (PROTOCOL 19.4), so requests
 // carry no key. 401 "unauthorized" = the session is gone (only a new window from the tray helps); 423 = locked.
 
+import { noteRefusal, refusalOf } from './access';
+
 export class ApiError extends Error {
   status: number;
   network: boolean;
@@ -42,6 +44,7 @@ export async function api<T = any>(path: string, { method = 'GET', body, timeout
     signal?.removeEventListener('abort', stop);
   }
   if (!res.ok) {
+    if (res.status === 403) noteRefusal(refusalOf(data)); // another Windows PC's permission: the toast offers to ask for it
     const err = new ApiError(typeof data?.error === 'string' ? data.error : `Orbithread couldn’t do that (${res.status}). Try again.`, { status: res.status });
     if (!raw && res.status === 401 && data?.error === 'unauthorized') hooks.lost();
     if (!raw && res.status === 423) hooks.locked();

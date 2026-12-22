@@ -17,7 +17,9 @@
   import DevFlow from './DevFlow.svelte'; // --- developer flow (PROTOCOL 28) ---
   import PhoneLink from './PhoneLink.svelte'; // phone ↔ PC media (PROTOCOL 29)
   import PcCamera from './PcCamera.svelte'; // this PC's camera on another PC (PROTOCOL 29.8)
+  import PcAccess from './PcAccess.svelte'; // permissions both ways and where work is done (PROTOCOL 65)
   import CodingHogs from './CodingHogs.svelte'; // Coding mode's watchdog (PROTOCOL 53)
+  import { bothWindows } from '../lib/access';
   import { featureOn } from '../lib/features.svelte';
   import { orderDevices, own } from '../lib/core';
   import { pcCamFor } from '../lib/webcam';
@@ -318,6 +320,8 @@
     {#if isPhone(d) && !self && !acc}<PhoneLink {d} />{/if}<!-- phone ↔ PC media (PROTOCOL 29): mic, listen, speakers, camera -->
 
     {#if pcCamFor(d, sid)}<PcCamera {d} />{/if}<!-- this PC's camera as that PC's webcam (PROTOCOL 29.8) -->
+
+    {#if bothWindows(thisHost.win, d, paired?.os) && !self}<PcAccess {d} />{/if}<!-- permissions both ways, where work is done (PROTOCOL 65) -->
 
     {#if pc}<DevFlow {d} />{/if}<!-- developer flow (PROTOCOL 28): commands, notify when a program finishes -->
 

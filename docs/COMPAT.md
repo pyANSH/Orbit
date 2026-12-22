@@ -27,6 +27,7 @@ this PC's own words, keys and paths).
 | `ShareMouse.PhoneTarget` | `server/sharemouse.go` `shareDevices` | The mouse can go onto the peer as a phone tile. (Another PC is a target by role, whatever its system.) |
 | `ShareMouse.CtrlForCommand` | `server/peer_pc.go` `shareKeys` → `platform.ShareTargetKeys` | A Mac host's capture sends Command shortcuts as Ctrl ones (the peer isn't a Mac). Mac host only. |
 | `ShareMouse.WindowsShortcuts` | `server/peer_pc.go` `shareKeys` → `platform.ShareTargetKeys` | A Mac host's capture sends its screenshot and desktop keys as Windows'. Mac host, Windows peer only. |
+| `ShareMouse.Around` | `server/sharemouse_around.go` `shareAround` | The peer PC's screens can be laid out in this PC's arrangement, and phones can sit at them. Windows host, Windows peer only. |
 | `PhoneControl` | `server/phonecontrol.go` `controlPhones` | This PC controls the phone (Orbithread app or Wireless debugging): Phone screen, the shared mouse's phone. |
 | `Files.WindowsNames` | `server/crossfs.go` `crossNameTo`, `server/sharefiles.go` | Characters Windows forbids become full-width twins; a last dot a full-width one. |
 | `Files.LinkExt` | `server/crossfs.go` `crossLink` | The peer's web link file (`.url` / `.webloc`); the other kind is converted. |
@@ -40,25 +41,25 @@ this PC's own words, keys and paths).
 
 Rows are per host where a column depends on it (Cmd→Ctrl and Win keys: a Mac host only).
 
-| Host ↔ Peer | File | PhoneTarget | PhoneControl | Cmd→Ctrl | Win keys | WindowsNames | LinkExt | Push.Relay |
-|---|---|---|---|---|---|---|---|---|
-| Windows ↔ Android | `pair_windows_android_profile.go` | yes | yes | | | | | |
-| Mac ↔ Android | `pair_mac_android_profile.go` | yes | yes | yes | | | | |
-| Linux ↔ Android | `pair_linux_android_profile.go` | yes | yes | | | | | |
-| Windows ↔ iPhone | `pair_windows_ios_profile.go` | | | | | | | yes |
-| Mac ↔ iPhone | `pair_mac_ios_profile.go` | | | | | | | yes |
-| Linux ↔ iPhone | `pair_linux_ios_profile.go` | | | | | | | yes |
-| Windows → Windows | `pair_windows_windows_profile.go` | | | | | yes | `.url` | |
-| Mac → Mac | `pair_mac_mac_profile.go` | | | | | | `.webloc` | |
-| Linux → Linux | `pair_linux_linux_profile.go` | | | | | | | |
-| Windows → Mac | `pair_windows_mac_profile.go` | | | | | | `.webloc` | |
-| Mac → Windows | `pair_windows_mac_profile.go` | | | yes | yes | yes | `.url` | |
-| Windows → Linux | `pair_windows_linux_profile.go` | | | | | | | |
-| Linux → Windows | `pair_windows_linux_profile.go` | | | | | yes | `.url` | |
-| Mac → Linux | `pair_mac_linux_profile.go` | | | yes | | | | |
-| Linux → Mac | `pair_mac_linux_profile.go` | | | | | | `.webloc` | |
-| Windows/Linux ↔ unknown | `profile.go` `fallback` | | | | | | | yes |
-| Mac ↔ unknown | `profile.go` `fallback` | | | yes | | | | yes |
+| Host ↔ Peer | File | PhoneTarget | PhoneControl | Cmd→Ctrl | Win keys | Around | WindowsNames | LinkExt | Push.Relay |
+|---|---|---|---|---|---|---|---|---|---|
+| Windows ↔ Android | `pair_windows_android_profile.go` | yes | yes | | | | | | |
+| Mac ↔ Android | `pair_mac_android_profile.go` | yes | yes | yes | | | | | |
+| Linux ↔ Android | `pair_linux_android_profile.go` | yes | yes | | | | | | |
+| Windows ↔ iPhone | `pair_windows_ios_profile.go` | | | | | | | | yes |
+| Mac ↔ iPhone | `pair_mac_ios_profile.go` | | | | | | | | yes |
+| Linux ↔ iPhone | `pair_linux_ios_profile.go` | | | | | | | | yes |
+| Windows → Windows | `pair_windows_windows_profile.go` | | | | | yes | yes | `.url` | |
+| Mac → Mac | `pair_mac_mac_profile.go` | | | | | | | `.webloc` | |
+| Linux → Linux | `pair_linux_linux_profile.go` | | | | | | | | |
+| Windows → Mac | `pair_windows_mac_profile.go` | | | | | | | `.webloc` | |
+| Mac → Windows | `pair_windows_mac_profile.go` | | | yes | yes | | yes | `.url` | |
+| Windows → Linux | `pair_windows_linux_profile.go` | | | | | | | | |
+| Linux → Windows | `pair_windows_linux_profile.go` | | | | | | yes | `.url` | |
+| Mac → Linux | `pair_mac_linux_profile.go` | | | yes | | | | | |
+| Linux → Mac | `pair_mac_linux_profile.go` | | | | | | | `.webloc` | |
+| Windows/Linux ↔ unknown | `profile.go` `fallback` | | | | | | | | yes |
+| Mac ↔ unknown | `profile.go` `fallback` | | | yes | | | | | yes |
 
 The clipboard, the same from every host (text = `Clipboard.Text`, and so on):
 

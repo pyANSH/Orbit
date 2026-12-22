@@ -248,7 +248,7 @@ func (s *Server) vaultDev(h http.HandlerFunc) http.Handler {
 			return
 		}
 		if p.Can(auth.PermFiles) != auth.Allow {
-			writeErr(w, http.StatusForbidden, permMessage(p, auth.PermFiles))
+			s.denyQuiet(w, p, auth.PermFiles)
 			return
 		}
 		h(w, r.WithContext(auth.WithPeer(r.Context(), p)))

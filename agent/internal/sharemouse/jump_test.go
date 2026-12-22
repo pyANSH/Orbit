@@ -11,7 +11,7 @@ func jumpRig(t *testing.T) (*rig, map[string]*fakeSink) {
 	r := &rig{clock: newClock(), src: &fakeSource{}}
 	r.m = New(r.clock, r.src, func() (Point, error) { return Park(twoScreens) }, nil)
 	tiles := map[string]Size{"phone": {432, 960}, "pc": {1920, 1080}, "phone2": {432, 200}}
-	ls := Links(twoScreens, []Place{{"phone", 0, Left, 240}, {"pc", 1, Right, 0}, {"phone2", 0, Left, 1200}}, tiles)
+	ls := Links(twoScreens, []Place{{"phone", 0, Left, 240, ""}, {"pc", 1, Right, 0, ""}, {"phone2", 0, Left, 1200, ""}}, tiles)
 	if len(ls) != 3 {
 		t.Fatalf("links %+v", ls)
 	}
@@ -115,7 +115,7 @@ func TestJumpRespectsBlockedCooldownAwayAndState(t *testing.T) {
 
 	// A device that asks its person is knocked on, not entered; one that refuses leaves the mouse home.
 	knocks := 0
-	ts := []Target{{Link: Links(twoScreens, []Place{{"pc", 0, Top, 100}}, map[string]Size{"pc": {800, 600}})[0],
+	ts := []Target{{Link: Links(twoScreens, []Place{{"pc", 0, Top, 100, ""}}, map[string]Size{"pc": {800, 600}})[0],
 		Sink: &fakeSink{}, State: "ask", Knock: func() { knocks++ }}}
 	r.m.SetTargets(ts)
 	if r.m.Jump(Top, Point{}, false) || knocks != 1 {

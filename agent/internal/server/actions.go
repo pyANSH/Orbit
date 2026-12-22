@@ -427,7 +427,8 @@ func (s *Server) routeAction(w http.ResponseWriter, ctx context.Context, id stri
 	return nil
 }
 
-// forward relays an action to a paired agent (the client adds our token for it; 5 s) and passes its answer through.
+// forward relays an action to a paired agent (the client adds our token for it; 5 s, longer while
+// a Windows PC says it is asking its person) and passes its answer through.
 func (s *Server) forward(w http.ResponseWriter, ctx context.Context, dev model.Device, req model.ActionRequest) {
 	port := dev.Port
 	if port == 0 {
@@ -437,7 +438,7 @@ func (s *Server) forward(w http.ResponseWriter, ctx context.Context, dev model.D
 		writeErr(w, http.StatusBadGateway, dev.Name+" has no address")
 		return
 	}
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	ctx, cancel := s.askWait(ctx, w, dev.ID, 5*time.Second)
 	defer cancel()
 	body, _ := json.Marshal(req)
 	url := "http://" + net.JoinHostPort(dev.Host, strconv.Itoa(port)) + "/api/action"

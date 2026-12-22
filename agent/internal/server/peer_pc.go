@@ -28,6 +28,9 @@ func shareKeys(dev model.Device) compat.ShareMouse { return peerProfile(dev.Kind
 // enterKeys says o's keys to this PC's capture.
 func (o osSink) enterKeys() { platform.ShareTargetKeys(o.keys.CtrlForCommand, o.keys.WindowsShortcuts) }
 
+// Resume says o's keys again: the mouse stays on o although it was going on to another device (sharemouse.Resumer).
+func (o osSink) Resume() { o.enterKeys() }
+
 // Gesture hands a trackpad gesture to a sink that takes them.
 func (o osSink) Gesture(g string, v float64) {
 	if gs, ok := o.Sink.(sharemouse.Gesturer); ok {
@@ -75,6 +78,7 @@ var (
 	_ sharemouse.DragTaker   = osSink{}
 	_ sharemouse.DragBacker  = osSink{}
 	_ sharemouse.Gesturer    = osSink{}
+	_ sharemouse.Resumer     = osSink{}
 	_ sharemouse.FineWheeler = osSink{}
 )
 

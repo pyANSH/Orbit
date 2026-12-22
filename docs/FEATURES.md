@@ -255,6 +255,10 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   heavy work for this device*. Over your home network or Tailscale only; it deletes the sound and text when the job ends.
   If it's off, slow or lost, this PC does the work and no words are lost. *Keep Claude out* stops everything that would
   go to Claude ([PROTOCOL.md](PROTOCOL.md) 61).
+- **Permissions and work, on another Windows PC's page** (between two Windows PCs). What that PC may do here, changed in
+  place; what this PC may do there, with *Ask … to allow*, which shows the question on that PC for someone there to
+  answer; and which device does dictation, meetings and Claude's prompts. Voice and Meetings show the choice and link
+  there. A refusal names the PC and the permission, and offers to ask ([PROTOCOL.md](PROTOCOL.md) 65).
 - **A model for each use.** Ask Claude, meetings, what Orbithread doesn't know and Dictation's cleanup each have their own
   Claude model (the quick ones default to the fastest, meetings keep the one you had). Meetings can be read by another
   speech model than commands, loaded only while a meeting is listened to, and so can Dictation (*Same as for commands*
@@ -433,6 +437,11 @@ so at the top. Windows, macOS and Linux each share their own mouse and keyboard 
   never on another device), shows where while dragged, and is saved when dropped. Devices not placed are listed with
   **Place** (the first free spot: right of the main screen, then left, above, below, then the other screens) and can
   be dragged onto the drawing; a placed one has **Remove**.
+- Two Windows PCs: a phone can sit at any free side of either PC's screens; from the other PC's screen the mouse goes
+  straight to the phone and back. **Move its screens** in the other PC's row lets you place each of its screens on its own
+  (drag or arrow keys), and the mouse follows what you see; **Use …'s own layout** undoes it. That PC's own mouse keeps its
+  Windows layout. While that PC is off, a phone beside it can't be reached and its row says so. Files you drag don't
+  go across between Windows PCs [Windows ↔ Windows].
 - Without a mouse: a tile takes focus, the arrow keys move it along its side (Shift: bigger steps), Delete takes it
   off; each device's **Side** choice (Left, Right, Above, Below, and the screen when there are several) does what a
   drag does. Screen readers hear the device, its side and its state.

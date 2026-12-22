@@ -188,7 +188,7 @@ func WorldLinks(id string, screens []Screen, rects []Rect, taken []Link) []Link 
 				if slices.ContainsFunc(inner, clash) {
 					continue
 				}
-				same := func(l Link) bool { return l.Screen.Index == s.Index && l.Edge == e && clash(l.Span) }
+				same := func(l Link) bool { return l.On == "" && l.Screen.Index == s.Index && l.Edge == e && clash(l.Span) }
 				if slices.ContainsFunc(taken, same) || slices.ContainsFunc(out, same) {
 					continue
 				}
@@ -273,10 +273,14 @@ func (w *World) away(pos FPoint) float64 {
 // point of the nearest screen. Always a pixel inside the screen's sides, so it doesn't rest on a line that leads
 // away again.
 func (w *World) back(pos FPoint) Point {
-	x, y := pos.X+float64(w.Origin.X), pos.Y+float64(w.Origin.Y)
+	return nearestOn(w.Screens, pos.X+float64(w.Origin.X), pos.Y+float64(w.Origin.Y))
+}
+
+// nearestOn is the point of screens nearest to (x, y), a pixel inside their sides.
+func nearestOn(screens []Screen, x, y float64) Point {
 	var best Point
 	bestD := math.MaxFloat64
-	for _, s := range w.Screens {
+	for _, s := range screens {
 		in := 1
 		if s.W < 3 || s.H < 3 {
 			in = 0

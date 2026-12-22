@@ -559,17 +559,28 @@ func (l *phoneLink) Enter(pos sharemouse.FPoint) bool {
 	ps.point(x, y, true, now.Sub(ps.hiddenAt) >= phoneRewake)
 	go func() {
 		if text, ok := l.s.shareClipOut(l.dev); ok {
-			ps.clipMu.Lock()
-			defer ps.clipMu.Unlock()
-			b, _ := json.Marshal(clampShareText(text))
-			ps.line("clip set " + string(b))
-			select {
-			case <-ps.clips:
-			case <-time.After(phoneClipWait):
-			}
+			ps.clipSet(text)
 		}
 	}()
 	return true
+}
+
+func (ps *phoneSess) clipSet(text string) {
+	ps.clipMu.Lock()
+	defer ps.clipMu.Unlock()
+	b, _ := json.Marshal(clampShareText(text))
+	ps.line("clip set " + string(b))
+	select {
+	case <-ps.clips:
+	case <-time.After(phoneClipWait):
+	}
+}
+
+// giveClip hands over text that came after the mouse did.
+func (l *phoneLink) giveClip(text string) {
+	if ps := l.session(); ps != nil && !ps.broken.Load() {
+		go ps.clipSet(text)
+	}
 }
 
 func (l *phoneLink) Move(pos sharemouse.FPoint, buttons uint8) {

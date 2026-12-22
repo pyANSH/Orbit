@@ -261,6 +261,15 @@ export function orbitMock(): Plugin {
           if (b.perms) { x.perms = { ...x.perms, ...b.perms }; delete (x as { trust?: string }).trust; }
           return json(res, 200, x);
         }
+        // what this PC may do on another Windows PC, and asking it (PROTOCOL 65): the mock's person says "always" after 2 s
+        const pp = /^\/api\/devices\/([^/]+)\/perms(\/ask)?$/.exec(p);
+        if (pp) {
+          const x = st.paired.find((q) => q.id === decodeURIComponent(pp[1]) && q.agent && q.os === 'windows');
+          if (!x || process.env.ORBIT_MOCK_MAC) return json(res, 404, { error: 'not found' });
+          if (!pp[2]) return json(res, 200, { state: 'ok', name: x.name, perms: { ...st.there } });
+          setTimeout(() => { st.there[b.perm] = 'allow'; json(res, 200, { decision: 'allow' }); }, 2000);
+          return;
+        }
         // this computer's OS privacy permissions (macOS); the mock shows one missing
         if (p === '/api/os/perms') return json(res, 200, { perms: process.env.ORBIT_MOCK_MAC ? [
           { id: 'accessibility', label: 'Accessibility', why: 'Lock this Mac exactly and control it from your other devices', granted: true },
