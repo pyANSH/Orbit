@@ -194,6 +194,20 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   time (24 hours of reading at most), never the waiting; stopped before the end, what it read is kept, and the next Read
   again with the same model goes on from there ("Continuing: 118 of 341 already read"). A meeting that isn't recorded
   keeps nothing.
+  **Recordings, test sessions and routines** (the Meetings page; PROTOCOL 61): **Add a recording** takes an audio or
+  video file (wav, mp3, m4a, aac, ogg, opus, flac, webm, mp4, mov, mkv; all but wav need ffmpeg), a meeting or a screen
+  recording of someone testing, and reads it like a recorded meeting, with frames of a video as its pictures; the row
+  shows how far it got. **Start a test session** records only your microphone while you use an app: say what's wrong
+  ("this button is broken", "the total is wrong", "should be bigger") or press the Orbit shortcut, and the issue is
+  noted with screenshots of the screen from just before. Instead of notes, a test session gets a test report: user
+  stories with acceptance criteria, then each issue with what was said, its screenshots, steps, expected and actual,
+  and how bad it is. A *routine* (the **Routines** panel; two templates: *Fix what testing found* and *Do what the
+  meeting agreed*) hands meetings like these to a coding agent: a project folder, your instructions, and on its own or
+  only with **Hand to routine**. Orbit only prepares the hand-off and keeps track; a scheduled task in T3 Code or Claude
+  Code picks it up through Orbit's MCP tools (`meeting_jobs`, `meeting_job_take`, `meeting_job_update`), fixes what
+  was found on a new branch, opens a pull request and reports back. Each row shows Waiting, With agent, Done 4 of 5 or
+  Needs you, with the pull request's link. **Copy agent prompt**, or `orbit routine prompt`, gives the scheduled task's
+  prompt.
 - **Dictation (Windows and Mac, off by default; Settings → Voice → Dictation).** Hold a shortcut, speak, and let go: the words
   are typed into the app you're in, as Wispr Flow does, offline and free. Or press the hands-free shortcut once to start
   and again to stop. The island stays as it is: a microphone beside it says you're dictating (a pencil while it
