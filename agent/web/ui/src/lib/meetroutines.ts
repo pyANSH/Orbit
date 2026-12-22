@@ -177,7 +177,7 @@ export const cancelJob = (id: string) => post<unknown>('/api/meeting/jobs/cancel
 export const startTest = (o: { routine?: string; title?: string }) =>
   post<unknown>('/api/voice/meeting/test', { ...(o.routine ? { routine: o.routine } : {}), ...(o.title?.trim() ? { title: o.title.trim() } : {}) });
 
-// importRecording sends a recording (multipart: file, title, kind, routine) with upload progress; Orbit answers its
+// importRecording sends a recording (multipart: file, title, kind, routine, modified) with upload progress; Orbit answers its
 // meeting's id at once and reads it in the background (the row shows how far).
 export function importRecording(file: File, o: { title: string; kind: MeetingKind; routine: string; onp?: (part: number) => void; signal?: AbortSignal }): Promise<{ id: string }> {
   return new Promise((resolve, reject) => {
@@ -187,6 +187,7 @@ export function importRecording(file: File, o: { title: string; kind: MeetingKin
     fd.append('title', o.title.trim() || titleFromFile(file.name));
     fd.append('kind', o.kind);
     fd.append('routine', o.routine);
+    if (file.lastModified > 0) fd.append('modified', String(file.lastModified)); // the meeting's date: the file's own
     const x = new XMLHttpRequest();
     const stop = () => x.abort();
     o.signal?.addEventListener('abort', stop);

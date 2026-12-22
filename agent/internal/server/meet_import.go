@@ -42,6 +42,7 @@ import (
 
 const (
 	importMax         = 8 << 30
+	importUpload      = 2 * time.Hour // how long an upload may take
 	importFrameGap    = 10 * time.Second
 	importFramesMost  = recShotsMax
 	importNeedsFFmpeg = "This format needs ffmpeg. Install it, or add a .wav file."
@@ -131,6 +132,10 @@ func (s *Server) voiceMeetingImport(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "Reading a recording needs Windows, a Mac or Linux")
 		return
 	}
+	// the server's 30 s read and write timeouts are for small requests: a recording of a few GB takes longer
+	rc := http.NewResponseController(w)
+	_ = rc.SetReadDeadline(time.Now().Add(importUpload))
+	_ = rc.SetWriteDeadline(time.Now().Add(importUpload + time.Minute))
 	mr, err := r.MultipartReader()
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, "send the recording as multipart/form-data with a file")
@@ -168,6 +173,10 @@ func (s *Server) voiceMeetingImport(w http.ResponseWriter, r *http.Request) {
 				ext = "bin"
 			}
 			if tmp, err = importSave(base, p); err != nil {
+				if _, big := errors.AsType[*http.MaxBytesError](err); big {
+					writeErr(w, http.StatusRequestEntityTooLarge, "The file is too big")
+					return
+				}
 				writeErr(w, http.StatusBadRequest, "Couldn't save the file: "+recErr(err).Error())
 				return
 			}
