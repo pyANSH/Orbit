@@ -123,8 +123,10 @@ func sheetTileAt(i int) image.Point {
 func sheetCompose(frames []sheetFrame, moment int) *image.RGBA {
 	frames = frames[:min(len(frames), sheetMost)]
 	rows := max(1, (len(frames)+sheetCols-1)/sheetCols)
+	// as wide as its frames: a still screen leaves one or two, not a row of empty space
+	cols := max(1, min(len(frames), sheetCols))
 	tw, th := notesTileW+notesSheetGap, notesTileH+notesLabelH+notesSheetGap
-	sheet := image.NewRGBA(image.Rect(0, 0, notesSheetGap+sheetCols*tw, notesSheetGap+rows*th))
+	sheet := image.NewRGBA(image.Rect(0, 0, notesSheetGap+cols*tw, notesSheetGap+rows*th))
 	draw.Draw(sheet, sheet.Rect, &image.Uniform{notesSheetBg}, image.Point{}, draw.Src)
 	for i, f := range frames {
 		img, err := sheetDecode(f.jpg)

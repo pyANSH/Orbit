@@ -85,4 +85,8 @@ func TestSheetCompose(t *testing.T) {
 	if img := sheetCompose(more, -1); img.Rect.Dy() != notesSheetGap+3*(notesTileH+notesLabelH+notesSheetGap) {
 		t.Fatalf("height %d", img.Rect.Dy())
 	}
+	// a still screen: one frame makes a sheet one tile wide
+	if img := sheetCompose(frames[:1], 0); img.Rect.Dx() != notesSheetGap+notesTileW+notesSheetGap {
+		t.Fatalf("one frame's sheet is %d wide", img.Rect.Dx())
+	}
 }
