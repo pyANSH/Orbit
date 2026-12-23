@@ -142,7 +142,7 @@ export function turnAll(g: GroupHere, off: Set<string>, on: boolean): { features
 
 // NO_PAGE: the shown features that are only a switch on this dashboard: their row in Features has no arrow, the
 // sidebar doesn't list them, and a link to their page opens their row in Features.
-export const NO_PAGE = new Set(['clipboard', 'find']);
+export const NO_PAGE = new Set(['clipboard', 'find', 'media']);
 export const hasPage = (id: string) => !NO_PAGE.has(shownOf(id));
 
 // ---- the sidebar (Settings.svelte): the shown features that are on and have a page, under their groups ----

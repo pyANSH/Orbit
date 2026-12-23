@@ -206,7 +206,7 @@ describe('the sidebar', () => {
     expect(s.map((g) => g.id)).toEqual(['everyday', 'screens', 'desk', 'notes', 'voice', 'dev']);
     expect(s.find((g) => g.id === 'voice')!.features.map((f) => f.name)).toEqual(['Meetings']);
     expect(s[0]).toEqual({ id: 'everyday', name: 'Everyday', features: [
-      { id: 'files', name: 'Files and photos', icon: 'folder' }, { id: 'media', name: 'Media', icon: 'music' }] });
+      { id: 'files', name: 'Files and photos', icon: 'folder' }] });
   });
   test('a feature that is only a switch isn’t listed: it stays in Features, on', () => {
     for (const id of NO_PAGE) {
