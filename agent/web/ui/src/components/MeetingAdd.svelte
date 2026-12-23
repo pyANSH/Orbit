@@ -7,7 +7,8 @@
   import { onMount } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import Icon from './Icon.svelte';
-  import { importRecording, RECORDING_ACCEPT, RECORDING_TYPES, recordingOk, startTest, titleFromFile, type MeetingKind, type Routine } from '../lib/meetroutines';
+  import { getTestWindows, importRecording, RECORDING_ACCEPT, RECORDING_TYPES, recordingOk, startTest, testWindowLabel, titleFromFile, type MeetingKind, type Routine,
+    type TestWindow } from '../lib/meetroutines';
   import { reduced } from '../lib/ui.svelte';
 
   let { mode, routines, ondone }: { mode: 'import' | 'test'; routines: Routine[]; ondone: (said: string | null, id?: string) => void } = $props();
@@ -17,6 +18,8 @@
   let box = $state<HTMLElement>(), picker = $state<HTMLInputElement>(), titleEl = $state<HTMLInputElement>();
   let file = $state<File | null>(null), title = $state(''), kind = $state<MeetingKind>('meeting'), routine = $state('');
   let busy = $state(false), part = $state(0), err = $state('');
+  // the app to test (a test session): one of the open windows, or none (the front window that isn't a coding tool's)
+  let wins = $state<TestWindow[]>([]), win = $state('');
   let ctl: AbortController | null = null;
 
   onMount(() => {
@@ -29,7 +32,11 @@
     if (routine || k !== 'test') return;
     routine = on.find((x) => x.when === 'test')?.id ?? '';
   }
-  onMount(() => { if (mode === 'test') pickRoutineFor('test'); });
+  onMount(() => {
+    if (mode !== 'test') return;
+    pickRoutineFor('test');
+    getTestWindows().then((l) => (wins = l), () => {}); // none where windows can't be listed: the picker stays hidden
+  });
 
   function picked(f: File | undefined) {
     err = '';
@@ -56,7 +63,7 @@
         const r = await importRecording(file, { title, kind, routine, signal: ctl.signal, onp: (p) => (part = p) });
         ondone(kind === 'test' ? 'Added. Orbithread reads it, then writes the test report.' : 'Added. Orbithread reads it, then writes the notes.', r.id);
       } else {
-        await startTest({ routine, title });
+        await startTest({ routine, title, app: wins.find((w) => w.id === win) ?? null });
         ondone('Test session started. Say what’s wrong as you go, or press the Orbit shortcut to mark an issue.');
       }
     } catch (x) {
@@ -84,6 +91,13 @@
       {:else}
         <p class="hint">Use the app and talk. Say what’s wrong (“this button is broken”, “the total is wrong”), or press the Orbit shortcut to mark an issue. Orbithread keeps screenshots of the screen around each issue. Only your microphone is recorded. End it like a meeting.</p>
         <label class="fl"><span>Title</span><input class="input" bind:this={titleEl} bind:value={title} placeholder="Test session" disabled={busy} spellcheck="false" autocomplete="off" maxlength="120" /></label>
+        {#if wins.length}
+          <label class="fl"><span>App to test</span>
+            <select class="input" bind:value={win} disabled={busy}>
+              <option value="">The window in front (not a coding tool or terminal)</option>
+              {#each wins as w (w.id)}<option value={w.id}>{testWindowLabel(w)}</option>{/each}
+            </select></label>
+        {/if}
       {/if}
       <label class="fl"><span>Hand to</span>
         <select class="input" bind:value={routine} disabled={busy}>

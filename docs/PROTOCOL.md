@@ -8115,8 +8115,13 @@ POST /api/voice/meeting/import   (local) multipart/form-data:
 ### 66.2 Test sessions
 
 ```
-POST /api/voice/meeting/test   (local) {"routine"?:"fix","title"?:"Checkout","sound"?:false}
-  → 200 {"ok":true,"id":"<folder name>"}; 409 {error} (a meeting is on, power saver, voice off, no such routine)
+POST /api/voice/meeting/test   (local) {"routine"?:"fix","title"?:"Checkout","sound"?:false,
+                                        "app"?:{"id":"<window id>","app":"Orbithread","title":"Orbithread"}}
+  → 200 {"ok":true,"id":"<folder name>"}; 400 {error} (app.id isn't a window id); 409 {error} (a meeting is on,
+    power saver, voice off, no such routine)
+GET  /api/voice/meeting/test/windows   (local)
+  → 200 {"windows":[{"id":"<window id>","title":"…","app":"…","min":false,"tool":false}]}   (front to back, as 49.9's
+    list; [] where windows can't be listed)
 ```
 
 Also "Orbit, start testing" (voice command `meeting_test`: "start testing", "start test session", "begin testing";
@@ -8125,7 +8130,17 @@ intent `test_on`).
 - A meeting (49) recorded at once, with no consent card (only the owner's microphone and screen are in it); the PC's
   sound only when `sound` is true. Its marker has `kind: "test"` and the title and routine given; its folder is named
   after the title, else "Test session". Refused while Orbit power saver is on.
-- Screenshots: instead of the meeting window's, the screen the window in front is on is captured once a second into a
+- `app`: the app under test, picked in Start a test session ("App to test"). Orbit keeps the window's id, its program
+  (file name), app name and title at the start. While it records, that window itself is captured (49.9's window
+  capture: even while another window covers it); when it closed and opened again, the program's window with the same
+  title, else its front window, is followed. While it is gone or minimised, and with no `app`, the rule below applies.
+- The window captured without an `app`: the front one not minimised that isn't a tool's (`tool` in the list): T3 Code,
+  the Claude desktop app, VS Code, Cursor, Windsurf, Windows Terminal, consoles, PowerShell, WSL and other terminals
+  (iTerm2, Terminal, Warp, Ghostty, Alacritty, WezTerm, kitty…), matched on the program's file name or app name, else
+  the title ("… - Visual Studio Code", "Command Prompt", "Administrator: …"); and Orbithread's own island and
+  overlay windows ("Orbit island", "Orbit call", "Orbit: …"). Its screen is captured; none such: the main screen.
+  Each frame keeps the captured window's title (an issue's `window`).
+- Screenshots: instead of the meeting window's, the capture above is taken once a second into a
   buffer in memory (last 30 s, at most 40 frames, JPEG, a frame the same as the one before skipped). Every 20 s the
   newest frame is kept as `shots/NNNN.jpg` when the screen changed (as 49.9's), at most 240.
 - An issue: a finished transcript line with a cue (`meetroutine.Cues`, whole words, plurals and -ed/-ing forms too:
@@ -8140,7 +8155,7 @@ intent `test_on`).
   as `shots/issue-NN-<seq>-<hh-mm-ss>.jpg` (time in the recording). The island says "Issue N noted" ("Issue N
   marked" for the key). A cue line within 8 s of the last cue's end adds its words to that issue. At most 200.
 - `issues.json` in the folder, rewritten whole on each issue:
-  `[{"n":1,"at":65,"said":"<the line before> <the line>","shots":["issue-01-1-00-01-02.jpg",…],"window":"<title of the window in front>","source":"voice"|"hotkey"|"report"}]`
+  `[{"n":1,"at":65,"said":"<the line before> <the line>","shots":["issue-01-1-00-01-02.jpg",…],"window":"<title of the window captured>","source":"voice"|"hotkey"|"report"}]`
   (`at`: seconds into the recording; `report`: found by the test report, 66.4).
 
 ### 66.3 Kinds on the meetings list

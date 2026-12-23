@@ -174,8 +174,36 @@ export const getRoutines = () => api<unknown>('/api/meeting/routines').then(rout
 export const putRoutines = (routines: Routine[]) => api<unknown>('/api/meeting/routines', { method: 'PUT', body: { routines: routines.map(tidy) } }).then(routinesOf);
 export const handTo = (meeting: string, routine: string) => post<unknown>('/api/meeting/routines/hand', { meeting, routine });
 export const cancelJob = (id: string) => post<unknown>('/api/meeting/jobs/cancel', { id });
-export const startTest = (o: { routine?: string; title?: string }) =>
-  post<unknown>('/api/voice/meeting/test', { ...(o.routine ? { routine: o.routine } : {}), ...(o.title?.trim() ? { title: o.title.trim() } : {}) });
+export const startTest = (o: { routine?: string; title?: string; app?: TestWindow | null }) =>
+  post<unknown>('/api/voice/meeting/test', {
+    ...(o.routine ? { routine: o.routine } : {}),
+    ...(o.title?.trim() ? { title: o.title.trim() } : {}),
+    ...(o.app ? { app: { id: o.app.id, app: o.app.app, title: o.app.title } } : {}),
+  });
+
+// TestWindow is an open window a test session can capture (GET /api/voice/meeting/test/windows, PROTOCOL 66.2); tool:
+// a coding tool's, a terminal's or the Claude app's, which the session skips unless it's the one picked.
+export interface TestWindow { id: string; title: string; app: string; min: boolean; tool: boolean }
+
+// testWindowsOf reads the windows' list, the apps likely under test first (not minimised, not a tool's), else front to back.
+export function testWindowsOf(j: unknown): TestWindow[] {
+  const raw = (j as { windows?: unknown } | null)?.windows;
+  if (!Array.isArray(raw)) return [];
+  const out: TestWindow[] = [];
+  for (const w of raw) {
+    const o = w as Record<string, unknown>;
+    if (typeof o?.id !== 'string' || !o.id) continue;
+    out.push({ id: o.id, title: typeof o.title === 'string' ? o.title : '', app: typeof o.app === 'string' ? o.app : '', min: o.min === true, tool: o.tool === true });
+  }
+  const rank = (w: TestWindow) => (w.tool ? 2 : 0) + (w.min ? 1 : 0);
+  return out.map((w, i) => ({ w, i })).sort((a, b) => rank(a.w) - rank(b.w) || a.i - b.i).map((x) => x.w);
+}
+
+// testWindowLabel is a window's line in the picker: its app, then its title when that says more.
+export const testWindowLabel = (w: TestWindow) =>
+  (w.app && w.title && w.title !== w.app ? `${w.app}: ${w.title}` : w.title || w.app) + (w.min ? ' (minimised)' : '');
+
+export const getTestWindows = () => api<unknown>('/api/voice/meeting/test/windows').then(testWindowsOf);
 
 // importRecording sends a recording (multipart: file, title, kind, routine, modified) with upload progress; Orbit answers its
 // meeting's id at once and reads it in the background (the row shows how far).
