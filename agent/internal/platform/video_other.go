@@ -11,6 +11,7 @@ import "image"
 func OpenDuplicator(m Monitor) (Duplicator, error)    { return nil, ErrUnsupported }
 func OpenH264(o EncoderOptions) (VideoEncoder, error) { return nil, ErrUnsupported }
 func ListWindows() ([]WindowInfo, error)              { return nil, ErrUnsupported }
+func ListTestWindows() ([]WindowInfo, error)          { return nil, ErrUnsupported }
 func WindowState(id uint64) (r image.Rectangle, minimized, ok bool) {
 	return image.Rectangle{}, false, false
 }

@@ -7906,8 +7906,14 @@ POST /api/voice/meeting/import   (local) multipart/form-data:
 ### 66.2 Test sessions
 
 ```
-POST /api/voice/meeting/test   (local) {"routine"?:"fix","title"?:"Checkout","sound"?:false}
-  → 200 {"ok":true,"id":"<folder name>"}; 409 {error} (a meeting is on, power saver, voice off, no such routine)
+POST /api/voice/meeting/test   (local) {"routine"?:"fix","title"?:"Checkout","sound"?:false,
+                                        "app"?:{"id":"<window id>","app":"Orbithread","title":"Orbithread"}}
+  → 200 {"ok":true,"id":"<folder name>"}; 400 {error} (app.id isn't a window id); 409 {error} (a meeting is on,
+    power saver, voice off, no such routine)
+GET  /api/voice/meeting/test/windows   (local)
+  → 200 {"windows":[{"id":"<window id>","title":"…","app":"…","min":false,"tool":false}]}   (front to back, as 49.9's
+    list, and Orbithread's own dashboard window too, not the flyout, island or overlays; [] where windows can't be
+    listed)
 ```
 
 Also "Orbit, start testing" (voice command `meeting_test`: "start testing", "start test session", "begin testing";
@@ -7916,7 +7922,17 @@ intent `test_on`).
 - A meeting (49) recorded at once, with no consent card (only the owner's microphone and screen are in it); the PC's
   sound only when `sound` is true. Its marker has `kind: "test"` and the title and routine given; its folder is named
   after the title, else "Test session". Refused while Orbit power saver is on.
-- Screenshots: instead of the meeting window's, the screen the window in front is on is captured 5 times a second
+- `app`: the app under test, picked in Start a test session ("App to test"). Orbit keeps the window's id, its program
+  (file name), app name and title at the start. While it records, that window itself is captured (49.9's window
+  capture: even while another window covers it); when it closed and opened again, the program's window with the same
+  title, else its front window, is followed. While it is gone or minimised, and with no `app`, the rule below applies.
+- The window captured without an `app`: the front one not minimised that isn't a tool's (`tool` in the list): T3 Code,
+  the Claude desktop app, VS Code, Cursor, Windsurf, Windows Terminal, consoles, PowerShell, WSL and other terminals
+  (iTerm2, Terminal, Warp, Ghostty, Alacritty, WezTerm, kitty…), matched on the program's file name or app name, else
+  the title ("… - Visual Studio Code", "Command Prompt", "Administrator: …"); and Orbithread's own island and
+  overlay windows ("Orbit island", "Orbit call", "Orbit: …"; the dashboard's own window is never a tool's). Its screen is captured; none such: the main screen.
+  Each frame keeps the captured window's title (an issue's `window`).
+- Screenshots: instead of the meeting window's, the capture above is taken 5 times a second
   into a buffer in memory (last 30 s, at most 200 frames and 40 MB, JPEG at most 1280 px on the long side, a frame the
   same as the one before skipped). Every 20 s the newest frame is kept as `shots/NNNN.jpg` when the screen changed (as
   49.9's), at most 240.
@@ -7925,19 +7941,25 @@ intent `test_on`).
   it goes; its header's counts are brought up to date every 10 frames and the index (`idx1`) is written when the
   session stops, so after a crash the file plays (or a tool such as `ffmpeg -i screen.avi -c copy` mends it). At most
   about 1.9 GB. Deleted with the audio by the keep-days sweep (49).
-- An issue: a finished transcript line with a cue (`meetroutine.Cues`: issue, bug, problem, broken, doesn't work,
-  not working, wrong, error, crash, should be, expected, missing, weird, ugly, fix this, mark this, note this,
-  screenshot…, whole words), or the meeting key (the launcher key that answers in a meeting). Its moment is when the
-  line began (the key: when it was pressed). It is written to `issues.json` at once; 2 s after the moment, up to 15 of
-  the buffer's frames from 5 s before the moment to 2 s after, spread evenly (always with the one nearest the moment;
-  a fresh capture when the buffer has none), are made into one contact sheet, `shots/issue-NN-sheet.jpg`: 5 across,
-  3 down, read left to right then top to bottom, each tile labelled under it with its number and its time from the
-  moment (`7  -1.2 s`, `0.0 s`, `+1.6 s`), the moment's tile outlined in red. The moment's frame is also saved at full
-  size as `shots/issue-NN-moment.jpg`. The island says "Issue N noted" ("Issue N marked" for the key). A cue line
-  within 8 s of the last cue's end adds its words to that issue. At most 200.
+- An issue: a finished transcript line with a cue (`meetroutine.Cues`, whole words, plurals and -ed/-ing forms too:
+  issue, bug, problem, broken, glitch, crash, error, fail, stuck, doesn't work, not working, not right, wrong, should
+  be, supposed to, expected, missing, weird, confusing, why is, why does, fix this, mark this, note this,
+  screenshot…; Hinglish galat, gadbad, kharab, dikkat, kaam nahi kar raha, nahi chal raha, theek nahi, sahi nahi,
+  hona chahiye, aisa kyun… with their other spellings (nahin, nhi; rahi, rahe); the same in Devanagari, nukta or
+  not). A cue said not to be a problem doesn't count: no, not, nothing, never, without or a "n't" word before it,
+  maybe with a, any, the, is, see… between ("no issues", "not a bug", "nothing is wrong", "I don't see any errors"),
+  or nahi / नहीं after it ("koi dikkat nahi hai"); another cue in the line still does), or the meeting key (the
+  launcher key that answers in a meeting). Its moment is when the line began (the key: when it was pressed). It is
+  written to `issues.json` at once; 2 s after the moment, up to 15 of the buffer's frames from 5 s before the moment
+  to 2 s after, spread evenly (always with the one nearest the moment; a fresh capture when the buffer has none),
+  are made into one contact sheet, `shots/issue-NN-sheet.jpg`: 5 across, 3 down, read left to right then top to
+  bottom, each tile labelled under it with its number and its time from the moment (`7  -1.2 s`, `0.0 s`, `+1.6 s`),
+  the moment's tile outlined in red. The moment's frame is also saved at full size as `shots/issue-NN-moment.jpg`.
+  The island says "Issue N noted" ("Issue N marked" for the key). A cue line within 8 s of the last cue's end adds
+  its words to that issue. At most 200.
 - `issues.json` in the folder, rewritten whole on each issue:
-  `[{"n":1,"at":65,"said":"<the line before> <the line>","shots":["issue-01-sheet.jpg","issue-01-moment.jpg"],"sheet":"issue-01-sheet.jpg","moment":"issue-01-moment.jpg","window":"<title of the window in front>","source":"voice"|"hotkey"|"phone"}]`
-  (`at`: seconds into the recording; `sheet` and `moment` left out until made). A sheet's shots are kept by the sweep.
+  `[{"n":1,"at":65,"said":"<the line before> <the line>","shots":["issue-01-sheet.jpg","issue-01-moment.jpg"],"sheet":"issue-01-sheet.jpg","moment":"issue-01-moment.jpg","window":"<title of the window captured>","source":"voice"|"hotkey"|"phone"|"report"}]`
+  (`at`: seconds into the recording; `sheet` and `moment` left out until made; `report`: found by the test report, 66.4). A sheet's shots are kept by the sweep.
 - `handoff.md` (66.6) and the report's prompt (66.4) name each issue's sheet first, then its moment, and say how to
   read a sheet; the report's prompt asks Claude to describe what moved or changed across the frames (animations,
   transitions, flicker, jumps). `handoff.md` names `screen.avi` as optional, for an agent that can play a video.
@@ -7961,8 +7983,18 @@ a report even with less than a minute of speech. The reply is Markdown: a `# ` t
 
 ```
 {"stories":[{"id":"S1","title":"","story":"","acceptance":[""]}],
- "issues":[{"n":1,"title":"","severity":"minor","story":"S1","expected":"","actual":"","steps":[""],"shots":["issue-01-1-00-01-05.jpg"]}]}
+ "issues":[{"n":1,"at":65,"title":"","severity":"minor","story":"S1","expected":"","actual":"","steps":[""],"shots":["issue-01-1-00-01-05.jpg"]}]}
 ```
+
+(`at`: seconds into the recording when it was said.) Claude is asked for the problems nobody marked too, said in
+any words (something didn't do what was wanted, looked off, confused, or was asked "why" about), numbered after the
+marked ones. Orbit merges them with `issues.json`: an issue with a marked one's `n` is that one; one whose `at` is
+within 8 s of a marked issue's is that issue (dropped when Claude listed it too), and within 8 s of another found one
+is dropped; the rest keep their `n` (the next free one when taken) and, with an `at`, are added to `issues.json` with
+`source: "report"`, `said` the transcript's line at that time and the one before, and `shots` the flow screenshots
+(`NNNN.jpg`) from 25 s before to 10 s after (at most 6, spread evenly), else the nearest flow screenshot, else the
+nearest screenshot; the report issue's `shots` are those too when it named none. (The 30 s frame buffer is gone by
+then.)
 
 Orbit takes the block off the note and writes it as `report.json` in the folder. When it is missing or isn't valid,
 `report.json` is made from `issues.json`: one issue each (`title` the words said, `actual` them too), no stories,

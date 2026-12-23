@@ -166,7 +166,7 @@ func TestImportWav(t *testing.T) {
 	}
 	mod := time.Date(2026, 11, 3, 10, 15, 0, 0, time.Local)
 	w := re.importReq(t, "checkout.wav", testWav(32000, 2, "pcm16", fr), map[string]string{"title": "Checkout test",
-		"kind": "test", "modified": jsonNum(mod.UnixMilli())})
+		"kind": "test", "modified": jsonInt(mod.UnixMilli())})
 	var got struct{ ID string }
 	json.Unmarshal(w.Body.Bytes(), &got)
 	if w.Code != 202 || !strings.HasPrefix(got.ID, "2026-11-03 10-15 Checkout test") {
@@ -215,4 +215,4 @@ func TestImportWav(t *testing.T) {
 	}
 }
 
-func jsonNum(n int64) string { b, _ := json.Marshal(n); return string(b) }
+func jsonInt(n int64) string { b, _ := json.Marshal(n); return string(b) }

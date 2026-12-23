@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"orbit/internal/meetroutine"
+	"orbit/internal/platform"
 	"orbit/internal/voice"
 )
 
@@ -28,19 +29,21 @@ import (
 // once with no consent card (only the owner's own microphone and screen are in it; the PC's sound only when asked),
 // whose marker says kind "test", and whose notes are a test report (meet_report.go).
 //
-// While it records, the screen the window in front is on is kept in memory 5 times a second (testRingEvery), the
+// While it records, the app picked's window (else the screen the front window that isn't a tool's is on;
+// meet_test_window.go) is kept in memory 5 times a second (testRingEvery), the
 // last testRingKeep of it, as JPEGs at most testFrameLong across, frames the same as the one before skipped, at most
 // testRingMost frames and testRingBytes; testVideoFPS times a second the newest frame goes into screen.avi
 // (meet_avi.go). Every finished line is looked at for a cue (meetroutine.Cue: "bug", "doesn't work", "should be"…);
 // the meeting key (launcher_hotkey.go) marks one too. The issue is added to issues.json at once: {n, at (seconds into
-// the recording), said (the line and the one before), shots, sheet, moment, window (the title of the window in
-// front), source (voice or hotkey)}; 2 s after its moment (the line's start, or the key) up to 15 frames from 5 s
+// the recording), said (the line and the one before), shots, sheet, moment, window (the title of the window
+// captured), source (voice or hotkey)}; 2 s after its moment (the line's start, or the key) up to 15 frames from 5 s
 // before to 2 s after are made into one sheet (meet_sheet.go): shots/issue-NN-sheet.jpg, and the moment's frame at
 // full size, shots/issue-NN-moment.jpg. The island says "Issue N noted" ("Issue N marked" for the key). A cue line
 // within testCueJoin of the last one adds to that issue instead. Every testFlowEvery the newest frame is kept as a flow
 // screenshot (shots/0001.jpg, as a meeting's) when the screen changed.
 //
-//	POST /api/voice/meeting/test (local) {routine?, title?, sound?} → {ok, id} (id: the recording's folder name)
+//	POST /api/voice/meeting/test (local) {routine?, title?, sound?, app?: {id, app, title}} → {ok, id} (id: the
+//	recording's folder name; app: the window picked to test, meet_test_window.go)
 
 const (
 	meetKindMeeting = "meeting"
@@ -67,6 +70,7 @@ var (
 func init() {
 	extraRoutes = append(extraRoutes, func(s *Server) {
 		s.mux.Handle("POST /api/voice/meeting/test", s.localOnly(s.voiceMeetingTest))
+		s.mux.Handle("GET /api/voice/meeting/test/windows", s.localOnly(s.testWindows))
 	})
 }
 
@@ -110,6 +114,7 @@ type testRun struct {
 	sound          bool // the PC's sound is recorded too
 
 	mu     sync.Mutex
+	app    *testApp // the app picked (nil: none), its window's id followed when it opened again
 	ring   []testFrame
 	issues []testIssue
 	cueTo  time.Time // when the last cue line ended (a voice issue)
@@ -128,7 +133,7 @@ type testFrame struct {
 }
 
 // testBegin starts a test session: its folder's name, or why not.
-func (v *voiceState) testBegin(routine, title string, sound bool) (string, error) {
+func (v *voiceState) testBegin(routine, title string, sound bool, app *testApp) (string, error) {
 	routine = strings.TrimSpace(routine)
 	if routine != "" && routineByID(v.s.cfg.Get().MeetingRoutines, routine) == nil {
 		return "", errors.New("There's no such routine")
@@ -137,7 +142,7 @@ func (v *voiceState) testBegin(routine, title string, sound bool) (string, error
 	if len([]rune(title)) > testTitleMost {
 		title = string([]rune(title)[:testTitleMost])
 	}
-	t := &testRun{title: title, routine: routine, sound: sound}
+	t := &testRun{title: title, routine: routine, sound: sound, app: app}
 	if err := v.meetBeginWith("", true, t); err != nil {
 		return "", err
 	}
@@ -157,11 +162,23 @@ func (s *Server) voiceMeetingTest(w http.ResponseWriter, r *http.Request) {
 		Routine string `json:"routine"`
 		Title   string `json:"title"`
 		Sound   bool   `json:"sound"`
+		App     *struct {
+			ID    string `json:"id"`
+			App   string `json:"app"`
+			Title string `json:"title"`
+		} `json:"app"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	id, err := s.voice().testBegin(in.Routine, in.Title, in.Sound)
+	var app *testApp
+	if in.App != nil {
+		if app = testAppOf(in.App.ID, in.App.App, in.App.Title); app == nil {
+			writeErr(w, http.StatusBadRequest, "That isn't a window")
+			return
+		}
+	}
+	id, err := s.voice().testBegin(in.Routine, in.Title, in.Sound, app)
 	if err != nil {
 		writeErr(w, http.StatusConflict, err.Error())
 		return
@@ -318,22 +335,43 @@ func fitLong(img *image.RGBA, most int) *image.RGBA {
 	return out
 }
 
-// testCapture is the screen the window in front is on, as a JPEG: the frame (ok false: none now).
+// testCapture is the app picked's window, else the screen the window in front that isn't a tool's is on
+// (meet_test_window.go), as a JPEG: the frame (ok false: none now).
 func testCapture(r *meetRun) (testFrame, bool) {
 	if recLocked() {
 		return testFrame{}, false
 	}
-	var id uint64
-	title := ""
-	if list, err := recWindows(); err == nil {
-		for _, w := range list {
-			if !w.Minimized {
-				id, title = w.ID, w.Title
-				break
-			}
+	t := r.test
+	var want *testApp
+	if t != nil {
+		t.mu.Lock()
+		if t.app != nil {
+			a := *t.app
+			want = &a
 		}
+		t.mu.Unlock()
 	}
-	img, err := recScreen(id)
+	var w platform.WindowInfo
+	picked := false
+	if list, err := testWins(); err == nil {
+		w, picked, _ = testPick(list, func(id uint64) string { _, e := recWindowProc(id); return e }, want)
+	}
+	if picked && w.ID != want.ID { // the app's window opened again: follow the new one
+		t.mu.Lock()
+		if t.app != nil {
+			t.app.ID = w.ID
+		}
+		t.mu.Unlock()
+	}
+	var img *image.RGBA
+	err := errors.New("not captured")
+	if picked {
+		img, err = recCapture(w.ID)
+	}
+	if err != nil || img == nil {
+		img, err = recScreen(w.ID) // its screen (0: the main one) when the window itself can't be
+	}
+	title := w.Title
 	if err != nil || img == nil {
 		return testFrame{}, false
 	}

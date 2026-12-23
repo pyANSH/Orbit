@@ -3,7 +3,7 @@
 // the templates and checks, recordings' names.
 import { describe, expect, it } from 'vitest';
 import { cancellable, isWebLink, jobOne, kindBadges, linkLabel, meetingRoutineOf, newRoutine, recordingOk, routineChip, routineOne, routineProblem,
-  routinesOf, TEMPLATES, tidy, titleFromFile, whenWords } from '../src/lib/meetroutines';
+  routinesOf, TEMPLATES, testWindowLabel, testWindowsOf, tidy, titleFromFile, whenWords } from '../src/lib/meetroutines';
 import { matches, meetingOne } from '../src/lib/meetings';
 
 describe('routines and hand-offs made safe', () => {
@@ -90,5 +90,22 @@ describe('templates and checks', () => {
     expect(['a.txt', 'b', 'c.wav.exe'].some(recordingOk)).toBe(false);
     expect(titleFromFile('Shop_test  run.mov')).toBe('Shop test run');
     expect(titleFromFile('.mp3')).toBe('Recording');
+  });
+});
+
+describe('the app to test', () => {
+  it('lists the apps likely under test first, then minimised ones, then the tools', () => {
+    const l = testWindowsOf({ windows: [
+      { id: '1', title: 'orbit', app: 'T3 Code', tool: true },
+      { id: '2', title: 'Old', app: 'Notepad', min: true },
+      { id: '3', title: 'Orbithread', app: 'Orbithread' },
+      { id: '', title: 'bad' }, 'junk',
+      { id: '4', title: 'Shop', app: 'Microsoft Edge' },
+    ] });
+    expect(l.map((w) => w.id)).toEqual(['3', '4', '2', '1']);
+    expect(testWindowsOf(null)).toEqual([]);
+    expect(testWindowLabel(l[0])).toBe('Orbithread');
+    expect(testWindowLabel(l[1])).toBe('Microsoft Edge: Shop');
+    expect(testWindowLabel(l[2])).toBe('Notepad: Old (minimised)');
   });
 });

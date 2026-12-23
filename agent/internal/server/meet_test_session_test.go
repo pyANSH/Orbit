@@ -28,13 +28,13 @@ func solid(c uint8) *image.RGBA {
 // began to 2 s after) and its moment's frame; a cue within 8 s adds to that issue; the key marks another one.
 func TestTestSessionIssues(t *testing.T) {
 	re := newRecEnv(t)
-	oldScreen, oldLocked, oldWins, oldWait := recScreen, recLocked, recWindows, testSheetWait
-	t.Cleanup(func() { recScreen, recLocked, recWindows, testSheetWait = oldScreen, oldLocked, oldWins, oldWait })
+	oldScreen, oldLocked, oldWins, oldWait := recScreen, recLocked, testWins, testSheetWait
+	t.Cleanup(func() { recScreen, recLocked, testWins, testSheetWait = oldScreen, oldLocked, oldWins, oldWait })
 	testSheetWait = 0
 	shade := uint8(0)
 	recScreen = func(uint64) (*image.RGBA, error) { shade += 40; return solid(shade), nil }
 	recLocked = func() bool { return false }
-	recWindows = func() ([]platform.WindowInfo, error) {
+	testWins = func() ([]platform.WindowInfo, error) {
 		return []platform.WindowInfo{{ID: 1, Title: "Old", Minimized: true}, {ID: 2, Title: "Shop – Checkout"}}, nil
 	}
 	dir := t.TempDir()

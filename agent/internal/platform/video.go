@@ -113,6 +113,13 @@ type KeyStroke struct {
 	Ext, Up  bool
 }
 
+// ownWindowListed: a window of Orbit's own process is listed only when it is the dashboard's main window (dashboard;
+// 0: none open, or the tray flyout), and only for ListTestWindows (withDashboard): the island, overlays and other
+// helper windows never are.
+func ownWindowListed(id, dashboard uint64, withDashboard bool) bool {
+	return withDashboard && dashboard != 0 && id == dashboard
+}
+
 // WindowID formats a window id as in the protocol (hex HWND); ParseWindowID reads it back.
 func WindowID(id uint64) string { return strconv.FormatUint(id, 16) }
 

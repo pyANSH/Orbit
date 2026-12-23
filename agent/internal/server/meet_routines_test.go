@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"orbit/internal/meetroutine"
+	"orbit/internal/voice"
 )
 
 func TestWSLPath(t *testing.T) {
@@ -203,5 +205,46 @@ func TestReportSplit(t *testing.T) {
 	json.Unmarshal(b, &got)
 	if !got.FromIssues || len(got.Stories) != 0 || len(got.Issues) != 1 || got.Issues[0].Actual != "it crashes" || got.Issues[0].Shots[0] != "issue-01-1-00-00-03.jpg" {
 		t.Fatalf("fallback %s", b)
+	}
+}
+
+// The issues the report found that nobody marked go to issues.json with their time, what was said then and the flow
+// screenshots of that moment; one said by a marked issue is that issue, and one by another found issue is dropped.
+func TestReportMerge(t *testing.T) {
+	dir := t.TempDir()
+	issuesWrite(dir, []testIssue{{N: 1, At: 10, Said: "it crashes", Shots: []string{"issue-01-1-00-00-10.jpg"}, Source: "voice"}})
+	r := voice.Rate
+	d := recDone{dir: dir, kind: "test",
+		lines: []voice.Line{{From: 5 * r, Text: "it crashes"}, {From: 50 * r, Text: "I open the cart."}, {From: 58 * r, Text: "Why is the total zero?"}},
+		shots: []recShot{{"shots/0001.jpg", 0}, {"shots/issue-01-1-00-00-10.jpg", 10 * r}, {"shots/0002.jpg", 20 * r},
+			{"shots/0003.jpg", 50 * r}, {"shots/0004.jpg", 65 * r}, {"shots/0005.jpg", 90 * r}}}
+	reply := "# Checkout\n\n```json\n" + `{"stories":[],"issues":[` +
+		`{"n":1,"at":10,"title":"Crash","steps":[],"shots":[]},` +
+		`{"n":2,"at":13,"title":"Crash again","steps":[],"shots":[]},` +
+		`{"n":3,"at":58,"title":"Total is zero","steps":[],"shots":[]},` +
+		`{"n":4,"at":62,"title":"Zero total","steps":[],"shots":[]},` +
+		`{"n":5,"title":"No time","steps":[],"shots":[]},` +
+		`{"n":1,"at":200,"title":"Late","steps":[],"shots":[]}]}` + "\n```\n"
+	reportSave(d, reply)
+	list := issuesRead(dir)
+	if len(list) != 3 || list[0].N != 1 || list[1].N != 3 || list[2].N != 6 {
+		t.Fatalf("issues %+v", list)
+	}
+	if f := list[1]; f.Source != "report" || f.At != 58 || f.Said != "I open the cart. Why is the total zero?" ||
+		!slices.Equal(f.Shots, []string{"0003.jpg", "0004.jpg"}) {
+		t.Fatalf("found %+v", f)
+	}
+	if f := list[2]; !slices.Equal(f.Shots, []string{"0005.jpg"}) { // none within the moment: the nearest
+		t.Fatalf("late %+v", f)
+	}
+	var got report
+	b, _ := os.ReadFile(filepath.Join(dir, reportFile))
+	json.Unmarshal(b, &got)
+	var ns []int
+	for _, is := range got.Issues {
+		ns = append(ns, is.N)
+	}
+	if !slices.Equal(ns, []int{1, 3, 5, 6}) || !slices.Equal(got.Issues[1].Shots, []string{"0003.jpg", "0004.jpg"}) {
+		t.Fatalf("report %s", b)
 	}
 }
