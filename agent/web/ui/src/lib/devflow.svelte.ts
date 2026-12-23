@@ -104,14 +104,6 @@ export const runCommand = (dev: string, name: string, onChunk: (s: string) => vo
 export const stopCommand = (dev: string, job: string) => post(`/api/devices/${enc(dev)}/commands/jobs/${enc(job)}/stop`);
 
 
-// ---- watch a process (28.3) ----
-
-export interface ProcWatch { id: string; name: string; since: string }
-export const listProcs = () => api<{ procs: { name: string; count: number }[] }>('/api/procs');
-export const procWatches = () => api<{ watches: ProcWatch[] }>('/api/procs/watch');
-export const watchProc = (name: string) => post<ProcWatch>('/api/procs/watch', { name });
-export const unwatchProc = (id: string) => api(`/api/procs/watch/${enc(id)}`, { method: 'DELETE' });
-
 // ---- wake to coding (28.4) ----
 
 export interface CodeStep { step?: 'wake' | 'wait' | 'launch' | 'screen'; sec?: number; command?: string; ok?: boolean; launched?: boolean; error?: string }
