@@ -258,6 +258,9 @@ Beyond `notify`, agents (through Orbit's MCP server, docs/PROTOCOL.md 40) can:
 - **question** — the same, with up to 6 answer buttons and/or a text box (`allowText`; always on without options).
   It never opens a window: an urgent sticky island card (the first two answers and Open) and a toast until it is
   answered or expires.
+- **question forms** (PROTOCOL 61) — one question with several questions in it (`questions`, at most 8), each with
+  its own buttons and text box, answered together with one Send. Agents put their open questions in one form
+  instead of asking one after another.
 - **Titles stay short**: a title over 90 characters becomes its first sentence (or its words up to the limit with
   "…") and the full text leads the body, so nothing overflows the island card or the phone's call screen. The MCP
   tools tell agents to keep the question / title to one short line and put the context in `details`. The agent waits for the answer (any device); questions expire

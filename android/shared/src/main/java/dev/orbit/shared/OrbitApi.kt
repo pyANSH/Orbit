@@ -609,6 +609,11 @@ class OrbitApi(
         exchange("POST", "/api/agent/messages/${queryEscape(id)}/answer", readTimeoutMs = 15_000, idempotent = false,
             write = jsonBody(encodeJson(AgentAnswerRequest(answer)))) { conn -> decodeVault<AgentMsg>(conn) }
 
+    /** Answers an open form (PROTOCOL 61), one answer per question, all together. Not replayed, like [agentAnswer]. */
+    suspend fun agentAnswers(id: String, answers: List<String>): ApiResult<AgentMsg> =
+        exchange("POST", "/api/agent/messages/${queryEscape(id)}/answer", readTimeoutMs = 15_000, idempotent = false,
+            write = jsonBody(encodeJson(AgentFormAnswerRequest(answers)))) { conn -> decodeVault<AgentMsg>(conn) }
+
     /**
      * Has the PC write down a spoken answer to open question [id]: [pcm] is 16 kHz mono 16-bit PCM, at most
      * [AgentSpeech.MAX_BYTES]. → the text and the answer it named, if any (never sent as the answer). 503 = no speech model on that PC; 422 nothing

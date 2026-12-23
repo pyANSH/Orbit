@@ -10,6 +10,10 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 
 ### What you will notice
 
+- **An agent's questions in one form.** When an agent has several open questions, Orbithread shows them together:
+  each question with its own answer buttons (and a box to type your own), sent with one **Send**. The dashboard and
+  the Android app show the whole form; the island's card opens it. Older apps and the iPhone show the first question
+  and say where to answer the rest.
 - **Back to your agent's chat.** A message, question or report from an agent running in T3 Code has an
   **Open in T3 Code** button on the island, the toast and in the Agent inbox: your PC wakes its screen and opens
   that very chat (after you sign in, if it was locked).

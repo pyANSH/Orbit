@@ -39,6 +39,8 @@ type fakeOrbit struct {
 	vault     map[string][]byte // Orbit Notes, by path
 	agentMsgs []map[string]any  // posted agent messages
 	answer2   string            // the answer a question gets on its first poll
+	form      []any             // the last form posted (questions), echoed back like Orbit stores it
+	answers2  []string          // … and its answers on the first poll
 	callBody  map[string]any    // the last /call request
 	atPC      *bool             // GET /api/x/v1/presence answers this (nil: 404, an older Orbit)
 	quiet     map[string]any    // added to what notify, island and a posted agent message answer (quiet hours, muted)

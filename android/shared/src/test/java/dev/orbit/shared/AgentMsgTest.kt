@@ -36,6 +36,26 @@ class AgentMsgTest {
         assertEquals("Answered “Yes” on Pixel", AgentMsgs.stateLabel(list.messages[2], now))
     }
 
+    // A form (PROTOCOL 61): its questions and answers decode; every question needs an answer it allows.
+    @Test fun formsDecodeAndCheckTheirAnswers() {
+        val m = decodeJsonOrNull<AgentMsg>(
+            """{"id":"f1","kind":"question","title":"Release plan","body":"for old apps","details":"Two things.","options":["Ship it","Wait"],
+               "questions":[{"question":"Deploy?","options":["Ship it","Wait"]},{"question":"Region?","details":"EU is quieter.","allowText":true}],
+               "state":"open","expires":"2026-11-14T10:05:00Z","created":"2026-11-14T09:59:00Z"}""",
+        )!!
+        assertTrue(m.isForm)
+        assertEquals("Two things.", m.details)
+        assertFalse(m.questions[0].takesText)
+        assertTrue(m.questions[1].takesText)
+        assertNull(AgentMsgs.formProblem(m, listOf("Ship it", "Asia"), now))
+        assertEquals("Answer question 2 first", AgentMsgs.formProblem(m, listOf("Ship it", " "), now))
+        assertEquals("Question 1: choose one of its answers", AgentMsgs.formProblem(m, listOf("Maybe", "EU"), now))
+        assertEquals("Answer every question", AgentMsgs.formProblem(m, listOf("Ship it"), now))
+        val done = m.copy(state = "answered", answers = listOf("Ship it", ""), answeredBy = "Pixel")
+        assertEquals("Answered 2 questions on Pixel", AgentMsgs.stateLabel(done, now))
+        assertFalse(q("plain", "2026-11-14T09:59:00Z").isForm)
+    }
+
     @Test fun deleteAllKeepsTheOpenQuestions() {
         val items = AgentMsgs.merge(mapOf("pc1" to ("Desk" to listOf(
             q("1", "2026-11-14T09:59:00Z"), q("2", "2026-11-14T09:00:00Z", state = "answered"), alert("3", "2026-11-14T08:00:00Z").copy(state = "done"),
