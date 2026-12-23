@@ -155,6 +155,8 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 
 ### Fixed
 
+- **Meetings list: a meeting's length no longer runs over "Recording now".** "under a minute" was wider than its
+  column and was drawn over the red "Recording now" of the meeting being recorded; it now wraps in its column.
 - **Every routine can be picked for a new test session or recording.** **Hand to** listed only the routines that
   were on, from the list read when the page opened, so a routine turned off (or added since) couldn't be picked, even
   though Orbithread hands a recording to any routine chosen for it. It now lists them all (those off marked "(off)")

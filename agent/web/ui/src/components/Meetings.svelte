@@ -459,9 +459,10 @@
   .open { flex: 1; min-width: 0; display: flex; gap: 14px; align-items: flex-start; text-align: left; padding: 12px 4px 12px 14px; border-radius: 0; }
   .open:hover { background: color-mix(in srgb, var(--raised) 60%, transparent); }
   .open:focus-visible { outline: 2px solid color-mix(in srgb, var(--live) 70%, transparent); outline-offset: -2px; }
-  .when { display: grid; gap: 2px; width: 66px; flex: none; padding-top: 1px; white-space: nowrap; }
-  .when b { font-weight: 500; font-size: 13px; font-variant-numeric: tabular-nums; }
-  .when small { color: var(--faint); font-size: 12px; }
+  /* the time and the length: a long length ("under a minute") wraps in its column, never over the title or "Recording now" beside it */
+  .when { display: grid; gap: 2px; width: 66px; flex: none; padding-top: 1px; min-width: 0; }
+  .when b { font-weight: 500; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .when small { color: var(--faint); font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; }
   .what { display: grid; gap: 3px; min-width: 0; }
   .what strong { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tl { display: flex; align-items: center; gap: 6px; min-width: 0; }
