@@ -138,9 +138,6 @@ func TestRoutineJobs(t *testing.T) {
 	if line := jobLine(j); line != "‘Checkout test’: 1 of 2 issues fixed, 1 need you" {
 		t.Fatalf("notification %q", line)
 	}
-	if w := re.xreq("POST", "/api/x/v1/meeting/jobs/update", tok, `{"id":"`+took.ID+`","state":"done"}`); w.Code != 409 {
-		t.Fatalf("updated once finished: %d", w.Code)
-	}
 
 	// by hand: the other routine, then cancelled from the page
 	if code, body := re.call("POST", "/api/meeting/routines/hand", `{"meeting":"`+filepath.Base(dir)+`","routine":"agreed"}`); code != 200 {

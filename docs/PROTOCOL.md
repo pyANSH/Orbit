@@ -8033,8 +8033,13 @@ routine's name) and `routine state`.
 routine.json: {"id":"<meeting folder>:<routine id>","routine":"fix","routineName":"…","meeting":"<meeting folder>",
   "state":"waiting"|"taken"|"done"|"partial"|"failed"|"cancelled","created":"…","takenAt":null,"takenBy":"",
   "doneAt":null,"summary":"","links":[],"issues":[{"n":1,"state":"fixed"|"skipped"|"needs-human"|"open","note":""}],
-  "updated":"…","title":"…","date":"…","kind":"test","project":"…","count":5}
+  "updated":"…","title":"…","date":"…","kind":"test","project":"…","count":5,"dismissed":false}
 ```
+
+A job is `waiting` until an agent takes it, then `taken` until an update ends it `done`, `partial` or `failed`. A
+partial or failed job isn't over: an agent may take it again by its id (`taken`, `doneAt` cleared) or update it
+(`working` takes it back; `done`, `partial` and `failed` end it again), and the user may settle it (below).
+`dismissed` (the user's Dismiss) keeps it as it is but takes it out of "needs you"; any later change clears it.
 
 `id` and `meeting` are the folder's name when the job was made; a job is found by its `id` or by
 `<the folder's name now>:<routine id>`.
@@ -8052,15 +8057,24 @@ Agents call `/api/x/v1/meeting/jobs`, `…/take` and `…/update` with the token
 ```
 GET  /api/meeting/jobs[?state=waiting (default)|taken|done|…|all]
   → {"jobs":[{"id","meeting","title","date","kind","routine","routineName","state","project","issues" (count),
-              "fixed","needsHuman","takenBy"?,"takenAt"?,"doneAt"?,"summary"?,"links"?}]}
+              "fixed","needsHuman","takenBy"?,"takenAt"?,"doneAt"?,"summary"?,"links"?,"dismissed"?}]}
 POST /api/meeting/jobs/take {"id"?,"by"?} → {"id","brief" (handoff.md),"folder"}
-     no id: the oldest waiting, else the oldest taken one with no word for 6 h. 409 "Nothing is waiting", or for an id
-     that is taken (and heard of in the last 6 h) or ended; 404 no such job
+     no id: the oldest waiting, else the oldest taken one with no word for 6 h. An id may also name a partial or
+     failed job (taken again). 409 "Nothing is waiting", or for an id that is taken (and heard of in the last 6 h),
+     done or cancelled; 404 no such job
 POST /api/meeting/jobs/update {"id","state":"working"|"done"|"partial"|"failed","summary"?,"links"?:[http(s) URLs, ≤10],
-     "issues"?:[{"n","state","note"}]} → the list item. Only for a taken job (409 otherwise). "working" keeps it taken
-     and counts as word from the agent; issues are merged by n.
+     "issues"?:[{"n","state","note"}]} → the list item. For a taken, partial or failed job (409 otherwise).
+     "working" keeps it taken (takes a partial or failed one back) and counts as word from the agent; issues are
+     merged by n.
 POST /api/meeting/jobs/cancel (local) {"id"} → the list item (409 when it has ended)
+POST /api/meeting/jobs/settle (local) {"id","do":"done"|"again"|"dismiss"} → the list item. Only for a partial or
+     failed job (409 otherwise). done: Mark done (state done); again: Send back to the agent (waiting, taken and done
+     cleared, the issues keep their states, so a scheduled agent picks it up); dismiss: it no longer needs the user.
 ```
+
+The page shows a job's state the same way on the meetings list, the meeting and the Routines dialog: Waiting, With
+agent, Done 4 of 5, Done 4 of 5 · needs you (partial), Needs you (failed), Partly done 4 of 5 or Failed (dismissed),
+Cancelled. A partial or failed job's card and its Hand-offs entry have Mark done, Send back to the agent and Dismiss.
 
 Done, partial and failed tell the owner as an agent's notification does (feed, toast here unless Do Not Disturb, the
 other devices): title the routine's name, text "‘<title>’: 4 of 5 issues fixed" (", N need you"), the first link after

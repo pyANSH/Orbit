@@ -155,6 +155,11 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 
 ### Fixed
 
+- **A hand-off that ended partial no longer stays "needs you" for good.** The agent that does the rest can take it
+  again by its id and report on it (`meeting_job_take`, `meeting_job_update`), and you can answer it yourself: the
+  hand-off card on the meeting and its entry under Hand-offs in Routines have **Mark done**, **Send back to the
+  agent** (waiting again, so a scheduled agent picks it up; its issues keep their states) and **Dismiss**. Its status
+  reads the same on the meetings list, the meeting and the Routines dialog.
 - **Security: a paired device could write outside the screen clipboard's folder.** A device with screen control
   could name a staging folder like `../../.ssh` and drop a new file there. The folder name must now be the one the
   sending PC makes. Other checks from code scanning: bounded number parsing, unbiased window ids, a Secure session

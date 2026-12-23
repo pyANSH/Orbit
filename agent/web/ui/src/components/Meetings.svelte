@@ -24,7 +24,7 @@
   import { byDay, clock, firstLine, getMeeting, getMeetings, lengthWords, longDate, matches, nowWords, rowState, setLine, soundDate,
     whichMeeting, withWords, type Meeting, type RowState } from '../lib/meetings';
   import { toggleMeet } from '../lib/meetkeys';
-  import { cancelJob, cancellable, getRoutines, handTo, kindBadges, linkLabel, routineChip, type Routine } from '../lib/meetroutines';
+  import { cancelJob, cancellable, getRoutines, handTo, kindBadges, linkLabel, routineChip, settleActs, settleJob, settleSaid, type Routine, type Settle } from '../lib/meetroutines';
   import { hereWay, markBroken, paperHtml, savePdf } from '../lib/notepdf';
   import { nextSpeed, soundPlayer, speedLabel } from '../lib/fileview';
   import { fileUrl, parentOf, shownProps, vault, vaultLive, type Note } from '../lib/notes.svelte';
@@ -194,6 +194,7 @@
   const actLabel: Record<NonNullable<RowState['act']>, string> = { notes: 'Write notes', continue: 'Continue', stop: 'Stop', now: 'Write notes now', again: 'Read again' };
   const hand = (m: Meeting, r: Routine) => act(`hand:${m.id}`, () => handTo(m.id, r.id), `Handed to ‘${r.name}’`);
   const cancelHand = (m: Meeting) => m.routine && act(`hand:${m.id}`, () => cancelJob(m.routine!.id), 'Hand-off cancelled');
+  const settleHand = (m: Meeting, how: Settle) => m.routine && act(`hand:${m.id}`, () => settleJob(m.routine!.id, how), settleSaid[how]);
   const handable = $derived(cur && routinesOn && !cur.recording && cur.notes ? routines.filter((r) => r.on) : []);
   const menuItems = $derived<Item[]>(cur ? [
     ...handable.map((r, i) => ({ label: r.name || 'Untitled routine', icon: 'send', head: i === 0 ? 'Hand to routine' : undefined, run: () => hand(cur!, r) })),
@@ -346,6 +347,7 @@
             <p class="hl"><Icon name="send" size={15} /><span class="grow">Handed to <b>{r.routineName || 'a routine'}</b></span><span class="rchip {c.tone}">{c.text}</span>
               {#if cancellable(r.state)}<button type="button" class="btn sm ghost press" disabled={!!busy} onclick={() => cancelHand(cur!)}>Cancel</button>{/if}</p>
             {#if r.summary}<p class="hs">{r.summary}</p>{/if}
+            {#if settleActs(r).length}<p class="hx">{#each settleActs(r) as a (a.do)}<button type="button" class="btn sm press" class:ghost={a.do !== 'done'} disabled={!!busy} onclick={() => settleHand(cur!, a.do)}>{a.label}</button>{/each}</p>{/if}
             {#if r.links.length}<p class="hk">{#each r.links as l (l)}<a href={l} target="_blank" rel="noopener noreferrer"><Icon name="external" size={13} />{linkLabel(l)}</a>{/each}</p>{/if}
           </div>
         {/if}
@@ -477,6 +479,7 @@
   .hl b { font-weight: 600; }
   .hs { color: var(--muted); line-height: 1.45; white-space: pre-line; }
   .hk { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+  .hx { display: flex; flex-wrap: wrap; gap: 6px; }
   .hk a { display: inline-flex; align-items: center; gap: 5px; color: var(--live); text-decoration: none; }
   .hk a:hover { text-decoration: underline; }
   .who { color: var(--muted); font-size: 12px; }

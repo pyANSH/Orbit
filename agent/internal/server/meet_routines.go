@@ -34,12 +34,16 @@ import (
 // the Meetings database gets the properties "routine" (the routine's name) and "routine state". A job is waiting
 // until an agent takes it (meeting_job_take, through the MCP server), then taken until it says done, partial or
 // failed (meeting_job_update; "working" only says it is still on it). A job taken more than jobStale ago with no
-// update since may be taken again. Done, partial and failed notify the owner as agents' notifications do.
+// update since may be taken again. Done, partial and failed notify the owner as agents' notifications do. A partial
+// or failed job isn't over: an agent may take it again by its id (it is taken again) or update it (working takes it
+// back; done, partial and failed say how it ended now), and the user may mark it done, send it back to the agents
+// (waiting again, its issues as they are) or dismiss it (it stays as it is, without "needs you").
 //
 //	GET  /api/meeting/routines        (local) → {routines, jobs, agentPrompt}
 //	PUT  /api/meeting/routines        (local) {routines} → {routines, jobs, agentPrompt}
 //	POST /api/meeting/routines/hand   (local) {meeting, routine} → job
 //	POST /api/meeting/jobs/cancel     (local) {id} → job
+//	POST /api/meeting/jobs/settle     (local) {id, do: done|again|dismiss} → job (a partial or failed one)
 //	GET  /api/meeting/jobs            (local) [?state=waiting|all] → {jobs}
 //	POST /api/meeting/jobs/take       (local) {id?, by} → {id, brief, folder}; 409 none waiting, or taken
 //	POST /api/meeting/jobs/update     (local) {id, state, summary?, links?, issues?} → job
@@ -78,6 +82,7 @@ func init() {
 		s.mux.Handle("PUT /api/meeting/routines", s.localOnly(s.routinesPut))
 		s.mux.Handle("POST /api/meeting/routines/hand", s.localOnly(s.routinesHand))
 		s.mux.Handle("POST /api/meeting/jobs/cancel", s.localOnly(s.jobsCancel))
+		s.mux.Handle("POST /api/meeting/jobs/settle", s.localOnly(s.jobsSettle))
 		s.mux.Handle("GET /api/meeting/jobs", s.localOnly(s.meetJobsList))
 		s.mux.Handle("POST /api/meeting/jobs/take", s.localOnly(s.jobsTake))
 		s.mux.Handle("POST /api/meeting/jobs/update", s.localOnly(s.jobsUpdate))
@@ -108,6 +113,8 @@ type routineJob struct {
 	Kind    string     `json:"kind,omitempty"`
 	Project string     `json:"project,omitempty"`
 	Count   int        `json:"count,omitempty"` // issues in the brief
+	// Dismissed: the user dismissed a partial or failed job (it no longer needs them); any later change ends it
+	Dismissed bool `json:"dismissed,omitempty"`
 }
 
 // jobIssue is one issue's state in a job.
@@ -136,6 +143,7 @@ type meetJobView struct {
 	DoneAt      *time.Time `json:"doneAt,omitempty"`
 	Summary     string     `json:"summary,omitempty"`
 	Links       []string   `json:"links,omitempty"`
+	Dismissed   bool       `json:"dismissed,omitempty"`
 }
 
 // routineRow is the hand-off a meetings list row shows: its job id, routine, state and outcome.
@@ -148,6 +156,7 @@ type routineRow struct {
 	Links       []string `json:"links,omitempty"`
 	Fixed       int      `json:"fixed"`
 	Total       int      `json:"total"`
+	Dismissed   bool     `json:"dismissed,omitempty"`
 }
 
 // jobLatest is the row's hand-off: the newest not cancelled, else the newest (nil: none). jobs: oldest first.
@@ -163,7 +172,7 @@ func jobLatest(jobs []meetJobView) *routineRow {
 		}
 	}
 	return &routineRow{ID: pick.ID, Routine: pick.Routine, RoutineName: pick.RoutineName, State: pick.State,
-		Summary: pick.Summary, Links: pick.Links, Fixed: pick.Fixed, Total: pick.Issues}
+		Summary: pick.Summary, Links: pick.Links, Fixed: pick.Fixed, Total: pick.Issues, Dismissed: pick.Dismissed}
 }
 
 // jobAt is a job found on disk: its folder and files.
@@ -175,7 +184,7 @@ type jobAt struct {
 func (j jobAt) view() meetJobView {
 	v := meetJobView{ID: j.ID, Meeting: filepath.Base(j.dir), Title: j.Title, Date: j.Date, Kind: nonEmpty(j.Kind, meetKindMeeting),
 		Routine: j.Routine, RoutineName: j.RoutineName, State: j.State, Project: j.Project, Issues: j.Count,
-		TakenBy: j.TakenBy, TakenAt: j.TakenAt, DoneAt: j.DoneAt, Summary: j.Summary, Links: j.Links}
+		TakenBy: j.TakenBy, TakenAt: j.TakenAt, DoneAt: j.DoneAt, Summary: j.Summary, Links: j.Links, Dismissed: j.Dismissed}
 	for _, is := range j.Issues {
 		switch is.State {
 		case "fixed":
@@ -743,6 +752,55 @@ func (s *Server) jobsCancel(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, j.view())
 }
 
+// jobsSettle is the user's answer to a partial or failed job: done (Mark done), again (Send back to the agent: waiting,
+// so a scheduled agent picks it up; its issues keep their states) or dismiss (it no longer needs them).
+func (s *Server) jobsSettle(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ID string `json:"id"`
+		Do string `json:"do"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	switch in.Do {
+	case "done", "again", "dismiss":
+	default:
+		writeErr(w, http.StatusBadRequest, "do is done, again or dismiss")
+		return
+	}
+	v := s.voice()
+	jobsMu.Lock()
+	j, ok := v.jobFind(in.ID)
+	switch {
+	case !ok:
+		jobsMu.Unlock()
+		writeErr(w, http.StatusNotFound, "There's no such hand-off")
+		return
+	case !jobUnfinished(j.State):
+		jobsMu.Unlock()
+		writeErr(w, http.StatusConflict, "That hand-off is "+j.State+": only a partial or failed one can be settled")
+		return
+	}
+	now := time.Now().UTC()
+	switch in.Do {
+	case "done":
+		j.State, j.DoneAt, j.Updated, j.Dismissed = jobDone, &now, &now, false
+	case "again":
+		j.State, j.TakenAt, j.TakenBy, j.DoneAt, j.Updated, j.Dismissed = jobWaiting, nil, "", nil, nil, false
+	case "dismiss":
+		j.Dismissed = true
+	}
+	err := v.jobSave(j)
+	jobsMu.Unlock()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, recErr(err).Error())
+		return
+	}
+	logf("meeting routines: the user settled a hand-off (%s)", in.Do)
+	v.s.events.PublishLocal("meeting-jobs", map[string]string{"id": j.ID, "state": j.State})
+	writeJSON(w, http.StatusOK, j.view())
+}
+
 func (s *Server) meetJobsList(w http.ResponseWriter, r *http.Request) {
 	state := nonEmpty(r.URL.Query().Get("state"), jobWaiting)
 	jobs := []meetJobView{}
@@ -771,6 +829,10 @@ func jobTakeable(j routineJob, now time.Time) bool {
 	return j.State == jobWaiting || j.State == jobTaken && now.Sub(jobLast(j)) > jobStale
 }
 
+// jobUnfinished: a job that ended partial or failed, which an agent may take again by its id or update, and the user
+// may settle (Mark done, Send back, Dismiss).
+func jobUnfinished(state string) bool { return state == jobPartial || state == jobFailed }
+
 func (s *Server) jobsTake(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		ID string `json:"id"`
@@ -791,7 +853,7 @@ func (s *Server) jobsTake(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusNotFound, "There's no such hand-off")
 			return
 		}
-		if !jobTakeable(j.routineJob, now) {
+		if !jobTakeable(j.routineJob, now) && !jobUnfinished(j.State) {
 			writeErr(w, http.StatusConflict, "That hand-off is "+j.State+" already")
 			return
 		}
@@ -812,7 +874,7 @@ func (s *Server) jobsTake(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "Couldn't read the hand-off's brief")
 		return
 	}
-	j.State, j.TakenAt, j.TakenBy, j.Updated = jobTaken, &now, by, nil
+	j.State, j.TakenAt, j.TakenBy, j.Updated, j.DoneAt, j.Dismissed = jobTaken, &now, by, nil, nil, false
 	if err := v.jobSave(j); err != nil {
 		writeErr(w, http.StatusInternalServerError, recErr(err).Error())
 		return
@@ -862,12 +924,22 @@ func (s *Server) jobsUpdate(w http.ResponseWriter, r *http.Request) {
 		jobsMu.Unlock()
 		writeErr(w, http.StatusNotFound, "There's no such hand-off")
 		return
-	case j.State != jobTaken:
+	case j.State != jobTaken && !jobUnfinished(j.State):
 		jobsMu.Unlock()
 		writeErr(w, http.StatusConflict, "That hand-off isn't taken (it is "+j.State+"): take it first")
 		return
 	}
 	now := time.Now().UTC()
+	if j.State != jobTaken { // partial or failed: the agent is on it again
+		j.State, j.DoneAt = jobTaken, nil
+		if j.TakenAt == nil {
+			j.TakenAt = &now
+		}
+		if by := cleanText(s.callerOf(r).name, 80); by != "" && j.TakenBy == "" {
+			j.TakenBy = by
+		}
+	}
+	j.Dismissed = false
 	if in.Summary != nil {
 		j.Summary = cutText(strings.TrimSpace(*in.Summary), jobSummary)
 	}

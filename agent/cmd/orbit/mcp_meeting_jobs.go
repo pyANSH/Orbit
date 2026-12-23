@@ -36,7 +36,8 @@ var mcpMeetingJobTools = []map[string]any{
 		"inputSchema": schema(map[string]any{"state": map[string]any{"type": "string", "enum": []string{"waiting", "all"},
 			"default": "waiting", "description": "waiting: only those nobody has taken yet; all: every state."}}),
 		"annotations": map[string]any{"readOnlyHint": true}},
-	{"name": "meeting_job_take", "description": "Claim a meeting hand-off (the oldest waiting one, or the one with id) " +
+	{"name": "meeting_job_take", "description": "Claim a meeting hand-off (the oldest waiting one, or the one with id; " +
+		"with an id you may also take one that ended partial or failed, to finish it: it is with you again) " +
 		"and get its brief: the routine's instructions, the project folder, the meeting's report or notes, the issues " +
 		"with their screenshots and the steps to follow. Read every screenshot path in the brief with your " +
 		"image-reading tool, work in the project folder it names, and use subagents per issue when there are many. " +
@@ -45,7 +46,9 @@ var mcpMeetingJobTools = []map[string]any{
 	{"name": "meeting_job_update", "description": "Report on a meeting hand-off you took: working (still on it), done, " +
 		"partial or failed, with a short summary, links (the pull request) and each issue's state. Anything unclear " +
 		"(a product decision, a missing account, a design choice) is needs-human: never guess. On done, partial or " +
-		"failed the user is told.",
+		"failed the user is told. A hand-off that ended partial or failed may be updated too (working takes it back), " +
+		"so the agent that did the rest can say so. Always end a run with a done, partial or failed update: one that " +
+		"ends without it leaves the hand-off showing as still with an agent.",
 		"inputSchema": schema(map[string]any{
 			"id":      str("The hand-off's id (from meeting_job_take)."),
 			"state":   map[string]any{"type": "string", "enum": jobStates},

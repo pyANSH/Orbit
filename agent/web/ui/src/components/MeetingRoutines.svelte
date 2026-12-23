@@ -4,12 +4,12 @@
   // this project, these instructions, hand to a coding agent". Add one from a template (Fix what testing found, Do
   // what the meeting agreed) or blank, edit, turn off, delete; Copy agent prompt copies the prompt for a scheduled
   // task in T3 Code or Claude Code that picks the hand-offs up through Orbithread's MCP tools. Under them the
-  // hand-offs, with Cancel for those not finished. Saved with PUT /api/meeting/routines (the whole list).
+  // hand-offs, with Cancel for those not finished and Mark done, Send back, Dismiss for those that ended partial or failed. Saved with PUT /api/meeting/routines (the whole list).
   import { onMount } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import Icon from './Icon.svelte';
-  import { cancelJob, cancellable, getRoutines, newRoutine, putRoutines, routineChip, routineProblem, TEMPLATES, WHEN, whenWords,
-    type Routine, type Routines } from '../lib/meetroutines';
+  import { cancelJob, cancellable, getRoutines, jobChip, newRoutine, putRoutines, routineProblem, settleActs, settleJob, settleSaid, TEMPLATES, WHEN, whenWords,
+    type Routine, type Routines, type Settle } from '../lib/meetroutines';
   import { toast, reduced } from '../lib/ui.svelte';
 
   let { onclose }: { onclose: (changed: boolean) => void } = $props();
@@ -59,6 +59,10 @@
   async function cancel(id: string) {
     busy = true;
     try { await cancelJob(id); toast('Hand-off cancelled'); changed = true; await load(); } catch (e) { toast((e as Error).message, { error: true }); } finally { busy = false; }
+  }
+  async function settle(id: string, how: Settle) {
+    busy = true;
+    try { await settleJob(id, how); toast(settleSaid[how]); changed = true; await load(); } catch (e) { toast((e as Error).message, { error: true }); } finally { busy = false; }
   }
   async function copyPrompt() {
     if (!data?.agentPrompt) return;
@@ -138,11 +142,12 @@
         <h4 class="label">Hand-offs</h4>
         <div class="group">
           {#each data.jobs as j (j.id)}
-            {@const c = routineChip({ state: j.state, fixed: 0, total: 0 })}
-            <div class="row">
+            {@const c = jobChip(j)}{@const acts = settleActs(j)}
+            <div class="row jr">
               <span class="grow"><b class="jt">{j.title || j.meeting}</b><small>{[j.routineName, j.issues ? `${j.issues} issue${j.issues === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}</small></span>
               <span class="chipx {c.tone}">{c.text}</span>
               {#if cancellable(j.state)}<button type="button" class="btn sm ghost press" disabled={busy} onclick={() => cancel(j.id)}>Cancel</button>{/if}
+              {#if acts.length}<span class="jacts">{#each acts as a (a.do)}<button type="button" class="btn sm press" class:ghost={a.do !== 'done'} disabled={busy} onclick={() => settle(j.id, a.do)}>{a.label}</button>{/each}</span>{/if}
             </div>
           {/each}
         </div>
@@ -179,6 +184,8 @@
   .del { margin-right: auto; color: var(--danger); }
   .err { color: var(--danger); font-size: 13px; }
   .label { padding: 6px 4px 0; }
+  .jr { flex-wrap: wrap; }
+  .jacts { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; justify-content: flex-end; }
   .chipx { font-size: 12px; color: var(--muted); white-space: nowrap; }
   .chipx.busy { color: var(--text); }
   .chipx.warn { color: var(--warn); }
