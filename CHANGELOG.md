@@ -16,7 +16,7 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   issues"), or press the Orbit shortcut, and the screen from just before is kept with that issue. Afterwards Claude
   writes a test report with user stories, issues and tasks, and adds the problems you described in other words, each
   with its time and the screenshots of that moment. Pick the **App to test** when you start, and only its window is
-  captured, even behind your coding tool; otherwise the window in front is, skipping T3 Code, terminals, the Claude
+  captured, even behind your coding tool (Orbithread's own window can be picked too); otherwise the window in front is, skipping T3 Code, terminals, the Claude
   app, VS Code and Cursor. **Routines** hand
   a meeting to a coding agent: a scheduled task in T3 Code or Claude Code picks it up through Orbit's MCP tools
   (`meeting_job_take`), fixes what was found in the project's folder, opens a pull request and reports back, issue by

@@ -226,7 +226,7 @@ func testCapture(r *meetRun) (testFrame, bool) {
 	}
 	var w platform.WindowInfo
 	picked := false
-	if list, err := recWindows(); err == nil {
+	if list, err := testWins(); err == nil {
 		w, picked, _ = testPick(list, func(id uint64) string { _, e := recWindowProc(id); return e }, want)
 	}
 	if picked && w.ID != want.ID { // the app's window opened again: follow the new one

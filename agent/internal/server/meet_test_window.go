@@ -44,6 +44,10 @@ var testToolTitle = regexp.MustCompile(`(?i)(\bT3 Code$| - Visual Studio Code$| 
 // never listed).
 var testOwnTitle = regexp.MustCompile(`^Orbit(hread)?( (island|call|screen|screen sharing|brightness|control screen|desktop clock|hover area|probe window)|: .*)$`)
 
+// testWins lists the windows a test session may capture: ListWindows with Orbithread's own dashboard window (only
+// its island, overlays and helper windows are left out: the owner may be testing Orbithread itself). Tests replace it.
+var testWins = platform.ListTestWindows
+
 // testApp is the app picked when the test session started.
 type testApp struct {
 	ID          uint64
@@ -118,7 +122,7 @@ func testAppOf(id, name, title string) *testApp {
 		return nil
 	}
 	a := &testApp{ID: n, Name: strings.TrimSpace(name), Title: strings.TrimSpace(title)}
-	if list, err := recWindows(); err == nil {
+	if list, err := testWins(); err == nil {
 		for _, w := range list {
 			if w.ID == n {
 				a.Name, a.Title = w.App, w.Title
@@ -140,7 +144,7 @@ func (s *Server) testWindows(w http.ResponseWriter, r *http.Request) {
 		Tool  bool   `json:"tool"`
 	}
 	out := []win{}
-	list, _ := recWindows() // none where windows can't be listed
+	list, _ := testWins() // none where windows can't be listed
 	for _, x := range list[:min(len(list), maxWindows)] {
 		_, exe := recWindowProc(x.ID)
 		out = append(out, win{ID: platform.WindowID(x.ID), Title: x.Title, App: x.App, Min: x.Minimized,

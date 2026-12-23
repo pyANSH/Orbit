@@ -8121,7 +8121,8 @@ POST /api/voice/meeting/test   (local) {"routine"?:"fix","title"?:"Checkout","so
     power saver, voice off, no such routine)
 GET  /api/voice/meeting/test/windows   (local)
   → 200 {"windows":[{"id":"<window id>","title":"…","app":"…","min":false,"tool":false}]}   (front to back, as 49.9's
-    list; [] where windows can't be listed)
+    list, and Orbithread's own dashboard window too, not the flyout, island or overlays; [] where windows can't be
+    listed)
 ```
 
 Also "Orbit, start testing" (voice command `meeting_test`: "start testing", "start test session", "begin testing";
@@ -8138,7 +8139,7 @@ intent `test_on`).
   the Claude desktop app, VS Code, Cursor, Windsurf, Windows Terminal, consoles, PowerShell, WSL and other terminals
   (iTerm2, Terminal, Warp, Ghostty, Alacritty, WezTerm, kitty…), matched on the program's file name or app name, else
   the title ("… - Visual Studio Code", "Command Prompt", "Administrator: …"); and Orbithread's own island and
-  overlay windows ("Orbit island", "Orbit call", "Orbit: …"). Its screen is captured; none such: the main screen.
+  overlay windows ("Orbit island", "Orbit call", "Orbit: …"; the dashboard's own window is never a tool's). Its screen is captured; none such: the main screen.
   Each frame keeps the captured window's title (an issue's `window`).
 - Screenshots: instead of the meeting window's, the capture above is taken once a second into a
   buffer in memory (last 30 s, at most 40 frames, JPEG, a frame the same as the one before skipped). Every 20 s the

@@ -26,12 +26,12 @@ func solid(c uint8) *image.RGBA {
 // issue's screenshots and adds it to issues.json; a cue within 8 s adds to that issue; the key marks another one.
 func TestTestSessionIssues(t *testing.T) {
 	re := newRecEnv(t)
-	oldScreen, oldLocked, oldWins := recScreen, recLocked, recWindows
-	t.Cleanup(func() { recScreen, recLocked, recWindows = oldScreen, oldLocked, oldWins })
+	oldScreen, oldLocked, oldWins := recScreen, recLocked, testWins
+	t.Cleanup(func() { recScreen, recLocked, testWins = oldScreen, oldLocked, oldWins })
 	shade := uint8(0)
 	recScreen = func(uint64) (*image.RGBA, error) { shade += 40; return solid(shade), nil }
 	recLocked = func() bool { return false }
-	recWindows = func() ([]platform.WindowInfo, error) {
+	testWins = func() ([]platform.WindowInfo, error) {
 		return []platform.WindowInfo{{ID: 1, Title: "Old", Minimized: true}, {ID: 2, Title: "Shop – Checkout"}}, nil
 	}
 	dir := t.TempDir()

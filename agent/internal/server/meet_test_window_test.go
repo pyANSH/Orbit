@@ -15,7 +15,7 @@ import (
 // coding tool's, a terminal's, the Claude app's or one of Orbithread's own overlays.
 func TestTestPick(t *testing.T) {
 	exes := map[uint64]string{1: "T3 Code.exe", 2: "WindowsTerminal.exe", 3: "claude.exe", 4: "Code.exe", 5: "", 6: "msedge.exe",
-		7: "Orbithread.exe", 8: "Orbithread.exe", 9: "", 10: "Cursor", 11: "chrome.exe", 12: "Orbithread.exe"}
+		7: "Orbithread.exe", 8: "Orbithread.exe", 9: "", 10: "Cursor", 11: "chrome.exe", 12: "Orbithread.exe", 13: "orbit.exe"}
 	exeOf := func(id uint64) string { return exes[id] }
 	tools := []platform.WindowInfo{
 		{ID: 1, Title: "orbit-mr-server", App: "T3 Code"},
@@ -53,6 +53,10 @@ func TestTestPick(t *testing.T) {
 		{"minimised: the front one that isn't a tool's", append(append([]platform.WindowInfo{}, tools...), other,
 			platform.WindowInfo{ID: 7, Title: "Orbithread", App: "Orbithread", Minimized: true}),
 			&testApp{ID: 7, Exe: "Orbithread.exe", Name: "Orbithread", Title: "Orbithread"}, 6, false, true},
+		{"Orbithread's own dashboard behind the tools", append(append([]platform.WindowInfo{}, tools...),
+			platform.WindowInfo{ID: 13, Title: "Orbit", App: "Orbit"}, other), nil, 13, false, true},
+		{"Orbithread's own dashboard picked", append(append([]platform.WindowInfo{}, tools...), other,
+			platform.WindowInfo{ID: 13, Title: "Orbit", App: "Orbit"}), &testApp{ID: 13, Exe: "orbit.exe", Name: "Orbit", Title: "Orbit"}, 13, true, true},
 		{"gone: the front one that isn't a tool's", list[:len(list)-1], &testApp{ID: 99, Exe: "Figma.exe", Name: "Figma", Title: "Design"}, 6, false, true},
 	} {
 		w, picked, ok := testPick(c.list, exeOf, c.want)
@@ -71,9 +75,9 @@ func TestTestPick(t *testing.T) {
 // again, and records its title; with it gone, the front screen of a window that isn't a tool's.
 func TestTestCapturePicked(t *testing.T) {
 	re := newRecEnv(t)
-	oldScreen, oldCapture, oldLocked, oldWins, oldProc := recScreen, recCapture, recLocked, recWindows, recWindowProc
+	oldScreen, oldCapture, oldLocked, oldWins, oldProc := recScreen, recCapture, recLocked, testWins, recWindowProc
 	t.Cleanup(func() {
-		recScreen, recCapture, recLocked, recWindows, recWindowProc = oldScreen, oldCapture, oldLocked, oldWins, oldProc
+		recScreen, recCapture, recLocked, testWins, recWindowProc = oldScreen, oldCapture, oldLocked, oldWins, oldProc
 	})
 	var screens, windows []uint64
 	recScreen = func(id uint64) (*image.RGBA, error) { screens = append(screens, id); return solid(10), nil }
@@ -83,7 +87,7 @@ func TestTestCapturePicked(t *testing.T) {
 	recWindowProc = func(id uint64) (uint32, string) { return 1, exes[id] }
 	list := []platform.WindowInfo{{ID: 1, Title: "orbit", App: "T3 Code"}, {ID: 4, Title: "Docs", App: "Microsoft Edge"},
 		{ID: 2, Title: "Orbithread", App: "Orbithread"}}
-	recWindows = func() ([]platform.WindowInfo, error) { return list, nil }
+	testWins = func() ([]platform.WindowInfo, error) { return list, nil }
 	ts := &testRun{app: testAppOf("2", "", "")}
 	if ts.app == nil || ts.app.Exe != "Orbithread.exe" || ts.app.Title != "Orbithread" || ts.app.Name != "Orbithread" {
 		t.Fatalf("app %+v", ts.app)
