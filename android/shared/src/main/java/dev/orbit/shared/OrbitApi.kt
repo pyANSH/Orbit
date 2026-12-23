@@ -736,6 +736,23 @@ class OrbitApi(
             readCapped(conn.inputStream, MAX_VAULT)
         }
 
+    // --- Phone meetings (PhoneMeetings): the phone records, the PC it chose reads and writes the notes ---
+
+    /** GET /api/meeting/phone/routines: the meeting routines that are on, for the Record picker. 404 = an older PC. */
+    suspend fun phoneMeetingRoutines(): ApiResult<PhoneMeetings.Routines> = call("GET", PhoneMeetings.ROUTINES_PATH)
+
+    /**
+     * POST /api/meeting/phone with [body] ([PhoneMeetings.submitBody]) → 202 with the meeting's id. Safe to send again:
+     * the PC answers the same id for the same `client`.
+     */
+    suspend fun phoneMeetingSubmit(body: String): ApiResult<PhoneMeetings.Submitted> =
+        exchange("POST", PhoneMeetings.SUBMIT_PATH, readTimeoutMs = 30_000, idempotent = true, write = jsonBody(body)) { conn ->
+            OrbitJson.decodeFromString(PhoneMeetings.Submitted.serializer(), readCapped(conn.inputStream, MAX_BODY))
+        }
+
+    /** GET /api/meeting/phone/{id}: reading, writing, done or failed. */
+    suspend fun phoneMeetingStatus(id: String): ApiResult<PhoneMeetings.Status> = call("GET", PhoneMeetings.statusPath(id))
+
     private suspend inline fun <reified T> vaultGet(path: String): ApiResult<T> =
         exchange("GET", path, readTimeoutMs = 20_000, write = null) { conn -> decodeVault<T>(conn) }
 

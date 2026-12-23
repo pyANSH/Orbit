@@ -151,6 +151,30 @@ object Messenger {
         return ActionOutcome(true, "Sent $what to $toName")
     }
 
+    /**
+     * One file straight into PC [agentId] (not through home: phone meetings, where the PC that reads it must hold it),
+     * resumable (PROTOCOL 43.1) as [shareFiles] sends. [resumeId]: an upload opened before (the app stopped half way),
+     * gone on with from the PC's offset; [onOpened] gets a new upload's id so the caller can keep it. 404 = a PC
+     * without resumable uploads.
+     */
+    suspend fun uploadTo(
+        context: Context, agentId: String, f: OutFile, resumeId: String?, onOpened: suspend (String) -> Unit, onSent: (Long) -> Unit,
+    ): ApiResult<FileUpload> {
+        val repo = OrbitRepository.get(context)
+        if (resumeId != null) {
+            when (val st = repo.callAgentById(agentId, UPLOAD_CONNECT_TIMEOUT) { uploadStatus(resumeId) }) {
+                is ApiResult.Ok -> return resumable(context, agentId, st.value, f, onSent)
+                is ApiResult.Err -> if (st.code != 404) return st
+            }
+        }
+        val up = when (val r = repo.callAgentById(agentId, UPLOAD_CONNECT_TIMEOUT) { createUpload(f.name, f.size, agentId) }) {
+            is ApiResult.Ok -> r.value
+            is ApiResult.Err -> return r
+        }
+        onOpened(up.uploadId)
+        return resumable(context, agentId, up, f, onSent)
+    }
+
     /** One file to an agent: resumable when it can be, else the old way. */
     private suspend fun upload(context: Context, to: String, f: OutFile, onSent: (Long) -> Unit): Pair<AgentEntry?, ApiResult<FileUpload>> {
         if (f.size >= 0) {
