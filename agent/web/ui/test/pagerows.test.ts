@@ -662,7 +662,7 @@ describe('a feature of several parts', () => {
     expect(['feature:clip-history', 'feature-clip-history', 'feature:dictation', 'feature-dictation', 'feature:sharemouse', 'feature:phone-screen',
       'feature:alerts', 'feature:calendar', 'feature:sync', 'feature:screenshots', 'feature:pc-shots', 'feature:clipboard', 'feature-clipboard'].map(at)).toEqual([
       'features#feature-clipboard', 'features#feature-clipboard', 'feature:voice#', 'feature:voice#',
-      'feature:screen#', 'feature:screen#', 'feature:find#', 'feature:automation#',
+      'feature:screen#', 'feature:screen#', 'features#feature-find', 'feature:automation#',
       'feature:media#', 'feature:files#', 'feature:files#', 'features#feature-clipboard', 'features#feature-clipboard',
     ]);
     expect(['share-how', 'phone-apps', 'c-left', 'i-meet', 'voice-dictate-hold', 'clip-images', 'y-dnd', 'sync', 'clips', 'screen'].map(at)).toEqual([
