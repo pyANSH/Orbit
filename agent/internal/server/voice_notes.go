@@ -339,6 +339,7 @@ func (v *voiceState) notesQuestion(d recDone, o claudecode.Options, at string, s
 	if in := strings.TrimSpace(v.s.cfg.Get().Voice.Meeting.Instructions); in != "" {
 		b.WriteString(meetMine + "\n" + in + "\n\n")
 	}
+	b.WriteString(meetCtxNotes(d.dir)) // what the owner gave for it (meet_context.go)
 	shots, sheets := len(d.shots) > 0, len(sh.list) > 0
 	claudePath := func(p string) string {
 		if lp, err := o.Path(p); err == nil {

@@ -160,7 +160,11 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   conversation: when it starts, Claude reads up on your Orbithread notes and earlier meetings; every few minutes and with
   each question it gets what was said; it remembers what you asked, can read the whole transcript, your earlier
   recorded meetings and your notes, and never invents facts. A question never waits: one asked while Claude reads up
-  goes first. *Instructions for Claude in meetings* (who you are, your role) are part of its instructions, and Claude
+  goes first. *Context for Claude* on the Meetings page takes a text and files (PDF, Word, PowerPoint, text, pictures; at
+  most 30, 30 MB each) before the meeting or during it: Claude reads them first and answers from them instead of
+  searching. They are the folder *Meeting context* in Orbithread Notes, so notes and files put there count too, with the
+  notes they link to; a recorded meeting of a minute or more takes them into its own folder, else they stay until you
+  clear them. *Instructions for Claude in meetings* (who you are, your role) are part of its instructions, and Claude
   Code's own MCP servers can be allowed one by one (none by default). The transcript stays in memory and is dropped
   when the meeting ends; a steady pill on the island (on Windows, a dot with the time at the closed bar's right end) shows it's listening. Hover or tap the pill for **Pause** /
   **Resume** (nothing is heard meanwhile; the transcript says how long it was paused; Claude's conversation stays) and
@@ -275,6 +279,10 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   heavy work for this device*. Over your home network or Tailscale only; it deletes the sound and text when the job ends.
   If it's off, slow or lost, this PC does the work and no words are lost. *Keep Claude out* stops everything that would
   go to Claude ([PROTOCOL.md](PROTOCOL.md) 61).
+- **Permissions and work, on another Windows PC's page** (between two Windows PCs). What that PC may do here, changed in
+  place; what this PC may do there, with *Ask … to allow*, which shows the question on that PC for someone there to
+  answer; and which device does dictation, meetings and Claude's prompts. Voice and Meetings show the choice and link
+  there. A refusal names the PC and the permission, and offers to ask ([PROTOCOL.md](PROTOCOL.md) 65).
 - **A model for each use.** Ask Claude, meetings, what Orbithread doesn't know and Dictation's cleanup each have their own
   Claude model (the quick ones default to the fastest, meetings keep the one you had). Meetings can be read by another
   speech model than commands, loaded only while a meeting is listened to, and so can Dictation (*Same as for commands*
@@ -302,6 +310,11 @@ Each link runs only while you use it, with a notification and Stop on the phone.
 - **Play on <PC> speakers**: what the phone plays comes out of the PC (Android's screen-capture consent, audio only)
   [Phone → PC]
 - **Camera**: the phone's camera in the PC dashboard, after you allow it on the phone [Phone → PC]
+- **Use as PC webcam**: a call app on the PC (Teams, Meet, Zoom) shows the phone's camera. Pick “OBS Virtual Camera” as
+  the camera there. Needs [OBS Studio](https://obsproject.com/) on the PC for its virtual camera; OBS doesn't have to run
+  [Phone → PC]
+- **This PC's camera on another PC**: the same with your laptop's camera, while a call runs on your PC at home (that
+  PC's page, or the toolbar while you control it). Both on Windows [PC → PC]
 - **Remote mic** while controlling another PC: this PC's microphone plays into VB-CABLE on the controlled PC [PC]
 
 ## Find, ring, location and left-behind
@@ -439,6 +452,9 @@ so at the top. Windows, macOS and Linux each share their own mouse and keyboard 
   the snipping overlay [Mac → Windows].
 - UAC prompts and windows run as administrator on a Windows PC, once its admin password was typed on the page (Orbithread
   keeps a key made from it, not the password); without it the mouse comes home while one is open [PC → Windows].
+- **Pointer size**: one slider makes the mouse pointer bigger on this PC, your other Windows PCs and your Android phones
+  while they are connected. A device that disconnects goes back to its own size within seconds, and **Use own sizes**
+  does that for all of them. The size set in Windows itself is never overwritten [Windows, Android].
 - While the mouse is on a PC whose sound plays here, the volume keys turn only that sound up and down [Mac].
 - A program recording on a PC whose sound plays here, a call or a dictation, hears this PC's microphone while it
   records, up to 15 s after; a notification says so once. `shareMouse.micOff` in config.json turns it off [PC ↔ PC].
@@ -448,6 +464,11 @@ so at the top. Windows, macOS and Linux each share their own mouse and keyboard 
   never on another device), shows where while dragged, and is saved when dropped. Devices not placed are listed with
   **Place** (the first free spot: right of the main screen, then left, above, below, then the other screens) and can
   be dragged onto the drawing; a placed one has **Remove**.
+- Two Windows PCs: a phone can sit at any free side of either PC's screens; from the other PC's screen the mouse goes
+  straight to the phone and back. **Move its screens** in the other PC's row lets you place each of its screens on its own
+  (drag or arrow keys), and the mouse follows what you see; **Use …'s own layout** undoes it. That PC's own mouse keeps its
+  Windows layout. While that PC is off, a phone beside it can't be reached and its row says so. Files you drag don't
+  go across between Windows PCs [Windows ↔ Windows].
 - Without a mouse: a tile takes focus, the arrow keys move it along its side (Shift: bigger steps), Delete takes it
   off; each device's **Side** choice (Left, Right, Above, Below, and the screen when there are several) does what a
   drag does. Screen readers hear the device, its side and its state.
@@ -519,6 +540,9 @@ step, with progress and "Add a step". Notes lists the live ones at the top. They
 trash) after the days set in Settings → Notes → *Keep checklists for* (1, 3, 7 or 30 days, or until you delete them;
 7 by default); "Keep longer" on one checklist adds 7 days. Android shows the same page; the iPhone shows it as a
 normal note. The Notes settings page has one more row for it (4 in all).
+**Books**: a folder of numbered chapters, or of units with chapters inside, reads as one book on the PC, Mac and Linux:
+pages turn from chapter to chapter, with contents, bookmarks, highlights in four colours and notes on them. It is found
+by itself, or an AI agent makes one (`book_create`) and reads your marks (`book_marks`). Phones show the chapters as notes.
 Details: [NOTES.md](NOTES.md).
 
 ## Home: smart devices and cameras
@@ -829,8 +853,8 @@ Features (those that need an iOS permission start off).
   or a Focus that silences Orbithread (Critical Alerts needs an entitlement from Apple) [iPhone]
 - The iPhone's camera in a PC's camera window: when the PC's dashboard asks (`media_link` with a ticket) and Orbithread is
   open, the iPhone asks first (Allow / Don't allow), then streams H.264 (portrait 720×1280, 30 fps) until Stop, the
-  PC's stop or leaving Orbithread; Switch flips front and back, the PC's torch works on the back camera. Not a webcam
-  apps on the PC can pick ([PROTOCOL 29](PROTOCOL.md)) [iPhone]
+  PC's stop or leaving Orbithread; Switch flips front and back, the PC's torch works on the back camera. The PC can use
+  it as its webcam too, while Orbithread stays open on the iPhone ([PROTOCOL 29.8](PROTOCOL.md)) [iPhone]
 
 Not on the iPhone, because iOS doesn't let an app do it: mirroring other apps' notifications to the PCs, calls and
 texts, letting a PC see or control the iPhone's screen (phone screen, shared mouse onto the phone), sending the

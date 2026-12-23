@@ -149,7 +149,7 @@ func (s *Server) workMay(p *auth.Peer) (ok bool, why string) {
 		return true, ""
 	case auth.Ask:
 	default:
-		return false, permMessage(p, auth.PermWork)
+		return false, s.denyText(p, auth.PermWork)
 	}
 	st, now := s.work(), s.opt.Now()
 	st.mu.Lock()

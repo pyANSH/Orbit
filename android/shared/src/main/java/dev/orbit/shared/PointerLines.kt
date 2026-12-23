@@ -18,6 +18,12 @@ object PointerLines {
     /** A line longer than this ends the connection (the PC's lines are a few dozen bytes). */
     const val MAX_LINE = 256
 
+    /** The largest pointer size (Windows' own scale: 1 is the normal pointer, each step half of it more). */
+    const val MAX_SIZE = 15
+
+    /** How many times its normal size the pointer is drawn for size [n]. */
+    fun scaleOf(n: Int): Float = 1f + (n.coerceIn(1, MAX_SIZE) - 1) * 0.5f
+
     /** Only adb's shell user (2000) and root (0) may connect. */
     fun allowedPeer(uid: Int): Boolean = uid == 0 || uid == 2000
 
@@ -25,6 +31,8 @@ object PointerLines {
     /** Show the pointer with its tip at ([x], [y]), 0..1 of the screen as it is turned now. */
     data class Move(val x: Float, val y: Float) : Line
     data object Hide : Line
+    /** The pointer's size from here on, 1..[MAX_SIZE] as Windows counts them; 0 = the phone's own. */
+    data class Size(val n: Int) : Line
     data object Blank : Line
     data class Bad(val message: String) : Line
 
@@ -40,6 +48,7 @@ object PointerLines {
                 val y = unit(parts[2]) ?: return Bad("bad coordinate")
                 Move(x, y)
             }
+            "s" -> parts.getOrNull(1)?.takeIf { parts.size == 2 }?.toIntOrNull()?.takeIf { it in 0..MAX_SIZE }?.let(::Size) ?: Bad("usage: s N")
             else -> Bad("unknown line")
         }
     }

@@ -101,6 +101,7 @@ type workPeer struct {
 	err    string    // why it can't be used now ("" = it can, if offer says so)
 	down   time.Time // it failed: not tried until then
 	used   time.Time // it last did a job: its speech model is loaded
+	denied bool      // its person doesn't allow this computer
 }
 
 // workLast is where a kind's last job ran.
@@ -315,6 +316,8 @@ func (s *Server) workLookAt(ctx context.Context, id string) workPeer {
 			p.err = "it isn't answering"
 		case err != nil:
 			p.err = err.Error()
+			no, ok := errors.AsType[workRefused](err)
+			p.denied = ok && no.code == http.StatusForbidden
 		default:
 			p.rtt = max(time.Millisecond, time.Since(t0)-workLoadTook)
 			// asked just now, so Tailscale has a way to it: straight, or through a relay
@@ -333,7 +336,10 @@ func (s *Server) workLookAt(ctx context.Context, id string) workPeer {
 	}
 	if old := a.peers[id]; old != nil {
 		p.used = old.used
-		if p.down = old.down; p.err != "" && old.via != "" {
+		if p.down = old.down; old.denied && p.err == "" && s.winPeer(id) {
+			p.down = time.Time{} // it was refused, and is allowed now: no need to wait
+		}
+		if p.err != "" && old.via != "" {
 			p.offer.Models = old.offer.Models // what it had, for the list
 		}
 	}

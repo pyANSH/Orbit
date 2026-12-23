@@ -17,10 +17,14 @@
   import VolumeSlider from './VolumeSlider.svelte';
   import DevFlow from './DevFlow.svelte'; // --- developer flow (PROTOCOL 28) ---
   import PhoneLink from './PhoneLink.svelte'; // phone ↔ PC media (PROTOCOL 29)
+  import PcCamera from './PcCamera.svelte'; // this PC's camera on another PC (PROTOCOL 29.8)
+  import PcAccess from './PcAccess.svelte'; // permissions both ways and where work is done (PROTOCOL 65)
   import CodingHogs from './CodingHogs.svelte'; // Coding mode's watchdog (PROTOCOL 53)
+  import { bothWindows } from '../lib/access';
   import { featureOn } from '../lib/features.svelte';
   import { actionNeed } from '../lib/gate.svelte';
   import { orderDevices, own } from '../lib/core';
+  import { pcCamFor } from '../lib/webcam';
   import { ACT, FIND_HUB_URL, KIND_LABEL, TRUST_LEVELS, TRUST_TEXT, batteryLine, can, canMirror, capsOf, hostLabel, isAcc, isFindHub, isPC, isPhone, isSelf, kindIcon, leftBehind, metaLine, nameOf, normMac, pendingText, pinOptions, spotMap, telephony, trustHint } from '../lib/devices';
   import { actShortcut, appShortcut, mirrorShortcut, screenShortcut } from '../lib/prefs';
   import { codingHere, isPinned, pin, pinnedApps, recentApps, togglePin } from '../lib/shortcuts.svelte';
@@ -318,6 +322,10 @@
     {/if}
 
     {#if isPhone(d) && !self && !acc}<PhoneLink {d} />{/if}<!-- phone ↔ PC media (PROTOCOL 29): mic, listen, speakers, camera -->
+
+    {#if pcCamFor(d, sid)}<PcCamera {d} />{/if}<!-- this PC's camera as that PC's webcam (PROTOCOL 29.8) -->
+
+    {#if bothWindows(thisHost.win, d, paired?.os) && !self}<PcAccess {d} />{/if}<!-- permissions both ways, where work is done (PROTOCOL 65) -->
 
     {#if pc}<DevFlow {d} />{/if}<!-- developer flow (PROTOCOL 28): another PC's saved commands -->
 

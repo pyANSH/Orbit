@@ -154,7 +154,7 @@ var permTextLinux = map[string]string{
 	auth.PermWork:          "use this computer for its heavy work: speech reading and Claude prompts", // PROTOCOL 61
 	auth.PermJobs:          "run a saved command on this computer for an AI agent",                    // PROTOCOL 64
 	auth.PermPrompt:        "write to an AI agent on this computer, which then works here",            // PROTOCOL 62
-	auth.PermMic:           "use its microphone as a microphone on this computer",
+	auth.PermMic:           "use its microphone or camera as one of this computer's",
 	auth.PermListen:        "play this computer's sound on it",
 }
 

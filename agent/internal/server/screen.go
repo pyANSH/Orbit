@@ -295,7 +295,7 @@ func (s *Server) screenSession(w http.ResponseWriter, r *http.Request) {
 	}
 	http.NewResponseController(w).SetWriteDeadline(time.Now().Add(consentWait))
 	if perm := s.screenConsent(p, in.Control); perm != "" {
-		writeErr(w, http.StatusForbidden, permMessage(p, perm))
+		s.deny(w, p, perm)
 		return
 	}
 	tok, aerr := s.startScreenSession(p, m.Index, in.Control)

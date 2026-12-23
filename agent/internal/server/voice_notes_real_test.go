@@ -203,7 +203,9 @@ func (r *realClaude) Ask(ctx context.Context, q string, on func(claudecode.Line)
 			continue
 		}
 		r.tool(l)
-		on(l)
+		if on != nil {
+			on(l)
+		}
 		if l.Kind == claudecode.Result {
 			return l.Result, nil
 		}

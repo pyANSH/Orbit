@@ -40,6 +40,7 @@ const (
 var stp struct {
 	list []IslandStatus // what is on (with the voice card's hearing), as drawn
 	open string         // the quiet card a click opened (shown first while the island is open)
+	had  []string       // the cards there at that click (statusHad)
 	r    rect           // the pill, relative to the card's corner (empty = none)
 	base int            // the index of its first target in mw.targets
 	c    pillCanvas     // the pill
@@ -67,7 +68,7 @@ func mediaStatusFeed(cards []IslandCard, voice IslandCard, hasVoice bool, phase 
 	stp.list = statusWith(currentIslandStatus(), vc)
 	signFeed(stp.list, true, time.Now()) // the closed bar's sign (islanddots_windows.go)
 	popFeed(stp.list, cards, phase)      // voice commands' panel (islandpop_windows.go)
-	return statusFirst(statusCards(cards, stp.list, stp.open), stp.open)
+	return statusFirst(statusCards(cards, stp.list, stp.open), stp.open, stp.had)
 }
 
 // mediaStatusOn: the pill shows in phase ph: only beside the open island (closed, its bar has the sign).
@@ -397,6 +398,9 @@ func mediaStatusClick(t miTarget) bool {
 	now := time.Now()
 	if !popped {
 		stp.open = t.card
+		islandCards.Lock()
+		stp.had = statusHad(islandCards.list)
+		islandCards.Unlock()
 	}
 	mi.Lock()
 	if ph := mi.m.phase(now); ph != phaseExpanded && ph != phaseSettings {

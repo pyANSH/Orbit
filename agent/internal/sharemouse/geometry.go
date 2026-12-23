@@ -51,6 +51,8 @@ type Place struct {
 	Screen int    `json:"screen"`
 	Edge   Edge   `json:"edge"`
 	At     int    `json:"at"`
+	// On: the PC whose display Screen is, a phone at another PC's screen (around.go); "" = one of this PC's own.
+	On string `json:"on,omitempty"`
 }
 
 // Defaults of the tile sizes until the device says (PROTOCOL 51.1).
@@ -154,6 +156,7 @@ const (
 	CodeInner   = "inner"
 	CodeUnknown = "unknown"
 	CodeBad     = "bad"
+	CodeApart   = "apart" // a display of a PC lies against no other screen (around.go)
 )
 
 // PlaceError is a refused arrangement: Code is one of the Code* constants, the message a sentence for people.
@@ -289,6 +292,14 @@ type Link struct {
 	// World: the device is another PC on the plane (world.go): positions count from its Origin and cross at the
 	// same point. nil: one tile on this side (a phone), the stretch mapped onto the tile's whole facing side.
 	World *World
+	// On: a phone at a display of this PC on the plane (around.go): the mouse goes there from that PC and back to it.
+	// Screen is then that display, on this PC's desktop, and Screens this PC's own.
+	On      string
+	Screens []Screen
+	// Side: another side of the phone than the one it was put down with, which lies on this screen or display too
+	// (around.go). Only Span of it leads here; Full is that whole side of the phone, on this PC's desktop.
+	Side bool
+	Full Span
 }
 
 // Links turns the resolved arrangement into links. A place that would cover a stretch another screen touches, or
@@ -371,7 +382,8 @@ func (l Link) Enter(p Point) FPoint {
 	if l.World != nil {
 		return l.World.enter(l.Edge, p)
 	}
-	t := (float64(l.along(p)-l.Span.From) + 0.5) / float64(l.Span.To-l.Span.From)
+	f := l.full()
+	t := (float64(l.along(p)-f.From) + 0.5) / float64(f.To-f.From)
 	t = min(max(t, 0), 1)
 	w, h := float64(l.Tile.W), float64(l.Tile.H)
 	switch l.Edge {
@@ -409,6 +421,27 @@ func (l Link) Out(pos FPoint) (bool, int) {
 		return false, 0
 	}
 	return true, int(math.Ceil(over))
+}
+
+// full is the stretch the device's whole facing side lies on.
+func (l Link) full() Span {
+	if l.Side {
+		return l.Full
+	}
+	return l.Span
+}
+
+// leads reports whether pos (tile pixels), out through the link's side, is where that side leads to its screen.
+func (l Link) leads(pos FPoint) bool {
+	if !l.Side {
+		return true
+	}
+	v, run := pos.X, float64(Run(l.Tile, l.Edge))
+	if l.Edge.vertical() {
+		v = pos.Y
+	}
+	a := float64(l.Full.From) + min(max(v/run, 0), 1)*float64(l.Full.To-l.Full.From)
+	return a >= float64(l.Span.From) && a < float64(l.Span.To)
 }
 
 // In is how far pos (tile pixels) is from the side facing this PC, inwards (0 on it or outside).
@@ -468,7 +501,8 @@ func (l Link) Back(pos FPoint, over int) Point {
 		t = pos.X / run
 	}
 	t = min(max(t, 0), 1)
-	a := l.Span.From + int(t*float64(l.Span.To-l.Span.From))
+	f := l.full()
+	a := f.From + int(t*float64(f.To-f.From))
 	a = min(max(a, l.Span.From), l.Span.To-1)
 	in := 1 + min(max(over, 0), 64)
 	s := l.Screen
@@ -481,6 +515,15 @@ func (l Link) Back(pos FPoint, over int) Point {
 		return Point{a, max(s.Y, s.Y+s.H-1-in)}
 	}
 	return Point{a, min(s.Y+s.H-1, s.Y+in)}
+}
+
+// Home is Back when the mouse comes home whatever the device sits at: a point of this PC's screens.
+func (l Link) Home(pos FPoint) Point {
+	p := l.Back(pos, 0)
+	if l.On == "" {
+		return p
+	}
+	return nearestOn(l.Screens, float64(p.X), float64(p.Y))
 }
 
 // Hold keeps pos on the device on every side (dragging, or just arrived).

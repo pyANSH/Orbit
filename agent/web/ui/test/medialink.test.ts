@@ -4,12 +4,13 @@
 import { expect, test } from 'vitest';
 import {
   LINK_OFF, absPath, cableHint, camConfig, isDefaultFolder, linkBody, linkStateOf, linkStep, linkText, normRotation, otherFacing, pollEvery,
-  folderPrefsOf, rotatedSize, rotationTransform, snapshotName, unavailable, type LinkEv, type LinkInfo, type LinkUi,
+  folderPrefsOf, keepsCamera, rotatedSize, rotationTransform, snapshotName, unavailable, webcamText, webcamUi, type LinkEv, type LinkInfo, type LinkUi,
 } from '../src/lib/medialink';
 import { videoParser, type VRec } from '../src/screen/stream';
 
+const NO_WEBCAM = { supported: false, ready: false, name: 'OBS Virtual Camera', hint: '' };
 test('linkStateOf: checks the reply, drops unknown kinds', () => {
-  expect(linkStateOf(null)).toEqual({ cable: '', loopback: false, links: {} });
+  expect(linkStateOf(null)).toEqual({ cable: '', loopback: false, webcam: NO_WEBCAM, links: {} });
   const s = linkStateOf({
     cable: 'CABLE Input', loopback: true,
     links: { mic: { on: true, waiting: true, since: '2026-11-05T10:00:00Z' }, listen: { on: false, waiting: true, low: true }, camera: { on: false, waiting: false, error: 'Denied on Pixel 8' },
@@ -22,7 +23,19 @@ test('linkStateOf: checks the reply, drops unknown kinds', () => {
     listen: { on: false, waiting: true, low: true },
     camera: { on: false, waiting: false, error: 'Denied on Pixel 8' },
   });
-  expect(linkStateOf({ cable: 5, links: [] })).toEqual({ cable: '', loopback: false, links: {} });
+  expect(linkStateOf({ cable: 5, links: [] })).toEqual({ cable: '', loopback: false, webcam: NO_WEBCAM, links: {} });
+});
+
+test('linkStateOf: the camera as this PC’s webcam, checked and clipped', () => {
+  const s = linkStateOf({
+    webcam: { supported: true, ready: false, name: 'n'.repeat(200), hint: 'h'.repeat(999) },
+    links: { camera: { on: true, webcam: true }, mic: { on: true, webcam: true } },
+  });
+  expect(s.webcam).toEqual({ supported: true, ready: false, name: 'n'.repeat(100), hint: 'h'.repeat(300) });
+  expect(s.links).toEqual({ camera: { on: true, waiting: false, webcam: true }, mic: { on: true, waiting: false } }); // only a camera
+  expect(linkStateOf({ webcam: { ready: true } }).webcam).toEqual(NO_WEBCAM); // ready means nothing where it isn't supported
+  expect(linkStateOf({ webcam: { supported: true, ready: 'yes', name: 5 } }).webcam).toEqual({ ...NO_WEBCAM, supported: true });
+  expect(linkStateOf({ links: { camera: { on: true, webcam: 1 } } }).links.camera).toEqual({ on: true, waiting: false });
 });
 
 const run = (evs: LinkEv[], from: LinkUi = LINK_OFF) => evs.reduce(linkStep, from);
@@ -66,6 +79,45 @@ test('linkStep: errors, timeouts, phone-side stops, links started elsewhere', ()
   expect(run([{ t: 'start' }, { t: 'started' }, { t: 'stop' }, { t: 'stopped' }], { phase: 'off', low: true }).low).toBe(true);
 });
 
+test('webcamUi: off, waiting, on, and which row says what went wrong', () => {
+  const on: LinkInfo = { on: true, waiting: false }, cam: LinkUi = { phase: 'on' };
+  expect(webcamUi(LINK_OFF, undefined, '')).toEqual({ camera: LINK_OFF, webcam: { phase: 'off' } });
+  // started to be the webcam: waiting → on
+  expect(webcamUi({ phase: 'starting' }, undefined, 'asked').webcam.phase).toBe('waiting');
+  expect(webcamUi({ phase: 'waiting' }, { on: false, waiting: true }, 'asked').webcam.phase).toBe('waiting');
+  expect(webcamUi(cam, on, 'asked').webcam.phase).toBe('waiting');
+  expect(webcamUi(cam, { ...on, webcam: true }, 'asked').webcam.phase).toBe('on');
+  expect(webcamUi(cam, { ...on, webcam: true }, '').webcam.phase).toBe('on'); // made that elsewhere
+  // started only to be seen
+  expect(webcamUi({ phase: 'waiting' }, { on: false, waiting: true }, '').webcam.phase).toBe('off');
+  expect(webcamUi(cam, on, '').webcam.phase).toBe('off');
+  // the camera goes on without being the webcam: the webcam's row says why
+  expect(webcamUi(cam, { ...on, error: 'It ended' }, 'on')).toEqual({ camera: cam, webcam: { phase: 'error', error: 'It ended' } });
+  // it never ran, or ended: one row says why
+  const err: LinkUi = { phase: 'error', error: 'Denied on Pixel 8' };
+  expect(webcamUi(err, undefined, 'asked')).toEqual({ camera: { phase: 'off', low: undefined }, webcam: { phase: 'error', error: 'Denied on Pixel 8' } });
+  expect(webcamUi(err, undefined, 'on').webcam.phase).toBe('error');
+  expect(webcamUi(err, undefined, '')).toEqual({ camera: err, webcam: { phase: 'off' } });
+});
+
+test('keepsCamera: closing its window leaves the webcam on', () => {
+  expect(keepsCamera({ on: true, waiting: false, webcam: true }, '')).toBe(true);
+  expect(keepsCamera({ on: false, waiting: true }, 'asked')).toBe(true);
+  expect(keepsCamera({ on: false, waiting: true }, '')).toBe(false);
+  expect(keepsCamera({ on: true, waiting: false }, 'on')).toBe(false); // no longer the webcam
+  expect(keepsCamera(undefined, 'asked')).toBe(false);
+});
+
+test('webcamText: plain words for every state', () => {
+  const w = { supported: true, ready: true, name: 'OBS Virtual Camera', hint: '' };
+  expect(webcamText({ phase: 'off' }, w, 'Pixel 8', 'this PC').label).toBe('Use Pixel 8 as this PC’s webcam');
+  expect(webcamText({ phase: 'on' }, w, 'Pixel 8', 'this PC').sub).toBe('Pick “OBS Virtual Camera” as the camera in your call app');
+  expect(webcamText({ phase: 'error', error: 'It ended' }, w, 'Pixel 8', 'this PC').sub).toBe('It ended');
+  expect(webcamText({ phase: 'off' }, { ...w, ready: false, hint: 'Install OBS Studio' }, 'Pixel 8', 'this PC').sub).toBe('Install OBS Studio');
+  expect(webcamText({ phase: 'off' }, { ...w, ready: false }, '', '').sub).toBe('Needs OBS Studio on this PC');
+  expect(linkText('camera', 'Pixel 8', 'this PC').sub).not.toMatch(/webcam/);
+});
+
 test('pollEvery: fast while asking, slower while running', () => {
   expect(pollEvery([{ phase: 'off' }, { phase: 'waiting' }])).toBe(1500);
   expect(pollEvery([{ phase: 'starting' }])).toBe(1500);
@@ -80,6 +132,11 @@ test('linkBody and wording', () => {
   expect(linkBody('camera', 'switch', { facing: 'front' })).toEqual({ kind: 'camera', op: 'switch', facing: 'front' });
   expect(linkBody('camera', 'torch', { on: true })).toEqual({ kind: 'camera', op: 'torch', on: true });
   expect(linkBody('camera', 'torch')).toEqual({ kind: 'camera', op: 'torch', on: false });
+  expect(linkBody('camera', 'start', { webcam: true, facing: 'back' })).toEqual({ kind: 'camera', op: 'start', webcam: true, facing: 'back' });
+  expect(linkBody('camera', 'start')).toEqual({ kind: 'camera', op: 'start' });
+  expect(linkBody('mic', 'start', { webcam: true, facing: 'back' })).toEqual({ kind: 'mic', op: 'start' });
+  expect(linkBody('camera', 'webcam', { on: true })).toEqual({ kind: 'camera', op: 'webcam', on: true });
+  expect(linkBody('camera', 'webcam')).toEqual({ kind: 'camera', op: 'webcam', on: false });
   expect(cableHint('Desk PC')).toBe('Install VB-CABLE on Desk PC (free, vb-audio.com/Cable), then pick “CABLE Output” as the microphone in your call app');
   expect(linkText('mic', 'Pixel 8', 'Desk PC').label).toBe('Use Pixel 8 as Desk PC’s mic');
   expect(linkText('listen', 'Pixel 8', 'Desk PC').label).toBe('Play Desk PC’s audio on Pixel 8');

@@ -81,6 +81,7 @@ func (s *Server) shareSetDesk(id string, m shareLine) {
 	changed := old.Scale != d.Scale || !slices.Equal(old.Rects, d.Rects)
 	st.desks[id] = d
 	st.mu.Unlock()
+	s.shareKeepDesk(id, d) // (sharemouse_around.go)
 	if changed {
 		logf("sharemouse: %s has %d display(s), %v pixels to a unit: %v", id, len(d.Rects), d.Scale, d.Rects)
 		s.shareKick()
@@ -102,6 +103,10 @@ type planePC struct {
 	spot  sharemouse.Spot
 	t     int64             // when a person arranged it (0: an arrangement from before the plane)
 	rects []sharemouse.Rect // its displays on this PC's desktop
+	// A PC whose displays can be laid out here (sharemouse_around.go): its own desktop, and the corners its displays
+	// have in it as the person laid them out (nil: as they are).
+	own sharemouse.Desk
+	at  []sharemouse.Point
 }
 
 func spotOf(spots []config.ShareSpot, id string) (config.ShareSpot, bool) {
@@ -118,6 +123,16 @@ func (s *Server) sharePlane(cfg config.Config, devs []shareDevice, screens []sha
 	st := s.smState()
 	scale := s.shareScale()
 	out := map[string]planePC{}
+	var solid []sharemouse.Rect
+	put := func(d shareDevice, desk sharemouse.Desk, spot sharemouse.Spot, t int64) {
+		pc := planePC{spot: spot, rects: desk.On(spot, scale)}
+		if d.around() {
+			pc = s.placeAround(cfg, d, screens, spot, solid)
+			solid = append(solid, pc.rects...)
+		}
+		pc.t = t
+		out[d.dev.ID] = pc
+	}
 	for _, d := range devs {
 		if d.phone {
 			continue
@@ -125,8 +140,7 @@ func (s *Server) sharePlane(cfg config.Config, devs []shareDevice, screens []sha
 		desk := st.deskOf(d.dev.ID)
 		if sp, ok := spotOf(cfg.ShareMouse.Spots, d.dev.ID); ok {
 			if !sp.Off {
-				spot := sharemouse.Spot{X: sp.X, Y: sp.Y}
-				out[d.dev.ID] = planePC{spot: spot, t: sp.T, rects: desk.On(spot, scale)}
+				put(d, desk, sharemouse.Spot{X: sp.X, Y: sp.Y}, sp.T)
 			}
 			continue
 		}
@@ -136,7 +150,7 @@ func (s *Server) sharePlane(cfg config.Config, devs []shareDevice, screens []sha
 			}
 			place := sharemouse.Place{ID: p.ID, Screen: p.Screen, Edge: sharemouse.Edge(p.Edge), At: p.At}
 			if spot, ok := sharemouse.SpotOfPlace(screens, place, desk, scale); ok {
-				out[d.dev.ID] = planePC{spot: spot, rects: desk.On(spot, scale)}
+				put(d, desk, spot, 0)
 			}
 		}
 	}
@@ -157,30 +171,34 @@ type shareSpotJSON struct {
 	ID string  `json:"id"`
 	X  float64 `json:"x"`
 	Y  float64 `json:"y"`
+	// Displays (a PC that may be laid out, sharemouse_around.go): where each of its displays lies from there, in GET's
+	// order. Missing: as they lie now. None: as its own system has them.
+	Displays *[]sharePointJSON `json:"displays"`
 }
 
 // shareCheckSpots judges the PCs' places of a PUT and returns the spots to store: every PC in it where it was put,
 // every other PC that was on the plane taken out. A place that didn't move keeps its time, so only what a person
 // arranged just now counts as newer than the other PC's arrangement.
-func (s *Server) shareCheckSpots(cfg config.Config, in []shareSpotJSON) ([]config.ShareSpot, error) {
+// layouts is the PCs' layouts to store with them.
+func (s *Server) shareCheckSpots(cfg config.Config, in []shareSpotJSON) (out []config.ShareSpot, layouts []config.ShareLayout, err error) {
 	if len(in) > config.MaxSharePlaces {
-		return nil, &sharemouse.PlaceError{Code: sharemouse.CodeBad, Msg: "That arrangement couldn't be read."}
+		return nil, nil, &sharemouse.PlaceError{Code: sharemouse.CodeBad, Msg: "That arrangement couldn't be read."}
 	}
 	st := s.smState()
 	devs, screens, scale := s.shareDevices(), s.shareScreens(), s.shareScale()
-	names := map[string]string{}
+	names, byID := map[string]string{}, map[string]shareDevice{}
 	for _, d := range devs {
 		if !d.phone {
-			names[d.dev.ID] = d.dev.Name
+			names[d.dev.ID], byID[d.dev.ID] = d.dev.Name, d
 		}
 	}
+	layouts = cfg.ShareMouse.Layouts
 	plane := s.sharePlane(cfg, devs, screens)
 	now := s.now().UnixMilli()
 	newer := func(id string) int64 { // a time after everything this PC has for id
 		old, _ := spotOf(cfg.ShareMouse.Spots, id)
 		return max(now, old.T+1)
 	}
-	var out []config.ShareSpot
 	type put struct {
 		id    string
 		rects []sharemouse.Rect
@@ -190,24 +208,45 @@ func (s *Server) shareCheckSpots(cfg config.Config, in []shareSpotJSON) ([]confi
 		name, known := names[p.ID]
 		switch {
 		case p.ID == "" || !finite(p.X) || !finite(p.Y) || math.Abs(p.X) > 1<<20 || math.Abs(p.Y) > 1<<20:
-			return nil, &sharemouse.PlaceError{Code: sharemouse.CodeBad, Msg: "That arrangement couldn't be read."}
+			return nil, nil, &sharemouse.PlaceError{Code: sharemouse.CodeBad, Msg: "That arrangement couldn't be read."}
 		case !known:
-			return nil, &sharemouse.PlaceError{Code: sharemouse.CodeUnknown, Msg: "One of the devices isn't one Orbithread can share the mouse with."}
+			return nil, nil, &sharemouse.PlaceError{Code: sharemouse.CodeUnknown, Msg: "One of the devices isn't one Orbithread can share the mouse with."}
 		case slices.ContainsFunc(puts, func(q put) bool { return q.id == p.ID }):
-			return nil, &sharemouse.PlaceError{Code: sharemouse.CodeBad, Msg: "A device is in the arrangement twice."}
+			return nil, nil, &sharemouse.PlaceError{Code: sharemouse.CodeBad, Msg: "A device is in the arrangement twice."}
 		}
 		desk := st.deskOf(p.ID)
 		at := sharemouse.Point{X: int(math.Round(p.X)), Y: int(math.Round(p.Y))}
 		spot := desk.SpotAt(at, scale)
+		same := true // its displays lie to each other as before
+		if d := byID[p.ID]; d.around() {
+			var pc *planePC
+			if w, ok := plane[p.ID]; ok {
+				pc = &w
+			}
+			drawn, sp, lay, err := s.shareCheckLayout(cfg, d, p, at, pc)
+			if err != nil {
+				return nil, nil, err
+			}
+			desk, spot = drawn, sp
+			if p.Displays != nil && (pc == nil || !sameShape(desk.On(spot, scale), pc.rects)) {
+				same = false
+			}
+			if !same || p.Displays != nil && len(*p.Displays) == 0 { // (else what is stored stays, to the pixel)
+				layouts = setLayout(layouts, lay)
+			}
+			if len(lay.At) > 0 && (p.Displays != nil || pc != nil && pc.at != nil) && !sharemouse.Joined(screens, desk.On(spot, scale)) {
+				return nil, nil, &sharemouse.PlaceError{Code: sharemouse.CodeApart, Msg: fmt.Sprintf("Every screen of %s must lie against another screen, or the mouse can't get there.", name)}
+			}
+		}
 		rects := desk.On(spot, scale)
 		if sharemouse.OnScreens(screens, rects) {
-			return nil, &sharemouse.PlaceError{Code: sharemouse.CodeOverlap, Msg: fmt.Sprintf("%s can't lie on top of this PC's screens.", name)}
+			return nil, nil, &sharemouse.PlaceError{Code: sharemouse.CodeOverlap, Msg: fmt.Sprintf("%s can't lie on top of this PC's screens.", name)}
 		}
 		for _, q := range puts {
 			for _, a := range rects {
 				for _, b := range q.rects {
 					if sharemouse.Overlap(a, b, sharemouse.Touch) {
-						return nil, &sharemouse.PlaceError{Code: sharemouse.CodeOverlap, Msg: fmt.Sprintf("%s and %s can't lie on top of each other.", name, names[q.id])}
+						return nil, nil, &sharemouse.PlaceError{Code: sharemouse.CodeOverlap, Msg: fmt.Sprintf("%s and %s can't lie on top of each other.", name, names[q.id])}
 					}
 				}
 			}
@@ -215,7 +254,7 @@ func (s *Server) shareCheckSpots(cfg config.Config, in []shareSpotJSON) ([]confi
 		puts = append(puts, put{p.ID, rects})
 		t := newer(p.ID)
 		if was, ok := plane[p.ID]; ok {
-			if b := sharemouse.Box(was.rects); b.X == at.X && b.Y == at.Y {
+			if b := sharemouse.Box(was.rects); same && b.X == at.X && b.Y == at.Y {
 				t, spot = was.t, was.spot // where it was
 			}
 		}
@@ -236,7 +275,20 @@ func (s *Server) shareCheckSpots(cfg config.Config, in []shareSpotJSON) ([]confi
 			out = append(out, config.ShareSpot{ID: id, T: now, Off: true})
 		}
 	}
-	return out, nil
+	return out, layouts, nil
+}
+
+// sameShape: a is b moved as a whole.
+func sameShape(a, b []sharemouse.Rect) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].X-a[0].X != b[i].X-b[0].X || a[i].Y-a[0].Y != b[i].Y-b[0].Y {
+			return false
+		}
+	}
+	return true
 }
 
 // sharePointAt is one of this PC's screens in a PUT: its new top left, desktop pixels as GET gives them.
@@ -490,10 +542,12 @@ func (in *shareInSession) gesture(goos, g string, v float64) []platform.InputEve
 
 // shareSpotLine is what this PC tells PC id about where it lies here (ok false: nothing a person arranged).
 func (s *Server) shareSpotLine(id string) (shareLine, bool) {
-	sp, ok := spotOf(s.cfg.Get().ShareMouse.Spots, id)
+	cfg := s.cfg.Get()
+	sp, ok := spotOf(cfg.ShareMouse.Spots, id)
 	if !ok || sp.T <= 0 {
 		return shareLine{}, false
 	}
+	sp = s.spotTold(cfg, id, sp)
 	return shareLine{T: "spot", DX: sp.X, DY: sp.Y, TS: sp.T, Off: sp.Off}, true
 }
 
@@ -535,6 +589,11 @@ func (s *Server) shareSpotHeard(id, name string, m shareLine) {
 			c.ShareMouse.Spots[i] = sp
 		} else {
 			c.ShareMouse.Spots = append(c.ShareMouse.Spots, sp)
+		}
+		if lay := layoutOf(c.ShareMouse.Layouts, id); len(lay.At) > 0 && !m.Off {
+			// That PC was arranged from there, with its screens as its Windows has them: the newer arrangement counts whole.
+			lay.For, lay.At = nil, nil
+			c.ShareMouse.Layouts = setLayout(c.ShareMouse.Layouts, lay)
 		}
 		c.ShareMouse.Places = slices.DeleteFunc(c.ShareMouse.Places, func(p config.SharePlace) bool { return p.ID == id })
 		took = true

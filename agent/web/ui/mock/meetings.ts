@@ -90,6 +90,7 @@ export function meetingsMock(store: Map<string, Item>, changed: () => void) {
   const find = (id: unknown) => meets.find((m) => m.id === id);
   const drop = (prefix: string) => { for (const k of [...store.keys()]) if (k === prefix || k.startsWith(`${prefix}/`)) store.delete(k); };
 
+  const ctx = { text: '', files: [] as { name: string; size: number; read: boolean }[], folder: 'Meeting context' };
   return function handle(p: string, m: string, url: URL, b: any, res: ServerResponse): boolean {
     if (p === '/api/voice' && m === 'GET' && on.on) return json(res, 200, voice()), true;
     if (!p.startsWith('/api/voice/meeting')) return false;
@@ -105,6 +106,13 @@ export function meetingsMock(store: Map<string, Item>, changed: () => void) {
     }
     if (p === '/api/voice/meeting/pause' || p === '/api/voice/meeting/resume') { on.paused = p.endsWith('pause'); return json(res, 200, voice()), true; }
     if (p === '/api/voice/meeting/record') { on.recording = b.on ? 'on' : 'skipped'; return json(res, 200, voice()), true; }
+    if (p.startsWith('/api/voice/meeting/context')) {
+      const name = url.searchParams.get('name');
+      if (m === 'PUT') ctx.text = b.text;
+      if (m === 'DELETE') { ctx.files = name ? ctx.files.filter((f) => f.name !== name) : []; if (!name) ctx.text = ''; }
+      if (m === 'POST') ctx.files.push({ name: `Added file ${ctx.files.length + 1}.pdf`, size: 48_213, read: true }); // the mock doesn't see the header
+      return json(res, 200, ctx), true;
+    }
     const x = find(b.id);
     if (!x) return json(res, 404, { error: 'That meeting isn\'t there' }), true;
     if (p === '/api/voice/meeting/notes' && m === 'POST') {

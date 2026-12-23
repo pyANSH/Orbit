@@ -14,6 +14,7 @@
   import GatedButton from './GatedButton.svelte'; // needs this computer's microphone permission (lib/gate.ts)
   import { osNeed } from '../lib/gate.svelte';
   import Icon from './Icon.svelte';
+  import MeetContext from './MeetContext.svelte';
   import Menu, { type Item } from './Menu.svelte';
   import MeetingAdd from './MeetingAdd.svelte';
   import MeetingRoutines from './MeetingRoutines.svelte';
@@ -282,6 +283,7 @@
             <button type="button" class="btn sm ghost press" onclick={() => (routinesOpen = true)}><Icon name="list_checks" size={15} />Routines</button>
           </div>
         {/if}
+        {#if voice?.meeting.supported && voice.claude.enabled}<MeetContext on={voice.meeting.on} />{/if}
         {#if all}<p class="all" role="status"><Icon name="list_checks" size={14} />{all}</p>{/if}
 
         {#if list.length}

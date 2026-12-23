@@ -80,16 +80,21 @@ export function demo() {
     { id: 'android-9b1c4e7f20a35d68', name: 'Pixel', kind: 'phone', os: 'android', agent: false, perms: { ...all('allow'), telephony: 'ask', files: 'ask', location: 'deny', relay: 'deny' }, pairedAt: ago(9 * 864e5), lastSeen: ago(3 * 3600e3) },
   ];
   return {
-    selfId, devices, notifs, sms, contacts, paired, permNames,
+    selfId, devices, notifs, sms, contacts, paired, permNames, there: { ...all('allow'), approve: 'ask', home: 'ask' } as Record<string, string>,
     scenes: [
       { id: 's:9c1d', name: 'Goodnight', icon: 'moon', steps: [{ deviceId: '5e6f7a8b9c0d1e2f', action: 'shutdown', delaySec: 60 }, { deviceId: selfId, action: 'sleep' }] },
       { id: 's:4e2a', name: 'Movie', icon: 'film', steps: [{ deviceId: selfId, action: 'volume_set', value: 60 }, { deviceId: selfId, action: 'keep_awake_on' }] },
     ],
     config: { id: selfId, name: 'Desk PC', kind: 'pc', autostart: true, lanAuto: true, leftHomeNotice: true, bluetooth: { enabled: true }, lan: { enabled: false, port: 17801, networks: [], anyNetwork: false, full: false }, lanPrompt: !!process.env.ORBIT_LAN_PROMPT, labs: { screen: false }, modules: { calls: true, notifications: true, remote: true }, lock: { mode: 'off' },
       island: { media: true, thisPc: true, snoozeUntil: null, snoozedDevices: [], pos: null, hideAfter: 10, callHideAfter: 0, bar: true, reveal: true, popUp: true }, sync: { media: false, dnd: false } } as Record<string, any>,
-    // phone ↔ PC media (PROTOCOL 29.3): this PC has VB-CABLE (ORBIT_NO_CABLE=1 shows the install hint) and loopback
-    link: { cable: process.env.ORBIT_NO_CABLE ? '' : 'CABLE Input', loopback: true } as { cable: string; loopback: boolean },
-    links: {} as Record<string, Record<string, { on: boolean; waiting: boolean; since?: string; error?: string; low?: boolean }>>,
+    // phone ↔ PC media (PROTOCOL 29.3): this PC has VB-CABLE (ORBIT_NO_CABLE=1 shows the install hint) and loopback,
+    // and OBS Studio's virtual camera (29.8; ORBIT_NO_OBS=1 shows its hint)
+    link: { cable: process.env.ORBIT_NO_CABLE ? '' : 'CABLE Input', loopback: true, webcam: { supported: true, ready: !process.env.ORBIT_NO_OBS, name: 'OBS Virtual Camera',
+      ...(process.env.ORBIT_NO_OBS ? { hint: 'Install OBS Studio on Desk PC (free, obsproject.com), then pick “OBS Virtual Camera” as the camera in your call app. OBS doesn’t have to run' } : {}) } },
+    // this PC's camera on another PC (29.8): one at a time
+    pcCam: { to: '', camera: '' },
+    pcCams: [{ id: 'cam-1', name: 'Integrated Webcam' }, { id: 'cam-2', name: 'Logitech BRIO' }],
+    links: {} as Record<string, Record<string, { on: boolean; waiting: boolean; since?: string; error?: string; low?: boolean; webcam?: boolean }>>,
     photos: undefined as any[] | undefined, // PROTOCOL 45 (plugin.ts makes them on first use)
     // the mock's camera: config records only (no H.264), so the viewer shows its controls and "Waiting for the picture"
     camera: { codec: 'avc1.42e01f', w: 1280, h: 720, fps: 30, kbps: 2500, encoder: 'c2.android.avc.encoder', hw: true, facing: 'back', torch: false, rotation: 90, torchAvailable: true } as Record<string, any>,

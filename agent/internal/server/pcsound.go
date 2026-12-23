@@ -80,7 +80,7 @@ func (s *Server) pcListenStream(w http.ResponseWriter, r *http.Request) {
 		http.NewResponseController(w).SetWriteDeadline(time.Now().Add(linkConsentWait))
 	}
 	if !s.allowed(p, auth.PermListen, linkDetail(model.LinkListen, cleanLabel(p.Name, 48))) {
-		writeErr(w, http.StatusForbidden, permMessage(p, auth.PermListen))
+		s.deny(w, p, auth.PermListen)
 		return
 	}
 	defer s.pcMicFollow(r.Context(), p)() // programs here hear that PC's microphone meanwhile (pcmic.go)
@@ -142,6 +142,19 @@ var pcSoundHubs sync.Map // *Server → *pcSoundHub
 func (s *Server) pcSound() *pcSoundHub {
 	v, _ := pcSoundHubs.LoadOrStore(s, &pcSoundHub{kick: make(chan struct{}, 1), run: map[string]context.CancelFunc{}, state: map[string]string{}})
 	return v.(*pcSoundHub)
+}
+
+// pcSoundAgain asks PC id again now, where it had refused.
+func (s *Server) pcSoundAgain(id string) {
+	h := s.pcSound()
+	h.mu.Lock()
+	if stop := h.run[id]; stop != nil && h.state[id] == soundRefused {
+		stop()
+		delete(h.run, id)
+		delete(h.state, id)
+	}
+	h.mu.Unlock()
+	s.pcSoundKick()
 }
 
 func (s *Server) pcSoundKick() {

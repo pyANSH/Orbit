@@ -16,6 +16,9 @@ class PointerLinesTest {
         assertEquals(Move(1f, 0f), parse("m 1.2 -0.3\r")) // past the edge: clamped
         assertEquals(PointerLines.Hide, parse("h"))
         assertEquals(PointerLines.Hide, parse(" h \r"))
+        assertEquals(PointerLines.Size(5), parse("s 5"))
+        assertEquals(PointerLines.Size(0), parse("s 0\r"))
+        for (bad in listOf("s", "s 16", "s -1", "s 1.5", "s 2 3")) assertIs<Bad>(parse(bad), bad)
         assertEquals(PointerLines.Blank, parse(""))
         for (bad in listOf("m", "m 0.5", "m 0.5 0.5 0.5", "m x 0.5", "m NaN 0.5", "m 0.5 9", "h now", "M 0.5 0.5", "hide", "move 0.5 0.5")) {
             assertIs<Bad>(parse(bad), bad)
@@ -34,6 +37,13 @@ class PointerLinesTest {
         assertTrue(PointerLines.allowedPeer(2000))
         assertFalse(PointerLines.allowedPeer(1000)) // system: not adb
         assertFalse(PointerLines.allowedPeer(10123)) // an app
+    }
+
+    @Test fun sizes() {
+        assertEquals(1f, PointerLines.scaleOf(0))
+        assertEquals(1f, PointerLines.scaleOf(1))
+        assertEquals(3f, PointerLines.scaleOf(5))
+        assertEquals(8f, PointerLines.scaleOf(99))
     }
 
     @Test fun placement() {

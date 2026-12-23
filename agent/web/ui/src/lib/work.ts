@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Where heavy work runs (PROTOCOL 61): GET/PUT /api/work/local, for Settings → Voice. workOf, choicesOf, deviceLine,
+// Where heavy work runs (PROTOCOL 61): GET/PUT /api/work/local, for a paired Windows PC's page, or Settings → Voice without one
+// (workPlace). workOf, choicesOf, deviceLine,
 // kindLine and moved are pure, tested in test/work.test.ts.
+import { bothWindows } from './access';
 import { api } from './api';
 
 export type WorkKindId = 'dictation' | 'meetings' | 'prompts';
@@ -18,6 +20,8 @@ export type WorkPatch = { where?: Partial<Record<WorkKindId, string>>; order?: s
 
 export const AUTO = 'auto';
 export const KIND_LABEL: Record<WorkKindId, string> = { dictation: 'Dictation', meetings: 'Meetings', prompts: 'Claude’s answers and notes' };
+
+export const KIND_ICON: Record<WorkKindId, string> = { dictation: 'mic', meetings: 'call', prompts: 'message' };
 
 const str = (x: unknown) => (typeof x === 'string' ? x : '');
 const num = (x: unknown) => (typeof x === 'number' && isFinite(x) ? x : 0);
@@ -63,11 +67,19 @@ export function shortWhy(why: string): string {
 const gb = (b: number) => `${(b / 2 ** 30).toFixed(b < 10 * 2 ** 30 ? 1 : 0)} GB`;
 export const secs = (ms: number) => (ms < 950 ? `${Math.max(0.1, ms / 1000).toFixed(1)} s` : `${(ms / 1000).toFixed(ms < 9500 ? 1 : 0)} s`);
 
-// deviceLine is what a device can do and how busy it is, or why it can't.
-export function deviceLine(d: WorkDevice): { text: string; tone: '' | 'err' } {
+// workPlace is the paired Windows PC whose page holds the choices, when this computer runs Windows too; '' otherwise.
+export const workPlace = (w: Work, win: boolean, byId: (id: string) => { os?: string; agent?: boolean; source?: string } | null | undefined): string =>
+  w.devices.find((d) => bothWindows(win, byId(d.id), d.os))?.id ?? '';
+
+// whereText is the choice made for kind k, in words.
+export const whereText = (w: Work, k: WorkKind, here: string): string =>
+  !k.where ? `On ${here}` : k.where === AUTO ? 'Automatic: the best device each time' : `On ${w.devices.find((d) => d.id === k.where)?.name ?? 'a device that isn’t paired any more'}`;
+
+// deviceLine is what a device can do and how busy it is, or why it can't. win: this computer runs Windows.
+export function deviceLine(d: WorkDevice, win = false): { text: string; tone: '' | 'err' } {
   if (!d.known) return { text: 'Asking what it can do…', tone: '' };
   if (!d.can.length) {
-    const how = shortWhy(d.why) === 'not allowed there' ? 'Not allowed there yet. On it: Settings → Devices, this computer, Do heavy work for this device.' : `${d.why.charAt(0).toUpperCase()}${d.why.slice(1)}.`;
+    const how = shortWhy(d.why) === 'not allowed there' ? win && d.os === 'windows' ? `Not allowed on ${d.name} yet. Ask it on its page here, under Permissions and work.` : 'Not allowed there yet. On it: Settings → Devices, this computer, Do heavy work for this device.' : `${d.why.charAt(0).toUpperCase()}${d.why.slice(1)}.`;
     return { text: how, tone: 'err' };
   }
   const o = d.offer, p: string[] = [];

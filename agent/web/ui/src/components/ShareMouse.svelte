@@ -18,6 +18,9 @@
   // brightness keys are always on (the settings file has them).
   // A phone's row also carries how this PC controls it (the Orbit app or Wireless debugging, PhoneControl.svelte,
   // CTRL-CONTRACT 3), and its "setup" line says which of the two needs setting up ("why").
+  // Beside another Windows PC (lib isAround) a phone can also sit at that PC's screens, nothing lies on anything (a PC put
+  // where a phone is moves the phone aside: tidy), and the PC's screens can be laid out here: "Move screens" in its row
+  // makes each of them a tile of its own (drag, arrow keys), "Use its own layout" puts them back as Windows has them.
   // There's no limit on how many devices are placed: only room beside the screens.
   // The arithmetic is lib/sharemouse.ts; the live state lib/sharemouse.svelte.ts.
   import { onMount } from 'svelte';
@@ -25,14 +28,14 @@
   import PhoneControl from './PhoneControl.svelte';
   import { DIFF, stateOf, twoWays } from '../lib/phonecontrol';
   import { pc, watchPhoneControl } from '../lib/phonecontrol.svelte';
-  import { dragDone, fixNeed, loadShare, moveScreen, setAdmin, setDevices, setOption, setSound, sm } from '../lib/sharemouse.svelte';
+  import { dragDone, fixNeed, loadShare, moveScreen, setAdmin, setDevices, setOption, setPointer, setSound, sm } from '../lib/sharemouse.svelte';
   import { host } from '../lib/session.svelte';
   import { toast } from '../lib/ui.svelte';
   import {
-    EDGES, SIDE_WORD, backKeys, jumpKeys, capRect, deviceLabel, fitCaps, stateWords, firstFree, firstSpot, fromPx, isPlaced, landing, nudge, nudgeSpot, placeAt, screenOf, settle, settleScreen, sides, soundLine, spotOnSide, tileRect, toPx, touchOf, vertical, view, whereOf, withPlace, withSpot,
+    POINTER_MAX, pointerLine, EDGES, SIDE_WORD, backKeys, jumpKeys, capRect, deviceLabel, fitCaps, stateWords, firstFree, firstSpot, fromPx, isAround, isPlaced, landing, nudge, nudgeAround, nudgeDisplay, nudgeSpot, ownLayout, placeCaps, capSpots, settleDisplay, surfaceOf, throughWords, tidy, placeAt, screenOf, settle, settleScreen, sides, soundLine, spotOnSide, tileRect, toPx, touchOf, vertical, view, whereOf, withPlace, withSpot,
     type Edge, type Place, type Point, type Rect, type Screen, type ShareDevice, type View,
   } from '../lib/sharemouse';
-  import { openSheet, reduced } from '../lib/ui.svelte';
+  import { openAccess, openSheet, reduced } from '../lib/ui.svelte';
 
   onMount(() => {
     loadShare();
@@ -71,7 +74,7 @@
   const besideWord = $derived(many ? 'your screens' : 'your screen');
 
   const px = (r: Rect) => toPx(v!, r);
-  const rectOf = (d: ShareDevice, p: Place) => tileRect(screenOf(share!, p.screen)!, p.edge, p.at, d.tile);
+  const rectOf = (d: ShareDevice, p: Place) => tileRect(surfaceOf(share!, p)!, p.edge, p.at, d.tile);
   // where a placed device is drawn: a phone's tile, the box round a PC's displays
   const boxOf = (d: ShareDevice, at: Point): Rect => ({ x: at.x, y: at.y, w: d.tile.w, h: d.tile.h });
   const drawn = (d: ShareDevice): Rect => (d.free ? boxOf(d, d.spot!) : rectOf(d, d.place!));
@@ -89,7 +92,71 @@
     const caps = tiles.filter((t) => !t.d.free && !roomy(t.r)).map((t) => ({ id: t.d.id, r: capRect(t.r, t.d.place!.edge, t.d.name, share.now === t.d.id) }));
     return fitCaps(caps, [...labels, ...tiles.map((t) => t.r)]);
   });
+  const around = $derived(!!share && isAround(share));
+  // the same where nothing may be drawn over a neighbour: each name inside its device or in free space beside it
+  const capsAt = $derived.by(() => {
+    if (!share || !v || v.scale <= 0 || !around) return new Map<string, Rect>();
+    const tiles = placed.flatMap((d) => (d.free ? (d.displays ?? []).map((m) => px({ x: d.spot!.x + m.x, y: d.spot!.y + m.y, w: m.w, h: m.h })) : [px(drawn(d))]));
+    const caps = placed.flatMap((d) => {
+      const m = mainOf(d), own = d.free ? px({ x: d.spot!.x + m.x, y: d.spot!.y + m.y, w: m.w, h: m.h }) : px(drawn(d));
+      return roomy(own) ? [] : [{ id: d.id, own, rs: capSpots(own, d.name, share.now === d.id) }];
+    });
+    return placeCaps(caps, [...share.screens.map(px), ...tiles], { x: -ox, y: 0, w: boxW, h: v.h });
+  });
   const icon = (d: ShareDevice) => (d.kind === 'phone' ? 'phone' : d.os === 'mac' || d.os === 'darwin' ? 'laptop' : 'pc');
+
+  // put: what a person did with a device, and the phones it is in the way of moved aside
+  const put = (devices: ShareDevice[], later = false) => { if (share) setDevices(tidy({ ...share, devices }, share), later); };
+  const swapDev = (n: ShareDevice) => share!.devices.map((x) => (x.id === n.id ? n : x));
+
+  // ---- the screens of another PC, one by one ----
+  let apart = $state(''); // the PC whose screens are moved one by one
+  const canLay = (d: ShareDevice) => !!d.around && !!d.spot && (d.displays?.length ?? 0) > 1;
+  interface DispDrag { id: string; i: number; dx: number; dy: number; x0: number; y0: number; moved: boolean; at: Point | null; to: ShareDevice | null }
+  let disp = $state<DispDrag | null>(null);
+  let dispEls = $state<Record<number, HTMLElement>>({});
+  function dispDown(e: PointerEvent, d: ShareDevice, i: number) {
+    if (e.button !== 0 || !share || !v || drag || scr) return;
+    e.preventDefault();
+    const p = toDesk(e), m = d.displays![i];
+    if (!p) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    sm.dragging = true;
+    disp = { id: d.id, i, dx: p.x - d.spot!.x - m.x, dy: p.y - d.spot!.y - m.y, x0: e.clientX, y0: e.clientY, moved: false, at: null, to: null };
+  }
+  function dispMove(e: PointerEvent) {
+    if (!disp || !share || (!disp.moved && Math.hypot(e.clientX - disp.x0, e.clientY - disp.y0) < 4)) return;
+    const m = share.devices.find((x) => x.id === disp!.id)?.displays?.[disp.i];
+    if (!m) return;
+    if (!disp.moved && v) frozen = view(share, boxW, Math.max(1, v.h), { w: m.w, h: m.h });
+    disp.moved = true;
+    const p = toDesk(e);
+    if (!p) return;
+    disp.at = { x: p.x - disp.dx, y: p.y - disp.dy };
+    disp.to = settleDisplay(share, disp.id, disp.i, disp.at, v && v.scale > 0 ? 12 / v.scale : 0);
+  }
+  function dispUp() {
+    const g = disp;
+    if (!g) return;
+    disp = null;
+    if (g.moved && g.to) put(swapDev(g.to));
+    frozen = null;
+    dragDone();
+    if (!g.moved) dispEls[g.i]?.focus();
+  }
+  function dispKey(e: KeyboardEvent, d: ShareDevice, i: number) {
+    if (!share) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (disp) cancel(); else apart = ''; return; }
+    const dx = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0, dy = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+    if (!dx && !dy) return;
+    e.preventDefault();
+    const n = nudgeDisplay(share, d.id, i, dx, dy, e.shiftKey);
+    if (n) put(swapDev(n), true);
+  }
+  function useOwn(d: ShareDevice) {
+    const n = share && ownLayout(share, d.id);
+    if (n) put(swapDev(n));
+  }
 
   // ---- dragging ----
   interface Drag { id: string; from: 'tile' | 'list'; dx: number; dy: number; c: Point | null; land: Place | null; spot: Point | null; x0: number; y0: number; moved: boolean; over: boolean; cx: number; cy: number }
@@ -138,14 +205,15 @@
     const g = drag;
     if (!g) return;
     drag = null;
-    if (g.moved && g.spot && sm.share) setDevices(withSpot(sm.share.devices, g.id, g.spot));
-    else if (g.moved && g.land && sm.share) setDevices(withPlace(sm.share.devices, g.id, g.land));
+    if (g.moved && g.spot && sm.share) put(withSpot(sm.share.devices, g.id, g.spot));
+    else if (g.moved && g.land && sm.share) put(withPlace(sm.share.devices, g.id, g.land));
     frozen = null;
     dragDone();
     if (!g.moved && g.from === 'tile') tileEls[g.id]?.focus();
   }
   function cancel() {
     scr = null;
+    if (disp) { disp = null; frozen = null; dragDone(); }
     if (!drag) return;
     drag = null;
     frozen = null;
@@ -156,7 +224,7 @@
   interface ScrDrag { index: number; dx: number; dy: number; x0: number; y0: number; moved: boolean; at: Point | null; to: Point | null }
   let scr = $state<ScrDrag | null>(null);
   function scrDown(e: PointerEvent, s: Screen) {
-    if (e.button !== 0 || !share?.arrange || !v || drag) return;
+    if (e.button !== 0 || !share?.arrange || !v || drag || disp) return;
     e.preventDefault();
     const p = toDesk(e);
     if (!p) return;
@@ -198,10 +266,18 @@
       if (!dx && !dy) return;
       e.preventDefault();
       const p = nudgeSpot(share, d.id, dx, dy, e.shiftKey);
-      if (p && (p.x !== d.spot!.x || p.y !== d.spot!.y)) setDevices(withSpot(share.devices, d.id, p), true);
+      if (p && (p.x !== d.spot!.x || p.y !== d.spot!.y)) put(withSpot(share.devices, d.id, p), true);
       return;
     }
     if (!d.place) return;
+    if (around) { // along its side, and on to the next one
+      const dx = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0, dy = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+      if (!dx && !dy) return;
+      e.preventDefault();
+      const p = nudgeAround(share, d.id, dx, dy, e.shiftKey);
+      if (p && sideVal(p) + p.at !== sideVal(d.place) + d.place.at) setDevices(withPlace(share.devices, d.id, p), true);
+      return;
+    }
     const vert = vertical(d.place.edge);
     const dir = vert ? (e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0) : (e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0);
     if (!dir) return;
@@ -213,7 +289,7 @@
     if (!share) return;
     if (d.free) {
       const at = firstSpot(share, d.id);
-      if (at) setDevices(withSpot(share.devices, d.id, at));
+      if (at) put(withSpot(share.devices, d.id, at));
       return;
     }
     const p = firstFree(share, d.id);
@@ -221,39 +297,48 @@
   }
   function remove(d: ShareDevice) {
     if (!share) return;
-    setDevices(d.free ? withSpot(share.devices, d.id, null) : withPlace(share.devices, d.id, null));
+    put(d.free ? withSpot(share.devices, d.id, null) : withPlace(share.devices, d.id, null));
   }
   function side(d: ShareDevice, val: string) {
     if (!share || !val) return;
-    const [s, e] = val.split(':');
+    const [s, e, ...o] = val.split(':'), on = o.join(':') || undefined;
     if (d.free) {
       const at = spotOnSide(share, d.id, Number(s), e as Edge);
-      if (at) setDevices(withSpot(share.devices, d.id, at));
+      if (at) put(withSpot(share.devices, d.id, at));
       return;
     }
-    const p = placeAt(share, d.id, Number(s), e as Edge);
+    const p = placeAt(share, d.id, Number(s), e as Edge, undefined, undefined, on);
     if (p) setDevices(withPlace(share.devices, d.id, p));
   }
-  const sideVal = (p?: Place) => (p ? `${p.screen}:${p.edge}` : '');
+  const sideVal = (p?: { screen: number; edge: Edge; on?: string } | null) => (p ? `${p.screen}:${p.edge}${p.on ? `:${p.on}` : ''}` : '');
   // the side a device is on now, and the sides it could go to: a PC by what it touches
-  const sideNow = (d: ShareDevice) => { const t = d.free ? touchOf(share!, d) : d.place; return t ? `${t.screen}:${t.edge}` : ''; };
-  const sidesFor = (d: ShareDevice) => (d.free
+  const sideNow = (d: ShareDevice) => sideVal(d.free ? touchOf(share!, d) : d.place);
+  const sidesFor = (d: ShareDevice): { screen: number; edge: Edge; on?: string; free: boolean }[] => (d.free
     ? [...share!.screens].sort((a, b) => Number(b.primary) - Number(a.primary) || a.index - b.index).flatMap((s) => EDGES.map((e) => ({ screen: s.index, edge: e, free: !!spotOnSide(share!, d.id, s.index, e) })))
     : sides(share!, d.id));
-  const sideText = (screen: number, e: Edge) => (many ? `Screen ${screen + 1}, ${SIDE_WORD[e].toLowerCase()}` : SIDE_WORD[e]);
+  const sideText = (screen: number, e: Edge, on?: string) => {
+    const o = on ? share!.devices.find((x) => x.id === on) : undefined;
+    return o ? `${o.name}${(o.displays?.length ?? 0) > 1 ? ` screen ${screen + 1}` : ''}, ${SIDE_WORD[e].toLowerCase()}` : hereText(screen, e);
+  };
+  const hereText = (screen: number, e: Edge) => (many || around ? `Screen ${screen + 1}, ${SIDE_WORD[e].toLowerCase()}` : SIDE_WORD[e]);
+  // a phone at a PC that is being dragged goes along with it
+  const alongBy = (d: ShareDevice): Point => { const o = d.place?.on && drag?.id === d.place.on && drag.moved && drag.c ? share!.devices.find((x) => x.id === drag!.id) : undefined;
+    return o?.spot ? { x: drag!.c!.x - o.tile.w / 2 - o.spot.x, y: drag!.c!.y - o.tile.h / 2 - o.spot.y } : { x: 0, y: 0 }; };
   const roomFor = $derived(share ? Object.fromEntries(share.devices.map((d) => [d.id, d.free ? !!firstSpot(share, d.id) : !!firstFree(share, d.id)])) : {} as Record<string, boolean>);
   // a device dragged from the list follows the pointer (one on the drawing is drawn there itself)
   // ---- what to allow first ----
   let opening = $state('');
+  let ptrDraft = $state(0); // the pointer size while its slider is dragged (0: not dragged)
   async function openFix(id: string) {
     opening = id;
     try { await fixNeed(id); } finally { opening = ''; }
   }
   const copy = (v: string) => navigator.clipboard.writeText(v).then(() => toast('Copied. Paste it in a terminal.'), () => toast('Couldn’t copy. Select the command and copy it by hand.', { error: true }));
+  const st0 = (d: ShareDevice) => stateWords(d).short;
   const ghost = $derived(drag && drag.from === 'list' && drag.moved && share ? share.devices.find((x) => x.id === drag!.id) : undefined);
 </script>
 
-<svelte:window onpointermove={(e) => { move(e); scrMove(e); }} onpointerup={() => { up(); scrUp(); }} onpointercancel={cancel} />
+<svelte:window onpointermove={(e) => { move(e); scrMove(e); dispMove(e); }} onpointerup={() => { up(); scrUp(); dispUp(); }} onpointercancel={cancel} />
 
 {#if !share}
   {#if sm.err}<p class="err" role="alert">{sm.err}</p>{:else}<p class="hint">Loading…</p>{/if}
@@ -292,7 +377,7 @@
 
   <h3 class="label" id="s-share-arrange">Where your devices are</h3>
   <p class="hint sub">{share.devices.length ? 'Drag your devices to where they are around your screen.' : 'Your screen, as Orbithread sees it.'}{#if share.arrange}{' '}Drag one of {host.here}’s own screens to move it too: the display moves for real, as in the system’s display settings.{/if}</p>
-  <div class="arr" class:dragging={!!drag?.moved} bind:this={box} bind:clientWidth={boxW} style:height={v ? `${v.h}px` : '0'}>
+  <div class="arr" class:dragging={!!drag?.moved || !!disp?.moved} bind:this={box} bind:clientWidth={boxW} style:height={v ? `${v.h}px` : '0'}>
     {#if v && v.scale > 0}
       {#each share.screens as s (s.index)}
         {@const lifted = scr?.index === s.index && scr.moved && !!scr.at}
@@ -316,17 +401,30 @@
       {/if}
       {#each placed as d (d.id)}
         {@const moving = drag?.id === d.id && drag.moved && !!drag.c}
-        {@const r = moving ? px({ x: drag!.c!.x - d.tile.w / 2, y: drag!.c!.y - d.tile.h / 2, w: d.tile.w, h: d.tile.h }) : px(drawn(d))}
+        {@const r = moving ? px({ x: drag!.c!.x - d.tile.w / 2, y: drag!.c!.y - d.tile.h / 2, w: d.tile.w, h: d.tile.h }) : px({ ...drawn(d), x: drawn(d).x + alongBy(d).x, y: drawn(d).y + alongBy(d).y })}
         {@const big = roomy(r)}
         {@const here = share.now === d.id}
-        {#if d.free}
+        {#if d.free && apart === d.id && canLay(d)}
+        <!-- its screens one by one -->
+        {#each d.displays ?? [] as m, i (i)}
+          {@const lifted = disp?.i === i && disp.moved && !!disp.at}
+          {@const mr = px(lifted ? { x: disp!.at!.x, y: disp!.at!.y, w: m.w, h: m.h } : { x: d.spot!.x + m.x, y: d.spot!.y + m.y, w: m.w, h: m.h })}
+          <div class="tile one" class:quiet={d.state !== 'ready'} class:moving={lifted} class:anim={!lifted && !reduced()} style={style(mr)}
+            role="button" tabindex="0" title={`${d.name}, screen ${i + 1}`} aria-label={`${d.name}, screen ${i + 1} of ${d.displays!.length}`} aria-describedby="sm-keys-one" bind:this={dispEls[i]}
+            onpointerdown={(e) => dispDown(e, d, i)} onkeydown={(e) => dispKey(e, d, i)}>
+            <b>{i + 1}</b>{#if roomy(mr)}<span class="tn">{d.name}</span>{/if}
+          </div>
+        {/each}
+        {#each disp?.moved && disp.to ? disp.to.displays! : [] as m, i (i)}<div class="land" style={style(px({ x: disp!.to!.spot!.x + m.x, y: disp!.to!.spot!.y + m.y, w: m.w, h: m.h }))} aria-hidden="true"></div>{/each}
+        {:else if d.free}
         {@const main = mainOf(d)}
         <div class="tile pc" class:quiet={d.state !== 'ready'} class:here class:moving class:anim={!moving && !reduced()} style={style(r)}
-          role="button" tabindex="0" aria-label={deviceLabel(share, d, host.here)} aria-describedby="sm-keys-pc" bind:this={tileEls[d.id]}
+          role="button" tabindex="0" title={d.around ? `${d.name}. ${st0(d)}` : undefined} aria-label={deviceLabel(share, d, host.here)} aria-describedby="sm-keys-pc" bind:this={tileEls[d.id]}
           onpointerdown={(e) => down(e, d, 'tile')} onkeydown={(e) => key(e, d)}>
           {#each d.displays ?? [] as m, i (i)}
             {@const mr = { x: m.x * v.scale, y: m.y * v.scale, w: m.w * v.scale, h: m.h * v.scale }}
             <div class="disp" style={`left:${mr.x}px;top:${mr.y}px;width:${mr.w}px;height:${mr.h}px`}>
+              {#if d.around && (d.displays?.length ?? 0) > 1}<b class="no">{i + 1}</b>{/if}
               {#if m === main}
                 <Icon name={icon(d)} size={roomy(mr) ? 18 : Math.max(10, Math.min(16, Math.floor(Math.min(mr.w, mr.h) - 6)))} />
                 {#if roomy(mr)}
@@ -350,7 +448,12 @@
           {/if}
         </div>
         {/if}
-        {#if !d.free && !big && !moving && capsShown.has(d.id)}
+        {#if around}
+          {@const at = capsAt.get(d.id)}
+          {#if at && !drag?.moved && !disp?.moved && apart !== d.id}
+            <span class="cap" class:here style={`left:${ox + at.x}px;top:${at.y}px;width:${at.w}px;align-items:center`} aria-hidden="true">{d.name}{#if here}<em>The mouse is here</em>{/if}</span>
+          {/if}
+        {:else if !d.free && !big && !moving && capsShown.has(d.id)}
           <span class="cap {d.place!.edge}" class:here style={`left:${ox + r.x + (d.place!.edge === 'left' ? r.w + 4 : d.place!.edge === 'right' ? -4 : r.w / 2)}px;top:${r.y + (d.place!.edge === 'top' ? r.h + 4 : d.place!.edge === 'bottom' ? -4 : r.h / 2)}px`} aria-hidden="true">
             {d.name}{#if here}<em>The mouse is here</em>{/if}
           </span>
@@ -360,6 +463,7 @@
   </div>
   <p class="sr" id="sm-keys">Arrow keys move it along its side, Shift for bigger steps. Delete takes it off.</p>
   <p class="sr" id="sm-keys-pc">Arrow keys move it, Shift for bigger steps. Delete takes it off.</p>
+  <p class="sr" id="sm-keys-one">Arrow keys move this screen, Shift for bigger steps. Escape when you’re done.</p>
   {#if ghost}
     {@const r = px({ x: 0, y: 0, w: ghost.tile.w, h: ghost.tile.h })}
     <div class="ghost" style={`left:${drag!.cx - r.w / 2}px;top:${drag!.cy - r.h / 2}px;width:${r.w}px;height:${r.h}px`} aria-hidden="true"><Icon name={icon(ghost)} size={14} /></div>
@@ -383,6 +487,16 @@
           <span class="grow">{d.name}
             <small>{whereOf(share, d, host.here)}{#if share.now === d.id}{' '}· The mouse is on it now{/if}</small>
             {#if d.state !== 'ready' && !ctlSays}<small class="st {d.state}">{st.line}</small>{/if}
+            {#if d.around && (d.state === 'ask' || d.state === 'refused')}<!-- its page asks that PC for it -->
+              <button type="button" class="link press" onclick={() => openAccess(d.id, 'screen_control')}>What {host.here} may do on {d.name}</button>{/if}
+            {#if throughWords(share, d)}<small class="st">{throughWords(share, d)}</small>{/if}
+            {#if canLay(d) || d.own}
+              <span class="lay">
+                {#if canLay(d)}<button type="button" class="link press" aria-pressed={apart === d.id} onclick={() => (apart = apart === d.id ? '' : d.id)}>{apart === d.id ? 'Done moving screens' : 'Move its screens'}</button>{/if}
+                {#if d.own}<button type="button" class="link press" onclick={() => useOwn(d)}>Use {d.name}’s own layout</button>{/if}
+              </span>
+              {#if d.own}<small>You arranged {d.name}’s screens here. {d.name}’s own mouse still follows its Windows settings.</small>{/if}
+            {/if}
             {#if !isPlaced(share, d) && !roomFor[d.id]}<small>No free spot beside {besideWord} for it. Move a device along its side, or take one off, to make room.</small>{/if}
             {#if d.state === 'setup' && !ctlSays}
               <button type="button" class="link press" onclick={() => openSheet('mirror', d.id)}>Open Phone screen</button>
@@ -390,9 +504,9 @@
           </span>
           {#if isPlaced(share, d)}
             <span class="ctl">
-            <select class="input sel" aria-label={`Side for ${d.name}`} value={sideNow(d)} onchange={(e) => side(d, (e.currentTarget as HTMLSelectElement).value)}>
-              {#each sidesFor(d) as o (`${o.screen}:${o.edge}`)}
-                <option value={`${o.screen}:${o.edge}`} disabled={!o.free && sideNow(d) !== `${o.screen}:${o.edge}`}>{sideText(o.screen, o.edge)}</option>
+            <select class="input sel" class:wide={around} aria-label={`Side for ${d.name}`} value={sideNow(d)} onchange={(e) => side(d, (e.currentTarget as HTMLSelectElement).value)}>
+              {#each sidesFor(d) as o (sideVal(o))}
+                <option value={sideVal(o)} disabled={!o.free && sideNow(d) !== sideVal(o)}>{sideText(o.screen, o.edge, o.on)}</option>
               {/each}
             </select>
             <button type="button" class="ib press" aria-label={`Remove ${d.name}`} title="Remove" onclick={() => remove(d)}><Icon name="close" size={14} /></button>
@@ -429,6 +543,14 @@
     {/each}
   </div>
   {/if}
+  <h3 class="label" id="s-share-pointer">Pointer size</h3>
+  <div class="group">
+    <div class="row"><Icon name="mouse" /><span class="grow">
+      <input class="psize" type="range" min="1" max={POINTER_MAX} step="1" value={ptrDraft || share.pointer || 1} aria-label="Pointer size on every device"
+        oninput={(e) => (ptrDraft = Number(e.currentTarget.value))} onchange={(e) => { ptrDraft = 0; setPointer(Number(e.currentTarget.value)); }} />
+      <small>{pointerLine(ptrDraft || share.pointer)}</small></span>
+      {#if share.pointer > 0}<button type="button" class="btn sm press" onclick={() => { ptrDraft = 0; setPointer(0); }}>Use own sizes</button>{/if}</div>
+  </div>
   {@render accept()}
 {/if}
 
@@ -456,6 +578,7 @@
   .sub { padding: 0 4px 8px; }
   .group + .group { margin-top: 10px; }
   kbd { font-size: 12px; }
+  .psize { display: block; width: 100%; max-width: 320px; margin: 2px 0 4px; accent-color: var(--live); }
 
   .arr { position: relative; margin: 2px 0 12px; touch-action: pan-y; user-select: none; -webkit-user-select: none; overflow: hidden; }
   .arr.dragging { overflow: visible; } /* a device dragged past the drawing's margin stays in sight */
@@ -488,6 +611,9 @@
   .tile.pc.moving .disp { box-shadow: 0 6px 18px rgb(0 0 0 / .25); }
   .tile.pc:focus-visible { box-shadow: none; }
   .tile.pc:focus-visible .disp { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--live); }
+  .tile.one b { font-size: 15px; font-weight: 600; }
+  .no { position: absolute; left: 6px; top: 3px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .lay { display: flex; flex-wrap: wrap; gap: 2px 14px; }
   .tn { font-size: 12px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ts { font-size: 11px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ts.now { color: var(--ok); font-weight: 600; }
@@ -520,6 +646,7 @@
   .ctl { display: flex; align-items: center; gap: 4px; margin-left: auto; }
   .link { display: inline-block; border: 0; background: none; padding: 2px 0; color: var(--live); font: inherit; font-size: var(--fs-meta); cursor: pointer; text-decoration: underline; }
   .sel { width: auto; max-width: 190px; }
+  .sel.wide { max-width: 240px; }
   .via { flex-basis: 100%; padding: 0 0 2px 32px; min-width: 0; }
   .diff { padding-top: 8px; }
   .err { color: var(--bad); }

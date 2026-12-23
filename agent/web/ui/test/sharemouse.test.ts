@@ -3,7 +3,7 @@
 // the first free spot, the keyboard's steps and the drawing's scale.
 import { describe, expect, test } from 'vitest';
 import {
-  backKeys, capRect, clampAt, jumpKeys, deviceLabel, fitCaps, firstFree, fromPx, inner, judge, landing, normShare, nudge, placeAt, placesOf, sides, spots, tileRect, toPx, view,
+  backKeys, capRect, clampAt, jumpKeys, deviceLabel, fitCaps, firstFree, fromPx, inner, judge, landing, normShare, nudge, placeAt, placesOf, pointerLine, sides, spots, tileRect, toPx, view,
   stateWords, whereWords, withPlace, type Share,
 } from '../src/lib/sharemouse';
 
@@ -247,7 +247,7 @@ describe('Settings search finds the page', () => {
     expect(pageParts('feature:sharemouse', items, here)).toContain('ShareMouse'); // the old page id: Screens and control's
     // a Mac shares its own mouse too (SHAREX-CONTRACT 3): the same rows, and what it must allow first
     const mac = settingsItems({ mac: true, Here: 'This Mac', login: 'Open at Login', hello: 'Touch ID' });
-    expect(mac.filter((i) => i.feat === 'sharemouse').map((i) => i.anchor)).toEqual(['share-needs', 'share-how', 'share-back', 'share-arrange']); // the page's one switch is its switch
+    expect(mac.filter((i) => i.feat === 'sharemouse').map((i) => i.anchor)).toEqual(['share-needs', 'share-how', 'share-back', 'share-arrange', 'share-pointer']); // the page's one switch is its switch
     for (const q of ['control option esc', 'input monitoring']) expect(searchPages(q, mac, hereOf({ mac: true, Here: 'This Mac', login: 'Open at Login', hello: 'Touch ID' })).map((h) => h.page), q).toContain('feature:screen');
   });
 });
@@ -303,5 +303,18 @@ describe('names beside small devices', () => {
     const a = { id: 'a', r: { x: 0, y: 0, w: 50, h: 14 } }, b = { id: 'b', r: { x: 30, y: 0, w: 50, h: 14 } }, c = { id: 'c', r: { x: 0, y: 40, w: 50, h: 14 } };
     expect([...fitCaps([a, b, c], [])]).toEqual(['a', 'c']);
     expect([...fitCaps([a, b, c], [{ x: 0, y: 38, w: 10, h: 10 }])]).toEqual(['a']);
+  });
+});
+
+describe('pointer size', () => {
+  test('is read as a whole number in range', () => {
+    expect(normShare({ can: true }).pointer).toBe(0);
+    expect(normShare({ can: true, pointer: 5 }).pointer).toBe(5);
+    expect(normShare({ can: true, pointer: 99 }).pointer).toBe(15);
+    expect(normShare({ can: true, pointer: 'x' }).pointer).toBe(0);
+  });
+  test('says what happens on disconnect', () => {
+    expect(pointerLine(5)).toContain('goes back to its own size');
+    expect(pointerLine(0)).toContain('its own size');
   });
 });

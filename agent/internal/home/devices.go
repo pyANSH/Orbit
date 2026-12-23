@@ -241,7 +241,7 @@ func stateOf(d Device, vals map[string]any) DeviceState {
 	}
 	for _, c := range colourCodes {
 		if v, ok := vals[c]; ok {
-			if hsv, ok := parseColour(c, v); ok {
+			if hsv, ok := parseColour(colourFormat(d, c), v); ok {
 				st.Color = &hsv
 			}
 			break
@@ -404,7 +404,7 @@ func (m *Manager) read(ctx context.Context, d Device) (DeviceState, error) {
 	if c := m.cloudClient(); c != nil {
 		vals, err := c.CloudStatus(ctx, d.ID)
 		if err == nil {
-			st := stateOf(d, vals)
+			st := stateOf(d, modelCodes(d, vals))
 			st.Via = "cloud"
 			return st, nil
 		}
@@ -477,7 +477,14 @@ func (m *Manager) Control(ctx context.Context, id string, c Command) (DeviceStat
 				}
 				codes[k] = v
 			}
-			if err := cl.CloudSet(ctx, d.ID, codes); err == nil {
+			// the thing model's own codes first: they are the ones this device's model gave, and the older commands
+			// API takes some of them, then drops them without an error (a light's warmth and colour).
+			// It hands a value to the bulb as it is, so a colour goes as the bulb's hex; the commands API takes JSON.
+			err := cl.ThingSet(ctx, d.ID, thingColours(d, codes))
+			if err != nil {
+				err = cl.CloudSet(ctx, d.ID, codes)
+			}
+			if err == nil {
 				via, setErr = "cloud", nil
 			} else if setErr == nil {
 				setErr = err

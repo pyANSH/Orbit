@@ -146,7 +146,7 @@ func TestMeetSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := se.sess()
-	if j := strings.Join(args, " "); strings.Contains(j, s.token) || !strings.Contains(j, "--allowedTools Read(/"+filepath.ToSlash(o.Dir)+"/**),mcp__orbit-meeting ") ||
+	if j := strings.Join(args, " "); strings.Contains(j, s.token) || !strings.Contains(j, "--allowedTools Read(/"+filepath.ToSlash(o.Dir)+"/**),Read(/"+filepath.ToSlash(s.ctxDir)+"/**),mcp__orbit-meeting ") ||
 		!strings.Contains(j, "--strict-mcp-config") || !strings.Contains(j, "--mcp-config "+o.MCPConfig) {
 		t.Fatalf("args %q", j)
 	}

@@ -575,7 +575,7 @@ func (s *Server) talkPeer(w http.ResponseWriter, r *http.Request) (*auth.Peer, a
 	if d := s.talkMay(p); d == auth.Allow || d == auth.Ask {
 		return p, d, true
 	}
-	writeErr(w, http.StatusForbidden, permMessage(p, auth.PermPrompt))
+	s.deny(w, p, auth.PermPrompt)
 	return nil, auth.Deny, false
 }
 

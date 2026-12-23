@@ -350,9 +350,12 @@ func (s *Server) forwardNow(d model.Device, m model.Msg) error {
 	if err != nil {
 		return fmt.Errorf("couldn't reach %s", d.Name)
 	}
-	io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
+		if no, ok := refusalOf(resp.StatusCode, b); ok {
+			return errors.New(no.Error)
+		}
 		return fmt.Errorf("%s answered HTTP %d", d.Name, resp.StatusCode)
 	}
 	return nil

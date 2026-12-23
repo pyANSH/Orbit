@@ -118,7 +118,7 @@ func (s *Server) screenShot(w http.ResponseWriter, r *http.Request) {
 	rc := http.NewResponseController(w)
 	rc.SetWriteDeadline(time.Now().Add(consentWait + grabTransfer))
 	if !p.Local && !s.allowed(p, auth.PermScreenView, "take a screenshot of this screen") {
-		writeErr(w, http.StatusForbidden, permMessage(p, auth.PermScreenView))
+		s.deny(w, p, auth.PermScreenView)
 		return
 	}
 	data, ct, aerr := s.grabEncoded(in)

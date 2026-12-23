@@ -2022,9 +2022,9 @@ the display is released, closing its apps; the agent also runs the `pkill` above
   the abstract local socket `@dev.orbit.pointer`, takes a connection only from uid 0 or 2000 (peer credentials; others
   are closed) and only one at a time (a new one closes the old and hides the pointer). The PC reaches it with
   `adb forward tcp:0 localabstract:dev.orbit.pointer`. On connect the app writes `orbit-pointer 1\n`; then lines from
-  the PC: `m X Y` (show the pointer with its tip at X, Y, 0..1 of the screen as it is turned now, the injector's space)
-  and `h` (hide); anything else is ignored, a line over 256 bytes ends the connection. After the first `m` the app
-  writes one line, `ok` or `error <why>` (not allowed to display over other apps, no window, Orbithread turned off on the
+  the PC: `m X Y` (show the pointer with its tip at X, Y, 0..1 of the screen as it is turned now, the injector's space),
+  `h` (hide) and `s N` (the pointer's size, 0 … 15, until the connection ends: 51.2a); anything else is ignored, a line
+  over 256 bytes ends the connection. After the first `m` the app writes one line, `ok` or `error <why>` (not allowed to display over other apps, no window, Orbithread turned off on the
   phone, nothing drawn within 3 s). The end of the connection hides the pointer; so does the end of the app's process.
   - Waking it: `adb shell am broadcast --include-stopped-packages -n dev.orbit/dev.orbit.app.pointer.PointerWake`
     (exported, protected by `android.permission.DUMP`, which adb's shell user holds and apps can't). Granting it:
@@ -2460,7 +2460,7 @@ camera, handoff and full-quality listening over it ("Needs Tailscale or the home
 | `mic` | the phone's microphone → this PC's virtual cable (VB-CABLE "CABLE Input"), for apps on the PC that use "CABLE Output" as their mic | **`mic`** (new) | ask (every trust level; "Always allow" keeps the level) |
 | `listen` | what this PC plays (WASAPI loopback of the default output) → the phone's speaker / headphones | **`listen`** (new) | ask (as `mic`) |
 | `speakers` | what the phone plays (AudioPlaybackCapture, Android 10+) → this PC's default speakers ("Play on PC speakers") | `media` | as `media` |
-| `camera` | the phone's camera → a viewer window in this PC's dashboard. **Not a webcam**: Windows only takes new cameras from drivers or registered COM media sources (out of scope); apps on the PC can't pick it | none beyond the ticket | only when this PC's dashboard asked (ticket) |
+| `camera` | the phone's camera → a viewer window in this PC's dashboard, and (Windows) this PC's webcam in call apps (29.8) | none beyond the ticket; **`mic`** when the phone starts it as the webcam | only when this PC's dashboard asked (ticket), or as the webcam |
 Only phones (kind phone/tablet) may open these; paired PCs get 403. A **ticket** (29.3) — minted when the user at this
 PC started the link from the dashboard or the island — stands in for the PC-side permission once (the user at the
 PC asked for it). The phone side always decides for itself (29.5).
@@ -2471,7 +2471,7 @@ it ends.
 
 ### 29.2 Phone → PC
 - `GET /api/phone/link` (any paired phone) → `{"cable":"CABLE Input"|"","loopback":bool,"speakers":bool,
-  "perms":{"mic","listen","media":"allow|ask|deny"},"active":["mic",…]}` — what this PC can do (cable installed,
+  "perms":{"mic","listen","media":"allow|ask|deny"},"active":["mic",…],"webcam":{…}}` (`webcam`: 29.8) — what this PC can do (cable installed,
   loopback capture available (Windows), default speakers present) and this phone's decisions, for the PC card.
 - `POST /api/phone/link {"kind","ticket"?,"low"?:bool,"mute"?:bool}` → the permission check (an `ask` prompts on the PC now, 30 s),
   then `200 {"stream":"<id>","kind","rate","channels","mic"?:"CABLE Input"}`. `stream` is single use, valid 30 s,
@@ -2535,6 +2535,7 @@ it ends.
   one keeps its bytes for Copy only while the card shows, and only the newest 3).
 
 ### 29.4 PC → phone: Msg `media_link`
+(`"webcam":true` with a camera `start`: this PC uses it as its webcam, 29.8.)
 Body `{"kind":"mic"|"listen"|"speakers"|"camera","op":"start"|"stop"|"switch"|"torch","ticket"?,"low"?,"facing"?,"on"?}`,
 to one phone, expires from the inbox after 2 min (like `ring`). The phone acts only on messages from a paired PC
 (`from` is one of its PCs) and passes `ticket` back in `POST /api/phone/link`.
@@ -2624,6 +2625,40 @@ own (muted) stream to them holds them. So for `listen`:
   `DELETE /api/phone/link/listen` switches the PC back to its previous output (unless the user picked another).
 - Otherwise the stream runs as before; when the echo guard mutes the PC and its default output is Bluetooth, the PC
   first moves to another (non-Bluetooth) output for the link's length and moves back after it ends.
+
+### 29.8 A phone's or another PC's camera as this PC's webcam (Windows)
+
+A call app on this PC picks **"OBS Virtual Camera"** and shows the camera of a paired phone, or of the laptop the person
+sits at. Orbithread installs no camera driver, as it installs no virtual cable: OBS Studio brings the virtual camera
+(free, obsproject.com), which reads NV12 pictures from a named piece of shared memory (`OBSVirtualCamVideo`). Orbithread
+writes there itself, so OBS doesn't have to run. One device at a time: the newest wins. OBS running its own virtual
+camera keeps it ("OBS is using …").
+
+- The webcam is one more viewer of the camera stream (29.2). It decodes the records (Microsoft's H.264 decoder), turns
+  the picture by `rotation`, fits it into 1280×720 on black and writes it. While nothing new comes, the last picture is
+  written again every 100 ms: the virtual camera takes 1/3 s without one for the end. A picture that doesn't decode
+  waits for the next key frame; 60 in a row end the webcam.
+- `webcam` in `GET /api/phone/link` and `GET /api/devices/{id}/link`: `{"supported":bool,"ready":bool,
+  "name":"OBS Virtual Camera","hint"?}` — `supported`: Windows; `ready`: the virtual camera is installed; `hint`: what to
+  install. `links.camera.webcam` (29.3): that phone is the webcam now; its `error` also says why it last stopped.
+- **From this PC's dashboard**: `POST /api/devices/{id}/link {"kind":"camera","op":"start","webcam":true}` (front camera
+  unless `facing` says otherwise), or `{"kind":"camera","op":"webcam","on":bool}` for a camera that runs. Off: the
+  camera goes off too unless a viewer shows it. 409 with the hint when there is no virtual camera.
+- **From the phone**: `POST /api/phone/link {"kind":"camera","webcam":true}` without a ticket. It needs this PC's `mic`
+  permission for the phone ("Its microphone or camera, here"; ask by default). `"webcam":"OBS Virtual Camera"` in the
+  answer. Without `webcam` a phone still can't start its camera itself.
+- **From another PC** (`mic` permission, paired PCs only): `POST /api/pc/camera/ask` → `{"stream","webcam"}` (`ask`
+  prompts here; `stream`: single use, 30 s), then `POST /api/pc/camera?stream=…`, body = camera records, streamed. Its
+  `200 {"ok":true}` comes at once (full duplex) and ends when this PC no longer uses the camera. That PC opens its
+  camera only after this answer, so its light never comes on for nothing.
+- On the PC that lends its camera (local): `POST /api/devices/{id}/webcam {"camera"?}` → `{"on":true,"camera"}`; `GET`
+  → `{"on","camera","error","supported"}`, with `?list=1` also `"cameras":[{"id","name"}]`; `DELETE`. 1280×720, up to
+  30 fps, 2500 kbps; on a slow connection pictures are skipped instead of queued and the bit rate goes down to 400 kbps.
+  `supported`: Windows.
+- A security notification "<device>: Is this PC's webcam", once per device and run, when it wasn't started here. The
+  webcam ends when the device is unpaired or its `mic` permission is narrowed.
+- The sound goes its own way: a phone's `mic` link, or the microphone of the PC that plays this PC's sound (`/api/pc/mic`),
+  both through the virtual cable.
 
 ## 30. (removed) Home Assistant (MQTT) bridge
 
@@ -4965,6 +5000,24 @@ notes (49.9). With it off, nothing of the meeting leaves the PC.
 | DELETE | `/api/voice/models/{id}/install` | deletes it, the others stay (if it's chosen, the model goes back to `light`, so the listener lets go of it; the runtime stays while listening or the natural voice uses it); 409 while it downloads or while a meeting is read with it; 400 for `light` |
 | POST / DELETE | `/api/voice/heavy/install` | the same for `heavy` |
 
+**Context.** What the owner gives Claude about a meeting, before it or during it, is the files in the vault's folder
+`Meeting context/` (without a vault: `meeting-context` in Orbithread's data folder): `Context.md` is the text typed on
+the Meetings page, the rest was uploaded there or put in the folder by hand, by an agent or by another PC. At most 30
+files are given, each up to 30 MB: text files and the text of `.docx` and `.pptx` in the turn itself (40,000 characters
+each, 100,000 together, then cut), PDFs and pictures as copies in the session's own `context` folder, which Claude may
+read; notes linked from its notes come along; other kinds are not given. With a context, the session's silent first
+turn asks Claude to read it and to search only for what it names but doesn't explain. A change during the meeting is
+read in a silent turn 2 s later, or comes with the next question; each version is sent once. When a recording of at
+least a minute ends, the folder moves to `<the meeting's folder>/context/`, where its notes read the text; otherwise
+it stays until it is cleared. All local only:
+
+| Method | Path | |
+|---|---|---|
+| GET | `/api/voice/meeting/context` | {text, files[{name, size, read}], folder?} (`read` false: a kind or size Claude isn't given; `folder`: its vault path) |
+| PUT | `/api/voice/meeting/context` | {text}: replaces `Context.md` ("" removes it) → as GET |
+| POST | `/api/voice/meeting/context/file` | the file as the body, its name in `X-Orbit-Name` (percent-encoded) → as GET; 415 a kind Claude can't read, 413 too big, 409 too many |
+| DELETE | `/api/voice/meeting/context` | `?name=` one file, else all (to the vault's `.trash`) → as GET |
+
 ### 49.9 Recording meetings and notes
 
 Off by default: config `voice.meeting.record` (Settings → Voice commands → Recording → *Record meetings*). With it on,
@@ -6420,6 +6473,39 @@ Agent: `internal/sharemouse` (pure decisions), `internal/server/sharemouse*.go`,
   without rewriting `config.json`; it goes back when the screen does.
 - A device that isn't paired any more, an iPhone, an accessory or this PC is never a target.
 
+### 51.1a Two Windows PCs and the phones round them
+
+Only when this PC is Windows, for each other PC that is Windows (`compat.ShareMouse.Around`); with none, everything
+is as in 51.1. Agent: `internal/sharemouse/around.go`, `internal/server/sharemouse_around.go`. The other PC needs
+nothing new: it gets positions in its own desktop's pixels as before (51.5), so an older Orbithread works there.
+
+- **Phones at the other PC.** A place may have `on`: the id of the PC whose display `screen` is (its index in that PC's
+  `displays`). The mouse goes from that display straight to the phone, and back to the matching point: this PC holds
+  both links and tells the first PC `leave` and the phone `enter`. It takes a push outward, and never happens with a
+  button held or in a corner. When the phone doesn't take the mouse it stays on the PC; when the PC is gone on the
+  way back, the mouse comes home. While that PC is off, the phone keeps its place and can't be reached; the page says so.
+- **Every side that touches.** A phone keeps one stored place, but each other side of it that lies on a screen or a
+  display for 16 px or more leads there too, both ways, at the matching point: from a phone left of this PC's screen up
+  to the display above it. Off it, the mouse stays on the phone while a button is held, or while that PC is off, asks
+  first or doesn't take it. Two phones side by side don't lead to each other.
+- **Its displays laid out here.** `shareMouse.layouts`: `[{id, scale, own, for, at}]`, in that PC's pixels. `own`: its
+  displays as it last said, for while it is off. `at`: the top left corners the person gave the displays `for`. They
+  count while it has exactly those displays; with others its own layout is used until they are back. Every position
+  is turned back into that PC's own desktop display by display (`Remap`), so what is drawn is what is crossed. Every
+  display must be reachable from this PC's screens over sides that touch. That PC's own mouse keeps its Windows layout:
+  with a layout here, its `spot` line says a place at which its own layout lies beside this PC. A newer `spot` from it
+  drops the layout.
+- **Nothing lies on anything.** A stored place that clashes (a phone where a PC lies, from before) is used at the
+  nearest free side, this PC's screens and the same side first, without rewriting `config.json`. A PC that would lie on
+  a screen or on another such PC is moved off it.
+- `GET`: these PCs have `around: true`, and `own` (their displays as Windows has them) while a layout counts; a phone's
+  `place` may have `on`. `PUT` `places` take `on`; a PC in `spots` (`{id, x, y}`, the top left of the box round its
+  displays) takes `displays`: `[{x, y}]` from there, in `GET`'s order. Missing: as they lie now; `[]`: back to its own
+  layout. More refusals: `inner` / `overlap` for a phone that would lie on a screen or another phone, `apart` for a
+  display that touches nothing.
+- The other PC says `consent {ok: true}` by itself when its person sets *Control the screen* to Allow for this PC while
+  the link is open, so `ask` goes away without a knock.
+
 ### 51.2 `GET` / `PUT /api/sharemouse` (this PC's dashboard only)
 
 Both behind `localOnly` (the dashboard session on this PC); a paired device gets 403.
@@ -6459,12 +6545,15 @@ goes away.)
 - `can`: this PC can share its own mouse (`platform.ShareMouseSupported()`: Windows, macOS, Linux; `--demo`
   everywhere), even while `needs` isn't empty. False: `screens` and `devices` are `[]`.
 - `os`: as the registry has it, lower case (`windows`, `darwin`, `linux`, `android`).
-- `state`: `ready` | `offline` | `setup` (a phone without adb / Wireless debugging set up here, or whose Orbithread app
+- `state`: `ready` | `offline` | `linking` (a Windows PC of a Windows PC: it is online, its link isn't up and is tried
+  again) | `setup` (a phone without adb / Wireless debugging set up here, or whose Orbithread app
   is turned off) | `update` (the Orbithread there is too old: no `/api/sharemouse/in`, no `caps pointer keys`, no
   `PointerWake`) | `ask` (that PC asks its person first) | `refused` (that PC said no or has `accept` off).
 - `now`: the id of the device the mouse is on, `""` while it is here.
 
-`PUT` body: any of `{clipboard, accept, places}`. `places` replaces the whole arrangement (`[]` unplaces all).
+`GET` also has `pointer`, 51.2a.
+
+`PUT` body: any of `{clipboard, accept, places, pointer}`. `places` replaces the whole arrangement (`[]` unplaces all).
 Answer: 200 with the `GET` body, or 400 `{"error": "<sentence>", "code": …}`:
 
 | code | when |
@@ -6478,6 +6567,21 @@ Answer: 200 with the `GET` body, or 400 `{"error": "<sentence>", "code": …}`:
 
 Event `sharemouse` (no payload) on the dashboard's event stream when `now`, a `state`, the screens, the device
 list or `needs` changes; the dashboard refetches `GET`.
+
+### 51.2a One pointer size on every device
+
+`pointer` in `GET` and `PUT`: 1 … 15 as Windows' own setting counts them (32 px, 16 more per step), 0 = each device's
+own size (`bad` otherwise). Kept as `shareMouse.pointer` with `shareMouse.pointerAt`, when it was chosen
+(`server/sharepointer.go`). It holds only while devices are connected, and no device's own setting is overwritten:
+
+- **This PC** (Windows) shows it while a PC is linked or a phone can be reached, and its own size 5 s after the last
+  one went, at once when Orbithread is paused or quits. It is set without saving it, so signing in again also ends it,
+  and a size a killed process left is put back at the next start.
+- **Another Windows PC:** the line `ptr {n, ts}` on the mouse link, both ways, when the link comes up (or its person
+  allows it) and on a change. The newest `ts` counts on both, `n: 0` too. The receiving PC takes it only with screen
+  control allowed, and goes back to its own size 5 s after the link ended. Not sent to or taken from a Mac or Linux.
+- **An Android phone:** `ps` on the control stream (52.4) or `s N` on the pointer socket (24), when the mouse arrives
+  and on a change. The arrow is drawn 1 + (n − 1) / 2 times its normal size until the stream or connection ends.
 
 ### 51.3 How the mouse leaves and comes back (sharing PC, Windows)
 
@@ -6623,6 +6727,7 @@ Sharing PC → receiving PC:
 | `wheel` | `dx, dy` | wheel notches (fractions add up) |
 | `key` | `vk, sc, ext, up` | a Windows virtual key (1–254) with its scan code; `up` on release |
 | `leave` | | the mouse goes back; everything held is released |
+| `ptr` | `n, ts` | the pointer's size as chosen on the sender (51.2a); also the other way |
 | `clip` | `text` | the sharing PC's clipboard, on arrival |
 | `clipget` | `n` | the receiving PC's clipboard, on leaving; answered by `clip {n, text?}` |
 | `ping` | `n` | every 250 ms while the mouse is there, 10 s otherwise; answered by `pong {n}` |
@@ -6630,6 +6735,10 @@ Sharing PC → receiving PC:
 Receiving PC → sharing PC: `hello {v: 1, w, h, consent: "ok" | "ask"}` first, `size {w, h}` when its desktop
 changes, `in`, `no {why}`, `cant {why: locked | game | error}` (input can't be injected now), `consent {ok}`,
 `pong {n}`, `clip {n, text?}`. Unknown types are ignored both ways.
+
+Between two Windows PCs the link looks after itself: the receiving PC says `bye {why}` before it ends the request
+(for the sharing PC's log); the sharing PC drops a link whose `hello` doesn't come within 8 s or on which nothing was
+heard for 35 s, tries again at least every 5 s while that PC is online, and at once when it comes online.
 
 The receiving PC injects with the screen's input path (`SendInputEvents`, kind `vk` for keys), takes one PC's
 mouse at a time (`busy`), doesn't send its own mouse away while another PC's is here, releases every key and
@@ -6774,6 +6883,7 @@ stream). Unknown `t`: ignored by the phone.
 | `{"t":"hello","v":1}` | first line |
 | `{"t":"p","x","y","b"}` | the mouse at x, y (0..1 of the screen as turned now), buttons `b` (1 left, 2 right, 4 middle). Left newly held: a finger down at the pointer, held while moving: a drag, released: it lifts (tap or long press by Android's timing). Right newly held: Back; middle: Home |
 | `{"t":"h"}` | the mouse left: hide the pointer, lift any finger still down |
+| `{"t":"ps","n"}` | draw the pointer in size `n` (1 … 15, 0 = its own) until this stream ends (51.2a) |
 | `{"t":"w","dx","dy"}` | wheel notches (+dy = wheel up = content moves down, +dx = right) where the last `p` or `touch` was (the shared mouse always sends a `p` on arrival, before any `w`). From Phone screen's viewer it also carries `x`, `y` (0..1) of the viewer's pointer; the phone of this version ignores them |
 | `{"t":"k","c","up"}` | Android key code `c` down / up (Windows keys mapped with the table of 51.4; keys without one are dropped). The phone tracks Shift, Ctrl, Alt, Meta; Esc = Back, Alt+Tab = Recents, Ctrl+C / X / V copy, cut and paste in the focused field |
 | `{"t":"text","s"}` | type this text in the focused field (at most 4096 characters) |
@@ -7906,7 +8016,7 @@ Claude's prompts. The PC that asks is "this PC" below, the other the helper. Cod
 
 ### 61.2 Settings
 
-Settings → Voice → *Heavy work runs on*, shown once a PC is paired. Config `voice.work` =
+Settings → Voice → *Heavy work runs on*, shown once a PC is paired; between two Windows PCs on the other PC's page (65). Config `voice.work` =
 `{dictation, meetings, prompts, order, out, noClaude}`: each kind `""` (this PC, the default), `"auto"` or a device's id.
 
 `GET /api/work/local` (this PC's dashboard) → `{kinds: [{id, where, last?}], devices: [{id, name, kind, os?, known, can[],
@@ -8172,6 +8282,41 @@ A job: `{id, device, name, state, exit, ms, output, cut, error, why}`. `state` i
 reached now; it may still be running) or `unknown` (nobody can say whether it started or how it ended, such as after the
 other Orbithread restarted). At most 20 starts a minute. The MCP tools are `pc_jobs`, `pc_job_run` and `pc_job_check` (with
 `stop`).
+
+## 65. Permissions and work between two Windows PCs
+
+The page of a paired Windows PC, on a Windows PC, has *Permissions and work*: what that PC may do here
+(`PATCH /api/paired/{id}`, as in Settings → Permissions), what this PC may do there, and which device does each feature's
+work (`/api/work/local`, 61.2; the same stored value as before). When either side is a Mac, Linux or a phone, nothing in
+this section applies: the routes answer 404 and every text and answer is as it was. Code: `internal/server/peerperms.go`,
+`web/ui/src/lib/access.ts`.
+
+### 65.1 Rules
+
+- **Each PC decides about itself.** A PC reads its own row in the other one's table and can ask for a permission. Only the
+  person at the PC that is asked can give it, and the answer is stored there. No default changes.
+- **A question is the consent prompt of 19.5** and names the PC and the permission in plain words. *Allow* with *Always
+  allow this device* stores `allow`; *Allow* alone stores `ask` where it was `deny`, so the person is asked each time; no
+  answer in 30 s, or a no, changes nothing.
+- One question per device at a time and 8 in 10 minutes. The answer isn't stored when the device was unpaired or paired
+  anew while the question was open.
+- `run_saved` can't be asked for: it is for phones.
+
+### 65.2 Routes
+
+| Route | Answer |
+|---|---|
+| `GET /api/peer/perms` (the paired PC) | `{name, perms: {permission: allow \| ask \| deny}}`, the caller's own row |
+| `POST /api/peer/perms/ask` `{perm}` (the paired PC) | `{decision}` once it's answered, at once when allowed already. 400: unknown permission, or `run_saved`; 401: no longer paired; 403: a no; 429: a question is open, or too many |
+| `GET /api/devices/{id}/perms` (local) | `{state, name, perms?, error?}`; `state` is `ok`, `older` (its Orbithread has no such route), `unpaired` (only that PC may use this one) or `away` |
+| `POST /api/devices/{id}/perms/ask` `{perm}` (local) | the other PC's answer; 501 for an older one, 502 when it can't be reached |
+
+### 65.3 Refusals
+
+A 403 for a permission is `{error, perm, pc: {id, name}}`: the text names both PCs and what was refused, and the window
+offers to ask for it. While its person is being asked, a PC sends `102 Processing`, and the PC that waits then gives it the
+30 s of the prompt instead of its usual limit. An older Orbithread sends neither, and is treated as before. Once a
+permission is given, what waited after a refusal (heavy work, sound, Notes sync) tries again at once.
 
 ## 66. Meeting routines: imports, test sessions and hand-offs to coding agents
 

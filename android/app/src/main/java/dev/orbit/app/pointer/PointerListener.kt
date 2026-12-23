@@ -81,6 +81,7 @@ object PointerListener {
             runCatching { old.close() }
         }
         overlay.hide()
+        overlay.size(0)
     }
 
     private fun session(s: LocalSocket, overlay: PointerOverlay) {
@@ -107,6 +108,7 @@ object PointerListener {
                         say(if (why == null) PointerLines.OK else PointerLines.error(why))
                     } else overlay.move(l.x, l.y)
                     PointerLines.Hide -> overlay.hide()
+                    is PointerLines.Size -> overlay.size(l.n)
                     PointerLines.Blank -> Unit
                     is PointerLines.Bad -> Log.w(TAG, "ignored a line: ${l.message}")
                 }
@@ -117,7 +119,7 @@ object PointerListener {
             Log.w(TAG, "pointer connection ended: $t")
         } finally {
             val wasCurrent = synchronized(lock) { (current === s).also { if (it) current = null } }
-            if (wasCurrent) overlay.hide()
+            if (wasCurrent) { overlay.hide(); overlay.size(0) } // its own size again
             runCatching { s.close() }
         }
     }

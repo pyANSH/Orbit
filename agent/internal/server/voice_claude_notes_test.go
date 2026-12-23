@@ -349,8 +349,9 @@ func TestClaudeNotesMeeting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !o.NoWeb || len(o.AddDirs) != 0 || !slices.Equal(o.MCPServers, []string{claudecode.MeetingServer}) ||
-		!strings.Contains(strings.Join(a, " "), "--tools Read,Glob,Grep --allowedTools Read(//mnt/c/Orbit/claude/work/**),mcp__orbit-meeting --strict-mcp-config") {
+	ctx := se.sess().ctxDir // where the meeting's context goes
+	if !o.NoWeb || !slices.Equal(o.AddDirs, []string{ctx}) || !slices.Equal(o.MCPServers, []string{claudecode.MeetingServer}) ||
+		!strings.Contains(strings.Join(a, " "), "--tools Read,Glob,Grep --allowedTools Read(//mnt/c/Orbit/claude/work/**),Read(//mnt/c/Orbit/claude/"+filepath.Base(filepath.Dir(ctx))+"/context/**),mcp__orbit-meeting --strict-mcp-config") {
 		t.Fatalf("options %+v %q", o, a)
 	}
 	skill, _ := os.ReadFile(o.Prompt)

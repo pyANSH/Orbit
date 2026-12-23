@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Home lights with white LEDs, colour LEDs or both (PROTOCOL 54.11): which controls show, what each sends, the line.
 import { describe, expect, test } from 'vitest';
-import { brightnessCommand, colourCommand, deviceLine, lightCaps, lightView, modeCommand, swatchHex, warmthCommand, warmthWord, type HomeDevice, type LightCaps } from '../src/lib/home';
+import { brightnessCommand, colourCommand, deviceLine, lightApply, lightCaps, lightView, modeCommand, swatchHex, warmthCommand, warmthWord, type HomeDevice, type LightCaps } from '../src/lib/home';
 
 const both: LightCaps = { dim: true, white: true, temp: true, colour: true };
 const light = (state: Partial<NonNullable<HomeDevice['state']>>, kind = 'light'): HomeDevice =>
@@ -79,5 +79,27 @@ describe('the line under a light', () => {
   });
   test('warmth words', () => {
     expect([warmthWord(0), warmthWord(33), warmthWord(34), warmthWord(66), warmthWord(67)]).toEqual(['warm', 'warm', 'neutral', 'neutral', 'cool']);
+  });
+});
+
+describe('Apply sends the draft as one command', () => {
+  const white = light({ light: both, mode: 'white', brightness: 70, temp: 20 });
+  const colour = light({ light: both, mode: 'colour', brightness: 45, color: { h: 200, s: 80, v: 45 } });
+  test('nothing drafted, nothing sent', () => {
+    expect(lightApply(white, {})).toBeNull();
+    expect(lightApply(white, { mode: 'white' })).toBeNull();
+  });
+  test('white: warmth and brightness together', () => {
+    expect(lightApply(white, { temp: 80, brightness: 40.4 })).toEqual({ temp: 80, brightness: 40 });
+  });
+  test('to colour with a colour: the mode and the colour at the drafted brightness', () => {
+    expect(lightApply(white, { mode: 'colour', colour: '#ff0000', brightness: 30 })).toEqual({ mode: 'colour', color: { h: 0, s: 100, v: 30 } });
+  });
+  test('to colour alone, or brightness alone in colour', () => {
+    expect(lightApply(white, { mode: 'colour' })).toEqual({ mode: 'colour' });
+    expect(lightApply(colour, { brightness: 60 })).toEqual({ brightness: 60 });
+  });
+  test('to white drops a drafted colour and sends the warmth', () => {
+    expect(lightApply(colour, { mode: 'white', colour: '#00ff00', temp: 10 })).toEqual({ mode: 'white', temp: 10 });
   });
 });

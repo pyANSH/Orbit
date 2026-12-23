@@ -213,6 +213,27 @@ export function colourCommand(hex: string, d: HomeDevice): Command | null {
   const v = d.state?.brightness;
   return { color: { h: c.h, s: c.s, v: typeof v === 'number' ? clamp(Math.round(v), 1, 100) : 100 } };
 }
+// LightDraft: changes made with a light's controls and not yet sent; Apply sends them as one command (lightApply).
+export interface LightDraft { mode?: LightMode; brightness?: number; temp?: number; colour?: string }
+export const draftEmpty = (x: LightDraft) => x.mode === undefined && x.brightness === undefined && x.temp === undefined && x.colour === undefined;
+// lightApply: one command for a draft, in the mode it ends in: white sends brightness and warmth; colour sends the colour
+// at the drafted brightness (or brightness alone, on the colour the light has). null when there is nothing to send.
+export function lightApply(d: HomeDevice, x: LightDraft): Command | null {
+  const v = lightView(d);
+  if (!v || draftEmpty(x)) return null;
+  const mode = x.mode ?? v.mode;
+  const c: Command = {};
+  if (x.mode && x.mode !== v.mode) c.mode = x.mode;
+  if (mode === 'colour') {
+    const hsv = x.colour !== undefined ? hexToHsv(x.colour) : null;
+    if (hsv) c.color = { h: hsv.h, s: hsv.s, v: clamp(Math.round(x.brightness ?? d.state?.brightness ?? 100), 1, 100) };
+    else if (x.brightness !== undefined) c.brightness = clamp(Math.round(x.brightness), 1, 100);
+  } else {
+    if (x.brightness !== undefined) c.brightness = clamp(Math.round(x.brightness), 1, 100);
+    if (x.temp !== undefined && mode === 'white') c.temp = clamp(Math.round(x.temp), 0, 100);
+  }
+  return Object.keys(c).length ? c : null;
+}
 // swatchHex: a colour as the picker shows it: its hue and saturation at full value.
 export const swatchHex = (c?: HSV) => (c ? hsvToHex({ h: c.h, s: c.s, v: 100 }) : '#ffffff');
 

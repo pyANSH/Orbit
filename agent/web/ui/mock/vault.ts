@@ -52,6 +52,10 @@ function seed(): Map<string, Item> {
   const put = (p: string, content: string, ago: number) => m.set(p, { content, mtime: now - ago * 60000 });
   put('Welcome.md', `# Welcome to Orbithread Notes\n\nYour notes live in a plain folder on this PC and stay in sync with your other PCs. Open the same folder in **Obsidian** and it just works.\n\n- [[Ideas]] — a scratchpad\n- [[Projects/Orbit launch|Orbit launch]] — a project page\n- Files you drop in **Shared files** reach every PC\n\n> [!tip] For AI agents\n> Claude Code and other agents can search, read and write these notes with Orbithread's MCP tools.\n\n#orbit #start\n`, 300);
   put('Guides/Home network.md', LONG, 300);
+  // a book: units and chapters (docs/NOTES.md 10)
+  put('House book/00 — Start here.md', '# The house book\n\nHow this house works, from the cellar up. Start with [[House book/01 — Water/01.1 — The main valve|the main valve]].\n', 900);
+  [['01 — Water', ['01.0 Overview — Water', '01.1 — The main valve', '01.2 — The boiler', '01.10 — Winter']], ['02 — Power', ['02.1 — The fuse box', '02.2 — The meter']], ['10 — Garden', ['10.1 — The pump']]].forEach(([u, cs]) =>
+    (cs as string[]).forEach((c, i) => put(`House book/${u}/${c}.md`, `# ${c}\n\n${PARA}\n\n## What it does\n\n${PARA}${PARA}\n\n- [ ] Look at it once a year\n- Keep the **red key** beside it\n\n${i % 2 ? `| Part | Where |\n|---|---|\n| Valve | Cellar |\n| Key | Hall |\n\n## When it breaks\n\n${PARA}${PARA}${PARA}\n\n> Make tea first.\n\n${PARA}` : PARA}\n`, 800)));
   put('Ideas.md', `---\ntags: [ideas]\n---\n# Ideas\n\n- [ ] Notes widget on the island\n- [x] Sync the vault between PCs\n- [ ] ==Daily review== routine for agents\n\nSee also [[Welcome]] and [[Not written yet]].\n`, 40);
   put('Projects/Orbit launch.md', `---\nstatus: doing\nowner: Alex\ndue: 2026-11-30\n---\n# Orbit launch\n\n| Step | Owner | Done |\n|---|---|:-:|\n| Landing page | Alex | ✓ |\n| Release notes | Claude | |\n\n\`\`\`bash\n./build.sh --release\n\`\`\`\n\n![[Files/screenshot.png]]\n`, 15);
   put('Inbox/2026-11-14.md', `- 09:12 call the bank about the card #todo\n- 11:40 Claude: build passed on teams-concept\n`, 5);
@@ -150,7 +154,7 @@ export function vaultMock(publish: (type: string, data?: unknown) => void) {
       { type: 'calendar', name: 'Calendar', date: 'due', order: ['file.name'] },
       { type: 'cards', name: 'Cards', order: ['file.name', 'status', 'due'], image: 'cover' },
     ] } }]]);
-  let sync = true, dir = '', checklistDays = 7;
+  let sync = true, dir = '', checklistDays = 7, marks: any[] = [];
   const hash = (p: string) => `${p.length}-${v.get(p)?.mtime}`;
   const changed = () => publish('vault', {});
   const find = (p: string) => [...v.keys()].find((k) => k.toLowerCase() === p.toLowerCase());
@@ -310,6 +314,15 @@ export function vaultMock(publish: (type: string, data?: unknown) => void) {
       }
       changed();
       return json(res, 200, { folder, imported, skipped }), true;
+    }
+    if (r === '/books' && m === 'GET') return json(res, 200, { books: [...v.keys()].filter((k) => base(k) === '_book.json').map((k) => ({ ...JSON.parse(v.get(k)!.content!), path: parent(k) })).filter((x) => x.title)
+      .map((x) => ({ path: x.path, title: x.title, order: x.order, chapters: [...v.keys()].filter((k) => k.startsWith(`${x.path}/`) && k.endsWith('.md')).length, marks: marks.length })) }), true;
+    if (r === '/marks' && m === 'GET') return json(res, 200, { marks: marks.filter((x) => x.path === path || x.path.startsWith(`${path}/`)) }), true;
+    if (r === '/marks' && m === 'POST') {
+      const ids = new Set([...(b.del || []), ...(b.set || []).map((x: any) => x.id)]);
+      marks = [...marks.filter((x) => !ids.has(x.id)), ...(b.set || []).map((x: any) => ({ made: Date.now(), ...x }))];
+      if (b.book && !v.has(`${b.book}/_book.json`)) v.set(`${b.book}/_book.json`, { content: JSON.stringify({ title: base(b.book) }), mtime: Date.now() });
+      return changed(), json(res, 200, { marks: b.set || [] }), true;
     }
     if (r === '/dbs' && m === 'GET') return json(res, 200, { dbs: dbs() }), true;
     if (r === '/dbs' && m === 'POST') { write(`${b.path}/_database.json`, JSON.stringify({ name: b.name, description: b.description, fields: b.fields }, null, 2)); return json(res, 200, dbs().find((d) => d.path === b.path)), true; }

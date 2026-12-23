@@ -4,14 +4,18 @@
   // id). Opening it starts the link (POST …/link {"kind":"camera","op":"start"}) unless it already runs, waits for
   // the phone to allow it, then reads GET …/camera: 20.6 records (screen/stream.ts videoParser, as the screen and
   // phone-screen viewers), H.264 decoded with WebCodecs, drawn turned by the config's rotation (lib/medialink.ts).
-  // Switch camera, torch (when the phone has one), snapshot (PNG download); closing it stops the camera.
+  // Switch camera, torch (when the phone has one), snapshot (PNG download), and the camera as this PC's webcam (29.8);
+  // closing it stops the camera unless it is the webcam.
   import { onMount } from 'svelte';
   import Icon from './Icon.svelte';
   import { api, enc, hooks, post } from '../lib/api';
   import { nameOf } from '../lib/devices';
-  import { camConfig, linkBody, linkStateOf, otherFacing, rotatedSize, rotationTransform, snapshotName, type CamConfig } from '../lib/medialink';
+  import { camConfig, keepsCamera, linkBody, linkStateOf, otherFacing, rotatedSize, rotationTransform, snapshotName, type CamConfig, type LinkInfo, type LinkState, type WebcamInfo } from '../lib/medialink';
+  import { host } from '../lib/session.svelte';
   import { byId } from '../lib/store.svelte';
-  import { closeSheet, toast } from '../lib/ui.svelte';
+  import { closeSheet, toast, ui } from '../lib/ui.svelte';
+  import { webcamPick } from '../lib/webcam';
+  import { webcamAsked } from '../lib/webcam.svelte';
   import { canvasBox, videoParser, type VRec } from '../screen/stream';
 
   let { id }: { id: string } = $props();
@@ -41,7 +45,8 @@
     cfg = null; seen = false; say('Connecting…');
     if (typeof VideoDecoder === 'undefined') { say('This window can’t play video, so the camera can’t show here.', true); return; }
     try {
-      const cam = linkStateOf(await api(linkUrl(), { timeout: 8000 })).links.camera;
+      const r = linkStateOf(await api(linkUrl(), { timeout: 8000 })), cam = r.links.camera;
+      if (!closed) onLink(r);
       if (!cam?.on && !cam?.waiting) await post(linkUrl(), linkBody('camera', 'start'), { timeout: 15000 });
       started = true;
       if (closed) return;
@@ -172,6 +177,46 @@
       setTimeout(() => { if (pending === op) pending = ''; }, 6000); // the next config shows the change
     } catch (e) { pending = ''; toast((e as Error).message, { error: true }); }
   }
+
+  // ---- the camera as this PC's webcam ----
+  let web = $state<WebcamInfo | null>(null), webOn = $state(false);
+  let webPost: Promise<unknown> | null = null, webActs = 0; // webActs: a poll from before a click says nothing about now
+  function onLink(r: LinkState) {
+    web = r.webcam;
+    const cam: LinkInfo | undefined = r.links.camera, was = webOn;
+    webOn = cam?.webcam === true;
+    if (webOn) webcamAsked.set(id, 'on');
+    else if (was && cam?.on && cam.error) toast(cam.error, { error: true }); // the webcam ended, the camera goes on
+  }
+  async function pollLink() {
+    const at = webActs;
+    try { const r = linkStateOf(await api(linkUrl(), { timeout: 8000 })); if (!closed && at === webActs) onLink(r); } catch { /* the next one */ }
+  }
+  async function toggleWebcam() {
+    if (!cfg || pending || !web?.supported) return;
+    if (!webOn && !web.ready) { toast(web.hint || `Needs OBS Studio on ${host.here}`, { error: true }); return; }
+    const on = !webOn, dev = id;
+    pending = 'webcam'; webActs++;
+    try {
+      webPost = post(linkUrl(), linkBody('camera', 'webcam', { on }), { timeout: 15000 });
+      await webPost;
+      webOn = on;
+      if (on) { webcamAsked.set(dev, 'on'); if (!closed) toast(webcamPick(web.name)); } else webcamAsked.delete(dev);
+    } catch (e) { if (!closed) toast((e as Error).message, { error: true }); }
+    finally { webPost = null; webActs++; pending = ''; }
+  }
+  // leave: closing the window stops the camera, unless it is this PC's webcam (the server knows; it may have been made
+  // that elsewhere) or the window is open again.
+  async function leave() {
+    const dev = id, url = linkUrl(); // read now: once the window is gone its id is too
+    if (web?.supported) {
+      await webPost?.catch(() => {});
+      let keep = webOn;
+      try { keep = keepsCamera(linkStateOf(await api(url, { timeout: 8000 })).links.camera, webcamAsked.get(dev) ?? ''); } catch { /* what it was */ }
+      if (keep || (ui.sheet === 'camera' && ui.sheetArg === dev)) return;
+    }
+    api(`${url}/camera`, { method: 'DELETE' }).catch(() => {});
+  }
   function snapshot() {
     if (!canvas || !live) return;
     canvas.toBlob((b) => {
@@ -189,17 +234,20 @@
     if (k === 'c') { e.preventDefault(); send('switch'); }
     else if (k === 't' && cfg?.torchAvailable) { e.preventDefault(); send('torch'); }
     else if (k === 's') { e.preventDefault(); snapshot(); }
+    else if (k === 'w' && web?.supported) { e.preventDefault(); toggleWebcam(); }
   }
 
   onMount(() => {
     open();
     const ro = new ResizeObserver(sizeCanvas);
     if (view) ro.observe(view);
+    const linkT = window.setInterval(() => { if (web?.supported) pollLink(); }, 4000);
     return () => {
       closed = true;
+      clearInterval(linkT);
       ro.disconnect();
       stopStream();
-      if (started) api(`/api/devices/${enc(id)}/link/camera`, { method: 'DELETE' }).catch(() => {}); // closing it stops the camera
+      if (started) leave();
     };
   });
 </script>
@@ -216,6 +264,11 @@
       <button type="button" class="ib sm" class:on={cfg.torch} disabled={!!pending} aria-busy={pending === 'torch'} aria-pressed={cfg.torch} onclick={() => send('torch')}
         title={`${cfg.torch ? 'Flashlight off' : 'Flashlight on'} · T`} aria-label="Flashlight">
         {#if pending === 'torch'}<span class="spin"></span>{:else}<Icon name={cfg.torch ? 'flashlight' : 'flashlight_off'} size={16} />{/if}</button>
+    {/if}
+    {#if web?.supported}
+      <button type="button" class="ib sm" class:on={webOn} disabled={!cfg || !!pending} aria-busy={pending === 'webcam'} aria-pressed={webOn} onclick={toggleWebcam}
+        title={webOn ? `${webcamPick(web.name)} · W` : `Use as ${host.here}’s webcam · W`} aria-label={`Use as ${host.here}’s webcam`}>
+        {#if pending === 'webcam'}<span class="spin"></span>{:else}<Icon name="webcam" size={16} />{/if}</button>
     {/if}
     <button type="button" class="ib sm" disabled={!live} onclick={snapshot} title="Snapshot (PNG) · S" aria-label="Save a snapshot"><Icon name="image" size={16} /></button>
     <span class="sep"></span>

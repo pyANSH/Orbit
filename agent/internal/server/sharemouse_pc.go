@@ -50,6 +50,13 @@ const (
 // sharing PC pings every 250 ms). A variable for tests.
 var shareInSilence = 3 * time.Second
 
+// shareLinkTimes: between two Windows PCs (shareAroundID) a link never waits for good. The other PC says hello within
+// hello, a link nothing was heard on for quiet (three idle pings and a bit) is closed and made again, and a PC that is
+// online is tried again at least every retry. A link keeps the times it was made with; tests make shorter ones.
+type shareLinkTimes struct{ hello, quiet, retry time.Duration }
+
+var shareTimes = shareLinkTimes{hello: 8 * time.Second, quiet: 35 * time.Second, retry: 5 * time.Second}
+
 // shareLine is one message, either way.
 type shareLine struct {
 	T       string  `json:"t"`
@@ -108,16 +115,23 @@ type pcLink struct {
 	cancel context.CancelFunc
 
 	mu      sync.Mutex
-	st      string         // "" connecting | ready | ask | refused | update | offline
+	st      string // "" connecting | ready | ask | refused | update | offline
+	times   shareLinkTimes
+	online  bool           // the device list last had it online (seen)
+	failed  string         // why the last attempt failed, as logged ("" = it connected)
 	out     chan shareLine // lines to write (nil while not connected)
 	clipFor map[int]func(text string, ok bool)
 	clipN   int
 	pingN   int
 
-	host     string                          // where the last connection went (connect only)
-	tile     atomic.Pointer[sharemouse.Size] // the PC's tile here (the machine's positions are in it)
-	desk     atomic.Pointer[sharemouse.Size] // the PC's desktop in its own pixels (what "pos" is in)
-	wake     chan struct{}                   // the mouse just went there: ping now, not at the end of an idle wait
+	host     string                           // where the last connection went (connect only)
+	tile     atomic.Pointer[sharemouse.Size]  // the PC's tile here (the machine's positions are in it)
+	desk     atomic.Pointer[sharemouse.Size]  // the PC's desktop in its own pixels (what "pos" is in)
+	remap    atomic.Pointer[sharemouse.Remap] // its displays lie here as the person drew them: display by display (nil: as there)
+	again    chan struct{}                    // the PC just came online: try now, not at the end of the pause
+	heard    atomic.Int64                     // when the PC last said anything
+	wake     chan struct{}                    // the mouse just went there: ping now, not at the end of an idle wait
+	clipOut  sync.WaitGroup                   // the clipboard on its way there after the mouse (tests wait for it)
 	entered  atomic.Bool
 	broken   atomic.Bool
 	zooms    atomic.Int64           // pinch steps sent this visit (the first is logged)
@@ -129,7 +143,8 @@ type pcLink struct {
 
 func newPCLink(parent context.Context, s *Server, dev model.Device) *pcLink {
 	ctx, cancel := context.WithCancel(parent)
-	l := &pcLink{s: s, dev: dev, ctx: ctx, cancel: cancel, clipFor: map[int]func(string, bool){}, wake: make(chan struct{}, 1)}
+	l := &pcLink{s: s, dev: dev, ctx: ctx, cancel: cancel, clipFor: map[int]func(string, bool){},
+		wake: make(chan struct{}, 1), again: make(chan struct{}, 1), online: dev.Online, times: shareTimes}
 	go l.run()
 	return l
 }
@@ -168,20 +183,58 @@ func (l *pcLink) run() {
 		select {
 		case <-l.ctx.Done():
 			return
+		case <-l.again:
+			wait = shareRetryMin
+			continue
 		case <-time.After(wait):
 		}
 		wait = min(wait*2, shareRetryMax)
+		if l.isOnline() && l.s.shareAroundID(l.dev.ID) {
+			wait = min(wait, l.times.retry)
+		}
+	}
+}
+
+// seen takes whether the device list has the PC online now: one that just came back is tried at once.
+func (l *pcLink) seen(online bool) {
+	l.mu.Lock()
+	back := online && !l.online
+	l.online = online
+	l.mu.Unlock()
+	if back && l.s.shareAroundID(l.dev.ID) {
+		select {
+		case l.again <- struct{}{}:
+		default:
+		}
+	}
+}
+
+func (l *pcLink) isOnline() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.online
+}
+
+// failedWith logs why an attempt failed, once per reason until the link stands again.
+func (l *pcLink) failedWith(why string) {
+	l.mu.Lock()
+	changed := l.failed != why
+	l.failed = why
+	l.mu.Unlock()
+	if changed && why != "" && l.ctx.Err() == nil {
+		logf("sharemouse: couldn't link to %s: %s", l.dev.Name, why)
 	}
 }
 
 // dialShare opens POST /api/sharemouse/in to dev: the response (status 200: the session runs) and the writer of
-// the request body. state is what a refusal means for the dashboard ("" when it was accepted).
-func dialShare(ctx context.Context, s *Server, dev model.Device) (*http.Response, *io.PipeWriter, string) {
+// the request body. state is what a refusal means for the dashboard ("" when it was accepted), why what happened, for
+// the log.
+func dialShare(ctx context.Context, s *Server, dev model.Device) (_ *http.Response, _ *io.PipeWriter, state, why string) {
 	pr, pw := io.Pipe()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, agentURL(dev, "/api/sharemouse/in", nil), pr)
 	if err != nil {
 		pw.Close()
-		return nil, nil, "offline"
+		return nil, nil, "offline", err.Error()
 	}
 	req.Header.Set("Content-Type", ndjsonType)
 	rctx, cancel := context.WithCancel(ctx)
@@ -195,24 +248,28 @@ func dialShare(ctx context.Context, s *Server, dev model.Device) (*http.Response
 		context.AfterFunc(ctx, cancel)
 	}
 	if err != nil || !stopped {
+		why := fmt.Sprintf("no answer within %v", proxyRequest)
 		if err == nil {
 			resp.Body.Close()
+		} else if stopped {
+			why = err.Error()
 		}
 		pw.Close()
-		return nil, nil, "offline"
+		return nil, nil, "offline", why
 	}
 	if resp.StatusCode == http.StatusOK {
-		return resp, pw, ""
+		return resp, pw, "", ""
 	}
 	defer resp.Body.Close()
 	pw.Close()
+	why = "it answered " + resp.Status
 	switch resp.StatusCode {
 	case http.StatusNotFound, http.StatusMethodNotAllowed:
-		return nil, nil, "update" // an Orbit from before PROTOCOL 51
+		return nil, nil, "update", why // an Orbit from before PROTOCOL 51
 	case http.StatusForbidden, http.StatusUnauthorized:
-		return nil, nil, "refused"
+		return nil, nil, "refused", why
 	}
-	return nil, nil, "offline"
+	return nil, nil, "offline", why
 }
 
 // connect runs one connection until it ends; true = it got as far as the hello.
@@ -231,16 +288,31 @@ func (l *pcLink) connect(ctx context.Context) bool {
 			dev = cur
 		}
 	}
-	resp, pw, refused := dialShare(ctx, l.s, dev)
+	lctx, drop := context.WithCancel(ctx) // this connection alone
+	defer drop()
+	resp, pw, refused, failed := dialShare(lctx, l.s, dev)
 	if resp == nil {
+		l.failedWith(failed)
 		l.setState(refused)
 		return false
 	}
 	defer resp.Body.Close()
 	defer pw.Close()
 	br := bufio.NewReaderSize(resp.Body, 64<<10)
+	watched := l.s.shareAroundID(l.dev.ID)
+	late := time.AfterFunc(l.times.hello, func() {
+		if watched {
+			drop()
+		}
+	})
 	hello, ok := readShareLine(br)
+	if !late.Stop() && watched {
+		l.failedWith(fmt.Sprintf("it took the link but said nothing for %v", l.times.hello))
+		l.setState("offline")
+		return false
+	}
 	if !ok || hello.T != "hello" {
+		l.failedWith("it didn't say hello")
 		l.setState("update")
 		return false
 	}
@@ -257,8 +329,13 @@ func (l *pcLink) connect(ctx context.Context) bool {
 	if m, ok := l.s.shareSpotLine(l.dev.ID); ok { // where that PC lies here, as a person arranged it
 		l.send(m)
 	}
+	if m, ok := l.s.sharePointerLine(); ok && watched { // the pointer's size, as a person chose it here
+		l.send(m)
+	}
 	l.broken.Store(false)
 	l.lastPong.Store(l.s.now().UnixNano())
+	l.heard.Store(time.Now().UnixNano())
+	l.failedWith("")
 	if hello.Consent == "ok" {
 		l.setState("ready")
 	} else {
@@ -266,16 +343,24 @@ func (l *pcLink) connect(ctx context.Context) bool {
 	}
 	logf("sharemouse: linked to %s", l.dev.Name)
 	l.s.shareWokeTell(l) // this PC woke it a moment ago: its screen comes on (sharewoke.go)
-	wctx, wcancel := context.WithCancel(ctx)
-	defer wcancel()
-	go l.writer(wctx, pw, out)
-	go l.pinger(wctx)
+	go l.writer(lctx, pw, out)
+	go l.pinger(lctx)
+	var quiet atomic.Bool
+	if watched {
+		go l.watchQuiet(lctx, func() { quiet.Store(true); drop() })
+	}
 	var why error
+	bye := ""
 	for {
 		m, err := readShareLineErr(br)
 		if err != nil {
 			why = err
 			break
+		}
+		l.heard.Store(time.Now().UnixNano())
+		if m.T == "bye" { // why it ends the link, just before it does
+			bye = m.Why
+			continue
 		}
 		l.handle(m)
 	}
@@ -288,7 +373,14 @@ func (l *pcLink) connect(ctx context.Context) bool {
 	}
 	l.mu.Unlock()
 	if ctx.Err() == nil {
-		logf("sharemouse: the link to %s ended (reading: %v)", l.dev.Name, why)
+		switch {
+		case quiet.Load():
+			logf("sharemouse: the link to %s ended (nothing heard for %v)", l.dev.Name, l.times.quiet)
+		case bye != "":
+			logf("sharemouse: the link to %s ended (%s says: %s)", l.dev.Name, l.dev.Name, bye)
+		default:
+			logf("sharemouse: the link to %s ended (reading: %v)", l.dev.Name, why)
+		}
 		l.setState("offline")
 	}
 	return true
@@ -306,6 +398,9 @@ func readShareLineErr(br *bufio.Reader) (shareLine, error) {
 		if len(bytes.TrimSpace(b)) > 0 {
 			var m shareLine
 			if jerr := json.Unmarshal(b, &m); jerr != nil {
+				if err != nil { // the connection ended in the middle of a line
+					return shareLine{}, fmt.Errorf("%w, %d bytes into a line", err, len(b))
+				}
 				return shareLine{}, fmt.Errorf("a line that isn't a message: %w", jerr)
 			}
 			return m, nil
@@ -328,9 +423,14 @@ func (l *pcLink) handle(m shareLine) {
 		}
 	case "spot":
 		l.s.shareSpotHeard(l.dev.ID, l.dev.Name, m)
+	case "ptr":
+		l.s.sharePointerHeard(l.dev.ID, m)
 	case "consent":
 		if m.OK {
 			l.setState("ready")
+			if m, ok := l.s.sharePointerLine(); ok && l.s.shareAroundID(l.dev.ID) { // it takes one only from a PC it allows
+				l.send(m)
+			}
 		} else {
 			l.setState("refused")
 		}
@@ -419,6 +519,24 @@ func (l *pcLink) writer(ctx context.Context, pw *io.PipeWriter, out chan shareLi
 	}
 }
 
+// watchQuiet calls drop when nothing was heard for its quiet time: a connection whose other end is gone (it changed
+// networks, it slept) otherwise stands for minutes and takes nothing.
+func (l *pcLink) watchQuiet(ctx context.Context, drop func()) {
+	t := time.NewTicker(l.times.quiet / 7)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if time.Since(time.Unix(0, l.heard.Load())) > l.times.quiet {
+				drop()
+				return
+			}
+		}
+	}
+}
+
 func (l *pcLink) pinger(ctx context.Context) {
 	for {
 		d := sharePingIdle
@@ -457,20 +575,27 @@ func (l *pcLink) send(m shareLine) {
 }
 
 // knock: the mouse was pushed towards a PC that asks its person first; ask now (the mouse stays here).
+// connected: the link stands now.
+func (l *pcLink) connected() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.out != nil
+}
+
 func (l *pcLink) knock() { l.send(shareLine{T: "knock"}) }
 
 func (l *pcLink) Enter(pos sharemouse.FPoint) bool {
 	if !l.enter(false) {
 		return false
 	}
-	go func() {
+	l.clipOut.Go(func() {
 		if l.s.shareFilesOut(l.dev) { // copied files go as files; their names aren't the clipboard
 			return
 		}
 		if text, ok := l.s.shareClipOut(l.dev); ok {
 			l.send(shareLine{T: "clip", Text: &text})
 		}
-	}()
+	})
 	return true
 }
 
@@ -508,6 +633,11 @@ func (l *pcLink) enter(drag bool) bool {
 
 // Move sends pos (the machine's, in the PC's tile here) as a point of the PC's desktop in its own pixels.
 func (l *pcLink) Move(pos sharemouse.FPoint, buttons uint8) {
+	if r := l.remap.Load(); r != nil {
+		p := r.To(pos)
+		l.send(shareLine{T: "pos", X: p.X, Y: p.Y, B: int(buttons)})
+		return
+	}
 	x, y := pos.X, pos.Y
 	if t, d := l.tile.Load(), l.desk.Load(); t != nil && d != nil && t.W > 0 && t.H > 0 && *t != *d {
 		x = min(max(x*float64(d.W)/float64(t.W), 0), float64(d.W-1))
@@ -572,6 +702,9 @@ func (l *pcLink) Leave(held []sharemouse.Key, buttons uint8) {
 	l.send(shareLine{T: "clipget", N: n})
 }
 
+// giveClip hands over text that came after the mouse did.
+func (l *pcLink) giveClip(text string) { l.send(shareLine{T: "clip", Text: &text}) }
+
 // LeaveDrag is Leave with the left button coming home held on files it drags there (sharemouse.DragBacker): that
 // PC ends its drag and sends the files, which are held under the mouse here when they arrive (sharedrag.go).
 func (l *pcLink) LeaveDrag(held []sharemouse.Key) {
@@ -619,7 +752,7 @@ func probePC(ctx context.Context, s *Server, dev model.Device) {
 	go func() {
 		pctx, cancel := context.WithTimeout(ctx, 2*proxyRequest)
 		defer cancel()
-		resp, pw, refused := dialShare(pctx, s, dev)
+		resp, pw, refused, _ := dialShare(pctx, s, dev)
 		if resp == nil {
 			s.shareSetState(dev.ID, refused)
 			return
@@ -790,7 +923,12 @@ func (s *Server) shareIn(w http.ResponseWriter, r *http.Request) {
 	}
 	defer s.shareInEnd(in)
 	why := "" // why this ends, for the log
-	defer func() { logf("sharemouse: %s's link here ended (%s)", p.Name, why) }()
+	defer func() {
+		logf("sharemouse: %s's link here ended (%s)", p.Name, why)
+		if s.shareAroundID(p.DeviceID) {
+			in.write(shareLine{T: "bye", Why: why})
+		}
+	}()
 	w.Header().Set("Content-Type", ndjsonType)
 	w.WriteHeader(http.StatusOK)
 	_, size, mons := s.desktop()
@@ -802,6 +940,9 @@ func (s *Server) shareIn(w http.ResponseWriter, r *http.Request) {
 	ds, dsc := deskSays(mons)
 	in.write(shareLine{T: "hello", V: shareHelloVol, W: size.W, H: size.H, LW: lg.W, LH: lg.H, DS: ds, DSc: dsc, Consent: consent})
 	if m, ok := s.shareSpotLine(p.DeviceID); ok { // where that PC lies here, as a person arranged it
+		in.write(m)
+	}
+	if m, ok := s.sharePointerLine(); ok && s.shareAroundID(p.DeviceID) {
 		in.write(m)
 	}
 	lines := make(chan shareLine, 256)
@@ -881,6 +1022,10 @@ func (s *Server) shareIn(w http.ResponseWriter, r *http.Request) {
 			if dv, ok := s.cfg.Get().Device(p.DeviceID); !ok || peerFor(dv).Can(auth.PermScreenControl) == auth.Deny {
 				why = "that PC may not control this one any more"
 				return
+			} else if !in.granted.Load() && s.shareAroundID(dv.ID) && peerFor(dv).Can(auth.PermScreenControl) == auth.Allow {
+				// Allowed in this PC's settings while the link is open: that PC stops saying it will be asked.
+				in.granted.Store(true)
+				in.write(shareLine{T: "consent", OK: true})
 			}
 			if now.Sub(sizeAt) >= shareSizeEvery {
 				sizeAt = now
@@ -965,6 +1110,10 @@ func (in *shareInSession) handle(m shareLine) bool {
 		}
 	case "adminproof":
 		in.adminProofHeard(m)
+	case "ptr": // the pointer's size as a person chose it there (sharepointer.go)
+		if in.granted.Load() {
+			s.sharePointerHeard(in.p.DeviceID, m)
+		}
 	case "vol": // that PC's volume keys changed this PC's sound as it plays there (sharevolume.go)
 		if in.entered.Load() && m.N >= 0 && m.N <= 100 {
 			volumeShow(float64(m.N)/100, m.Off)

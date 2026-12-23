@@ -1,17 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Phone ↔ PC media (docs/PROTOCOL.md 29): what this PC's dashboard shows on a paired phone's view — the four link
 // kinds (mic, listen, speakers, camera), their waiting / on / error states (a small state machine fed by the user's
-// clicks and by polling GET /api/devices/{id}/link), the phone camera's rotation, and "Screenshots from phones".
+// clicks and by polling GET /api/devices/{id}/link), the phone's camera as this PC's webcam (29.8), its rotation, and
+// "Screenshots from phones".
 // Pure; covered by test/medialink.test.ts. The camera viewer parses its stream with screen/stream.ts videoParser.
 import type { VConfig } from '../screen/stream';
+import { WEBCAM_NAME, webcamPick } from './webcam';
 
 export type LinkKind = 'mic' | 'listen' | 'speakers' | 'camera';
 export const LINK_KINDS: LinkKind[] = ['mic', 'listen', 'speakers', 'camera'];
 const isKind = (k: unknown): k is LinkKind => typeof k === 'string' && (LINK_KINDS as string[]).includes(k);
 
 // ---- the server's view (29.3) ----
-export interface LinkInfo { on: boolean; waiting: boolean; since?: string; error?: string; low?: boolean }
-export interface LinkState { cable: string; loopback: boolean; links: Partial<Record<LinkKind, LinkInfo>> }
+// webcam (camera only): it is this PC's webcam now.
+export interface LinkInfo { on: boolean; waiting: boolean; since?: string; error?: string; low?: boolean; webcam?: boolean }
+// WebcamInfo: whether this PC can show a phone's camera to its apps; hint: what to install first (supported, not ready).
+export interface WebcamInfo { supported: boolean; ready: boolean; name: string; hint: string }
+export interface LinkState { cable: string; loopback: boolean; webcam: WebcamInfo; links: Partial<Record<LinkKind, LinkInfo>> }
+
+function webcamInfoOf(v: unknown): WebcamInfo {
+  const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+  const s = (x: unknown, n: number) => (typeof x === 'string' ? x.slice(0, n) : '');
+  const supported = o.supported === true;
+  return { supported, ready: supported && o.ready === true, name: s(o.name, 100) || WEBCAM_NAME, hint: s(o.hint, 300) };
+}
 
 // linkStateOf: GET /api/devices/{id}/link, checked (it describes another device's choices).
 export function linkStateOf(v: unknown): LinkState {
@@ -26,9 +38,10 @@ export function linkStateOf(v: unknown): LinkState {
       ...(typeof l.since === 'string' && l.since ? { since: l.since } : {}),
       ...(typeof l.error === 'string' && l.error ? { error: l.error.slice(0, 300) } : {}),
       ...(l.low === true ? { low: true } : {}),
+      ...(k === 'camera' && l.webcam === true ? { webcam: true } : {}),
     };
   }
-  return { cable: typeof o.cable === 'string' ? o.cable.slice(0, 100) : '', loopback: o.loopback === true, links };
+  return { cable: typeof o.cable === 'string' ? o.cable.slice(0, 100) : '', loopback: o.loopback === true, webcam: webcamInfoOf(o.webcam), links };
 }
 
 // ---- the dashboard's state per kind: the user's clicks + what the server says ----
@@ -78,14 +91,36 @@ export function pollEvery(states: LinkUi[]): number {
 export const busy = (s: LinkUi) => s.phase === 'starting' || s.phase === 'stopping';
 export const active = (s: LinkUi) => s.phase === 'on' || s.phase === 'waiting';
 
-// linkBody: POST /api/devices/{id}/link (29.3).
-export function linkBody(kind: LinkKind, op: 'start' | 'switch' | 'torch', o: { low?: boolean; facing?: 'front' | 'back'; on?: boolean } = {}) {
+// linkBody: POST /api/devices/{id}/link (29.3). start with webcam: the camera starts as this PC's webcam; op webcam: the
+// running camera becomes it, or no longer is.
+export function linkBody(kind: LinkKind, op: 'start' | 'switch' | 'torch' | 'webcam', o: { low?: boolean; facing?: 'front' | 'back'; on?: boolean; webcam?: boolean } = {}) {
   const b: Record<string, unknown> = { kind, op };
   if (op === 'start' && kind === 'listen' && o.low) b.low = true;
-  if (op === 'switch' && o.facing) b.facing = o.facing;
-  if (op === 'torch') b.on = !!o.on;
+  if (op === 'start' && kind === 'camera' && o.webcam) b.webcam = true;
+  if ((op === 'switch' || (op === 'start' && kind === 'camera')) && o.facing) b.facing = o.facing;
+  if (op === 'torch' || op === 'webcam') b.on = !!o.on;
   return b;
 }
+
+// ---- the phone's camera as this PC's webcam (29.8) ----
+// WebcamAsk: what this dashboard last asked of a phone's camera: '' = nothing (or only to see it), 'asked' = to be the
+// webcam, 'on' = it has been the webcam since.
+export type WebcamAsk = '' | 'asked' | 'on';
+export interface WebcamUi { phase: 'off' | 'waiting' | 'on' | 'error'; error?: string }
+// webcamUi: the webcam's row and the camera's row above it. A camera started to be the webcam says why it didn't run
+// (or ended) on the webcam's row: "Try again" on the camera's row only opens its window.
+export function webcamUi(cam: LinkUi, link: LinkInfo | undefined, asked: WebcamAsk): { camera: LinkUi; webcam: WebcamUi } {
+  if (cam.phase === 'on') {
+    if (link?.webcam) return { camera: cam, webcam: { phase: 'on' } };
+    if (link?.error) return { camera: cam, webcam: { phase: 'error', error: link.error } };
+    return { camera: cam, webcam: { phase: asked === 'asked' ? 'waiting' : 'off' } };
+  }
+  if (asked === 'asked' && (cam.phase === 'starting' || cam.phase === 'waiting')) return { camera: cam, webcam: { phase: 'waiting' } };
+  if (asked && cam.phase === 'error') return { camera: { phase: 'off', low: cam.low }, webcam: { phase: 'error', error: cam.error } };
+  return { camera: cam, webcam: { phase: 'off' } };
+}
+// keepsCamera: closing the camera's window leaves it on: it is the webcam, or the phone is being asked for that.
+export const keepsCamera = (link: LinkInfo | undefined, asked: WebcamAsk) => !!link && (link.webcam === true || (link.waiting && asked === 'asked'));
 
 // ---- wording ----
 // cableHint: the virtual cable's install hint (29.2), for this PC's name: VB-CABLE, or BlackHole on a Mac.
@@ -105,9 +140,20 @@ export function linkText(kind: LinkKind, phone: string, pc: string, mac = false)
     case 'mic': return { label: `Use ${p} as ${h}’s mic`, icon: 'mic', sub: `For calls and recordings here: apps pick ${cableMic(mac)} as their microphone`, on: `${p}’s mic is ${h}’s ${cableMic(mac)}` };
     case 'listen': return { label: `Play ${h}’s audio on ${p}`, icon: 'headphones', sub: `What ${h} plays, on ${p}’s speaker or headphones`, on: `${h}’s audio plays on ${p}` };
     case 'speakers': return { label: `Play ${p}’s audio here`, icon: 'speaker', sub: `${p}’s sound on ${h}’s speakers (Android 10+; the phone asks once)`, on: `${p}’s audio plays on ${h}` };
-    default: return { label: `Open ${p}’s camera`, icon: 'camera', sub: `In a window here (other apps can’t use it as a webcam)`, on: `${p}’s camera is open` };
+    default: return { label: `Open ${p}’s camera`, icon: 'camera', sub: 'In a window here', on: `${p}’s camera is open` };
   }
 }
+// webcamText: the label and line of the row that makes the phone's camera this PC's webcam.
+export function webcamText(u: WebcamUi, w: WebcamInfo, phone: string, here: string): { label: string; sub: string } {
+  const label = `Use ${phone || 'the phone'} as ${here || 'this PC'}’s webcam`;
+  switch (u.phase) {
+    case 'on': return { label, sub: webcamPick(w.name) };
+    case 'waiting': return { label, sub: 'Starts when the camera does' };
+    case 'error': return { label, sub: u.error || 'Something went wrong' };
+    default: return { label, sub: w.ready ? `For calls here: apps pick “${w.name}” as their camera` : w.hint || `Needs OBS Studio on ${here || 'this PC'}` };
+  }
+}
+export const OBS_URL = 'https://obsproject.com/';
 // waitText: what a waiting row says.
 export const waitText = (kind: LinkKind, phone: string) =>
   kind === 'listen' ? `Starting on ${phone}…` : kind === 'speakers' ? `Waiting for ${phone} · allow sharing its audio there` : `Waiting for ${phone} · allow it on the phone`;

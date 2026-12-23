@@ -140,7 +140,7 @@ private val PERM_TEXTS = listOf(
     PermText(PermFeatures.MIC, "Microphone",
         "Use this phone as a PC's microphone, and speak your answers to AI agents. Without it, neither.", R.drawable.ic_mic),
     PermText(PermFeatures.CAMERA, "Camera",
-        "Scan the pairing code, and use this phone as a PC's camera when you say yes. Without it, neither.", R.drawable.ic_camera),
+        "Scan the pairing code, and use this phone as a PC's camera or webcam when you say yes. Without it, neither.", R.drawable.ic_camera),
     PermText(PermFeatures.PHOTOS, "Photos", "Your new screenshots and your photos on your PCs. Without it, neither shows there.", R.drawable.ic_file),
     // PROTOCOL 45: videos too
     PermText(PermFeatures.VIDEOS, "Videos", "Browse your videos from a PC. Without it, photos only.", R.drawable.ic_file),
@@ -727,7 +727,7 @@ private fun DevicePermissions(vm: MainViewModel) {
                         failed[a.id] == true -> "Couldn't read · ${a.name} may need an Orbithread update"
                         else -> "Checking…"
                     }
-                } else listOf("mic" to "Microphone", "listen" to "Listen", "media" to "Media & speakers")
+                } else listOf("mic" to "Microphone or camera", "listen" to "Listen", "media" to "Media & speakers")
                     .joinToString(" · ") { (p, label) -> "$label: " + PermPlan.pcPermLabel(k.perms[p]).lowercase() }
                 SettingRow(a.name, "On ${a.name}: $there", icon = R.drawable.ic_pc)
                 listOf(MediaLinks.MIC, MediaLinks.CAMERA).forEach { kind ->

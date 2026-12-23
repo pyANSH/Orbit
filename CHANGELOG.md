@@ -14,11 +14,40 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   what you have: your pairings, permissions, notes and settings stay. The `orbit` command, the wake word
   (“Orbit, pause”), your data folders and `Orbit.exe` / `Orbit.app` on your PC or Mac keep their names, so your
   agents' settings and your shortcuts keep working.
+- **Your phone or laptop is your PC's webcam.** A Teams, Meet or Zoom call on your Windows PC can show your phone's
+  camera (*Use as PC webcam* in the Android app) or your Windows laptop's camera (*Use this PC's camera on …*, also in the
+  toolbar while you control that PC), over your home network or Tailscale. Pick “OBS Virtual Camera” in the call app.
+  It needs OBS Studio installed on that PC; OBS doesn't have to run.
 - **Heavy work on your strongest PC.** Dictation, meetings and Claude's prompts can run on another of your PCs: one you
   pick, or *Automatic*, which takes the strongest one that is free. Off until you choose it in Settings → Voice → *Heavy
   work runs on* and allow it on the other PC (*Do heavy work for this device*). It goes over your home network or
   Tailscale only, the other PC keeps neither sound nor text, and when it can't be reached your PC does the work itself.
   Text for Claude still goes to Anthropic, whichever PC runs it; *Keep Claude out* stops that.
+- **Two Windows PCs: who may do what, and who does the work, in one place.** The other PC's page has *Permissions and
+  work*: what it may do here, what this PC may do there, and which device does dictation, meetings and Claude's prompts.
+  *Ask … to allow* shows the question on the other PC, and someone there answers it. A refusal now names the PC and the
+  permission. An action the other PC asks about first waits for the answer instead of saying it couldn't be reached.
+- **Shared mouse between two Windows PCs: arrange everything as it stands on your desk.** A phone can sit beside the other
+  PC's screens too, and the mouse goes on to it from there. The other PC's screens can be moved one by one, for example
+  swapped, and the mouse follows the picture. Devices no longer lie on top of each other, which could also keep the mouse
+  from reaching the other PC. A phone that touches both PCs' screens leads to both. “Will ask first” goes away as soon as you allow it on that PC, and the page
+  says which PC decides and where to allow it.
+- **One pointer size on all your devices.** Settings → Shared mouse and keyboard → *Pointer size* makes the mouse pointer
+  bigger on this PC, your other Windows PCs and your Android phones at once. A device that disconnects goes back to its
+  own size, and *Use own sizes* does that for all of them. Your own Windows setting is never overwritten.
+- **Change works on a recording's controls (Windows).** Clicking the recording icon and then *Change* showed the choice of
+  window behind the controls, where nobody could see it. It now shows in front, and the controls come back after it.
+- **Two Windows PCs find each other again after a network change.** When a laptop changes Wi-Fi or wakes up, the shared
+  mouse links to it again within seconds. Until then the page says *Connecting…*, not *Offline*, for a PC that is there.
+- **A folder of chapters reads as one book.** Notes in numbered folders (units, with chapters inside) show under *Books*
+  in Notes on the PC, Mac and Linux. The last page of a chapter turns to the next, the contents list every unit, and the
+  book opens where you stopped on that computer. *Book* on a chapter opens the whole book there. Bookmark a page (B),
+  or select words to highlight them in four colours and add a note. Your chapters are not changed; bookmarks and
+  highlights sync to your other PCs. An agent can make a book of any folder and read what you marked. Not on phones yet.
+- **Give Claude the context of a meeting.** On the Meetings page, type what it is about or add files (PDF, Word,
+  PowerPoint, text, pictures), before the meeting or while it is on. Claude reads them first and answers from them
+  instead of searching. They are in the folder *Meeting context* in Notes, so you or an agent can also put notes there.
+  A recorded meeting keeps them with its notes. Their text goes to Anthropic, like everything you ask Claude.
 - **Your agents can use your strongest PC too.** An AI agent can start a test suite or build on another of your PCs: only
   a command you saved there and marked for agents. Off until you allow it on that PC.
 - **Recordings notice when a meeting is over.** After 2 minutes without sound, when the call ends, or when you open the

@@ -397,6 +397,8 @@ func (v *voiceState) recFinish(r *meetRun, end int, lines []voice.Line) int {
 	if len(errs) > 0 {
 		logf("voice: recording: %s", strings.Join(errs, "; "))
 	}
+	// before the notes, which use it (meet_context.go)
+	v.meetCtxKeep(rec, end)
 	if r.lean { // only the sound: read and written up once Orbit power saver is off (orbitsaver.go)
 		logf("voice: meeting recorded while Orbithread power saver is on: %d screenshots, read after the mode ends", len(rec.shots))
 		v.s.saverMeetingDone()
