@@ -68,6 +68,8 @@ func FillPerms(perms map[string]Decision, kind string) map[string]Decision {
 	out := DefaultPerms(kind)
 	if allAsk(perms) {
 		out = TrustPerms(TrustAsk, kind)
+	} else if allAllow(perms) {
+		out = TrustPerms(TrustAll, kind) // an "everything" table gets the new ones as allow: no prompt appears later
 	}
 	for p, d := range perms {
 		if KnownPerm(p) && d.Valid() {
@@ -92,27 +94,47 @@ func allAsk(perms map[string]Decision) bool {
 	return n > 0
 }
 
+// allAllow reports whether perms reads as the "everything" level: every known permission allow (relay aside, it
+// is denied for phones) and the ones no other level allows (screen control, commands, run_saved) among them.
+func allAllow(perms map[string]Decision) bool {
+	for p, d := range perms {
+		if KnownPerm(p) && p != PermRelay && d != Allow {
+			return false
+		}
+	}
+	return perms[PermRunSaved] == Allow && perms[PermScreenControl] == Allow && perms[PermCommands] == Allow
+}
+
 // Trust levels (docs/V3-API.md 6): one word for a whole permission table. TrustCustom is a table that matches
 // no level (edited per permission); it is shown, never set.
 const (
+	TrustAll     = "everything"
 	TrustFull    = "full"
 	TrustControl = "control"
 	TrustAsk     = "ask"
 	TrustCustom  = "custom"
 )
 
-// TrustLevels are the levels a device can be set to, most trusted first.
-var TrustLevels = []string{TrustFull, TrustControl, TrustAsk}
+// TrustLevels are the levels a device can be set to, most trusted first. "everything" sits above full: every
+// permission allows, with no prompt at all (screen, commands, mic, listen, approve, home and run_saved included).
+var TrustLevels = []string{TrustAll, TrustFull, TrustControl, TrustAsk}
 
 // controlDenied are what "control" takes away: anything that reads or writes data on this PC.
 var controlDenied = []string{PermClipboard, PermFiles, PermNotify, PermTelephony, PermLocation}
 
-// TrustPerms is the permission table of level for a device of kind; nil for an unknown level. full = the
+// TrustPerms is the permission table of level for a device of kind; nil for an unknown level. everything = every
+// permission allows (relay stays denied for phones, where it means nothing); full = the
 // defaults (screen asks; run_saved stays denied; relay too for phones, where it means nothing); control = full minus
 // controlDenied; ask = every permission asks.
 func TrustPerms(level, kind string) map[string]Decision {
 	m := DefaultPerms(kind)
 	switch level {
+	case TrustAll:
+		for p := range m {
+			if p != PermRelay || IsPC(kind) {
+				m[p] = Allow
+			}
+		}
 	case TrustFull:
 	case TrustControl:
 		for _, p := range controlDenied {
@@ -128,7 +150,8 @@ func TrustPerms(level, kind string) map[string]Decision {
 	return m
 }
 
-// TrustOf names the level perms matches, or TrustCustom. Screen view/control (and a PC's approve and home) may be
+// TrustOf names the level perms matches, or TrustCustom. "everything" needs every permission at allow, run_saved too
+// (a full table whose prompts were all "always allowed" but run_saved left denied stays full). Screen view/control (and a PC's approve and home) may be
 // "allow" in full and control too: "Always allow" on the consent prompt sets them without leaving the level. Nor does
 // run_saved leave it: that is a permission given on its own, for any level.
 func TrustOf(perms map[string]Decision, kind string) string {
@@ -137,13 +160,15 @@ func TrustOf(perms map[string]Decision, kind string) string {
 		match := true
 		for _, p := range AllPerms {
 			got := perms[p]
-			if got == "" {
+			if got == "" && level == TrustAll {
+				got = DefaultPerms(kind)[p] // a missing permission is its default, never a silent allow
+			} else if got == "" {
 				got = want[p]
 			}
-			if p == PermRunSaved && level != TrustAsk {
+			if p == PermRunSaved && level != TrustAsk && level != TrustAll {
 				continue
 			}
-			if got != want[p] && !((askFirst(p) || p == PermApprove || p == PermHome) && level != TrustAsk && got == Allow) {
+			if got != want[p] && !((askFirst(p) || p == PermApprove || p == PermHome) && level != TrustAsk && level != TrustAll && got == Allow) {
 				match = false
 				break
 			}

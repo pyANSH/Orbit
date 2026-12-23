@@ -204,3 +204,47 @@ func TestRunSavedPerm(t *testing.T) {
 		t.Errorf("ask with run_saved allowed: %s", got)
 	}
 }
+
+func TestTrustEverything(t *testing.T) {
+	for _, kind := range []string{"phone", "pc"} {
+		all := TrustPerms(TrustAll, kind)
+		for _, p := range AllPerms {
+			want := Allow
+			if p == PermRelay && !IsPC(kind) {
+				want = Deny
+			}
+			if all[p] != want {
+				t.Errorf("%s everything %s = %s", kind, p, all[p])
+			}
+		}
+		// full with every prompt "always allowed" but run_saved still denied stays full
+		full := TrustPerms(TrustFull, kind)
+		for _, p := range AllPerms {
+			if full[p] == Ask {
+				full[p] = Allow
+			}
+		}
+		if got := TrustOf(full, kind); got != TrustFull {
+			t.Errorf("%s full, prompts allowed: %s", kind, got)
+		}
+		full[PermRunSaved] = Allow
+		if got := TrustOf(full, kind); got != TrustAll {
+			t.Errorf("%s every permission allowed: %s", kind, got)
+		}
+		// a permission added in a later version joins an everything table as allow
+		old := TrustPerms(TrustAll, kind)
+		delete(old, PermScreenView)
+		if got := FillPerms(old, kind)[PermScreenView]; got != Allow {
+			t.Errorf("%s new permission in everything: %s", kind, got)
+		}
+		if got := TrustOf(old, kind); got == TrustAll {
+			t.Errorf("%s missing permission reads as everything", kind)
+		}
+	}
+	if got := TrustOf(map[string]Decision{PermMic: Allow}, "phone"); got != TrustFull {
+		t.Errorf("one allow reads as %s", got)
+	}
+	if got := FillPerms(map[string]Decision{PermMic: Allow}, "phone")[PermScreenView]; got != Ask {
+		t.Errorf("one allow fills screen as %s", got)
+	}
+}

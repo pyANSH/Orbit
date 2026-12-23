@@ -19,7 +19,7 @@
   import CodingHogs from './CodingHogs.svelte'; // Coding mode's watchdog (PROTOCOL 53)
   import { featureOn } from '../lib/features.svelte';
   import { orderDevices, own } from '../lib/core';
-  import { ACT, FIND_HUB_URL, KIND_LABEL, TRUST_TEXT, batteryLine, can, canMirror, capsOf, hostLabel, isAcc, isFindHub, isPC, isPhone, isSelf, kindIcon, leftBehind, metaLine, nameOf, normMac, pendingText, pinOptions, spotMap, telephony, trustHint } from '../lib/devices';
+  import { ACT, FIND_HUB_URL, KIND_LABEL, TRUST_LEVELS, TRUST_TEXT, batteryLine, can, canMirror, capsOf, hostLabel, isAcc, isFindHub, isPC, isPhone, isSelf, kindIcon, leftBehind, metaLine, nameOf, normMac, pendingText, pinOptions, spotMap, telephony, trustHint } from '../lib/devices';
   import { actShortcut, appShortcut, mirrorShortcut, screenShortcut } from '../lib/prefs';
   import { codingHere, isPinned, pin, pinnedApps, recentApps, togglePin } from '../lib/shortcuts.svelte';
   import { levelOf, loadPaired, pairedState, setTrust } from '../lib/paired.svelte';
@@ -216,7 +216,7 @@
       {:else}
         <div class="trust" role="radiogroup" aria-label={`Trust level of ${nameOf(d)}`}>
           {#if !paired && pairedState.list}<p class="hint">{nameOf(d)} isn’t paired with {thisHost.here}.</p>{/if}
-          {#each ['full', 'control', 'ask'] as const as lv (lv)}
+          {#each TRUST_LEVELS as lv (lv)}
             <button type="button" role="radio" class="tl press" aria-checked={level === lv} disabled={!paired} onclick={() => paired && setTrust(paired, lv)}>
               <b>{TRUST_TEXT[lv][0]}</b><small>{trustHint(lv, thisHost.here)}</small>
             </button>

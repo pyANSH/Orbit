@@ -12,7 +12,7 @@ export interface Media {
   art?: string; output?: string;
 }
 
-export type Trust = 'full' | 'control' | 'ask' | 'custom';
+export type Trust = 'everything' | 'full' | 'control' | 'ask' | 'custom';
 
 // Upcoming (PROTOCOL 26.6): a routine about to run. pending: the device whose own pending timer this is; idle: input
 // moves it.

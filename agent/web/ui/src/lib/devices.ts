@@ -226,7 +226,7 @@ const SCREEN = new Set(['screen_view', 'screen_control', 'commands']);
 export function trustPerms(level: Exclude<Trust, 'custom'>, names: string[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const p of names) {
-    out[p] = p === 'run_saved' && level !== 'ask' ? 'deny' : level === 'ask' || SCREEN.has(p) ? 'ask' : level === 'full' ? 'allow' : CONTROL_ALLOW.has(p) ? 'allow' : 'deny';
+    out[p] = level === 'everything' ? 'allow' : p === 'run_saved' && level !== 'ask' ? 'deny' : level === 'ask' || SCREEN.has(p) ? 'ask' : level === 'full' ? 'allow' : CONTROL_ALLOW.has(p) ? 'allow' : 'deny';
   }
   return out;
 }
@@ -235,10 +235,11 @@ export function trustPerms(level: Exclude<Trust, 'custom'>, names: string[]): Re
 // trustOf: the level of a paired device: its `trust` field, else read from its permission table ("custom" when the
 // table matches no level).
 export function trustOf(p: Pick<Paired, 'trust' | 'perms'>): Trust {
-  if (p.trust === 'full' || p.trust === 'control' || p.trust === 'ask' || p.trust === 'custom') return p.trust;
+  if ((TRUST_LEVELS as readonly string[]).includes(p.trust || '') || p.trust === 'custom') return p.trust as Trust;
   const perms = p.perms && typeof p.perms === 'object' ? p.perms : {};
   const names = Object.keys(perms);
   if (!names.length) return 'custom';
+  if (names.every((n) => perms[n] === 'allow' || n === 'relay') && perms.run_saved === 'allow') return 'everything';
   for (const lv of ['full', 'control', 'ask'] as const) {
     const want = trustPerms(lv, names);
     // relay never applies to phones, screen "allow" means "always allow" was given: both still count as the level
@@ -247,8 +248,12 @@ export function trustOf(p: Pick<Paired, 'trust' | 'perms'>): Trust {
   return 'custom';
 }
 
+// TRUST_LEVELS: the levels a device can be set to, most trusted first (auth.TrustLevels).
+export const TRUST_LEVELS = ['everything', 'full', 'control', 'ask'] as const;
+
 export const TRUST_TEXT: Record<Trust, [string, string]> = {
-  full: ['Full', 'Everything, including clipboard, files, calls and notifications. Screen control still asks.'],
+  everything: ['Everything', 'Allows everything without asking: the screen, commands, saved commands, AI approvals and Home too. Only for devices you fully trust.'],
+  full: ['Full', 'Clipboard, files, calls and notifications too. The screen, commands and AI approvals still ask.'],
   control: ['Control only', 'Power, media, ring, wake and shortcuts. No clipboard, files, calls or notifications.'],
   ask: ['Ask every time', 'A prompt on this PC for anything it asks to do.'],
   custom: ['Custom', 'Set for each permission. Pick a level to replace them all.'],

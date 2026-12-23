@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Device semantics: capabilities, the tile's primary action, meta lines, left-behind, trust levels, Home order.
 import { describe, expect, test } from 'vitest';
-import { FIND_HUB_URL, TRUST_TEXT, can, capsOf, clock, homeList, hostLabel, isFindHub, kindIcon, leftBehind, metaLine, normMac, pairedTitle, pendingText, primaryOf, spotMap, trustHint, trustOf, trustPerms } from '../src/lib/devices';
+import { FIND_HUB_URL, TRUST_LEVELS, TRUST_TEXT, can, capsOf, clock, homeList, hostLabel, isFindHub, kindIcon, leftBehind, metaLine, normMac, pairedTitle, pendingText, primaryOf, spotMap, trustHint, trustOf, trustPerms } from '../src/lib/devices';
 import type { Device } from '../src/lib/types';
 
 const SELF = 'self';
@@ -119,6 +119,16 @@ describe('trust levels', () => {
     expect(ctl.telephony).toBe('deny');
     expect(ctl.screen_control).toBe('ask');
     expect(Object.values(ask).every((v) => v === 'ask')).toBe(true);
+  });
+  test('everything allows every permission, and reads back only when all allow', () => {
+    const run = [...names, 'commands', 'approve', 'home', 'run_saved'];
+    const all = trustPerms('everything', run);
+    expect(Object.values(all).every((v) => v === 'allow')).toBe(true);
+    expect(trustOf({ perms: all })).toBe('everything');
+    expect(trustOf({ perms: { ...all, relay: 'deny' } })).toBe('everything'); // phones: relay doesn't apply
+    expect(trustOf({ perms: { ...all, run_saved: 'deny' } })).toBe('full');
+    expect(trustOf({ trust: 'everything', perms: {} })).toBe('everything');
+    expect(TRUST_LEVELS[0]).toBe('everything');
   });
   test('trustOf reads the level back, custom when it matches none', () => {
     for (const lv of ['full', 'control', 'ask'] as const) expect(trustOf({ perms: trustPerms(lv, names) })).toBe(lv);

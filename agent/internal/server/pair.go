@@ -534,7 +534,7 @@ func (s *Server) getPaired(w http.ResponseWriter, r *http.Request) {
 		"trust": auth.TrustLevels})
 }
 
-// patchPaired: PATCH /api/paired/{id} {"name"?, "trust"?: full|control|ask, "perms"?: {perm: allow|ask|deny}}
+// patchPaired: PATCH /api/paired/{id} {"name"?, "trust"?: everything|full|control|ask, "perms"?: {perm: allow|ask|deny}}
 // (local). A trust level replaces the whole table (docs/V3-API.md 6); perms given too are applied after it.
 func (s *Server) patchPaired(w http.ResponseWriter, r *http.Request) {
 	var in struct {
@@ -558,7 +558,7 @@ func (s *Server) patchPaired(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if in.Trust != nil && !slices.Contains(auth.TrustLevels, *in.Trust) {
-		writeErr(w, http.StatusBadRequest, `trust must be "full", "control" or "ask"`)
+		writeErr(w, http.StatusBadRequest, `trust must be "everything", "full", "control" or "ask"`)
 		return
 	}
 	id := r.PathValue("id")
