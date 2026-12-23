@@ -7,12 +7,6 @@ import { api } from './api';
 export const MOODS = ['calm', 'sad', 'upbeat', 'energetic'] as const;
 export type Mood = (typeof MOODS)[number];
 export const MOOD_NAMES: Record<Mood, string> = { calm: 'Calm', sad: 'Melancholy', upbeat: 'Upbeat', energetic: 'Energetic' };
-export const MOOD_HELP: Record<Mood, string> = {
-  calm: 'Soft and slow: piano, ambient, lo-fi',
-  sad: 'Slow, dark and quiet: ballads',
-  upbeat: 'A steady beat: pop, funk, rock',
-  energetic: 'Fast, loud, heavy bass: EDM, drum and bass',
-};
 
 // A tap on the music mode gives the controls back for this long (s).
 export const MUSIC_AWAY_S = 20;
@@ -26,9 +20,6 @@ export interface MusicState {
 }
 export interface Frame { b: number[]; l: number; p: number; beat?: boolean }
 
-export interface MusicView {
-  supported: boolean; enabled: boolean; mood: 'auto' | Mood; control: 'on' | 'off'; state: MusicState;
-}
 // the desktop clock (PROTOCOL 58.6): the control page in a window on the desktop, one per display
 export interface DeskStat { shown: boolean; windows: number; monitors: string[]; layer?: string; hidden: number; paused?: string; rebuilds: number; error?: string }
 export interface DeskView {
@@ -36,9 +27,6 @@ export interface DeskView {
   displays: { id: string; x: number; y: number; w: number; h: number; primary: boolean }[]; status: DeskStat;
 }
 
-export const getMusic = () => api<MusicView>('/api/app/music');
-export const putMusic = (p: Partial<{ enabled: boolean; mood: string; control: string }>) =>
-  api<MusicView>('/api/app/music', { method: 'PUT', body: p });
 export const getDesk = () => api<DeskView>('/api/app/deskclock');
 export const putDesk = (p: Partial<{ enabled: boolean; monitor: string; place: string; size: string }>) =>
   api<DeskView>('/api/app/deskclock', { method: 'PUT', body: p });

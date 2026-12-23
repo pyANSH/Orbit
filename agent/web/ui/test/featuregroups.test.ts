@@ -156,7 +156,7 @@ describe('the groups a computer shows', () => {
   test('Windows: its shown features only, in each group’s order, no group empty', () => {
     expect(ids(groupsHere('windows'))).toEqual({
       everyday: ['clipboard', 'files', 'find', 'media'], phone: ['notifications', 'calls'], screens: ['screen'],
-      desk: ['island', 'quick-search', 'automation', 'music'], notes: ['notes'], voice: ['voice', 'meetings'], dev: ['agents', 'coding', 'commands'], home: ['home'],
+      desk: ['island', 'quick-search', 'automation'], notes: ['notes'], voice: ['voice', 'meetings'], dev: ['agents', 'coding', 'commands'], home: ['home'],
     });
   });
   test('Linux drops what it doesn’t have', () => {
@@ -297,7 +297,7 @@ describe('setup: what to use Orbit for', () => {
     const choice = toggleGroup(g('notes'), toggleGroup(g('desk'), start));
     const r = setupChanges('windows', off, start, choice, false);
     expect(r.changes).toEqual([
-      { id: 'automation', on: false }, { id: 'calendar', on: false }, { id: 'quick-search', on: false }, { id: 'notes', on: true }, { id: 'music', on: false },
+      { id: 'automation', on: false }, { id: 'calendar', on: false }, { id: 'quick-search', on: false }, { id: 'notes', on: true },
     ]);
     // a group picked again after dropping it takes its main parts: the one that was off comes on, the rest stay
     const again = toggleGroup(g('desk'), toggleGroup(g('desk'), start));

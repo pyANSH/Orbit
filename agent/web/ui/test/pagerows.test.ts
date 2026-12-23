@@ -435,7 +435,7 @@ describe.each([['Windows', WIN, win], ['Mac', MAC, mac], ['Linux', LINUX, linux]
 // launcher) names that setting's row (FEATURE_UI.master). On the feature's page the row is drawn once, as the page's
 // top switch (FeaturePage gives it the row's anchor), and the row's component leaves it out there (onPage).
 const goFeatures = readFileSync(join(src, '../../../internal/server/features.go'), 'utf8');
-const NO_ROW = ['clipboard', 'clip-history', 'screenshots', 'pc-shots', 'remote', 'screen', 'downloads', 'sharemouse', 'coding', 'home']; // their switch has no row of its own on the dashboard: the page's switch is all of it
+const NO_ROW = ['clipboard', 'clip-history', 'screenshots', 'pc-shots', 'remote', 'screen', 'downloads', 'sharemouse', 'coding', 'home', 'music']; // their switch has no row of its own on the dashboard: the page's switch is all of it (music: retired here, lib/features.ts RETIRED)
 const MASTER = Object.entries(FEATURE_UI).filter(([, u]) => u.master).map(([f, u]) => [f, u.master!] as const);
 // the {#if}s around a point of a Svelte file: their conditions, and whether the point is in their {:else}
 function ifsAt(text: string, at: number): { c: string; inElse: boolean }[] {
@@ -499,11 +499,11 @@ describe('one switch per page', () => {
 // (Find my devices 0), all shortcuts went to one page (2 rows), and Voice (41 to 16), Meetings (18 to 7), Coding and
 // power (38 to 13), Notes and AI agents kept the few rows people use.
 const COUNTS = {
-  features: 18, general: 4, control: 21, look: 3, privacy: 4, perms: 3, misc: 3, keys: 2, file: 3, pair: 3, paired: 2, conn: 4, about: 4,
+  features: 17, general: 4, control: 21, look: 3, privacy: 4, perms: 3, misc: 3, keys: 2, file: 3, pair: 3, paired: 2, conn: 4, about: 4,
   'feature:clipboard': 0, 'feature:files': 1, 'feature:notifications': 2, 'feature:find': 0, 'feature:media': 0,
   'feature:screen': 6, 'feature:voice': 16, 'feature:automation': 5, 'feature:calls': 1, 'feature:island': 3, 'feature:quick-search': 2,
   'feature:notes': 2, 'feature:meetings': 7, 'feature:agents': 16,
-  'feature:music': 4, 'feature:coding': 13, 'feature:home': 12, 'feature:commands': 4,
+  'feature:coding': 13, 'feature:home': 12, 'feature:commands': 4,
 };
 describe('feature pages: what moved (Windows)', () => {
   test('the sections that are gone, and where their ids open', () => {

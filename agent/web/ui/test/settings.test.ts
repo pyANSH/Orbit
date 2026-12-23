@@ -253,7 +253,7 @@ describe('no hidden rows', () => {
   test('the Windows-only rows, exactly', () => {
     expect([...WIN_ONLY].sort()).toEqual(['control-display', 'control-open', 'control-startup', 'control-window',
       'deskclock', 'deskclock-display', 'deskclock-on', 'deskclock-place', 'deskclock-size',
-      'i-status', 'music', 'music-control', 'music-mood', 'music-on',
+      'i-status',
       'n-gaming-auto', 'screen-admin', 'voice-claude-distro', 'voice-claude-where', 'voice-claude-wsldir',
       'voice-record-shots']);
   });

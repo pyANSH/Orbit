@@ -11,7 +11,7 @@ const WIN: SettingsHost = { mac: false, Here: 'This PC', login: 'Start with Wind
 const MAC: SettingsHost = { mac: true, Here: 'This Mac', login: 'Open at Login', hello: 'Touch ID', os: 'darwin' };
 const win = settingsItems(WIN), mac = settingsItems(MAC), here = hereOf(WIN), macHere = hereOf(MAC);
 const rows = win.filter((i) => i.cat === 'control').map((i) => i.anchor!);
-// the page and the music screen's rows it holds (MusicSettings.svelte, PROTOCOL 58)
+// the page and the desktop clock's rows it holds (MusicSettings.svelte, PROTOCOL 58)
 const page = readFileSync(new URL('../src/components/ControlScreenSettings.svelte', import.meta.url), 'utf8') +
   readFileSync(new URL('../src/components/MusicSettings.svelte', import.meta.url), 'utf8');
 
@@ -25,8 +25,8 @@ describe('the control screen page', () => {
   test('draws every row it indexes, each with its id', () => {
     expect(rows.length).toBeGreaterThanOrEqual(18);
     for (const a of rows) expect(page, a).toContain(`id="s-${a}"`);
-    // only the window of its own on a display you pick, the music screen and the desktop clock are Windows only
-    expect(rows.filter((a) => WIN_ONLY.has(a))).toEqual(['control-display', 'control-window', 'control-open', 'control-startup', 'music', 'music-on', 'music-mood', 'music-control', 'deskclock', 'deskclock-on', 'deskclock-place', 'deskclock-size', 'deskclock-display']);
+    // only the window of its own on a display you pick and the desktop clock are Windows only
+    expect(rows.filter((a) => WIN_ONLY.has(a))).toEqual(['control-display', 'control-window', 'control-open', 'control-startup', 'deskclock', 'deskclock-on', 'deskclock-place', 'deskclock-size', 'deskclock-display']);
   });
   test.each(['control screen', 'second monitor', 'agent monitor', 'edge light', 'small screen', 'kiosk', 'alert sound', 'portrait', 'dot matrix', 'film mode', 'desk clock', 'bedside'])(
     'search “%s” leads to it', (q) => {

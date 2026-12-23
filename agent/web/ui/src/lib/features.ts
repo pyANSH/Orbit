@@ -18,10 +18,14 @@ export const FEATURES: Feature[] = (data as { features: Feature[] }).features;
 // platformOf: this computer in the list's terms.
 export const platformOf = (os: string): Platform => (os === 'darwin' ? 'mac' : os === 'linux' ? 'linux' : 'win');
 
+// RETIRED: switches the agent and the shared list still have that this dashboard no longer offers (the music screen,
+// a demo): no Features row, page or setup pick here. Their switch keeps its value and its API.
+export const RETIRED = new Set(['music']);
+
 // featuresHere: the features this computer has, in the list's order, in its own words.
 export function featuresHere(os: string): { id: string; name: string; line: string }[] {
   const p = platformOf(os);
-  return FEATURES.filter((f) => f.on.includes(p)).map((f) => ({ id: f.id, name: f[p]?.name || f.name, line: f[p]?.line || f.line }));
+  return FEATURES.filter((f) => f.on.includes(p) && !RETIRED.has(f.id)).map((f) => ({ id: f.id, name: f[p]?.name || f.name, line: f[p]?.line || f.line }));
 }
 
 // featureIds: the ids of the features this computer has (the feature pages Settings has here).
@@ -79,8 +83,6 @@ export const FEATURE_UI: Record<string, FeatureUI> = {
   // Commands (PROTOCOL 57, CommandsSettings.svelte): off by default; turning it on opens its page, which says what it
   // means the first time. Its switch is the agent's own (PUT /api/savedcommands/on), which keeps that rule.
   commands: { setup: 'cmd-on', master: 'cmd-on' },
-  // the music screen (PROTOCOL 58, Windows, MusicSettings.svelte): off until turned on; its switch is the screen's own
-  music: { master: 'music-on' },
 };
 
 // shortcutFeature: the feature a Home shortcut belongs to ('' none): a shortcut of a feature that is off isn't shown.
