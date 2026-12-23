@@ -31,7 +31,7 @@ export const tickMs = (on: boolean): number => (on ? 60_000 : 1000);
 // saverText: the shortcut's and the chip's second line.
 export function saverText(d: Partial<Device> | null | undefined): string {
   if (!saverOf(d)) return 'Off';
-  return d?.orbitSaverWhy === 'battery' ? 'On · low battery' : 'On · tap to turn off';
+  return d?.orbitSaverWhy === 'battery' ? 'On · low battery' : d?.orbitSaverWhy === 'system' ? 'On · with battery saver' : 'On · tap to turn off';
 }
 
 // What the mode pauses or slows, each on its own line (Settings → Orbit power saver). Every line is something the

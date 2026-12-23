@@ -639,6 +639,7 @@ func (s *Server) Start(addr string) error {
 		go s.watchSync(ctx)       // docs/SYNC.md 3 (sync.go)
 		go s.watchRules(ctx)      // smart triggers, PROTOCOL 26 (rules.go)
 		go s.watchAwayPower(ctx)  // the PC stays awake unless you're away and nothing runs (awaypower.go)
+		go s.watchSaverLink(ctx)  // Orbit power saver and the system's battery saver together (saverlink.go)
 		go s.watchPrivacy(ctx)    // privacy mode and the pause, PROTOCOL 48 (privacy.go)
 		go s.watchShareMouse(ctx) // shared mouse and keyboard, PROTOCOL 51 (sharemouse.go)
 		go s.watchPCSound(ctx)    // another PC's sound played here (pcsound.go)

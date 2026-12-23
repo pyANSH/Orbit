@@ -685,8 +685,17 @@ viewer → `429`, info `{"enabled":false,"monitors":[]}`. When the dashboard is 
 ## 18. Orbit power saver
 
 Orbit's own low-resource mode. Whatever Orbit does, it does with the least: the voice model is unloaded, the clock has
-no seconds, nothing animates, scans run less often. It changes nothing in the system's own power settings: the
-system power plan (18.0 below) is Coding mode's only (53).
+no seconds, nothing animates, scans run less often. Its only tie to the system's power settings is the link below;
+otherwise the system power plan (18.0 below) is Coding mode's (53).
+
+**Link with the system's battery saver** (`orbitsaver.Link`, `server/saverlink.go`, always on): turning either on
+turns the other on, whichever is first. The system's side is the agent's PowerSaver (18.0, the same switch Coding
+mode uses), read every 30 s and right after Orbit power saver changes: on when powersave.json exists or the OS says
+so (Windows `GetSystemPowerStatus` SystemStatusFlag 1 = battery / energy saver; macOS Low Power Mode on every power
+source; Linux power-profiles-daemon `power-saver`). Orbit power saver turned on this way has `why: "system"` and goes
+off when the system's saver does; the system's saver the link turned on goes off with Orbit power saver (not while
+Coding mode is on, which switches it itself). One turned on by hand stays on when the other goes off. Only changes
+between two readings count, and what the link switches counts as seen, so it never answers itself.
 
 **Migration (6.x):** the old Power saver button switched the system's power plan. `power_saver_on` / `power_saver_off`
 now switch Orbit power saver; Coding mode is the only thing that still switches the system's power saver.
@@ -694,7 +703,7 @@ now switch Orbit power saver; Coding mode is the only thing that still switches 
 - Actions `orbit_saver_on` / `orbit_saver_off`, on every agent (all platforms, also in demo and dry-run). The old ids
   `power_saver_on` / `power_saver_off` stay listed and do the same (scenes, Smart triggers and phones that know only
   them keep working). Messages: "Orbit power saver on for <name>" / "… off …".
-- Status: `orbitSaver` (bool, only while on) and `orbitSaverWhy` (`"hand"` or `"battery"`); `powerSaver` mirrors
+- Status: `orbitSaver` (bool, only while on) and `orbitSaverWhy` (`"hand"`, `"battery"` or `"system"`); `powerSaver` mirrors
   `orbitSaver` for older clients. Device carries the same fields (registry merge).
 - State: `orbit-saver.json` in the config dir (`{on, since, why, autoBelow}`; removed when all zero). Survives restarts.
 - Battery rule (Settings → Orbit power saver, off by default): `autoBelow` N (10..80 %, 0 off). On battery at or below

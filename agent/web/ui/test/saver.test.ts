@@ -31,6 +31,7 @@ describe('Orbit power saver gating', () => {
   test('the chip says why', () => {
     expect(saverText({ orbitSaver: false })).toBe('Off');
     expect(saverText({ orbitSaver: true, orbitSaverWhy: 'battery' })).toBe('On · low battery');
+    expect(saverText({ orbitSaver: true, orbitSaverWhy: 'system' })).toBe('On · with battery saver');
     expect(saverText({ orbitSaver: true, orbitSaverWhy: 'hand' })).toBe('On · tap to turn off');
   });
   test('the settings list: one line each, ids unique', () => {
