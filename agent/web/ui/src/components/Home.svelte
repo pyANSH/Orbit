@@ -20,7 +20,6 @@
   import DeviceTable from './homepage/DeviceTable.svelte';
   import Glance from './homepage/Glance.svelte';
   import Needs from './homepage/Needs.svelte';
-  import OtherDevices from './homepage/OtherDevices.svelte';
   import SetupBar from './homepage/SetupBar.svelte';
   import Stats from './homepage/Stats.svelte';
   import { agents, waiting } from '../lib/agentmsg.svelte';
@@ -108,7 +107,6 @@
         {:else if devStyle === 'rings'}<DeviceRings g={groups} />
         {:else if devStyle === 'line'}<DeviceLine g={groups} />
         {:else}<DeviceGroups g={groups} />{/if}
-        <OtherDevices list={groups.other} />
       {/if}
     </section>
   {/if}
