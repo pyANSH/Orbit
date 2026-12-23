@@ -31,7 +31,7 @@ import (
 // promptWhenIdleUnder: the administrator prompt is shown only when the Mac had input this recently.
 const promptWhenIdleUnder = 2 * time.Minute
 
-var errNeedsApproval = errors.New("Low Power Mode needs a one-time approval on the Mac: turn power saver on from Orbit on the Mac itself and enter an administrator password")
+var errNeedsApproval = errors.New("Low Power Mode needs a one-time approval on the Mac: turn power saver on from Orbithread on the Mac itself and enter an administrator password")
 
 func init() {
 	PartPlan = "Low Power Mode"
@@ -39,6 +39,7 @@ func init() {
 		activeScheme:    lpmActive,
 		setActiveScheme: lpmSet,
 		schemeExists:    func(string) bool { _, err := readLowPower(); return err == nil },
+		systemOn:        func() (bool, error) { lp, err := readLowPower(); return err == nil && lp.On(), err },
 	}
 	available = func() bool {
 		lpmAvail.once.Do(func() { _, err := readLowPower(); lpmAvail.ok = err == nil })
@@ -147,7 +148,7 @@ func adminPrompt(sh string) error {
 	const script = `on run argv
 do shell script (item 1 of argv) with prompt (item 2 of argv) with administrator privileges
 end run`
-	prompt := "Orbit wants to turn Low Power Mode on and off for power saver and Coding mode. You're asked once."
+	prompt := "Orbithread wants to turn Low Power Mode on and off for power saver and Coding mode. You're asked once."
 	out, err := exec.CommandContext(ctx, "/usr/bin/osascript", "-e", script, sh, prompt).CombinedOutput()
 	if err == nil {
 		return nil

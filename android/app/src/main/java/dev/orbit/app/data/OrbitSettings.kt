@@ -191,6 +191,8 @@ data class SettingsData(
     // --- calendar (PROTOCOL 25.1) ---
     /** "Show my calendar on my PCs" (25.1): off by default; needs READ_CALENDAR. */
     val calendarSync: Boolean = false,
+    /** An answered agent call is read aloud, and "yes, send" sends a spoken answer (PROTOCOL 40.1). */
+    val readAgentCalls: Boolean = true,
     // --- end calendar ---
     // --- phone ↔ PC media (PROTOCOL 29) ---
     /** "Always allow <PC>" for a PC-started mic / camera link: [dev.orbit.shared.MediaLinks.allowKey] entries. */
@@ -433,6 +435,7 @@ class OrbitSettings private constructor(private val app: Context) {
     suspend fun setOtherMediaSnooze(untilMs: Long) = edit { if (untilMs <= 0) it.remove(OTHER_MEDIA_SNOOZE) else it[OTHER_MEDIA_SNOOZE] = untilMs }
     // --- calendar (PROTOCOL 25.1) ---
     suspend fun setCalendarSync(on: Boolean) = edit { it[CALENDAR_SYNC] = on }
+    suspend fun setReadAgentCalls(on: Boolean) = edit { it[READ_AGENT_CALLS] = on }
     // --- end calendar ---
     // --- phone ↔ PC media (PROTOCOL 29) ---
     suspend fun setMediaAllow(key: String, on: Boolean) = edit { p ->
@@ -644,6 +647,7 @@ class OrbitSettings private constructor(private val app: Context) {
         homePresence = decodeJsonOrNull<dev.orbit.shared.HomePresence>(p[HOME_PRESENCE]) ?: dev.orbit.shared.HomePresence(),
         // ---- end Smart triggers ----
         calendarSync = p[CALENDAR_SYNC] ?: false, // PROTOCOL 25.1
+        readAgentCalls = p[READ_AGENT_CALLS] ?: true, // PROTOCOL 40.1
         // PROTOCOL 29: only for PCs still paired
         mediaAllow = p[MEDIA_ALLOW].orEmpty().filterTo(HashSet()) { k -> dev.orbit.shared.MediaLinks.allowKeyParts(k)?.first?.let { id -> agents.any { it.id == id } } == true },
         listenNoMute = p[LISTEN_NO_MUTE].orEmpty(),
@@ -732,6 +736,7 @@ class OrbitSettings private constructor(private val app: Context) {
         private val HOME_PRESENCE = stringPreferencesKey("home_presence")
         // ---- end Smart triggers ----
         private val CALENDAR_SYNC = booleanPreferencesKey("calendar_sync") // PROTOCOL 25.1
+        private val READ_AGENT_CALLS = booleanPreferencesKey("read_agent_calls") // PROTOCOL 40.1
         // PROTOCOL 29 phone ↔ PC media
         private val MEDIA_ALLOW = stringSetPreferencesKey("media_allow")
         private val LISTEN_NO_MUTE = stringSetPreferencesKey("listen_no_mute")

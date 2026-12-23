@@ -289,7 +289,7 @@ func ShowDial(number string) error {
 	}
 	phones := h.Phones()
 	if len(phones) == 0 {
-		return fmt.Errorf("no phone paired with Orbit can place calls")
+		return fmt.Errorf("no phone paired with Orbithread can place calls")
 	}
 	popup.Lock()
 	seq := 1
@@ -374,7 +374,7 @@ func runPopup() {
 	}
 	work, _ := primaryWork()
 	hwnd, _, e := procCreateWindowExW.Call(wsExTopmost|wsExToolWindow|wsExLayered,
-		uintptr(unsafe.Pointer(wstr(popupClass))), uintptr(unsafe.Pointer(wstr("Orbit call"))), wsPopup,
+		uintptr(unsafe.Pointer(wstr(popupClass))), uintptr(unsafe.Pointer(wstr("Orbithread call"))), wsPopup,
 		uintptr((work.Left+work.Right)/2), uintptr(work.Top), 1, 1, 0, 0, uintptr(moduleHandle()), 0)
 	if hwnd == 0 {
 		log.Printf("call island: CreateWindowEx: %v", e)
@@ -844,7 +844,7 @@ func islandFrame() {
 
 // islandTitle names the window for screen readers (the island has no child controls).
 func islandTitle() {
-	t := "Orbit call"
+	t := "Orbithread call"
 	for _, c := range cp.cards {
 		if c.hidden {
 			continue

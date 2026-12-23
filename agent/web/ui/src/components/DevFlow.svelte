@@ -1,15 +1,12 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
   // Developer flow on a device view (docs/PROTOCOL.md 28): another PC's saved commands (Run → its output here,
-  // like a terminal), and on this PC "Notify me when a program finishes".
+  // like a terminal).
   import { tick } from 'svelte';
   import { slide } from 'svelte/transition';
   import Icon from './Icon.svelte';
   import { isSelf, nameOf } from '../lib/devices';
-  import {
-    MAX_OUT, ansiSegments, keepTail, listProcs, procWatches, runCommand, splitFinal, stopCommand, unwatchProc, watchProc,
-    type ProcWatch,
-  } from '../lib/devflow.svelte';
+  import { MAX_OUT, ansiSegments, keepTail, runCommand, splitFinal, stopCommand } from '../lib/devflow.svelte';
   import { selfId } from '../lib/store.svelte';
   import { reduced, toast } from '../lib/ui.svelte';
   import type { Device } from '../lib/types';
@@ -63,24 +60,6 @@
     if (el && stick) tick().then(() => (el.scrollTop = el.scrollHeight));
   });
   const onScroll = () => { if (pre) stick = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 24; };
-
-  // ---- this PC: notify me when a program finishes ----
-  let procs = $state<{ name: string; count: number }[] | null>(null), watches = $state<ProcWatch[]>([]), pick = $state(''), procOpen = $state(false);
-  $effect(() => { if (self) procWatches().then((r) => (watches = r.watches || [])).catch(() => {}); });
-  async function loadProcs() {
-    procOpen = !procOpen;
-    if (!procOpen) return;
-    try { procs = (await listProcs()).procs || []; pick = ''; } catch (e) { procs = []; toast((e as Error).message, { error: true }); }
-  }
-  async function watch(e: SubmitEvent) {
-    e.preventDefault();
-    if (!pick) return;
-    try { const w = await watchProc(pick); watches = [...watches, w]; procOpen = false; toast(`Your phones hear when ${pick} finishes`); }
-    catch (er) { toast((er as Error).message, { error: true }); }
-  }
-  async function unwatch(w: ProcWatch) {
-    try { await unwatchProc(w.id); watches = watches.filter((x) => x.id !== w.id); } catch (e) { toast((e as Error).message, { error: true }); }
-  }
 </script>
 
 {#if cmds.length}
@@ -101,30 +80,6 @@
         <pre class="mono" bind:this={pre} onscroll={onScroll}>{#each segs as s, i (i)}<span class={s.c ? `c-${s.c}` : undefined} class:b={s.b}>{s.t}</span>{/each}</pre>
       </div>
     {/if}
-  </div>
-{/if}
-
-{#if self}
-  <div class="df">
-    <div class="group">
-      <div class="row"><Icon name="bell" /><span class="grow">Notify me when a program finishes<small>Pick one that is running; your phones hear when it exits.</small></span>
-        <button type="button" class="btn sm press" aria-expanded={procOpen} onclick={loadProcs}>{procOpen ? 'Cancel' : 'Pick…'}</button></div>
-      {#if procOpen}
-        <form class="row" onsubmit={watch} transition:slide={{ duration: ms(200) }}>
-          {#if !procs}<span class="spin"></span>{:else}
-            <select class="input grow" bind:value={pick} aria-label="Program to watch">
-              <option value="" disabled>Choose a program…</option>
-              {#each procs as p (p.name)}<option value={p.name}>{p.name}{p.count > 1 ? ` (${p.count})` : ''}</option>{/each}
-            </select>
-            <button class="btn sm primary press" disabled={!pick}>Watch</button>
-          {/if}
-        </form>
-      {/if}
-      {#each watches as w (w.id)}
-        <div class="row"><Icon name="timer" /><span class="grow">Watching {w.name}</span>
-          <button type="button" class="ib press" aria-label={`Stop watching ${w.name}`} onclick={() => unwatch(w)}><Icon name="close" size={16} /></button></div>
-      {/each}
-    </div>
   </div>
 {/if}
 

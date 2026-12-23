@@ -238,6 +238,23 @@ struct AgentMsg: Codable, Hashable, Identifiable {
     var device: String?
     var created: String?
     var read: Bool?
+    var level: String?
+    // A call: "" | call | priority, why, how many times it rang and when last, and whether it is only news.
+    var call: String?
+    var callReason: String?
+    var rings: Int?
+    var rangAt: String?
+    var news: Bool?
+    // A permission request: the tool, and whether the title leaves part of its input out (`body` has all of it).
+    var tool: String?
+    var review: Bool?
+    // The context card: what it wants to run, one line about it, where the agent works, what it does without an answer.
+    var command: String?
+    var summary: String?
+    var project: String?
+    var branch: String?
+    var app: String?
+    var fallback: String?
 
     var isQuestion: Bool { kind == "question" }
     var isOpen: Bool { isQuestion && state == "open" }

@@ -1,17 +1,17 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
-  // Home header: this PC, how many devices are online, Meetings (with its word where there is room; only where
-  // meetings exist and the feature is on), Home devices (HomeQuick, with the Home feature on and a device), Notes, search, notifications, help (Quick start / What's new / Tour), settings. Under it, a slim line while Orbit is off (with Turn Orbit on), paused (with Resume) or Privacy mode is on.
+  // Home header: this PC and whether live updates are connected (the "n of m online" count is At a glance's), Meetings (with its word where there is room; only where
+  // meetings exist and the feature is on), Home devices (HomeQuick, with the Home feature on and a device), Notes, search, notifications, help (Quick start / What's new / Tour: the first week only, lib/guide.ts introShown), settings. Under it, a slim line while Orbit is off (with Turn Orbit on), paused (with Resume) or Privacy mode is on.
   import { onMount } from 'svelte';
   import Icon from './Icon.svelte';
   import Menu from './Menu.svelte';
   import HomeQuick from './HomeQuick.svelte'; // Home devices popover (PROTOCOL 54)
-  import { onlineCount } from '../lib/core';
   import { isSelf, nameOf } from '../lib/devices';
   import { host } from '../lib/session.svelte';
   import { conn, devices, extra, mods, now, run, selfId, unread } from '../lib/store.svelte';
   import { agents, waitingCount } from '../lib/agentmsg.svelte'; // docs/NOTES.md 6
-  import { openGuide, openSheet, ui } from '../lib/ui.svelte';
+  import { guide, openGuide, openSheet, ui } from '../lib/ui.svelte';
+  import { introShown } from '../lib/guide';
   import { PAUSE_HOURS, clock, hoursLabel, privacyLine } from '../lib/privacy';
   import { loadPrivacy, pause, priv, resume, turnOff, turnOn } from '../lib/privacy.svelte'; // Privacy mode and Pause Orbit
   import { featureOn } from '../lib/features.svelte';
@@ -22,24 +22,24 @@
   onMount(() => { loadPrivacy(); });
 
   const self = $derived(devices().find((d) => isSelf(d, selfId())));
-  const n = $derived(onlineCount(devices(), selfId()));
   const bell = $derived(unread());
   const asks = $derived(waitingCount(agents.list, agents.now)), inbox = $derived(agents.unread);
   const palKey = $derived(host.mac ? '⌘K' : 'Ctrl+K');
   let helpBtn = $state<HTMLElement>(), help = $state(false);
+  const intro = $derived(introShown(guide.introSince, extra.tick >= 0 ? Date.now() : 0)); // after a week the guide lives in Settings → About
   // Pause: paused or off, one press turns Orbit back on; else a menu of how long (or off until turned on). Turning it
   // off during a meeting asks first, in Settings (priv.ask).
   let pauseBtn = $state<HTMLElement>(), pauseMenu = $state(false);
   const held = $derived(!!(priv.v?.off || priv.v?.paused));
   const pauseItems = $derived([
     ...PAUSE_HOURS.map((h) => ({ label: `Pause for ${hoursLabel(h)}`, icon: 'pause', run: () => pause(h) })),
-    { label: 'Turn Orbit off', icon: 'power', sep: true, run: async () => { if (!(await turnOff()) && priv.ask) openSheet('settings', 'privacy'); } },
+    { label: 'Turn Orbithread off', icon: 'power', sep: true, run: async () => { if (!(await turnOff()) && priv.ask) openSheet('settings', 'privacy'); } },
   ]);
   const pausePress = () => { if (!priv.v) return; if (priv.v.off) turnOn(); else if (priv.v.paused) resume(); else pauseMenu = !pauseMenu; };
   const helpItems = [
     { label: 'Quick start', icon: 'list_checks', run: () => openGuide('start') },
     { label: 'What’s new', icon: 'sparkles', run: () => openGuide('new') },
-    { label: 'What can Orbit do?', icon: 'play', run: () => openGuide('tour') },
+    { label: 'What can Orbithread do?', icon: 'play', run: () => openGuide('tour') },
   ];
   // Coding mode (PROTOCOL 53): a chip while it's on (or an agent paused it); its menu turns it off or on for a while
   const coding = $derived(featureOn('coding') && extra.tick >= 0 ? codingChip(self?.codingMode, now()) : ''); // extra.tick: a pause's end passes
@@ -55,11 +55,10 @@
 <header class="hd">
   <span class="logo"><Icon name="orbit" size={20} /></span>
   <div class="ttl">
-    <h1>{self ? nameOf(self) : 'Orbit'}</h1>
+    <h1>{self ? nameOf(self) : 'Orbithread'}</h1>
     <p class="sub">
       {#if conn.loaded}
-        <span class="dot" class:poll={conn.mode !== 'stream'}></span>{n.on} of {n.all} online
-        {#if conn.mode === 'poll'}<span class="sr">, reconnecting to live updates</span>{/if}
+        <span class="dot" class:poll={conn.mode !== 'stream'}></span>{#if conn.mode === 'stream'}Live{:else}Reconnecting…<span class="sr"> to live updates</span>{/if}
       {:else}<span class="sk"></span>{/if}
     </p>
   </div>
@@ -85,21 +84,21 @@
   {/if}
   {#if priv.v}
     <button type="button" class="ib press" class:on={held} bind:this={pauseBtn} onclick={pausePress} disabled={priv.busy}
-      aria-label={priv.v.off ? 'Turn Orbit on' : priv.v.paused ? 'Resume Orbit' : 'Pause Orbit'} title={priv.v.off ? 'Turn Orbit on' : priv.v.paused ? 'Resume Orbit' : 'Pause Orbit'}
+      aria-label={priv.v.off ? 'Turn Orbithread on' : priv.v.paused ? 'Resume Orbithread' : 'Pause Orbithread'} title={priv.v.off ? 'Turn Orbithread on' : priv.v.paused ? 'Resume Orbithread' : 'Pause Orbithread'}
       aria-haspopup={held ? undefined : 'menu'} aria-expanded={held ? undefined : pauseMenu}><Icon name={held ? 'play' : 'pause'} /></button>
   {/if}
-  <button type="button" class="ib press" bind:this={helpBtn} onclick={() => (help = !help)} aria-label="Help" title="Help" aria-haspopup="menu" aria-expanded={help}><Icon name="help" /></button>
+  {#if intro}<button type="button" class="ib press" bind:this={helpBtn} onclick={() => (help = !help)} aria-label="Help" title="Help" aria-haspopup="menu" aria-expanded={help}><Icon name="help" /></button>{/if}
   <button type="button" class="ib press" onclick={() => openSheet('settings')} aria-label="Settings" title="Settings"><Icon name="settings" /></button>
   </div>
 </header>
-{#if help && helpBtn}<Menu anchor={helpBtn} items={helpItems} onclose={() => (help = false)} />{/if}
+{#if help && helpBtn && intro}<Menu anchor={helpBtn} items={helpItems} onclose={() => (help = false)} />{/if}
 {#if pauseMenu && pauseBtn && !held}<Menu anchor={pauseBtn} items={pauseItems} onclose={() => (pauseMenu = false)} />{/if}
 {#if priv.v?.off}
-  <p class="banner pz" role="status"><Icon name="power" size={14} /><span class="grow">Orbit is off</span>
-    <button type="button" class="link" disabled={priv.busy} onclick={turnOn}>Turn Orbit on</button></p>
+  <p class="banner pz" role="status"><Icon name="power" size={14} /><span class="grow">Orbithread is off</span>
+    <button type="button" class="link" disabled={priv.busy} onclick={turnOn}>Turn Orbithread on</button></p>
 {:else if priv.v?.paused}
   {@const until = clock(priv.v.pausedUntil)}
-  <p class="banner pz" role="status"><Icon name="pause" size={14} /><span class="grow">Orbit is paused{until ? ` until ${until}` : ''}</span>
+  <p class="banner pz" role="status"><Icon name="pause" size={14} /><span class="grow">Orbithread is paused{until ? ` until ${until}` : ''}</span>
     <button type="button" class="link" disabled={priv.busy} onclick={resume}>Resume</button></p>
 {:else if priv.v?.on}
   <button type="button" class="chip press" onclick={() => openSheet('settings', 'privacy')} title="Privacy mode settings"><Icon name="hide" size={13} />Privacy mode {privacyLine(priv.v).replace(/^On/, 'on')}</button>
@@ -109,7 +108,7 @@
   {#if codeMenu && codeBtn}<Menu anchor={codeBtn} items={codeItems} onclose={() => (codeMenu = false)} />{/if}
 {/if}
 {#if saverOf(self)}
-  <button type="button" class="chip press saver" onclick={() => openSheet('settings', 'saver')} title="Orbit power saver: what it pauses"><Icon name="eco" size={13} />Orbit power saver{self?.orbitSaverWhy === 'battery' ? ' · low battery' : ''}</button>
+  <button type="button" class="chip press saver" onclick={() => openSheet('settings', 'saver')} title="Orbithread power saver: what it pauses"><Icon name="eco" size={13} />Orbithread power saver{self?.orbitSaverWhy === 'battery' ? ' · low battery' : ''}</button>
 {/if}
 {#if conn.error && conn.mode !== 'stream'}
   <p class="banner" role="status"><Icon name="wifi_off" size={14} />{conn.error}</p>
@@ -125,8 +124,10 @@
   @container (min-width: 520px) { .ib.mt { display: inline-flex; align-items: center; width: auto; gap: 6px; padding: 0 12px 0 10px; } .mt .mw { display: inline; } }
   .logo { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--surface); color: var(--text); margin-right: 8px; flex: none; }
   .logo :global(.pill) { fill: var(--live); } /* Orbit's logo in its colours: the ring in text colour, the pill green */
-  .ttl { flex: 1 1 150px; min-width: 0; }
-  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; margin-left: auto; }
+  /* beside the name the buttons sit at the right: the name's box takes (almost) all the spare room. Wrapped under it
+     they are alone on their line and take it all, starting at the left. */
+  .ttl { flex: 1000 1 150px; min-width: 0; }
+  .tools { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 4px; min-width: 0; }
   h1 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sub { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-meta); height: 17px; white-space: nowrap; overflow: hidden; }
   .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 18%, transparent); }

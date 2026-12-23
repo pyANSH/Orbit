@@ -522,6 +522,10 @@ func TestShareDragComesHomeWithFiles(t *testing.T) {
 		return st.running && len(st.current) == 1
 	})
 	waitUntil(t, func() bool { l, _ := st.links["lap1"].(*pcLink); return l != nil && l.state() == "ready" })
+	st.mu.Lock()
+	link := st.links["lap1"].(*pcLink)
+	st.mu.Unlock()
+	defer link.clipOut.Wait()
 
 	// The mouse goes over with no button held, the folder is pressed there and dragged down to the side.
 	h.mu.Lock()

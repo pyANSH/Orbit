@@ -76,8 +76,8 @@ class AgentsLineTest {
         assertEquals("", Glance.home(OrbitLink.Ready, ok).text) // no more "N are online" on home
         assertEquals("", Glance.home(OrbitLink.Ready, ok.copy(agentsWaiting = 2)).text) // the agents line says it
         assertEquals("Strobe, on Desk PC", Glance.home(OrbitLink.Ready, ok.copy(media = listOf(DeckMedia("0123456789abcdef", device = "Desk PC", title = "Strobe", playing = true)))).text)
-        assertEquals("Orbit isn't installed.", Glance.home(OrbitLink.Missing, null).text)
-        assertEquals("Orbit is off.", Glance.home(OrbitLink.Ready, DeckSnapshot(state = Deck.OFF, message = "Orbit is off.")).text)
+        assertEquals("Orbithread isn't installed.", Glance.home(OrbitLink.Missing, null).text)
+        assertEquals("Orbithread is off.", Glance.home(OrbitLink.Ready, DeckSnapshot(state = Deck.OFF, message = "Orbithread is off.")).text)
         assertEquals("Desk PC isn't in reach.", Glance.home(OrbitLink.Ready, DeckSnapshot(state = Deck.UNREACHABLE, message = "Desk PC isn't in reach.", agentsWaiting = 1)).text)
     }
 

@@ -166,6 +166,11 @@ object MessageHandler {
             dev.orbit.shared.AgentCalls.CALL_END -> if (paired != null) m.bodyAs<dev.orbit.shared.AgentCallEndBody>()?.let {
                 dev.orbit.app.agent.AgentCallCenter.onEnd(ctx, paired.id, it)
             }
+            // PROTOCOL 63: a paired PC's Morning card, and its end once it was seen on another device.
+            dev.orbit.shared.AgentMorning.CARD -> if (paired != null) m.bodyAs<dev.orbit.shared.AgentMorningBody>()?.let {
+                dev.orbit.app.agent.AgentMorningCard.show(ctx, paired.id, from, it)
+            }
+            dev.orbit.shared.AgentMorning.END -> if (paired != null) dev.orbit.app.agent.AgentMorningCard.end(ctx, paired.id)
             // PROTOCOL 22.2: media controls only from paired PCs (like ring); output_picker → tap-to-open notification.
             Msgs.MEDIA_CONTROL -> if (paired != null) m.bodyAs<MediaControlBody>()?.let { b ->
                 if (b.action == MediaControl.OUTPUT_PICKER) PhoneMedia.notifyOutputPicker(ctx, from)
@@ -296,10 +301,14 @@ object MessageHandler {
                     .setContentIntent(note?.let { Notifier.openNote(ctx, it) } ?: paired?.let { p -> camera?.let { Notifier.openCamera(ctx, p.id, it) } }
                         ?: Notifier.openApp(ctx, b.deviceId))
                     .build()
-                Notifier.post(ctx, "alert:${m.id}", Notifier.ID_ITEM, n)
+                // PROTOCOL 66.7: the PC that read this phone's recording says how it ended; it takes the place of the
+                // send queue's own notification about that recording
+                val meeting = paired?.let { p -> runCatching { dev.orbit.app.meeting.MeetingQueue.get(ctx).toldBy(p.id, b.title, text) }.getOrNull() }
+                if (meeting != null) Notifier.post(ctx, meeting, Notifier.ID_MEETING_SEND, n)
+                else Notifier.post(ctx, "alert:${m.id}", Notifier.ID_ITEM, n)
                 Inbox.add(ctx, item)
                 // docs/NOTES.md 6: an agent's message announced by its PC gets "Answer" / "Open" (the agent inbox).
-                if (paired != null && note == null) dev.orbit.app.agent.AgentInbox.get(ctx).onAlert(paired.id, from, b.title, text, "alert:${m.id}")
+                if (paired != null && note == null && meeting == null) dev.orbit.app.agent.AgentInbox.get(ctx).onAlert(paired.id, from, b.title, text, "alert:${m.id}")
             }
         }
     }
@@ -376,7 +385,7 @@ object MessageHandler {
         val cm = ctx.getSystemService(ClipboardManager::class.java) ?: return@withContext false
         ClipSync.remember(text) // never echoed back
         ClipSync.markOwnWrite()
-        val clip = ClipData.newPlainText("Orbit", text)
+        val clip = ClipData.newPlainText("Orbithread", text)
         if (Build.VERSION.SDK_INT >= 33) {
             clip.description.extras = PersistableBundle().apply {
                 if (secret) putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)

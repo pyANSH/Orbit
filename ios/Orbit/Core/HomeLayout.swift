@@ -116,7 +116,7 @@ enum HomeLook: String, CaseIterable {
         case .focus: return "Only what needs you and your PC"
         case .board: return "Tiles on a two-column board"
         case .console: return "Dense lists, exact numbers"
-        case .rings: return "Your devices around Orbit"
+        case .rings: return "Your devices around Orbithread"
         case .cards: return "A card per device, as before"
         }
     }

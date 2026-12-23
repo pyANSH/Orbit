@@ -73,9 +73,9 @@ func TestShellProbe(t *testing.T) {
 	}
 
 	// A Jump List under a throwaway AppUserModelID, then deleted.
-	appID := fmt.Sprintf("Orbit.Probe.%d", os.Getpid())
-	tasks := []JumpItem{{Title: "Open Orbit", Desc: "probe", Args: "--task open"}, {Title: "Find my phone", Args: "--task find-phone"}}
-	devices := []JumpItem{{Title: "Pixel 8", Desc: "Open Pixel 8 in Orbit", Args: "--task device:android-1"}}
+	appID := fmt.Sprintf("Orbithread.Probe.%d", os.Getpid())
+	tasks := []JumpItem{{Title: "Open Orbithread", Desc: "probe", Args: "--task open"}, {Title: "Find my phone", Args: "--task find-phone"}}
+	devices := []JumpItem{{Title: "Pixel 8", Desc: "Open Pixel 8 in Orbithread", Args: "--task device:android-1"}}
 	removed, err := setJumpList(appID, exe, tasks, devices)
 	t.Logf("jump list %s: removed=%v err=%v", appID, removed, err)
 	if err != nil {

@@ -33,13 +33,13 @@ object Away {
     /** Settings → Connections, "Away from home": the line under the title. [installed]: the Tailscale app is on this phone. */
     fun rowText(available: Boolean, installed: Boolean): String = when {
         available -> "On · through Tailscale"
-        installed -> "Off · Turn on Tailscale to use Orbit anywhere"
-        else -> "Off · Add Tailscale to use Orbit anywhere"
+        installed -> "Off · Turn on Tailscale to use Orbithread anywhere"
+        else -> "Off · Add Tailscale to use Orbithread anywhere"
     }
 
     /** The short how, shown when the Away from home row is opened. */
     const val HOW = "Install Tailscale on this phone and on your PCs, and sign in with the same account on each. " +
-        "Orbit then uses it by itself when a device isn't at home."
+        "Orbithread then uses it by itself when a device isn't at home."
 
     /** The in-place line of an away-only thing. */
     const val NEEDS = "Needs Tailscale"

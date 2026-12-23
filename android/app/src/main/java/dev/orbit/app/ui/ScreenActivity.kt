@@ -235,7 +235,7 @@ class ScreenActivity : FragmentActivity() {
         opening = lifecycleScope.launch {
             val ok = withTimeoutOrNull(WAIT_MS) { combine(repo.state, repo.labsScreen) { _, _ -> allowed() }.first { it } } == true
             if (ok) { setIntent(i); target = id to touchpad }
-            else refuse(if (touchpad) "Remote is off for this PC" else "Screen view is a Labs feature: turn it on in Orbit on your PC")
+            else refuse(if (touchpad) "Remote is off for this PC" else "Screen view is a Labs feature: turn it on in Orbithread on your PC")
         }
     }
 
@@ -493,7 +493,7 @@ private fun ScreenRoot(
             is ApiResult.Err -> Session.Denied(when (s.code) {
                 403 -> "$name declined screen sharing"
                 401 -> "Not paired with $name. Pair it again in Settings."
-                404 -> "Update Orbit on $name to view its screen"
+                404 -> "Update Orbithread on $name to view its screen"
                 else -> s.message
             })
         }
@@ -581,7 +581,7 @@ private fun ScreenRoot(
         }
         if (i.held == true && System.currentTimeMillis() - heldTold[0] > 20_000) {
             heldTold[0] = System.currentTimeMillis()
-            note = "A game or another program on $name is holding the pointer, so Orbit can't control it. Close it there to go on."
+            note = "A game or another program on $name is holding the pointer, so Orbithread can't control it. Close it there to go on."
         }
         if (i.locked == true) lockedAt = SystemClock.elapsedRealtime()
         if (i.closed == true && video.window.isNotEmpty()) {
@@ -798,7 +798,7 @@ private fun ScreenRoot(
             if (!pip) ConfirmDialog(
                 title = "Admin mode",
                 text = why.ifBlank {
-                    "Turn on Admin mode once in Orbit on $name (Settings → Screen sharing). Windows asks for permission there one time, " +
+                    "Turn on Admin mode once in Orbithread on $name (Settings → Screen sharing). Windows asks for permission there one time, " +
                         "and you choose an admin password. After that you can switch it on here with that password."
                 },
                 confirm = "OK", onConfirm = { adminHelp = null }, onDismiss = { adminHelp = null }, danger = false, dismiss = "Close",
@@ -845,15 +845,15 @@ private fun ScreenRoot(
  */
 private fun overBluetooth(repo: OrbitRepository, deviceId: String) = repo.transport(deviceId) == Transport.BLUETOOTH
 
-private const val NO_BLUETOOTH = "Screen and trackpad need your home network: Orbit doesn't control a PC over Bluetooth"
+private const val NO_BLUETOOTH = "Screen and trackpad need your home network: Orbithread doesn't control a PC over Bluetooth"
 
 private suspend fun connect(repo: OrbitRepository, deviceId: String, name: String): Conn {
     val api = repo.agentClient(deviceId, CONNECT_MS) ?: return Conn.Failed("Not paired with this PC")
     if (overBluetooth(repo, deviceId)) return Conn.Failed(NO_BLUETOOTH)
     return when (val r = api.screenInfo()) {
         is ApiResult.Ok -> if (r.value.enabled) Conn.Ready(Client(repo, deviceId, api), r.value)
-        else Conn.Failed("Screen control is off on $name. Turn it on in Orbit's settings on that PC.")
-        is ApiResult.Err -> Conn.Failed(if (r.code == 404) "Update Orbit on $name to control it" else r.message)
+        else Conn.Failed("Screen control is off on $name. Turn it on in Orbithread's settings on that PC.")
+        is ApiResult.Err -> Conn.Failed(if (r.code == 404) "Update Orbithread on $name to control it" else r.message)
     }
 }
 
@@ -939,7 +939,7 @@ private fun TopBar(
         }
         if (canWindows) IconBtn(R.drawable.ic_laptop, "Windows and screens", onWindows)
         // Back to Orbit without ending the session (picture-in-picture when it can).
-        IconBtn(R.drawable.ic_orbit, "Open Orbit", onOpenOrbit)
+        IconBtn(R.drawable.ic_orbit, "Open Orbithread", onOpenOrbit)
         Box {
             IconBtn(R.drawable.ic_more, "View options", { menu = true })
             OrbitMenu(menu, { menu = false }) {
@@ -959,7 +959,7 @@ private fun TopBar(
                 }
                 if (video) MenuItem("Stats", if (stats) R.drawable.ic_check else R.drawable.ic_other) { menu = false; onStats() }
                 if (info != null) MenuItem("Admin mode — admin apps and prompts", if (admin) R.drawable.ic_check else R.drawable.tour_shield) { menu = false; onAdmin() }
-                MenuItem("Open Orbit (the screen keeps going)", R.drawable.ic_orbit) { menu = false; onOpenOrbit() }
+                MenuItem("Open Orbithread (the screen keeps going)", R.drawable.ic_orbit) { menu = false; onOpenOrbit() }
                 MenuItem("Gestures", R.drawable.ic_other) { menu = false; onHelp() }
             }
         }
@@ -1036,7 +1036,7 @@ private fun GestureHelp(videoOff: Boolean, onClose: () -> Unit) {
         "Two-finger drag" to "scroll", "Pinch" to "zoom (the view follows the pointer)",
         "Touch mode" to "tap exactly where you touch", "Keyboard" to "sticky Ctrl/Alt/Shift/Win + shortcuts",
         "Paste" to "sends the phone's clipboard",
-        "Orbit button / Home" to "back to Orbit; the screen keeps going in a small window",
+        "Orbithread button / Home" to "back to Orbithread; the screen keeps going in a small window",
     )
     Box(
         Modifier.fillMaxSize().background(Color(0xCC000000)).clickable(onClickLabel = "Close", onClick = onClose).padding(20.dp),
@@ -1531,7 +1531,7 @@ private fun AdminPasswordDialog(pc: String, ask: AdminAsk, onDone: (Boolean, Str
                         Text("Checking the password…", style = MaterialTheme.typography.bodyMedium)
                     }
                     ask.error != null -> Text(ask.error, color = c.bad, style = MaterialTheme.typography.bodyMedium)
-                    else -> Text("The password set for Admin mode in Orbit on $pc.", style = MaterialTheme.typography.bodyMedium)
+                    else -> Text("The password set for Admin mode in Orbithread on $pc.", style = MaterialTheme.typography.bodyMedium)
                 }
             }
         },

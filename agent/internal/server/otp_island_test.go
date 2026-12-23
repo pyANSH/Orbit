@@ -4,12 +4,12 @@ package server
 
 import (
 	"encoding/json"
+	"net/http"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"orbit/internal/config"
 	"orbit/internal/model"
 	"orbit/internal/platform"
 )
@@ -41,7 +41,8 @@ func stubCards(t *testing.T) *[]platform.IslandCard {
 }
 
 // A phone notification with a code becomes a Secret otp card; Copy sets the clipboard private (no history, no
-// sync) and clears it 60 s later only if it still holds the code; the setting turns the card off.
+// sync) and clears it 60 s later only if it still holds the code. The PC asks nothing: the phone's switch is the
+// only consent (issue 7), so no PC setting turns the card off and only paired phones' texts get one.
 func TestOtpIslandCard(t *testing.T) {
 	desk := &privDesk{recDesk: &recDesk{}}
 	f := newFeat(t, func(o *Options) { o.Desktop = desk })
@@ -86,7 +87,7 @@ func TestOtpIslandCard(t *testing.T) {
 		t.Fatalf("cleared someone else's clip: %q %v", desk.recDesk.clip, desk.priv)
 	}
 
-	// An SMS with a code: the sender names the card. No code, redacted code, or the setting off: no card.
+	// An SMS with a code: the sender names the card. No code, a redacted code, or an unpaired sender: no card.
 	*cards = nil
 	sms, _ := json.Marshal(model.SMSBody{Address: "+15550100", Name: "AX-HDFC", Body: "123456 is your verification code", Inbound: true, ThreadID: "t1"})
 	f.srv.onSMS(model.Msg{ID: "m2", Type: model.MsgSMS, From: "phone1", FromName: "Pixel", Time: f.now, Body: sms})
@@ -96,10 +97,20 @@ func TestOtpIslandCard(t *testing.T) {
 	f.srv.HideCard(otpCardID)
 	f.srv.otpCard("Bank", "Your OTP is ••••••")
 	f.srv.otpCard("Shop", "Order 4821 shipped, pay ₹ 1299")
-	f.cfg.Update(func(c *config.Config) error { c.OtpIslandOff = true; return nil })
-	f.srv.otpCard("Bank", "OTP 987654")
+	stranger, _ := json.Marshal(model.SMSBody{Address: "+15550199", Body: "OTP 987654", Inbound: true, ThreadID: "t9"})
+	f.srv.handle(model.Msg{ID: "m3", Type: model.MsgSMS, From: "stranger", FromName: "Evil", Time: f.now, Body: stranger})
 	if len(*cards) != 0 {
 		t.Fatalf("unexpected cards %+v", *cards)
+	}
+
+	// The old PC switch is gone: the clips API ignores it, and codes still show.
+	if w := as(localPeer, f.srv.putClipSettings, "PUT", "/api/clips/settings", `{"otpIsland":false}`, nil); w.Code != http.StatusOK ||
+		strings.Contains(w.Body.String(), "otpIsland") {
+		t.Fatalf("put %d %s", w.Code, w.Body)
+	}
+	f.srv.otpCard("Bank", "OTP 987654")
+	if len(*cards) != 1 || (*cards)[0].Text != "987654" {
+		t.Fatalf("card after the old switch %+v", *cards)
 	}
 }
 

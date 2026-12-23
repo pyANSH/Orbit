@@ -62,9 +62,17 @@ var permText = map[string]string{
 	auth.PermRelay:         "relay messages through this PC",
 	auth.PermCommands:      "run a saved command on this PC and see its output", // PROTOCOL 28
 	auth.PermApprove:       "approve a command an AI agent wants to run on this PC",
-	auth.PermRunSaved:      "run a command you saved on this PC and see its output", // PROTOCOL 57
-	auth.PermMic:           "use its microphone as a microphone on this PC",         // PROTOCOL 29
+	auth.PermRunSaved:      "run a command you saved on this PC and see its output",             // PROTOCOL 57
+	auth.PermWork:          "use this PC for its heavy work: speech reading and Claude prompts", // PROTOCOL 61
+	auth.PermJobs:          "run a saved command on this PC for an AI agent",                    // PROTOCOL 64
+	auth.PermPrompt:        "write to an AI agent on this PC, which then works here",            // PROTOCOL 62
+	auth.PermMic:           "use its microphone or camera as one of this PC's",                  // PROTOCOL 29
 	auth.PermListen:        "play this PC's sound on it",
+	auth.PermRing:          "make this PC ring",
+	auth.PermWake:          "wake other devices through this PC",
+	auth.PermTelephony:     "share calls and texts with this PC",
+	auth.PermLocation:      "see where this PC is",
+	auth.PermHome:          "use this PC's smart devices and cameras", // PROTOCOL 54
 }
 
 // consentState is the dialog being shown (one at a time; the callback is created once).
@@ -95,7 +103,7 @@ func Consent(peerName, perm, detail string) (allow, always bool) {
 	if content != "" {
 		content += "\n\n"
 	}
-	content += "Only allow this if you are expecting it. Orbit denies automatically if you don't answer."
+	content += "Only allow this if you are expecting it. Orbithread denies automatically if you don't answer."
 	if procTaskDialogIndirect.Find() == nil {
 		allow, always, err := consentTaskDialog(main, content)
 		if err == nil {
@@ -104,7 +112,7 @@ func Consent(peerName, perm, detail string) (allow, always bool) {
 		}
 		log.Printf("consent: task dialog: %v", err)
 	}
-	r, _, _ := procMessageBoxTimeoutW.Call(0, uintptr(unsafe.Pointer(wstr(main+"\n\n"+content))), uintptr(unsafe.Pointer(wstr("Orbit"))),
+	r, _, _ := procMessageBoxTimeoutW.Call(0, uintptr(unsafe.Pointer(wstr(main+"\n\n"+content))), uintptr(unsafe.Pointer(wstr("Orbithread"))),
 		mbYesNoDefault2|mbSetForeground|mbTopmost, 0, uintptr(consentTimeout/time.Millisecond))
 	allow = r == idYes
 	log.Printf("consent: %s %s", perm, map[bool]string{true: "allowed", false: "denied"}[allow])
@@ -115,7 +123,7 @@ func Consent(peerName, perm, detail string) (allow, always bool) {
 // commctrl.h, so it is laid out by hand (every field sits on a 4-byte boundary, so pack 1 = pack 4).
 func consentTaskDialog(main, content string) (allow, always bool, err error) {
 	ps := unsafe.Sizeof(uintptr(0))
-	strs := []*uint16{wstr("Orbit"), wstr(main), wstr(content), wstr("Always allow this device"), wstr(footer(consentTimeout)),
+	strs := []*uint16{wstr("Orbithread"), wstr(main), wstr(content), wstr("Always allow this device"), wstr(footer(consentTimeout)),
 		wstr("Allow"), wstr("Deny")}
 	// TASKDIALOG_BUTTON {int id; PCWSTR text} — packed too.
 	btnSize := 4 + ps

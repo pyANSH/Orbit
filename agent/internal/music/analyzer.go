@@ -31,7 +31,7 @@ type Frame struct {
 	Pulse float64         // 1 on a beat, decaying to 0 (what the art bounces with)
 }
 
-// Features describes the last few seconds of music (what the mood is guessed from).
+// Features describes the last few seconds of music.
 type Features struct {
 	Seconds      float64 `json:"seconds"`      // music heard (not silence) in the window, up to 8
 	Tempo        float64 `json:"tempo"`        // beats per minute, 0 when there's no steady beat

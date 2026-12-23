@@ -4,7 +4,7 @@ Measures the Mac Island against the targets in [SPEC.md](../SPEC.md) sections 1 
 
 ## What it measures
 
-- `ORBIT_ISLAND_TRACE=<file>` makes Orbit append one line per island event, `<unix ns> <event> <fields>` (`agent/internal/platform/islandtrace_darwin.go`). Without the variable nothing is traced. The events:
+- `ORBIT_ISLAND_TRACE=<file>` makes Orbithread append one line per island event, `<unix ns> <event> <fields>` (`agent/internal/platform/islandtrace_darwin.go`). Without the variable nothing is traced. The events:
   - `hover <window> L T R B`: a display's hover area shown or moved (all zero: hidden). `drive.py` reads these to find where to point.
   - `edge.in <bool> L T R B x y`: the hover area's `mouseEntered:` or `mouseExited:`, with the area and the pointer. `edge.open`: the 100 ms rest ended and the pointer was still there.
   - `swell.start <growing> fromW fromH toW toH` and `swell.done`: the notch's first-contact swell and its spring back.
@@ -15,7 +15,7 @@ Measures the Mac Island against the targets in [SPEC.md](../SPEC.md) sections 1 
   - `press <button> <sent>` (the click and the command it sent, for example `play_pause pause`), `control.done "<error>"`, `item <playing> "<title>"` (a new state from the agent).
   - `progress <from> <to> <ms to the last key> <glide>`: the progress bar's animation re-planned.
   - `quiet.check <us> <windows>`: the full-screen check's window list, off the main thread.
-  - `media.note <bundle> <state> "<name>"` (Music's or Spotify's notification arrived), `media.noted <app> <us>` (Orbit's reading updated), and the in-process AppleScript reads `media.pos`, `media.now` and `media.art` with their cost in µs. `art <us> <bytes>`: the artwork turned into an image.
+  - `media.note <bundle> <state> "<name>"` (Music's or Spotify's notification arrived), `media.noted <app> <us>` (Orbithread's reading updated), and the in-process AppleScript reads `media.pos`, `media.now` and `media.art` with their cost in µs. `art <us> <bytes>`: the artwork turned into an image.
   - `main <us> <caller>`: a main-thread callback of 0.5 ms or more (the `cocoa.MainTrace` hook).
 - A traced run makes the island's window capturable (read-only sharing instead of `NSWindowSharingNone`), so `frames.swift` can see it.
 - `frames.swift` logs every frame each display shows, with the rects that changed, through ScreenCaptureKit. It counts the frames of the open and close, the swell's first frame, the ⏯ icon's frame and the progress bar's frames. `screencapture -v` is too slow for this (about 14 fps on the BenQ).
@@ -26,13 +26,13 @@ Measures the Mac Island against the targets in [SPEC.md](../SPEC.md) sections 1 
 ## Rerun
 
 1. Build: `VERSION=4.1.5 agent/mac/build.sh <out>` and unzip `<out>/Orbit-mac.zip`.
-2. Copy the executable out of the bundle (`Orbit.app/Contents/MacOS/Orbit` to `orbit-trace`). Run from any `.app` that isn't the installed one, Orbit hands off to `/Applications/Orbit.app`.
+2. Copy the executable out of the bundle (`Orbit.app/Contents/MacOS/Orbit` to `orbit-trace`). Run from any `.app` that isn't the installed one, Orbithread hands off to `/Applications/Orbit.app`.
 3. Build the recorder: `swiftc -O frames.swift -o frames`. The terminal needs Screen Recording permission.
-4. Quit the installed Orbit, then `ORBIT_ISLAND_TRACE=trace.log GODEBUG=gctrace=1 ./orbit-trace 2>stderr.log &`. Wait for a `hover` line. Music should be playing, Reveal ("Open from the screen edge") on, and the opening style Swell (the default; the spec's numbers are Swell's).
+4. Quit the installed Orbithread, then `ORBIT_ISLAND_TRACE=trace.log GODEBUG=gctrace=1 ./orbit-trace 2>stderr.log &`. Wait for a `hover` line. Music should be playing, Reveal ("Open from the screen edge") on, and the opening style Swell (the default; the spec's numbers are Swell's).
 5. `./frames frames.log &`.
 6. `python3 -I drive.py trace.log marks.log [on=N] [open] [controls] [external] [switch] [nonext]` with hands off the mouse (about 2 minutes for the default three). It prints the hover areas it found; `on=N` picks the display (default: the main display's). `nonext` skips the next-track presses. `switch` opens the card on one display and then points at another's hover area.
 7. Stop the recorder (SIGINT), then `python3 -I analyze.py trace.log marks.log frames.log` and `python3 -I attribute.py trace.log frames.log stderr.log`.
-8. Stop `orbit-trace` (SIGTERM) and reopen the installed Orbit.
+8. Stop `orbit-trace` (SIGTERM) and reopen the installed Orbithread.
 
 For the other display, rerun from step 4 with another `on=N`. The Mac ignores `island.pos`, so there is nothing to change in the config.
 

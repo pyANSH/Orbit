@@ -4,7 +4,8 @@
   // (lib/shared/features.json), as its shown features (several of the agent's switches each) in a few friendly groups
   // (lib/featuregroups.ts). Two parts:
   //   Turned on: the features that are on, under their group's name, one row each (icon, name, line, switch, and the
-  //     arrow to its page; the arrow's button covers the row). A group of several has a quiet "Turn all off".
+  //     arrow to its page; the arrow's button covers the row). A feature that is only a switch (lib/featuregroups.ts
+  //     NO_PAGE) has no arrow. A group of several has a quiet "Turn all off".
   //   Add a feature: the features that are off, as cards by group (icon, name, line, what turning it on involves) with
   //     "Turn on", and "Turn all on" for a group. A feature turned on from a card moves up with "Open its settings".
   // Off hides the feature everywhere here (its Settings rows, Home cards, Quick search commands, Home shortcuts,
@@ -15,7 +16,7 @@
   import { onMount, tick } from 'svelte';
   import { fade } from 'svelte/transition';
   import Icon from './Icon.svelte';
-  import { featuresPage, setsUp, shownNotes, turnAll, type GroupFeature } from '../lib/featuregroups';
+  import { featuresPage, hasPage, setsUp, shownNotes, turnAll, type GroupFeature } from '../lib/featuregroups';
   import { feats, loadFeatures, offNow, switchGroup, switchShown } from '../lib/features.svelte';
   import { featurePage } from '../lib/settings';
   import { host } from '../lib/session.svelte';
@@ -38,7 +39,7 @@
     fresh = f.id;
     await tick();
     const row = document.getElementById(`s-feature-${f.id}`);
-    if (keys) row?.querySelector<HTMLElement>('.open')?.focus();
+    if (keys) row?.querySelector<HTMLElement>('.open, .switch')?.focus();
   }
   // a group's "Turn all on / off": from the keyboard, focus goes to the first feature where it is now
   async function all(name: string, t: { features: string[]; changes: { id: string }[] }, on: boolean, e: MouseEvent) {
@@ -52,7 +53,7 @@
   const busy = (f: GroupFeature) => !!feats.busy && f.parts.includes(feats.busy);
 </script>
 
-<p class="hint intro">Pick what Orbit does on {host.here}. What you turn off is hidden and stops running, and its settings are kept for when you turn it back on.</p>
+<p class="hint intro">Pick what Orbithread does on {host.here}. What you turn off is hidden and stops running, and its settings are kept for when you turn it back on.</p>
 
 <section class="part" aria-labelledby="f-on">
   <h3 class="sh" id="f-on">Turned on{#if onCount}<span class="n">{onCount}</span>{/if}</h3>
@@ -65,10 +66,11 @@
     </div>
     <div class="group">
       {#each g.features as f (f.id)}
-        <div class="row fr" id="s-feature-{f.id}" in:fade={{ duration: ms(180) }}><Icon name={f.icon} /><span class="grow">{f.name}<small>{f.line}</small>
-            {#if fresh === f.id}<button type="button" class="open" onclick={() => open(featurePage(f.id))}>Open its settings<Icon name="arrow_right" size={13} /></button>{/if}</span>
+        {@const page = hasPage(f.id)}
+        <div class="row fr" class:plain={!page} id="s-feature-{f.id}" in:fade={{ duration: ms(180) }}><Icon name={f.icon} /><span class="grow">{f.name}<small>{f.line}</small>
+            {#if fresh === f.id && page}<button type="button" class="open" onclick={() => open(featurePage(f.id))}>Open its settings<Icon name="arrow_right" size={13} /></button>{/if}</span>
           <button type="button" class="switch" role="switch" aria-checked="true" aria-label={f.name} disabled={busy(f)} onclick={() => switchShown(f, false, open)}></button>
-          <button type="button" class="go" aria-label={`${f.name} settings`} title={`${f.name} settings`} onclick={() => open(featurePage(f.id))}><Icon name="chevron_right" size={16} /></button></div>
+          {#if page}<button type="button" class="go" aria-label={`${f.name} settings`} title={`${f.name} settings`} onclick={() => open(featurePage(f.id))}><Icon name="chevron_right" size={16} /></button>{/if}</div>
       {/each}
     </div>
   {/each}
@@ -116,7 +118,7 @@
   .quiet:hover:not(:disabled) { color: var(--text); }
   /* the whole row opens the page: the arrow's button reaches over it, the switch sits on top */
   .fr { position: relative; }
-  .fr:hover { background: var(--raised); }
+  .fr:not(.plain):hover { background: var(--raised); }
   .fr .switch, .open { position: relative; z-index: 1; }
   .fr > :global(.icon) { color: var(--live); flex: none; }
   .go { display: grid; place-items: center; width: 24px; height: 32px; margin-right: -6px; color: var(--muted); flex: none; border-radius: 8px; }

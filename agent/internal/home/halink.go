@@ -197,7 +197,7 @@ func (m *Manager) HASync(ctx context.Context) error {
 				}
 			}
 			if o, ok := old[f.ID]; ok {
-				f.Name, f.Hidden, f.Armed = o.Name, o.Hidden, o.Armed
+				f.Name, f.Hidden, f.Armed, f.Protected = o.Name, o.Hidden, o.Armed, o.Protected
 			}
 			delete(gone, f.ID)
 			next = append(next, f)

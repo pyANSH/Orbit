@@ -37,7 +37,7 @@
         <span class="dev b"><Icon name="laptop" size={22} /></span>
         <span class="win"><Icon name="app_window" size={14} /></span>
       </div>
-      <p class="ver"><span class="pill">Orbit {top.v}</span>{#if fresh.has(top.v)}<span class="pill new">New</span>{:else}<span class="pill soft">Latest</span>{/if}</p>
+      <p class="ver"><span class="pill">Orbithread {top.v}</span>{#if fresh.has(top.v)}<span class="pill new">New</span>{:else}<span class="pill soft">Latest</span>{/if}</p>
       <h3 id="wn-top">{top.title}</h3>
       {@render items(top)}
       <button type="button" class="btn primary press see" onclick={() => openGuide('new')}><Icon name="play" size={15} />See it in action</button>
@@ -51,7 +51,7 @@
     {/each}
 
     <p class="foot muted">
-      {cur ? `You’re on Orbit ${cur}. ` : ''}Updates spread across your devices by themselves, signed.
+      {cur ? `You’re on Orbithread ${cur}. ` : ''}Updates spread across your devices by themselves, signed.
       <button type="button" class="link" onclick={() => openGuide('start')}>Quick start</button>
     </p>
   </div>

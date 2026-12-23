@@ -368,7 +368,7 @@ func TestScreenAdminLockout(t *testing.T) {
 func TestScreenAdminRefused(t *testing.T) {
 	a := &fakeAdmin{installed: true, screen: &fakeScreen{}}
 	f, _, tok := adminFeat(t, a)
-	if code, out := adminOn(t, f, tok, nil); code != 409 || !strings.Contains(out.Error, "Set an admin password in Orbit on Desk") {
+	if code, out := adminOn(t, f, tok, nil); code != 409 || !strings.Contains(out.Error, "Set an admin password in Orbithread on Desk") {
 		t.Fatalf("no password: %d %+v", code, out)
 	}
 	a.mu.Lock()
@@ -385,7 +385,7 @@ func TestScreenAdminRefused(t *testing.T) {
 		t.Fatalf("no helper: %d %+v", code, out)
 	}
 	as(localPeer, f.srv.screenAdminPut, "PUT", "/api/screen/admin", `{"on":false}`, nil)
-	if code, out := adminOn(t, f, tok, nil); code != 409 || !strings.Contains(out.Error, "Turn on Admin mode once in Orbit on Desk") {
+	if code, out := adminOn(t, f, tok, nil); code != 409 || !strings.Contains(out.Error, "Turn on Admin mode once in Orbithread on Desk") {
 		t.Fatalf("admin mode off: %d %+v", code, out)
 	}
 	w := as(phonePeer, f.srv.screenSession, "POST", "/api/screen/session", `{"monitor":0,"control":false}`, nil)
@@ -476,7 +476,7 @@ func TestScreenAdminLeftOpenWarns(t *testing.T) {
 			}
 			continue
 		}
-		if len(notes) != 1 || !notes[0].Security || !strings.Contains(notes[0].Text, "older Orbit is still open to programs on this PC") ||
+		if len(notes) != 1 || !notes[0].Security || !strings.Contains(notes[0].Text, "older Orbithread is still open to programs on this PC") ||
 			!strings.Contains(notes[0].Text, "Set a password or remove admin mode") {
 			t.Fatalf("%s: %+v", tc.name, notes)
 		}

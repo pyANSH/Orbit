@@ -63,6 +63,7 @@ class MediaConsentActivity : ComponentActivity() {
     private var ticket: String? = null
     private var low = false
     private var facing: String? = null
+    private var webcam = false
     private var local = false
     private var decided = false
 
@@ -89,6 +90,7 @@ class MediaConsentActivity : ComponentActivity() {
         ticket = i.getStringExtra(EXTRA_TICKET)
         low = i.getBooleanExtra(EXTRA_LOW, false)
         facing = i.getStringExtra(EXTRA_FACING)
+        webcam = i.getBooleanExtra(EXTRA_WEBCAM, false)
         local = i.getBooleanExtra(EXTRA_LOCAL, false)
         decided = savedInstanceState?.getBoolean(STATE_DECIDED) ?: false
         val tag = i.getStringExtra(TelConsent.EXTRA_TAG)
@@ -121,8 +123,9 @@ class MediaConsentActivity : ComponentActivity() {
                     Text(
                         when (kind) {
                             MediaLinks.MIC -> "Your voice goes to apps on $pcName until you tap Stop."
-                            MediaLinks.CAMERA -> "The picture shows in Orbit on $pcName until you tap Stop."
-                            else -> "Android asks next whether Orbit may capture this phone's audio."
+                            MediaLinks.CAMERA -> if (webcam) "The picture goes to apps on $pcName, as its webcam, until you tap Stop."
+                            else "The picture shows in Orbithread on $pcName until you tap Stop."
+                            else -> "Android asks next whether Orbithread may capture this phone's audio."
                         },
                         style = MaterialTheme.typography.bodyMedium, color = c.muted, textAlign = TextAlign.Center,
                     )
@@ -180,7 +183,7 @@ class MediaConsentActivity : ComponentActivity() {
             return
         }
         decided = true
-        if (!PcMedia.start(applicationContext, pcId, pcName, kind, ticket, low, facing)) deny("Android didn't allow it")
+        if (!PcMedia.start(applicationContext, pcId, pcName, kind, ticket, low, facing, webcam)) deny("Android didn't allow it")
         else finish()
     }
 
@@ -190,7 +193,7 @@ class MediaConsentActivity : ComponentActivity() {
         decided = true
         if (!refused && pcId.isNotEmpty() && kind in MediaLinks.KINDS) {
             refused = true
-            PcMedia.refuse(applicationContext, pcId, pcName, kind, why)
+            PcMedia.refuse(applicationContext, pcId, pcName, kind, why, webcam)
         }
         finish()
     }
@@ -208,6 +211,7 @@ class MediaConsentActivity : ComponentActivity() {
         const val EXTRA_TICKET = "ticket"
         const val EXTRA_LOW = "low"
         const val EXTRA_FACING = "facing"
+        const val EXTRA_WEBCAM = "webcam"
         const val EXTRA_LOCAL = "local"
         private const val STATE_DECIDED = "decided"
 

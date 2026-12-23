@@ -4,7 +4,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   batteryState, countdown, dayOf, dict, fmtMs, fuzzy, groupNotifs, hueOf, humanDelay, initialOf, isCharging, matchScore, mediaPos,
-  normCode, onlineCount, orderDevices, otpCode, own, parseCommand, parseWait, playingList, safeArt, safeDecode, screenMonitors, seekTo,
+  normCode, orderDevices, otpCode, own, parseCommand, parseWait, playingList, safeArt, safeDecode, screenMonitors, seekTo,
   signalBars, strList, tokens, vertStep, holdHint,
 } from '../src/lib/core';
 
@@ -144,9 +144,6 @@ describe('devices', () => {
     const a = orderDevices(devs, 'self'), b = orderDevices([...devs].reverse(), 'self');
     for (const k of ['online', 'offline', 'other'] as const) expect(ids(b[k])).toEqual(ids(a[k]));
     expect(orderDevices(null).online).toEqual([]);
-  });
-  test('onlineCount counts top-level devices', () => {
-    expect(onlineCount(devs, 'self')).toEqual({ on: 4, all: 7 });
   });
   test('batteryState', () => {
     expect(batteryState({ level: 64, charging: true })).toEqual({ lv: 64, s: 'charging', tone: 'ok' });

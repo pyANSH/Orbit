@@ -13,7 +13,7 @@ export interface Clip {
   from?: string; pinned?: boolean; truncated?: boolean; self?: boolean;
   image?: { thumb: string; w: number; h: number }; // an image clip (text is "")
 }
-export interface Clips { on: boolean; otpIsland: boolean; images: boolean; stored: boolean; max: number; pinMax: number; items: Clip[] }
+export interface Clips { on: boolean; images: boolean; stored: boolean; max: number; pinMax: number; items: Clip[] }
 
 const THUMB = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
 
@@ -33,7 +33,7 @@ export function normClips(r: unknown): Clips {
     items.push({ id, text, fromName: str(c.fromName, 256), time: str(c.time, 64), size: Number(c.size) || text.length,
       from: str(c.from, 64) || undefined, pinned: c.pinned === true, truncated: c.truncated === true, self: c.self === true, ...(image ? { image } : {}) });
   }
-  return { on: o.on !== false, otpIsland: o.otpIsland !== false, images: o.images !== false, stored: o.stored === true, max: Number(o.max) || 50, pinMax: Number(o.pinMax) || 10, items };
+  return { on: o.on !== false, images: o.images !== false, stored: o.stored === true, max: Number(o.max) || 50, pinMax: Number(o.pinMax) || 10, items };
 }
 
 // clipQuery: what a palette query means as a history search — "clip", "clips gate code", "v ", "v wifi" → the
@@ -70,7 +70,7 @@ export const pinClip = (c: Clip, pinned: boolean) => post(`/api/clips/${enc(c.id
 export const sendClipTo = (c: Clip, d: Device) => post(`/api/clips/${enc(c.id)}/send`, { to: d.id }).then(() => `Sent to ${nameOf(d)}`);
 export const deleteClip = (c: Clip) => api(`/api/clips/${enc(c.id)}`, { method: 'DELETE' });
 export const clearClips = (pinsToo = false) => api(`/api/clips${pinsToo ? '?pinned=1' : ''}`, { method: 'DELETE' });
-export const setClipSettings = (patch: { history?: boolean; otpIsland?: boolean; images?: boolean }) => api('/api/clips/settings', { method: 'PUT', body: patch });
+export const setClipSettings = (patch: { history?: boolean; images?: boolean }) => api('/api/clips/settings', { method: 'PUT', body: patch });
 
 // clipPalItems: the palette's history results (Enter copies the clip here), then "Clipboard history…".
 export function clipPalItems(list: Clip[], o: { here?: string; at?: number; copy: (c: Clip) => void; open: () => void }): PalItem[] {

@@ -9,7 +9,6 @@ import (
 	"sync"
 	"time"
 
-	"orbit/internal/audio"
 	"orbit/internal/config"
 	"orbit/internal/platform"
 	"orbit/internal/voice"
@@ -41,13 +40,13 @@ const (
 	voiceCtlCardID = "voice-controls"         // voice commands: Pause / Resume, Turn off
 	meetCtlCardID  = "voice-meeting-controls" // a meeting: Pause / Resume, Stop, and Copy or Record
 	recCopiedFor   = 2 * time.Second          // Copy says "Copied" this long
-	meetPauseWho   = "Orbit"                  // who says in the transcript that the meeting was paused
+	meetPauseWho   = "Orbithread"             // who says in the transcript that the meeting was paused
 	voiceWaiting   = "Listening for “Orbit”"  // voice commands wait for their word (the controls, the pill's mic)
 )
 
 // The steady pills while paused: amber with the pause sign, where listening is a green mic and recording a red dot.
 var (
-	meetHeldPill  = &platform.IslandMini{Icon: "pause", Title: "Orbit paused listening to the meeting", Text: "Paused", Accent: "warn", Steady: true}
+	meetHeldPill  = &platform.IslandMini{Icon: "pause", Title: "Orbithread paused listening to the meeting", Text: "Paused", Accent: "warn", Steady: true}
 	recHeldPill   = &platform.IslandMini{Icon: "pause", Title: "The meeting’s recording is paused", Text: "Paused", Accent: "warn", Steady: true}
 	voiceHeldPill = &platform.IslandMini{Icon: "pause", Title: "Voice commands are paused", Text: "Voice paused", Accent: "warn", Steady: true}
 )
@@ -251,25 +250,8 @@ func (r *meetRun) holdMic(now int) {
 		return
 	}
 	if gap := now - r.mic.Pos(); gap > 0 {
-		r.micIn(make([]float32, gap), false)
+		r.micGap(gap)
 	}
-}
-
-// holdSound stops capturing the PC's sound when the meeting is paused (held) and starts it again when it's resumed
-// (want: it was being heard). On resume nil means it couldn't: the microphone alone from now on.
-func (r *meetRun) holdSound(held bool, st audio.Stream, want bool, q *meetSound) (audio.Stream, <-chan struct{}) {
-	if st != nil {
-		st.Stop()
-	}
-	if held || !want {
-		return nil, nil
-	}
-	st, err := meetLoopback(func(b []byte) { q.push(b, r.v.talkPlaying()) })
-	if err != nil {
-		logf("voice: meeting: the PC's sound: %v", err)
-		return nil, nil
-	}
-	return st, st.Done()
 }
 
 // recCopy puts the consent message on this PC's clipboard (marked private, so clipboard sync and history leave it
@@ -383,11 +365,15 @@ func (v *voiceState) meetControls(r *meetRun) {
 			cp.Label = "Copied"
 		}
 		c.Buttons = append(c.Buttons, cp)
+		if st == recOn {
+			v.shotControls(r, &c) // what the pictures show, with Change (voice_shots_pick.go)
+		}
 	case recAsking:
 		c.Text = "Not recorded yet"
 		c.Buttons = append(c.Buttons, platform.IslandButton{ID: "record", Label: "Record"})
 	}
 	if held {
+		c.Thumb = ""
 		c.Icon, c.Accent, c.Title, c.Text = "pause", "warn", "Meeting paused", "Nothing is heard until you resume"
 		if st == recOn {
 			c.Title, c.Text = "Recording paused", "Nothing is heard or recorded until you resume"
@@ -404,15 +390,11 @@ func (v *voiceState) meetControls(r *meetRun) {
 		case "resume":
 			err = v.meetHold(false)
 		case "stop":
-			text := meetKeyEnded
-			if r.rec.now() == recOn {
-				text = recKeySaved
-			}
-			if v.meetStop("") {
-				v.meetCard(text, "")
-			}
+			v.meetStopSay(r)
 		case "copy":
 			v.recCopy(r)
+		case "change":
+			v.shotAsk(r)
 		case "record": // as Start recording on the consent card
 			if err = v.recStart(r); err == nil {
 				v.recCard(r, false)

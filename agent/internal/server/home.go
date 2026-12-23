@@ -644,19 +644,20 @@ func (s *Server) homeTuyaSync(w http.ResponseWriter, r *http.Request) {
 }
 
 type homeDeviceIn struct {
-	ID       string  `json:"id"`
-	Name     *string `json:"name"`
-	IP       *string `json:"ip"`
-	Version  *string `json:"version"`
-	LocalKey *string `json:"localKey"` // "" keeps the saved one
-	Category *string `json:"category"`
-	Hidden   *bool   `json:"hidden"`
-	Armed    *bool   `json:"armed"`
+	ID        string  `json:"id"`
+	Name      *string `json:"name"`
+	IP        *string `json:"ip"`
+	Version   *string `json:"version"`
+	LocalKey  *string `json:"localKey"` // "" keeps the saved one
+	Category  *string `json:"category"`
+	Hidden    *bool   `json:"hidden"`
+	Armed     *bool   `json:"armed"`
+	Protected *bool   `json:"protected"` // PROTOCOL 54.13
 }
 
 func applyDevice(d *home.Device, in homeDeviceIn) error {
 	if d.Source != "" && (in.IP != nil || in.Version != nil || in.Category != nil || in.LocalKey != nil && *in.LocalKey != "") {
-		return badRule("Hue and Home Assistant devices take a name, hidden and armed only")
+		return badRule("Hue and Home Assistant devices take a name, hidden, armed and protected only")
 	}
 	if in.Name != nil {
 		n, err := home.CleanName(*in.Name)
@@ -696,6 +697,9 @@ func applyDevice(d *home.Device, in homeDeviceIn) error {
 	}
 	if in.Armed != nil {
 		d.Armed = *in.Armed && d.Kind == "sensor"
+	}
+	if in.Protected != nil {
+		d.Protected = *in.Protected
 	}
 	return nil
 }
@@ -1049,10 +1053,14 @@ func (s *Server) homeControl(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var c home.Command
-	if !decode(w, r, &c) {
+	var in struct {
+		home.Command
+		Confirm bool `json:"confirm"` // the user agreed to turn off a protected device (PROTOCOL 54.13)
+	}
+	if !decode(w, r, &in) {
 		return
 	}
+	c := in.Command
 	if c.Empty() {
 		writeErr(w, http.StatusBadRequest, "nothing to change")
 		return
@@ -1061,9 +1069,20 @@ func (s *Server) homeControl(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	id := r.PathValue("id")
+	if err := mgr.CheckProtected(id, c, in.Confirm); err != nil {
+		pe, _ := errors.AsType[*home.ProtectedError](err)
+		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "protected": true, "device": pe.ID, "name": pe.Name})
+		return
+	}
+	if st, _ := mgr.State(id); in.Confirm && home.TurnsOff(st, c) {
+		if d, ok := mgr.Store().Get().Device(id); ok && d.Protected {
+			logf("home: protected device %s turned off by %s after a warning", id, peerOf(r).Name)
+		}
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
-	st, err := mgr.Control(ctx, r.PathValue("id"), c)
+	st, err := mgr.Control(ctx, id, c)
 	if err != nil {
 		code := http.StatusBadGateway
 		if strings.HasPrefix(err.Error(), "no such") {

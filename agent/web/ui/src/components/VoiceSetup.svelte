@@ -84,7 +84,7 @@
         <span class="grow">Ask Claude<small>{claudeSetupLine(s.claude)}</small></span>
       </div>
       <div class="opt">
-        <span class="grow">Meetings<small>Orbit hears both sides of a call through Screen & System Audio Recording. macOS asks for it the first time you start a meeting.</small></span>
+        <span class="grow">Meetings<small>Orbithread hears both sides of a call through Screen & System Audio Recording. macOS asks for it the first time you start a meeting.</small></span>
         {#if screen === false}<button type="button" class="btn sm ghost press" onclick={() => openPerm('screen')}>Allow now</button>{/if}
       </div>
     {/if}

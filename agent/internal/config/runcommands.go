@@ -22,7 +22,9 @@ type RunCommands struct {
 
 // SavedCommand is one saved command. Text is handed to Shell as it is, as one argument; nothing a phone sends is ever
 // added to it. Phones: a phone holding the "run_saved" permission may start it. OneTap: the phone runs it on a tap
-// (otherwise it asks for a hold first). Several: more than one run of it may go at a time.
+// (otherwise it asks for a hold first). Several: more than one run of it may go at a time. Agents: AI agents on a paired
+// computer holding the "agent_jobs" permission may start it (PROTOCOL 64); Dir is then the project folder and must be
+// set. Pull: "git pull --ff-only" runs in Dir first, and the command only if that worked.
 type SavedCommand struct {
 	ID         string `json:"id"`
 	Name       string `json:"name"`
@@ -35,6 +37,8 @@ type SavedCommand struct {
 	Phones     bool   `json:"phones,omitempty"`
 	OneTap     bool   `json:"oneTap,omitempty"`
 	Several    bool   `json:"several,omitempty"`
+	Agents     bool   `json:"agents,omitempty"`
+	Pull       bool   `json:"pull,omitempty"`
 }
 
 // The shells a saved command can run in. cmd, powershell, pwsh and wsl are Windows'; sh is Linux's and macOS's.
@@ -94,13 +98,13 @@ func (c SavedCommand) Valid() error {
 	case utf8.RuneCountInString(name) > MaxRunName || strings.ContainsFunc(name, unicode.IsControl) || !utf8.ValidString(name):
 		return fmt.Errorf("A name can be %d characters at most.", MaxRunName)
 	case !runIconRe.MatchString(c.Icon):
-		return errors.New("That isn't one of Orbit's icons.")
+		return errors.New("That isn't one of Orbithread's icons.")
 	case strings.TrimSpace(c.Text) == "":
 		return errors.New("Paste or type the command first.")
 	case len(c.Text) > MaxRunText:
 		return fmt.Errorf("A command can be %d characters at most. Save a longer one as a script file and run that.", MaxRunText)
 	case !utf8.ValidString(c.Text) || strings.ContainsRune(c.Text, 0):
-		return errors.New("The command has characters Orbit can't pass on.")
+		return errors.New("The command has characters Orbithread can't pass on.")
 	}
 	known := false
 	for _, s := range RunShells {
@@ -114,9 +118,13 @@ func (c SavedCommand) Valid() error {
 	case c.Distro != "" && (c.Shell != ShellWSL || !runDistroRe.MatchString(c.Distro)):
 		return errors.New("That isn't a WSL distribution's name.")
 	case len(c.Dir) > MaxRunDir || !utf8.ValidString(c.Dir) || strings.ContainsFunc(c.Dir, unicode.IsControl) || c.Dir != strings.TrimSpace(c.Dir):
-		return errors.New("That folder isn't a path Orbit can use.")
+		return errors.New("That folder isn't a path Orbithread can use.")
 	case c.Shell == ShellWSL && c.Dir != "" && !strings.HasPrefix(c.Dir, "/") && c.Dir != "~":
 		return errors.New("In WSL the folder is a Linux path, such as /home/you/project.")
+	case c.Agents && (c.Dir == "" || c.Dir == "~"):
+		return errors.New("Choose the project's folder first: agents on your other computers only run commands in a folder you name.")
+	case c.Pull && (c.Dir == "" || c.Dir == "~"):
+		return errors.New("Choose the project's folder first: that is where the newest code goes.")
 	case c.TimeoutSec < 0 || c.TimeoutSec > MaxRunTimeout:
 		return fmt.Errorf("The time limit is between 1 second and %d minutes.", MaxRunTimeout/60)
 	}

@@ -20,6 +20,11 @@ package platform
 
 import "errors"
 
+// DisplayName is what people see: windows, the Start menu and Apps entries, toasts. The app was called Orbit up to
+// 5.1; the names of folders, registry keys, tasks and firewall rules are still "Orbit" (appName, AppID), so an update
+// keeps its place, its settings and its firewall rule.
+const DisplayName = "Orbithread"
+
 // AppID is Orbit's AppUserModelID: the toasts, the process, the Start menu shortcut and the Jump List.
 const AppID = "Orbit"
 

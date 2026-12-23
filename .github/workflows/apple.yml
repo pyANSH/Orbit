@@ -59,6 +59,7 @@ jobs:
           ORBIT_IOS_BUNDLE_ID: ${{ vars.ORBIT_IOS_BUNDLE_ID }}
           ORBIT_IOS_EXPORT: ${{ vars.ORBIT_IOS_EXPORT }}
           ORBIT_IOS_UPLOAD: ${{ vars.ORBIT_IOS_UPLOAD }}
+          ORBIT_IOS_PUSH: ${{ secrets.ORBIT_IOS_TEAM_ID != '' && vars.ORBIT_IOS_PUSH || '' }} # only a signed build can have push
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
@@ -68,8 +69,8 @@ jobs:
         with:
           name: orbit-ios
           path: |
-            dist/Orbit-iOS.ipa
-            dist/Orbit-iOS-simulator.zip
+            dist/Orbithread-iOS.ipa
+            dist/Orbithread-iOS-simulator.zip
           if-no-files-found: ignore
       - name: Attach to release
         if: github.event_name == 'release'
@@ -78,7 +79,7 @@ jobs:
           TAG: ${{ github.event.release.tag_name }} # through the environment, never pasted into the script
         run: |
           cd dist
-          files=$(ls Orbit-iOS.ipa Orbit-iOS-simulator.zip 2>/dev/null)
+          files=$(ls Orbithread-iOS.ipa Orbithread-iOS-simulator.zip 2>/dev/null)
           shasum -a 256 $files > SHA256SUMS-ios
           gh release upload "$TAG" $files SHA256SUMS-ios --clobber
 
@@ -138,8 +139,8 @@ jobs:
         with:
           name: orbit-mac
           path: |
-            dist/Orbit-mac.zip
-            dist/Orbit.dmg
+            dist/Orbithread-mac.zip
+            dist/Orbithread.dmg
       # The release's own unsigned Mac files come from release.yml (reproducible, in its SHA256SUMS); a signed CI
       # build is attached next to them under its own names.
       - name: Attach signed build to release
@@ -149,7 +150,7 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
         run: |
           cd dist
-          cp Orbit-mac.zip Orbit-mac-signed.zip
-          cp Orbit.dmg Orbit-signed.dmg
-          shasum -a 256 Orbit-mac-signed.zip Orbit-signed.dmg > SHA256SUMS-mac-signed
-          gh release upload "$TAG" Orbit-mac-signed.zip Orbit-signed.dmg SHA256SUMS-mac-signed --clobber
+          cp Orbithread-mac.zip Orbithread-mac-signed.zip
+          cp Orbithread.dmg Orbithread-signed.dmg
+          shasum -a 256 Orbithread-mac-signed.zip Orbithread-signed.dmg > SHA256SUMS-mac-signed
+          gh release upload "$TAG" Orbithread-mac-signed.zip Orbithread-signed.dmg SHA256SUMS-mac-signed --clobber

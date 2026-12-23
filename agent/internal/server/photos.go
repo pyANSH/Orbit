@@ -209,7 +209,7 @@ func (s *Server) askPhone(ctx context.Context, phone config.Device, body model.P
 		return q, a, nil
 	case <-t.C:
 		return q, photoAnswer{}, &apiError{http.StatusGatewayTimeout,
-			cleanLabel(phone.Name, 48) + " didn't answer. Check that it's online and that Orbit on it is up to date."}
+			cleanLabel(phone.Name, 48) + " didn't answer. Check that it's online and that Orbithread on it is up to date."}
 	case <-ctx.Done():
 		return q, photoAnswer{}, &apiError{http.StatusRequestTimeout, "cancelled"}
 	}

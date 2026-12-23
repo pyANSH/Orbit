@@ -40,6 +40,11 @@ type dictRig struct {
 }
 
 func newDictRig(t *testing.T) *dictRig {
+	return newDictRigOn(t, func() *env { return newEnv(t, nil) })
+}
+
+// newDictRigOn is a dictRig on the PC that pc makes.
+func newDictRigOn(t *testing.T, pc func() *env) *dictRig {
 	r := &dictRig{t: t, now: time.Unix(1_700_000_000, 0), opens: make(chan struct{}, 8),
 		eng: &fakeVoiceEngine{texts: map[int]string{1: "um, hello world.", 2: "Orbit, pause.", 3: "Orbit, ask Claude what's up?",
 			4: "[BLANK_AUDIO]", 5: "and send it on friday"}}}
@@ -122,7 +127,7 @@ func newDictRig(t *testing.T) *dictRig {
 		r.logs = append(r.logs, fmt.Sprintf(format, args...))
 		r.mu.Unlock()
 	}
-	r.e = newEnv(t, nil)
+	r.e = pc()
 	r.e.cfg.Update(func(c *config.Config) error {
 		c.Voice = config.Voice{Mic: "mic1", MicName: "Desk mic", Dictation: config.VoiceDictation{On: true, Hold: "ctrl+win", Toggle: "ctrl+space"}}
 		return nil

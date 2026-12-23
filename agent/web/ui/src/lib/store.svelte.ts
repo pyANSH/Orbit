@@ -5,6 +5,7 @@
 // the HTTP answer from older agents) settle it, and shutdown/restart get an Undo until `undoUntil`.
 import { saver } from './saver.svelte'; // Orbit power saver (PROTOCOL 18)
 import { slowMs } from './saver';
+import { refusalIn, waitFor } from './access';
 import { api, enc, post, type ApiError } from './api';
 import { sendDrop, sendFileList } from './transfers.svelte'; // PROTOCOL 43
 import { hexId, own, playingList } from './core';
@@ -13,12 +14,13 @@ import { applyEvent, emptyLive, mergeAction, modulesOf, normCalls, normNotifs, p
 import { K, load, pref, save, setPref } from './prefs';
 import { host, session } from './session.svelte';
 import { onLeftBehindEvent } from './leftbehind.svelte'; // PROTOCOL 32
+import { actionAnswer } from './gate.svelte'; // permission-gated buttons
 import { onPrivacyEvent } from './privacy.svelte'; // Privacy mode and Pause Orbit
 import { onVaultEvent } from './notes.svelte'; // Orbit Notes (docs/NOTES.md 3)
 import { onShareEvent } from './sharemouse.svelte'; // Shared mouse and keyboard (SHARE-CONTRACT 2)
 import { onPhoneControlEvent } from './phonecontrol.svelte'; // how this PC controls each phone (CTRL-CONTRACT 3)
 import { onHomeEvent } from './home.svelte'; // Home: smart devices and cameras (PROTOCOL 54)
-import { loadAgentLink, onAgentEvent, onAgentLinkEvent, onSessionsEvent } from './agentmsg.svelte'; // agent messages (docs/NOTES.md 6), the agents' connection (PROTOCOL 40), live sessions (PROTOCOL 42)
+import { loadAgentLink, onAgentEvent, onAgentLinkEvent, onSessionsEvent, onTalkEvent } from './agentmsg.svelte'; // agent messages (docs/NOTES.md 6), the agents' connection (PROTOCOL 40), live sessions (PROTOCOL 42)
 import type { Call, Device, Media, Scene } from './types';
 import { toast } from './ui.svelte';
 
@@ -71,6 +73,7 @@ function handle(type: string, ev: MessageEvent) {
   try { data = JSON.parse(ev.data); } catch { if (type === 'agentmsg') onAgentEvent(null); return; }
   if (type === 'agentmsg') return onAgentEvent(data); // docs/NOTES.md 6: one message, or none after bulk changes
   if (type === 'agentsessions') return onSessionsEvent(data); // PROTOCOL 42: the live agent sessions
+  if (type === 'agenttalk') return onTalkEvent(data); // PROTOCOL 62: one session's page has news
   const r = applyEvent(live, type, data);
   onLeftBehindEvent(type, data); // PROTOCOL 32
   onAgentLinkEvent(type, data); // Orbit's MCP server allowed / asking (PROTOCOL 40)
@@ -83,9 +86,6 @@ function handle(type: string, ev: MessageEvent) {
 function open() {
   if (es || document.visibilityState !== 'visible' || session.view !== 'app') return;
   clearTimeout(retryT);
-  // the desktop clock's pages (PROTOCOL 58.6) poll instead: the browser keeps 6 connections to Orbit for all its
-  // windows together, and a stream each on every display would leave none for anything else (a tap, the Orbit window)
-  if (session.desk) { conn.mode = 'poll'; startPolls(); return; }
   const s = new EventSource('/api/events');
   es = s;
   s.addEventListener('hello', (e) => {
@@ -95,7 +95,7 @@ function open() {
     stopPolls();
     handle('hello', e as MessageEvent);
   });
-  for (const t of ['devices', 'action', 'call', 'calls', 'notify', 'config', 'left_behind', 'agentlink', 'vault', 'agentmsg', 'agentsessions', 'privacy', 'sharemouse', 'phonecontrol', 'home']) s.addEventListener(t, (e) => handle(t, e as MessageEvent));
+  for (const t of ['devices', 'action', 'call', 'calls', 'notify', 'config', 'left_behind', 'agentlink', 'vault', 'agentmsg', 'agentsessions', 'agenttalk', 'privacy', 'sharemouse', 'phonecontrol', 'home']) s.addEventListener(t, (e) => handle(t, e as MessageEvent));
   s.onerror = () => {
     if (es !== s) return;
     s.close();
@@ -124,7 +124,7 @@ export async function loadDevices(refresh = false) {
     settleOverrides();
   } catch (e) {
     const err = e as ApiError;
-    if (!err.cancelled && err.status !== 423) conn.error = err.status ? `Orbit couldn’t load your devices (${err.message})` : "Can’t reach Orbit. Trying again…";
+    if (!err.cancelled && err.status !== 423) conn.error = err.status ? `Orbithread couldn’t load your devices (${err.message})` : "Can’t reach Orbithread. Trying again…";
   }
 }
 
@@ -227,7 +227,8 @@ function onAction(a: TrackedAction) {
   if (a.state === 'failed' && !a.quiet) {
     delete extra.over[a.device];
     if (a.action === 'ring') delete extra.ringing[a.device];
-    toast(`${nameOf(byId(a.device)) || 'Device'}: ${a.error || a.message || 'That didn’t work'}`, { error: true });
+    const no = a.error && refusalIn(a.error); // names the PC itself
+    toast(no ? a.error! : `${nameOf(byId(a.device)) || 'Device'}: ${a.error || a.message || 'That didn’t work'}`, { error: true });
   }
   if (a.state === 'done' && a.undoUntil && !a.quiet) showUndo(a);
 }
@@ -255,11 +256,12 @@ export async function run(d: Device, a: string, body: Record<string, unknown> = 
   live.actions[actionId] = { actionId, device: d.id, action: a, state: 'pending', at: Date.now(), local: true, quiet: o.quiet };
   optimistic(d, a, body);
   try {
-    const r = await post(actionPath(d), payload, { timeout: a === 'wake' ? 15000 : 12000 });
+    const r = await post(actionPath(d), payload, { timeout: a === 'wake' ? 15000 : waitFor(host.win, d, 12000) });
     const delay = Number(payload.delaySec) || 0;
     const undoUntil = delay > 0 && DELAYABLE.has(a) && UNDOABLE.has(a) ? new Date(now() + delay * 1000).toISOString() : undefined;
     const prev = live.actions[actionId];
     // the stream may already have settled it; never undo a failure the stream reported
+    actionAnswer(d.id, a); // it worked there: the device's refusals go (lib/gate.svelte.ts)
     if (!prev || prev.state === 'pending') {
       live.actions[actionId] = { ...mergeAction(prev, { actionId, state: 'done', message: r.message, undoUntil: prev?.undoUntil || undoUntil }, Date.now()), local: true };
       onAction(live.actions[actionId]);
@@ -273,6 +275,7 @@ export async function run(d: Device, a: string, body: Record<string, unknown> = 
   } catch (e) {
     const prev = live.actions[actionId];
     live.actions[actionId] = { ...mergeAction(prev, { actionId, state: 'failed', error: (e as Error).message }, Date.now()), local: true };
+    actionAnswer(d.id, a, (e as Error).message); // a refusal of its permission gates its buttons
     onAction(live.actions[actionId]);
   } finally {
     refreshSoon();
@@ -288,7 +291,7 @@ export async function media(d: Device, action: string, extraBody: Record<string,
   if (action === 'play_pause') override(d.id, { media: { state: m.state === 'playing' ? 'paused' : 'playing', positionMs: posNow(m), at } }, 25000, base);
   if (action === 'seek') override(d.id, { media: { positionMs: Number(extraBody.positionMs) || 0, at } }, 25000, base);
   try {
-    await post(mediaPath(d), { action, ...extraBody });
+    await post(mediaPath(d), { action, ...extraBody }, { timeout: waitFor(host.win, d, 10000) });
     if (action === 'output_picker') toast(`Choose the output on ${nameOf(d)}`);
     if (conn.mode !== 'stream') window.setTimeout(() => loadDevices(!isSelf(d, selfId()) && !!d.agent), isSelf(d, selfId()) ? 600 : 1500);
   } catch (e) {
@@ -439,7 +442,7 @@ export function actState(id: string, a: string): '' | 'busy' | 'done' | 'failed'
 
 // allowLan: the click that lets the OS ask for the home-network firewall rule (V3-API 5, lanPrompt).
 export async function allowLan() {
-  try { await post('/api/connections/lan/allow', {}, { timeout: 30000 }); applyEvent(live, 'config', { lanPrompt: false }); toast(host.win ? 'Home network on — Windows may ask you to allow Orbit' : host.lanAsk ? `Home network on — ${host.lanAsk}` : 'Home network on'); return true; }
+  try { await post('/api/connections/lan/allow', {}, { timeout: 30000 }); applyEvent(live, 'config', { lanPrompt: false }); toast(host.win ? 'Home network on — Windows may ask you to allow Orbithread' : host.lanAsk ? `Home network on — ${host.lanAsk}` : 'Home network on'); return true; }
   catch (e) { toast((e as Error).message, { error: true }); return false; }
 }
 

@@ -48,7 +48,7 @@ const (
 var (
 	ErrTypeIsland = errors.New("the island is in front")
 	ErrTypeAdmin  = errors.New("the window in front runs as administrator")
-	ErrDictAccess = errors.New("macOS hasn't allowed Orbit Accessibility")
+	ErrDictAccess = errors.New("macOS hasn't allowed Orbithread Accessibility")
 )
 
 // DictKey is a Dictation shortcut preset.

@@ -18,6 +18,7 @@
           <button type="button" class="btn sm press" onclick={runUndo} aria-keyshortcuts="Control+Z"><Icon name="undo" size={14} />Undo</button>
           <i class="bar" style:--d={`${Math.max(0, t.undo.until - Date.now())}ms`}></i>
         {:else}
+          {#if t.fix}<button type="button" class="btn sm press" onclick={t.fix.run}>{t.fix.label}</button>{/if}
           <button type="button" class="ib sm press x" onclick={hideToast} aria-label="Dismiss"><Icon name="close" size={14} /></button>
         {/if}
       </div>

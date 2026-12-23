@@ -1,5 +1,5 @@
 name: Feature request
-description: An idea for Orbit
+description: An idea for Orbithread
 labels: [enhancement]
 body:
   - type: textarea

@@ -296,7 +296,7 @@ func TestWatchdogThrottleIsRestored(t *testing.T) {
 		t.Fatalf("forced throttle of a protected process: %v", err)
 	}
 	if err := e.Throttle(procs()[0], c, true); err == nil {
-		t.Error("Orbit was throttled")
+		t.Error("Orbithread was throttled")
 	}
 	e.Enter(Defaults(), Decision{On: true})
 	e.Exit()

@@ -4,7 +4,7 @@ package dev.orbit.shared
 import kotlinx.serialization.Serializable
 
 // Phone ↔ PC media (PROTOCOL 29): the phone mic on a PC, a PC's audio on the phone, the phone's audio on a PC's
-// speakers, the phone camera in a PC's dashboard, new screenshots to a PC. The phone is always the HTTP client. This
+// speakers, the phone camera in a PC's dashboard or as its webcam, new screenshots to a PC. The phone is always the HTTP client. This
 // file is the pure part — bodies, formats, transport gating, the listening jitter buffer, camera records and their
 // send queue, the screenshot dedupe — covered by MediaLinkTest; the app side lives in dev.orbit.app.medialink.
 
@@ -17,6 +17,8 @@ data class MediaLinkBody(
     val low: Boolean? = null,
     val facing: String? = null,
     val on: Boolean? = null,
+    /** Camera start: the PC uses it as its webcam (29.8). Only wording here: the PC may also decide so later, unsaid. */
+    val webcam: Boolean? = null,
 )
 
 /** `GET /api/phone/link` (29.2): what this PC can do and this phone's permissions there. */
@@ -27,6 +29,19 @@ data class PhoneLinkCaps(
     val speakers: Boolean = false,
     val perms: Map<String, String> = emptyMap(),
     val active: List<String> = emptyList(),
+    val webcam: WebcamCaps = WebcamCaps(),
+)
+
+/**
+ * [PhoneLinkCaps.webcam] (29.8): whether apps on this PC can use the phone's camera as their webcam. [supported] false
+ * (Windows only, or an older agent that doesn't say) = nothing to offer; not [ready] = [hint] says what to install.
+ */
+@Serializable
+data class WebcamCaps(
+    val supported: Boolean = false,
+    val ready: Boolean = false,
+    val name: String = MediaLinks.WEBCAM_NAME,
+    val hint: String? = null,
 )
 
 /** `POST /api/phone/link` body. [low]: "Low data" listening (24 kHz mono). */
@@ -40,6 +55,8 @@ data class PhoneLinkRequest(
     /** `listen`: the phone's current Bluetooth media output (address, name) — earbuds the PC has too play there directly (PROTOCOL 29.7). */
     val out: String? = null,
     val outName: String? = null,
+    /** `camera` without a ticket: be the PC's webcam (29.8), the only camera a phone starts itself. */
+    val webcam: Boolean? = null,
 )
 
 /** `POST /api/phone/link/listen/mute` reply: whether the listening phone now holds the PC's speakers muted. */
@@ -52,6 +69,8 @@ data class PhoneLinkStream(
     val stream: String = "", val kind: String = "", val rate: Int = 0, val channels: Int = 0, val mic: String? = null,
     /** `listen`: the PC plays on the phone's earbuds itself ([output]); no stream (PROTOCOL 29.7). */
     val direct: Boolean = false, val output: String? = null,
+    /** `camera`: it is the PC's webcam, under this name in call apps there (29.8). */
+    val webcam: String? = null,
 )
 
 /** `POST /api/phone/screenshot` reply. */
@@ -74,14 +93,18 @@ object MediaLinks {
     const val FRONT = "front"
     const val BACK = "back"
 
+    /** The PC's virtual camera when it doesn't name it (29.8). */
+    const val WEBCAM_NAME = "OBS Virtual Camera"
+
     /** The phone's refusal over Bluetooth (29, 20.2: ≈ 1–2 Mbit/s). */
     const val NEEDS_DIRECT = "Needs Tailscale or the home network"
 
-    /** PC permission (19.5) a kind is checked against: [SPEAKERS] uses `media`, the camera only its ticket. */
+    /** PC permission (19.5) a kind is checked against: [SPEAKERS] uses `media`, a [CAMERA] this phone starts (the webcam) `mic`. */
     fun permOf(kind: String): String? = when (kind) {
         MIC -> "mic"
         LISTEN -> "listen"
         SPEAKERS -> "media"
+        CAMERA -> "mic"
         else -> null
     }
 
@@ -179,6 +202,13 @@ object MediaLinks {
     /** The 409 hint for a PC without the virtual cable (29.2). */
     fun noCableHint(pc: String): String =
         "Install VB-CABLE on $pc (free, vb-audio.com/Cable), then pick “CABLE Output” as the microphone in your call app"
+
+    /** The hint for a PC without a virtual camera (29.8) when it gives none itself. */
+    fun noWebcamHint(pc: String): String =
+        "Install OBS Studio on $pc (free, obsproject.com), then pick “$WEBCAM_NAME” as the camera in your call app"
+
+    /** What to do on the PC while the phone is its webcam [name]. */
+    fun webcamPick(name: String): String = "Pick “${name.ifBlank { WEBCAM_NAME }}” as the camera in your call app"
 
     /** `POST|GET /api/phone/link/{kind}?stream=…`. */
     fun streamPath(kind: String, stream: String): String = "/api/phone/link/$kind?stream=" + OrbitApi.queryEscape(stream)

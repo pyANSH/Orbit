@@ -4,6 +4,7 @@ package platform
 
 import (
 	"fmt"
+	"hash/fnv"
 	"sync"
 	"time"
 
@@ -356,7 +357,10 @@ func mxMediaRefresh() {
 	mxm.m.feedCards(now, cards)
 	mini := currentIslandMini()
 	mxm.m.feedMini(mini != nil)
-	prefs := mxm.m.prefs
+	prefs := plainPrefs(mxm.m.prefs)
+	if islandPlain() {
+		item = nil
+	}
 	phase, next, want := mxm.m.phase(now), mxm.m.next(now), mxm.m.wantWindow(now) && !quit
 	if d := mxm.offTill.Sub(now); mxm.off && d > 0 && (next == 0 || d < next) {
 		next = d
@@ -523,7 +527,7 @@ func mxNewDisp() *mxDisp {
 		return d
 	}
 	d := &mxDisp{}
-	p := newIslandPanel("Orbit now playing", false)
+	p := newIslandPanel("Orbithread now playing", false)
 	p.onSettled = func() { // what changed during a motion shows once it ends (nothing is rebuilt during one)
 		mxm.Lock()
 		mxMediaQueue()
@@ -657,7 +661,7 @@ func mxRestMove(d *mxDisp, r iRect) {
 // mxRestBuild gives d's window an empty content box, the resting shape's (the card's content fades out).
 func mxRestBuild(d *mxDisp) ID {
 	r := mxRestOf(d, false)
-	cocoa.Send(d.p.panel, "setTitle:", cocoa.String("Orbit now playing (tucked away)"))
+	cocoa.Send(d.p.panel, "setTitle:", cocoa.String("Orbithread now playing (tucked away)"))
 	if mxClockShows(d) { // the clock's shape, with the time in it
 		r = mxRestShape(d)
 	}
@@ -758,7 +762,7 @@ func mxMediaHoverAreas() {
 			continue
 		}
 		if d.hov == nil {
-			d.hov = newHoverArea("Orbit hover area", func(in bool) { mxMediaZone(d, in) })
+			d.hov = newHoverArea("Orbithread hover area", func(in bool) { mxMediaZone(d, in) })
 		}
 		wings := int32(0)
 		if d == mxw.at {
@@ -1007,6 +1011,11 @@ func mxMediaSig(phase islandPhase) string {
 			s += fmt.Sprintf("|%q %q %q %q %q %v %q %d %d %v %q %q %d %q", c.ID, c.Kind, c.Icon, cardTitle(c),
 				cardText(c, mxw.inside), c.Buttons, c.Accent, len(cardCountdown(c.Ends, time.Now())), len(mxw.cards),
 				c.Progress, c.Style, c.Steps, c.Step, c.Note)
+			if c.Thumb != "" {
+				h := fnv.New64a()
+				h.Write([]byte(c.Thumb))
+				s += fmt.Sprintf(" %x", h.Sum64())
+			}
 		}
 	}
 	return s
@@ -1204,7 +1213,7 @@ func mxMediaCardLayout(box ID, w, h int32, dark bool) {
 		mxMediaDrawBtns(box, btns, frames, 0, looks, dark)
 		mxCardSection(box, w, dark)
 		mxMediaCaption(time.Now())
-		cocoa.Send(p.panel, "setTitle:", cocoa.String("Orbit: "+cardTitle(mxw.cards[0])))
+		cocoa.Send(p.panel, "setTitle:", cocoa.String("Orbithread: "+cardTitle(mxw.cards[0])))
 		return
 	}
 	st := mxStyle()
@@ -1314,7 +1323,7 @@ func mxMediaCardLayout(box ID, w, h int32, dark bool) {
 	}
 	mxMediaGear(w, dark)
 	mxMediaCaption(time.Now())
-	t := "Orbit: nothing playing"
+	t := "Orbithread: nothing playing"
 	if it != nil {
 		t = "Now playing on " + CleanDisplay(it.Device, 32) + ": " + mxMediaName(it)
 		if a := CleanDisplay(it.Artist, 64); a != "" {
@@ -1322,7 +1331,7 @@ func mxMediaCardLayout(box ID, w, h int32, dark bool) {
 		}
 	}
 	if cards {
-		t = "Orbit: " + cardTitle(mxw.cards[0]) + ". " + t
+		t = "Orbithread: " + cardTitle(mxw.cards[0]) + ". " + t
 	}
 	cocoa.Send(p.panel, "setTitle:", cocoa.String(t))
 }
@@ -1362,9 +1371,9 @@ func mxMediaWingsLayout(box ID, w, h int32, dark bool) {
 			mxw.lay.miniTime = mxLabel(box, mxFr(w-room+2, (h-16)/2, room-2-pad, 16), miniText(*m, time.Now()), mxWingsText,
 				mxSemibold, mxColor(acc, 1), true, 1)
 		}
-		t := "Orbit: Timer"
+		t := "Orbithread: Timer"
 		if n := CleanDisplay(m.Title, 80); n != "" {
-			t = "Orbit: " + n
+			t = "Orbithread: " + n
 		}
 		cocoa.Send(p.panel, "setTitle:", cocoa.String(t))
 		return
@@ -1380,7 +1389,7 @@ func mxMediaWingsLayout(box ID, w, h int32, dark bool) {
 		room := mxWingRoom(mxw.at.tuck, w) // right-aligned in what shows of the wing; a longer word truncates
 		mxLabel(box, mxFr(w-room+2, (h-16)/2, room-2-pad, 16), cardWord(c), mxWingsText, mxSemibold, mxColor(acc, 1),
 			false, 1)
-		cocoa.Send(p.panel, "setTitle:", cocoa.String("Orbit: "+cardTitle(c)+" (waiting)"))
+		cocoa.Send(p.panel, "setTitle:", cocoa.String("Orbithread: "+cardTitle(c)+" (waiting)"))
 		return
 	}
 	dim := func(v ID) { // a pending ⏮ or ⏭
@@ -1459,8 +1468,13 @@ func mxCardSection(box ID, w int32, dark bool) {
 	sub := mxSystemColor("secondaryLabelColor", cocoa.RGB(0x71, 0x71, 0x7A))
 	mxw.lay.cardID, mxw.lay.cardCount = c.ID, 0
 	ic := mxFr(12, 12, 34, 34)
-	mxChip(box, ic, acc, 0.2, 17)
-	mxSymbolView(box, ic, islandSymbol(cardIcon(c)), "•", 15, mxColor(acc, 1))
+	if img := mxThumb(c, 34); img != 0 { // a picture instead (islandthumb.go)
+		ic = mxFr(12, 12, thumbW(34), 34)
+		mxImageView(box, ic, img, 6)
+	} else {
+		mxChip(box, ic, acc, 0.2, 17)
+		mxSymbolView(box, ic, islandSymbol(cardIcon(c)), "•", 15, mxColor(acc, 1))
+	}
 	bs := mxCardButtons(c)
 	colX := w - 8 - mxColBtn
 	x0 := mxFr(colX, 9, mxColBtn, mxColBtn)
@@ -1476,7 +1490,7 @@ func mxCardSection(box ID, w int32, dark bool) {
 		mxChip(box, f, 0x808080, 0.18, 8)
 		mxLabel(box, cocoa.Rect{X: f.X, Y: f.Y + 1, W: f.W, H: 14}, more, 10, mxMedium, sub, false, 2)
 	}
-	tx := int32(12 + 34 + 12)
+	tx := int32(ic.X+ic.W) + 12
 	wide := cardWide(c)
 	if note := CleanDisplay(c.Note, 32); wide && note != "" { // under the countdown; the text stops short of it
 		nw := mxTextWidth(note, 11, mxRegular) + 2
@@ -1585,7 +1599,7 @@ func mxMediaSettingsLayout(box ID, w, h int32, dark bool) {
 		chips = append(chips, chip{b, mxFr(x, y, width(b), chipH)})
 		x += width(b) + 4
 	}
-	all := mxBtn{Act: "all_settings", Title: "All settings…", Tip: "Open Orbit's settings"}
+	all := mxBtn{Act: "all_settings", Title: "All settings…", Tip: "Open Orbithread's settings"}
 	chips = append(chips, chip{all, mxFr(w-pad-width(all), y, width(all), chipH)})
 
 	mxHit(box, mxFr(0, 0, w, h)) // swipes and right-clicks between the chips
@@ -1594,7 +1608,7 @@ func mxMediaSettingsLayout(box ID, w, h int32, dark bool) {
 		mxw.lay.btns = append(mxw.lay.btns, c.b)
 		p.mxPrefChip(box, c.f, c.b, len(mxw.lay.btns)-1, dark, accent)
 	}
-	cocoa.Send(p.panel, "setTitle:", cocoa.String("Orbit island settings"))
+	cocoa.Send(p.panel, "setTitle:", cocoa.String("Orbithread island settings"))
 }
 
 // mxBarIn is what the progress bar's run is planned from: its fill and the shown reading.
@@ -1737,7 +1751,7 @@ func mxMediaRunShortcut(host *MediaIslandHost, sc IslandShortcut) {
 	case mxw.sc.look(now, sc.ID) == scRunning:
 		return
 	case host == nil || host.Shortcut == nil:
-		mxw.sc.finished(now, sc.ID, "Orbit isn’t connected")
+		mxw.sc.finished(now, sc.ID, "Orbithread isn’t connected")
 	default:
 		mxw.sc.started(sc.ID)
 		id := sc.ID
@@ -2218,4 +2232,17 @@ func mxCardProgress(box ID, c IslandCard, w, tx, colX int32, acc uint32, label, 
 		mxChip(box, mxFr(tx, 51, colX-10-tx, 4), grey, 0.22, 2)
 		mxChip(box, cocoa.Rect{X: float64(tx), Y: 51, W: max(bw*f, th), H: th}, acc, 1, 2)
 	}
+}
+
+// mxThumb is card c's picture as an image h points high (0: none that can be read).
+func mxThumb(c IslandCard, h int32) ID {
+	if c.Thumb == "" {
+		return 0
+	}
+	w := thumbW(h)
+	b := thumbPNG(c.Thumb, int(w)*2, int(h)*2)
+	if b == nil {
+		return 0
+	}
+	return cocoa.Image(b, cocoa.Size{W: float64(w), H: float64(h)})
 }

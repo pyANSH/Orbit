@@ -245,29 +245,34 @@ func (c *pillCanvas) strokeFocus(px []uint32, r rect, rad, g float64, col uint32
 // blitRound copies n×n opaque pixels (artPixels) into r's top-left n×n square, clipped to a rounded square of
 // radius rad and anti-aliased against what is below.
 func (c *pillCanvas) blitRound(px []uint32, src []uint32, n int, r rect, rad float64) {
-	if len(src) != n*n {
+	c.blitPic(px, src, n, n, r.Left, r.Top, rad)
+}
+
+// blitPic is blitRound for w×h pixels at (left, top).
+func (c *pillCanvas) blitPic(px []uint32, src []uint32, w, h int, left, top int32, rad float64) {
+	if len(src) != w*h {
 		return
 	}
-	half := float64(n) / 2
-	rad = min(rad, half)
-	for sy := range n {
-		y := r.Top + int32(sy)
+	hw, hh := float64(w)/2, float64(h)/2
+	rad = min(rad, hw, hh)
+	for sy := range h {
+		y := top + int32(sy)
 		if y < 0 || y >= c.bh {
 			continue
 		}
-		for sx := range n {
-			x := r.Left + int32(sx)
+		for sx := range w {
+			x := left + int32(sx)
 			if x < 0 || x >= c.bw {
 				continue
 			}
-			qx, qy := math.Abs(float64(sx)+0.5-half)-(half-rad), math.Abs(float64(sy)+0.5-half)-(half-rad)
+			qx, qy := math.Abs(float64(sx)+0.5-hw)-(hw-rad), math.Abs(float64(sy)+0.5-hh)-(hh-rad)
 			d := math.Hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - rad
 			a := min(max(0.5-d, 0), 1)
 			if a <= 0 {
 				continue
 			}
 			i := y*c.bw + x
-			px[i] = mix(px[i]&0xFFFFFF, src[sy*n+sx], a)
+			px[i] = mix(px[i]&0xFFFFFF, src[sy*w+sx], a)
 		}
 	}
 }

@@ -1,20 +1,20 @@
-# Routines that report to Orbit
+# Routines that report to Orbithread
 
 Cloud routines, such as a Claude routine or a ChatGPT scheduled task, run on a schedule while your PC sleeps. They
-can't reach Orbit directly, and they don't need to. Each run writes one Markdown file into your vault's
-`Agents/Reports/` folder through Google Drive. Every morning Orbit reads that folder and sends you one digest:
+can't reach Orbithread directly, and they don't need to. Each run writes one Markdown file into your vault's
+`Agents/Reports/` folder through Google Drive. Every morning Orbithread reads that folder and sends you one digest:
 *"Daily digest: 4 reports, 2 need you"* ([NOTES.md 6.1](NOTES.md#61-daily-digest)).
 
 ```
 Claude / ChatGPT routine ──writes .md──▶ My Drive/Orbit Vault/Agents/Reports/
                                                    │  Google Drive for desktop
                                                    ▼
-                                        Orbit vault on your PC ──08:00──▶ digest on every device
+                                        Orbithread vault on your PC ──08:00──▶ digest on every device
 ```
 
 ## Set it up once
 
-1. **Store the vault in Google Drive.** On each PC go to Orbit → Settings → Notes → **Store in Google Drive**. The
+1. **Store the vault in Google Drive.** On each PC go to Orbithread → Settings → Notes → **Store in Google Drive**. The
    vault moves to `My Drive/Orbit Vault` ([NOTES.md 7](NOTES.md#7-google-drive)).
 2. **Connect Google Drive to the AI app** that runs the routine (Claude: Settings → Connectors → Google Drive).
 3. **Add the prompt below** to the end of every routine.
@@ -63,7 +63,7 @@ The first line of prose under the title is what the digest shows, so make it the
 Copy this to the end of any routine's instructions:
 
 ```text
-When you finish, save a report for Orbit in Google Drive. Do this every run, even when there was nothing to do.
+When you finish, save a report for Orbithread in Google Drive. Do this every run, even when there was nothing to do.
 
 - Folder: "My Drive/Orbit Vault/Agents/Reports/". If it doesn't exist, create it.
 - File name: "<YYYY-MM-DD HHMM> <routine name>.md", using the local time this run started.
@@ -103,10 +103,10 @@ Schedule: <when, e.g. "every day at 06:00">
 
 Write the routine's full instructions: the steps, which connectors it uses (and only those), what counts as
 "needs me", and what it must never do (no sending, deleting or paying without asking me). End the instructions
-with the "Report for Orbit" block below, unchanged. Then set the routine up on the schedule, or tell me exactly
+with the "Report for Orbithread" block below, unchanged. Then set the routine up on the schedule, or tell me exactly
 where to paste it if you can't.
 
-Report for Orbit:
+Report for Orbithread:
 <paste the "Prompt to add to a routine" block from this page>
 ```
 

@@ -340,7 +340,7 @@ func TestExtensionsLoad(t *testing.T) {
 	// a disabled or unusable entry doesn't carry over
 	os.WriteFile(path, []byte(`{"id":"0123456789abcdef","name":"Desk","extensions":[{"id":"orbit-mcp","kind":"service","enabled":false,"token":"`+hash+`"}]}`), 0o600)
 	if s, _, _ := Load(path); s.Get().AgentLink != nil {
-		t.Fatal("a disabled Orbit MCP entry became the agent link")
+		t.Fatal("a disabled Orbithread MCP entry became the agent link")
 	}
 	for _, x := range []string{`"garbage"`, `[{"id":7}]`} {
 		os.WriteFile(path, []byte(`{"id":"0123456789abcdef","name":"Desk","extensions":`+x+`}`), 0o600)
@@ -678,15 +678,27 @@ func TestKeepChecklists(t *testing.T) {
 	}
 }
 
-// The music screen once had captions: a config from then still loads, its captions keys ignored.
-func TestMusicOldCaptionKeys(t *testing.T) {
+// The music screen, the control screen and the desktop clock were removed in 5.1.8: a config from before still
+// loads, their keys and the "music" feature id go with the next save.
+func TestRemovedScreensDropped(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "config.json")
-	os.WriteFile(p, []byte(`{"id":"0123456789abcdef","name":"Desk","music":{"enabled":true,"captions":"windows","speech":"off","startLiveCaptions":true,"mood":"sad"}}`), 0o600)
+	os.WriteFile(p, []byte(`{"id":"0123456789abcdef","name":"Desk","featuresOff":["music","calls"],`+
+		`"music":{"enabled":true,"captions":"windows","mood":"sad"},"controlScreen":{"enabled":true,"monitor":"all"},`+
+		`"deskClock":{"enabled":true}}`), 0o600)
 	s, _, err := Load(p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m := s.Get().Music; !m.Enabled || m.Mood != "sad" {
-		t.Fatalf("music %+v", m)
+	if off := s.Get().FeaturesOff; len(off) != 1 || off[0] != "calls" {
+		t.Errorf("featuresOff %v", off)
+	}
+	if _, err := s.Update(func(*Config) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(p)
+	for _, k := range []string{`"music"`, `"controlScreen"`, `"deskClock"`} {
+		if strings.Contains(string(b), k) {
+			t.Errorf("%s still saved: %s", k, b)
+		}
 	}
 }

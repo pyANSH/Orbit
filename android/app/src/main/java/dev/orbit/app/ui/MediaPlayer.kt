@@ -313,7 +313,7 @@ private fun AudioOutputSheet(d: Device, cb: MediaCallbacks, onDismiss: () -> Uni
             when (val r = result) {
                 null -> Text("Loading…", style = MaterialTheme.typography.bodySmall, color = c.muted)
                 is ApiResult.Err -> Text(
-                    if (r.code == 404) "Update Orbit on ${d.name} to switch speakers" else r.message,
+                    if (r.code == 404) "Update Orbithread on ${d.name} to switch speakers" else r.message,
                     style = MaterialTheme.typography.bodySmall, color = c.bad,
                 )
                 is ApiResult.Ok -> if (r.value.outputs.isEmpty()) {

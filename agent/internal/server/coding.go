@@ -39,7 +39,7 @@ var codingTick = 5 * time.Second
 
 const (
 	codingReapplyEvery = 30 * time.Second
-	codingAgent        = "Orbit watchdog" // the agent name of the watchdog's questions on the phones
+	codingAgent        = "Orbithread watchdog" // the agent name of the watchdog's questions on the phones
 	codingCardPrefix   = "coding:hog:"
 	codingPauseCard    = "coding:pause"
 	codingAdminCard    = "coding:admin"
@@ -144,7 +144,7 @@ func (s *Server) watchCoding(ctx context.Context) {
 func (s *Server) codingEnd() {
 	cs := s.coding()
 	if steps := cs.eng.Exit(); steps != nil {
-		s.codingLog("exit", "Orbit is quitting: settings restored", steps, nil)
+		s.codingLog("exit", "Orbithread is quitting: settings restored", steps, nil)
 	}
 	s.HideCard(codingAdminCard)
 }
@@ -513,7 +513,7 @@ func (s *Server) codingReport(cfg codingmode.Config, h codingmode.Hog, auto bool
 	}
 	s.codingLog("kill", fmt.Sprintf("%s (%s): %s", title, by, h.Result), nil, &h)
 	if h.Stage == codingmode.StageKilled {
-		body := fmt.Sprintf("Orbit's watchdog ended **%s** (pid %d) %s.\n\n- Load: %s\n- How: %s\n- Parent: %s (pid %d)\n- Orphaned: %s\n",
+		body := fmt.Sprintf("Orbithread's watchdog ended **%s** (pid %d) %s.\n\n- Load: %s\n- How: %s\n- Parent: %s (pid %d)\n- Orphaned: %s\n",
 			h.Name, h.PID, by, hogText(h), h.Result, cmpOrStr(h.ParentName, "unknown"), h.ParentPID, h.Orphaned)
 		s.agentSaveReport(&AgentMsg{Agent: codingAgent, Title: title, Body: body, Level: "warn", Device: s.cfg.ID(), Created: s.now()})
 	}

@@ -222,22 +222,30 @@ func SetKeepAwake(on bool) error {
 	return nil
 }
 
-// sysAwake is Coding mode's `caffeinate -s` (the system stays awake, the display may sleep).
-var sysAwake struct {
+// caffeinated is one `caffeinate -s` of Orbit's (the system stays awake, the display may sleep): Coding mode's and
+// the away rule's, each on its own.
+type caffeinated struct {
 	sync.Mutex
 	cmd  *exec.Cmd
 	done chan struct{}
 }
 
+var sysAwake, awayAwake caffeinated
+
 // SetSystemAwake keeps the Mac awake while the display may sleep (Coding mode), or lets it sleep again:
 // `caffeinate -s -w <Orbit's pid>`, independent of SetKeepAwake. Not persisted.
-func SetSystemAwake(on bool) error {
-	sysAwake.Lock()
-	defer sysAwake.Unlock()
+func SetSystemAwake(on bool) error { return sysAwake.set(on) }
+
+// SetAwayAwake is the same hold for the away rule (the server's awaypower.go), independent of the other two.
+func SetAwayAwake(on bool) error { return awayAwake.set(on) }
+
+func (c *caffeinated) set(on bool) error {
+	c.Lock()
+	defer c.Unlock()
 	running := false
-	if sysAwake.done != nil {
+	if c.done != nil {
 		select {
-		case <-sysAwake.done:
+		case <-c.done:
 		default:
 			running = true
 		}
@@ -253,18 +261,18 @@ func SetSystemAwake(on bool) error {
 		}
 		done := make(chan struct{})
 		go func() { cmd.Wait(); close(done) }()
-		sysAwake.cmd, sysAwake.done = cmd, done
+		c.cmd, c.done = cmd, done
 		return nil
 	}
 	if running {
-		sysAwake.cmd.Process.Kill()
+		c.cmd.Process.Kill()
 		select {
-		case <-sysAwake.done:
+		case <-c.done:
 		case <-time.After(2 * time.Second):
 			return errors.New("caffeinate didn't stop")
 		}
 	}
-	sysAwake.cmd, sysAwake.done = nil, nil
+	c.cmd, c.done = nil, nil
 	return nil
 }
 

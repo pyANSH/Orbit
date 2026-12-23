@@ -34,7 +34,7 @@ object Scenes {
 
     /** :shared drawable for the agent's icon name (moon, sun, power, lock, play, …); unknown → ic_play. */
     fun iconRes(icon: String?): Int = when (icon?.lowercase()) {
-        "moon", "sleep", "night", "bed" -> R.drawable.ic_sleep
+        "moon", "sleep", "night", "bed" -> R.drawable.ic_night // not the Sleep action's own moon: the two often stand side by side
         "sun", "wake", "morning" -> R.drawable.ic_wake
         "power", "shutdown", "off" -> R.drawable.ic_power
         "restart" -> R.drawable.ic_restart
@@ -43,7 +43,11 @@ object Scenes {
         "mute", "quiet" -> R.drawable.ic_mute
         "music", "media", "volume" -> R.drawable.ic_volume_up
         "game", "gamepad", "controller" -> R.drawable.ic_gamepad
-        "work", "pc", "desk" -> R.drawable.ic_pc
+        "film", "movie" -> R.drawable.ic_film
+        "briefcase", "work" -> R.drawable.ic_briefcase
+        "home" -> R.drawable.ic_home
+        "coffee" -> R.drawable.ic_coffee
+        "pc", "desk" -> R.drawable.ic_pc
         "terminal", "script" -> R.drawable.ic_terminal
         else -> R.drawable.ic_play
     }

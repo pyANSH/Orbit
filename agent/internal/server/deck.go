@@ -8,6 +8,8 @@ import (
 	"maps"
 	"math"
 	"net/http"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -16,7 +18,9 @@ import (
 	"orbit/internal/audio"
 	"orbit/internal/auth"
 	"orbit/internal/codingmode"
+	"orbit/internal/config"
 	"orbit/internal/music"
+	"orbit/internal/platform"
 )
 
 // The deck (PROTOCOL 60): what a phone's launcher (and the dashboard's AI agents page) shows of this PC at a glance:
@@ -51,6 +55,8 @@ var (
 		return (runtime.GOOS == "windows" || runtime.GOOS == "linux") && audio.LoopbackAvailable()
 	})
 	deckCodexLimits = func() *deckLimits { return readCodexLimits(codexSessionsDir()) }
+	// deckClaudeFile keeps Claude Code's last numbers over a restart of Orbit; "" keeps them in memory only.
+	deckClaudeFile = func() string { return filepath.Join(platform.DataDir(), "deck-claude.json") }
 )
 
 func init() {
@@ -83,7 +89,7 @@ type deckView struct {
 	Bands   bool         `json:"bands"`
 }
 
-// deckState is what the deck remembers (in memory only).
+// deckState is what the deck remembers; Claude Code's numbers also in deckClaudeFile.
 type deckState struct {
 	mu      sync.Mutex
 	claude  deckLimits
@@ -96,7 +102,16 @@ type deckState struct {
 var deckOf sync.Map // *Server → *deckState
 
 func (s *Server) deck() *deckState {
-	d, _ := deckOf.LoadOrStore(s, &deckState{})
+	if d, ok := deckOf.Load(s); ok {
+		return d.(*deckState)
+	}
+	fresh := &deckState{}
+	if path := deckClaudeFile(); path != "" {
+		if b, err := os.ReadFile(path); err == nil && json.Unmarshal(b, &fresh.claude) == nil && fresh.claude.Agent != "claude" {
+			fresh.claude = deckLimits{}
+		}
+	}
+	d, _ := deckOf.LoadOrStore(s, fresh)
 	return d.(*deckState)
 }
 
@@ -204,6 +219,11 @@ func (s *Server) linkAgentLimits(w http.ResponseWriter, r *http.Request) {
 	}
 	if took {
 		d.claude = deckLimits{Agent: "claude", Name: "Claude Code", At: now.Unix(), Windows: next}
+		if path := deckClaudeFile(); path != "" {
+			if b, err := json.Marshal(d.claude); err == nil {
+				_ = config.WriteAtomic(path, b)
+			}
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
@@ -264,8 +284,8 @@ type deckReader struct {
 	device string
 }
 
-// deckBands streams the levels of what this PC plays: numbers only, the audio never leaves musicAnalyse. The loopback
-// is the music screen's (music.go) and runs while either wants it.
+// deckBands streams the levels of what this PC plays: numbers only, the audio never leaves soundAnalyse
+// (deckbands.go), whose loopback runs while somebody reads.
 func (s *Server) deckBands(w http.ResponseWriter, r *http.Request) {
 	if s.opt.Demo || !deckBandsSupported() {
 		writeErr(w, http.StatusNotFound, "this PC can't hear what it plays")
@@ -280,7 +300,7 @@ func (s *Server) deckBands(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
-	h := s.musicHub()
+	h := s.soundHub()
 	sub := &deckReader{ch: make(chan [music.NumBands]uint8, 1), device: p.DeviceID}
 	h.mu.Lock()
 	mine := 0
@@ -296,12 +316,12 @@ func (s *Server) deckBands(w http.ResponseWriter, r *http.Request) {
 	}
 	h.deck[sub] = struct{}{}
 	h.mu.Unlock()
-	s.syncMusic()
+	s.syncSound()
 	defer func() {
 		h.mu.Lock()
 		delete(h.deck, sub)
 		h.mu.Unlock()
-		s.syncMusic()
+		s.syncSound()
 	}()
 
 	rc := http.NewResponseController(w)

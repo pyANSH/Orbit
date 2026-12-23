@@ -454,7 +454,7 @@ func (s *Server) deviceDND(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !dndSettable() {
-			writeErr(w, http.StatusConflict, "Windows can't switch Do Not Disturb from Orbit on this PC")
+			writeErr(w, http.StatusConflict, "Windows can't switch Do Not Disturb from Orbithread on this PC")
 			return
 		}
 		if err := dndSet(*in.On); err != nil {
@@ -469,7 +469,7 @@ func (s *Server) deviceDND(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if dev.DND == nil || !dev.DNDSettable {
-			writeErr(w, http.StatusConflict, "Allow Do Not Disturb access in Orbit on "+dev.Name+" first")
+			writeErr(w, http.StatusConflict, "Allow Do Not Disturb access in Orbithread on "+dev.Name+" first")
 			return
 		}
 		if !s.opt.Demo {
@@ -477,6 +477,6 @@ func (s *Server) deviceDND(w http.ResponseWriter, r *http.Request) {
 		}
 		ok(w)
 	default:
-		writeErr(w, http.StatusBadRequest, "Orbit can't switch Do Not Disturb on "+dev.Name)
+		writeErr(w, http.StatusBadRequest, "Orbithread can't switch Do Not Disturb on "+dev.Name)
 	}
 }

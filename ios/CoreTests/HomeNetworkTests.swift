@@ -183,7 +183,7 @@ final class HomeNetworkTests: XCTestCase {
         XCTAssertTrue(Away.available(tailscaleUp: true))
         XCTAssertFalse(Away.available(tailscaleUp: false))
         XCTAssertEqual(Away.rowText(available: true), "On · through Tailscale")
-        XCTAssertEqual(Away.rowText(available: false), "Off · Add Tailscale to use Orbit anywhere")
+        XCTAssertEqual(Away.rowText(available: false), "Off · Add Tailscale to use Orbithread anywhere")
         XCTAssertEqual(Away.notHomeText("Desk"), "Desk is not at home. Works at home. Add Tailscale to reach it from anywhere.")
         for t in [Away.rowText(available: false), Away.notHomeText("Desk"), AgentClient.tailscaleOffText] {
             XCTAssertFalse(t.localizedCaseInsensitiveContains("required") || t.localizedCaseInsensitiveContains("isn't connected"), t)

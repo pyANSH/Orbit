@@ -2,15 +2,20 @@
 <script lang="ts">
   // Volume: mute toggle + a real slider (native range input, so keys and screen readers work). Moves at once
   // (optimistic), sends at most every 200 ms while dragging and the final value on release.
+  import GatedButton from './GatedButton.svelte';
   import Icon from './Icon.svelte';
-  import { nameOf } from '../lib/devices';
-  import { run } from '../lib/store.svelte';
+  import { isSelf, nameOf } from '../lib/devices';
+  import { gateText } from '../lib/gate';
+  import { actionNeed } from '../lib/gate.svelte';
+  import { byId, run, selfId } from '../lib/store.svelte';
   import type { Device } from '../lib/types';
 
   let { d }: { d: Device } = $props();
   let drag = $state<number | null>(null), sent = 0, t = 0;
   const level = $derived(drag ?? Math.max(0, Math.min(100, Math.round(d.volume?.level ?? 0))));
   const muted = $derived(!!d.volume?.muted);
+  // the Music & volume permission that device refused this computer (lib/gate.ts): the mute and the slider are disabled
+  const gate = $derived(actionNeed({ id: d.id, name: nameOf(d) }, 'volume_set', { self: isSelf(d, selfId()), here: nameOf(byId(selfId())) || undefined }));
 
   function input(e: Event) {
     drag = Number((e.currentTarget as HTMLInputElement).value);
@@ -26,12 +31,12 @@
   }
 </script>
 
-<div class="vol" class:muted>
-  <button type="button" class="ib press" class:on={muted} aria-pressed={muted} onclick={() => run(d, muted ? 'mute_off' : 'mute_on', {}, { quiet: true })}
-    aria-label={muted ? `Unmute ${nameOf(d)}` : `Mute ${nameOf(d)}`} title={muted ? 'Unmute' : 'Mute'}>
+<div class="vol" class:muted title={gateText(gate) || undefined}>
+  <GatedButton {gate} class="ib press{muted ? ' on' : ''}" aria-pressed={muted} onclick={() => run(d, muted ? 'mute_off' : 'mute_on', {}, { quiet: true })}
+    aria-label={muted ? `Unmute ${nameOf(d)}` : `Mute ${nameOf(d)}`} title={gate.ok ? (muted ? 'Unmute' : 'Mute') : undefined}>
     <Icon name={muted ? 'mute' : level < 40 ? 'volume_down' : 'volume_up'} />
-  </button>
-  <input type="range" min="0" max="100" step="1" value={level} oninput={input} onchange={change} style:--v={`${level}%`}
+  </GatedButton>
+  <input type="range" min="0" max="100" step="1" value={level} oninput={input} onchange={change} style:--v={`${level}%`} disabled={!gate.ok}
     aria-label={`Volume of ${nameOf(d)}`} aria-valuetext={`${level}%${muted ? ', muted' : ''}`} />
   <span class="vv">{level}</span>
 </div>

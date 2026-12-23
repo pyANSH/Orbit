@@ -51,8 +51,8 @@ import kotlin.concurrent.thread
 
 /**
  * One running phone ↔ PC media link (PROTOCOL 29.5) as its own foreground service with a persistent notification and
- * **Stop**. Start: [PcMedia.start] (ACTION_START with the PC, an optional ticket, low). The link picks the transport
- * that answers now ([OrbitRepository.agentClient]), refuses what Bluetooth can't carry ([MediaLinks.refusal]), asks
+ * **Stop**. Start: [PcMedia.start] (ACTION_START with the PC, an optional ticket, low, webcam). The link picks the
+ * transport that answers now ([OrbitRepository.agentClient]), refuses what Bluetooth can't carry ([MediaLinks.refusal]), asks
  * the PC with `POST /api/phone/link`, then streams ([stream]) on that same client until the PC or the user ends it.
  * A refusal or failure here tells the PC with `DELETE /api/phone/link/{kind}`; so does the user's Stop.
  */
@@ -76,6 +76,8 @@ abstract class LinkService : Service() {
     @Volatile protected var pcName: String = ""
     @Volatile protected var low = false
     @Volatile protected var facing: String? = null
+    /** Camera only: it is the PC's webcam (29.8), as far as this phone was told. */
+    @Volatile protected var webcam = false
     @Volatile protected var api: OrbitApi? = null
         private set
     @Volatile private var stopped = false
@@ -118,19 +120,20 @@ abstract class LinkService : Service() {
         pcId = pc; pcName = name
         low = i.getBooleanExtra(EXTRA_LOW, false)
         facing = i.getStringExtra(EXTRA_FACING)
+        webcam = i.getBooleanExtra(EXTRA_WEBCAM, false)
         stopped = false
         api = null
         muteOn = null
         status = "Connecting to $name…"
         onIntent(i)
         if (!goForeground()) {
-            PcMedia.refuse(this, pc, name, kind, "Android didn't allow it to start in the background")
+            PcMedia.refuse(this, pc, name, kind, "Android didn't allow it to start in the background", webcam)
             finish(myGen)
             return
         }
         if (pc.isEmpty()) { finish(myGen); return }
         live[kind] = this
-        PcMedia.publish(PcMedia.Running(kind, pc, name, low, status))
+        PcMedia.publish(PcMedia.Running(kind, pc, name, low, status, facing = facing, webcam = webcam))
         val ticket = i.getStringExtra(EXTRA_TICKET)
         job = scope.launch { run(myGen, ticket) }
     }
@@ -148,7 +151,8 @@ abstract class LinkService : Service() {
             if (!PcMedia.hasPermission(this, kind)) return fail(myGen, "Permission not allowed", tell = true)
             val mute = requestMute(repo.settings.snapshot())
             val (out, outName) = requestOut()
-            val st = when (val r = client.phoneLinkStart(PhoneLinkRequest(kind, ticket, low.takeIf { it }, mute.takeIf { it }, out, outName))) {
+            val st = when (val r = client.phoneLinkStart(PhoneLinkRequest(kind, ticket, low.takeIf { it }, mute.takeIf { it }, out, outName,
+                webcam = webcam.takeIf { it && ticket == null }))) {
                 is ApiResult.Ok -> r.value
                 is ApiResult.Err -> return fail(myGen, startError(r, a.name), tell = r.code == 0)
             }
@@ -157,10 +161,11 @@ abstract class LinkService : Service() {
                 awaitCancellation()
             }
             if (st.stream.isEmpty()) return fail(myGen, "Unexpected reply from ${a.name}", tell = true)
+            if (st.webcam != null && myGen == gen) webcam = true
             setStatus(myGen, runningText(st), on = true)
             val r = stream(client, st, low)
             if (!stopped && myGen == gen && r is ApiResult.Err) {
-                PcMedia.notifyFailure(this, pcId, kind, "${PcMedia.title(kind)} ended · ${a.name}", r.message)
+                PcMedia.notifyFailure(this, pcId, kind, "${PcMedia.title(kind, webcam)} ended · ${a.name}", r.message)
             }
         } catch (e: CancellationException) {
             throw e
@@ -190,7 +195,7 @@ abstract class LinkService : Service() {
 
     private fun startError(r: ApiResult.Err, pc: String): String = when (r.code) {
         403 -> if (r.message == "Forbidden") "$pc said no" else r.message
-        404 -> "Update Orbit on $pc to use this"
+        404 -> "Update Orbithread on $pc to use this"
         409 -> r.message.takeIf { it.isNotBlank() && !it.startsWith("HTTP") }
             ?: if (kind == MediaLinks.MIC) MediaLinks.noCableHint(pc) else "Not available on $pc"
         else -> r.message
@@ -198,7 +203,7 @@ abstract class LinkService : Service() {
 
     private fun fail(myGen: Int, why: String, tell: Boolean) {
         if (myGen != gen) return
-        PcMedia.notifyFailure(this, pcId, kind, "${PcMedia.title(kind)} · $pcName", why)
+        PcMedia.notifyFailure(this, pcId, kind, "${PcMedia.title(kind, webcam)} · $pcName", why)
         if (tell) tellPc()
         finish(myGen)
     }
@@ -243,7 +248,7 @@ abstract class LinkService : Service() {
     protected fun setStatus(myGen: Int = gen, text: String, on: Boolean = true) {
         if (myGen != gen) return
         status = text
-        PcMedia.publish(PcMedia.Running(kind, pcId, pcName, low, text, on, facing, torchOn, muteOn))
+        PcMedia.publish(PcMedia.Running(kind, pcId, pcName, low, text, on, facing, torchOn, muteOn, webcam))
         Notifier.post(this, null, notificationId, notification())
     }
 
@@ -313,6 +318,7 @@ abstract class LinkService : Service() {
         const val EXTRA_TICKET = "ticket"
         const val EXTRA_LOW = "low"
         const val EXTRA_FACING = "facing"
+        const val EXTRA_WEBCAM = "webcam"
         const val EXTRA_PROJ_CODE = "projCode"
         const val EXTRA_PROJ_DATA = "projData"
 
@@ -329,7 +335,7 @@ class MicLinkService : LinkService() {
     override val fgsTypeSdk = 30
     override val notificationId = Notifier.ID_LINK_MIC
     override val icon = R.drawable.ic_mic
-    override fun title(pc: String) = "Orbit is using your mic for $pc"
+    override fun title(pc: String) = "Orbithread is using your mic for $pc"
     override fun runningText(st: PhoneLinkStream) = st.mic?.takeIf { it.isNotBlank() }?.let { "Into “$it” · apps on the PC pick “CABLE Output”" } ?: "On"
 
     @SuppressLint("MissingPermission") // checked by LinkService.run
@@ -401,7 +407,7 @@ class ListenLinkService : LinkService() {
             if (a.phoneListenMute(false) is ApiResult.Ok) {
                 muteOn = false
                 runCatching { OrbitRepository.get(app).settings.setListenMute(pc, false) }
-                setStatus(text = "$pcName silences Orbit too when muted — PC sound kept on")
+                setStatus(text = "$pcName silences Orbithread too when muted — PC sound kept on")
             }
         }
     }

@@ -444,7 +444,7 @@ func (s *Server) getPhoneLink(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"cable": cable, "loopback": s.loopbackOK(), "speakers": s.hasOutput(),
 		"perms":  map[string]auth.Decision{"mic": p.Can(auth.PermMic), "listen": p.Can(auth.PermListen), "media": p.Can(auth.PermMedia)},
-		"active": active})
+		"active": active, "webcam": s.webcamInfo()})
 }
 
 // linkDetail is what the consent prompt says about a link.
@@ -456,11 +456,14 @@ func linkDetail(kind, phone string) string {
 		return "Play what this PC plays on " + phone
 	case model.LinkSpeakers:
 		return "Play " + phone + "'s sound on this PC's speakers"
+	case model.LinkCamera:
+		return webcamDetail(phone)
 	}
 	return ""
 }
 
-// postPhoneLink: POST /api/phone/link {"kind","ticket"?,"low"?,"mute"?} → {"stream","kind","rate","channels","mic"?}.
+// postPhoneLink: POST /api/phone/link {"kind","ticket"?,"low"?,"mute"?,"webcam"?} →
+// {"stream","kind","rate","channels","mic"?,"webcam"?}.
 func (s *Server) postPhoneLink(w http.ResponseWriter, r *http.Request) {
 	p := peerOf(r)
 	if !linkPhone(p) {
@@ -475,6 +478,7 @@ func (s *Server) postPhoneLink(w http.ResponseWriter, r *http.Request) {
 		// listen: the phone's current Bluetooth media output (PROTOCOL 29.7)
 		Out     string `json:"out"`
 		OutName string `json:"outName"`
+		Webcam  bool   `json:"webcam"` // camera: be this PC's webcam (webcam.go), the only camera a phone starts itself
 	}
 	r.Body = http.MaxBytesReader(baseWriter(w), r.Body, maxLinkReq)
 	if !decode(w, r, &in) {
@@ -491,6 +495,14 @@ func (s *Server) postPhoneLink(w http.ResponseWriter, r *http.Request) {
 	}
 	h, now := s.plink(), s.opt.Now()
 	tick := in.Ticket != ""
+	webcam := in.Kind == model.LinkCamera && in.Webcam && !tick
+	if webcam {
+		if aerr := s.webcamCapable(); aerr != nil {
+			writeErr(w, aerr.code, aerr.msg)
+			return
+		}
+		perm = auth.PermMic
+	}
 	switch {
 	case tick:
 		if !h.useTicket(in.Ticket, p.DeviceID, in.Kind, now) {
@@ -519,11 +531,17 @@ func (s *Server) postPhoneLink(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	low := in.Low && in.Kind == model.LinkListen
+	if webcam {
+		s.webcam().setWant(p.DeviceID, true)
+	}
 	id := h.grant(p.DeviceID, in.Kind, low, in.Mute && in.Kind == model.LinkListen, tick, s.opt.Now())
 	rate, ch := linkFormat(in.Kind, low)
 	out := map[string]any{"stream": id, "kind": in.Kind, "rate": rate, "channels": ch}
 	if in.Kind == model.LinkMic {
 		_, out["mic"] = s.virtualMic()
+	}
+	if in.Kind == model.LinkCamera && s.webcam().wants(p.DeviceID) {
+		out["webcam"] = platform.WebcamName
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -578,6 +596,9 @@ func (u *uploadStop) arm() bool {
 	u.rc.SetReadDeadline(time.Now().Add(linkIdle))
 	return true
 }
+
+// finish makes a later stop do nothing: the request is over.
+func (u *uploadStop) finish() { u.mu.Lock(); defer u.mu.Unlock(); u.stopped = true }
 
 func (u *uploadStop) wasStopped() bool { u.mu.Lock(); defer u.mu.Unlock(); return u.stopped }
 
@@ -909,10 +930,18 @@ func (s *Server) getDeviceLink(w http.ResponseWriter, r *http.Request) {
 			st["error"] = e
 		}
 		h.mu.Unlock()
+		if kind == model.LinkCamera {
+			on, why := s.webcamOf(d.ID)
+			st["webcam"] = on
+			if why != "" && st["error"] == nil {
+				st["error"] = why
+			}
+		}
 		links[kind] = st
 	}
 	_, cable := s.virtualMic()
-	writeJSON(w, http.StatusOK, map[string]any{"cable": cable, "loopback": s.loopbackOK(), "links": links})
+	writeJSON(w, http.StatusOK, map[string]any{"cable": cable, "loopback": s.loopbackOK(), "links": links,
+		"webcam": s.webcamInfo()})
 }
 
 // linkStart is what POST /api/devices/{id}/link asks.
@@ -922,6 +951,7 @@ type linkStart struct {
 	Low    bool   `json:"low"`
 	Facing string `json:"facing"`
 	On     *bool  `json:"on"`
+	Webcam bool   `json:"webcam"` // camera: be this PC's webcam (webcam.go)
 }
 
 // startLink mints a ticket and asks the phone to start kind (the user at this PC wants it).
@@ -932,17 +962,31 @@ func (s *Server) startLink(phone, kind string, in linkStart) *apiError {
 	if in.Facing != "" && in.Facing != "front" && in.Facing != "back" {
 		return &apiError{http.StatusBadRequest, "facing is front or back"}
 	}
+	webcam := in.Webcam && kind == model.LinkCamera
+	if webcam {
+		if aerr := s.webcamCapable(); aerr != nil {
+			return aerr
+		}
+	}
+	if kind == model.LinkCamera {
+		on, _ := s.webcamOf(phone) // watching the webcam's camera leaves it the webcam
+		s.webcam().setWant(phone, webcam || on)
+	}
 	tok := s.plink().mintTicket(phone, kind, s.opt.Now())
 	body := model.MediaLinkBody{Kind: kind, Op: "start", Ticket: tok, Low: in.Low && kind == model.LinkListen}
 	if kind == model.LinkCamera {
-		body.Facing = in.Facing
+		body.Facing, body.Webcam = in.Facing, webcam
+		if webcam && in.Facing == "" {
+			body.Facing = "front" // a call shows the person
+		}
 	}
 	s.send(withOrigin(s.newMsg(model.MsgMediaLink, phone, body), model.OriginLocal))
 	logf("phone link: asked a phone to start %s", kind)
 	return nil
 }
 
-// postDeviceLink: POST /api/devices/{id}/link {"kind","op":"start"|"switch"|"torch","low"?,"facing"?,"on"?}.
+// postDeviceLink: POST /api/devices/{id}/link {"kind","op":"start"|"switch"|"torch"|"webcam","low"?,"facing"?,"on"?,
+// "webcam"?}.
 func (s *Server) postDeviceLink(w http.ResponseWriter, r *http.Request) {
 	d, found := s.linkTarget(w, r)
 	if !found {
@@ -964,9 +1008,9 @@ func (s *Server) postDeviceLink(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true, "waiting": true})
 		return
-	case "switch", "torch":
+	case "switch", "torch", "webcam":
 	default:
-		writeErr(w, http.StatusBadRequest, "op is start, switch or torch")
+		writeErr(w, http.StatusBadRequest, "op is start, switch, torch or webcam")
 		return
 	}
 	if in.Kind != model.LinkCamera {
@@ -975,6 +1019,10 @@ func (s *Server) postDeviceLink(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, on := s.plink().running(d.ID, model.LinkCamera); !on {
 		writeErr(w, http.StatusConflict, "the camera isn't running")
+		return
+	}
+	if in.Op == "webcam" { // the running camera becomes this PC's webcam, or no longer is: the phone needn't know
+		s.setWebcam(w, d.ID, in.On)
 		return
 	}
 	body := model.MediaLinkBody{Kind: model.LinkCamera, Op: in.Op}
@@ -991,6 +1039,30 @@ func (s *Server) postDeviceLink(w http.ResponseWriter, r *http.Request) {
 		body.On = in.On
 	}
 	s.send(withOrigin(s.newMsg(model.MsgMediaLink, d.ID, body), model.OriginLocal))
+	ok(w)
+}
+
+// setWebcam makes the phone's running camera this PC's webcam or takes it away again.
+func (s *Server) setWebcam(w http.ResponseWriter, phone string, on *bool) {
+	switch {
+	case on == nil:
+		writeErr(w, http.StatusBadRequest, "webcam needs on")
+		return
+	case *on:
+		if aerr := s.webcamCapable(); aerr != nil {
+			writeErr(w, aerr.code, aerr.msg)
+			return
+		}
+		s.webcam().setWant(phone, true)
+		if err := s.webcamPhone(phone); err != nil {
+			s.webcam().setWant(phone, false)
+			writeErr(w, http.StatusConflict, err.Error())
+			return
+		}
+	default:
+		s.webcam().setWant(phone, false)
+		s.webcamStop(phone, "")
+	}
 	ok(w)
 }
 

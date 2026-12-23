@@ -831,7 +831,7 @@ class NotesVault private constructor(private val app: Context) {
                 _importing.update {
                     when (r) {
                         is ApiResult.Ok -> it?.copy(done = 1, finished = true, ok = r.value.imported > 0, result = result(r.value), skipped = r.value.skipped)
-                        is ApiResult.Err -> it?.copy(finished = true, ok = false, result = if (r.code == -1) r.message else if (r.code == 400) "That isn't a .zip Orbit can read: ${r.message}" else errorText(r, name))
+                        is ApiResult.Err -> it?.copy(finished = true, ok = false, result = if (r.code == -1) r.message else if (r.code == 400) "That isn't a .zip Orbithread can read: ${r.message}" else errorText(r, name))
                     }
                 }
             } catch (e: CancellationException) {

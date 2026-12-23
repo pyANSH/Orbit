@@ -54,7 +54,7 @@ func TestVoiceCallStarts(t *testing.T) {
 		t.Fatalf("no meeting after 16 s held: %+v", r)
 	}
 	card, ok := me.card(callCardID)
-	if !ok || card.Title != "Meeting detected" || card.Text != "Orbit is listening" || !card.Sticky || len(card.Buttons) != 1 ||
+	if !ok || card.Title != "Meeting detected" || card.Text != "Orbithread is listening" || !card.Sticky || len(card.Buttons) != 1 ||
 		card.Buttons[0].Label != "Cancel" {
 		t.Fatalf("card %+v", card)
 	}
@@ -167,7 +167,8 @@ func TestVoiceCallCancel(t *testing.T) {
 	}
 }
 
-// A meeting started by hand is never stopped by a call ending, and a call during it starts nothing.
+// A call during a meeting started by hand starts nothing; when it ends the island asks, and Keep going carries on
+// (unanswered it stops: TestMeetCallOver).
 func TestVoiceCallManual(t *testing.T) {
 	me := newMeetEnv(t, nil)
 	callStarts(me)
@@ -183,9 +184,10 @@ func TestVoiceCallManual(t *testing.T) {
 		t.Fatal("a detected card for a meeting started by hand")
 	}
 	c.hold(time.Minute)
-	if !me.v.meetOn() {
-		t.Fatal("the call's end stopped a meeting started by hand")
+	if card, _ := me.card(meetAskCardID); !me.v.meetOn() || card.Title != "The call ended" || card.Text != "Stop listening?" {
+		t.Fatalf("the call's end: on %v, card %+v", me.v.meetOn(), card)
 	}
+	me.srv.cardClicked(meetAskCardID, "keep")
 	// stopped by hand during a call that came while it was on: that call doesn't start one
 	c.hold(time.Minute, "Zoom")
 	me.v.meetStop("")
@@ -205,12 +207,12 @@ func TestVoiceCallSetting(t *testing.T) {
 	me.cfg.Update(func(cf *config.Config) error { cf.Privacy.PausedUntil = &until; return nil })
 	c.hold(time.Minute, "Zoom")
 	if me.v.meetOn() {
-		t.Fatal("started while Orbit is paused")
+		t.Fatal("started while Orbithread is paused")
 	}
 	me.cfg.Update(func(cf *config.Config) error { cf.Privacy.PausedUntil = nil; return nil })
 	c.hold(2*time.Second, "Zoom")
 	if !me.v.meetOn() {
-		t.Fatal("didn't start once Orbit isn't paused")
+		t.Fatal("didn't start once Orbithread isn't paused")
 	}
 	me.v.meetStop("")
 

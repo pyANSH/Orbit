@@ -133,4 +133,22 @@ class SmartHomeTest {
         assertEquals("""{"toggle":false,"locked":true}""", encodeJson(HomeCommand(locked = true)))
         assertEquals("""{"toggle":false,"target":21.5}""", encodeJson(HomeCommand(target = 21.5)))
     }
+
+    @Test fun protectedDevicesAskBeforeTurningOff() {
+        val on = HomeDevice("p1", "Fridge", kind = SmartHome.PLUG, protected = true, state = HomeDeviceState("p1", online = true, on = true))
+        assertTrue(SmartHome.needsConfirm(on, HomeCommand(on = false)))
+        assertTrue(SmartHome.needsConfirm(on, HomeCommand(toggle = true)))
+        assertFalse(SmartHome.needsConfirm(on, HomeCommand(on = false, confirm = true)))
+        assertFalse(SmartHome.needsConfirm(on, HomeCommand(on = true)))
+        assertFalse(SmartHome.needsConfirm(on, HomeCommand(brightness = 10)))
+        assertFalse(SmartHome.needsConfirm(on.copy(protected = null), HomeCommand(on = false)))
+        assertFalse(SmartHome.needsConfirm(on.copy(state = on.state?.copy(on = false)), HomeCommand(toggle = true)))
+        assertEquals("Fridge is protected", SmartHome.protectedTitle(on))
+        assertTrue(SmartHome.protectedRefusal(409, "Fridge is protected. Turning it off needs the user's confirmation"))
+        assertFalse(SmartHome.protectedRefusal(409, "home isn't running"))
+        // the flag comes from the PC; confirm goes with the command
+        val d = OrbitJson.decodeFromString<HomeDevice>("""{"id":"p1","name":"Fridge","kind":"plug","protected":true}""")
+        assertEquals(true, d.protected)
+        assertTrue(OrbitJson.encodeToString(HomeCommand.serializer(), HomeCommand(on = false, confirm = true)).contains("\"confirm\":true"))
+    }
 }

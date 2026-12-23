@@ -138,7 +138,7 @@ export const saveUrlGet = (dev: string, id: string) => `${photoUrl(dev, id)}?ori
 export function photosError(status: number, msg: string, phone: string): { text: string; retry: boolean } {
   if (status === 404 && /paired phone/.test(msg)) return { text: `${phone} isn’t paired with this PC any more.`, retry: false };
   if (status === 403) return { text: msg || `${phone} doesn’t share its photos with this PC.`, retry: true };
-  if (status === 409) return { text: msg || `Orbit on ${phone} needs photo access.`, retry: true };
+  if (status === 409) return { text: msg || `Orbithread on ${phone} needs photo access.`, retry: true };
   if (status === 504) return { text: msg || `${phone} didn’t answer.`, retry: true };
   if (status === 501) return { text: msg || `${phone} can’t do that.`, retry: false };
   return { text: msg || 'That didn’t work. Try again.', retry: true };

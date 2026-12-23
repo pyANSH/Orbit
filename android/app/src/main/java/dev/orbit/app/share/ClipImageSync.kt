@@ -135,7 +135,7 @@ object ClipImageSync {
         f.writeBytes(png)
         scope.launch { delay(KEEP_MS); f.delete() } // replaced sooner by the next one
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
-        ClipData(ClipDescription("Orbit", arrayOf(ClipImages.MIME)), ClipData.Item(uri)).apply {
+        ClipData(ClipDescription("Orbithread", arrayOf(ClipImages.MIME)), ClipData.Item(uri)).apply {
             if (Build.VERSION.SDK_INT >= 34) description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_REMOTE_DEVICE, true) }
         }
     }.getOrNull()

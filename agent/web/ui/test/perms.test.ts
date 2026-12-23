@@ -37,13 +37,25 @@ describe('permissions', () => {
     expect(phone.find((r) => r.name === 'power')!.value).toBe('allow');
     expect(phone.find((r) => r.name === 'files')!.value).toBe('');
     const other = phone.filter((r) => r.other).map((r) => r.name);
-    expect(other).toEqual(['relay']);
+    expect(other).toEqual(['relay', 'heavy_work', 'agent_jobs']);
     // saved commands start programs from a phone too, so phones list that permission with the rest
     expect(phone.find((r) => r.name === 'commands')!.other).toBe(false);
     expect(phone.slice(-other.length).map((r) => r.name)).toEqual(other);
     const pc = permRows(ALL, {}, { pc: true });
-    expect(pc.filter((r) => r.other).map((r) => r.name)).toEqual(['mic', 'listen', 'run_saved']);
+    expect(pc.filter((r) => r.other).map((r) => r.name)).toEqual(['listen', 'run_saved']);
     expect(pc).toHaveLength(ALL.length);
+  });
+  test('mic covers the camera too: a phone’s microphone or camera, a PC’s camera', () => {
+    const row = (pc: boolean) => permRows(ALL, { mic: 'ask' }, { pc, here: 'this Mac' }).find((r) => r.name === 'mic')!;
+    expect(row(false)).toMatchObject({ value: 'ask', other: false, text: { label: 'Its microphone or camera, here' } });
+    expect(row(true)).toMatchObject({ value: 'ask', other: false, text: { label: 'Its camera, here' } });
+    for (const pc of [true, false]) {
+      expect(row(pc).text.hint).toMatch(/webcam.*this Mac|this Mac.*webcam/);
+      expect(row(pc).text.hint).not.toMatch(/\{here\}/);
+    }
+  });
+  test('writing to AI agents is a permission of its own, for phones and PCs', () => {
+    for (const pc of [true, false]) expect(permRows(['agent_prompt'], { agent_prompt: 'deny' }, { pc })[0]).toMatchObject({ value: 'deny', other: false, text: { label: 'Write to AI agents' } });
   });
   test('summary and decisions', () => {
     const rows = permRows(['power', 'media', 'files', 'ring'], { power: 'allow', media: 'allow', files: 'deny', ring: 'ask' }, { pc: false });

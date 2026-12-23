@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import dev.orbit.launcher.apps.AppKeys
 import dev.orbit.launcher.apps.DrawerMode
 import dev.orbit.launcher.apps.History
 import dev.orbit.launcher.home.Hand
@@ -40,6 +41,7 @@ class PrefsStore private constructor(private val app: Context) {
             LauncherPrefs(
                 deckMode = p[DECK_MODE] ?: false,
                 sidewaysDeck = p[SIDEWAYS_DECK] ?: true,
+                deckOneHz = p[DECK_ONE_HZ] ?: false,
                 deckAwake = p[DECK_AWAKE] ?: true,
                 keyPictures = PrefsCodec.keyPictures(p[KEY_PICTURES]),
                 sections = PrefsCodec.sections(p[SECTIONS]),
@@ -68,6 +70,7 @@ class PrefsStore private constructor(private val app: Context) {
 
     fun setDeckMode(on: Boolean) = write { it[DECK_MODE] = on }
     fun setSidewaysDeck(on: Boolean) = write { it[SIDEWAYS_DECK] = on }
+    fun setDeckOneHz(on: Boolean) = write { it[DECK_ONE_HZ] = on }
     fun setDeckAwake(on: Boolean) = write { it[DECK_AWAKE] = on }
 
     /** Puts [picture] on the deck key [key] (null takes it off), read and written in one step. */
@@ -98,8 +101,14 @@ class PrefsStore private constructor(private val app: Context) {
         Suggest.launched(h, key, minutes, Suggest.slot(java.time.LocalDateTime.now()))
     }
 
-    /** Forgets apps that are not installed any more ([installed] keys), and what is older than 60 days. Writes only when that changes something. */
-    fun pruneHistory(installed: Set<String>) = history { _, h -> Suggest.recent(Suggest.prune(h, installed), System.currentTimeMillis() / 60_000L) }
+    /**
+     * Forgets the apps of the [gone] packages (uninstalled), and what is older than 60 days. Writes only when that
+     * changes something. Only an uninstall forgets: an app missing from one read of the list keeps its history.
+     */
+    fun pruneHistory(gone: Set<String>) = history { _, h ->
+        val known = h.apps.keys + h.follows.keys + h.follows.values.flatMap { it.keys } + listOfNotNull(h.lastKey)
+        Suggest.recent(Suggest.prune(h, known.filterNot { AppKeys.pkg(it) in gone }.toSet()), System.currentTimeMillis() / 60_000L)
+    }
 
     /** Changes the Routines settings, read and written in one step. */
     fun setRoutine(change: (RoutineSettings) -> RoutineSettings) = write { p -> p[ROUTINE] = RoutineCodec.encode(change(RoutineCodec.decode(p[ROUTINE]))) }
@@ -124,6 +133,7 @@ class PrefsStore private constructor(private val app: Context) {
     companion object {
         private val DECK_MODE = booleanPreferencesKey("deck_mode")
         private val SIDEWAYS_DECK = booleanPreferencesKey("sideways_deck")
+        private val DECK_ONE_HZ = booleanPreferencesKey("deck_one_hz")
         private val DECK_AWAKE = booleanPreferencesKey("deck_awake")
         private val KEY_PICTURES = stringPreferencesKey("key_pictures")
         private val SECTIONS = stringPreferencesKey("sections")

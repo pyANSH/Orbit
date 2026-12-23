@@ -476,7 +476,7 @@ garbage line with no time
 2026/12/08 09:20:00 voice: meeting ended (the call ended): 3 lines, 0 echoes left out, 1 stretches dropped
 2026/12/08 09:25:00 voice: meeting ended (stopped): 0 lines, 0 echoes left out, 0 stretches dropped
 2026/12/08 10:00:00 voice: asked Claude in a meeting: answered in 2.5s
-2026/12/08 10:01:00 voice: Claude answered a sentence Orbit didn't know: answered in 900ms
+2026/12/08 10:01:00 voice: Claude answered a sentence Orbithread didn't know: answered in 900ms
 2026/12/08 10:02:00 dictation: cleaned up by Claude in 1.2s
 2026/12/08 10:03:00 dictation: cleaned up by Claude in nonsense
 2026/12/08 10:04:00 voice: asked Claude "x": answered in 5h

@@ -118,7 +118,7 @@ func macKnock(gw netip.Addr) {
 	macKnocked.at, macKnocked.logged = time.Now(), true
 	macKnocked.Unlock()
 	if first {
-		log.Printf("home network: this Mac doesn't tell Orbit its router's address yet, so it can't tell this network from another")
+		log.Printf("home network: this Mac doesn't tell Orbithread its router's address yet, so it can't tell this network from another")
 	}
 	go func() {
 		c, err := net.DialTimeout("udp4", netip.AddrPortFrom(gw, 9).String(), time.Second)

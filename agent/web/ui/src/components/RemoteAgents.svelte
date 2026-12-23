@@ -40,7 +40,7 @@
   {#if adding}
     <div class="box">
       <label class="ck"><input type="checkbox" bind:checked={ring} /> Can ring my phone (<span class="mono">call_me</span>)</label>
-      <label class="ck"><input type="checkbox" bind:checked={notes} /> Can read and write Orbit Notes</label>
+      <label class="ck"><input type="checkbox" bind:checked={notes} /> Can read and write Orbithread Notes</label>
       <small>Messages, questions, reports, alerts, island cards and hook approvals are always allowed. It never gets {host.here}’s files, screen, clipboard, texts or devices.</small>
       <div class="acts"><button type="button" class="btn sm primary press" disabled={busy} onclick={showCode}>Show the code</button><button type="button" class="btn sm press" onclick={() => (adding = false)}>Cancel</button></div>
     </div>
@@ -59,8 +59,8 @@
         <HoldButton cls="ib sm" label={`remove ${a.name}`} onconfirm={() => run(() => remoteAgents.remove(a.id), `${a.name} removed`)}><Icon name="trash" size={15} /></HoldButton></div>
       <div class="sw"><span class="grow">Can ring my phone</span>
         <button type="button" class="switch" role="switch" aria-checked={a.ring} aria-label={`${a.name} may ring my phone`} disabled={busy} onclick={() => run(() => remoteAgents.patch(a.id, { ring: !a.ring }))}></button></div>
-      <div class="sw"><span class="grow">Can use Orbit Notes</span>
-        <button type="button" class="switch" role="switch" aria-checked={a.notes} aria-label={`${a.name} may use Orbit Notes`} disabled={busy} onclick={() => run(() => remoteAgents.patch(a.id, { notes: !a.notes }))}></button></div>
+      <div class="sw"><span class="grow">Can use Orbithread Notes</span>
+        <button type="button" class="switch" role="switch" aria-checked={a.notes} aria-label={`${a.name} may use Orbithread Notes`} disabled={busy} onclick={() => run(() => remoteAgents.patch(a.id, { notes: !a.notes }))}></button></div>
       {#if list?.host}<small class="hint">There: <span class="mono">{mcpCommand(list.host)}</span> · <span class="mono">{hookCommand(list.host)}</span></small>{/if}
     </div>
   {/each}

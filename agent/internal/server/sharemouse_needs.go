@@ -65,14 +65,14 @@ func demoNeeds() []platform.ShareNeed {
 	switch shareGOOS {
 	case "darwin":
 		return []platform.ShareNeed{
-			{ID: "mac-accessibility", Action: "open", Text: "Allow Orbit to control this Mac: System Settings → Privacy & Security → Accessibility, turn on Orbit."},
-			{ID: "mac-input-monitoring", Action: "open", Text: "Allow Orbit to read the keyboard and mouse: System Settings → Privacy & Security → Input Monitoring, turn on Orbit."},
+			{ID: "mac-accessibility", Action: "open", Text: "Allow Orbithread to control this Mac: System Settings → Privacy & Security → Accessibility, turn on Orbithread."},
+			{ID: "mac-input-monitoring", Action: "open", Text: "Allow Orbithread to read the keyboard and mouse: System Settings → Privacy & Security → Input Monitoring, turn on Orbithread."},
 		}
 	case "windows":
 		return nil
 	}
 	return []platform.ShareNeed{{ID: "linux-input", Action: "copy",
-		Text:    "Orbit needs to read and hold this PC's keyboard and mouse while they're used on another device. Run this command once in a terminal (it asks for your password). It lets the programs you run read the keyboard and mouse while you're signed in at this PC.",
+		Text:    "Orbithread needs to read and hold this PC's keyboard and mouse while they're used on another device. Run this command once in a terminal (it asks for your password). It lets the programs you run read the keyboard and mouse while you're signed in at this PC.",
 		Command: `printf '%s\n' 'SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_KEYBOARD}=="1", TAG+="uaccess"' 'SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_MOUSE}=="1", TAG+="uaccess"' 'SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHPAD}=="1", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-orbit-input.rules >/dev/null && sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=input --action=change`}}
 }
 
@@ -157,7 +157,7 @@ func (s *Server) fixShareMouse(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil || strings.TrimSpace(in.ID) == "" {
-		writeErr(w, http.StatusBadRequest, "Orbit couldn't read that.")
+		writeErr(w, http.StatusBadRequest, "Orbithread couldn't read that.")
 		return
 	}
 	if !s.shareCan() {
@@ -186,7 +186,7 @@ func (s *Server) fixShareMouse(w http.ResponseWriter, r *http.Request) {
 		s.shareNeedsRead()
 	} else if err := st.host.Fix(in.ID); err != nil {
 		logf("sharemouse: couldn't open the settings for %s: %v", in.ID, err)
-		writeErr(w, http.StatusBadRequest, "Orbit couldn’t open that settings page. Open the system settings and allow Orbit there.")
+		writeErr(w, http.StatusBadRequest, "Orbithread couldn’t open that settings page. Open the system settings and allow Orbithread there.")
 		return
 	}
 	writeJSON(w, http.StatusOK, s.smView())

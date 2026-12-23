@@ -22,7 +22,7 @@ import (
 // running netsh.exe through one UAC prompt (the direct build's rule, the home network rule).
 
 const (
-	appName      = "Orbit"
+	appName      = "Orbit" // the internal name (registry values, rules, folders); shown to people: DisplayName
 	fwRulesKey   = `SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules`
 	tailnetCIDRs = "100.64.0.0/10,fd7a:115c:a1e0::/48"
 )

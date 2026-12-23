@@ -640,7 +640,7 @@ func TestPopoutLaunchKeepsUnlock(t *testing.T) {
 		t.Fatalf("pop-out launch: locked %v", locked)
 	}
 	if get(ck) != 200 {
-		t.Fatal("the Orbit window's own session locked")
+		t.Fatal("the Orbithread window's own session locked")
 	}
 }
 

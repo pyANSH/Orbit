@@ -13,6 +13,20 @@ import (
 // file stub clipStorage themselves.
 func TestMain(m *testing.M) {
 	clipStorage = func(*Server) (string, clipVault) { return "", nil }
+	deckClaudeFile = func() string { return "" }
 	hookPollGone = time.Hour // tests that ask permission don't poll all the time; TestAgentHookAbandoned lowers it
-	os.Exit(m.Run())
+	code := 1
+	func() {
+		// nor the notes: a server without a vault folder of its own would write to the developer's real vault
+		if os.Getenv("ORBIT_WORK_ROLE") == "" { // (those processes have a home of their own: work_real_test.go)
+			dir, err := os.MkdirTemp("", "orbit-test-vault")
+			if err != nil {
+				panic(err)
+			}
+			defer os.RemoveAll(dir)
+			defaultVaultDir = func() string { return dir }
+		}
+		code = m.Run()
+	}()
+	os.Exit(code)
 }

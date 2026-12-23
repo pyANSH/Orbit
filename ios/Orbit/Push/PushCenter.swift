@@ -80,8 +80,8 @@ struct RelayClient {
         return data
     }
 
-    func register(token: String, env: String) async throws {
-        let r = RelayRegistration(key: Base64URL.encode(key.publicKey.rawRepresentation), env: env, token: token)
+    func register(token: String, voip: String?, env: String) async throws {
+        let r = RelayRegistration(key: Base64URL.encode(key.publicKey.rawRepresentation), env: env, token: token, voipToken: voip)
         _ = try await send("PUT", "/v1/devices", body: try JSONEncoder().encode(r))
     }
 
@@ -103,6 +103,10 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
     private var token: String?
     /// Set by OrbitApp: the paired PCs and how to reach them.
     weak var store: Store?
+    /// The question a notification or a call was opened for ("<PC id>/<question id>"); Home shows it and clears this.
+    @Published var opened: String?
+    /// Something changed while a sync was running: it runs once more.
+    private var again = false
 
     override init() {
         on = defaults.bool(forKey: "push.on")
@@ -114,16 +118,43 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
     /// in the background for one; the APNs token is asked for again (iOS hands out a new one now and then, and the
     /// relay must have the current one).
     func launch() {
+        AppGroup.readSwitches() // iOS may start Orbithread for a push before Store exists
         UNUserNotificationCenter.current().delegate = self
-        if on { UIApplication.shared.registerForRemoteNotifications() }
+        guard on else { return }
+        UIApplication.shared.registerForRemoteNotifications()
+        AgentCallCenter.shared.start()
     }
 
-    /// The paired PC with this id, also before the home screen has made the store (a background launch).
-    private func client(_ pc: String) -> AgentClient? {
-        if let store, let a = store.agent(pc) { return store.client(a) }
-        guard let d = defaults.data(forKey: "agents"), let all = try? JSONDecoder().decode([PairedAgent].self, from: d),
-              let a = all.first(where: { $0.id == pc }) else { return nil }
-        return AgentClient(host: a.host, port: a.port, token: TokenStore.get(a.id), name: a.name)
+    func open(pc: String, id: String) { opened = pc + "/" + id }
+
+    /// A client for the paired PC with this id over the way it answers on (home network or Tailscale), also before the
+    /// home screen has made the store (a background launch).
+    func reach(_ pc: String) async -> AgentClient? {
+        let agents = store?.agents ?? defaults.data(forKey: "agents").flatMap { try? JSONDecoder().decode([PairedAgent].self, from: $0) } ?? []
+        guard let a = agents.first(where: { $0.id == pc }) else { return nil }
+        let home = store?.home ?? HomeNetwork()
+        return await PCRoute.reach(PCRoute.ways(a, token: TokenStore.get(a.id), links: home.enabled ? home.links[a.id] : nil))
+    }
+
+    /// A PC removed from this iPhone: it stops pushing and the relay forgets the pair's address. What fails here is
+    /// tried again by the next sync.
+    func forget(_ a: PairedAgent, client: AgentClient) {
+        guard on else { return }
+        let base = RelayURL.check(relay)
+        Task {
+            try? await client.deletePush()
+            guard let base, let k = PushSeeds.get(a.id), (try? await RelayClient(base: base, key: k).unregister()) != nil,
+                  store?.agent(a.id) == nil else { return } // paired again meanwhile
+            PushSeeds.delete(a.id)
+            PushPairs.save(PushPairs.all().filter { $0.value != a.id })
+        }
+    }
+
+    /// Paired (again): the PC starts without this iPhone's push key, even if nothing else changed.
+    func paired() {
+        guard on else { return }
+        defaults.removeObject(forKey: "push.synced")
+        Task { await sync(force: true) }
     }
 
     // MARK: switching
@@ -134,12 +165,12 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
             return
         }
         guard PushBoxKey.loadOrCreate() != nil else {
-            status = "This build of Orbit can't use push: it must be signed with push turned on (docs/spikes/IOS-PUSH.md)."
+            status = "This build of Orbithread can't use push: it must be signed with push turned on (docs/spikes/IOS-PUSH.md)."
             return
         }
         let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
         guard granted else {
-            status = "Allow notifications for Orbit in iPhone Settings first."
+            status = "Allow notifications for Orbithread in iPhone Settings first."
             return
         }
         relay = url.absoluteString
@@ -148,12 +179,14 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
         defaults.set(true, forKey: "push.on")
         status = "Waiting for Apple…"
         UIApplication.shared.registerForRemoteNotifications()
+        AgentCallCenter.shared.start()
     }
 
     func turnOff() async {
         on = false
         defaults.set(false, forKey: "push.on")
         UIApplication.shared.unregisterForRemoteNotifications()
+        AgentCallCenter.shared.stop()
         working = true
         if let store {
             for a in store.agents { try? await store.client(a).deletePush() }
@@ -179,19 +212,30 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
     }
 
     func failedToken(_ e: Error) {
-        status = "Apple didn't give Orbit a push address: \(e.localizedDescription)"
+        status = "Apple didn't give Orbithread a push address: \(e.localizedDescription)"
     }
 
     /// Registers this iPhone with the relay and every paired PC, and forgets PCs that were unpaired. Skipped when
     /// nothing changed since the last time (the same token, relay and PCs, under a day ago).
     func sync(force: Bool) async {
-        guard on, let token, let store, let base = RelayURL.check(relay), let box = PushBoxKey.loadOrCreate(), !working else { return }
+        guard on, let token, let store, let base = RelayURL.check(relay), let box = PushBoxKey.loadOrCreate() else { return }
+        guard !working else {
+            again = true
+            return
+        }
+        let voip = AgentCallCenter.shared.token
         let pcs = store.agents.map(\.id).sorted()
-        let stamp = ([token, base.absoluteString] + pcs).joined(separator: ",")
+        let stamp = ([token, voip ?? "-", base.absoluteString] + pcs).joined(separator: ",")
         if !force, defaults.string(forKey: "push.synced") == stamp,
            Date().timeIntervalSince1970 - defaults.double(forKey: "push.syncedAt") < 86400 { return }
         working = true
-        defer { working = false }
+        defer {
+            working = false
+            if again {
+                again = false
+                Task { await sync(force: false) }
+            }
+        }
         let env = APNsEnvironment.from(provision: Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision").flatMap { try? Data(contentsOf: $0) })
         var pairs = PushPairs.all()
         var problems: [String] = []
@@ -204,13 +248,13 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
         for a in store.agents {
             guard let k = PushSeeds.loadOrCreate(a.id) else { problems.append("\(a.name): the keychain refused the key"); continue }
             do {
-                try await RelayClient(base: base, key: k).register(token: token, env: env)
+                try await RelayClient(base: base, key: k).register(token: token, voip: voip, env: env)
                 let r = try await store.client(a).putPush(PushRegisterRequest(relay: base.absoluteString, key: Base64URL.encode(k.rawRepresentation),
                                                                               box: Base64URL.encode(box.publicKey.rawRepresentation)))
                 pairs[r.to] = a.id
-                if r.on == false { problems.append("Turn on iPhone push in Orbit on \(a.name) (Settings → Labs)") }
+                if r.on == false { problems.append("Turn on iPhone push in Orbithread on \(a.name) (Settings → Labs)") }
             } catch let e as APIError where e.status == 409 {
-                problems.append("Turn on iPhone push in Orbit on \(a.name) (Settings → Labs)")
+                problems.append("Turn on iPhone push in Orbithread on \(a.name) (Settings → Labs)")
             } catch {
                 problems.append("\(a.name): \(error.localizedDescription)")
             }
@@ -231,22 +275,47 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
         OrbitOff.isOff ? [] : [.banner, .list, .sound]
     }
 
-    /// An answer button or Reply: the answer goes to the PC that asked (iOS keeps Orbit running until it is sent).
-    /// A tapped link opens in the browser. Only what the sealed box says counts (PushBox.opened): a notification
-    /// whose box doesn't open (a relay's own, or one the extension didn't fill in) opens Orbit and nothing else.
+    /// An answer button or Reply: the answer goes to the PC that asked (iOS keeps Orbit running until it is sent), and
+    /// one that didn't get there says so. A tapped question opens, a tapped link opens in the browser. Only what the
+    /// sealed box says counts (PushBox.opened): a notification whose box doesn't open (a relay's own, or one the
+    /// extension didn't fill in) opens Orbit and nothing else.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let content = response.notification.request.content
         guard let m = PushBox.opened(userInfo: content.userInfo) else { return }
-        if let answer = PushNotification.answer(response) {
+        if let p = PushContent.of(m), let answer = PushNotification.answer(response, to: p) {
             // the buttons must be this question's own (its category is made from its options)
-            guard let p = PushContent.of(m), !p.category.isEmpty, content.categoryIdentifier == p.category else { return }
-            if let c = await client(m.pc) { _ = try? await c.answer(m.id, answer) }
+            guard !p.category.isEmpty, content.categoryIdentifier == p.category else { return }
+            await send(answer, to: m, content: content)
             return
         }
-        let link = m.k == "link" ? m.b.flatMap(URL.init(string:)) : nil
-        if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let link,
-           ["http", "https"].contains(link.scheme?.lowercased() ?? "") {
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+        if m.k == "question" || m.k == "call" {
+            await open(pc: m.pc, id: m.id)
+        } else if m.k == "link", let link = m.b.flatMap(URL.init(string:)), ["http", "https"].contains(link.scheme?.lowercased() ?? "") {
             _ = await UIApplication.shared.open(link)
         }
+    }
+
+    private func send(_ answer: String, to m: PushMessage, content: UNNotificationContent) async {
+        guard !AppGroup.readSwitches() else { return }
+        let pc = m.pn ?? "Your PC"
+        let failure: AnswerFailure
+        if let c = await reach(m.pc) {
+            do {
+                _ = try await c.answer(m.id, answer)
+                AgentCallCenter.shared.closed(pc: m.pc, id: m.id)
+                await store?.loadAgentMessages()
+                return
+            } catch { failure = AnswerFailure.of(error, pc: pc) }
+        } else {
+            failure = .notSent(Away.notHomeText(pc))
+        }
+        // The same question again with what went wrong; its buttons only while it can still be answered.
+        guard let n = content.mutableCopy() as? UNMutableNotificationContent else { return }
+        n.title = failure.closed ? "Too late to answer" : "Your answer wasn’t sent"
+        n.subtitle = m.t
+        n.body = failure.text(pc: pc)
+        if failure.closed { n.categoryIdentifier = "" }
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "answer." + m.id, content: n, trigger: nil))
     }
 }

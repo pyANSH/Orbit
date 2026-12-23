@@ -21,7 +21,7 @@ func installFlowLinux(f flags) (done bool, code int) { return false, 0 }
 func trayName() string { return "system tray (top bar)" }
 
 func uninstallText() string {
-	return "Stop Orbit from starting at login?\n\nThis disables and stops the orbit systemd user service and removes " +
+	return "Stop Orbithread from starting at login?\n\nThis disables and stops the orbit systemd user service and removes " +
 		"what `orbit install` copied to ~/.local. A package install stays: remove it with `sudo apt remove orbit`."
 }
 

@@ -86,7 +86,7 @@
             {/each}
           </select></div>
       {/each}
-      {#if g.title === 'Orbit' && shell?.launcher?.on && !off.has('quick-search')}<LauncherOpens />{/if}
+      {#if g.title === 'Orbithread' && shell?.launcher?.on && !off.has('quick-search')}<LauncherOpens />{/if}
       {#if g.title === 'Meetings' && v?.meeting.supported}
         <div class="row"><span class="grow">The Quick search shortcut answers in a meeting<small>{hotkeyHint(v.meeting)}</small></span>
           <button type="button" class="switch" role="switch" aria-checked={v.meeting.hotkey} aria-label="The Quick search shortcut answers in a meeting" disabled={busy} onclick={answers}></button></div>

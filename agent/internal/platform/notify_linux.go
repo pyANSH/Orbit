@@ -214,7 +214,7 @@ func notify(n Note, replaces uint32, onClose func()) uint32 {
 	}
 	var id uint32
 	if err := dbusCall(conn, notifyDest, notifyPath, notifyIface+".Notify", []any{&id},
-		"Orbit", replaces, icon, title, text, actions, hints, timeout); err != nil {
+		"Orbithread", replaces, icon, title, text, actions, hints, timeout); err != nil {
 		log.Printf("notifications: %v", err)
 		return 0
 	}

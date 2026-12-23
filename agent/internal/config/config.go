@@ -63,13 +63,15 @@ type Config struct {
 	DND            DNDExceptions       `json:"dnd,omitzero"`        // what still reaches this PC while Do Not Disturb is on (PROTOCOL 25.3)
 	Popups         Popups              `json:"popups"`              // which phone notifications also pop up as system notifications (PROTOCOL 33)
 	Theme          Theme               `json:"theme"`               // dashboard and island look (PROTOCOL 34)
-	// --- clipboard history, codes on the island (PROTOCOL 27); false = on ---
+	// --- clipboard history (PROTOCOL 27); false = on. Codes on the island have no PC setting (27.2) ---
 	ClipHistoryOff bool `json:"clipHistoryOff,omitempty"` // "Clipboard history" off
-	OtpIslandOff   bool `json:"otpIslandOff,omitempty"`   // "Show codes on the island" off
 	ClipImagesOff  bool `json:"clipImagesOff,omitempty"`  // images in clipboard sync and history off (PROTOCOL 41)
 	// --- end PROTOCOL 27 ---
 	// --- smart triggers (PROTOCOL 26) ---
 	Rules []Rule `json:"rules"` // this PC's rules (rules.go), at most MaxRules
+	// MeetingRoutines hand meetings to coding agents (PROTOCOL 66, meetroutines.go), at most MaxMeetingRoutines.
+	// Never in the settings file (they hold folders), never synced.
+	MeetingRoutines []MeetingRoutine `json:"meetingRoutines,omitempty"`
 	// --- end PROTOCOL 26 ---
 	// --- developer flow (PROTOCOL 28) ---
 	WatchDownloads bool `json:"watchDownloads"` // tell phones when a long download finishes (default on)
@@ -116,13 +118,8 @@ type Config struct {
 	// HomeOn: the feature "home" (Settings → Features, PROTOCOL 54), off until turned on. Its settings, devices and
 	// cameras live in <DataDir>/Home (internal/home), its secrets sealed beside them, not here.
 	HomeOn bool `json:"homeOn,omitempty"`
-	// ControlScreen: a full-screen page of controls on a second (small) display (PROTOCOL 55, controlscreen.go).
-	// Never synced.
-	ControlScreen ControlScreen `json:"controlScreen,omitzero"`
-	// Music: a visualizer, what's playing and mood themes while music plays (PROTOCOL 58, music.go). Never synced.
-	Music Music `json:"music,omitzero"`
-	// DeskClock: the control screen's page on the desktop behind the windows (PROTOCOL 58.6, deskclock.go). Never synced.
-	DeskClock DeskClock `json:"deskClock,omitzero"`
+	// The control screen (PROTOCOL 55), the music screen (PROTOCOL 58) and the desktop clock (PROTOCOL 58.6) were
+	// removed in 5.1.8: an older config's controlScreen, music and deskClock keys are ignored and go with the next save.
 	// RunCommands: commands saved on this PC that an allowed phone can start by id (PROTOCOL 57, runcommands.go).
 	// Written only by this PC's own dashboard. Never synced.
 	RunCommands RunCommands `json:"runCommands,omitzero"`
@@ -150,6 +147,8 @@ type ShareMouse struct {
 	Accept    bool         `json:"accept"`
 	Places    []SharePlace `json:"places,omitempty"`
 	Spots     []ShareSpot  `json:"spots,omitempty"`
+	// Layouts: what this PC knows of the other Windows PCs' displays, and how the person laid them out here.
+	Layouts []ShareLayout `json:"layouts,omitempty"`
 	// Sound: the PCs whose sound plays on this one while they are online (server/pcsound.go). Each mutes its own
 	// speakers meanwhile.
 	Sound []string `json:"sound,omitempty"`
@@ -165,6 +164,11 @@ type ShareMouse struct {
 	// Dim: the screens whose picture Orbit makes darker because their backlight can't be reached, and how far
 	// (platform.BrightResult.Key → 0..1). Such dimming ends with the process, so it is put back at the start.
 	Dim map[string]float64 `json:"dim,omitempty"`
+	// Pointer: the mouse pointer's size on every device while they are connected, 1..15 as Windows counts them (0: each
+	// device's own size). PointerAt (Unix milliseconds) is when a person last chose it here; between two Windows PCs the
+	// newest choice counts, a reset too (server/sharepointer.go).
+	Pointer   int   `json:"pointer,omitempty"`
+	PointerAt int64 `json:"pointerAt,omitempty"`
 	// Admin: for each Windows PC (device id), the key its admin password makes (PBKDF2 with that PC's salt and
 	// iterations), typed once on this PC. With it this PC answers that PC's admin helper, and its mouse and keyboard
 	// work on UAC prompts and windows run as administrator there (server/shareadmin.go). Only the key is kept.
@@ -190,13 +194,39 @@ type ShareSpot struct {
 	Off bool    `json:"off,omitempty"`
 }
 
+// ShareLayout is another Windows PC's displays (internal/sharemouse/around.go), all in that PC's own desktop pixels.
+// Own: as it last said them (Scale of its pixels to one of its units), so they are drawn, and phones stay at them,
+// while it is off. At: the corners a person gave them here, for as long as the PC has the displays For; with others
+// its own layout counts, and this one again when they are back.
+type ShareLayout struct {
+	ID    string       `json:"id"`
+	Scale float64      `json:"scale,omitempty"`
+	Own   []ShareRect  `json:"own,omitempty"`
+	For   []ShareRect  `json:"for,omitempty"`
+	At    []SharePoint `json:"at,omitempty"`
+}
+
+// ShareRect is one display, SharePoint its top left corner.
+type ShareRect struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+	W int `json:"w"`
+	H int `json:"h"`
+}
+
+type SharePoint struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+
 // SharePlace is one placed device: on screen index Screen, side Edge (left | right | top | bottom), At pixels from
-// the start of that edge.
+// the start of that edge. On: the other PC whose display Screen is; "" = one of this PC's own.
 type SharePlace struct {
 	ID     string `json:"id"`
 	Screen int    `json:"screen"`
 	Edge   string `json:"edge"`
 	At     int    `json:"at"`
+	On     string `json:"on,omitempty"`
 }
 
 // MaxSharePlaces is an abuse bound on the arrangement, not a device limit (PROTOCOL 51.1, 52): any number of PCs
@@ -258,6 +288,13 @@ type AgentPrefs struct {
 	Ladder map[string]Ladder `json:"ladder,omitempty"`
 	// PresencePushOff: agents aren't told when the user leaves the PC or comes back (presence push).
 	PresencePushOff bool `json:"presencePushOff,omitempty"`
+	// MorningOff: no Morning card after the quiet hours (docs/PROTOCOL.md 63); the count card shows instead.
+	MorningOff bool `json:"morningOff,omitempty"`
+	// Talk: the user may write to an agent's session from the dashboard and from devices with the agent_prompt
+	// permission. Content: Orbit keeps a session's code changes, command output and replies, in memory. Both off by
+	// default (PROTOCOL 62).
+	Talk    bool `json:"talk,omitempty"`
+	Content bool `json:"content,omitempty"`
 }
 
 // Ladder is the highest step per urgency: LadderIsland, LadderNotify or LadderRing ("" = LadderRing, the default).
@@ -332,6 +369,31 @@ const (
 // IsMuted: name is one of the muted agents ("" never is).
 func (a AgentPrefs) IsMuted(name string) bool {
 	return name != "" && slices.ContainsFunc(a.Muted, func(m string) bool { return strings.EqualFold(m, name) })
+}
+
+// OwnAgentName is what this PC's own MCP connection is called in the inbox and the Agents settings. Up to 5.1 it was
+// oldOwnAgentName; mutes and ladders are kept by name, so renameOwn carries them over.
+const (
+	OwnAgentName    = "Orbithread MCP"
+	oldOwnAgentName = "Orbit MCP"
+)
+
+func (a *AgentPrefs) renameOwn() (changed bool) {
+	for i, m := range a.Muted {
+		if strings.EqualFold(m, oldOwnAgentName) {
+			a.Muted[i], changed = OwnAgentName, true
+		}
+	}
+	for n, l := range a.Ladder {
+		if strings.EqualFold(n, oldOwnAgentName) {
+			delete(a.Ladder, n)
+			if _, ok := a.Ladder[OwnAgentName]; !ok {
+				a.Ladder[OwnAgentName] = l
+			}
+			changed = true
+		}
+	}
+	return changed
 }
 
 // Vault is Orbit Notes' settings (docs/NOTES.md 1, 4).
@@ -923,7 +985,7 @@ func Memory(c Config) *Store {
 		c.Island = defaults().Island
 		c.Island.newLook()
 	}
-	if sm := c.ShareMouse; !sm.On && !sm.Clipboard && !sm.Accept && sm.Places == nil && sm.Spots == nil && sm.Sound == nil &&
+	if sm := c.ShareMouse; !sm.On && !sm.Clipboard && !sm.Accept && sm.Places == nil && sm.Spots == nil && sm.Layouts == nil && sm.Sound == nil &&
 		!sm.BrightOff && sm.Dim == nil && sm.Admin == nil && sm.SoundVol == nil {
 		c.ShareMouse = defaults().ShareMouse
 	}
@@ -1069,7 +1131,7 @@ func (c *Config) fillDefaults(created bool) (changed bool) {
 	set(created, c.Island.newLook) // a new install's island: one look per OS (docs/SYNC.md 2f)
 	set(strings.TrimSpace(c.Name) == "", func() {
 		if c.Name = platform.Hostname(); c.Name == "" {
-			c.Name = "Orbit"
+			c.Name = "Orbithread"
 		}
 	})
 	set(c.Kind != "pc" && c.Kind != "laptop", func() {
@@ -1119,11 +1181,9 @@ func (c *Config) fillDefaults(created bool) (changed bool) {
 	set(c.fixRemoteAgents(), func() {}) // PROTOCOL 46
 	set(c.dropRetired(), func() {})     // features removed in 5.1
 	set(c.Agents.Questions != "" && c.Agents.Questions != QuestionsOrbit, func() { c.Agents.Questions = "" })
+	set(c.Agents.renameOwn(), func() {})
 	set(c.fixCoding(), func() {})
-	set(c.ControlScreen.fix(), func() {}) // PROTOCOL 55
-	set(c.Music.fix(), func() {})         // PROTOCOL 58
-	set(c.DeskClock.fix(), func() {})     // PROTOCOL 58.6
-	set(c.RunCommands.fix(), func() {})   // PROTOCOL 57
+	set(c.RunCommands.fix(), func() {}) // PROTOCOL 57
 	set(c.AdbPath != "" && !adb.ValidConfigPath(c.AdbPath, runtime.GOOS), func() { c.AdbPath = "" })
 	for id, ep := range c.Adb {
 		set(id == "" || len(id) > maxDeviceIDLen || !adb.ValidSerial(ep), func() { delete(c.Adb, id) })
@@ -1243,6 +1303,7 @@ func (c Config) clone() Config {
 	out.PCShots.Targets = slices.Clone(c.PCShots.Targets)
 	out.ShareMouse.Places = slices.Clone(c.ShareMouse.Places)
 	out.ShareMouse.Spots = slices.Clone(c.ShareMouse.Spots)
+	out.ShareMouse.Layouts = slices.Clone(c.ShareMouse.Layouts) // (a layout's displays are never changed in place)
 	out.ShareMouse.Sound = slices.Clone(c.ShareMouse.Sound)
 	out.ShareMouse.Dim = maps.Clone(c.ShareMouse.Dim)
 	out.ShareMouse.SoundVol = maps.Clone(c.ShareMouse.SoundVol)
@@ -1269,7 +1330,8 @@ func (c Config) clone() Config {
 		}
 		out.Devices[i] = d
 	}
-	out.Rules = CloneRules(c.Rules) // PROTOCOL 26
+	out.Rules = CloneRules(c.Rules)                        // PROTOCOL 26
+	out.MeetingRoutines = CloneRoutines(c.MeetingRoutines) // PROTOCOL 66
 	// PROTOCOL 25
 	out.DND, out.Island.Meetings = c.DND.clone(), cloneBool(c.Island.Meetings)
 	out.Popups.Apps = slices.Clone(c.Popups.Apps) // PROTOCOL 33
@@ -1279,8 +1341,7 @@ func (c Config) clone() Config {
 		l := *c.AgentLink
 		out.AgentLink = &l
 	}
-	out.RemoteAgents = slices.Clone(c.RemoteAgents)           // PROTOCOL 46
-	out.ControlScreen.Layout = c.ControlScreen.Layout.clone() // PROTOCOL 55.2
+	out.RemoteAgents = slices.Clone(c.RemoteAgents) // PROTOCOL 46
 	out.Island.TimerPill = cloneBool(c.Island.TimerPill)
 	out.Island.BatteryRing, out.Island.FloatShortcuts = cloneBool(c.Island.BatteryRing), cloneBool(c.Island.FloatShortcuts)
 	out.Island.ListenButtons = cloneBool(c.Island.ListenButtons)
@@ -1292,6 +1353,7 @@ func (c Config) clone() Config {
 	out.Voice.Mid = cloneBool(c.Voice.Mid)
 	// PROTOCOL 49.7
 	out.Voice.Claude = c.Voice.Claude.clone()
+	out.Voice.Work = c.Voice.Work.clone()
 	out.CodingMode = c.CodingMode.Clone()
 	if c.MeetingWake != nil { // PROTOCOL 39
 		w := *c.MeetingWake

@@ -76,7 +76,7 @@ func (m *mirror) reply(l string) {
 
 var (
 	errAskTimeout = errors.New("the phone didn't answer in time")
-	errOldApp     = errors.New("Orbit on the phone is too old for this — update it")
+	errOldApp     = errors.New("Orbithread on the phone is too old for this — update it")
 )
 
 // ask writes one question and passes each answer line to each until it returns done (or an error).

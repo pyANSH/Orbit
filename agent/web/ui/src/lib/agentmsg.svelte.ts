@@ -17,9 +17,13 @@ export interface AgentMsg {
   state: AgentState; answer?: string; answeredBy?: string; answeredAt?: string; expires?: string; note?: string; device: string; created: string; read: boolean;
   quiet?: boolean; // it came in the quiet hours, during a pause or from a muted agent: in the inbox only
   tool?: string; // a permission request from an agent's hook (PROTOCOL 42.2): the tool
-  session?: string; // the live session it came from, when Orbit knows (PROTOCOL 42): the control screen's card for it
+  session?: string; // the live session it came from, when Orbit knows (PROTOCOL 42)
   open?: AgentOpen; // the agent's chat in its app, to go back to (PROTOCOL 42.6): "Open in T3 Code"
+  // A form (PROTOCOL 67): several questions answered together. details is the agent's own text (body is written for
+  // apps without forms); answers: one per question once answered ('' = not answered, from an app without forms).
+  questions?: AgentQuestion[]; details?: string; answers?: string[];
 }
+export interface AgentQuestion { question: string; details?: string; options: string[]; allowText: boolean }
 // AgentOpen: what the PC opens for "Open in T3 Code". The PC builds the link itself; the dashboard only shows the label.
 export interface AgentOpen { kind: string; label: string; web?: string }
 // OPEN_KINDS: the apps the PC can open (its own table, PROTOCOL 42.6), with their default label.
@@ -42,6 +46,18 @@ const str = (v: unknown, max = 200000) => (typeof v === 'string' ? v.slice(0, ma
 const time = (v: unknown) => (typeof v === 'string' && !v.startsWith('0001-') && !isNaN(Date.parse(v)) ? v : ''); // Go's zero time = none
 export const ms = (iso: string | undefined) => (iso ? Date.parse(iso) || 0 : 0);
 
+// normQuestions: a form's questions → well-formed ones (at most 8), or undefined for an ordinary question.
+export function normQuestions(v: unknown): AgentQuestion[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = v.slice(0, 8).flatMap((x): AgentQuestion[] => {
+    const q = x as Record<string, unknown> | null;
+    if (!q || typeof q !== 'object' || !str(q.question, 300).trim()) return [];
+    const options = Array.isArray(q.options) ? q.options.filter((o): o is string => typeof o === 'string' && !!o.trim()).slice(0, 6) : [];
+    return [{ question: str(q.question, 300), ...(str(q.details, 2000) ? { details: str(q.details, 2000) } : {}), options, allowText: q.allowText === true || !options.length }];
+  });
+  return out.length ? out : undefined;
+}
+
 // normMsg: one message as the agent sends it → a well-formed AgentMsg, or null when it isn't one.
 export function normMsg(v: unknown): AgentMsg | null {
   const m = v as Record<string, unknown> | null;
@@ -58,7 +74,13 @@ export function normMsg(v: unknown): AgentMsg | null {
     ...(str(m.tool, 80) ? { tool: str(m.tool, 80) } : {}),
     ...(str(m.session, 200) ? { session: str(m.session, 200) } : {}),
     ...(normOpen(m.open) ? { open: normOpen(m.open) } : {}),
+    ...(kind === 'question' && normQuestions(m.questions) ? { questions: normQuestions(m.questions), details: str(m.details), answers: Array.isArray(m.answers) ? m.answers.map((a) => str(a, 4000)) : [] } : {}),
   };
+}
+
+// formReady: every question of a form has an answer (a button picked, or text typed where it's allowed).
+export function formReady(qs: AgentQuestion[], answers: string[]): boolean {
+  return qs.length > 0 && qs.every((q, i) => { const a = (answers[i] || '').trim(); return !!a && (q.allowText || q.options.includes(a)); });
 }
 export const normList = (v: unknown): AgentMsg[] => sortNewest((Array.isArray(v) ? v : []).map(normMsg).filter((m): m is AgentMsg => !!m));
 export const sortNewest = (l: AgentMsg[]) => [...l].sort((a, b) => ms(b.created) - ms(a.created) || (a.id < b.id ? 1 : -1));
@@ -218,6 +240,8 @@ export const leaveAll = () => { agents.queue = []; agents.pinned = ''; };
 
 const put = (m: AgentMsg | null) => { if (m) { agents.list = upsert(agents.list, m); agents.unread = unreadCount(agents.list); } return m; };
 export const answerMsg = async (id: string, answer: string) => put(normMsg(await post(`/api/agent/messages/${enc(id)}/answer`, { answer })));
+// answerForm: a form's answers, one per question, sent together.
+export const answerForm = async (id: string, answers: string[]) => put(normMsg(await post(`/api/agent/messages/${enc(id)}/answer`, { answers: answers.map((a) => a.trim()) })));
 // openInApp: the PC opens the agent's chat in its app (wakes the screen; a locked PC opens it after sign-in). → the line to show.
 export async function openInApp(id: string): Promise<string> {
   const r = await post(`/api/agent/messages/${enc(id)}/open`, {});
@@ -248,11 +272,11 @@ export async function deleteAllMsgs() {
 }
 
 // ---- live sessions (docs/PROTOCOL.md 42): agents Orbit heard from through hooks or MCP — "Running now" ----
-export type SessionState = 'idle' | 'working' | 'needs' | 'done';
+export type SessionState = 'idle' | 'working' | 'needs' | 'done' | 'ended'; // ended: it can be continued (PROTOCOL 62)
 // A step: a tool that ran (its one line: the command, the file) or what the user asked (PROTOCOL 42.4).
 export interface SessionStep { at: string; kind: 'tool' | 'prompt'; tool: string; text: string }
 export interface AgentSession { id: string; agent: string; project: string; state: SessionState; detail: string; source: 'hook' | 'mcp'; started: string; updated: string; steps: SessionStep[] }
-const SSTATES = ['idle', 'working', 'needs', 'done'];
+const SSTATES = ['idle', 'working', 'needs', 'done', 'ended'];
 // normSteps: a session's steps as Orbit sends them (oldest first) → well-formed ones, at most 20.
 export function normSteps(v: unknown): SessionStep[] {
   return (Array.isArray(v) ? v : []).flatMap((x): SessionStep[] => {
@@ -278,7 +302,7 @@ export function normSession(v: unknown): AgentSession | null {
   };
 }
 // sortSessions: needs you first, then working, ready, done; the latest first within each.
-const SRANK: Record<SessionState, number> = { needs: 0, working: 1, idle: 2, done: 3 };
+const SRANK: Record<SessionState, number> = { needs: 0, working: 1, idle: 2, done: 3, ended: 4 };
 export const normSessions = (v: unknown): AgentSession[] => (Array.isArray(v) ? v : []).map(normSession).filter((s): s is AgentSession => !!s)
   .sort((a, b) => SRANK[a.state] - SRANK[b.state] || ms(b.updated) - ms(a.updated) || (a.id < b.id ? -1 : 1));
 // sessionLabel: the chip on a "Running now" row.
@@ -287,16 +311,23 @@ export function sessionLabel(s: AgentSession): { text: string; tone: Tone } {
     case 'needs': return { text: 'Needs you', tone: 'wait' };
     case 'working': return { text: 'Working', tone: 'info' };
     case 'idle': return { text: 'Ready', tone: 'muted' };
+    case 'ended': return { text: 'Ended', tone: 'muted' };
     default: return { text: 'Done', tone: 'ok' };
   }
 }
 export const needsCount = (l: AgentSession[]) => l.filter((s) => s.state === 'needs').length;
 
-export const sessions = $state({ list: [] as AgentSession[], loaded: false });
+export const sessions = $state({ list: [] as AgentSession[], ended: [] as AgentSession[], loaded: false });
+// talkNews: the session whose page has news (the live "agenttalk" event, PROTOCOL 62): its open page reads it again.
+export const talkNews = $state({ id: '', n: 0 });
+export function onTalkEvent(data: unknown) {
+  const id = (data as { session?: unknown } | null)?.session;
+  if (typeof id === 'string') { talkNews.id = id; talkNews.n++; }
+}
 export async function loadSessions() {
   try {
     const r = await api('/api/agent/sessions', { timeout: 8000, raw: true });
-    sessions.list = normSessions(r.sessions); sessions.loaded = true;
+    sessions.list = normSessions(r.sessions); sessions.ended = normSessions(r.ended); sessions.loaded = true;
   } catch { /* an older Orbit: no live sessions */ }
 }
 // onSessionsEvent: the live "agentsessions" event carries the whole list, without the steps (they stay on the PC):
@@ -311,9 +342,50 @@ export function onSessionsEvent(data: unknown) {
 export const keepSteps = (next: AgentSession[], prev: AgentSession[]): AgentSession[] =>
   next.map((s) => (s.steps.length ? s : { ...s, steps: prev.find((p) => p.id === s.id)?.steps ?? [] }));
 export async function forgetSession(id: string) {
-  const before = sessions.list;
-  sessions.list = sessions.list.filter((s) => s.id !== id);
-  try { await api(`/api/agent/sessions/${enc(id)}`, { method: 'DELETE' }); } catch (e) { sessions.list = before; throw e; }
+  const before = sessions.list, ended = sessions.ended;
+  sessions.list = before.filter((s) => s.id !== id);
+  sessions.ended = ended.filter((s) => s.id !== id);
+  try { await api(`/api/agent/sessions/${enc(id)}`, { method: 'DELETE' }); } catch (e) { sessions.list = before; sessions.ended = ended; throw e; }
+}
+
+// ---- the Morning card (docs/PROTOCOL.md 63): what agents did in the quiet hours, once a day ----
+export type MorningKind = 'waiting' | 'failed' | 'missed' | 'finished';
+export interface MorningOpen { kind: string; env: string; thread: string; label: string }
+export interface MorningLine { kind: MorningKind; id: string; session: string; agent: string; title: string; project: string; at: string; open?: MorningOpen }
+export interface Morning { title: string; at: string; lines: MorningLine[] }
+export const MORNING_KINDS: Record<MorningKind, { label: string; icon: string; tone: Tone }> = {
+  waiting: { label: 'Waits for you', icon: 'help', tone: 'wait' }, failed: { label: 'Failed', icon: 'alert', tone: 'error' },
+  missed: { label: 'Not answered in time', icon: 'clock', tone: 'muted' }, finished: { label: 'Finished', icon: 'check_circle', tone: 'ok' },
+};
+// normMorning: GET /api/agent/morning → the card, or null when there is none (or an older Orbit answers).
+export function normMorning(r: any): Morning | null {
+  const lines = (Array.isArray(r?.lines) ? r.lines : []).flatMap((l: any): MorningLine[] => {
+    const id = str(l?.id, 200), session = str(l?.session, 200);
+    if (!Object.hasOwn(MORNING_KINDS, str(l?.kind)) || (!id && !session)) return [];
+    const o = l.open, open = !id && normOpen(o) && str(o.thread) ? { kind: o.kind, env: str(o.env, 200), thread: str(o.thread, 200), label: normOpen(o)!.label } : undefined;
+    return [{ kind: l.kind, id, session, agent: str(l.agent, 80) || 'An agent', title: str(l.title, 200), project: str(l.project, 80), at: time(l.at), ...(open ? { open } : {}) }];
+  });
+  return lines.length ? { title: str(r.title, 200), at: time(r.at), lines } : null;
+}
+export const morning = $state<{ v: Morning | null }>({ v: null });
+// loadMorning: the inbox shows the card, so it is seen: it leaves the island and the phones.
+export async function loadMorning() {
+  try {
+    morning.v = normMorning(await api('/api/agent/morning', { timeout: 8000, raw: true }));
+    if (morning.v) await post('/api/agent/morning/seen', {});
+  } catch { /* an older Orbit: no card */ }
+}
+export async function closeMorning() {
+  const before = morning.v;
+  morning.v = null;
+  try { await post('/api/agent/morning/seen', { close: true }); } catch (e) { morning.v = before; throw e; }
+}
+// openMorningLine: the line's message full page, or its session's chat in its app. → what to say, if anything.
+export async function openMorningLine(l: MorningLine): Promise<string> {
+  if (l.id) return (await showMsg(l.id)) ? '' : 'This message was deleted';
+  if (!l.open) return '';
+  const r = await post('/api/agent/open', { kind: l.open.kind, env: l.open.env, thread: l.open.thread });
+  return str(r?.text, 200) || 'Opened';
 }
 
 // ---- settings (Settings → AI agents) ----
@@ -341,8 +413,11 @@ export interface AgentSettings {
   quietNow: boolean; quietUntil?: string; gamingNow: boolean; // read-only: what is on right now
   known: string[]; // read-only: the agents that wrote, newest first
   ladder: Record<string, Ladder>; // how far each urgency may go: "" = every agent, else one agent's (it wins)
+  talk: boolean; // you can write to Claude Code sessions, from here and from devices you allow (PROTOCOL 62); off by default
+  content: boolean; // … and see their code changes, output and replies; off by default
   presencePush: boolean; // agents hear when the user leaves the PC and comes back
   digestAt: string; // the daily digest: "HH:MM" or "off"
+  morning: boolean; // the Morning card after quiet hours (docs/PROTOCOL.md 63)
 }
 export type Step = 'island' | 'notify' | 'ring';
 export type Ladder = { low?: Step; normal?: Step; urgent?: Step };
@@ -364,18 +439,18 @@ export function normLadder(r: any): Record<string, Ladder> {
 }
 export type Gaming = { auto: boolean; on: boolean; until?: string };
 export type GamingPatch = { auto?: boolean; on?: boolean; hours?: number };
-export type AgentSettingsPatch = Partial<Pick<AgentSettings, 'calls' | 'priority' | 'bypass' | 'pace' | 'questions' | 'quiet' | 'muted' | 'fullPage' | 'quietPriority' | 'readNotifications' | 'ladder' | 'presencePush' | 'digestAt'>> & { gaming?: GamingPatch };
+export type AgentSettingsPatch = Partial<Pick<AgentSettings, 'calls' | 'priority' | 'bypass' | 'pace' | 'questions' | 'quiet' | 'muted' | 'fullPage' | 'quietPriority' | 'readNotifications' | 'talk' | 'content' | 'ladder' | 'presencePush' | 'digestAt' | 'morning'>> & { gaming?: GamingPatch };
 const names = (v: unknown) => (Array.isArray(v) ? v.filter((n): n is string => typeof n === 'string' && !!n.trim()) : []);
 // normSettings: an older Orbit sends only the call members: no quiet time, nobody muted, no gaming mode.
 export const normSettings = (r: any): AgentSettings => ({
   calls: r?.calls === true, priority: r?.priority === true, bypass: r?.bypass === true, questions: r?.questions === 'orbit' ? 'orbit' : 'auto',
   pace: r?.pace === 'rarely' || r?.pace === 'often' ? r.pace : 'normal',
   quiet: normQuiet(r?.quiet), muted: names(r?.muted), fullPage: r?.fullPage === true, quietPriority: r?.quietPriority !== false,
-  readNotifications: r?.readNotifications === true,
+  readNotifications: r?.readNotifications === true, talk: r?.talk === true, content: r?.content === true,
   gaming: { auto: r?.gaming?.auto === true, on: r?.gaming?.on === true, until: time(r?.gaming?.until) || undefined },
   quietNow: r?.quietNow === true, quietUntil: time(r?.quietUntil) || undefined, gamingNow: r?.gamingNow === true, known: names(r?.known),
   ladder: normLadder(r?.ladder), presencePush: r?.presencePush !== false,
-  digestAt: r?.digestAt === 'off' || /^\d\d:\d\d$/.test(r?.digestAt ?? '') ? r.digestAt : '08:00',
+  digestAt: r?.digestAt === 'off' || /^\d\d:\d\d$/.test(r?.digestAt ?? '') ? r.digestAt : '08:00', morning: r?.morning !== false,
 });
 export const agentSettings = async () => normSettings(await api('/api/agent/settings', { timeout: 8000 }));
 export const putAgentSettings = async (s: AgentSettingsPatch) => normSettings(await api('/api/agent/settings', { method: 'PUT', body: s }));

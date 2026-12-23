@@ -108,8 +108,8 @@ class VaultTest {
 class VaultApkTest {
     @org.junit.Test
     fun apkByExtension() {
-        kotlin.test.assertTrue(Vault.isApk("Orbit-phone.apk"))
-        kotlin.test.assertTrue(Vault.isApk("Orbit-phone (1).APK"))
+        kotlin.test.assertTrue(Vault.isApk("Orbithread-phone.apk"))
+        kotlin.test.assertTrue(Vault.isApk("Orbithread-phone (1).APK"))
         kotlin.test.assertFalse(Vault.isApk("Orbit.exe"))
         kotlin.test.assertFalse(Vault.isApk("apk"))
         kotlin.test.assertFalse(Vault.isApk("notes.apk.md"))

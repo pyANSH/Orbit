@@ -70,6 +70,9 @@ func SetIslandDictPanel(p *IslandDictPanel, on func(act string)) {
 func currentIslandDict() (*IslandDictPanel, func(string)) {
 	islandDict.Lock()
 	defer islandDict.Unlock()
+	if islandPlain() {
+		return nil, nil
+	}
 	return islandDict.p, islandDict.on
 }
 

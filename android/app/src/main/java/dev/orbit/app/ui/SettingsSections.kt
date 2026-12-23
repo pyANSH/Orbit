@@ -71,11 +71,11 @@ fun BackgroundPanel(vm: MainViewModel, settings: SettingsData) {
         if (!ok) openNotificationSettings(context)
     }
     Column {
-        SettingRow("Run in background", "Receive rings, clipboard and files when Orbit is closed",
+        SettingRow("Run in background", "Receive rings, clipboard and files when Orbithread is closed",
             { vm.setRunInBackground(!settings.runInBackground) }) { OrbitSwitch(settings.runInBackground, vm::setRunInBackground) }
         Divider()
         SettingRow(
-            "Battery", if (unrestricted) "Unrestricted" else "Optimised · Android may pause Orbit",
+            "Battery", if (unrestricted) "Unrestricted" else "Optimised · Android may pause Orbithread",
             subtitleColor = if (unrestricted) c.muted else c.warn,
         ) { if (!unrestricted) TextBtn("Allow", { requestUnrestricted(context) }) }
         Divider()
@@ -86,7 +86,7 @@ fun BackgroundPanel(vm: MainViewModel, settings: SettingsData) {
                 else openNotificationSettings(context)
             })
         }
-        Hint("Xiaomi, OPPO, realme, vivo: also turn on Autostart for Orbit in the phone's app settings.")
+        Hint("Xiaomi, OPPO, realme, vivo: also turn on Autostart for Orbithread in the phone's app settings.")
     }
 }
 
@@ -125,12 +125,12 @@ fun MiscPanel(vm: MainViewModel, settings: SettingsData) {
                 TextBtn("Allow", { ask(PermFeatures.DND) })
             }
         }
-        Hint("This switch is the same on all your devices. Quiet hours are set in Orbit on your PC: Settings → Miscellaneous.")
+        Hint("This switch is the same on all your devices. Quiet hours are set in Orbithread on your PC: Settings → Miscellaneous.")
     }
 }
 
 /** PROTOCOL 20.4 warning text (HOMEFIRST: the home network is the default, so it says what keeps it safe). */
-const val LAN_WARNING = "Encrypted and paired-only: Orbit answers only your paired devices, with a key checked on both " +
+const val LAN_WARNING = "Encrypted and paired-only: Orbithread answers only your paired devices, with a key checked on both " +
     "ends, and only on networks you called home. Never forward its port on your router."
 
 /**
@@ -238,7 +238,7 @@ fun LocationPanel() {
         }
         if (Build.VERSION.SDK_INT >= 29) {
             Divider()
-            SettingRow("Background location", if (bg) "Allowed all the time" else "Needed when an accessory disconnects with Orbit closed",
+            SettingRow("Background location", if (bg) "Allowed all the time" else "Needed when an accessory disconnects with Orbithread closed",
                 subtitleColor = if (bg || !fg) c.muted else c.warn) {
                 if (fg && !bg) TextBtn("Allow", { disclose.request(BACKGROUND_LOCATION) { bgLauncher.launch(BACKGROUND_LOCATION) } })
             }
@@ -298,11 +298,11 @@ fun LockPanel(vm: MainViewModel, settings: SettingsData) {
         when {
             !on -> vm.setAppLock(false)
             !available -> vm.toast("Set a screen lock on this phone first", false)
-            activity != null -> AppLock.authenticate(activity, "Turn on Orbit lock") { ok -> if (ok) vm.setAppLock(true) }
+            activity != null -> AppLock.authenticate(activity, "Turn on Orbithread lock") { ok -> if (ok) vm.setAppLock(true) }
         }
     }
     Column {
-        SettingRow("Lock Orbit", if (available) "Fingerprint, face or phone PIN when Orbit opens" else "Off · set a screen lock on this phone first",
+        SettingRow("Lock Orbithread", if (available) "Fingerprint, face or phone PIN when Orbithread opens" else "Off · set a screen lock on this phone first",
             { setLock(!settings.appLock) }, subtitleColor = if (available || !settings.appLock) c.muted else c.warn) {
             OrbitSwitch(settings.appLock, setLock)
         }
@@ -311,7 +311,7 @@ fun LockPanel(vm: MainViewModel, settings: SettingsData) {
             SettingRow("Also for power actions & screen control", "Shut down, restart, sign out and screen control ask first, also from widgets",
                 { vm.setLockActions(!settings.lockActions) }) { OrbitSwitch(settings.lockActions, vm::setLockActions) }
         }
-        Hint("Orbit locks again after a minute in the background.")
+        Hint("Orbithread locks again after a minute in the background.")
     }
 }
 

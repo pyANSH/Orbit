@@ -38,7 +38,7 @@ const (
 
 var (
 	errTooManyWindows = errors.New("close a phone app window first")
-	errOldWindowApp   = "the Orbit app on the phone is too old for this — update it"
+	errOldWindowApp   = "the Orbithread app on the phone is too old for this — update it"
 )
 
 // winState is an app window's app, display and size (mirror.ws, under mirror.winMu).
@@ -214,7 +214,7 @@ func (s *Server) windowStream(w http.ResponseWriter, r *http.Request, d model.De
 	if err != nil {
 		msg := "adb: " + err.Error()
 		if errors.Is(err, adb.ErrNotInstalled) {
-			msg = "Install Orbit on the phone to open its apps in their own window."
+			msg = "Install Orbithread on the phone to open its apps in their own window."
 		}
 		writeErr(w, http.StatusConflict, msg)
 		return
@@ -355,7 +355,7 @@ func (r *mirrorRun) runWindow(ctx context.Context) {
 			}
 			continue
 		case adb.CaptureMissing(out):
-			r.fatal("Update Orbit on the phone to open its apps in their own window.", out)
+			r.fatal("Update Orbithread on the phone to open its apps in their own window.", out)
 			return
 		}
 		if fails++; fails >= 3 {

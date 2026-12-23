@@ -3,6 +3,7 @@
   // Now playing on one device (PROTOCOL 22): art, title, previous / play-pause / next, a seek bar (click or
   // arrows when the track can seek) and where it plays: one menu with this
   // computer's speakers, then the other devices ("Play on Pixel 8": a phone link, PROTOCOL 29).
+  import { waitFor } from '../lib/access';
   import Icon from './Icon.svelte';
   import Menu, { type Item } from './Menu.svelte';
   import { fmtMs, mediaPos, safeArt, seekTo } from '../lib/core';
@@ -67,13 +68,13 @@
   // a computer's music: its speakers, then (for this one) the paired phones that are online
   async function pcMenu(): Promise<Item[]> {
     const phones = own ? devices().filter((x) => x.kind === 'phone' && x.source === 'report' && x.online && !isAcc(x)) : [];
-    const [r, on] = await Promise.all([api(own ? '/api/audio/outputs' : `/api/devices/${enc(d.id)}/audio/outputs`), Promise.all(phones.map((p) => linkOn(p.id, 'listen')))]);
+    const [r, on] = await Promise.all([api(own ? '/api/audio/outputs' : `/api/devices/${enc(d.id)}/audio/outputs`, { timeout: waitFor(host.win, d, 10000) }), Promise.all(phones.map((p) => linkOn(p.id, 'listen')))]);
     const outs: Out[] = (Array.isArray(r.outputs) ? r.outputs : []).filter((o: { id?: unknown }) => typeof o.id === 'string');
     const away = phones.filter((_, i) => on[i]);
     const here = async (o: Out) => {
       try {
         await Promise.all(away.map((p) => link(p.id, 'listen', false)));
-        await api(own ? '/api/audio/output' : `/api/devices/${enc(d.id)}/audio/output`, { method: 'PUT', body: { id: o.id } });
+        await api(own ? '/api/audio/output' : `/api/devices/${enc(d.id)}/audio/output`, { method: 'PUT', body: { id: o.id }, timeout: waitFor(host.win, d, 10000) });
         toast(`Plays on ${o.name || nameOf(d)}`);
       } catch (e) { fail(e); }
     };

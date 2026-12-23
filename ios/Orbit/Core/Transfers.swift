@@ -213,7 +213,7 @@ enum Transfers {
     static func explain(_ error: Error, pc: String) -> String {
         guard let e = error as? APIError else { return error.localizedDescription }
         switch e.kind {
-        case .http(404), .http(405): return "Update Orbit on \(pc) to send files with this iPhone."
+        case .http(404), .http(405): return "Update Orbithread on \(pc) to send files with this iPhone."
         case .http(410): return "The file changed or was removed on \(pc)."
         case .http(413): return "It's too big for \(pc) (8 GB at most, and room left on its disk)."
         case .http(422): return "It arrived damaged. Send it again."

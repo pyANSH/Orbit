@@ -71,7 +71,7 @@ const (
 )
 
 var errNoEvdev = errors.New("dictation shortcuts need read access to the keyboards (/dev/input/event*): install " +
-	"Orbit's udev rule (sudo cp /usr/share/orbit/61-orbit-dictation-keys.rules /etc/udev/rules.d/ && sudo udevadm " +
+	"Orbithread's udev rule (sudo cp /usr/share/orbit/61-orbit-dictation-keys.rules /etc/udev/rules.d/ && sudo udevadm " +
 	"control --reload && sudo udevadm trigger --subsystem-match=input) or add yourself to the input group, then log out and in")
 
 type keyState [evKeyBytes]byte

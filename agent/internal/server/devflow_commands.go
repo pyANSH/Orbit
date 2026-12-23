@@ -256,7 +256,7 @@ func (o *cmdStream) Write(p []byte) (int, error) {
 	}
 	if len(b) < len(p) && !o.gone {
 		o.cut = true
-		o.write([]byte(nlIf(!o.lastNL) + "[Orbit: output stopped at 1 MB; the command keeps running]\n"))
+		o.write([]byte(nlIf(!o.lastNL) + "[Orbithread: output stopped at 1 MB; the command keeps running]\n"))
 	}
 	return len(p), nil
 }
@@ -353,15 +353,20 @@ func (s *Server) runDeviceCommand(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadGateway, "this PC isn't paired with "+dev.Name+" — pair them first")
 		return
 	case http.StatusMethodNotAllowed:
-		writeErr(w, http.StatusNotImplemented, "Update Orbit on "+dev.Name+" to run commands with output")
+		writeErr(w, http.StatusNotImplemented, "Update Orbithread on "+dev.Name+" to run commands with output")
 		return
 	default:
 		var e struct {
 			Error string `json:"error"`
 		}
-		json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&e)
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		if no, ok := refusalOf(resp.StatusCode, b); ok {
+			writeJSON(w, resp.StatusCode, no)
+			return
+		}
+		json.Unmarshal(b, &e)
 		if e.Error == "" && resp.StatusCode == http.StatusNotFound {
-			e.Error = "Update Orbit on " + dev.Name + " to run commands with output"
+			e.Error = "Update Orbithread on " + dev.Name + " to run commands with output"
 		}
 		writeErr(w, resp.StatusCode, cmp.Or(cleanLabel(e.Error, 200), dev.Name+" refused"))
 		return

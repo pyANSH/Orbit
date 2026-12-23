@@ -22,7 +22,7 @@ On the Mac, the Island today takes 241 ms to show anything when the pointer reac
 
 Alongside this, the Island on the Mac becomes the notch on a display that has one and an invisible pill on every other display. The bar and dragging go away on the Mac. The Windows island does not change.
 
-Targets are from the map's Destination. Baseline numbers are from [Measure the Island baseline](01-measure-the-island-baseline.md): Orbit 4.1.5, macOS 27.2, M4, BenQ 4K and the built-in display, both 60 Hz.
+Targets are from the map's Destination. Baseline numbers are from [Measure the Island baseline](01-measure-the-island-baseline.md): Orbithread 4.1.5, macOS 27.2, M4, BenQ 4K and the built-in display, both 60 Hz.
 
 | Interaction | Baseline | Target |
 |---|---|---|
@@ -33,7 +33,7 @@ Targets are from the map's Destination. Baseline numbers are from [Measure the I
 | A change made outside the Island (Music, media keys, AirPods) to the Island showing it | Play/pause 0.6 to 3.4 s, next 0.3 to 2.9 s | Within 100 ms of the player reporting it |
 | Progress bar moves | Every 0.54 to 0.75 s median, p90 1.05 s, up to 3 s | Every frame |
 
-Music itself reports a change 480 to 690 ms after a media key and 0.8 to 1.0 s after an AppleScript pause. Orbit cannot see the change before Music reports it, so that delay is outside the target ([How can Orbit hear Music and Spotify playback changes instantly?](03-hear-playback-changes.md)).
+Music itself reports a change 480 to 690 ms after a media key and 0.8 to 1.0 s after an AppleScript pause. Orbithread cannot see the change before Music reports it, so that delay is outside the target ([How can Orbithread hear Music and Spotify playback changes instantly?](03-hear-playback-changes.md)).
 
 ## 2. Scope
 
@@ -70,7 +70,7 @@ From [Can the reveal zone be watched by events instead of a 50 ms poll?](08-watc
    - a content view of a class made with `cocoa.Define` that implements `mouseEntered:` and `mouseExited:`;
    - one `NSTrackingArea` with `mouseEnteredAndExited | activeAlways | inVisibleRect` (`0x01 | 0x80 | 0x200`).
 
-   The window must keep `ignoresMouseEvents = true`. A transparent window that accepts mouse events takes clicks on the top 1 to 3 points of the menu bar. Do not use a `CGEventTap` (it needs Input Monitoring, and ad-hoc builds lose the grant on every rebuild). No global mouse monitor is needed. The `NSEvent` global and local `mouseMoved` monitor is the fallback only if tracking areas on an ignoring window fail on macOS 14 or 15. It costs about 0.55 ms of Orbit CPU for every mouse move anywhere on screen.
+   The window must keep `ignoresMouseEvents = true`. A transparent window that accepts mouse events takes clicks on the top 1 to 3 points of the menu bar. Do not use a `CGEventTap` (it needs Input Monitoring, and ad-hoc builds lose the grant on every rebuild). No global mouse monitor is needed. The `NSEvent` global and local `mouseMoved` monitor is the fallback only if tracking areas on an ignoring window fail on macOS 14 or 15. It costs about 0.55 ms of Orbithread CPU for every mouse move anywhere on screen.
 3. **Seed and rebuild.** When a hover-area window is shown or moved, read `NSEvent.mouseLocation` once, because an enter may not arrive until the pointer moves. Keep the windows and move them, rather than recreating them. Ordering a window in and out costs about 15 ms of CPU. Rebuild or move them from the existing `screensChanged:` observer (`pill_darwin.go`).
 4. **First contact.** `mouseEntered:` starts the first-contact reaction at once (see [Open and close motion](#32-open-and-close-motion)) and arms the 100 ms rest. When the rest timer fires, one `NSEvent.mouseLocation` read confirms the pointer is still in the area, then the card opens. `mouseExited:` before then cancels the open, and the notch springs back.
 5. **Rest at a visible size.** The invisible pill rests as a 120 × 1 point shape, with its clip and shadow fully transparent. It becomes opaque when the open starts. Resting at zero size delayed the open's first frame by 170 to 263 ms on the BenQ, or lost it until the close forced a redraw. Resting at 1 point fixed it in 3 of 3 runs.
@@ -95,7 +95,7 @@ From [How should the Island's animation be driven on macOS 14+?](02-how-to-drive
 
 1. **One fixed-size window per display.** It is large enough for the largest shape plus the spring's overshoot and the shadow, and clamped to its display so it never spans two. It is resized only while tucked away. If a bigger shape arrives while the card is open (an island card, the shortcut row), the window grows at once without moving the card. The window is always allowed over full-screen apps (collection behaviour `canJoinAllSpaces | stationary | ignoresCycle | fullScreenAuxiliary`, `1 | 1<<4 | 1<<6 | 1<<8`, as the call window has today) and shows nothing there except a call ([Full screen](#full-screen)). One window per display is needed because a ringing call shows on every display at once, and because one card closes while another opens (see [Where it lives](#where-it-lives)).
 2. **The card's shape is an animated clip.** A layer-backed container view holds the content:
-   - `clipsToBounds = true`, set explicitly, because Orbit is linked against a macOS 14 or later SDK (26.2), where it defaults to `false`;
+   - `clipsToBounds = true`, set explicitly, because Orbithread is linked against a macOS 14 or later SDK (26.2), where it defaults to `false`;
    - `masksToBounds` and a continuous `cornerCurve` on its layer;
    - corner radius 24 on the two bottom corners only, so the top stays square like the notch;
    - a solid black fill, flush with the top edge of the display.
@@ -188,7 +188,7 @@ From [How do optimistic controls reconcile with the real state?](05-optimistic-c
 
 ### 3.4 Changes made outside the Island
 
-From [How can Orbit hear Music and Spotify playback changes instantly?](03-hear-playback-changes.md) and [How does the Island notice a seek made in Music?](13-noticing-seeks-in-music.md). Detail is in the research note on `origin/research/playback-notifications` (`docs/wayfinder/island-smoothness/research/03-hear-playback-changes.md`).
+From [How can Orbithread hear Music and Spotify playback changes instantly?](03-hear-playback-changes.md) and [How does the Island notice a seek made in Music?](13-noticing-seeks-in-music.md). Detail is in the research note on `origin/research/playback-notifications` (`docs/wayfinder/island-smoothness/research/03-hear-playback-changes.md`).
 
 **Cause (measured).**
 
@@ -203,15 +203,15 @@ From [How can Orbit hear Music and Spotify playback changes instantly?](03-hear-
 1. **Listen for the playback notifications.**
    - Define an observer class with `cocoa.Define` and one method, `playerInfo:`.
    - On the main thread, register it on `NSDistributedNotificationCenter` with `addObserver:selector:name:object:suspensionBehavior:` for `com.apple.Music.playerInfo` and `com.spotify.client.PlaybackStateChanged`.
-   - Use suspension behaviour `NSNotificationSuspensionBehaviorDeliverImmediately` (`uint64(4)`), because Orbit is a background app.
+   - Use suspension behaviour `NSNotificationSuspensionBehaviorDeliverImmediately` (`uint64(4)`), because Orbithread is a background app.
    - Do not also observe `com.apple.iTunes.playerInfo`; Music posts it as an exact duplicate.
    - Listening needs no permission.
 2. **Use the payload at once.**
    - Music's `userInfo` carries `Player State` (`Playing`, `Paused`, `Stopped`), `Name`, `Artist`, `Album` and `Total Time` (ms). Update those at once.
-   - Music's payload has no position or artwork, and no `PersistentID` for tracks outside the library. Orbit's track key (`MediaInfo.Key`: app, title, artist, album) doesn't need it.
-   - For Spotify, use `Player State` at once and re-read the rest with Orbit's Spotify script. Its other keys are unverified.
+   - Music's payload has no position or artwork, and no `PersistentID` for tracks outside the library. Orbithread's track key (`MediaInfo.Key`: app, title, artist, album) doesn't need it.
+   - For Spotify, use `Player State` at once and re-read the rest with Orbithread's Spotify script. Its other keys are unverified.
 3. **Read the rest in-process.**
-   - After a notification, read the position, and the artwork when the track changed, with AppleScript compiled once inside Orbit (`NSAppleScript`: `initWithSource:`, `compileAndReturnError:` once, `executeAndReturnError:` per read).
+   - After a notification, read the position, and the artwork when the track changed, with AppleScript compiled once inside Orbithread (`NSAppleScript`: `initWithSource:`, `compileAndReturnError:` once, `executeAndReturnError:` per read).
    - A position read takes about 10 ms (20 ms from Go), and 493 KB of artwork takes about 10 ms, against about 200 ms per `osascript` spawn.
    - Artwork comes back as `NSData` through the descriptor's `data`, not as hex text.
    - The reads need the same Automation permission as today. Release builds already have the Apple Events entitlement (`agent/mac/Orbit.entitlements`) and `NSAppleEventsUsageDescription` (`macapp.go`).
@@ -252,7 +252,7 @@ From [How should opening from the bar feel?](04-how-opening-should-feel.md), [Wh
 
 ### Tucked styles
 
-- **Display with a notch.** The tucked-away Island is the notch. Its hover area is the real notch read from the display. Orbit's resting black shape is 2 points in from each side and from the bottom of the notch, so it stays hidden behind it: 152 × 26 points for the M4's 156 × 28 notch, as in the opening prototype. The card grows out of it in solid black.
+- **Display with a notch.** The tucked-away Island is the notch. Its hover area is the real notch read from the display. Orbithread's resting black shape is 2 points in from each side and from the bottom of the notch, so it stays hidden behind it: 152 × 26 points for the M4's 156 × 28 notch, as in the opening prototype. The card grows out of it in solid black.
 - **Display without a notch.** The tucked-away Island is the invisible pill. Nothing is visible: it rests as a fully see-through 120 × 1 point shape, and pointing at the notch-sized hover area opens the same black card.
 - **The bar is dropped on the Mac.** There is no bar setting. The Mac ignores `island.bar`, and the "Show the bar" chip goes from the Island's settings card (`islandmac.go`).
 
@@ -332,10 +332,10 @@ The fixed window is larger than the card, and `ignoresMouseEvents` covers the wh
   - BenQ: clicks in the middle and 2 points inside the edge reached the card, and a click 3 points outside reached the app underneath.
   - Nothing was missed or doubled. The card got hover, clicks and drags as normal.
 - **Drags.** A drag that starts in the card and ends outside stays with the card, because AppKit holds `mouseExited` until the button is released. The card must not switch while a button is down; it switches on mouse-up outside. A drag that starts in another app stays with that app.
-- **The known 10 to 20 ms limit.** The window server routes a press by the state it holds when the press arrives. The switch takes 10 to 20 ms to reach it, even though Orbit's handler runs within 0.1 ms.
+- **The known 10 to 20 ms limit.** The window server routes a press by the state it holds when the press arrives. The switch takes 10 to 20 ms to reach it, even though Orbithread's handler runs within 0.1 ms.
   - A press sent together with the crossing went to the wrong window 20 of 20 times.
   - With 10 ms between the move and the press, 9 of 10 went to the right window; with 20 ms or more, 20 of 20.
-  - Orbit cannot shorten this. It mostly matters when clicking just outside right after leaving, where the card swallows one click. The card must ignore a press that lands outside its shape.
+  - Orbithread cannot shorten this. It mostly matters when clicking just outside right after leaving, where the card swallows one click. The card must ignore a press that lands outside its shape.
 - **The rectangle follows the shape.** The card's tracking rectangle switches to the target shape when a motion starts, not when it ends.
 - **Corners.** The tracking rectangle includes the rounded corners. Within it, the card also tracks `mouseMoved` (moves are reported only inside the rectangle) and tests each position against the rounded shape. Outside the curve the window ignores mouse events, so a click in a corner outside the curve reaches the app below.
 - **After another app's drag** ends over the card, the card doesn't know the pointer is there until the next move. Not fixed.
@@ -509,11 +509,11 @@ Not checked:
 Risks:
 
 - **Undocumented interfaces.** Neither Apple nor Spotify documents the playback notifications. The 3 s safety poll covers a release that stops posting.
-- **Music's own delay** (0.5 to 1.2 s after a command) stays. The pending press hides it for Orbit's own buttons only.
+- **Music's own delay** (0.5 to 1.2 s after a command) stays. The pending press hides it for Orbithread's own buttons only.
 
 ## 11. Release notes draft
 
-**Orbit for Mac: a faster, smoother Island**
+**Orbithread for Mac: a faster, smoother Island**
 
 - The Island now lives in the notch. On a display without one, point at the top centre of the screen. It works on every display, and the card opens on the one you point at.
 - It answers on first contact and opens after a tenth of a second, then settles in about a third of a second. Opening and closing run at your display's refresh rate.
@@ -523,7 +523,7 @@ Risks:
 - Calls show in the notch too. A ringing call shows on every display.
 - Over a full-screen app, the notch stays a notch. Only calls show there.
 - The bar under the menu bar and dragging the Island are gone on the Mac. Swipe the card up to tuck it away. Your saved position stays for Windows.
-- Orbit now needs macOS 14 Sonoma or later.
+- Orbithread now needs macOS 14 Sonoma or later.
 
 ## Addendum: opening style setting
 

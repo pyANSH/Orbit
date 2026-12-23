@@ -234,7 +234,7 @@ fun PairPhoneDialog(vm: MainViewModel, onScan: () -> Unit, onDismiss: () -> Unit
                     error != null -> Text(error!!, style = MaterialTheme.typography.bodyMedium, color = c.bad)
                     i == null -> Text("Preparing a code…", style = MaterialTheme.typography.bodyMedium, color = c.muted)
                     else -> {
-                        Text("On your other phone open Orbit → Settings → Paired devices → Paired phones → Scan its code.",
+                        Text("On your other phone open Orbithread → Settings → Paired devices → Paired phones → Scan its code.",
                             style = MaterialTheme.typography.bodyMedium, color = c.muted, textAlign = TextAlign.Center)
                         Spacer(Modifier.height(16.dp))
                         QrImage(PhonePairUri.build(i), Modifier.fillMaxWidth(0.8f).semantics { contentDescription = "Pairing QR code for ${i.name}" })

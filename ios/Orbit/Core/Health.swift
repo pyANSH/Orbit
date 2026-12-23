@@ -53,12 +53,15 @@ enum Privacy {
 
     /// "What leaves this device": every exception, plainly.
     static let details: [Item] = [
-        Item(title: "Your PCs and Macs", text: "Orbit talks only to the PCs and Macs you pair it with: over your Wi-Fi, encrypted and only to the key the PC showed at pairing, or, if you add it for away from home, over Tailscale's encrypted connection. It has no server of its own, no account, no analytics and no ads."),
-        Item(title: "Tailscale (optional)", text: "Only if you add it for away from home: Tailscale's service keeps your devices connected: it knows their names and addresses, but it can't read what Orbit sends between them."),
-        Item(title: "Apple", text: "If you turned on sharing with app developers in iOS Settings, or test Orbit in TestFlight, Apple can pass crash reports to the developer. Orbit adds nothing to them."),
+        Item(title: "Your PCs and Macs", text: "Orbithread talks only to the PCs and Macs you pair it with: over your Wi-Fi, encrypted and only to the key the PC showed at pairing, or, if you add it for away from home, over Tailscale's encrypted connection. It has no server of its own, no account, no analytics and no ads."),
+        Item(title: "Tailscale (optional)", text: "Only if you add it for away from home: Tailscale's service keeps your devices connected: it knows their names and addresses, but it can't read what Orbithread sends between them."),
+        Item(title: "Apple", text: "If you turned on sharing with app developers in iOS Settings, or test Orbithread in TestFlight, Apple can pass crash reports to the developer. Orbithread adds nothing to them."),
         Item(title: "Links you open", text: "A link a PC sends you opens in your browser only when you tap it."),
-        Item(title: "Camera", text: "The pairing scanner uses the camera only while it is open, on this iPhone. Nothing is recorded or sent."),
+        Item(title: "Camera", text: "The pairing scanner reads the code on this iPhone and sends no picture. If a PC asks for this iPhone's camera and you allow it, the video goes to that PC alone, while Orbithread is open and until you stop."),
         Item(title: "Microphone", text: "Only while you use this iPhone as a PC's microphone, on that screen: the sound goes to that PC alone."),
-        Item(title: "Notifications while closed", text: "Off unless you turn it on. Then your PCs seal each notification to a key only this iPhone holds and send it through the relay you chose to Apple's push service; they can't read it."),
+        Item(title: "Clipboard", text: "What you paste goes to the PCs you send it to. With Clipboard sync on, what you copied goes to your devices while Orbithread is open."),
+        Item(title: "Calendar", text: "Off unless you turn it on. Then your next 24 hours of events go to your PCs while Orbithread is open."),
+        Item(title: "Photos", text: "Off unless you turn on Screenshots to your PCs. Then new screenshots go to the PC you chose. Other photos go only when you share or send them."),
+        Item(title: "Notifications while closed", text: "Off unless you turn it on. Then what your PCs send this iPhone goes through the relay whose address you typed and Apple's push service, sealed to a key only this iPhone holds: neither can read it. The relay sees this iPhone's push address, one made-up address per PC, your PCs' and this iPhone's internet addresses, and each message's time, size and whether it is a call. Apple sees that Orbithread on this iPhone got a notification or a call, when, and its size. Orbithread runs no relay."),
     ]
 }

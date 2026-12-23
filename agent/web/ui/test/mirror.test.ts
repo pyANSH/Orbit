@@ -146,7 +146,7 @@ describe('sizing, stream, info', () => {
       '720×1600 · avc1.42C02A · c2.mtk.avc.encoder',
       '44 fps shown of 46 made · 4100 kbps · aiming at 6000',
       'delay ms: encode 25 · link queue 12 · phone → PC ≈80 · decode 3',
-      'Wi-Fi · Orbit capture · input on',
+      'Wi-Fi · Orbithread capture · input on',
     ]);
     expect(statsLines({ ...base, dropped: 7, input: false, info: { fps: 40, mode: 'screenrecord', link: 'usb' } })).toEqual([
       '720×1600 · avc1.42C02A',
@@ -156,7 +156,7 @@ describe('sizing, stream, info', () => {
     ]);
     // the phone dropped late pictures (the link carries less than its encoder makes)
     expect(statsLines({ ...base, info: { mode: 'framed', link: 'tailscale', phone: { out: 30, drop: 12, hw: false, enc: 'c2.android.avc.encoder' } } })[3])
-      .toBe('Tailscale · Orbit capture · 12 late dropped on the phone · input on');
+      .toBe('Tailscale · Orbithread capture · 12 late dropped on the phone · input on');
     expect(mirrorInfo({ phone: { drop: 4.2, block: 300 } })).toEqual({ phone: { drop: 4, block: 300 } });
   });
 });

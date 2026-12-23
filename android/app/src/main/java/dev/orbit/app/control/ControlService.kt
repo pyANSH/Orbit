@@ -127,6 +127,8 @@ class ControlService : AccessibilityService() {
 
     fun pointer(x: Float, y: Float, b: Int, reply: (String) -> Unit) = h.post { onPointer(x, y, b, reply) }
     fun hide() = h.post { onHide() }
+    /** The PC changed the pointer's size ([ControlLink.pointerSize]). */
+    fun pointerSizeChanged() = h.post { overlay?.size(ControlLink.pointerSize) }
     fun wheel(dx: Float, dy: Float, reply: (String) -> Unit) = h.post { onWheel(dx, dy, reply) }
     fun touch(a: MirrorCommands.TouchAction, x: Float, y: Float, reply: (String) -> Unit) = h.post { onTouch(a, x, y, reply) }
     fun key(code: Int, up: Boolean, reply: (String) -> Unit) = h.post { onKey(code, up, reply) }
@@ -164,6 +166,7 @@ class ControlService : AccessibilityService() {
         val g = geometry()
         val p = ControlGestures.Pt(MirrorCommands.scale(x, g.w), MirrorCommands.scale(y, g.h))
         at = p
+        overlay?.size(ControlLink.pointerSize)
         overlay?.move(x, y)
         val ch = ButtonChange.of(buttons, b)
         buttons = b
@@ -396,7 +399,7 @@ class ControlService : AccessibilityService() {
     private fun noField(reply: (String) -> Unit) = errorOnce(reply, "Nothing to type into on the phone: click a text field first.")
 
     private fun password(reply: (String) -> Unit) =
-        errorOnce(reply, "On Android 12 and older, Orbit can't type into a password field. Type it on the phone.")
+        errorOnce(reply, "On Android 12 and older, Orbithread can't type into a password field. Type it on the phone.")
 
     /** At most one such error every 3 s, so a held key doesn't flood the PC. */
     private fun errorOnce(reply: (String) -> Unit, why: String) {
@@ -446,7 +449,7 @@ class ControlService : AccessibilityService() {
             val cm = ctx.getSystemService(ClipboardManager::class.java) ?: return false
             ClipSync.remember(text) // not echoed back to the PCs
             ClipSync.markOwnWrite()
-            val clip = ClipData.newPlainText("Orbit", text)
+            val clip = ClipData.newPlainText("Orbithread", text)
             if (Build.VERSION.SDK_INT >= 34) runCatching {
                 clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_REMOTE_DEVICE, true) }
             }

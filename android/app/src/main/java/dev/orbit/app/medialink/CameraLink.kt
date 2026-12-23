@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Range
 import android.view.OrientationEventListener
@@ -305,7 +306,11 @@ class CameraLink(
     }
 }
 
-/** The phone camera in a PC's dashboard (29.2): "Camera in use by <PC>" with Switch, Torch and Stop. Type camera. */
+/**
+ * The phone camera in a PC's dashboard (29.2) or as its webcam (29.8): "Camera in use by <PC>" / "Camera in use as
+ * <PC>'s webcam" with Switch, Torch and Stop. Type camera: started with Orbit in front, it goes on behind other apps
+ * and with the screen off (the wake lock in [stream]).
+ */
 @SuppressLint("InlinedApi") // the type is used only from fgsTypeSdk on
 class CameraLinkService : LinkService() {
     override val kind = MediaLinks.CAMERA
@@ -313,10 +318,12 @@ class CameraLinkService : LinkService() {
     override val fgsTypeSdk = 30
     override val notificationId = Notifier.ID_LINK_CAMERA
     override val icon = R.drawable.ic_camera
-    override fun title(pc: String) = "Camera in use by $pc"
+    override fun title(pc: String) = if (webcam) "Camera in use as $pc's webcam" else "Camera in use by $pc"
 
     @Volatile private var cam: CameraLink? = null
     @Volatile private var torchWanted = false
+    /** What call apps on the PC list the webcam as. */
+    @Volatile private var webcamName = MediaLinks.WEBCAM_NAME
     override val torchOn: Boolean get() = cam?.torch ?: torchWanted
 
     override fun onIntent(i: Intent) { torchWanted = false }
@@ -331,22 +338,37 @@ class CameraLinkService : LinkService() {
     fun switchCamera(to: String?) { cam?.switch(to) }
     fun setTorch(on: Boolean) { torchWanted = on; cam?.setTorch(on) }
 
-    override fun runningText(st: PhoneLinkStream) = "Showing in Orbit on the PC"
+    override fun runningText(st: PhoneLinkStream): String {
+        webcamName = st.webcam?.takeIf { it.isNotBlank() } ?: MediaLinks.WEBCAM_NAME
+        return if (webcam) MediaLinks.webcamPick(webcamName) else "Showing in Orbithread on the PC"
+    }
+
+    private fun liveText(cfg: CameraConfig): String {
+        val front = cfg.facing == MediaLinks.FRONT
+        val torch = if (cfg.torch) " · flashlight on" else ""
+        return if (webcam) MediaLinks.webcamPick(webcamName) + (if (front) " · front camera" else " · back camera") + torch
+        else (if (front) "Front camera" else "Back camera") + torch
+    }
 
     override fun extraActions(b: NotificationCompat.Builder) {
+        if (webcam) b.setStyle(NotificationCompat.BigTextStyle().bigText(statusText)) // longer than one line
         b.addAction(R.drawable.ic_refresh, "Switch camera", servicePending(ACTION_SWITCH))
         b.addAction(R.drawable.ic_flashlight, if (torchOn) "Flashlight off" else "Flashlight", servicePending(ACTION_TORCH))
     }
 
+    @SuppressLint("WakelockTimeout") // as long as the link runs, released below
     override suspend fun stream(api: OrbitApi, st: PhoneLinkStream, low: Boolean): ApiResult<Unit> {
+        // The camera doesn't keep the CPU awake by itself: with the screen off the picture would freeze.
+        val wake = getSystemService(PowerManager::class.java)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "orbit:camera-link")
         val q = VideoOutQueue()
         val c = CameraLink(this, q, facing, torchWanted) { cfg ->
             facing = cfg.facing
-            setStatus(text = (if (cfg.facing == MediaLinks.FRONT) "Front camera" else "Back camera") + if (cfg.torch) " · flashlight on" else "")
+            setStatus(text = liveText(cfg))
         }
         cam = c
         val job = coroutineContext.job
         return try {
+            wake?.acquire()
             c.start()
             val r = api.phoneLinkSend(MediaLinks.CAMERA, st.stream, Video.MIME) { out ->
                 while (job.isActive && !isStopped) {
@@ -361,6 +383,7 @@ class CameraLinkService : LinkService() {
             cam = null
             q.close()
             c.close()
+            if (wake?.isHeld == true) wake.release()
         }
     }
 

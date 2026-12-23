@@ -60,7 +60,7 @@ var (
 )
 
 // meetPill is the island's steady sign while a meeting is listened to (the timer pill's place; pushTimerPill).
-var meetPill = &platform.IslandMini{Icon: "mic", Title: "Orbit is listening to the meeting", Text: "Meeting", Accent: "live", Steady: true}
+var meetPill = &platform.IslandMini{Icon: "mic", Title: "Orbithread is listening to the meeting", Text: "Meeting", Accent: "live", Steady: true}
 
 // meetPillNow is the steady pill while a meeting is on: recPill while it's recorded, else meetPill.
 func (v *voiceState) meetPillNow() *platform.IslandMini {
@@ -99,6 +99,7 @@ type meetRun struct {
 	why    string // another model is chosen but the light one reads: why
 	eng    voiceEngine
 	heavy  heavyReader     // nil: the light model reads
+	far    *workReader     // it's read on another device (PROTOCOL 61, work_read.go); nil: here
 	own    bool            // heavy is the meeting's own, not the commands' (voice_meet_speech.go)
 	ctx    context.Context // ends when it stops
 	cancel context.CancelFunc
@@ -109,6 +110,8 @@ type meetRun struct {
 	// sound is recorded (its own microphone capture, leanMic), read and written up once the mode is off
 	lean bool
 	hold meetHold // paused from the island (voice_pause.go)
+	ask  meetAsk  // whether it is over (voice_meet_watch.go)
+	test *testRun // a test session (meet_test_session.go); nil: a meeting
 
 	// the microphone: fed on the listener's goroutine (meetMic)
 	micMu  sync.Mutex
@@ -155,6 +158,12 @@ func (v *voiceState) meetBegin(call string) error { return v.meetBeginRec(call, 
 // meetBeginRec is meetBegin; record: the meeting is recorded even with Record meetings off (the record shortcut,
 // meeting_keys.go), with the same consent card.
 func (v *voiceState) meetBeginRec(call string, record bool) error {
+	return v.meetBeginWith(call, record, nil)
+}
+
+// meetBeginWith is meetBeginRec; test: a test session (meet_test_session.go): recorded at once with no consent card
+// (only the owner's own microphone and screen), the PC's sound only when asked for.
+func (v *voiceState) meetBeginWith(call string, record bool, test *testRun) error {
 	c := v.s.cfg.Get()
 	switch {
 	case !meetSupported():
@@ -172,6 +181,9 @@ func (v *voiceState) meetBeginRec(call string, record bool) error {
 	m.mu.Lock()
 	if m.run != nil || m.busy {
 		m.mu.Unlock()
+		if test != nil {
+			return errors.New("A meeting is on: end it first")
+		}
 		return nil
 	}
 	if v.s.gameOn() { // gaming.go
@@ -179,6 +191,10 @@ func (v *voiceState) meetBeginRec(call string, record bool) error {
 		return errGaming
 	}
 	lean := v.s.saverOn() // Orbit power saver: the sound is recorded, nothing is read (orbitsaver.go)
+	if lean && test != nil {
+		m.mu.Unlock()
+		return errors.New("Orbithread power saver is on: a test session needs it off")
+	}
 	if lean && !c.Voice.Meeting.Record && !record {
 		m.mu.Unlock()
 		return errSaverMeet
@@ -195,8 +211,8 @@ func (v *voiceState) meetBeginRec(call string, record bool) error {
 	m.mu.Lock()
 	m.busy = false
 	if err == nil {
-		r.call = call
-		if c.Voice.Meeting.Record || record { // PROTOCOL 49.9: asked for (or started) below
+		r.call, r.ask.call, r.test = call, call, test
+		if c.Voice.Meeting.Record || record || test != nil { // PROTOCOL 49.9: asked for (or started) below
 			r.rec = &meetRec{}
 			r.wait.Keep = c.Voice.Meeting.CatchOn() // what the reader skips is read after it (voice_catchup.go)
 		}
@@ -228,9 +244,17 @@ func (v *voiceState) meetBeginRec(call string, record bool) error {
 		logf("voice: %s", r.why)
 	}
 	if r.lean {
-		logf("voice: Orbit power saver: the meeting's sound only, read after the mode ends")
+		logf("voice: Orbithread power saver: the meeting's sound only, read after the mode ends")
 	}
-	v.recOffer(r)
+	if test != nil { // started by the owner for their own screen and voice: no consent card
+		if err := v.recStart(r); err != nil {
+			v.meetStop("couldn't record the test session")
+			return errors.New("Couldn't record: " + err.Error())
+		}
+		logf("voice: test session started")
+	} else {
+		v.recOffer(r)
+	}
 	if !r.lean {
 		v.meetSessBegin(r) // its Claude session (meet_session.go)
 	}
@@ -250,7 +274,11 @@ func (v *voiceState) meetOpen(c config.Voice) (*meetRun, error) {
 		return nil, err
 	}
 	r.mic = &voice.Cutter{VAD: r.micVAD, Who: voice.Me, Out: r.queue}
-	if id := c.MeetSpeech(); id != config.SpeechLight { // the commands' model, or the meeting's own (PROTOCOL 49.20)
+	if r.far = v.workMeeting(c); r.far != nil { // this computer's own model is loaded when it's needed
+		if id := c.MeetSpeech(); id != config.SpeechLight && heavyInstalled(id) {
+			r.model = id
+		}
+	} else if id := c.MeetSpeech(); id != config.SpeechLight { // the commands' model, or the meeting's own (PROTOCOL 49.20)
 		if r.heavy, r.own, r.why = v.meetSpeechOpen(c, id); r.heavy != nil {
 			r.model = id
 		}
@@ -289,12 +317,17 @@ func (v *voiceState) meetStop(why string) bool {
 	if r.heavy != nil {
 		v.meetSpeechClose(r)
 	}
+	if r.far != nil {
+		r.far.Close()
+	}
 	if !r.lean { // a lean one loaded no model (orbitsaver.go)
 		v.release()
 	}
 	if r.call != "" {
 		v.s.HideCard(callCardID)
 	}
+	v.s.HideCard(meetAskCardID)
+	v.s.HideCard(recPickCardID)
 	r.mu.Lock()
 	lines, dropped, echoes := len(r.t.Lines()), r.wait.Dropped, r.t.Echoes
 	r.t, r.sent = voice.Transcript{}, nil
@@ -361,13 +394,14 @@ func (v *voiceState) meetMic(pos, n int) *meetRun {
 	if r.lean { // it has its own microphone capture (leanMic)
 		return nil
 	}
+	r.napCheck()
 	r.micMu.Lock()
 	defer r.micMu.Unlock()
 	if r.closed || r.held() { // paused: it hears nothing (voice_pause.go)
 		return nil
 	}
 	if gap := r.pos() - n - r.mic.Pos(); gap > voice.Rate/2 {
-		r.micIn(make([]float32, gap), false)
+		r.micGap(gap)
 	}
 	r.off = r.mic.Pos() - pos
 	return r
@@ -388,6 +422,17 @@ func (r *meetRun) feedMic(samples []float32, playing bool) {
 func (r *meetRun) micIn(samples []float32, playing bool) {
 	r.rec.recAudio(true, r.mic.Pos(), samples)
 	r.mic.Feed(samples, playing)
+	r.sounded(true, r.mic.Pos(), samples)
+}
+
+// micGap fills n samples the microphone wasn't heard with quiet (r.micMu held); a long gap is skipped, and the
+// recording fills it by itself.
+func (r *meetRun) micGap(n int) {
+	if n > meetSkipGap {
+		r.mic.Skip(n)
+		return
+	}
+	r.micIn(make([]float32, n), false)
 }
 
 // meetSaid: the listener heard from..to said to Orbit (voice.Session.ForOrbit, on the session's clock): the meeting
@@ -408,41 +453,60 @@ func (v *voiceState) meetSaid(from, to int) {
 // ---- the PC's sound and the clock ----------------------------------------------------------------------------------
 
 // clock captures what the PC plays and feeds it on the meeting's clock (silence while nothing plays), and stops the
-// meeting when it's over. Without an output device, or when the capture fails, the meeting goes on with the
-// microphone alone.
+// meeting when it's over. Without an output device, or while the capture fails, the meeting goes on with the
+// microphone alone, and the capture is tried again every meetRetry (another output, the computer slept).
 func (r *meetRun) clock(ctx context.Context) {
 	defer r.done.Done()
 	q := &meetSound{}
 	var them *voice.Cutter
 	var st audio.Stream
-	if meetHasOutput() {
-		var err error
-		if st, err = meetLoopback(func(b []byte) { q.push(b, r.v.talkPlaying()) }); err != nil {
-			logf("voice: meeting: the PC's sound: %v", err)
-			st = nil
-		}
-	}
-	defer func() { // the capture may have been stopped and started again by a pause
+	var gone <-chan struct{}
+	var tried time.Time // the last capture
+	said := ""          // why it couldn't be captured, logged once
+	sound := func(on bool) { r.mu.Lock(); r.sound = on; r.mu.Unlock() }
+	stop := func() { // it may be stopped and started again by a pause
 		if st != nil {
 			st.Stop()
 		}
-	}()
-	switch {
-	case st != nil && r.lean: // only where speech was last heard, for the quiet stop (orbitsaver.go)
-		them = &voice.Cutter{VAD: &levelVAD{}, Who: voice.Them}
-	case st != nil:
-		if vad, err := r.eng.Detector(); err == nil {
-			defer vad.Close()
-			them = &voice.Cutter{VAD: vad, Who: voice.Them, Out: r.queue}
+		st, gone = nil, nil
+	}
+	start := func() {
+		tried = time.Now()
+		if r.test != nil && !r.test.sound || !meetHasOutput() { // a test session hears the microphone alone unless asked
+			return
 		}
+		if them == nil {
+			var vad voice.Detector = &levelVAD{} // lean: only where speech was last heard, for the quiet stop (orbitsaver.go)
+			var out func(voice.Stretch)
+			if !r.lean {
+				d, err := r.eng.Detector()
+				if err != nil {
+					return
+				}
+				vad, out = d, r.queue
+			}
+			them = &voice.Cutter{VAD: vad, Who: voice.Them, Out: out}
+		}
+		s, err := meetLoopback(func(b []byte) { q.push(b, r.v.talkPlaying()) })
+		if err != nil {
+			if why := err.Error(); why != said {
+				said = why
+				logf("voice: meeting: the PC's sound: %v", err)
+			}
+			return
+		}
+		st, gone, said = s, s.Done(), ""
+		sound(true)
 	}
-	r.mu.Lock()
-	r.sound = them != nil
-	r.mu.Unlock()
-	var gone <-chan struct{}
-	if them != nil {
-		gone = st.Done()
-	}
+	start()
+	defer func() {
+		stop()
+		if them != nil {
+			if d, ok := them.VAD.(voiceVAD); ok {
+				d.Close()
+			}
+		}
+	}()
 	tick := time.NewTicker(meetTick)
 	defer tick.Stop()
 	flushed := 0 // the recording's audio was written out at this clock
@@ -452,33 +516,46 @@ func (r *meetRun) clock(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-gone: // the capture stopped: the microphone alone from now on
+		case <-gone: // the capture stopped: the microphone alone until it's back
 			logf("voice: meeting: the PC's sound went away")
-			them, gone = nil, nil
-			r.mu.Lock()
-			r.sound = false
-			r.mu.Unlock()
+			stop()
+			sound(false)
+			tried = time.Now()
 		case <-tick.C:
 		}
+		r.napCheck()
 		now := r.pos()
-		if h := r.held(); h != held {
-			held = h
-			if st, gone = r.holdSound(held, st, them != nil, q); !held && them != nil && st == nil {
-				them = nil // couldn't capture it again: the microphone alone from now on
-				r.mu.Lock()
-				r.sound = false
-				r.mu.Unlock()
+		h, woke := r.held(), r.woke()
+		switch {
+		case h != held && h:
+			stop()
+		case h:
+		case h != held, woke:
+			stop()
+			start()
+			sound(st != nil)
+			if woke {
+				r.v.askSleep(r)
 			}
+		case st == nil && time.Since(tried) >= meetRetry:
+			start()
 		}
+		held = h
 		if held {
 			r.holdMic(now)
 		}
 		if them != nil {
-			if due := now - int(meetLag.Seconds()*voice.Rate) - them.Pos(); due > 0 {
+			due := now - int(meetLag.Seconds()*voice.Rate) - them.Pos()
+			if due > meetSkipGap { // nothing was captured then
+				them.Skip(due - voice.Rate)
+				due = voice.Rate
+			}
+			if due > 0 {
 				samples, played := q.take(due)
 				r.rec.recAudio(false, them.Pos(), samples)
 				them.Feed(samples, played)
 				r.heardThem.Store(int64(them.Heard()))
+				r.sounded(false, them.Pos(), samples)
 			}
 		}
 		if now-flushed >= int(recFlushEvery.Seconds()*voice.Rate) {
@@ -490,6 +567,7 @@ func (r *meetRun) clock(ctx context.Context) {
 			go r.v.meetStop(why)
 			return
 		}
+		r.v.askQuiet(r, now)
 	}
 }
 
@@ -545,6 +623,9 @@ func (r *meetRun) work(ctx context.Context) {
 		h := speechCounted(r.heavy, r.model, useMeeting)
 		read = func(s []float32) (string, error) { return r.v.heavyRead(ctx, h, s, false) }
 	}
+	if r.far != nil {
+		read = func(s []float32) (string, error) { return r.far.read(ctx, s, "") }
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -568,8 +649,15 @@ func (r *meetRun) work(ctx context.Context) {
 				continue
 			}
 			r.mu.Lock()
-			r.t.Add(s.Who, s.From, s.To, text)
+			added := r.t.Add(s.Who, s.From, s.To, text)
+			var line, prev voice.Line
+			if added && r.test != nil {
+				line, prev = testLineOf(r.t.Lines(), s)
+			}
 			r.mu.Unlock()
+			if added && r.test != nil { // an issue said while testing (meet_test_session.go)
+				r.test.heard(r.v, r, line, prev)
+			}
 		}
 	}
 }
@@ -586,9 +674,9 @@ func (v *voiceState) meetAnswer() error {
 	case r == nil:
 		err = errors.New("Start a meeting first")
 	case r.lean:
-		err = errors.New("Orbit power saver: Claude reads this meeting once the mode is off")
+		err = errors.New("Orbithread power saver: Claude reads this meeting once the mode is off")
 	case !v.claudeOn():
-		err = errors.New("Turn on “Ask Claude” in Settings")
+		err = errors.New(v.claudeOffWhy("Turn on “Ask Claude” in Settings"))
 	case r.empty():
 		err = errors.New("Nothing was heard yet")
 	}

@@ -26,6 +26,8 @@ struct HomeDevice: Codable, Hashable, Identifiable {
     /// nil Tuya, "hue" a Hue bridge, "ha" Home Assistant.
     var source: String?
     var readOnly: Bool?
+    /// Turning it off asks the user first (PROTOCOL 54.13); set on the PC.
+    var protected: Bool?
 
     var title: String { (name?.isEmpty == false ? name : nil) ?? id }
 }
@@ -65,6 +67,8 @@ struct HomeCommand: Codable, Equatable {
     var position: Int?
     var locked: Bool?
     var target: Double?
+    /// The user agreed to turn off a protected device (PROTOCOL 54.13); without it the PC answers 409.
+    var confirm: Bool?
 }
 
 struct HomeMotion: Codable, Hashable {
@@ -124,6 +128,11 @@ enum SmartHome {
         return kinds.compactMap { k, label in
             by[k].map { (label, $0.sorted { $0.title.lowercased() < $1.title.lowercased() }) }
         }
+    }
+
+    /// `c` would turn off the protected `d` without the user's say (PROTOCOL 54.13): ask first, then send it with confirm.
+    static func needsConfirm(_ d: HomeDevice, _ c: HomeCommand) -> Bool {
+        d.protected == true && d.readOnly != true && c.confirm != true && (c.on == false || (c.toggle == true && d.state?.on == true))
     }
 
     /// Whether a device has an on/off switch: not sensors, readings, inverters, locks, scenes or read-only devices.
@@ -228,8 +237,8 @@ enum SmartHome {
         guard let a = e as? APIError else { return e.localizedDescription }
         switch a.status {
         case 409: return "Home isn’t running on \(pc)."
-        case 403: return "\(pc) didn’t allow Home for this iPhone. Allow it in Orbit on \(pc)."
-        case 404: return "Update Orbit on \(pc) to use Home from this iPhone."
+        case 403: return "\(pc) didn’t allow Home for this iPhone. Allow it in Orbithread on \(pc)."
+        case 404: return "Update Orbithread on \(pc) to use Home from this iPhone."
         default: return a.localizedDescription
         }
     }

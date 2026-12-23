@@ -125,6 +125,23 @@ class AgentInbox private constructor(private val app: Context) {
         }
     }
 
+    /** Answers a form on its PC (PROTOCOL 67): every answer together. Null = sent, else what to tell the user. */
+    suspend fun answerForm(item: AgentItem, answers: List<String>): String? {
+        AgentMsgs.formProblem(item.msg, answers)?.let { return it }
+        val clean = answers.map { it.trim() }
+        if (dev.orbit.app.BuildConfig.DEBUG && repo.demo != null) {
+            put(item.pcId, item.msg.copy(state = AgentMsg.ANSWERED, answers = clean, answeredBy = "this phone"))
+            return null
+        }
+        return when (val r = repo.callAgentById(item.pcId, TIMEOUT) { agentAnswers(item.msg.id, clean) }) {
+            is ApiResult.Ok -> { put(item.pcId, r.value); cancelNotification(item); null }
+            is ApiResult.Err -> {
+                if (r.code == 409 || r.code == 404) runCatching { refresh(item.pcId) }
+                AgentMsgs.errorText(r.code, r.message, item.pcName)
+            }
+        }
+    }
+
     /** Dismisses a message on its PC (an open question ends unanswered; an urgent one stops ringing everywhere). */
     suspend fun dismiss(item: AgentItem): String? = when (val r = repo.callAgentById(item.pcId, TIMEOUT) { agentDismiss(item.msg.id) }) {
         is ApiResult.Ok -> { put(item.pcId, r.value); cancelNotification(item); null }
@@ -266,11 +283,12 @@ class AgentInbox private constructor(private val app: Context) {
         fun toast(context: Context, text: String, long: Boolean = false) =
             android.widget.Toast.makeText(context.applicationContext, text, if (long) android.widget.Toast.LENGTH_LONG else android.widget.Toast.LENGTH_SHORT).show()
 
-        /** Opens Orbit on the agent inbox, on message [key] (`pcId/msgId`) when given. */
-        fun openIntent(context: Context, key: String?): PendingIntent {
+        /** Opens Orbit on the agent inbox, on message [key] (`pcId/msgId`) when given. [morning]: from that PC's Morning card. */
+        fun openIntent(context: Context, key: String?, morning: String? = null): PendingIntent {
             val i = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra(MainActivity.EXTRA_AGENT, key.orEmpty())
-            return PendingIntent.getActivity(context, "agent:$key".hashCode(), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            morning?.let { i.putExtra(MainActivity.EXTRA_MORNING, it) }
+            return PendingIntent.getActivity(context, "agent:$key${morning?.let { "|morning:$it" }.orEmpty()}".hashCode(), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
     }
 }

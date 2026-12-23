@@ -68,6 +68,34 @@ func (q Quiet) hoursEnd(now time.Time) time.Time {
 	return end
 }
 
+// Window is the daily hours that now is in: their start and end on the wall clock; ok false outside them.
+func (q Quiet) Window(now time.Time) (start, end time.Time, ok bool) {
+	if !q.inHours(now) {
+		return start, end, false
+	}
+	from, _, _ := q.span()
+	y, mo, d := now.Date()
+	start = time.Date(y, mo, d, from/60, from%60, 0, 0, now.Location())
+	if start.After(now) { // past midnight: they began yesterday
+		start = time.Date(y, mo, d-1, from/60, from%60, 0, 0, now.Location())
+	}
+	return start, q.hoursEnd(now), true
+}
+
+// NextStart is when the daily hours begin next after now; a day from now while they are off.
+func (q Quiet) NextStart(now time.Time) time.Time {
+	from, _, on := q.span()
+	if !on {
+		return now.Add(24 * time.Hour)
+	}
+	y, mo, d := now.Date()
+	next := time.Date(y, mo, d, from/60, from%60, 0, 0, now.Location())
+	if !next.After(now) {
+		next = time.Date(y, mo, d+1, from/60, from%60, 0, 0, now.Location())
+	}
+	return next
+}
+
 // Paused: the one-off pause is running.
 func (q Quiet) Paused(now time.Time) bool { return q.Until != nil && now.Before(*q.Until) }
 

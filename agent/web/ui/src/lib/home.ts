@@ -28,6 +28,7 @@ export interface HomeDevice {
   id: string; name: string; category?: string; product?: string; kind: DeviceKind | string; ip?: string; version?: string; cloud?: boolean;
   hidden?: boolean; armed?: boolean; dps?: HomeDP[]; hasKey?: boolean; state?: DeviceState;
   source?: '' | 'hue' | 'ha' | string; bridge?: string; ref?: string; readOnly?: boolean;
+  protected?: boolean; // turning it off asks first (PROTOCOL 54.13)
 }
 export interface StreamInfo { codec: string; width: number; height: number }
 export interface CameraMotion { watching: boolean; motion: boolean; last?: string; since?: string; error?: string }
@@ -39,6 +40,7 @@ export interface HomeCamera {
 export interface Command {
   on?: boolean; toggle?: boolean; brightness?: number; temp?: number; color?: HSV; mode?: string; values?: Record<string, unknown>;
   position?: number; locked?: boolean; target?: number;
+  confirm?: boolean; // POST …/control only: the user agreed to turn off a protected device (PROTOCOL 54.13)
 }
 export interface SceneStep { device: string; set: Command }
 export interface HomeScene { id?: string; name: string; steps: SceneStep[] }
@@ -211,6 +213,27 @@ export function colourCommand(hex: string, d: HomeDevice): Command | null {
   const v = d.state?.brightness;
   return { color: { h: c.h, s: c.s, v: typeof v === 'number' ? clamp(Math.round(v), 1, 100) : 100 } };
 }
+// LightDraft: changes made with a light's controls and not yet sent; Apply sends them as one command (lightApply).
+export interface LightDraft { mode?: LightMode; brightness?: number; temp?: number; colour?: string }
+export const draftEmpty = (x: LightDraft) => x.mode === undefined && x.brightness === undefined && x.temp === undefined && x.colour === undefined;
+// lightApply: one command for a draft, in the mode it ends in: white sends brightness and warmth; colour sends the colour
+// at the drafted brightness (or brightness alone, on the colour the light has). null when there is nothing to send.
+export function lightApply(d: HomeDevice, x: LightDraft): Command | null {
+  const v = lightView(d);
+  if (!v || draftEmpty(x)) return null;
+  const mode = x.mode ?? v.mode;
+  const c: Command = {};
+  if (x.mode && x.mode !== v.mode) c.mode = x.mode;
+  if (mode === 'colour') {
+    const hsv = x.colour !== undefined ? hexToHsv(x.colour) : null;
+    if (hsv) c.color = { h: hsv.h, s: hsv.s, v: clamp(Math.round(x.brightness ?? d.state?.brightness ?? 100), 1, 100) };
+    else if (x.brightness !== undefined) c.brightness = clamp(Math.round(x.brightness), 1, 100);
+  } else {
+    if (x.brightness !== undefined) c.brightness = clamp(Math.round(x.brightness), 1, 100);
+    if (x.temp !== undefined && mode === 'white') c.temp = clamp(Math.round(x.temp), 0, 100);
+  }
+  return Object.keys(c).length ? c : null;
+}
 // swatchHex: a colour as the picker shows it: its hue and saturation at full value.
 export const swatchHex = (c?: HSV) => (c ? hsvToHex({ h: c.h, s: c.s, v: 100 }) : '#ffffff');
 
@@ -219,6 +242,15 @@ export const haWords = (s: string) => { const t = s.replace(/_/g, ' '); return t
 
 // switchable: a device a scene step or routine can switch on and off (not sensors, readings or read-only ones).
 export const switchable = (d: HomeDevice) => !d.readOnly && !['sensor', 'reading', 'inverter', 'lock'].includes(kindKey(d.kind));
+
+// ---- protected devices (PROTOCOL 54.13) ----
+// needsConfirm: c would turn off the protected d without the user's say, so the dashboard warns first and then sends
+// c with confirm. The agent refuses an unconfirmed one with 409 and "protected" (protectedRefusal).
+export const needsConfirm = (d: HomeDevice, c: Command) =>
+  !!d.protected && !d.readOnly && !c.confirm && (c.on === false || (!!c.toggle && d.state?.on === true));
+export const protectedRefusal = (e: unknown) =>
+  !!e && typeof e === 'object' && (e as { status?: number }).status === 409 && /is protected/.test(String((e as Error).message));
+export const protectedAsk = (d: HomeDevice) => `${d.name || 'This device'} is protected. Turn it off anyway?`;
 
 // commandText: a step's change in words: "on", "off", "on at 40%", "toggle", "warm white".
 export function commandText(c: Command): string {

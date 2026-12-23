@@ -62,7 +62,7 @@ func TestMxPlayerAndAccent(t *testing.T) {
 	}
 	l := DefaultIslandLook
 	if mxLookAccent(l, true, 0x123456) != 0x123456 {
-		t.Fatal("Same as Orbit: not the fallback")
+		t.Fatal("Same as Orbithread: not the fallback")
 	}
 	for _, c := range []uint32{0xFFD60A, 0x1E3A8A, 0x000001, 0xFFFFFF} {
 		l.Accent = c

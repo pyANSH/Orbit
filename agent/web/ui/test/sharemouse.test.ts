@@ -3,7 +3,7 @@
 // the first free spot, the keyboard's steps and the drawing's scale.
 import { describe, expect, test } from 'vitest';
 import {
-  backKeys, capRect, clampAt, jumpKeys, deviceLabel, fitCaps, firstFree, fromPx, inner, judge, landing, normShare, nudge, placeAt, placesOf, sides, spots, tileRect, toPx, view,
+  backKeys, capRect, clampAt, jumpKeys, deviceLabel, fitCaps, firstFree, fromPx, inner, judge, landing, normShare, nudge, placeAt, placesOf, pointerLine, sides, spots, tileRect, toPx, view,
   stateWords, whereWords, withPlace, type Share,
 } from '../src/lib/sharemouse';
 
@@ -35,13 +35,13 @@ describe('what the agent sends', () => {
   test('how and needs (SHAREX-CONTRACT 3): an older agent is "edge" with nothing to allow', () => {
     expect(normShare({ can: true })).toMatchObject({ how: 'edge', needs: [] });
     const s = normShare({ can: true, how: 'keys', back: 'Control+Option+Esc', needs: [
-      { id: 'mac-accessibility', text: 'Allow Orbit in Accessibility.', action: 'open', command: 'ignored' },
+      { id: 'mac-accessibility', text: 'Allow Orbithread in Accessibility.', action: 'open', command: 'ignored' },
       { id: 'linux-input', text: 'Run this once.', action: 'copy', command: 'sudo true' },
       { id: 'no-command', text: 'Run this.', action: 'copy' }, { id: 'no-text', action: 'open' }, { id: 'odd', text: 'x', action: 'call' }, null,
     ] });
     expect(s.how).toBe('keys');
     expect(s.needs).toEqual([
-      { id: 'mac-accessibility', text: 'Allow Orbit in Accessibility.', action: 'open' },
+      { id: 'mac-accessibility', text: 'Allow Orbithread in Accessibility.', action: 'open' },
       { id: 'linux-input', text: 'Run this once.', action: 'copy', command: 'sudo true' },
     ]);
     expect(normShare({ can: false, needs: [{ id: 'a', text: 'b', action: 'open' }] }).needs).toEqual([]); // nothing to allow where it can't share
@@ -247,7 +247,7 @@ describe('Settings search finds the page', () => {
     expect(pageParts('feature:sharemouse', items, here)).toContain('ShareMouse'); // the old page id: Screens and control's
     // a Mac shares its own mouse too (SHAREX-CONTRACT 3): the same rows, and what it must allow first
     const mac = settingsItems({ mac: true, Here: 'This Mac', login: 'Open at Login', hello: 'Touch ID' });
-    expect(mac.filter((i) => i.feat === 'sharemouse').map((i) => i.anchor)).toEqual(['share-needs', 'share-how', 'share-back', 'share-arrange']); // the page's one switch is its switch
+    expect(mac.filter((i) => i.feat === 'sharemouse').map((i) => i.anchor)).toEqual(['share-needs', 'share-how', 'share-back', 'share-arrange', 'share-pointer']); // the page's one switch is its switch
     for (const q of ['control option esc', 'input monitoring']) expect(searchPages(q, mac, hereOf({ mac: true, Here: 'This Mac', login: 'Open at Login', hello: 'Touch ID' })).map((h) => h.page), q).toContain('feature:screen');
   });
 });
@@ -267,7 +267,7 @@ describe('phones: the way of control', () => {
     expect(stateWords(ph({ via: 'app', why: 'app' })).line).toBe('On the phone, turn on Control from your PC');
     expect(stateWords(ph({ via: 'adb', why: 'adb' })).line).toBe('Set up Wireless debugging for this phone');
     expect(stateWords(ph({})).line).toBe('Set up Phone screen for this phone'); // an older agent
-    expect(stateWords({ kind: 'phone', state: 'update' }).line).toBe('Update Orbit on this phone');
+    expect(stateWords({ kind: 'phone', state: 'update' }).line).toBe('Update Orbithread on this phone');
     const s = normShare({ screens: [{ index: 0, x: 0, y: 0, w: 2560, h: 1440 }], devices: [{ id: 'p', name: 'Pixel', kind: 'phone', tile: PHONE, state: 'setup', via: 'app', why: 'app' }] });
     expect(deviceLabel(s, s.devices[0])).toBe('Pixel, phone. Not placed. On the phone, turn on Control from your PC.');
   });
@@ -303,5 +303,18 @@ describe('names beside small devices', () => {
     const a = { id: 'a', r: { x: 0, y: 0, w: 50, h: 14 } }, b = { id: 'b', r: { x: 30, y: 0, w: 50, h: 14 } }, c = { id: 'c', r: { x: 0, y: 40, w: 50, h: 14 } };
     expect([...fitCaps([a, b, c], [])]).toEqual(['a', 'c']);
     expect([...fitCaps([a, b, c], [{ x: 0, y: 38, w: 10, h: 10 }])]).toEqual(['a']);
+  });
+});
+
+describe('pointer size', () => {
+  test('is read as a whole number in range', () => {
+    expect(normShare({ can: true }).pointer).toBe(0);
+    expect(normShare({ can: true, pointer: 5 }).pointer).toBe(5);
+    expect(normShare({ can: true, pointer: 99 }).pointer).toBe(15);
+    expect(normShare({ can: true, pointer: 'x' }).pointer).toBe(0);
+  });
+  test('says what happens on disconnect', () => {
+    expect(pointerLine(5)).toContain('goes back to its own size');
+    expect(pointerLine(0)).toContain('its own size');
   });
 });

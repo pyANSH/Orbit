@@ -39,6 +39,8 @@ data class HomeDevice(
     val ref: String? = null,
     /** Shown, not switched (a Home Assistant reading, an unknown domain). */
     val readOnly: Boolean? = null,
+    /** Turning it off asks the user first (PROTOCOL 54.13); set on the PC. */
+    val protected: Boolean? = null,
 )
 
 /** An inverter or UPS's readouts (PROTOCOL 54.10); null fields weren't reported. [mode] mains | battery | bypass. */
@@ -100,6 +102,8 @@ data class HomeCommand(
     val position: Int? = null,
     val locked: Boolean? = null,
     val target: Double? = null,
+    /** The user agreed to turn off a protected device (PROTOCOL 54.13); without it the PC answers 409. */
+    val confirm: Boolean? = null,
 )
 
 /** A stream of a camera: an RFC 6381 [codec] ("avc1.640033", "hvc1.1.2.H150.90") and its size. */
@@ -205,6 +209,17 @@ object SmartHome {
     /** Whether a device has an on/off switch (and can be a routine's "switch a device"): not sensors, readings,
      *  inverters, locks, scenes or read-only devices. */
     fun switchable(d: HomeDevice): Boolean = d.readOnly != true && d.kind !in setOf(SENSOR, READING, INVERTER, LOCK, SCENE)
+
+    /** [cmd] would turn off the protected [d] without the user's say (PROTOCOL 54.13): ask first, then send it with confirm. */
+    fun needsConfirm(d: HomeDevice, cmd: HomeCommand): Boolean =
+        d.protected == true && d.readOnly != true && cmd.confirm != true && (cmd.on == false || cmd.toggle && d.state?.on == true)
+
+    /** The PC refused a command because the device is protected (409 with "is protected"): ask, then send it again. */
+    fun protectedRefusal(code: Int, message: String): Boolean = code == 409 && message.contains("is protected")
+
+    /** The warning's words. */
+    fun protectedTitle(d: HomeDevice): String = "${d.name.ifEmpty { "This device" }} is protected"
+    const val PROTECTED_TEXT = "Turn it off anyway?"
 
     /** Where a device comes from, for its line: "Hue", "Home Assistant", or null (Tuya). */
     fun sourceLabel(d: HomeDevice): String? = when (d.source) {

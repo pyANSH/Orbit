@@ -43,6 +43,8 @@ internal class PointerOverlay(private val app: Context, private val service: Con
 
     /** Where the PC wants the tip (0..1), or null for hidden. Written from the socket thread, read on the main one. */
     @Volatile private var target: Pair<Float, Float>? = null
+    /** How many times its normal size the arrow is drawn ([size]). */
+    @Volatile private var scale = 1f
     private val posted = AtomicBoolean(false)
     private val apply = Runnable {
         posted.set(false)
@@ -65,7 +67,7 @@ internal class PointerOverlay(private val app: Context, private val service: Con
         return try {
             task.get(WAIT_MS, TimeUnit.MILLISECONDS)
         } catch (t: Throwable) {
-            "the Orbit app didn't draw the pointer in time"
+            "the Orbithread app didn't draw the pointer in time"
         }
     }
 
@@ -79,6 +81,14 @@ internal class PointerOverlay(private val app: Context, private val service: Con
         schedule()
     }
 
+    /** The pointer's size from here on ([PointerLines.scaleOf]; 0 = its normal one); one that shows changes at once. */
+    fun size(n: Int) {
+        val s = PointerLines.scaleOf(n)
+        if (s == scale) return
+        scale = s
+        schedule()
+    }
+
     private fun schedule() {
         if (posted.compareAndSet(false, true)) main.post(apply)
     }
@@ -87,7 +97,7 @@ internal class PointerOverlay(private val app: Context, private val service: Con
     private fun place(x: Float, y: Float): String? {
         if (service == null && !Settings.canDrawOverlays(app)) {
             remove()
-            return "Orbit isn't allowed to display over other apps (appops SYSTEM_ALERT_WINDOW is not allowed)"
+            return "Orbithread isn't allowed to display over other apps (appops SYSTEM_ALERT_WINDOW is not allowed)"
         }
         try {
             val wm = wm ?: windowManager().also { wm = it }
@@ -95,10 +105,11 @@ internal class PointerOverlay(private val app: Context, private val service: Con
             @Suppress("DEPRECATION") d.getRealSize(size) // the screen as it is turned now, the injector's space
             if (size.x <= 0 || size.y <= 0) return "the phone's screen size is unknown"
             val (wx, wy) = PointerLines.windowAt(PointerLines.pixel(x, size.x), PointerLines.pixel(y, size.y))
+            if (view?.scale.let { it != null && it != scale }) remove() // drawn anew in its new size
             val v = view
             val p = params
             if (v == null || p == null) {
-                val nv = PointerView(windowContext ?: service ?: app)
+                val nv = PointerView(windowContext ?: service ?: app, scale)
                 val np = layoutParams(nv).apply { this.x = wx; this.y = wy }
                 wm.addView(nv, np)
                 view = nv
@@ -150,7 +161,7 @@ internal class PointerOverlay(private val app: Context, private val service: Con
         PixelFormat.TRANSLUCENT,
     ).apply {
         gravity = Gravity.TOP or Gravity.LEFT
-        title = "Orbit pointer"
+        title = "Orbithread pointer"
         windowAnimations = 0
         // place it on the cutout's side too: x, y are of the whole screen
         if (Build.VERSION.SDK_INT >= 30) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -186,11 +197,11 @@ internal class PointerOverlay(private val app: Context, private val service: Con
 
 /**
  * The arrow: white with a dark border and a soft shadow, so it reads on light and dark screens, about the size of a
- * desktop mouse pointer (13 × 20 dp). Its tip is the view's top-left corner.
+ * desktop mouse pointer (13 × 20 dp), times [scale]. Its tip is the view's top-left corner.
  */
 @SuppressLint("ViewConstructor")
-internal class PointerView(context: Context) : View(context) {
-    private val dp = resources.displayMetrics.density
+internal class PointerView(context: Context, val scale: Float = 1f) : View(context) {
+    private val dp = resources.displayMetrics.density * scale
     private val unit = 1.05f * dp // the outline below is in 12 × 19.5 units
     private val shadowOffset = 1f * dp
     private val shadowBlur = 1.5f * dp

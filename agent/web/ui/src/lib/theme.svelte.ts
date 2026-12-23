@@ -7,7 +7,7 @@ export type ThemeMode = 'system' | 'dark' | 'light';
 export interface Theme { mode?: ThemeMode; palette?: string }
 
 export const PALETTES: { id: string; label: string; color: string }[] = [
-  { id: 'mono', label: 'Orbit', color: '' },
+  { id: 'mono', label: 'Orbithread', color: '' },
   { id: 'system', label: 'System', color: '' },
   { id: 'blue', label: 'Blue', color: '#3b82f6' },
   { id: 'violet', label: 'Violet', color: '#8b5cf6' },

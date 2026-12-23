@@ -82,7 +82,7 @@ object Sms {
     @SuppressLint("MissingPermission") // SEND_SMS checked below; SecurityException caught
     fun send(context: Context, requester: String, b: SmsSendBody): String? {
         if (!Tel.hasFeature(context)) return "This phone can't send SMS"
-        if (!granted(context, SEND_SMS)) return "Orbit has no SMS permission on this phone"
+        if (!granted(context, SEND_SMS)) return "Orbithread has no SMS permission on this phone"
         if (dev.orbit.shared.PhoneNumbers.sanitize(b.address) != b.address || b.body.isEmpty()) return "Bad number or empty message"
         val sm = (if (Build.VERSION.SDK_INT >= 31) context.getSystemService(SmsManager::class.java) else null)
             ?: @Suppress("DEPRECATION") SmsManager.getDefault()

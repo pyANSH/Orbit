@@ -124,7 +124,7 @@ func TestMeetPauseLetsGo(t *testing.T) {
 	}
 	ge.wait(t, "resumed", 1, 1, 1)
 	meetWait(t, "the PC's sound captured again", func() bool { return ge.captures() == 2 })
-	if l := ge.lines(); len(l) != 1 || !strings.HasPrefix(l[0], "Orbit: Paused for ") || !strings.HasSuffix(l[0], ": nothing was heard") {
+	if l := ge.lines(); len(l) != 1 || !strings.HasPrefix(l[0], "Orbithread: Paused for ") || !strings.HasSuffix(l[0], ": nothing was heard") {
 		t.Fatalf("transcript %q", l)
 	}
 	if ge.island() != meetPill {
@@ -197,7 +197,7 @@ func TestMeetPauseRecording(t *testing.T) {
 		t.Fatal("the controls stayed")
 	}
 	tr, _ := os.ReadFile(filepath.Join(dir, recTranscript))
-	if !strings.Contains(string(tr), "Orbit:** Paused for ") || !strings.Contains(string(tr), "nothing was heard or recorded") {
+	if !strings.Contains(string(tr), "Orbithread:** Paused for ") || !strings.Contains(string(tr), "nothing was heard or recorded") {
 		t.Fatalf("transcript.md:\n%s", tr)
 	}
 	if _, err := os.Stat(filepath.Join(dir, recMeFile)); err != nil {
@@ -256,7 +256,7 @@ func TestControlsOrbitPaused(t *testing.T) {
 	ge.cfg.Update(func(c *config.Config) error { c.Privacy.PausedUntil = &until; return nil })
 	ge.srv.pushTimerPill()
 	if _, ok := ge.card(voiceCtlCardID); ok {
-		t.Fatal("controls while Orbit is paused")
+		t.Fatal("controls while Orbithread is paused")
 	}
 	ge.cfg.Update(func(c *config.Config) error { c.Privacy.PausedUntil = nil; return nil })
 	ge.srv.pushTimerPill()

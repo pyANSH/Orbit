@@ -1,0 +1,36 @@
+# Orbithread for winget: installer manifest (template). How to fill it in and publish it: docs/BUILDING.md, "Publishing to Homebrew and winget".
+# Orbit.exe installs itself: `Orbit.exe install --quiet` copies it to %LOCALAPPDATA%\Programs\Orbit, starts it with
+# Windows, adds the Start menu and Settings → Apps entries (HKCU ...\Uninstall\Orbit) and starts it in the tray.
+# Adding the firewall rule for Tailscale still shows one UAC prompt, also in silent mode (docs/TRANSPARENCY.md).
+#
+# InstallerSha256: the Orbithread.exe / Orbithread-arm64.exe lines of the release's SHA256SUMS, in upper case:
+#   grep -E ' Orbithread(-arm64)?\.exe$' dist/SHA256SUMS | tr a-f A-F
+# or `winget hash <file>` / `Get-FileHash <file> -Algorithm SHA256` on Windows.
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+
+PackageIdentifier: OWNER.Orbithread
+PackageVersion: 0.0.0
+InstallerType: exe
+Scope: user
+InstallModes:
+  - interactive
+  - silent
+  - silentWithProgress
+InstallerSwitches:
+  Silent: install --quiet
+  SilentWithProgress: install --quiet
+UpgradeBehavior: install
+ProductCode: Orbit
+AppsAndFeaturesEntries:
+  - DisplayName: Orbithread
+    Publisher: Orbithread
+    ProductCode: Orbit
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/pyANSH/Orbit/releases/download/v0.0.0/Orbithread.exe
+    InstallerSha256: "0000000000000000000000000000000000000000000000000000000000000000" # placeholder: see the top
+  - Architecture: arm64
+    InstallerUrl: https://github.com/pyANSH/Orbit/releases/download/v0.0.0/Orbithread-arm64.exe
+    InstallerSha256: "0000000000000000000000000000000000000000000000000000000000000000" # placeholder: see the top
+ManifestType: installer
+ManifestVersion: 1.6.0

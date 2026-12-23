@@ -30,7 +30,7 @@ export const withVia = (list: PhoneCtl[], id: string, via: Via): PhoneCtl[] => l
 
 // ---- words ----
 
-export const VIA_NAME: Record<Via, string> = { app: 'Orbit app', adb: 'Wireless debugging' };
+export const VIA_NAME: Record<Via, string> = { app: 'Orbithread app', adb: 'Wireless debugging' };
 
 // short: under each way in the choice. line: what to do, under the choice, for the way in force when it isn't ready.
 // more: a second line to it.
@@ -38,7 +38,7 @@ export const APP_WORDS: Record<AppState, { short: string; line: string; more?: s
   ready: { short: 'Ready', line: 'Ready' },
   off: { short: 'Off on the phone', line: 'On the phone, turn on Control from your PC',
     more: 'The phone shows a notification that opens it the first time this PC tries to control it.' },
-  update: { short: 'Needs an update', line: 'Update Orbit on this phone' },
+  update: { short: 'Needs an update', line: 'Update Orbithread on this phone' },
   offline: { short: 'Offline', line: 'The phone is offline. It works again once it’s back.' },
 };
 export const ADB_WORDS: Record<AdbState, { short: string; line: string; more?: string }> = {
@@ -55,7 +55,7 @@ export const stateOf = (p: PhoneCtl, via: Via = p.via) => (via === 'app' ? { rea
 export const twoWays = (p?: PhoneCtl) => !!p && (p.via === 'adb' || p.adb === 'ready');
 
 // DIFF: the one line on what differs between the two ways.
-export const DIFF = 'The Orbit app needs only one switch on the phone. On Android 14 and later the phone asks each time its screen shows here (tap Start on the phone), and its sound stays on the phone. Wireless debugging asks nothing and brings the phone’s sound too, but needs pairing once.';
+export const DIFF = 'The Orbithread app needs only one switch on the phone. On Android 14 and later the phone asks each time its screen shows here (tap Start on the phone), and its sound stays on the phone. Wireless debugging asks nothing and brings the phone’s sound too, but needs pairing once.';
 
 // Phone screen's viewer, the Orbit app way (CTRL-CONTRACT 5)
 export const APP_WAITING = 'Waiting for the phone… If it asks, tap Start on the phone.';

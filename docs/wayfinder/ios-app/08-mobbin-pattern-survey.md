@@ -1,6 +1,6 @@
 ---
 id: 08
-title: Mobbin survey of iOS patterns for Orbit's areas
+title: Mobbin survey of iOS patterns for Orbithread's areas
 labels: [wayfinder:research]
 status: resolved
 assignee: yash
@@ -9,7 +9,7 @@ blocked_by: []
 
 ## Question
 
-Use Mobbin (platform ios) to collect reference screens and flows for each Orbit area: multi-device dashboard (smart home, Find My, device managers), device detail and actions, remote control / trackpad, now playing and media controls, messages and received files, QR pairing and onboarding, permission priming, settings, widgets and Live Activities. Prefer apps already on iOS 26 Liquid Glass. For each area: 3-6 references with mobbin_url, what pattern each shows and why it fits Orbit. Download nothing; cite links.
+Use Mobbin (platform ios) to collect reference screens and flows for each Orbithread area: multi-device dashboard (smart home, Find My, device managers), device detail and actions, remote control / trackpad, now playing and media controls, messages and received files, QR pairing and onboarding, permission priming, settings, widgets and Live Activities. Prefer apps already on iOS 26 Liquid Glass. For each area: 3-6 references with mobbin_url, what pattern each shows and why it fits Orbithread. Download nothing; cite links.
 
 ## Answer
 

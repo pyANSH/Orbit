@@ -48,6 +48,8 @@ object AgentSpeech {
         /** The question takes only its answers and none matched: the user is told which ones it takes. */
         data class NoMatch(val heard: String) : Outcome
         data object Nothing : Outcome
+        /** After an answer was heard: [yes] = a clear "yes, send" ([AgentCallVoice.saysSend]); else [heard] sends nothing. */
+        data class Confirm(val yes: Boolean, val heard: String) : Outcome
     }
 
     /**
@@ -61,6 +63,17 @@ object AgentSpeech {
         options.firstOrNull { it == named && named.isNotEmpty() }?.let { return Outcome.Pick(it, t) }
         matchOption(t, options)?.let { return Outcome.Pick(it, t) }
         return if (allowText || options.isEmpty()) Outcome.Text(t) else Outcome.NoMatch(t)
+    }
+
+    /**
+     * What [heard] means while an answer waits to be sent ([awaiting]), or while only a "yes, send" is listened for
+     * ([confirming]: any other words change nothing and send nothing).
+     */
+    fun heard(heard: String, options: List<String>, allowText: Boolean, named: String, awaiting: Boolean, confirming: Boolean): Outcome = when {
+        heard.isBlank() -> Outcome.Nothing
+        (awaiting || confirming) && AgentCallVoice.saysSend(heard) -> Outcome.Confirm(true, heard.trim())
+        confirming -> Outcome.Confirm(false, heard.trim())
+        else -> outcome(heard, options, allowText, named)
     }
 
     /** What the user is told when the spoken words aren't one of the answers. */
@@ -109,11 +122,21 @@ object AgentSpeech {
     }
 
     /** Lower-case words: letters and digits only (apostrophes dropped: "let's" → "lets"). */
-    private fun words(s: String): List<String> =
+    internal fun words(s: String): List<String> =
         s.lowercase(Locale.ROOT).replace("'", "").replace("’", "")
             .map { if (it.isLetterOrDigit()) it else ' ' }.joinToString("").split(' ').filter { it.isNotEmpty() }
 
+    /** [s] as plain lower-case words, for comparing a whole phrase (Hindi vowel signs are marks, not letters: kept). */
+    internal fun phrase(s: String): String =
+        s.lowercase(Locale.ROOT).map { if (it.isLetterOrDigit() || it in '\u0900'..'\u0963') it else ' ' }.joinToString("").split(' ').filter { it.isNotEmpty() }.joinToString(" ")
+
     // ---- recording ----
+
+    /** Listening for "yes, send" after an answer: this long when nothing is said, and until this pause once it is. */
+    const val CONFIRM_MS = 6000L
+    const val CONFIRM_PAUSE_MS = 1200L
+    /** The level (0..1; -45 dBFS) that counts as speaking then. Low on purpose: noise only makes it write down a few seconds more. */
+    const val CONFIRM_LEVEL = 0.25f
 
     enum class Phase { Idle, Recording, Writing, Ready, Failed }
 
@@ -125,12 +148,14 @@ object AgentSpeech {
     data class State(
         val phase: Phase = Phase.Idle, val startedMs: Long = 0, val elapsedMs: Long = 0, val level: Float = 0f,
         val outcome: Outcome? = null, val problem: String? = null,
+        /** Only a "yes, send" is listened for; [loudMs]: when something was last heard. */
+        val confirming: Boolean = false, val loudMs: Long = 0,
     ) {
         val busy: Boolean get() = phase == Phase.Recording || phase == Phase.Writing
     }
 
     sealed interface Event {
-        data class Start(val nowMs: Long) : Event
+        data class Start(val nowMs: Long, val confirming: Boolean = false) : Event
         /** The sound's level now; also the clock while recording. At [MAX_SECONDS] the recording stops by itself. */
         data class Level(val level: Float, val nowMs: Long) : Event
         /** Tap again: what was said goes to be written down. */
@@ -142,17 +167,20 @@ object AgentSpeech {
     }
 
     fun next(s: State, e: Event): State = when (e) {
-        is Event.Start -> if (s.busy) s else State(Phase.Recording, startedMs = e.nowMs)
+        is Event.Start -> if (s.busy) s else State(Phase.Recording, startedMs = e.nowMs, confirming = e.confirming)
         is Event.Level -> if (s.phase != Phase.Recording) s else {
             val el = (e.nowMs - s.startedMs).coerceAtLeast(0)
-            if (el >= MAX_SECONDS * 1000L) s.copy(phase = Phase.Writing, elapsedMs = MAX_SECONDS * 1000L, level = 0f)
-            else s.copy(elapsedMs = el, level = e.level.coerceIn(0f, 1f))
+            val loud = if (s.confirming && e.level >= CONFIRM_LEVEL) e.nowMs else s.loudMs
+            if (s.confirming && el >= CONFIRM_MS && loud == 0L) State() // nothing said: nothing to write down
+            else if (s.confirming && (el >= CONFIRM_MS || loud > 0 && e.nowMs - loud >= CONFIRM_PAUSE_MS)) s.copy(phase = Phase.Writing, elapsedMs = el, level = 0f)
+            else if (el >= MAX_SECONDS * 1000L) s.copy(phase = Phase.Writing, elapsedMs = MAX_SECONDS * 1000L, level = 0f)
+            else s.copy(elapsedMs = el, level = e.level.coerceIn(0f, 1f), loudMs = loud)
         }
         is Event.Stop -> if (s.phase != Phase.Recording) s
             else s.copy(phase = Phase.Writing, elapsedMs = (e.nowMs - s.startedMs).coerceIn(0, MAX_SECONDS * 1000L), level = 0f)
         Event.Cancel -> State()
         is Event.Heard -> if (s.phase != Phase.Writing) s else when (val o = e.outcome) {
-            Outcome.Nothing -> State(Phase.Failed, problem = NOTHING)
+            Outcome.Nothing -> if (s.confirming) State() else State(Phase.Failed, problem = NOTHING)
             else -> State(Phase.Ready, outcome = o)
         }
         is Event.Failed -> if (!s.busy) s else State(Phase.Failed, problem = e.why)

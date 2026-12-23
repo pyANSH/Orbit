@@ -1,7 +1,7 @@
 # Coding mode: manual test on Windows
 
 Coding mode changes the power plan and other programs' priorities, and can end processes, so it is tested by hand on
-a real PC (PROTOCOL 53). Run it on a PC you can leave alone for a while, with Orbit 5.2 installed and a phone paired.
+a real PC (PROTOCOL 53). Run it on a PC you can leave alone for a while, with Orbithread 5.2 installed and a phone paired.
 Each step says what to do, then what you should see. Note any difference with the step's number.
 
 Commands go in a normal (not admin) Windows Terminal unless a step says otherwise. Recent activity is Settings →
@@ -49,7 +49,7 @@ Coding mode → Recent activity; the raw log is `%LOCALAPPDATA%\Orbit\coding-log
 10. Leave the PC alone for 2 minutes. Expected: the screen turns off; the PC does not sleep.
 11. Wait for the 5 minutes to end. Expected: Recent activity shows "The 5-minute test ended" and "Off: …" with each
     step restored. Step 1's commands give exactly the values you wrote down, `powercfg /requests` lists nothing
-    for Orbit, the apps are back to Normal and efficiency mode off, `coding-state.json` is gone.
+    for Orbithread, the apps are back to Normal and efficiency mode off, `coding-state.json` is gone.
 12. Turn Power saver on on Home first, then Test for 5 minutes again and let it end. Expected: the step says
     "Already on: left on" and Power saver is still on afterwards. Same with Keep awake.
 
@@ -79,12 +79,12 @@ Coding mode → Recent activity; the raw log is `%LOCALAPPDATA%\Orbit\coding-log
 ## Crash recovery
 
 21. Turn it on with no end (tray). In Task Manager, end Orbit.exe (End task). Expected: the PC stays in power saver,
-    `coding-state.json` stays, `powercfg /requests` no longer lists Orbit.
-22. Start Orbit again. Expected: Recent activity "Still on after a restart", keep awake on again
+    `coding-state.json` stays, `powercfg /requests` no longer lists Orbithread.
+22. Start Orbithread again. Expected: Recent activity "Still on after a restart", keep awake on again
     (`powercfg /requests`), new listed apps throttled.
-23. Run Test for 5 minutes, end Orbit.exe in Task Manager, wait 6 minutes, start Orbit. Expected: "Restored after a
+23. Run Test for 5 minutes, end Orbit.exe in Task Manager, wait 6 minutes, start Orbithread. Expected: "Restored after a
     restart"; step 1's values exactly, apps back to normal.
-24. Turn it on, quit Orbit from the tray. Expected: everything restored at once. Start Orbit: it is on again (no end
+24. Turn it on, quit Orbithread from the tray. Expected: everything restored at once. Start Orbithread: it is on again (no end
     was set), applied again.
 
 ## Watchdog
@@ -96,7 +96,7 @@ after.
 25. In Windows Terminal: `node -e "for(;;){}"`. Expected: within about 2 minutes Home's power hogs list shows
     node.exe with its CPU, about how many watts (CPU % × 65), parent WindowsTerminal or the shell, orphaned no,
     protected. The island shows "node.exe is using a lot of power" with Throttle · Kill · Ignore, and the phone a
-    question from "Orbit watchdog".
+    question from "Orbithread watchdog".
 26. Tap **Throttle**. Expected: node.exe shows Efficiency mode Enabled in Task Manager; the log says so.
 27. Tap Kill on Home (hold). Expected: node.exe ends; a card "Killed node.exe … Saved about … W" with Restart it;
     a note in Notes → Agents/Reports. On the phone: Kill asks again ("Kill node.exe?"); only the second answer ends
@@ -135,7 +135,7 @@ hour 3, Close programs left behind on.
     ("part of Windows"): their rows have no Kill button, and
     `POST /api/coding/hogs/<pid>/kill` with `{"confirm":true}` answers 409.
 
-## AI agents (Claude Code with Orbit's MCP server)
+## AI agents (Claude Code with Orbithread's MCP server)
 
 38. Ask Claude Code: "use power_hogs". Expected: a list of the busiest processes with CPU, GPU, watts, parent,
     orphaned.
@@ -154,7 +154,7 @@ hour 3, Close programs left behind on.
 
 43. If step 6 showed CPU boost and CPU maximum as failed "Windows needs admin rights", turn Coding mode on. Expected:
     the island asks "Windows needs admin rights to cap the CPU on this PC. Allow once?". **Allow once** → one UAC
-    prompt naming Orbit; after yes, step 7's two values are set; turning it off restores them (another UAC prompt
+    prompt naming Orbithread; after yes, step 7's two values are set; turning it off restores them (another UAC prompt
     only if the restore is refused too).
 44. Lock the PC (Win+L) while auto mode turns Coding mode on. Expected: no UAC prompt appears by itself; the card
     waits (up to 30 minutes) and needs your click after unlocking. If it expired, it asks again the next time Coding
@@ -165,7 +165,7 @@ hour 3, Close programs left behind on.
 
 ## Mac
 
-47. On a Mac with Orbit 5.2: turn the feature on, Test for 5 minutes. Expected: keep awake ok
+47. On a Mac with Orbithread 5.2: turn the feature on, Test for 5 minutes. Expected: keep awake ok
     (`pmset -g assertions` lists `caffeinate` PreventSystemSleep), Screen turns off after 2 min without input ok;
     power saver, CPU boost, CPU maximum and efficiency mode "Windows only". After 2 minutes without input the display
     sleeps. When it ends, the assertion is gone. Home has no power hogs list.

@@ -201,7 +201,7 @@ type lxCapture struct {
 	devs    map[string]*lxCapDev
 }
 
-var errNoPointerDevice = errors.New("no mouse or touchpad Orbit may read (the udev rule for input devices isn't installed)")
+var errNoPointerDevice = errors.New("no mouse or touchpad Orbithread may read (the udev rule for input devices isn't installed)")
 
 // lxStartCapture takes the keyboards, mice and touchpads for f (each as soon as nothing on it is held). stop lets
 // them all go at once without waiting for the readers.

@@ -10,16 +10,20 @@
   import { onMount } from 'svelte';
   import { slide } from 'svelte/transition';
   import Icon from './Icon.svelte';
+  import PermRows from './PermRows.svelte';
+  import { bothWindows } from '../lib/access';
   import { api, enc, post } from '../lib/api';
-  import { KIND_ICON, KIND_LABEL, TRUST_TEXT, trustHint } from '../lib/devices';
+  import { KIND_ICON, KIND_LABEL, TRUST_LEVELS, TRUST_TEXT, trustHint } from '../lib/devices';
   import { levelOf, pairedState, setPerm, setTrust } from '../lib/paired.svelte';
-  import { DECISIONS, DECISION_TEXT, normOSPerms, permNames, permRows, permSummary, type OSPerm } from '../lib/perms';
+  import { normOSPerms, permNames, permRows, permSummary, type OSPerm } from '../lib/perms';
   import { host } from '../lib/session.svelte';
-  import { markDone, reduced, toast, ui } from '../lib/ui.svelte';
+  import { byId } from '../lib/store.svelte';
+  import { markDone, openAccess, reduced, toast, ui } from '../lib/ui.svelte';
   import type { Paired } from '../lib/types';
 
   const ms = (n: number) => (reduced() ? 0 : n);
   const isPC = (p: Paired) => !!p.agent || ['pc', 'laptop', 'server'].includes(p.kind || '');
+  const winPC = (p: Paired) => bothWindows(host.win, { agent: isPC(p), os: byId(p.id)?.os || p.os });
   // the first device starts open when the section was asked for (Quick start, the palette)
   let open = $state<string[]>([]);
   let opened = false;
@@ -34,13 +38,13 @@
   let os = $state<OSPerm[] | null>(null);
   const loadOS = () => api('/api/os/perms').then((r) => (os = normOSPerms(r.perms))).catch(() => (os = []));
   async function openOS(p: OSPerm) {
-    try { await post(`/api/os/perms/${enc(p.id)}/open`, {}); toast(`Turn on Orbit under ${p.label}, then come back here`); }
+    try { await post(`/api/os/perms/${enc(p.id)}/open`, {}); toast(`Turn on Orbithread under ${p.label}, then come back here`); }
     catch (e) { toast((e as Error).message, { error: true }); }
   }
   const done = () => markDone('perms');
   // every paired device to one trust level at once
   let allBusy = $state(false);
-  async function setEvery(l: 'full' | 'control' | 'ask') {
+  async function setEvery(l: (typeof TRUST_LEVELS)[number]) {
     const list = pairedState.list || [];
     allBusy = true;
     try { for (const p of list) if (levelOf(p) !== l) await setTrust(p, l); done(); }
@@ -81,7 +85,7 @@
     <div class="row every">
       <span class="grow"><b>All devices</b><small>{everyLevel ? trustHint(everyLevel, host.here) : 'Your devices have different levels. Pick one to use it on all of them.'}</small></span>
       <div class="seg" role="group" aria-label="Set every permission of every device">
-        {#each ['full', 'control', 'ask'] as const as l (l)}
+        {#each TRUST_LEVELS as l (l)}
           <button type="button" aria-pressed={everyLevel === l} disabled={allBusy} onclick={() => setEvery(l)}>{TRUST_TEXT[l][0]}</button>
         {/each}
       </div>
@@ -89,7 +93,7 @@
   {/if}
   {#each pairedState.list || [] as p (p.id)}
     {@const lv = levelOf(p)}
-    {@const rows = permRows(permNames(pairedState.perms, p.perms), p.perms, { pc: isPC(p), here: host.here })}
+    {@const rows = permRows(permNames(pairedState.perms, p.perms), p.perms, { pc: isPC(p), here: host.here, win: winPC(p) })}
     {@const on = open.includes(p.id)}
     <div class="pd">
       <button type="button" class="row head press" aria-expanded={on} aria-controls={`pm-${p.id}`} onclick={() => toggle(p.id)}>
@@ -102,26 +106,14 @@
           <div class="all">
             <span class="lbl">Set all</span>
             <div class="seg" role="group" aria-label={`Set every permission of ${p.name}`}>
-              {#each ['full', 'control', 'ask'] as const as l (l)}
+              {#each TRUST_LEVELS as l (l)}
                 <button type="button" aria-pressed={lv === l} onclick={() => { setTrust(p, l); done(); }}>{TRUST_TEXT[l][0]}</button>
               {/each}
             </div>
             <small>{lv === 'custom' ? 'Custom: set for each permission below. Pick a level to replace them all.' : trustHint(lv, host.here)}</small>
           </div>
-          <ul class="perms">
-            {#each rows as r, k (r.name)}
-              {#if r.other && !rows[k - 1]?.other}<li class="sep">Rarely needed for {isPC(p) ? 'a PC' : 'a phone'}</li>{/if}
-              <li class="pm" class:other={r.other}>
-                <span class="ic"><Icon name={r.text.icon} size={15} /></span>
-                <span class="grow"><b>{r.text.label}</b>{#if r.text.hint}<small>{r.text.hint}</small>{/if}</span>
-                <div class="seg sm" role="group" aria-label={`${r.text.label} for ${p.name}`}>
-                  {#each DECISIONS as d (d)}
-                    <button type="button" class={d} aria-pressed={r.value === d} onclick={() => { if (r.value !== d) { setPerm(p, r.name, d); done(); } }}>{DECISION_TEXT[d]}</button>
-                  {/each}
-                </div>
-              </li>
-            {/each}
-          </ul>
+          <PermRows {rows} name={p.name} pc={isPC(p)} onset={(perm, d) => { setPerm(p, perm, d); done(); }} />
+          {#if winPC(p)}<button type="button" class="btn sm press there" onclick={() => openAccess(p.id)}>What {host.here} may do on {p.name}</button>{/if}
         </div>
       {/if}
     </div>
@@ -130,7 +122,8 @@
 <p class="hint foot">Ask shows a prompt on {host.here} each time, with “Always allow”. You can always do everything from this window.</p>
 
 <style>
-  .row b, .pm b { font-weight: 500; display: block; }
+  .there { justify-self: start; }
+  .row b { font-weight: 500; display: block; }
   .row :global(.icon) { color: var(--muted); }
   .ok { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--live); }
   .ok :global(.icon) { color: var(--live) !important; }
@@ -144,17 +137,6 @@
   .all .seg { justify-self: start; }
   .all small { grid-column: 1 / -1; color: var(--muted); font-size: var(--fs-meta); line-height: 1.4; }
   .lbl { font-size: var(--fs-meta); font-weight: 600; color: var(--muted); }
-  .perms { list-style: none; padding: 0; margin: 0; display: grid; }
-  .pm { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 8px 0; }
-  .pm + .pm { border-top: 1px solid var(--line); }
-  .pm .grow { flex: 1 1 160px; min-width: 0; }
-  .pm small { display: block; color: var(--muted); font-size: var(--fs-meta); line-height: 1.35; }
-  .pm.other { opacity: .7; }
-  .sep { padding: 10px 0 2px; font-size: 11.5px; font-weight: 600; color: var(--faint); letter-spacing: .02em; }
-  .ic { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--raised); color: var(--muted); }
-  .seg.sm > button { min-height: 26px; padding: 0 9px; font-size: 12px; }
-  .seg > button.allow[aria-pressed='true'] { color: var(--live); }
-  .seg > button.deny[aria-pressed='true'] { color: var(--danger); }
   .every { flex-wrap: wrap; gap: 8px 12px; border-bottom: 1px solid var(--line); }
   .every .grow { flex: 1 1 200px; }
   .every small { display: block; color: var(--muted); font-size: var(--fs-meta); line-height: 1.35; }

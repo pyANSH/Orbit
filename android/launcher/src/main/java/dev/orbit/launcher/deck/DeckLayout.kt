@@ -6,7 +6,7 @@ package dev.orbit.launcher.deck
  * itself, [tiles] shortcut tiles per row inside a pane, and the room around them. A phone held upright is one column;
  * the same phone on its side, or a tablet on a stand, gets real columns, not a stretched one.
  */
-data class DeckLayout(val panes: Int, val tiles: Int, val paddingDp: Int, val gapDp: Int) {
+data class DeckLayout(val panes: Int, val tiles: Int, val paddingDp: Int) {
     companion object {
         /** A tile is never narrower than this, so its label fits and a thumb hits it. */
         const val MIN_TILE_DP = 100
@@ -18,7 +18,6 @@ data class DeckLayout(val panes: Int, val tiles: Int, val paddingDp: Int, val ga
                 widthDp >= 600 -> 24
                 else -> 20
             }
-            val gap = if (widthDp >= 600) 12 else 10
             val wide = widthDp > heightDp
             val panes = when {
                 widthDp >= 1100 -> 3
@@ -27,8 +26,8 @@ data class DeckLayout(val panes: Int, val tiles: Int, val paddingDp: Int, val ga
                 else -> 1
             }
             val pane = (widthDp - 2 * padding - (panes - 1) * padding) / panes
-            val tiles = ((pane + gap) / (MIN_TILE_DP + gap)).coerceIn(2, 5)
-            return DeckLayout(panes, tiles, padding, gap)
+            val tiles = (pane / MIN_TILE_DP).coerceIn(2, 5)
+            return DeckLayout(panes, tiles, padding)
         }
 
         /**

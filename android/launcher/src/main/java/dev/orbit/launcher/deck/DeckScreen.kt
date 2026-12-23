@@ -97,7 +97,7 @@ fun DeckPage(state: DeckState, sections: List<DeckSection>, client: DeckClient, 
                 Gap(w = 10.dp)
                 Text(Glance.line(OrbitLink.Ready, s.copy(agentsWaiting = 0, media = emptyList())).text, style = MaterialTheme.typography.labelLarge,
                     color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() })
-                IconButton48(R.drawable.ic_orbit, "Open Orbit", { client.openOrbit(context) }, tint = c.faint)
+                IconButton48(R.drawable.ic_orbit, "Open Orbithread", { client.openOrbit(context) }, tint = c.faint)
                 IconButton48(R.drawable.ic_settings, "Launcher settings", onSettings, tint = c.faint)
             }
             if (shown.isEmpty()) {
@@ -115,7 +115,7 @@ fun DeckPage(state: DeckState, sections: List<DeckSection>, client: DeckClient, 
                             SectionLabel(section.label, Modifier.padding(start = 4.dp).semantics { heading() })
                             when (section) {
                                 DeckSection.Agents -> AgentCards(s, client)
-                                DeckSection.Shortcuts -> ShortcutGrid(s.shortcuts, layout.tiles, layout.gapDp, client)
+                                DeckSection.Shortcuts -> ShortcutGrid(s.shortcuts, layout.tiles, client)
                                 DeckSection.Playing -> NowPlaying(s.media, s.volumes, client)
                                 DeckSection.Home -> s.home?.let { HomeControls(it, client) }
                             }

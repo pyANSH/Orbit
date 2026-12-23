@@ -101,6 +101,13 @@ type shotState struct {
 	kept  []recShot
 	thumb []float32 // the last kept one's thumbnail
 	why   string    // why none is being taken now ("" = they are): logged when it changes, shown in Settings
+	// what the island says is pictured, and Change (voice_shots_pick.go)
+	pick   *shotPick // picked for this recording (nil: as in Settings)
+	byHand bool      // the window was picked: whatever it shows is pictured
+	titled bool      // it was titled like the call while pictured: a browser's other tab isn't it
+	label  string    // the name of the window or screen
+	prev   string    // its preview (a data URI) …
+	prevOf []float32 // … and that picture's thumbnail
 }
 
 // shotNote says why no screenshot is being taken (logged once per reason; "" = they are again). m.mu not held.
@@ -128,6 +135,8 @@ func (m *meetRec) startShots(v *voiceState, r *meetRun) {
 	ctx, cancel := context.WithCancel(r.ctx)
 	m.mu.Lock()
 	m.stopShot = cancel
+	m.shotKick = make(chan struct{}, 1)
+	kick := m.shotKick
 	m.mu.Unlock()
 	first, every := recShotFirst, recShotEvery
 	if r.lean { // Orbit power saver: fewer screenshots (orbitsaver.go)
@@ -142,6 +151,7 @@ func (m *meetRec) startShots(v *voiceState, r *meetRun) {
 		case <-ctx.Done():
 			return
 		case <-wait.C:
+		case <-kick:
 		}
 		tick := time.NewTicker(every)
 		defer tick.Stop()
@@ -151,6 +161,7 @@ func (m *meetRec) startShots(v *voiceState, r *meetRun) {
 			case <-ctx.Done():
 				return
 			case <-tick.C:
+			case <-kick:
 			}
 		}
 	}()
@@ -171,8 +182,9 @@ func (m *meetRec) stopShots() {
 // shot finds the meeting's window if it isn't known yet, then takes a screenshot of it (or of its screen), kept when
 // it's new enough.
 func (m *meetRec) shot(ctx context.Context, v *voiceState, r *meetRun) {
-	mode := v.s.cfg.Get().Voice.Meeting.ShotsMode()
+	set := v.s.cfg.Get().Voice.Meeting.ShotsMode()
 	m.mu.Lock()
+	mode, pick := m.shotMode(set), m.shots.pick
 	win, id, n, dir := m.shots.win, m.shots.id, len(m.shots.kept), m.dir
 	m.mu.Unlock()
 	if ctx.Err() != nil || n >= recShotsMax || !m.recording() {
@@ -182,6 +194,9 @@ func (m *meetRec) shot(ctx context.Context, v *voiceState, r *meetRun) {
 	case mode == config.MeetShotsOff:
 		m.shotNote("off in Settings")
 		return
+	case mode == recPickOff:
+		m.shotNote("none for this recording (picked on the island)")
+		return
 	case mode == config.MeetShotsWindow && win == winAsking:
 		m.shotNote("waiting for the island's answer: which window is the meeting")
 		return
@@ -189,7 +204,7 @@ func (m *meetRec) shot(ctx context.Context, v *voiceState, r *meetRun) {
 		m.shotNote("no meeting window (None was picked)")
 		return
 	}
-	if win == winLook {
+	if win == winLook && mode != recPickMon {
 		found, cands, why := meetWindow(r.call)
 		switch {
 		case found != 0:
@@ -212,14 +227,39 @@ func (m *meetRec) shot(ctx context.Context, v *voiceState, r *meetRun) {
 	}
 	var img *image.RGBA
 	var err error
-	note := ""
-	if mode == config.MeetShotsScreen {
+	note, label := "", ""
+	switch mode {
+	case config.MeetShotsScreen, recPickMon:
 		if recLocked() { // the lock screen isn't the meeting
 			m.shotNote("the screen is locked")
 			return
 		}
+		if mode == recPickMon {
+			m.mu.Lock()
+			label = m.shots.label
+			m.mu.Unlock()
+			if img, err = shotMonitor(pick.mon); errors.Is(err, errShotScreen) {
+				m.shotNote(err.Error())
+				return
+			}
+			break
+		}
 		img, err = recScreen(id)
-	} else {
+	default:
+		label = winTitle(id)
+		at := m.shotTab(r.call, id, label)
+		if at == 0 {
+			m.shotNote("the call's browser shows another tab")
+			return
+		}
+		if at != id {
+			id, label = at, winTitle(at)
+			m.mu.Lock()
+			if m.shots.pick == pick {
+				m.shots.id = id
+			}
+			m.mu.Unlock()
+		}
 		img, err = recCapture(id)
 	}
 	switch {
@@ -238,7 +278,7 @@ func (m *meetRec) shot(ctx context.Context, v *voiceState, r *meetRun) {
 		return
 	case err != nil: // gone (the call's window closed and another may open): look for it again
 		m.mu.Lock()
-		if m.shots.id == id {
+		if m.shots.id == id && !m.shots.byHand {
 			m.shots.win, m.shots.id = winLook, 0
 		}
 		m.mu.Unlock()
@@ -249,8 +289,14 @@ func (m *meetRec) shot(ctx context.Context, v *voiceState, r *meetRun) {
 	at := r.pos()
 	thumb := shotThumb(img)
 	m.mu.Lock()
-	last := m.shots.thumb
+	last, stale := m.shots.thumb, m.shots.pick != pick
 	m.mu.Unlock()
+	if stale { // something else was picked meanwhile
+		return
+	}
+	if m.shotShown(label, img, thumb) {
+		v.controls()
+	}
 	if last != nil && shotDiff(last, thumb) < recShotDiff {
 		return
 	}

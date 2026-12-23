@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package music turns what the PC plays into what the music screen draws (PROTOCOL 58): a few spectrum bands about
-// 30 times a second, the beat, a tempo estimate and a mood. Nothing here keeps audio beyond the few seconds it looks at.
+// Package music turns what the PC plays into the bars the phone's deck draws (GET /api/deck/bands): a few spectrum
+// bands about 30 times a second, the beat and a tempo estimate. Nothing here keeps audio beyond the few seconds it
+// looks at.
 package music
 
 import (

@@ -86,7 +86,7 @@ class ShareActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (dev.orbit.shared.OrbitOff.off) { // Turn Orbit off: the share target says so and sends nothing
-            android.widget.Toast.makeText(this, "${dev.orbit.shared.OrbitOff.MESSAGE}. Turn it on in Orbit to send.", android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(this, "${dev.orbit.shared.OrbitOff.MESSAGE}. Turn it on in Orbithread to send.", android.widget.Toast.LENGTH_LONG).show()
             finish()
             return
         }
@@ -97,7 +97,7 @@ class ShareActivity : FragmentActivity() {
         }
         val payload = parse(intent)
         if (payload == null) {
-            android.widget.Toast.makeText(this, "Nothing Orbit can send", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(this, "Nothing Orbithread can send", android.widget.Toast.LENGTH_SHORT).show()
             finish()
             return
         }
@@ -136,7 +136,7 @@ class ShareActivity : FragmentActivity() {
                     scope.launch {
                         val path = vault.capture(payload.text)
                         vault.requestSync()
-                        android.widget.Toast.makeText(this@ShareActivity, "Added to ${path.removeSuffix(".md")} in Orbit Notes", android.widget.Toast.LENGTH_SHORT).show()
+                        android.widget.Toast.makeText(this@ShareActivity, "Added to ${path.removeSuffix(".md")} in Orbithread Notes", android.widget.Toast.LENGTH_SHORT).show()
                         finish()
                     }
                 }
@@ -234,11 +234,11 @@ class ShareActivity : FragmentActivity() {
                     Spacer(Modifier.height(8.dp))
                 } else if (notesOn) {
                     NotesTarget(
-                        "Save to Orbit Notes",
+                        "Save to Orbithread Notes",
                         if (payload is Payload.Text) "Added to today's Inbox note · works offline" else "Into Files, on all your PCs",
                         toNotes, busy == null && !toNotes,
                     ) { saveToNotes() }
-                    if (zip != null) NotesTarget("Import into Orbit Notes", "Unpack this .zip as notes (Notion, Obsidian)", false, busy == null && !toNotes, R.drawable.ic_archive) { saveToNotes(unpack = true) }
+                    if (zip != null) NotesTarget("Import into Orbithread Notes", "Unpack this .zip as notes (Notion, Obsidian)", false, busy == null && !toNotes, R.drawable.ic_archive) { saveToNotes(unpack = true) }
                 }
                 if (toNotes) {
                     // one thing at a time: the device list is back when the upload is done or dismissed

@@ -191,7 +191,7 @@ fun HomePage(
             // Left out where the window is too short for it (a phone on its side); settings offers the same.
             if (showHomeHint && tall >= 400.dp) {
                 Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().glass(RoundedCornerShape(20.dp)).padding(start = 16.dp, end = 6.dp, top = 14.dp, bottom = 6.dp)) {
-                    Text("Make Orbit Launcher your home screen?", style = MaterialTheme.typography.bodyMedium, color = c.text, modifier = Modifier.padding(end = 10.dp))
+                    Text("Make Orbithread Launcher your home screen?", style = MaterialTheme.typography.bodyMedium, color = c.text, modifier = Modifier.padding(end = 10.dp))
                     Gap(h = 8.dp)
                     Row(Modifier.align(Alignment.End)) {
                         QuietButton("Not now", onDismissHint, color = c.muted)

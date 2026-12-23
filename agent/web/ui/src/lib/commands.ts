@@ -11,15 +11,15 @@ export type RunState = 'running' | 'done' | 'failed' | 'timeout' | 'stopped';
 export interface Run { id: string; command: string; name: string; state: RunState; exit: number; startedAt: string; ms: number; by: string; output: string; cut?: boolean; error?: string }
 export interface SavedCommand {
   id: string; name: string; icon?: string; text: string; shell: Shell; distro?: string; dir?: string; timeoutSec: number;
-  phones?: boolean; oneTap?: boolean; several?: boolean; running?: boolean; last?: Run;
+  phones?: boolean; oneTap?: boolean; several?: boolean; agents?: boolean; pull?: boolean; running?: boolean; last?: Run;
 }
 export interface CommandList {
   on: boolean; warned: boolean; commands: SavedCommand[]; shells: Shell[]; os: string;
-  maxText: number; maxName: number; maxCount: number; maxTimeout: number; allowed: string[]; asking: string[];
+  maxText: number; maxName: number; maxCount: number; maxTimeout: number; allowed: string[]; asking: string[]; allowedPCs?: string[]; askingPCs?: string[];
 }
 export interface Distro { name: string; default: boolean }
 // What the editor holds for one command (a new one has no id yet).
-export interface Draft { id?: string; name: string; icon: string; text: string; shell: Shell; distro: string; dir: string; timeoutSec: number; phones: boolean; oneTap: boolean; several: boolean }
+export interface Draft { id?: string; name: string; icon: string; text: string; shell: Shell; distro: string; dir: string; timeoutSec: number; phones: boolean; oneTap: boolean; several: boolean; agents: boolean; pull: boolean }
 
 export const LIMITS = { maxText: 8000, maxName: 40, maxCount: 40, maxTimeout: 3600, maxDir: 1024, defaultTimeout: 60 };
 
@@ -48,7 +48,7 @@ export function timeoutText(sec: number): string {
 // ---- this computer's routes (the dashboard only; no device reaches them) ----
 const BASE = '/api/savedcommands';
 const body = (d: Draft, at?: number) => ({ id: d.id, name: d.name.trim(), icon: d.icon, text: d.text, shell: d.shell, distro: d.shell === 'wsl' ? d.distro : '',
-  dir: d.dir.trim(), timeoutSec: d.timeoutSec, phones: d.phones, oneTap: d.oneTap, several: d.several, ...(at === undefined ? {} : { at }) });
+  dir: d.dir.trim(), timeoutSec: d.timeoutSec, phones: d.phones, oneTap: d.oneTap, several: d.several, agents: d.agents, pull: d.pull, ...(at === undefined ? {} : { at }) });
 export const getCommands = () => api<CommandList>(BASE);
 export const getShells = () => api<{ shells: Shell[]; distros: Distro[] }>(`${BASE}/shells`, { timeout: 35000 }); // a stopped WSL starts first
 export const setCommandsOn = (on: boolean, understood = false) => api<CommandList>(`${BASE}/on`, { method: 'PUT', body: { on, understood } });
@@ -125,21 +125,22 @@ export function draftProblem(d: Draft, lim: Pick<CommandList, 'maxText' | 'maxNa
   const name = d.name.trim(), bytes = new TextEncoder().encode(d.text).length;
   if (!d.text.trim()) return 'Paste or type the command first.';
   if (bytes > lim.maxText) return `A command can be ${lim.maxText} characters at most. Save a longer one as a script file and run that.`;
-  if (d.text.includes('\0')) return 'The command has characters Orbit can’t pass on.';
+  if (d.text.includes('\0')) return 'The command has characters Orbithread can’t pass on.';
   if (!name) return 'Give the command a name.';
   if ([...name].length > lim.maxName || /[\u0000-\u001f\u007f]/.test(name)) return `A name can be ${lim.maxName} characters at most.`;
   if (d.shell === 'cmd' && /[\r\n]/.test(d.text.trim())) return 'Command Prompt runs one line. Join the lines with && or choose PowerShell.';
   if (d.shell === 'wsl' && d.distro && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(d.distro)) return 'That isn’t a WSL distribution’s name.';
   const dir = d.dir.trim();
-  if (new TextEncoder().encode(dir).length > LIMITS.maxDir || /[\u0000-\u001f\u007f]/.test(dir)) return 'That folder isn’t a path Orbit can use.';
+  if (new TextEncoder().encode(dir).length > LIMITS.maxDir || /[\u0000-\u001f\u007f]/.test(dir)) return 'That folder isn’t a path Orbithread can use.';
   if (d.shell === 'wsl' && dir && !dir.startsWith('/') && dir !== '~') return 'In WSL the folder is a Linux path, such as /home/you/project.';
+  if ((d.agents || d.pull) && (!dir || dir === '~')) return d.agents ? 'Choose the project’s folder first: agents only run commands in a folder you chose.' : 'Choose the project’s folder first: the newest code goes there.';
   if (!Number.isInteger(d.timeoutSec) || d.timeoutSec < 1 || d.timeoutSec > lim.maxTimeout) return `The time limit is between 1 second and ${lim.maxTimeout / 60} minutes.`;
   return '';
 }
 
-export const emptyDraft = (shell: Shell): Draft => ({ name: '', icon: 'terminal', text: '', shell, distro: '', dir: '', timeoutSec: LIMITS.defaultTimeout, phones: false, oneTap: false, several: false });
+export const emptyDraft = (shell: Shell): Draft => ({ name: '', icon: 'terminal', text: '', shell, distro: '', dir: '', timeoutSec: LIMITS.defaultTimeout, phones: false, oneTap: false, several: false, agents: false, pull: false });
 export const draftOf = (c: SavedCommand): Draft => ({ id: c.id, name: c.name, icon: c.icon || 'terminal', text: c.text, shell: c.shell, distro: c.distro || '', dir: c.dir || '',
-  timeoutSec: c.timeoutSec || LIMITS.defaultTimeout, phones: !!c.phones, oneTap: !!c.oneTap, several: !!c.several });
+  timeoutSec: c.timeoutSec || LIMITS.defaultTimeout, phones: !!c.phones, oneTap: !!c.oneTap, several: !!c.several, agents: !!c.agents, pull: !!c.pull });
 export const sameDraft = (a: Draft, b: Draft) => JSON.stringify({ ...a, name: a.name.trim(), dir: a.dir.trim() }) === JSON.stringify({ ...b, name: b.name.trim(), dir: b.dir.trim() });
 
 // copyName: "Backup" → "Backup copy" → "Backup copy 2", never one the list has, never past the limit.
@@ -193,9 +194,13 @@ export function runLine(r: Run | undefined | null, now: number, here = ''): stri
 export const whereText = (c: Pick<SavedCommand, 'shell' | 'distro' | 'dir'>) => [SHELL_NAME[c.shell] || c.shell, c.shell === 'wsl' ? c.distro : '', c.dir].filter(Boolean).join(' · ');
 // textPreview: the command on one line for its row.
 export const textPreview = (text: string) => lines(text).map((l) => l.trim()).filter((l) => l && !l.startsWith('#!')).join(' ⏎ ');
-// phonesLine: who can start commands, for the page's last group.
+// phonesLine: who can start commands, for the page's last group. pcsLine: whose agents can start the marked ones.
+const names = (a: string[]) => (a.length <= 2 ? a.join(' and ') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
 export function phonesLine(allowed: string[], asking: string[]): string {
-  const list = (a: string[]) => (a.length <= 2 ? a.join(' and ') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
   if (!allowed.length && !asking.length) return 'No phone is allowed to run commands yet.';
-  return [allowed.length ? `${list(allowed)} can run them.` : '', asking.length ? `${list(asking)} can ask: Orbit asks here first, each time.` : ''].filter(Boolean).join(' ');
+  return [allowed.length ? `${names(allowed)} can run them.` : '', asking.length ? `${names(asking)} can ask: Orbithread asks here first, each time.` : ''].filter(Boolean).join(' ');
+}
+export function pcsLine(allowed: string[] = [], asking: string[] = []): string {
+  if (!allowed.length && !asking.length) return 'No other computer’s agents are allowed to run commands yet.';
+  return [allowed.length ? `Agents on ${names(allowed)} can run the marked ones.` : '', asking.length ? `Agents on ${names(asking)} can ask: Orbithread asks here first, each time.` : ''].filter(Boolean).join(' ');
 }

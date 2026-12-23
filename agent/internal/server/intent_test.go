@@ -76,7 +76,7 @@ func TestVoiceSentence(t *testing.T) {
 	v := s.voice()
 	say := func(rest string) voiceHeard {
 		t.Helper()
-		v.command("Orbit "+rest, voice.Spoken{Rest: rest, Rank: voice.Rank(rest, s.voiceTargets())})
+		v.command("Orbithread "+rest, voice.Spoken{Rest: rest, Rank: voice.Rank(rest, s.voiceTargets())})
 		return v.status().Recent[0]
 	}
 	if h := say("please turn on do not disturb"); !h.OK || h.Result != "Do Not Disturb for an hour" || !s.dndPaused() {

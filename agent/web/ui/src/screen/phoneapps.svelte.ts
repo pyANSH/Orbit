@@ -32,7 +32,7 @@ const LAUNCH_KEY = 'orbit.phoneLaunch';
 export function openOnScreen(dev: string, pkg: string) {
   if (orbitWindow()) return openPhoneApp(dev, pkg);
   const it = sheetIntent('mirror', dev);
-  if (!it) return void toast('Open the phone’s screen from the Orbit window', { error: true });
+  if (!it) return void toast('Open the phone’s screen from the Orbithread window', { error: true });
   save(LAUNCH_KEY, { dev, pkg, at: Date.now() });
   post('/api/app/open', { intent: it }).catch((e) => toast((e as Error).message, { error: true }));
 }
@@ -138,7 +138,7 @@ export function pushFile(dev: string, file: File, progress: (sent: number, total
       if (x.status >= 200 && x.status < 300 && typeof j?.name === 'string') resolve({ name: j.name, path: String(j.path || ''), size: Number(j.size) || 0 });
       else reject(new Error(typeof j?.error === 'string' ? j.error : `Couldn’t send it (${x.status})`));
     };
-    x.onerror = () => reject(new Error('Can’t reach Orbit'));
+    x.onerror = () => reject(new Error('Can’t reach Orbithread'));
     x.onabort = () => reject(new Error('Cancelled'));
     signal?.addEventListener('abort', () => x.abort());
     x.send(file);

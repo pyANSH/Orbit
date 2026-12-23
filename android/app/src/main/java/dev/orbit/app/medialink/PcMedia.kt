@@ -44,6 +44,8 @@ object PcMedia {
         val status: String = "Connecting…", val on: Boolean = false, val facing: String? = null, val torch: Boolean = false,
         /** Echo guard (EchoGuard): listen = the PC's speakers are muted, speakers = this phone is; null = not known yet. */
         val muted: Boolean? = null,
+        /** Camera: started as the PC's webcam (29.8). The PC may turn a running camera into it without a word. */
+        val webcam: Boolean = false,
     )
 
     private val _running = MutableStateFlow<Map<String, Running>>(emptyMap())
@@ -76,11 +78,15 @@ object PcMedia {
 
     /**
      * Starts [kind] to paired PC [pcId] (the mic and camera only from the foreground: an activity of ours is in
-     * front). False when Android refused the start.
+     * front). [webcam]: the camera as the PC's webcam (29.8), without a [ticket] when this phone starts it. False when
+     * Android refused the start.
      */
-    fun start(ctx: Context, pcId: String, pcName: String, kind: String, ticket: String? = null, low: Boolean = false, facing: String? = null): Boolean =
+    fun start(
+        ctx: Context, pcId: String, pcName: String, kind: String, ticket: String? = null, low: Boolean = false, facing: String? = null,
+        webcam: Boolean = false,
+    ): Boolean =
         // Features: Phone mic and camera off (and Turn Orbit off) start nothing.
-        if (!allowed(kind)) false else startIntent(ctx, kind, pcId, pcName, ticket, low, facing).let { i ->
+        if (!allowed(kind)) false else startIntent(ctx, kind, pcId, pcName, ticket, low, facing, webcam).let { i ->
             runCatching { ContextCompat.startForegroundService(ctx, i) }.isSuccess
         }
 
@@ -95,10 +101,13 @@ object PcMedia {
     /** Turn Orbit off and Features (Phone mic and camera, Media) gate every start of a link here, before its service starts. */
     fun allowed(kind: String): Boolean = !dev.orbit.shared.OrbitOff.off && dev.orbit.shared.Features.isOn(dev.orbit.shared.Features.ofMediaLink(kind))
 
-    internal fun startIntent(ctx: Context, kind: String, pcId: String, pcName: String, ticket: String?, low: Boolean, facing: String?): Intent =
+    internal fun startIntent(
+        ctx: Context, kind: String, pcId: String, pcName: String, ticket: String?, low: Boolean, facing: String?, webcam: Boolean = false,
+    ): Intent =
         Intent(ctx, serviceClass(kind)).setAction(LinkService.ACTION_START)
             .putExtra(LinkService.EXTRA_PC, pcId).putExtra(LinkService.EXTRA_PC_NAME, pcName)
             .putExtra(LinkService.EXTRA_TICKET, ticket).putExtra(LinkService.EXTRA_LOW, low).putExtra(LinkService.EXTRA_FACING, facing)
+            .putExtra(LinkService.EXTRA_WEBCAM, webcam)
 
     /** "Play on this phone" (player, widget): [pcId]'s audio here — through the earphones when they are connected — or, when it already plays here, back on the PC. True = started. */
     fun toggleListen(ctx: Context, pcId: String, pcName: String): Boolean {
@@ -120,6 +129,9 @@ object PcMedia {
 
     /** Mutes / unmutes the other end of a running [kind] link (listen: the PC, speakers: this phone). */
     fun setMute(kind: String, on: Boolean) { LinkService.live[kind]?.setMute(on, byUser = true) }
+
+    /** The running camera link goes on with the [to] camera ([MediaLinks.FRONT] / [MediaLinks.BACK]). */
+    fun switchCamera(to: String) { (LinkService.live[MediaLinks.CAMERA] as? CameraLinkService)?.switchCamera(to) }
 
     /** Unpair: every link to [pcId] stops at once. */
     fun stopAllFor(ctx: Context, pcId: String) {
@@ -153,7 +165,7 @@ object PcMedia {
         // The confirm screen asks for a missing permission.
         if (policy == MediaLinks.Start.NOW && !hasPermission(ctx, b.kind)) policy = MediaLinks.Start.CONFIRM
         when (policy) {
-            MediaLinks.Start.NOW -> if (!start(ctx, pc.id, pc.name, b.kind, b.ticket, low, b.facing)) {
+            MediaLinks.Start.NOW -> if (!start(ctx, pc.id, pc.name, b.kind, b.ticket, low, b.facing, b.webcam == true)) {
                 if (b.kind == MediaLinks.LISTEN) offerListen(ctx, pc, b) else confirm(ctx, m, b, pc)
             }
             MediaLinks.Start.CONFIRM, MediaLinks.Start.PROJECTION -> confirm(ctx, m, b, pc)
@@ -164,13 +176,14 @@ object PcMedia {
     private fun confirm(ctx: Context, m: Msg, b: MediaLinkBody, pc: AgentEntry) {
         val text = when (b.kind) {
             MediaLinks.MIC -> "${pc.name} wants to use your microphone"
-            MediaLinks.CAMERA -> "${pc.name} wants to use your camera"
+            MediaLinks.CAMERA -> "${pc.name} wants to use your camera" + if (b.webcam == true) " as its webcam" else ""
             else -> "${pc.name} wants to play this phone's audio on its speakers"
         }
         val i = Intent(ctx, MediaConsentActivity::class.java)
             .putExtra(MediaConsentActivity.EXTRA_KIND, b.kind).putExtra(MediaConsentActivity.EXTRA_PC, pc.id)
             .putExtra(MediaConsentActivity.EXTRA_PC_NAME, pc.name).putExtra(MediaConsentActivity.EXTRA_TICKET, b.ticket)
             .putExtra(MediaConsentActivity.EXTRA_LOW, b.low == true).putExtra(MediaConsentActivity.EXTRA_FACING, b.facing)
+            .putExtra(MediaConsentActivity.EXTRA_WEBCAM, b.webcam == true)
         TelConsent.ask(ctx, i, m.id, text, noHistory = false)
     }
 
@@ -195,9 +208,9 @@ object PcMedia {
      * The phone refuses (or can't run) [kind] for [pcId]: it says so in a notification and tells the PC with
      * `DELETE /api/phone/link/{kind}`, so the PC shows it.
      */
-    fun refuse(ctx: Context, pcId: String, pcName: String, kind: String, why: String) {
+    fun refuse(ctx: Context, pcId: String, pcName: String, kind: String, why: String, webcam: Boolean = false) {
         val app = ctx.applicationContext
-        notifyFailure(app, pcId, kind, "${title(kind)} · $pcName", why)
+        notifyFailure(app, pcId, kind, "${title(kind, webcam)} · $pcName", why)
         scope.launch { runCatching { OrbitRepository.get(app).callAgentById(pcId, TIMEOUT) { phoneLinkStop(kind) } } }
     }
 
@@ -213,11 +226,11 @@ object PcMedia {
         Notifier.post(ctx, "link-failed:$kind", Notifier.ID_ITEM, n)
     }
 
-    fun title(kind: String): String = when (kind) {
+    fun title(kind: String, webcam: Boolean = false): String = when (kind) {
         MediaLinks.MIC -> "PC microphone"
         MediaLinks.LISTEN -> "Listening"
         MediaLinks.SPEAKERS -> "Play on PC speakers"
-        else -> "Camera"
+        else -> if (webcam) "PC webcam" else "Camera"
     }
 
     internal const val TIMEOUT = 5000

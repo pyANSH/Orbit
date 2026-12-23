@@ -14,7 +14,7 @@
   import {
     CATEGORIES, DRIVE_DAYS, REC_KEYS, REC_LIMITS, SCREEN_MIN, addCamera, addDevice, armCamera, bytesText, cleanCommand, clipUrl, clipWhen, commandText,
     controlDevice, deleteCamera, deleteClip, deleteDevice, deviceLine, discoverCameras, driveLine, driveSignin, driveSignout, getClips, getHome, groupDevices,
-    isHevc, kindIcon, motionText, numIn, putCamera, putDevice, putHomeSettings, putScenes, putTuya, regionLabel, runScene, sceneProblem,
+    isHevc, kindIcon, protectedRefusal, motionText, numIn, putCamera, putDevice, putHomeSettings, putScenes, putTuya, regionLabel, runScene, sceneProblem,
     secsText, sortClips, stepText, streamText, syncTuya, validLocalKey, switchable, inverterLines, haWords,
     discoverHue, linkHue, syncHue, forgetHue, putHA, syncHA,
     type Clip, type Command, type FoundBridge, type FoundCamera, type HomeDevice, type HomeScene, type HomeView, type Recording,
@@ -61,10 +61,10 @@
     try {
       const s = await controlDevice(d.id, c);
       if (view) { const x = view.devices.find((y) => y.id === d.id); if (x) x.state = s; }
-    } catch (e) { toast((e as Error).message, { error: true }); load(); }
+    } catch (e) { toast(protectedRefusal(e) ? `${d.name} is protected now: turn it off again to confirm` : (e as Error).message, { error: true }); load(); }
   }
-  let editDev = $state<{ id: string; name: string; ip: string; version: string; localKey: string; hidden: boolean } | null>(null);
-  const openDev = (d: HomeDevice) => { editDev = { id: d.id, name: d.name, ip: d.ip || '', version: d.version || '', localKey: '', hidden: !!d.hidden }; delDev = ''; };
+  let editDev = $state<{ id: string; name: string; ip: string; version: string; localKey: string; hidden: boolean; protected: boolean } | null>(null);
+  const openDev = (d: HomeDevice) => { editDev = { id: d.id, name: d.name, ip: d.ip || '', version: d.version || '', localKey: '', hidden: !!d.hidden, protected: !!d.protected }; delDev = ''; };
   async function saveDev() {
     const e = editDev;
     if (!e) return;
@@ -72,6 +72,7 @@
     if (key && !validLocalKey(key)) { toast('The local key is 16 characters', { error: true }); return; }
     const d = view?.devices.find((x) => x.id === e.id);
     const body: Record<string, unknown> = d?.source ? { name: e.name.trim(), hidden: e.hidden } : { name: e.name.trim(), ip: e.ip.trim(), version: e.version.trim(), hidden: e.hidden };
+    body.protected = e.protected; // PROTOCOL 54.13
     if (key) body.localKey = key;
     if (await run(() => putDevice(e.id, body), 'Device saved')) editDev = null;
   }
@@ -266,7 +267,7 @@
       {#each g.devices as d (d.id)}
         {@const s = d.state}
         <div class="row col" class:off={!!d.hidden || (s && !s.online)}>
-          <Icon name={kindIcon(d.kind)} /><span class="grow">{d.name}{#if d.hidden}<small class="badge">Hidden</small>{/if}<small>{deviceLine(d)}</small></span>
+          <Icon name={kindIcon(d.kind)} /><span class="grow">{d.name}{#if d.hidden}<small class="badge">Hidden</small>{/if}{#if d.protected}<small class="badge">Protected</small>{/if}<small>{deviceLine(d)}</small></span>
           {#if d.kind === 'sensor' && !d.readOnly}
             <label class="inl"><small>Armed</small><button type="button" class="switch" role="switch" aria-checked={d.armed !== false} aria-label={`${d.name} armed`} disabled={busy}
               onclick={() => run(() => putDevice(d.id, { armed: d.armed === false }), d.armed === false ? `${d.name} armed` : `${d.name} not armed`)}></button></label>
@@ -304,6 +305,9 @@
               <small>{d.source === 'hue' ? 'From your Hue bridge' : `From Home Assistant: ${d.ref}`}. Removing it here only lasts until the next sync: hide it instead.</small>
               {/if}
               <label>Hide from the phones<button type="button" class="switch" role="switch" aria-checked={e.hidden} aria-label="Hidden" onclick={() => (e.hidden = !e.hidden)}></button></label>
+              {#if !d.readOnly && d.kind !== 'sensor' && d.kind !== 'scene'}
+              <label title="Turning it off here, on a phone or by an agent asks first">Protected: ask before turning it off<button type="button" class="switch" role="switch" aria-checked={e.protected} aria-label="Protected" onclick={() => (e.protected = !e.protected)}></button></label>
+              {/if}
               <div class="fb">
                 {#if delDev === d.id}
                   <button type="button" class="btn sm press" onclick={() => (delDev = '')}>Keep</button>
@@ -327,7 +331,7 @@
   <h3 class="label" id="s-hm-tuya">Tuya cloud account</h3>
   <div class="group">
     <div class="row col"><Icon name="globe" /><span class="grow">Smart Life and Tuya devices
-      <small>{v.tuya?.accessId ? `Linked · ${regionLabel(v.tuya.region)}${v.tuya.hasSecret ? '' : ' · no secret saved'}` : 'Not linked. Orbit uses the cloud only to learn your devices’ keys and to reach ones that are away from this network.'}</small></span>
+      <small>{v.tuya?.accessId ? `Linked · ${regionLabel(v.tuya.region)}${v.tuya.hasSecret ? '' : ' · no secret saved'}` : 'Not linked. Orbithread uses the cloud only to learn your devices’ keys and to reach ones that are away from this network.'}</small></span>
       <button type="button" class="btn sm press" disabled={syncing || busy || !v.tuya?.accessId} onclick={sync}>{#if syncing}<span class="spin"></span>Syncing…{:else}<Icon name="refresh" size={14} />Sync devices{/if}</button>
       {#if syncing}<small class="full">Getting your devices from the cloud and looking for them on this network. This can take a minute.</small>{/if}
       <ol class="full how">
@@ -358,7 +362,7 @@
         {/if}
       </div>
     {/each}
-    <div class="row col"><Icon name="plus" /><span class="grow">Link a Hue bridge<small>Orbit talks to the bridge on this network. Its lights, rooms and scenes join your devices.</small></span>
+    <div class="row col"><Icon name="plus" /><span class="grow">Link a Hue bridge<small>Orbithread talks to the bridge on this network. Its lights, rooms and scenes join your devices.</small></span>
       <button type="button" class="btn sm press" disabled={!!hueBusy} onclick={findHue}>{#if hueBusy === 'find'}<span class="spin"></span>Looking…{:else}<Icon name="search" size={14} />Find bridges{/if}</button>
       <label class="full inl"><input type="checkbox" bind:checked={hueAsk} /><small>Also ask Signify’s discovery service (discovery.meethue.com) when the bridge isn’t found on the network</small></label>
       {#if hueFound}
@@ -398,7 +402,7 @@
 
   <h3 class="label" id="s-hm-add-device">Add a device by hand</h3>
   <div class="group">
-    <div class="row col"><Icon name="key" /><span class="grow">A device on this network<small>With its device ID and local key, Orbit talks to it directly, without the cloud.</small></span>
+    <div class="row col"><Icon name="key" /><span class="grow">A device on this network<small>With its device ID and local key, Orbithread talks to it directly, without the cloud.</small></span>
       {#if !addOpen}<button type="button" class="btn sm press" onclick={() => (addOpen = true)}><Icon name="plus" size={14} />Add by hand</button>{/if}
       {#if addOpen}
         <form class="full form" onsubmit={(e) => { e.preventDefault(); addByHand(); }}>
@@ -471,7 +475,7 @@
 
   <h3 class="label" id="s-hm-add-camera">Add a camera</h3>
   <div class="group">
-    <div class="row col"><Icon name="plus" /><span class="grow">An IP camera on this network<small>Most cameras that work with ONVIF. Orbit finds its streams, motion events and pan and tilt.</small></span>
+    <div class="row col"><Icon name="plus" /><span class="grow">An IP camera on this network<small>Most cameras that work with ONVIF. Orbithread finds its streams, motion events and pan and tilt.</small></span>
       {#if !camOpen}<button type="button" class="btn sm press" onclick={() => (camOpen = true)}><Icon name="plus" size={14} />Add camera</button>{/if}
       {#if camOpen}
         <form class="full form" onsubmit={(e) => { e.preventDefault(); addCam(); }}>
@@ -548,10 +552,10 @@
       <div class="row col" id="s-hm-folder"><Icon name="folder" /><span class="grow">Clips folder<small>{v.clipsAt ?? ''}</small>
         {#if v.driveFolder && r.folder !== v.driveFolder}<small>Your notes are in Google Drive: save clips beside them and Drive for desktop uploads them, no sign-in. Clips deleted here go to Drive’s bin.</small>{/if}</span>
         <div class="full ctl">
-          <input class="input" type="text" placeholder="Orbit’s own folder" value={r.folder ?? ''} disabled={busy} aria-label="Clips folder"
-            onchange={(e) => { const f = (e.currentTarget as HTMLInputElement).value.trim(); if (f !== (r.folder ?? '')) run(() => putHomeSettings({ recording: { folder: f } }), f ? 'Clips go to that folder' : 'Clips stay in Orbit’s folder'); }} />
+          <input class="input" type="text" placeholder="Orbithread’s own folder" value={r.folder ?? ''} disabled={busy} aria-label="Clips folder"
+            onchange={(e) => { const f = (e.currentTarget as HTMLInputElement).value.trim(); if (f !== (r.folder ?? '')) run(() => putHomeSettings({ recording: { folder: f } }), f ? 'Clips go to that folder' : 'Clips stay in Orbithread’s folder'); }} />
           {#if v.driveFolder && r.folder !== v.driveFolder}<button type="button" class="btn" disabled={busy} onclick={() => run(() => putHomeSettings({ recording: { folder: v.driveFolder } }), 'Clips go to Google Drive')}>Use Google Drive</button>{/if}
-          {#if r.folder}<button type="button" class="btn" disabled={busy} onclick={() => run(() => putHomeSettings({ recording: { folder: '' } }), 'Clips stay in Orbit’s folder')}>Use Orbit’s folder</button>{/if}
+          {#if r.folder}<button type="button" class="btn" disabled={busy} onclick={() => run(() => putHomeSettings({ recording: { folder: '' } }), 'Clips stay in Orbithread’s folder')}>Use Orbithread’s folder</button>{/if}
         </div>
         <small class="full">Clips already saved stay where they are.</small></div>
     {/if}

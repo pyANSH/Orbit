@@ -55,6 +55,10 @@ func (s *Server) LauncherHotkey() bool {
 		v.callAccept(ask.app, "the hotkey")
 		return true
 	}
+	if r := v.meetNow(); r != nil && r.test != nil { // a test session: mark an issue now (meet_test_session.go)
+		r.test.markNow(v, r)
+		return true
+	}
 	if err := v.meetAnswer(); err != nil {
 		v.meetCard(err.Error(), "bad")
 	}

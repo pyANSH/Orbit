@@ -15,7 +15,7 @@ describe('agents on other machines (PROTOCOL 46)', () => {
   });
   it('says what a machine may do and how to set it up', () => {
     expect(scopeLine({ ring: false, notes: false })).toBe('messages and questions');
-    expect(scopeLine({ ring: true, notes: true })).toBe('messages and questions · may ring your phone · Orbit Notes');
+    expect(scopeLine({ ring: true, notes: true })).toBe('messages and questions · may ring your phone · Orbithread Notes');
     expect(mcpCommand('desk')).toBe('claude mcp add orbit -- orbit mcp --remote desk');
     expect(hookCommand('desk')).toBe('orbit hook install claude --remote desk --write');
   });

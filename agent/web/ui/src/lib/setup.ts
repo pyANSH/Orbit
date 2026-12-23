@@ -23,7 +23,7 @@ export interface TestResult {
 // then "Add your phone" (the QR, the check that runs by itself, Open Orbit).
 export const PAGES = ['pc', 'phone'] as const;
 export type Page = (typeof PAGES)[number];
-export const PAGE_TITLE: Record<Page, string> = { pc: 'What do you want to use Orbit for?', phone: 'Add your phone' };
+export const PAGE_TITLE: Record<Page, string> = { pc: 'What do you want to use Orbithread for?', phone: 'Add your phone' };
 
 const STATES: CheckState[] = ['ok', 'warn', 'bad', 'unknown'];
 const GROUPS: CheckGroup[] = ['tailscale', 'network', 'permissions', 'phone'];

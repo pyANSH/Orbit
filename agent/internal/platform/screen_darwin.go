@@ -245,8 +245,8 @@ var captureAsk struct {
 }
 
 // errNoRecording: without Screen Recording access Quartz returns the desktop picture without any window.
-var errNoRecording = errors.New("macOS hasn't allowed Orbit to record the screen: turn Orbit on in System Settings → " +
-	"Privacy & Security → Screen & System Audio Recording, then quit and reopen Orbit")
+var errNoRecording = errors.New("macOS hasn't allowed Orbithread to record the screen: turn Orbithread on in System Settings → " +
+	"Privacy & Security → Screen & System Audio Recording, then quit and reopen Orbithread")
 
 // screenAccess checks Screen Recording access; the first time it is missing in this run, macOS is asked to show its
 // prompt (it points to System Settings).
@@ -294,7 +294,7 @@ func OpenScreen(m Monitor, scale float64) (Grabber, error) {
 // openCGScreen is the Quartz capture (CGDisplayCreateImage), for when ScreenCaptureKit can't start.
 func openCGScreen(m Monitor, scale float64) (Grabber, error) {
 	if cg.createImage == nil && cg.listImage == nil {
-		return nil, errors.New("this macOS has no screen capture function Orbit can use")
+		return nil, errors.New("this macOS has no screen capture function Orbithread can use")
 	}
 	if err := screenAccess(); err != nil {
 		return nil, err
@@ -415,7 +415,7 @@ func pointerLocation() (macPoint, bool) {
 
 var axMu sync.Mutex
 
-var errNoAccessibility = errors.New("macOS hasn't allowed Orbit to control this Mac: turn Orbit on in System Settings → " +
+var errNoAccessibility = errors.New("macOS hasn't allowed Orbithread to control this Mac: turn Orbithread on in System Settings → " +
 	"Privacy & Security → Accessibility")
 
 // inputAccess checks Accessibility access (posted events are dropped without it), asking once per run like Lock.

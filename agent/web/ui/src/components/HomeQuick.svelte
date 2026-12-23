@@ -9,7 +9,7 @@
   import { scale } from 'svelte/transition';
   import Icon from './Icon.svelte';
   import HomeDeviceControl from './HomeDeviceControl.svelte';
-  import { colourCommand, controlDevice, deviceLine, getHome, kindIcon, lightView, quickGroups, swatchHex, type Command, type HomeDevice } from '../lib/home';
+  import { colourCommand, controlDevice, protectedRefusal, deviceLine, getHome, kindIcon, lightView, quickGroups, swatchHex, type Command, type HomeDevice } from '../lib/home';
   import { homeLive } from '../lib/home.svelte';
   import { conn } from '../lib/store.svelte';
   import { openSheet, reduced, toast } from '../lib/ui.svelte';
@@ -40,7 +40,7 @@
       seq++; // a read started meanwhile has the state from before the command
       const y = devs.find((z) => z.id === d.id);
       if (y) y.state = s;
-    } catch (e) { toast((e as Error).message, { error: true }); load(); }
+    } catch (e) { toast(protectedRefusal(e) ? `${d.name} is protected now: turn it off again to confirm` : (e as Error).message, { error: true }); load(); }
   }
 
   // ---- the popover: placed under the button like Menu, Esc or a click outside closes it ----

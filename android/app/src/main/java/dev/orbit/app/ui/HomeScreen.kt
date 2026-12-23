@@ -116,12 +116,12 @@ internal fun connectionProblem(context: Context, state: OrbitState, settings: Se
     val unpaired = agents.all { state.agentErrors[it.id]?.startsWith("Not paired") == true }
     return when {
         unpaired -> Problem(if (agents.size == 1) "${agents[0].name} removed this phone" else "Your PCs removed this phone",
-            "Pair again: on the PC, open Orbit, then Add a phone.")
+            "Pair again: on the PC, open Orbithread, then Add a phone.")
         !homeOn && !tsOn -> Problem("Home network is off", "Turn on Home network in Settings → Connections to reach your PCs on your Wi-Fi.")
         quiet -> Problem("Your PCs don't answer over Tailscale",
             "Tailscale is on, but nothing came back through it. Check that the PC is on. If it is, open Tailscale once: the phone may have put it to sleep.",
             tunnelQuiet = true)
-        else -> Problem("Can't reach your PCs", (err?.let { "$it. " } ?: "") + "Check that the PC is on, Orbit is running on it and both are on your home Wi-Fi.")
+        else -> Problem("Can't reach your PCs", (err?.let { "$it. " } ?: "") + "Check that the PC is on, Orbithread is running on it and both are on your home Wi-Fi.")
     }
 }
 
@@ -158,7 +158,7 @@ internal fun PairCard(onScan: () -> Unit, onAddress: () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(TileShape).background(c.surface).padding(20.dp)) {
         Text("Pair a PC to get started", style = MaterialTheme.typography.titleMedium, color = c.text)
         Spacer(Modifier.height(4.dp))
-        Text("On your PC: open Orbit, then Add a phone. Scan the code it shows.", style = MaterialTheme.typography.bodySmall, color = c.muted)
+        Text("On your PC: open Orbithread, then Add a phone. Scan the code it shows.", style = MaterialTheme.typography.bodySmall, color = c.muted)
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PrimaryButton("Scan QR", onScan, Modifier.weight(1f), icon = R.drawable.ic_qr)

@@ -93,7 +93,7 @@ func (v *voiceState) notesGive(o *claudecode.Options) notesWay {
 func notesToolsWhy(w *claudecode.WSL) error {
 	exe, err := meetExe()
 	if err != nil {
-		return errors.New("Orbit's own program can't be found")
+		return errors.New("Orbithread's own program can't be found")
 	}
 	if w == nil {
 		return nil
@@ -102,10 +102,10 @@ func notesToolsWhy(w *claudecode.WSL) error {
 		return errors.New("Windows programs can't be started there (WSL's interop is off)")
 	}
 	if _, err := w.Mounts.Linux(exe); err != nil {
-		return errors.New("Orbit's own folder isn't reachable there")
+		return errors.New("Orbithread's own folder isn't reachable there")
 	}
 	if _, err := w.Mounts.Linux(claudeDir()); err != nil {
-		return errors.New("Orbit's data folder isn't reachable there")
+		return errors.New("Orbithread's data folder isn't reachable there")
 	}
 	return nil
 }
@@ -134,7 +134,7 @@ func (v *voiceState) claudeAskNotes(o *claudecode.Options, f *claudeAskFile, ser
 		return false, nil
 	}
 	if err := notesToolsWhy(o.WSL); err != nil {
-		logf("voice: Claude Code can't read Orbit Notes: %v", err)
+		logf("voice: Claude Code can't read Orbithread Notes: %v", err)
 		return false, nil
 	}
 	base, err := os.ReadFile(o.Prompt)
@@ -250,19 +250,19 @@ func notesToolDefs() []meetTool {
 	num := func(d string) map[string]any { return map[string]any{"type": "integer", "description": d} }
 	str := func(d string) map[string]any { return map[string]any{"type": "string", "description": d} }
 	return []meetTool{
-		meetToolDef(meetToolSearch, "Search the user's Orbit Notes (their own knowledge base): paths, titles, dates and snippets "+
+		meetToolDef(meetToolSearch, "Search the user's Orbithread Notes (their own knowledge base): paths, titles, dates and snippets "+
 			"of the best matches. Words match as prefixes; \"exact phrase\", -word, tag:name and in:Folder narrow it. "+
 			"An empty query lists the newest notes.",
 			map[string]any{"query": str("Words to look for (empty: the newest notes)."), "limit": num("How many at most (default 10, at most 50).")}),
-		meetToolDef(meetToolNote, fmt.Sprintf("Read one of the user's Orbit Notes: its title, date, tags and text. A long note "+
+		meetToolDef(meetToolNote, fmt.Sprintf("Read one of the user's Orbithread Notes: its title, date, tags and text. A long note "+
 			"comes %d characters at a time: read on from the line it says.", notesReadMax),
 			map[string]any{"path": str("The note's path, as notes_search or notes_list gives it."),
 				"from": num("Start at this line (default 1).")}, "path"),
-		meetToolDef(notesToolList, "List the user's Orbit Notes: the folders, notes and files of the vault or of one folder. "+
+		meetToolDef(notesToolList, "List the user's Orbithread Notes: the folders, notes and files of the vault or of one folder. "+
 			"Folders that are databases say so.",
 			map[string]any{"folder": str("A folder, e.g. \"Projects\" (empty: the whole vault)."),
 				"recursive": map[string]any{"type": "boolean", "description": "Also what is in its folders (default true)."}}),
-		meetToolDef(notesToolDB, "A database's rows in the user's Orbit Notes (a folder whose notes are rows: their fields "+
+		meetToolDef(notesToolDB, "A database's rows in the user's Orbithread Notes (a folder whose notes are rows: their fields "+
 			"are the notes' properties), filtered and sorted.",
 			map[string]any{"path": str("The database's folder, as notes_list gives it."),
 				"where": map[string]any{"type": "array", "description": `Conditions, e.g. [{"field":"status","op":"eq","value":"todo"}]. ` +
@@ -299,11 +299,11 @@ func (v *voiceState) notesToolRun(name string, raw json.RawMessage) (string, err
 		}
 	}
 	if v.notesDir() == "" {
-		return "", meetToolErr("The user has no Orbit Notes on this PC.")
+		return "", meetToolErr("The user has no Orbithread Notes on this PC.")
 	}
 	vt, err := v.s.vaultOpen()
 	if err != nil {
-		return "", meetToolErr("Orbit Notes can't be opened now.")
+		return "", meetToolErr("Orbithread Notes can't be opened now.")
 	}
 	switch name {
 	case meetToolSearch:

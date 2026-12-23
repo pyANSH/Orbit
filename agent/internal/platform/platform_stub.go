@@ -99,6 +99,7 @@ func ClipboardSnapshot() (text string, sensitive bool, err error) { return "", f
 func HelloAvailable() bool                                        { return false }
 func SetKeepAwake(on bool) error                                  { return ErrUnsupported }
 func SetSystemAwake(on bool) error                                { return ErrUnsupported }
+func SetAwayAwake(on bool) error                                  { return ErrUnsupported }
 func PairedBluetooth(ctx context.Context) ([]BTDevice, error)     { return nil, ErrUnsupported }
 func VerifyUser(message string) (bool, error)                     { return false, ErrUnsupported }
 
@@ -121,3 +122,5 @@ func FreeSpace(dir string) (uint64, error) {
 
 func home() string           { h, _ := os.UserHomeDir(); return h }
 func ensure(p string) string { _ = os.MkdirAll(p, 0o700); return p }
+
+func loadNow() Load { return Load{CPU: -1} }

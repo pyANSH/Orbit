@@ -12,7 +12,7 @@ import "errors"
 // firewall rules).
 
 // ErrStoreManaged: Install and Uninstall in the Microsoft Store build.
-var ErrStoreManaged = errors.New("this Orbit comes from the Microsoft Store: Windows installs, updates and removes it")
+var ErrStoreManaged = errors.New("this Orbithread comes from the Microsoft Store: Windows installs, updates and removes it")
 
 // Install is unsupported: the package is already installed.
 func Install(opt InstallOptions) error { return ErrStoreManaged }

@@ -32,8 +32,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +51,7 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -69,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -92,7 +92,9 @@ import dev.orbit.launcher.apps.AppsPage
 import dev.orbit.launcher.deck.DeckClient
 import dev.orbit.launcher.deck.DeckPage
 import dev.orbit.launcher.deck.DeckTurn
-import dev.orbit.launcher.deck.RestingClock
+import dev.orbit.launcher.deck.DeckColors
+import dev.orbit.launcher.deck.drifting
+import dev.orbit.launcher.deck.LocalUnderDeck
 import dev.orbit.launcher.deck.SidewaysDeck
 import dev.orbit.launcher.deck.rememberDeckPictures
 import dev.orbit.launcher.home.Glance
@@ -147,8 +149,6 @@ import dev.orbit.ui.Orbit
 import dev.orbit.ui.OrbitThemeBase
 import dev.orbit.ui.SystemBarIcons
 import androidx.compose.ui.zIndex
-import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -157,12 +157,15 @@ import kotlin.math.abs
 
 /**
  * Orbit Launcher's one screen, and the phone's home: the wallpaper shows through, Home returns to the first page
- * and Back never leaves. Pages side by side (home and the deck; the deck first in deck mode), all apps in a sheet
+ * and Back never leaves. Pages side by side (widgets, home, the deck; home always first), all apps in a sheet
  * that follows the finger up from the home page, settings on top. While it is on screen it keeps Orbit's deck live
  * ([DeckClient]); off screen nothing of it runs.
  */
 class LauncherActivity : ComponentActivity() {
     private val homePressed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** The launcher came back after another app: it opens on home again, not on the page it was left on. */
+    private val cameBack = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private var stopped = false
     private var isHome by mutableStateOf(true)
     private var charging by mutableStateOf(false)
     private var battery by mutableStateOf<Int?>(null)
@@ -242,7 +245,7 @@ class LauncherActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         setContent {
             Launcher(
-                homePressed = homePressed, isHome = isHome, charging = charging, battery = battery, shown = shown, notesGranted = notesGranted, usageGranted = usageGranted, onSetHome = ::askToBeHome,
+                homePressed = homePressed, cameBack = cameBack, isHome = isHome, charging = charging, battery = battery, shown = shown, notesGranted = notesGranted, usageGranted = usageGranted, onSetHome = ::askToBeHome,
                 onWindow = ::applyWindow, window = window, onAddWidget = ::addWidget,
             )
         }
@@ -250,6 +253,9 @@ class LauncherActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Back from another app (not from a widget's own setup screen, which answers to the glance page).
+        if (stopped && pendingWidget < 0) cameBack.tryEmit(Unit)
+        stopped = false
         isHome = holdsHome()
         AppRepo.get(this).start()
         DeckClient.get(this).start()
@@ -271,6 +277,7 @@ class LauncherActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        stopped = true
         DeckClient.get(this).stop()
         widgets.stop()
         runCatching { unregisterReceiver(power) }
@@ -330,13 +337,14 @@ private fun expandNotifications(context: Context) {
 }
 
 private enum class Page { Home, Glance, Deck }
+private val PAGES = listOf(Page.Glance, Page.Home, Page.Deck)
 
 private const val CONFIGURE_WIDGET = 0x0B17
 private const val PENDING_WIDGET = "pending_widget"
 
 @Composable
 private fun Launcher(
-    homePressed: MutableSharedFlow<Unit>, isHome: Boolean, charging: Boolean, battery: Int?, shown: Int, notesGranted: Boolean, usageGranted: Boolean, onSetHome: () -> Unit,
+    homePressed: MutableSharedFlow<Unit>, cameBack: MutableSharedFlow<Unit>, isHome: Boolean, charging: Boolean, battery: Int?, shown: Int, notesGranted: Boolean, usageGranted: Boolean, onSetHome: () -> Unit,
     onWindow: (fullScreen: Boolean, keepOn: Boolean, followSensor: Boolean) -> Unit, window: android.view.Window, onAddWidget: (AppWidgetProviderInfo) -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -353,19 +361,21 @@ private fun Launcher(
         (if (light) LightColors else DarkColors).let { base -> if (accent != null) base.copy(live = androidx.compose.ui.graphics.Color(accent)) else base }
     }
 
+    val deckAccent = deck.snapshot?.accentDark
+    val deckColors = remember(deckAccent) { if (deckAccent != null) DeckColors.copy(live = Color(deckAccent)) else DeckColors }
+
     OrbitThemeBase(colors) {
-        SystemBarIcons(window)
         val c = Orbit.colors
         val reduced = Orbit.reducedMotion
         val scope = rememberCoroutineScope()
         val focusManager = LocalFocusManager.current
         val keyboard = LocalSoftwareKeyboardController.current
-        // The glance page leftmost, then home, then the deck; a deck on a stand starts on the deck, before home.
-        val pages = if (prefs.deckMode) listOf(Page.Glance, Page.Deck, Page.Home) else listOf(Page.Glance, Page.Home, Page.Deck)
+        // Widgets (the glance page) on the left, home in the middle, the deck's shortcuts on the right: always, in deck mode too.
+        val pages = PAGES
         val deckIndex = pages.indexOf(Page.Deck)
         val glanceIndex = pages.indexOf(Page.Glance)
-        /** The page Home and Back return to: home, or the deck in deck mode. */
-        val start = 1
+        /** The page the launcher opens on, and Home and Back return to: always home. */
+        val start = pages.indexOf(Page.Home)
         val pager = rememberPagerState(initialPage = start) { pages.size }
         val drawer = remember { Animatable(0f) } // all apps: 0 closed … 1 open
         val drawerOpen by remember { derivedStateOf { drawer.value > 0.001f } }
@@ -381,10 +391,8 @@ private fun Launcher(
         var query by rememberSaveable { mutableStateOf("") }
         val listState = rememberLazyListState()
         val searchFocus = remember { FocusRequester() }
-        val lastTouch = remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
-        /** The last real touch; [lastTouch] also moves with the Home button. */
+        /** The last touch. */
         val touchedAt = remember { mutableLongStateOf(0L) }
-        var resting by remember { mutableStateOf(false) }
         val line = Glance.line(deck.link, deck.snapshot)
         val homeLine = Glance.home(deck.link, deck.snapshot)
         val gridState = rememberLazyGridState()
@@ -480,17 +488,21 @@ private fun Launcher(
             // An app in the moment row isn't repeated in the six.
             six = Suggest.top(scores - moment?.apps.orEmpty().toSet(), six)
         }
-        LaunchedEffect(apps, appsLoaded) { if (appsLoaded && apps.isNotEmpty()) { store.pruneHistory(byKey.keys); routines.prune(byKey.keys) } }
+        // History is forgotten only for an app that was uninstalled (and isn't in another profile still); also ages it once.
+        val removed by repo.removed.collectAsStateWithLifecycle()
+        LaunchedEffect(removed, apps, appsLoaded) {
+            if (!appsLoaded || apps.isEmpty()) return@LaunchedEffect
+            val gone = removed - apps.map { it.packageName }.toSet()
+            store.pruneHistory(gone)
+            if (gone.isNotEmpty()) routines.prune(gone)
+        }
         val momentOnHome = remember(moment, byKey) { moment?.let { m -> MomentOnHome(m.moment, m.apps.mapNotNull { byKey[it] }).takeIf { it.apps.isNotEmpty() } } }
         val suggested = remember(six, byKey) { six.mapNotNull { byKey[it] } }
-        val homeSuggested = remember(suggested, prefs.favourites) {
-            suggested.filter { it.key !in prefs.favourites }.take((PrefsCodec.MAX_FAVOURITES - favourites.size).coerceAtLeast(0))
-        }
         val dots = remember(notes, notesOn) { if (notesOn) notes.filterValues { !it.quiet && it.count > 0 }.keys else emptySet() }
-        // "Needs you": the agents' questions and Orbit's other needs, and the apps with a notification, newest first.
+        // "Needs you": the agents' questions and Orbit's other needs, and the apps with a notification from a person, newest first.
         val agentsLine = remember(deck) { Agents.line(deck.link, deck.snapshot) }
         val notified = remember(notes, notesOn) {
-            if (notesOn) notes.filterValues { !it.quiet && it.count > 0 }.entries.sortedByDescending { it.value.newest }.map { it.key }.filter { it != context.packageName } else emptyList()
+            if (notesOn) notes.filterValues { it.personal && it.count > 0 }.entries.sortedByDescending { it.value.newest }.map { it.key }.filter { it != context.packageName } else emptyList()
         }
         val needs = remember(deck, notified, byKey) { Agents.needs(deck.link, deck.snapshot, notified.filter { p -> apps.any { it.packageName == p && !it.work } }) }
         val needApps = remember(needs, apps) { needs?.apps.orEmpty().mapNotNull { p -> apps.firstOrNull { it.packageName == p && !it.work } } }
@@ -577,12 +589,11 @@ private fun Launcher(
                 pickingWidget = false
                 routinesOpen = false
                 pictures.close()
-                resting = false
-                lastTouch.longValue = SystemClock.uptimeMillis()
                 launch { settleDrawer(false) }
                 if (reduced) pager.scrollToPage(start) else pager.animateScrollToPage(start)
             }
         }
+        LaunchedEffect(Unit) { cameBack.collect { pager.scrollToPage(start) } }
         LaunchedEffect(drawerOpen) {
             if (!drawerOpen) { query = ""; focusManager.clearFocus(); keyboard?.hide(); listState.scrollToItem(0); gridState.scrollToItem(0) }
         }
@@ -609,25 +620,22 @@ private fun Launcher(
                 pager.currentPage != start -> scope.launch { pager.animateScrollToPage(start) }
             }
         }
-        // A deck on a stand rests on a clock after a quiet minute; any touch wakes it.
-        val rests = DeckTurn.rests(prefs.deckMode, onDeckPage = pager.currentPage == deckIndex, sideways, staysOn, covered = covered || pictures.sheetFor != null)
-        LaunchedEffect(rests) {
-            resting = false
-            if (rests) snapshotFlow { lastTouch.longValue }.collectLatest { resting = false; delay(REST_AFTER_MS); resting = true }
-        }
+        // The deck is black under any wallpaper, so the status bar's icons are light on it.
+        if (pager.currentPage == deckIndex && !covered) OrbitThemeBase(DeckColors) { SystemBarIcons(window) } else SystemBarIcons(window)
 
         BoxWithConstraints(
             Modifier.fillMaxSize()
-                // Written on every touch and read only by the resting timer below, so a moving finger recomposes nothing.
-                .pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); SystemClock.uptimeMillis().let { lastTouch.longValue = it; touchedAt.longValue = it } } } }
+                // Written on every touch and read only by the walking verdict above, so a moving finger recomposes nothing.
+                .pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); touchedAt.longValue = SystemClock.uptimeMillis() } } }
                 // The wallpaper stays visible; a veil of the theme's background keeps type readable on it. Thin on
-                // home, thicker under the deck's controls, nearly solid under the app list.
+                // home, nearly solid under the app list; the deck has plain black instead.
                 .drawBehind {
                     val pos = pager.currentPage + pager.currentPageOffsetFraction
                     val deckness = (1f - abs(pos - deckIndex)).coerceIn(0f, 1f)
                     val glanceness = (1f - abs(pos - glanceIndex)).coerceIn(0f, 1f)
-                    val veil = HOME_VEIL + (DECK_VEIL - HOME_VEIL) * deckness + (GLANCE_VEIL - HOME_VEIL) * glanceness
+                    val veil = HOME_VEIL + (GLANCE_VEIL - HOME_VEIL) * glanceness
                     drawRect(c.bg.copy(alpha = veil + (APPS_VEIL - veil) * drawer.value.coerceIn(0f, 1f)))
+                    drawRect(Color.Black.copy(alpha = deckness * (1f - drawer.value.coerceIn(0f, 1f))))
                 },
         ) {
             if (!prefs.loaded) return@BoxWithConstraints
@@ -642,7 +650,7 @@ private fun Launcher(
                 pager, userScrollEnabled = !settings && !pickingWidget && !sideways, beyondViewportPageCount = 1,
                 flingBehavior = PagerDefaults.flingBehavior(pager, snapAnimationSpec = if (reduced) tween(Motion.reducedMs) else spring(Motion.smoothDamping, Motion.smoothStiffness)),
                 // Under a full page (settings, Routines, setup) the screen reader doesn't find what is covered.
-                modifier = Modifier.fillMaxSize().then(if (settings || routinesOpen || setupOpen || pickingWidget || sideways) Modifier.clearAndSetSemantics { } else Modifier).graphicsLayer {
+                modifier = Modifier.fillMaxSize().drifting(glides = !sideways).then(if (settings || routinesOpen || setupOpen || pickingWidget || sideways) Modifier.clearAndSetSemantics { } else Modifier).graphicsLayer {
                     // the pages sink away as the app list comes up
                     val d = drawer.value.coerceIn(0f, 1f)
                     alpha = if (sideways) 0f else 1f - (d * 1.5f).coerceAtMost(1f)
@@ -651,9 +659,10 @@ private fun Launcher(
                     scaleY = 1f - d * 0.04f
                 },
             ) { index ->
-                when (pages[index]) {
+                CompositionLocalProvider(LocalUnderDeck provides sideways) { when (pages[index]) {
+                    // Home: pinned apps and a moment's (a condition met) only; the six by habit stay in the app list.
                     Page.Home -> HomePage(
-                        clock = prefs.clock, line = homeLine, favourites = favourites, suggested = homeSuggested, dots = dots, showHomeHint = !isHome && !prefs.homeHintDismissed,
+                        clock = prefs.clock, line = homeLine, favourites = favourites, suggested = emptyList(), dots = dots, showHomeHint = !isHome && !prefs.homeHintDismissed,
                         onGlance = {
                             when (line.tap) {
                                 GlanceTap.OpenDeck -> scope.launch { pager.animateScrollToPage(deckIndex) }
@@ -707,7 +716,7 @@ private fun Launcher(
                             },
                         ),
                     )
-                    Page.Deck -> DeckPage(deck, prefs.shownSections, client, onSettings = { settings = true })
+                    Page.Deck -> OrbitThemeBase(deckColors) { DeckPage(deck, prefs.shownSections, client, onSettings = { settings = true }) }
                     Page.Glance -> GlancePage(
                         deck.link, deck.snapshot, prefs.hand, battery = battery, charging = charging,
                         onOrbit = { client.openOrbit(context) }, onGetOrbit = { client.getOrbit(context) },
@@ -724,12 +733,12 @@ private fun Launcher(
                             onMove = { id, delta -> store.setWidgets { list -> PrefsCodec.move(list, list.indexOfFirst { it.id == id }, delta) } },
                         ),
                     )
-                }
+                } }
             }
 
             // Which page this is: two quiet marks at the foot.
             Row(
-                Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 5.dp)
+                Modifier.align(Alignment.BottomCenter).drifting().windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 5.dp)
                     .graphicsLayer { alpha = 1f - (drawer.value * 3f).coerceIn(0f, 1f) }.clearAndSetSemantics { },
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
@@ -740,7 +749,7 @@ private fun Launcher(
 
             // Above the pages and their marks, below the app list and settings when one of them is open.
             AnimatedVisibility(sideways, modifier = Modifier.zIndex(0.5f), enter = fadeIn(tween(if (reduced) Motion.reducedMs else 260)), exit = ExitTransition.None) { // squeezed into an upright window it would only flash
-                SidewaysDeck(deck, client, prefs.clock, pictures, live = !covered && !resting, onSettings = { settings = true },
+                SidewaysDeck(deck, client, pictures, live = !covered, oneHz = prefs.deckOneHz, onSettings = { settings = true },
                     modifier = if (covered) Modifier.clearAndSetSemantics { } else Modifier)
             }
 
@@ -836,18 +845,10 @@ private fun Launcher(
                     onSkip = ::skipSetup,
                 )
             }
-
-            AnimatedVisibility(resting, modifier = Modifier.zIndex(3f), enter = fadeIn(tween(if (reduced) Motion.reducedMs else 900)), exit = fadeOut(tween(if (reduced) Motion.reducedMs else 220))) {
-                Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() } }) {
-                    RestingClock(prefs.clock, line) { lastTouch.longValue = SystemClock.uptimeMillis() }
-                }
-            }
         }
     }
 }
 
-private const val REST_AFTER_MS = 60_000L
 private const val HOME_VEIL = 0.24f
-private const val DECK_VEIL = 0.80f
 private const val GLANCE_VEIL = 0.62f
 private const val APPS_VEIL = 0.93f

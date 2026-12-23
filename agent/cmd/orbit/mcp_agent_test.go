@@ -30,6 +30,9 @@ func (f *fakeOrbit) serveAgent(w http.ResponseWriter, r *http.Request, write fun
 		json.NewDecoder(r.Body).Decode(&in)
 		f.agentMsgs = append(f.agentMsgs, in)
 		out := map[string]any{"id": "m1", "kind": in["kind"], "state": "open"}
+		if q, ok := in["questions"].([]any); ok {
+			f.form, out["questions"] = q, q
+		}
 		if in["call"] == true && len(f.quiet) == 0 {
 			out["call"] = "priority"
 			if in["priority"] == false {
@@ -52,6 +55,10 @@ func (f *fakeOrbit) serveAgent(w http.ResponseWriter, r *http.Request, write fun
 			out["dnd"] = true
 		}
 		write(200, f.withQuiet(out))
+		return
+	}
+	if f.answers2 != nil {
+		write(200, map[string]any{"id": "m1", "kind": "question", "state": "answered", "questions": f.form, "answers": f.answers2, "answeredBy": "Pixel"})
 		return
 	}
 	if f.answer2 == "" {
@@ -107,6 +114,36 @@ func TestMCPAgentTools(t *testing.T) {
 	}
 	if kinds["report"]["level"] != "warn" || kinds["question"]["agent"] != "Claude Code" || f.callBody["priority"] != true {
 		t.Errorf("posted %v", f.agentMsgs)
+	}
+}
+
+// A form: several questions in one ask; the answer lists each with its answer, one the user couldn't answer from an
+// app without forms says so.
+func TestMCPAskForm(t *testing.T) {
+	f, o := newFakeOrbit(t)
+	f.tokens["orbx_ok"] = true
+	f.answers2 = []string{"Ship it", ""}
+	saveToken(t, o, "orbx_ok")
+	got := session(t, o, initLine,
+		callLine(1, "ask", `{"question":"Release plan","questions":[{"question":"Deploy?","options":["Ship it","Wait"],"allow_text":false},{"question":"Region?"}]}`),
+		callLine(2, "ask", `{"question":"Plan","questions":[{"question":" "}]}`),
+		callLine(3, "reach_me", `{"questions":[{"question":"Deploy?"}]}`),
+	)
+	text, isErr := toolText(t, got["1"])
+	if isErr || !strings.HasPrefix(text, "The user answered the form (on Pixel):\n1. Deploy? → Ship it\n2. Region? → (not answered") {
+		t.Errorf("ask: %q", text)
+	}
+	if text, isErr := toolText(t, got["2"]); !isErr || !strings.Contains(text, "questions[0].question") {
+		t.Errorf("empty question: %q", text)
+	}
+	if text, isErr := toolText(t, got["3"]); !isErr || !strings.Contains(text, "form's title") {
+		t.Errorf("reach_me without a title: %q", text)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	q, _ := f.form[0].(map[string]any)
+	if len(f.form) != 2 || q["allowText"] != false || q["question"] != "Deploy?" {
+		t.Errorf("posted form: %v", f.form)
 	}
 }
 
@@ -229,9 +266,9 @@ func TestMCPQuietHours(t *testing.T) {
 		"2": {sentence},
 		"3": {sentence, "Agents/Reports/x.md"},
 		"4": {"Not called. " + sentence, `get_answer with id "m1"`},
-		"5": {"Quiet hours until", "kept in Orbit's notifications"},
+		"5": {"Quiet hours until", "kept in Orbithread's notifications"},
 		"6": {"Quiet hours until", "the island card was not shown."},
-		"7": {"Quiet hours until", "kept in Orbit's notifications"},
+		"7": {"Quiet hours until", "kept in Orbithread's notifications"},
 		"8": {sentence},
 	} {
 		text, isErr := toolText(t, got[id])
@@ -260,7 +297,7 @@ func TestMCPQuietHours(t *testing.T) {
 	f.quiet = map[string]any{"quiet": true} // muted: no end
 	f.mu.Unlock()
 	got = session(t, o, initLine, callLine(1, "reach_me", `{"message":"Build finished"}`))
-	if text, isErr := toolText(t, got["1"]); isErr || !strings.Contains(text, "away from the PC") || !strings.Contains(text, "Not called. The user muted this agent in Orbit") ||
+	if text, isErr := toolText(t, got["1"]); isErr || !strings.Contains(text, "away from the PC") || !strings.Contains(text, "Not called. The user muted this agent in Orbithread") ||
 		strings.Contains(text, "called their phone") {
 		t.Errorf("away and muted: %q", text)
 	}
@@ -288,14 +325,14 @@ func TestMCPCallNotRung(t *testing.T) {
 		t.Errorf("news posted: %v", f.agentMsgs)
 	}
 	f.agentMsgs = nil
-	f.notCalled = map[string]any{"notCalled": "Call limit reached: Orbit allows 2 calls in 10 minutes from all agents together.",
+	f.notCalled = map[string]any{"notCalled": "Call limit reached: Orbithread allows 2 calls in 10 minutes from all agents together.",
 		"nextCall": "Next call possible at 14:32 (in 7 min).", "nextCallAt": "2026-12-12T14:32:00Z"}
 	f.mu.Unlock()
 	got = session(t, o, initLine,
 		callLine(1, "call_me", `{"question":"Deploy now?","reason":"Release window closes"}`),
 		callLine(2, "reach_me", `{"question":"Deploy?"}`),
 	)
-	want := "Not called: call limit reached: Orbit allows 2 calls in 10 minutes from all agents together. Sent as a notification instead. " +
+	want := "Not called: call limit reached: Orbithread allows 2 calls in 10 minutes from all agents together. Sent as a notification instead. " +
 		"Next call possible at 14:32 (in 7 min). Wait for the answer with get_answer (id \"m1\")."
 	if text, isErr := toolText(t, got["1"]); isErr || text != want {
 		t.Errorf("call_me refused:\n%q\nwant\n%q", text, want)
@@ -328,9 +365,9 @@ func TestMCPDoNotDisturb(t *testing.T) {
 		callLine(4, "reach_me", `{"message":"Build finished"}`),
 	)
 	for id, want := range map[string]string{
-		"1": "Do Not Disturb is on: kept quietly in Orbit's Notifications on this computer, and sent to the user's other devices.",
-		"2": "Kept in Orbit's Notifications: Do Not Disturb is on.",
-		"3": "Do Not Disturb is on: kept quietly in Orbit's agent inbox on this computer, and sent to the user's other devices (id m1).",
+		"1": "Do Not Disturb is on: kept quietly in Orbithread's Notifications on this computer, and sent to the user's other devices.",
+		"2": "Kept in Orbithread's Notifications: Do Not Disturb is on.",
+		"3": "Do Not Disturb is on: kept quietly in Orbithread's agent inbox on this computer, and sent to the user's other devices (id m1).",
 	} {
 		if text, isErr := toolText(t, got[id]); isErr || text != want {
 			t.Errorf("tool %s: %q", id, text)

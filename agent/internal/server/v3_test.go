@@ -637,7 +637,8 @@ func TestPairedTrust(t *testing.T) {
 		Trust   []string
 	}
 	json.Unmarshal(w.Body.Bytes(), &out)
-	if len(out.Devices) != 2 || out.Devices[0].Trust != auth.TrustFull || out.Devices[1].Trust != auth.TrustCustom ||
+	// peer1 (the test PC) allows every permission: it reads as "everything"
+	if len(out.Devices) != 2 || out.Devices[0].Trust != auth.TrustAll || out.Devices[1].Trust != auth.TrustCustom ||
 		!slices.Equal(out.Trust, auth.TrustLevels) {
 		t.Fatalf("paired %s", w.Body)
 	}

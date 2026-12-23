@@ -93,7 +93,7 @@ func ListenRFCOMM(uuid, name string) (net.Listener, error) {
 		return nil, err
 	}
 	if !appRunning() {
-		return nil, errors.New("bluetooth: needs the Orbit app's event loop (not --headless)")
+		return nil, errors.New("bluetooth: needs the Orbithread app's event loop (not --headless)")
 	}
 	local := BTAddr(BluetoothRadioAddr())
 	type result struct {

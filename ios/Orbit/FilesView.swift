@@ -26,7 +26,7 @@ struct FilesView: View {
                         Label("Send files to \(pc.name)", systemImage: "square.and.arrow.up")
                     }
                 } footer: {
-                    Text("Pick one or more in Files. Big files go in parts and go on after a dropped connection, while Orbit is open.")
+                    Text("Pick one or more in Files. Big files go in parts and go on after a dropped connection, while Orbithread is open.")
                 }
                 let mine = transfers.jobs(for: pc.id)
                 let sending = mine.filter { $0.direction == .send }
@@ -54,7 +54,7 @@ struct FilesView: View {
                     Label("Show received files", systemImage: "folder")
                 }
             } footer: {
-                Text("Files your PCs send are saved in Files › On My iPhone › Orbit while Orbit is open. Up to 25 MB they're saved at once; bigger ones wait for Save.")
+                Text("Files your PCs send are saved in Files › On My iPhone › Orbithread while Orbithread is open. Up to 25 MB they're saved at once; bigger ones wait for Save.")
             }
         }
         .listStyle(.insetGrouped)
@@ -63,7 +63,7 @@ struct FilesView: View {
             guard let pc else { return }
             switch result {
             case .success(let urls): transfers.send(urls, to: pc)
-            case .failure: store.toast = "Orbit can't read that file"
+            case .failure: store.toast = "Orbithread can't read that file"
             }
         }
         .quickLookPreview($preview)
@@ -149,7 +149,7 @@ struct TransferRow: View {
         case .failed(let why):
             return (job.direction == .send ? "Not sent: " : "Couldn't receive: ") + why
         case .done:
-            return job.direction == .send ? "Sent to \(job.pcName)" : "From \(job.pcName) · saved in Files › Orbit"
+            return job.direction == .send ? "Sent to \(job.pcName)" : "From \(job.pcName) · saved in Files › Orbithread"
         }
     }
 

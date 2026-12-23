@@ -1,8 +1,8 @@
 # Authors
 
-Orbit was created by **Ayan Shrivastava ([@pyANSH](https://github.com/pyANSH))**, who maintains it.
+Orbithread was created by **Ayan Shrivastava ([@pyANSH](https://github.com/pyANSH))**, who maintains it.
 
-Contributors to the original Orbit, by GitHub username:
+Contributors to the original Orbithread, by GitHub username:
 
 - [@pyANSH](https://github.com/pyANSH): creator and maintainer
 - [@SatadalMazumdar](https://github.com/SatadalMazumdar)
@@ -10,4 +10,4 @@ Contributors to the original Orbit, by GitHub username:
 - [@yash-278](https://github.com/yash-278)
 
 Contributors add themselves here in their first pull request ([CONTRIBUTING.md](CONTRIBUTING.md)). This list is
-part of the attribution that every copy and fork of Orbit keeps ([NOTICE.md](NOTICE.md)).
+part of the attribution that every copy and fork of Orbithread keeps ([NOTICE.md](NOTICE.md)).

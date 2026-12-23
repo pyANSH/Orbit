@@ -41,8 +41,11 @@ var permTextMac = map[string]string{
 	auth.PermRelay:         "relay messages through this Mac",
 	auth.PermCommands:      "run a saved command on this Mac and see its output", // PROTOCOL 28
 	auth.PermApprove:       "approve a command an AI agent wants to run on this Mac",
-	auth.PermRunSaved:      "run a command you saved on this Mac and see its output", // PROTOCOL 57
-	auth.PermMic:           "use its microphone as a microphone on this Mac",         // PROTOCOL 29
+	auth.PermRunSaved:      "run a command you saved on this Mac and see its output",             // PROTOCOL 57
+	auth.PermWork:          "use this Mac for its heavy work: speech reading and Claude prompts", // PROTOCOL 61
+	auth.PermJobs:          "run a saved command on this Mac for an AI agent",                    // PROTOCOL 64
+	auth.PermPrompt:        "write to an AI agent on this Mac, which then works here",            // PROTOCOL 62
+	auth.PermMic:           "use its microphone or camera as one of this Mac's",                  // PROTOCOL 29
 	auth.PermListen:        "play this Mac's sound on it",
 }
 
@@ -63,7 +66,7 @@ func Consent(peerName, perm, detail string) (allow, always bool) {
 	if text != "" {
 		text += "\n\n"
 	}
-	text += "Only allow this if you are expecting it. Orbit denies automatically after 30 seconds."
+	text += "Only allow this if you are expecting it. Orbithread denies automatically after 30 seconds."
 	var checked bool
 	r := alert(fmt.Sprintf("Allow “%s” to %s?", name, what), text, []string{"Deny", "Allow"}, "Always allow this device",
 		consentTimeoutMs, true, &checked)

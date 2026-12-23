@@ -165,7 +165,10 @@ func existingOrbitCmd(t *hookTarget, src []byte) (hookCmd, bool) {
 		}
 		for _, k := range []string{"command", "bash", "powershell"} {
 			if s, _ := h.vals[k].(string); orbitHookRe.MatchString(s) {
-				found.line, ok = withWSLEnv(strings.TrimSuffix(s, " --wake")), true // Claude Code's Stop waits for late answers (claudeEntry)
+				for _, f := range claudeFlags { // Claude Code's SessionStart and Stop have more (claudeEntry)
+					s = strings.TrimSuffix(s, f)
+				}
+				found.line, ok = withWSLEnv(s), true
 				return
 			}
 		}
@@ -218,9 +221,9 @@ func upgradeHooks(now time.Time) []string {
 		msg, err := upgradeHookFile(a, defaultHookFile(a), now)
 		switch {
 		case err != nil:
-			log.Printf("agent hooks: couldn't update Orbit's %s hooks: %v", a, err)
+			log.Printf("agent hooks: couldn't update Orbithread's %s hooks: %v", a, err)
 		case msg != "":
-			log.Printf("agent hooks: updated Orbit's %s hooks to this version: %s", a, msg)
+			log.Printf("agent hooks: updated Orbithread's %s hooks to this version: %s", a, msg)
 			done = append(done, a)
 		}
 	}

@@ -44,6 +44,32 @@ class MediaLinkTest {
         assertEquals(listOf("listen"), caps.active)
     }
 
+    @Test fun webcamFieldsAndPermission() {
+        assertEquals("""{"kind":"camera","webcam":true}""", encodeJson(PhoneLinkRequest("camera", webcam = true)), "no ticket: the phone's own start")
+        assertEquals("""{"kind":"camera","ticket":"t1"}""", encodeJson(PhoneLinkRequest("camera", "t1")))
+        assertEquals("mic", MediaLinks.permOf(MediaLinks.CAMERA), "the PC checks a phone-started camera against mic")
+
+        val ready = assertNotNull(decodeJsonOrNull<PhoneLinkCaps>("""{"cable":"","webcam":{"supported":true,"ready":true,"name":"OBS Virtual Camera"}}""")).webcam
+        assertTrue(ready.supported && ready.ready)
+        assertEquals("OBS Virtual Camera", ready.name)
+        assertNull(ready.hint)
+        val missing = assertNotNull(decodeJsonOrNull<PhoneLinkCaps>("""{"webcam":{"supported":true,"ready":false,"name":"OBS Virtual Camera","hint":"Install OBS Studio"}}""")).webcam
+        assertTrue(missing.supported)
+        assertFalse(missing.ready)
+        assertEquals("Install OBS Studio", missing.hint)
+        assertFalse(assertNotNull(decodeJsonOrNull<PhoneLinkCaps>("""{"cable":"CABLE Input"}""")).webcam.supported, "an older PC doesn't say: not supported")
+
+        assertEquals("OBS Virtual Camera", decodeJsonOrNull<PhoneLinkStream>("""{"stream":"s1","kind":"camera","rate":0,"channels":0,"webcam":"OBS Virtual Camera"}""")?.webcam)
+        assertNull(decodeJsonOrNull<PhoneLinkStream>("""{"stream":"s1","kind":"camera","rate":0,"channels":0}""")?.webcam)
+        val b = assertNotNull(decodeJsonOrNull<MediaLinkBody>("""{"kind":"camera","op":"start","ticket":"t1","webcam":true}"""))
+        assertTrue(MediaLinks.valid(b))
+        assertEquals(true, b.webcam)
+        assertNull(decodeJsonOrNull<MediaLinkBody>("""{"kind":"camera","op":"start","ticket":"t1"}""")?.webcam)
+
+        assertEquals("Pick “OBS Virtual Camera” as the camera in your call app", MediaLinks.webcamPick("OBS Virtual Camera"))
+        assertEquals(MediaLinks.webcamPick(MediaLinks.WEBCAM_NAME), MediaLinks.webcamPick(""))
+    }
+
     @Test fun formats() {
         assertEquals(MediaLinks.Format(16000, 1), MediaLinks.format("mic"))
         assertEquals(MediaLinks.Format(48000, 2), MediaLinks.format("speakers"))

@@ -21,7 +21,7 @@ struct PairView: View {
                         Label("Scan the QR code", systemImage: "qrcode.viewfinder")
                     }
                 } footer: {
-                    Text("On your PC, open Orbit, then **Add a phone**, and scan its code here or with this iPhone's Camera, on the same Wi-Fi. No account needed.")
+                    Text("On your PC, open Orbithread, then **Add a phone**, and scan its code here or with this iPhone's Camera, on the same Wi-Fi. No account needed.")
                 }
                 Section {
                     TextField("Tailscale address or name", text: $host)

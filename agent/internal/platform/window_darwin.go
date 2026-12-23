@@ -143,7 +143,7 @@ func createWindow(u string) {
 	w := cocoa.Send(cocoa.Send(cocoa.Class("NSWindow"), "alloc"), "initWithContentRect:styleMask:backing:defer:",
 		cocoa.Rect{W: winW, H: winH}, uint64(style), uint64(2), false) // NSBackingStoreBuffered
 	cocoa.Send(w, "setReleasedWhenClosed:", false)
-	cocoa.Send(w, "setTitle:", cocoa.String("Orbit"))
+	cocoa.Send(w, "setTitle:", cocoa.String("Orbithread"))
 	cocoa.Send(w, "setTitlebarAppearsTransparent:", true) // the title bar takes the page's background colour
 	cocoa.Send(w, "setTitleVisibility:", int64(1))        // NSWindowTitleHidden
 	cocoa.Send(w, "setBackgroundColor:", mac.bg)
@@ -158,6 +158,7 @@ func createWindow(u string) {
 	cocoa.Send(w, "setContentView:", web)
 	cocoa.Release(web) // the window holds it
 	mac.window, mac.web, mac.waiting = w, web, true
+	dashboardNumber.Store(uint64(max(cocoa.Get[int64](w, "windowNumber"), 0))) // a test session may capture it
 	load(web, u)
 	cocoa.After(firstPaintWait, func() {
 		if mac.window == w && mac.waiting {
@@ -187,6 +188,7 @@ func windowClosed() {
 	cocoa.Send(mac.web, "stopLoading")
 	cocoa.Send(w, "setDelegate:", ID(0))
 	mac.window, mac.web, mac.waiting, mac.normal = 0, 0, false, nil
+	dashboardNumber.Store(0)
 	if len(appMacByID) == 0 && popMac.window == 0 { // phone app windows (appwin_darwin.go) and the pop-out keep Orbit a regular app
 		cocoa.SetPolicy(cocoa.PolicyAccessory)
 	}
@@ -362,14 +364,14 @@ func setMainMenu() {
 	}
 	mac.menuSet = true
 	bar := cocoa.New("NSMenu")
-	app := submenu(bar, "Orbit")
-	item(app, "About Orbit", "orderFrontStandardAboutPanel:", "", 0)
+	app := submenu(bar, "Orbithread")
+	item(app, "About Orbithread", "orderFrontStandardAboutPanel:", "", 0)
 	sepItem(app)
-	item(app, "Hide Orbit", "hide:", "h", modCommand)
+	item(app, "Hide Orbithread", "hide:", "h", modCommand)
 	item(app, "Hide Others", "hideOtherApplications:", "h", modCommand|modOption)
 	item(app, "Show All", "unhideAllApplications:", "", 0)
 	sepItem(app)
-	item(app, "Quit Orbit", "terminate:", "q", modCommand)
+	item(app, "Quit Orbithread", "terminate:", "q", modCommand)
 
 	edit := submenu(bar, "Edit")
 	item(edit, "Undo", "undo:", "z", modCommand)

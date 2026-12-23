@@ -73,12 +73,12 @@ fun SettingsPage(
             }
             Gap(h = 8.dp)
 
-            SettingRow("Home app", if (isHome) "Orbit Launcher is your home screen." else "Another app is your home screen.", onClick = if (isHome) null else onSetHome) {
+            SettingRow("Home app", if (isHome) "Orbithread Launcher is your home screen." else "Another app is your home screen.", onClick = if (isHome) null else onSetHome) {
                 if (!isHome) QuietButton("Set as home app", onSetHome)
             }
             Hairline(Modifier.padding(horizontal = 20.dp))
-            SettingRow("Orbit app", if (orbitMissing) "Not on this device. Opens its download page in your browser." else "Pairing, your PCs and everything else live there.", onClick = onOrbit) {
-                QuietButton(if (orbitMissing) "Get Orbit" else "Open Orbit", onOrbit)
+            SettingRow("Orbithread app", if (orbitMissing) "Not on this device. Opens its download page in your browser." else "Pairing, your PCs and everything else live there.", onClick = onOrbit) {
+                QuietButton(if (orbitMissing) "Get Orbithread" else "Open Orbithread", onOrbit)
             }
 
             Label("Deck")
@@ -89,11 +89,17 @@ fun SettingsPage(
                     onClick = { haptics.confirm(); store.setSidewaysDeck(!prefs.sidewaysDeck) }, toggled = prefs.sidewaysDeck,
                 ) { OrbitSwitch(prefs.sidewaysDeck) }
                 Hairline(Modifier.padding(horizontal = 20.dp))
+                SettingRow(
+                    "1 Hz when the deck is dark",
+                    "After a minute without a touch, the sideways deck moves once a second instead of smoothly, to save battery. Screens that support 1 Hz can slow down to it.",
+                    onClick = { haptics.confirm(); store.setDeckOneHz(!prefs.deckOneHz) }, toggled = prefs.deckOneHz,
+                ) { OrbitSwitch(prefs.deckOneHz) }
+                Hairline(Modifier.padding(horizontal = 20.dp))
             }
             SettingRow(
                 "Use this device as a deck",
-                if (phone) "Upright too, for a phone on a stand: the deck comes first and fills the screen. After a quiet minute it rests on a clock."
-                else "For a tablet on a stand: the deck comes first and fills the screen. After a quiet minute it rests on a clock.",
+                if (phone) "Upright too, for a phone on a stand: full screen. The deck page (swipe left from home) stays visible."
+                else "For a tablet on a stand: full screen. The deck page (swipe left from home) stays visible.",
                 onClick = { haptics.confirm(); store.setDeckMode(!prefs.deckMode) }, toggled = prefs.deckMode,
             ) { OrbitSwitch(prefs.deckMode) }
             Hairline(Modifier.padding(horizontal = 20.dp))
@@ -143,7 +149,7 @@ fun SettingsPage(
                 when {
                     !prefs.meeting -> "Off."
                     calendarGranted -> "Under the clock: the meeting on now, or the next one in the coming day and a half. Read from this phone's calendar while home is on screen; nothing is kept or sent."
-                    else -> "Under the clock. Tap the line on home to let Orbit Launcher read this phone's calendar; nothing is kept or sent."
+                    else -> "Under the clock. Tap the line on home to let Orbithread Launcher read this phone's calendar; nothing is kept or sent."
                 },
                 onClick = { haptics.confirm(); onMeeting(!prefs.meeting) }, toggled = prefs.meeting,
             ) { OrbitSwitch(prefs.meeting) }
@@ -187,10 +193,10 @@ fun SettingsPage(
                 SettingRow(
                     "Use notifications for suggestions",
                     when {
-                        notes -> "An app with a new notification moves up and its icon gets a dot. Orbit Launcher looks only at which app it is from and when it came, never at what it says."
-                        prefs.suggestNotes -> "Waiting for notification access. Tap to turn it on for Orbit Launcher in Android's settings."
-                        notesGranted -> "Off. Android's notification access for Orbit Launcher is still on, but the launcher isn't listening; you can take it back in Android's settings."
-                        else -> "An app with a new notification moves up and its icon gets a dot. Opens Android's notification access. Orbit Launcher looks only at which app a notification is from and when it came, never at what it says."
+                        notes -> "An app with a new notification moves up and its icon gets a dot. Orbithread Launcher looks only at which app it is from, its kind and when it came, never at what it says."
+                        prefs.suggestNotes -> "Waiting for notification access. Tap to turn it on for Orbithread Launcher in Android's settings."
+                        notesGranted -> "Off. Android's notification access for Orbithread Launcher is still on, but the launcher isn't listening; you can take it back in Android's settings."
+                        else -> "An app with a new notification moves up and its icon gets a dot. Opens Android's notification access. Orbithread Launcher looks only at which app a notification is from, its kind and when it came, never at what it says."
                     },
                     onClick = { haptics.confirm(); onNotes(!notes) }, toggled = notes,
                 ) { OrbitSwitch(notes) }
@@ -214,7 +220,7 @@ fun SettingsPage(
                     }
                 }
             }
-            Text("All of this is worked out on this device and stays on it. Orbit Launcher can't go online.", style = MaterialTheme.typography.bodySmall, color = c.faint,
+            Text("All of this is worked out on this device and stays on it. Orbithread Launcher can't go online.", style = MaterialTheme.typography.bodySmall, color = c.faint,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
 
             Label("Clock")
@@ -229,12 +235,12 @@ fun SettingsPage(
             }
 
             Label("Look")
-            SettingRow("Accent", if (accentFromOrbit) "The one you picked in Orbit: Settings, Appearance." else "Orbit's own. Pick another in Orbit: Settings, Appearance.")
+            SettingRow("Accent", if (accentFromOrbit) "The one you picked in Orbithread: Settings, Appearance." else "Orbithread's own. Pick another in Orbithread: Settings, Appearance.")
             Hairline(Modifier.padding(horizontal = 20.dp))
             SettingRow("Text and background", "Follow your wallpaper: dark text on a light one, light text on a dark one.")
 
             Label("About")
-            SettingRow("Orbit Launcher $version", "It can't go online: it has no internet permission. What it shows of your PCs comes from the Orbit app on this device, and these settings stay here.")
+            SettingRow("Orbithread Launcher $version", "It can't go online: it has no internet permission. What it shows of your PCs comes from the Orbithread app on this device, and these settings stay here.")
         }
     }
 }

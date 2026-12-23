@@ -66,7 +66,7 @@ func (s *Server) postSetupAgents(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(ids) == 0 {
-		writeErr(w, http.StatusBadRequest, "no agent to connect: pick one that Orbit found and that isn't connected yet")
+		writeErr(w, http.StatusBadRequest, "no agent to connect: pick one that Orbithread found and that isn't connected yet")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"results": s.opt.AgentHooks.Connect(ids)})

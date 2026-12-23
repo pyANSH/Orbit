@@ -17,15 +17,12 @@
   import Sheet from './Sheet.svelte';
   import Automations from './Automations.svelte'; // your triggers and the built-in ones (PROTOCOL 26)
   import CodingSettings from './CodingSettings.svelte'; // Coding mode (PROTOCOL 53)
-  import ControlScreenSettings from './ControlScreenSettings.svelte'; // the control screen (PROTOCOL 55)
   import SaverSettings from './SaverSettings.svelte'; // Orbit power saver (PROTOCOL 18)
   import { saver as saverState } from '../lib/saver.svelte';
   import HomeSettings from './HomeSettings.svelte'; // Home: smart devices and cameras (PROTOCOL 54)
   import CommandsSettings from './CommandsSettings.svelte'; // Commands: saved commands a phone can run (PROTOCOL 57)
   import VoiceSettings from './VoiceSettings.svelte'; // voice commands (PROTOCOL 49)
   import MeetingSettings from './MeetingSettings.svelte';
-  import CodesRow from './CodesRow.svelte'; // codes from phones' messages
-  import ClipSettings from './ClipSettings.svelte'; // PROTOCOL 27
   import FilesSettings from './FilesSettings.svelte'; // where files are saved
   import KeySettings from './KeySettings.svelte'; // every keyboard shortcut
   import MiscSettings from './MiscSettings.svelte'; // Do Not Disturb, quiet hours
@@ -61,7 +58,7 @@
   import FeaturePage from './FeaturePage.svelte'; // a feature's own page, with all of its settings
   import { feats, flipFeature, master, masters, onPage, offNow, setFeature, switchShown, turnRest } from '../lib/features.svelte';
   import { FEATURE_ICON, FEATURE_UI, offOf } from '../lib/features';
-  import { FEATURE_GROUPS, WHOLE, groupOf, isOn, missingOf, partWords, setsUp, shownHere, sidebar } from '../lib/featuregroups'; // feature pages, their groups, the sidebar
+  import { FEATURE_GROUPS, WHOLE, groupOf, hasPage, isOn, missingOf, partWords, setsUp, shownHere, sidebar } from '../lib/featuregroups'; // feature pages, their groups, the sidebar
 
   let cfg = $state<Config | null>(null), cfgErr = $state('');
   let conn = $state<any>(null), hidden = $state<Device[] | null>(null), shell = $state<any>(null);
@@ -121,7 +118,7 @@
     askBusy = true;
     const e = await answerHome(tag, home);
     askBusy = false;
-    if (e) toast(e, { error: true }); else { toast(home ? 'Home network saved' : 'Orbit won’t ask about this network again'); refreshConn(); load(); }
+    if (e) toast(e, { error: true }); else { toast(home ? 'Home network saved' : 'Orbithread won’t ask about this network again'); refreshConn(); load(); }
   }
   const m = $derived(mods());
   // ---- quick search: the launcher window a global hotkey opens over any app (PROTOCOL 23.4, shell.go) ----
@@ -145,16 +142,12 @@
     } catch (e) { shell = before; toast((e as Error).message, { error: true }); }
   }
   const setQuick = (v: boolean) => putShell({ launcherOn: v }, () => `Quick search ${v ? 'on' : 'off'}`);
-  const setModule = (k: 'calls' | 'notifications', on: boolean) =>
-    put({ modules: { calls: m.calls, notifications: m.notifications, remote: m.remote, [k]: on } }, `${k === 'calls' ? 'Calls' : 'Notifications'} ${on ? 'on' : 'off'}`);
 
   // ---- sync + media island (docs/SYNC.md 1) ----
   const isl = $derived(islandOf(cfg || live.config));
 
   // Features whose own switch is a row here: on the feature's page that row isn't drawn; the page's top switch is it,
   // with its lines (lib/features.svelte.ts master, FEATURE_UI.master)
-  master('calls', () => ({ on: m.calls, flip: () => setModule('calls', !m.calls), line: callsLine }));
-  master('notifications', () => ({ on: m.notifications, flip: () => setModule('notifications', !m.notifications) }));
   // the island's switch: on again puts it back at its place (and lets the screen's edge open it, unless it hides at rest)
   const flipIsland = () => setIsland(isl.media ? { media: false } : { media: true, pos: null, reveal: !restHidden }, isl.media ? 'Island off' : 'Island on');
   master('island', () => ({ on: isl.media, flip: flipIsland, line: islandLine }));
@@ -207,7 +200,7 @@
     session.lockMode = lockModeOf(cfg.lock?.mode);
     if (body.pin) session.mustChangePin = false;
     lockEdit = '';
-    toast(session.lockMode ? (body.pin ? 'PIN saved' : 'Orbit lock on') : 'Orbit lock off');
+    toast(session.lockMode ? (body.pin ? 'PIN saved' : 'Orbithread lock on') : 'Orbithread lock off');
   }
   async function setLock(v: string) {
     if (v === (lockEdit || lockMode)) return;
@@ -372,7 +365,7 @@
   // open: a search result, on the page it's on now; a feature's row on the Features page opens the feature's page
   function open(it: SettingsItem) {
     const f = it.cat === 'features' && it.anchor?.startsWith('feature-') ? it.anchor.slice(8) : '';
-    if (f && shownList.some((x) => x.id === f)) go(featurePage(f));
+    if (f && shownList.some((x) => x.id === f) && hasPage(f)) go(featurePage(f));
     else go(homeOf(it, here), it.anchor || '');
   }
   // back from a feature's page: the Features page, at that feature's row
@@ -405,7 +398,7 @@
   }
   function navVal(id: string) { // the narrow list shows a few current values, like a phone's settings
     if (id === 'paired') return !pairedState.list ? '' : pairedState.list.length ? String(pairedState.list.length) : 'None';
-    if (id === 'privacy') return !priv.v ? '' : priv.v.off ? 'Orbit is off' : priv.v.paused ? 'Paused' : priv.v.on ? 'On' : 'Off';
+    if (id === 'privacy') return !priv.v ? '' : priv.v.on ? 'On' : 'Off';
     if (id === 'saver') return saverState.on ? 'On' : 'Off';
     if (id === 'look') return th.mode === 'system' ? 'System' : th.mode === 'dark' ? 'Dark' : 'Light';
     if (id === 'about') return session.boot?.version || '';
@@ -477,6 +470,7 @@
 
 <Sheet title={!wide && cur ? (fid ? 'Features' : cur.label) : 'Settings'} onback={!wide && cur ? () => (fid ? backToFeatures() : go('')) : undefined} wide={wide}>
   <div class="st" class:wide bind:this={root}>
+    {@render pauseBar()}
     {#if wide || !cur}
       <nav class="nav" aria-label="Settings">
         <div class="sq">
@@ -565,7 +559,6 @@
 {#snippet part(k: string)}
   {#if k === 'general'}{@render general()}
   {:else if k === 'quickSearch'}{@render quickSearch()}
-  {:else if k === 'ControlScreenSettings'}<ControlScreenSettings /><!-- the control screen (PROTOCOL 55) -->
   {:else if k === 'look'}{@render look()}
   {:else if k === 'privacy'}{@render privacy()}
   {:else if k === 'SaverSettings'}<SaverSettings /><!-- Orbit power saver (PROTOCOL 18) -->
@@ -576,10 +569,8 @@
   {:else if k === 'screenSharing'}{@render screenSharing()}
   {:else if k === 'PhoneAppSettings'}<PhoneAppSettings />
   {:else if k === 'ShareMouse'}<ShareMouse />
-  {:else if k === 'modules'}{@render modules()}
   {:else if k === 'island'}{@render island()}
   {:else if k === 'Automations'}<Automations />
-  {:else if k === 'clipboard'}{@render clipboard()}
   {:else if k === 'FilesSettings'}<FilesSettings />
   {:else if k === 'OwnCommands'}<OwnCommands />
   {:else if k === 'MiscSettings'}<MiscSettings />
@@ -672,7 +663,7 @@
         {/each}
       </div>
     </div>
-    <div class="row pal" id="s-colour"><span class="grow">Colour<small>{th.palette === 'system' ? `Follows the ${host.osName} accent colour.` : th.palette === 'mono' ? 'Orbit’s own black and white.' : PALETTES.find((p) => p.id === th.palette)?.label}</small></span>
+    <div class="row pal" id="s-colour"><span class="grow">Colour<small>{th.palette === 'system' ? `Follows the ${host.osName} accent colour.` : th.palette === 'mono' ? 'Orbithread’s own black and white.' : PALETTES.find((p) => p.id === th.palette)?.label}</small></span>
       <div class="sw-row" role="radiogroup" aria-label="Accent colour">
         {#each PALETTES as p (p.id)}
           {@const c = p.id === 'system' ? sysAccent.color : p.color}
@@ -690,11 +681,42 @@
   <HomeLook />
 {/snippet}
 
-<!-- Privacy mode, Pause Orbit (lib/privacy.svelte.ts) and the island in screen shares -->
+<!-- Privacy mode (lib/privacy.svelte.ts) and the island in screen shares -->
 {#snippet islandShare()}
   {#if cfg && allItems.some((i) => i.anchor === 'i-share')}
       <div class="row" id="s-i-share"><Icon name="monitor" /><span class="grow">Show the island in screen shares<small>Off: only you see the island and the call card. Screen shares, recordings and screenshots don’t.</small><small>With privacy mode on, it shows nothing private either way.</small></span>
         {@render sw(isl.inShare, 'Show the island in screen shares', (v) => setIsland({ inShare: v }, v ? 'The island shows in screen shares' : 'Screen shares don’t show the island'))}</div>
+  {/if}
+{/snippet}
+
+<!-- Pause Orbithread (lib/privacy.svelte.ts): at the top of Settings, whatever page is open. A pause for a few hours, or
+  until it's turned back on (config.privacy.off, which lasts over a restart). -->
+{#snippet pauseBar()}
+  {#if priv.v}
+    {@const v = priv.v}
+    <div class="group top" role="region" aria-label="Pause Orbithread">
+      <div class="row pz" id="s-pause"><Icon name={v.off ? 'power' : 'pause'} /><span class="grow">{v.paused ? pausedText(v) : 'Pause Orbithread'}
+        {#if v.off}<small>Nothing reaches or leaves {host.here}, and the microphone is free. This dashboard and Quick search still work.</small>
+        <small>Stays off after a restart, until you turn it back on.</small>
+        {:else if v.paused}<small>Paired devices can’t reach or control {host.here} until it’s back.</small>
+        {:else}<small>No notifications, calls or sync for a while, or until you turn it back on.</small>{/if}</span>
+        {#if v.off}
+          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={turnOn}>Turn Orbithread on</button>
+        {:else if v.paused}
+          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={resume}>Resume</button>
+        {:else}
+          <div class="seg" role="group" aria-label="Pause Orbithread for">
+            {#each PAUSE_HOURS as h (h)}<button type="button" disabled={priv.busy} onclick={() => pause(h)}>{hoursLabel(h)}</button>{/each}
+            <button type="button" disabled={priv.busy} onclick={() => turnOff()}>Until I turn it back on</button>
+          </div>
+        {/if}
+      </div>
+      {#if priv.ask}
+        <div class="row" role="alertdialog" aria-label="Turn Orbithread off"><Icon name="alert" /><span class="grow">{priv.ask}</span>
+          <button type="button" class="btn sm press" disabled={priv.busy} onclick={() => (priv.ask = '')}>Cancel</button>
+          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={() => turnOff(true)}>Stop it and turn Orbithread off</button></div>
+      {/if}
+    </div>
   {/if}
 {/snippet}
 
@@ -712,32 +734,8 @@
         {@render sw(v.auto, 'Turn on while I share my screen', (on) => setPrivacyAuto(on), priv.busy)}</div>
       {@render islandShare()}
     </div>
-    <h3 class="label">Pause</h3>
-    <div class="group">
-      <div class="row pz" id="s-pause"><Icon name={v.off ? 'power' : 'pause'} /><span class="grow">{v.paused ? pausedText(v) : 'Pause Orbit'}
-        {#if v.off}<small>Nothing reaches or leaves {host.here}, and the microphone is free. This dashboard and Quick search still work.</small>
-        <small>Stays off after a restart, until you turn it on.</small>
-        {:else}<small>Turns Orbit off for a while: no notifications, calls or sync.</small>
-        <small>Paired devices can’t reach or control {host.here} until it’s back.</small>{/if}</span>
-        {#if v.off}
-          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={turnOn}>Turn Orbit on</button>
-        {:else if v.paused}
-          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={resume}>Resume</button>
-        {:else}
-          <div class="seg" role="group" aria-label="Pause Orbit for">
-            {#each PAUSE_HOURS as h (h)}<button type="button" disabled={priv.busy} onclick={() => pause(h)}>{hoursLabel(h)}</button>{/each}
-            <button type="button" disabled={priv.busy} onclick={() => turnOff()}>Until I turn it on</button>
-          </div>
-        {/if}
-      </div>
-      {#if priv.ask}
-        <div class="row" role="alertdialog" aria-label="Turn Orbit off"><Icon name="alert" /><span class="grow">{priv.ask}</span>
-          <button type="button" class="btn sm press" disabled={priv.busy} onclick={() => (priv.ask = '')}>Cancel</button>
-          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={() => turnOff(true)}>Stop it and turn Orbit off</button></div>
-      {/if}
-    </div>
   {:else if privTried}
-    <p class="hint lead">Privacy mode and Pause didn’t load. Close Settings and open it again to retry.</p>
+    <p class="hint lead">Privacy mode didn’t load. Close Settings and open it again to retry.</p>
   {/if}
   {#if !priv.v && cfg && hereOf(host).has('island')}<div class="group">{@render islandShare()}</div>{/if}
 {/snippet}
@@ -750,7 +748,7 @@
       {#each agents as g (g.id)}
         <div class="row">
           <Icon name={KIND_ICON[g.kind] || 'pc'} />
-          <span class="grow"><b>{g.name}</b><small>{[g.online ? 'online' : 'offline', g.host, g.version && `Orbit ${g.version}`].filter(Boolean).join(' · ')}</small></span>
+          <span class="grow"><b>{g.name}</b><small>{[g.online ? 'online' : 'offline', g.host, g.version && `Orbithread ${g.version}`].filter(Boolean).join(' · ')}</small></span>
           {#if pairWith !== g.id}<button type="button" class="btn sm press" disabled={!g.online} onclick={() => { pairWith = g.id; agentCode = ''; agentMsg = ''; }}><Icon name="link" size={14} />Pair</button>{/if}
         </div>
         {#if pairWith === g.id}
@@ -824,7 +822,7 @@
         <small>Phones and PCs that view this screen can see and use admin prompts and apps that run as administrator.</small>
         {#if adminBusy}<small>Approve the Windows prompt on {host.here}, then type the password in the window that opens.</small>
         {:else if !admin.installed}<small>Windows asks for permission once, then you choose a password.</small>
-        {:else if !admin.password}<small class="err">No password yet. Admin mode set up by an older Orbit is still open to programs on this PC until you set a password or remove admin mode.</small>
+        {:else if !admin.password}<small class="err">No password yet. Admin mode set up by an older Orbithread is still open to programs on this PC until you set a password or remove admin mode.</small>
         {:else}<small>Phones ask for the admin password each time they turn it on.</small>{/if}
         {#if aerr}<small class="err" role="alert">{aerr}</small>{/if}</span>
         {#if adminBusy}<span class="spin" aria-label="Working"></span>{/if}
@@ -835,16 +833,7 @@
   {/if}
 {/snippet}
 
-{#snippet callsLine()}{#if host.mac}<small>The audio stays on the phone.</small>{/if}{/snippet}
 
-{#snippet modules()}
-  <div class="group">
-    {#if !onPage('calls')}<div class="row" id="s-m-calls"><Icon name="call" /><span class="grow">Calls<small>{host.mac ? `Answer, decline and make your phone’s calls from ${host.here}. The audio stays on the phone.` : `Answer and make your phone’s calls on ${host.here}.`}</small><small>Reply to texts too.</small></span>{@render sw(m.calls, 'Calls', (v) => setModule('calls', v))}</div>{/if}
-    {#if !onPage('notifications')}<div class="row" id="s-m-notifs"><Icon name="bell" /><span class="grow">Notifications<small>See your phones’ notifications here, and reply to texts.</small></span>{@render sw(m.notifications, 'Notifications', (v) => setModule('notifications', v))}</div>{/if}
-    <!-- one-time codes from phones: part of notifications, kept where the clipboard is (GET|PUT /api/clipboard/settings) -->
-    <CodesRow />
-  </div>
-{/snippet}
 
 {#snippet islandLine()}{#if isl.media}{#if !host.mac}<small>Drag it to the top or bottom of any screen. Off and on again puts it back.</small>{/if}{:else}<small>Off: calls still show in their own island; meetings and questions come as notifications.</small>{/if}{/snippet}
 
@@ -866,7 +855,7 @@
   <!-- 5.1 home first: Home network (the default), Away from home (Tailscale, optional), Bluetooth; the rest below -->
   {@const awayNow = awayOn(conn)}
   <div class="group">
-    <div class="row" id="s-c-lan"><Icon name="wifi" /><span class="grow">Home network<small>{!conn ? 'Checking…' : homeOn() === false ? 'Off. Your devices reach ' + host.here + ' only away from home or over Bluetooth.' : conn.lan?.active ? `On · ${homeName(conn.lan.label || conn.lan.network || '') || 'this network'} · your phones and PCs connect here, encrypted` : conn.lan?.prompt || live.config.lanPrompt ? 'Waiting for your OK to let Orbit through the firewall' : conn.lan?.error && conn.lan.error !== 'not on a trusted network' && conn.lan.error !== 'no home network connection' ? conn.lan.error : 'On · works when ' + host.here + ' is on one of your home networks'}</small></span>
+    <div class="row" id="s-c-lan"><Icon name="wifi" /><span class="grow">Home network<small>{!conn ? 'Checking…' : homeOn() === false ? 'Off. Your devices reach ' + host.here + ' only away from home or over Bluetooth.' : conn.lan?.active ? `On · ${homeName(conn.lan.label || conn.lan.network || '') || 'this network'} · your phones and PCs connect here, encrypted` : conn.lan?.prompt || live.config.lanPrompt ? 'Waiting for your OK to let Orbithread through the firewall' : conn.lan?.error && conn.lan.error !== 'not on a trusted network' && conn.lan.error !== 'no home network connection' ? conn.lan.error : 'On · works when ' + host.here + ' is on one of your home networks'}</small></span>
       {#if conn?.lan?.prompt || live.config.lanPrompt}
         <button type="button" class="btn sm primary press" onclick={() => allowLan().then((ok) => { if (ok) refreshConn(); })} title={host.lanAsk ? host.lanAsk[0].toUpperCase() + host.lanAsk.slice(1) : undefined}>Allow</button>
       {:else if cfg?.lan}{@render sw(homeOn() !== false, 'Home network', (v) => setHomeOn(v))}
@@ -877,14 +866,14 @@
         <button type="button" class="btn sm primary press" disabled={askBusy} onclick={() => answer(a.tag, true)}>Yes</button>
         <button type="button" class="btn sm press" disabled={askBusy} onclick={() => answer(a.tag, false)}>Not here</button></div>
     {:else if conn?.lan?.legacy?.length && !conn?.lan?.trusted}
-      <div class="row" id="s-c-trust"><span class="grow">Trust your home network again<small>Orbit now tells networks apart by their router, so {conn.lan.legacy.join(', ')} is no longer trusted.</small><small>Open this page on your home network and trust it here.</small></span>
+      <div class="row" id="s-c-trust"><span class="grow">Trust your home network again<small>Orbithread now tells networks apart by their router, so {conn.lan.legacy.join(', ')} is no longer trusted.</small><small>Open this page on your home network and trust it here.</small></span>
         {#if conn.lan.network}<button type="button" class="btn sm press" onclick={() => trustNetwork(conn.lan.network)}>Trust this network</button>{/if}</div>
     {/if}
     {#if cfg?.lan}
       {#each conn?.lan?.networks || [] as n (n.name)}
         <div class="row sub">
           <Icon name="home" />
-          <span class="grow">{n.label || homeName(n.show || n.name) || n.show || n.name}<small>{[n.label && homeName(n.show || n.name), n.current && 'On it now', n.legacy && 'From an older Orbit, matches no network'].filter(Boolean).join(' · ') || 'Home network'}</small></span>
+          <span class="grow">{n.label || homeName(n.show || n.name) || n.show || n.name}<small>{[n.label && homeName(n.show || n.name), n.current && 'On it now', n.legacy && 'From an older Orbithread, matches no network'].filter(Boolean).join(' · ') || 'Home network'}</small></span>
           {#if !n.legacy}<button type="button" class="ib sm press" onclick={() => { netEdit = netEdit === n.name ? '' : n.name; netLabel = n.label || ''; }} aria-label={`Rename ${n.label || n.show || n.name}`} title="Rename"><Icon name="edit" size={15} /></button>{/if}
           <HoldButton cls="ib sm" label={`forget ${n.label || n.show || n.name}`} onconfirm={() => forgetNetwork(n.name)}><Icon name="trash" size={15} /></HoldButton>
         </div>
@@ -899,7 +888,7 @@
     <div class="row" id="s-c-ts"><Icon name="globe" /><span class="grow">Away from home
       {#if !conn}<small>Checking…</small>
       {:else if awayNow}<small>On · through Tailscale{conn.tailscale?.ip ? ` · ${conn.tailscale.ip}` : ''}</small>
-      {:else}<small>Off · Add Tailscale to use Orbit anywhere</small><small>{AWAY_HOW}</small>{/if}</span>
+      {:else}<small>Off · Add Tailscale to use Orbithread anywhere</small><small>{AWAY_HOW}</small>{/if}</span>
       {#if conn && !awayNow}<button type="button" class="btn sm press" onclick={() => openUrl('https://tailscale.com/download')}>Get Tailscale</button>{/if}
       {#if awayNow}<span class="pill on">On</span>{/if}</div>
     <div class="row" id="s-c-bt"><Icon name="bluetooth" /><span class="grow">Bluetooth<small>{conn?.bt?.active ? 'On · paired phones nearby reach ' + host.here + ' without Wi-Fi' : conn?.bt?.error || 'Off'}</small></span>
@@ -909,16 +898,10 @@
   </div>
 {/snippet}
 
-<!-- clipboard history, copied images and codes on the island (PROTOCOL 27) -->
-{#snippet clipboard()}
-  <h3 class="label first" id="s-clips">Clipboard</h3>
-  <ClipSettings />
-{/snippet}
-
 {#snippet lock()}
   <div class="group">
-    <div class="row" id="s-lock"><span class="grow">Lock Orbit<small>Asks for a PIN{host.hello ? ` or ${host.hello}` : ''} when this window opens, and after 5 minutes idle or hidden.</small></span>
-      <div class="seg" role="radiogroup" aria-label="Lock Orbit">
+    <div class="row" id="s-lock"><span class="grow">Lock Orbithread<small>Asks for a PIN{host.hello ? ` or ${host.hello}` : ''} when this window opens, and after 5 minutes idle or hidden.</small></span>
+      <div class="seg" role="radiogroup" aria-label="Lock Orbithread">
         {#each [['off', 'Off'], ['pin', 'PIN'], ['hello', host.helloShort]].filter(([k]) => k !== 'hello' || host.hello || lockMode === 'hello') as [k, l] (k)}
           <button type="button" role="radio" aria-checked={(lockEdit || lockMode) === k} onclick={() => setLock(k)}>{l}</button>
         {/each}
@@ -930,10 +913,10 @@
         <input class="input mono" type="password" inputmode="numeric" maxlength="16" bind:value={pin2} placeholder="Repeat PIN" aria-label="Repeat the PIN" autocomplete="new-password" />
         <button class="btn primary sm press">Save PIN</button>
         {#if lockEdit}<button type="button" class="btn sm press" onclick={() => (lockEdit = '')}>Cancel</button>{/if}
-        <small class:err={!!lockErr}>{lockErr || ((lockEdit || lockMode) === 'hello' ? `${host.hello} unlocks Orbit. The PIN is a backup when ${host.helloShort} isn’t available.` : 'Each wrong PIN makes you wait longer.')}</small>
+        <small class:err={!!lockErr}>{lockErr || ((lockEdit || lockMode) === 'hello' ? `${host.hello} unlocks Orbithread. The PIN is a backup when ${host.helloShort} isn’t available.` : 'Each wrong PIN makes you wait longer.')}</small>
       </form>
     {:else if lockMode !== 'off'}
-      <div class="row"><small class="grow">{lockMode === 'hello' ? `${host.hello} unlocks Orbit, or your PIN when ${host.helloShort} isn’t available.` : 'Your PIN unlocks Orbit.'}</small>
+      <div class="row"><small class="grow">{lockMode === 'hello' ? `${host.hello} unlocks Orbithread, or your PIN when ${host.helloShort} isn’t available.` : 'Your PIN unlocks Orbithread.'}</small>
         <button type="button" class="btn sm press" onclick={() => (lockEdit = lockMode)}>Change PIN</button></div>
     {/if}
   </div>
@@ -941,7 +924,7 @@
 
 {#snippet about()}
   <div class="group links">
-    <div class="row" id="s-version"><Icon name="orbit" /><span class="grow">Orbit {session.boot?.version || ''}</span></div>
+    <div class="row" id="s-version"><Icon name="orbit" /><span class="grow">Orbithread {session.boot?.version || ''}</span></div>
     <button type="button" class="row lk" id="s-guide" onclick={() => openUrl(SITE_URL)}><Icon name="globe" /><span class="grow">Website and tour</span><Icon name="external" size={15} /></button>
     <button type="button" class="row lk" id="s-privacy-page" onclick={() => openUrl(PRIVACY_URL)}><Icon name="shield" /><span class="grow">Privacy</span><Icon name="external" size={15} /></button>
     <button type="button" class="row lk" onclick={() => openUrl(SOURCE_URL)}><Icon name="terminal" /><span class="grow">Source code</span><Icon name="external" size={15} /></button>
@@ -955,7 +938,7 @@
     {/each}
     </div>
   </div>
-  <p class="hint">Copyright © Ayan Shrivastava (@pyANSH) and the Orbit contributors. Free software under the GNU GPL, version 3 or later, with no warranty.</p>
+  <p class="hint">Copyright © Ayan Shrivastava (@pyANSH) and the Orbithread contributors. Free software under the GNU GPL, version 3 or later, with no warranty.</p>
 {/snippet}
 
 <style>
@@ -964,6 +947,7 @@
   .row small.on { color: var(--live); }
   .st { display: grid; gap: 8px; }
   .st.wide { grid-template-columns: 216px minmax(0, 1fr); gap: 32px; align-items: start; }
+  .st > .top { grid-column: 1 / -1; }
 
   /* the category list: a sidebar when wide, grouped rows like a phone's settings when narrow */
   .nav { display: grid; gap: 14px; align-content: start; }

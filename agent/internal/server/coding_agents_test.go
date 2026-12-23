@@ -182,8 +182,8 @@ func TestCodingMCPKill(t *testing.T) {
 	if k = ce.kill(t, tok, `{"pid":4,"reason":"busy"}`); k.State != "refused" || ce.agentQ(k.ID) != nil || ce.closed(4) {
 		t.Errorf("csrss: %+v", k)
 	}
-	if k = ce.kill(t, tok, `{"pid":101,"reason":"busy"}`); k.State != "refused" || !strings.Contains(k.Result, "Orbit itself") {
-		t.Errorf("Orbit: %+v", k)
+	if k = ce.kill(t, tok, `{"pid":101,"reason":"busy"}`); k.State != "refused" || !strings.Contains(k.Result, "Orbithread itself") {
+		t.Errorf("Orbithread: %+v", k)
 	}
 	// the caller can't be verified: the pid it sent is not enough, it asks
 	peer = 0

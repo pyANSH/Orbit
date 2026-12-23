@@ -301,7 +301,7 @@ private fun CategoryList(
     val turnedOff = dev.orbit.shared.Features.TURNED_OFF to c.faint
     val featureOff = { i: dev.orbit.shared.SettingsSearch.Item -> !SettingsCats.itemOn(i, off) }
     Column(Modifier.fillMaxSize().imePadding()) {
-        ScreenHeader("Settings", "Orbit ${remember { appVersion(context) }}", onBack = onBack)
+        ScreenHeader("Settings", "Orbithread ${remember { appVersion(context) }}", onBack = onBack)
         SearchField(query, onQuery) {
             results.firstOrNull()?.let { (k, items) ->
                 val first = items.firstOrNull()
@@ -355,7 +355,7 @@ private fun CategoryList(
             } else results.forEach { (k, items) ->
                 item(key = "hit:${k.id}") {
                     Column {
-                        SectionLabel(if (k.id == SettingsCats.ORBIT_OFF && orbitOff) "Turn Orbit on" else k.label)
+                        SectionLabel(if (k.id == SettingsCats.ORBIT_OFF && orbitOff) "Turn Orbithread on" else k.label)
                         Panel {
                             if (items.isEmpty()) {
                                 if (!SettingsCats.catShown(k.id, off)) {
@@ -367,7 +367,7 @@ private fun CategoryList(
                             items.forEachIndexed { i, it ->
                                 if (i > 0) Divider()
                                 // While Orbit is off, its row is found as what it does now.
-                                val label = if (it.id == "orbit-off" && orbitOff) "Turn Orbit on" else it.label
+                                val label = if (it.id == "orbit-off" && orbitOff) "Turn Orbithread on" else it.label
                                 if (featureOff(it)) CatRow(label, k.icon, turnedOff) { open(k.id, null) }
                                 else CatRow(label, k.icon, null) { open(k.id, it.target) }
                             }
@@ -472,7 +472,7 @@ private fun BlockView(
             Panel { BackgroundPanel(vm, settings) }
             SectionLabel("Widget devices")
             Panel { WidgetDevices(vm, state, settings) }
-            SectionLabel("Orbit power saver")
+            SectionLabel("Orbithread power saver")
             Panel { PhoneSaverRows(vm) }
             Spacer(Modifier.height(16.dp))
             Panel {
@@ -493,12 +493,12 @@ private fun BlockView(
                 Divider()
                 SettingRow("Add a device", "Bluetooth, a tag, or any device by its address", onAdd, icon = R.drawable.ic_plus, trailing = chevron)
             }
-            Hint("On a PC: open Orbit → Pair a device, then scan its code here.")
+            Hint("On a PC: open Orbithread → Pair a device, then scan its code here.")
         }
         Block.PAIRED -> {
             SectionLabel("Paired PCs")
             Panel {
-                if (settings.agents.isEmpty()) SettingRow("No PCs paired", "Open Orbit on your PC → Pair a device")
+                if (settings.agents.isEmpty()) SettingRow("No PCs paired", "Open Orbithread on your PC → Pair a device")
                 settings.agents.forEachIndexed { i, a ->
                     if (i > 0) Divider()
                     val d = state.device(a.id)
@@ -549,7 +549,7 @@ private fun BlockView(
         Block.REMOTE_HINT -> Hint("Open a PC and tap Remote. The PC asks before the first session unless you allowed it there.")
         Block.OTHER_NOTIFICATIONS -> {
             // PROTOCOL 33: what other devices send, whatever this phone sends
-            IndexedRow("Notifications in Orbit") {
+            IndexedRow("Notifications in Orbithread") {
             SectionLabel("From your other devices")
             Panel { OtherNotificationsPanel { dialog("othernotifs") } }
             }
@@ -564,17 +564,17 @@ private fun BlockView(
         }
         Block.ABOUT -> {
             Panel {
-                SettingRow("Orbit ${remember { appVersion(context) }}", settings.phoneId.ifEmpty { null }, icon = R.drawable.ic_orbit)
+                SettingRow("Orbithread ${remember { appVersion(context) }}", settings.phoneId.ifEmpty { null }, icon = R.drawable.ic_orbit)
                 Divider()
-                SettingRow("Take the tour", "What Orbit does, on its website", { openWeb(context, TOUR_URL) }, icon = R.drawable.tour_sparkles)
+                SettingRow("Take the tour", "What Orbithread does, on its website", { openWeb(context, TOUR_URL) }, icon = R.drawable.tour_sparkles)
                 Divider()
                 SettingRow("What's new", "Every version's changes", { dialog("whatsnew") }, icon = R.drawable.ic_orbit)
                 Divider()
-                SettingRow("Source code", "Orbit on GitHub", { openWeb(context, SOURCE_URL) }, icon = R.drawable.ic_external)
+                SettingRow("Source code", "Orbithread on GitHub", { openWeb(context, SOURCE_URL) }, icon = R.drawable.ic_external)
                 Divider()
-                SettingRow("Open-source licences", "Orbit's licence and third-party notices", { dialog("licences") }, icon = R.drawable.ic_file)
+                SettingRow("Open-source licences", "Orbithread's licence and third-party notices", { dialog("licences") }, icon = R.drawable.ic_file)
                 Divider()
-                SettingRow("Privacy", "What Orbit keeps, where, and what leaves your devices", { openPrivacy(context) }, icon = R.drawable.tour_shield)
+                SettingRow("Privacy", "What Orbithread keeps, where, and what leaves your devices", { openPrivacy(context) }, icon = R.drawable.tour_shield)
             }
         }
     }
@@ -594,7 +594,7 @@ private fun PhoneSaverRows(vm: MainViewModel) {
     val pm = remember { context.getSystemService(android.os.PowerManager::class.java) }
     val why = dev.orbit.shared.PhoneSaver.why(own, follow, pm?.isPowerSaveMode == true, state.devices)
     LaunchedEffect(own, follow, state.devices) { vm.repo.saverNow() }
-    SettingRow("Orbit power saver", dev.orbit.shared.PhoneSaver.text(why), { prefs.setSaver(!own) }) {
+    SettingRow("Orbithread power saver", dev.orbit.shared.PhoneSaver.text(why), { prefs.setSaver(!own) }) {
         OrbitSwitch(own) { prefs.setSaver(it) }
     }
 }
@@ -671,7 +671,7 @@ const val GO_AWAY = "go:away"
 /** The same for Features. */
 const val GO_FEATURES = "go:features"
 /** Lock Orbit's row, and how Permissions is asked to open at it. */
-const val LOCK_ROW = "Lock Orbit"
+const val LOCK_ROW = "Lock Orbithread"
 const val LOCK_FOCUS = "lock"
 
 /** Take the tour: Orbit's website. */

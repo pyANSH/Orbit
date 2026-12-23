@@ -114,7 +114,7 @@ fun RoutinesPage(
         }
 
         Label("Places")
-        Text("Mark the Wi-Fi networks of your places. Once one of each kind that counts for Work is marked, Work shows only there; until then its hours decide anywhere else. Orbit keeps a scrambled code of how a network is set up, never its name or where it is; two networks set up alike can look the same.",
+        Text("Mark the Wi-Fi networks of your places. Once one of each kind that counts for Work is marked, Work shows only there; until then its hours decide anywhere else. Orbithread keeps a scrambled code of how a network is set up, never its name or where it is; two networks set up alike can look the same.",
             style = MaterialTheme.typography.bodySmall, color = c.muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         val here = s.places.firstOrNull { it.id == place }
         when {
@@ -162,8 +162,8 @@ fun RoutinesPage(
             "Learn from all app use",
             when {
                 learning -> "On. Apps you open from elsewhere (a notification, another app) count too, read from Android's usage access when the launcher comes on screen. Android keeps this detail only for some days, so what came before is lost."
-                s.learnAll -> "Waiting for usage access. Tap to give it to Orbit Launcher in Android's settings."
-                usageGranted -> "Off. Android's usage access for Orbit Launcher is still on, but nothing is read; you can take it back in Android's settings."
+                s.learnAll -> "Waiting for usage access. Tap to give it to Orbithread Launcher in Android's settings."
+                usageGranted -> "Off. Android's usage access for Orbithread Launcher is still on, but nothing is read; you can take it back in Android's settings."
                 else -> "Off. Only what you open from the launcher counts. On opens Android's usage access page."
             },
             onClick = {
@@ -174,7 +174,7 @@ fun RoutinesPage(
             toggled = learning,
         ) { OrbitSwitch(learning) }
 
-        Label("What Orbit has learned")
+        Label("What Orbithread has learned")
         val today = Routine.today(LocalDateTime.now())
         val (days, opens) = remember(activity.log) { Activity.summary(activity.log, today) }
         Text(if (opens == 0) "Nothing yet. It counts which app was opened in which hour, on this phone, for 60 days at most."
@@ -257,7 +257,7 @@ private fun MomentPage(
         }
 
         Label("Your apps")
-        Text("Shown first, in this order. Up to ${RoutineCodec.MAX_PICKS}; Orbit fills the rest from what you open in this moment.",
+        Text("Shown first, in this order. Up to ${RoutineCodec.MAX_PICKS}; Orbithread fills the rest from what you open in this moment.",
             style = MaterialTheme.typography.bodySmall, color = c.muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp))
         val picks = ms.picks.filter { it in byKey }
         picks.forEachIndexed { i, key ->
@@ -272,7 +272,7 @@ private fun MomentPage(
 
         val chosen = remember(input, m) { Routine.apps(m, input).apps.filter { it !in ms.picks } }
         if (chosen.isNotEmpty()) {
-            Label("Orbit adds")
+            Label("Orbithread adds")
             chosen.mapNotNull { byKey[it] }.forEach { app ->
                 AppLine(app, pill = true) { QuietButton("Not here", { change { it.copy(removed = (it.removed + app.key).distinct().takeLast(RoutineCodec.MAX_REMOVED)) } },
                     Modifier.semantics { contentDescription = "Keep ${app.label} out of ${m.short}" }, color = c.muted) }

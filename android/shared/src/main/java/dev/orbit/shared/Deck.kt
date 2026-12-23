@@ -411,7 +411,7 @@ object DeckBuild {
     fun snapshot(i: DeckInput): DeckSnapshot {
         if (i.off) return DeckSnapshot(state = Deck.OFF, message = "${OrbitOff.MESSAGE}.")
         val (dark, light) = i.accent?.let { it.first to it.second } ?: (null to null)
-        if (!i.paired) return DeckSnapshot(state = Deck.UNPAIRED, message = "Orbit isn't set up yet.", accentDark = dark, accentLight = light)
+        if (!i.paired) return DeckSnapshot(state = Deck.UNPAIRED, message = "Orbithread isn't set up yet.", accentDark = dark, accentLight = light)
         val shown = Devices.countable(i.devices)
         val online = shown.filter { it.online }
         val devices = DeckDevices(online.size, shown.size, online.filter { !it.isSelf }.take(Deck.MAX_NAMES).map { Deck.clip(it.name, 40) })

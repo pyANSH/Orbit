@@ -8,7 +8,7 @@ import UIKit
 ///
 /// On iPhone, Orbit needs nothing up front (HOMEFIRST): it reaches your PCs on your home Wi-Fi, shows nothing while
 /// closed unless you turn on push, and reads the clipboard only through the system Paste button (so no paste
-/// prompt). Permissions are asked only when a feature needs them: the camera when the pairing scanner opens, Local
+/// prompt) or with Clipboard sync on. Permissions are asked only when a feature needs them: the camera when the pairing scanner opens, Local
 /// Network the first time Orbit connects on your Wi-Fi, the microphone when the iPhone is used as a PC's microphone,
 /// and notifications when push is turned on. Tailscale is the optional "Away from home" line.
 struct PermissionsView: View {
@@ -41,14 +41,14 @@ struct PermissionsView: View {
                 Section {
                     MicPushPermissionRows()
                 } header: {
-                    Text("What Orbit can use")
+                    Text("What Orbithread can use")
                 }
                 Section {
                     AskedRow(icon: "camera", title: "Camera",
-                             why: "Only to scan the pairing code your PC shows. Asked when you open the scanner.",
+                             why: "To scan the pairing code your PC shows, and as a PC’s camera when that PC asks and you allow it. Asked the first time.",
                              state: cameraState)
                     AskedRow(icon: "wifi", title: "Local Network",
-                             why: "To reach your PCs over your home Wi-Fi. Asked the first time Orbit connects there.",
+                             why: "To reach your PCs over your home Wi-Fi. Asked the first time Orbithread connects there.",
                              state: store.home.enabled ? "Home network on" : "Home network off")
                 } header: {
                     Text("Asked when needed")
@@ -69,11 +69,11 @@ struct PermissionsView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("No other permissions")
                             .font(.subheadline.weight(.semibold))
-                        Text("Orbit for iPhone doesn't ask for location, contacts, photos or Bluetooth. It reads your clipboard only when you tap Paste.")
+                        Text("Orbithread for iPhone doesn’t ask for location, contacts or Bluetooth. It asks for your calendar and photos only if you turn on Calendar or Screenshots to your PCs, and reads your clipboard only when you tap Paste or turn on Clipboard sync.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 2)
-                    Button("Orbit in iPhone Settings") {
+                    Button("Orbithread in iPhone Settings") {
                         if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) }
                     }
                     .font(.footnote)
@@ -91,7 +91,7 @@ struct PermissionsView: View {
                     .listRowInsets(EdgeInsets())
                 }
             }
-            .navigationTitle(firstRun ? "Welcome to Orbit" : "Permissions and privacy")
+            .navigationTitle(firstRun ? "Welcome to Orbithread" : "Permissions and privacy")
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showDetails) { PrivacyDetailsView() }
             .task(id: phase) {

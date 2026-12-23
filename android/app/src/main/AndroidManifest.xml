@@ -38,6 +38,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Find my phone: the ring keeps playing with the screen off (held only while ringing, at most 30 s). -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- an answered agent call read aloud on the earpiece or a headset (PROTOCOL 40.1); a normal permission, never asked for -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- PROTOCOL 19.6: full-screen "Desk PC wants to send an SMS / call …" confirm, and a call ringing on the
          user's other phone (Notification.CallStyle). -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
@@ -80,8 +82,8 @@
 
     <!-- PROTOCOL 29 phone ↔ PC media, each asked only when first needed: the mic for "Use as PC microphone" (and,
          with the system's screen-capture consent, "Play on <PC> speakers", which records what this phone plays); the
-         camera when a paired PC's dashboard asks and the user allows it. Each running link is a foreground service of
-         its own type with a notification and Stop. The mic also records a spoken answer to an agent's question, only
+         camera for "Use as PC webcam", or when a paired PC's dashboard asks and the user allows it. Each running link
+         is a foreground service of its own type with a notification and Stop. The mic also records a spoken answer to an agent's question, only
          while Orbit is on screen and the user tapped Speak (docs/PROTOCOL.md 40). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
@@ -89,6 +91,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <!-- Phone meetings: sending a recording (a long video can take more than WorkManager's 10 minutes) runs as a
+         dataSync foreground service with its progress in a notification, only while there are files to send. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Optional "Send new screenshots to <PC>" (off by default): notices new images in a Screenshots folder. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
@@ -112,7 +117,7 @@
          doesn't ask for it: it only guards its own provider and activity with it.) -->
     <permission
         android:name="dev.orbit.permission.DECK"
-        android:label="Use Orbit's deck"
+        android:label="Use Orbithread's deck"
         android:description="@string/deck_permission_description"
         android:protectionLevel="signature" />
 
@@ -125,6 +130,10 @@
     <uses-feature android:name="android.software.companion_device_setup" android:required="false" />
 
     <queries>
+        <!-- Android's text-to-speech, for an answered agent call -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
         <!-- excluded-apps picker -->
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -157,7 +166,7 @@
         android:fullBackupContent="@xml/full_backup_content"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="Orbit"
+        android:label="Orbithread"
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.Orbit">
@@ -195,50 +204,50 @@
 
         <!-- The one Orbit widget (OrbitWidget, resizable: one device's ring + primary action up to every device). The v2
              "control" and "quick" widgets are folded into it (REDESIGN §3); their providers are gone. -->
-        <receiver android:name=".widget.StatusWidgetReceiver" android:exported="true" android:label="Orbit">
+        <receiver android:name=".widget.StatusWidgetReceiver" android:exported="true" android:label="Orbithread">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/status_widget_info" />
         </receiver>
         <!-- Widget pack (widget/PackWidgets.kt): small single-purpose widgets next to the resizable one -->
-        <receiver android:name=".widget.BatteryOrbitReceiver" android:exported="true" android:label="Orbit · Battery orbit">
+        <receiver android:name=".widget.BatteryOrbitReceiver" android:exported="true" android:label="Orbithread · Battery orbit">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/wm_battery_orbit_info" />
         </receiver>
-        <receiver android:name=".widget.BatteryBarsReceiver" android:exported="true" android:label="Orbit · Battery bars">
+        <receiver android:name=".widget.BatteryBarsReceiver" android:exported="true" android:label="Orbithread · Battery bars">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/wm_battery_bars_info" />
         </receiver>
-        <receiver android:name=".widget.NowPlayingReceiver" android:exported="true" android:label="Orbit · Now playing">
+        <receiver android:name=".widget.NowPlayingReceiver" android:exported="true" android:label="Orbithread · Now playing">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/wm_now_playing_info" />
         </receiver>
-        <receiver android:name=".widget.TickerReceiver" android:exported="true" android:label="Orbit · Ticker">
+        <receiver android:name=".widget.TickerReceiver" android:exported="true" android:label="Orbithread · Ticker">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/wm_ticker_info" />
         </receiver>
-        <receiver android:name=".widget.ClockReceiver" android:exported="true" android:label="Orbit · Clock &amp; devices">
+        <receiver android:name=".widget.ClockReceiver" android:exported="true" android:label="Orbithread · Clock &amp; devices">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/wm_clock_info" />
         </receiver>
-        <receiver android:name=".widget.PowerPadReceiver" android:exported="true" android:label="Orbit · Power pad">
+        <receiver android:name=".widget.PowerPadReceiver" android:exported="true" android:label="Orbithread · Power pad">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/wm_power_pad_info" />
         </receiver>
-        <receiver android:name=".widget.QuickPinsReceiver" android:exported="true" android:label="Orbit · Quick pins">
+        <receiver android:name=".widget.QuickPinsReceiver" android:exported="true" android:label="Orbithread · Quick pins">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/wm_quick_pins_info" />
         </receiver>
-        <receiver android:name=".widget.AccessoriesReceiver" android:exported="true" android:label="Orbit · Accessories">
+        <receiver android:name=".widget.AccessoriesReceiver" android:exported="true" android:label="Orbithread · Accessories">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/wm_accessories_info" />
         </receiver>
-        <receiver android:name=".widget.FindReceiver" android:exported="true" android:label="Orbit · Find">
+        <receiver android:name=".widget.FindReceiver" android:exported="true" android:label="Orbithread · Find">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/wm_find_info" />
         </receiver>
-        <receiver android:name=".widget.VolumeReceiver" android:exported="true" android:label="Orbit · PC volume">
+        <receiver android:name=".widget.VolumeReceiver" android:exported="true" android:label="Orbithread · PC volume">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/wm_volume_info" />
         </receiver>
@@ -368,7 +377,7 @@
             android:name=".service.OrbitPowerTileService"
             android:exported="true"
             android:icon="@drawable/ic_power"
-            android:label="Orbit"
+            android:label="Orbithread"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -453,6 +462,20 @@
             android:exported="false"
             android:foregroundServiceType="camera" />
 
+        <!-- Phone meetings: the phone records a meeting or test session (sound, and photos or a video when the person turns
+             the camera on) until they press Stop, also with the screen off; its notification shows the time with Pause and
+             Stop. The recording then goes to the person's own PC, which writes the notes. -->
+        <service
+            android:name=".meeting.MeetingRecordService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|camera" />
+        <!-- WorkManager's own foreground service, which the phone meetings' send worker (MeetingSendWorker) becomes while
+             it sends a recording to the PC. -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+
         <!-- CTRL-CONTRACT ("Control from your PC"): a paired PC's mouse, keyboard and Phone screen through Orbit itself,
              without adb. An Accessibility service, because it is the only way an app can act on other apps: it draws the
              PC's pointer, taps, drags, scrolls and types, and does Back / Home / Recents. It is not an accessibility tool
@@ -487,7 +510,7 @@
         <service
             android:name=".notify.OrbitNotificationListener"
             android:exported="true"
-            android:label="Orbit notification sync"
+            android:label="Orbithread notification sync"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

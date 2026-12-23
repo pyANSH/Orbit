@@ -24,8 +24,9 @@ import (
 // by itself Orbit starts listening to the meeting and shows "Meeting detected" with a Cancel button. Cancel stops it
 // and drops the transcript, and that call never starts one again; nor is a call offered again once it was offered, nor
 // does one whose meeting was stopped any other way, or that was already being listened to when it was noticed. The
-// call ends when its app let go of the microphone for callEnd: a meeting it started (by itself or accepted) stops then
-// ("Meeting ended"); one started by hand never does. Dictation tools hold the microphone in bursts and are never call
+// call ends when its app let go of the microphone for callEnd: a meeting it started (by itself or accepted) and that
+// isn't recorded stops then ("Meeting ended"); a recorded one, and one started by hand during which a call was seen,
+// asks (voice_meet_watch.go). Calls are watched for that while a meeting is on even with the setting off. Dictation tools hold the microphone in bursts and are never call
 // apps (callIgnore).
 
 // callApps are the programs whose holding a microphone is a call, by file name (lowercase, without ".exe"), with the
@@ -79,6 +80,7 @@ var (
 type callWatch struct {
 	apps map[string]*callHeld // by call app name
 	ask  *callAsk             // the call offered now (nil: none)
+	last time.Time            // the last look
 }
 
 // callAsk is a call offered with "Meeting detected": until then Start or the hotkey starts its meeting.
@@ -95,6 +97,13 @@ type callHeld struct {
 
 // see takes the call apps holding a microphone at now.
 func (w *callWatch) see(now time.Time, apps []string) {
+	now = now.Round(0)                                                 // the wall clock: this one goes on while the computer sleeps
+	if gap := now.Sub(w.last); !w.last.IsZero() && gap >= meetNapMin { // it slept: a call gets callEnd to come back
+		for _, h := range w.apps {
+			h.since, h.seen = h.since.Add(gap), h.seen.Add(gap)
+		}
+	}
+	w.last = now
 	if w.apps == nil {
 		w.apps = map[string]*callHeld{}
 	}
@@ -143,17 +152,19 @@ func (w *callWatch) handled() {
 	}
 }
 
-// inCall: a call is on.
-func (w *callWatch) inCall() bool {
-	for _, h := range w.apps {
-		if h.call {
-			return true
+// inCall is the call on now ("": none).
+func (w *callWatch) inCall() string {
+	name := ""
+	for a, h := range w.apps {
+		if h.call && (name == "" || a < name) {
+			name = a
 		}
 	}
-	return false
+	return name
 }
 
-// callLoop watches for calls while ctx lasts (startVoice). Nothing is listed while the setting or voice is off.
+// callLoop watches for calls while ctx lasts (startVoice). Nothing is listed while voice is off, or the setting is
+// and no meeting is on.
 func (v *voiceState) callLoop(ctx context.Context) {
 	if !meetSupported() {
 		return
@@ -167,7 +178,7 @@ func (v *voiceState) callLoop(ctx context.Context) {
 		case <-t.C:
 		}
 		c := v.s.cfg.Get().Voice
-		if !c.Enabled || !c.Meeting.AutoOn() || !v.s.featureOn("meetings") { // Meetings off here (PROTOCOL 48.5): no offers
+		if !c.Enabled || !c.Meeting.AutoOn() && !v.meetOn() || !v.s.featureOn("meetings") { // Meetings off here (PROTOCOL 48.5): no offers
 			v.meet.mu.Lock()
 			asked := v.meet.call.ask != nil
 			v.meet.call = callWatch{}
@@ -205,8 +216,8 @@ func (v *voiceState) callStep(now time.Time, apps []string) {
 	m.mu.Lock()
 	m.call.see(now, apps)
 	fresh, on := m.call.fresh(), m.call.inCall()
-	v.s.game().inCall.Store(on) // a call on: a full-screen window is the call, not a game (gaming.go)
-	gaming := v.s.gameOn()      // takes no lock
+	v.s.game().inCall.Store(on != "") // a call on: a full-screen window is the call, not a game (gaming.go)
+	gaming := v.s.gameOn()            // takes no lock
 	ask := m.call.ask
 	if ask != nil && (!now.Before(ask.until) || r != nil || paused || gaming) { // over: in time, a meeting is on, paused, gaming
 		m.call.ask = nil
@@ -219,9 +230,10 @@ func (v *voiceState) callStep(now time.Time, apps []string) {
 		logf("voice: the %s call wasn't started", ask.app)
 	}
 	mode := v.s.cfg.Get().Voice.Meeting.AutoMode()
+	if r != nil {
+		v.callFollow(r, now, on)
+	}
 	switch {
-	case r != nil && r.call != "" && !on:
-		v.meetStop(meetCallStop)
 	case fresh == "" || paused || mode == config.MeetAutoOff: // paused: it may start once Orbit isn't
 	case r != nil: // already listened to (started by hand): it stays as it is
 		v.callHandled()
@@ -253,7 +265,7 @@ func (v *voiceState) callHandled() {
 
 // callCard says on the island that Orbit started listening by itself; Cancel stops that meeting.
 func (v *voiceState) callCard(r *meetRun) {
-	v.s.ShowCard(platform.IslandCard{ID: callCardID, Kind: "info", Icon: "mic", Title: "Meeting detected", Text: "Orbit is listening",
+	v.s.ShowCard(platform.IslandCard{ID: callCardID, Kind: "info", Icon: "mic", Title: "Meeting detected", Text: "Orbithread is listening",
 		Accent: "live", Sticky: true, Until: time.Now().Add(callCardOn), Buttons: []platform.IslandButton{{ID: "cancel", Label: "Cancel"}}},
 		func(b string) {
 			if b == "cancel" && v.meetNow() == r && v.meetStop("") {
@@ -271,9 +283,9 @@ func (v *voiceState) callOffer(now time.Time, app string) {
 	v.meet.call.ask = a
 	v.meet.mu.Unlock()
 	mc := v.s.cfg.Get().Voice.Meeting
-	does, text := "listen", "Orbit can listen to it" // what a started meeting does (recorded: PROTOCOL 49.9)
+	does, text := "listen", "Orbithread can listen to it" // what a started meeting does (recorded: PROTOCOL 49.9)
 	if mc.Record {
-		does, text = "record", "Orbit can record it"
+		does, text = "record", "Orbithread can record it"
 	}
 	if k := v.s.launcherKeyName(); k != "" && mc.HotkeyOn() {
 		text = "Press " + k + " to " + does

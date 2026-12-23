@@ -8,6 +8,7 @@ import SwiftUI
 @MainActor
 struct HomeView: View {
     @EnvironmentObject var store: Store
+    @ObservedObject private var push = PushCenter.shared
     @State private var showPair = false
     @State private var showSettings = false
     @State private var showSend = false
@@ -68,6 +69,8 @@ struct HomeView: View {
                 .fullScreenCover(isPresented: Binding(get: { store.inbox.ringingFrom != nil }, set: { if !$0 { store.stopRinging() } })) {
                     RingView()
                 }
+                .modifier(AgentRingCover(store: store))
+                .task(id: push.opened) { await showOpened() }
                 .confirmationDialog(OrbitOffText.ask, isPresented: $askOff, titleVisibility: .visible) {
                     Button(OrbitOffText.turnOff, role: .destructive) { Task { await store.turnOrbitOff() } }
                 } message: {
@@ -94,6 +97,31 @@ struct HomeView: View {
         }
     }
 
+    /// A notification or a call was opened: its question, over whatever was on the screen. It may have to be read from
+    /// the PC first.
+    private func showOpened() async {
+        guard let key = push.opened else { return }
+        guard Features.isOn("agents"), !store.orbitOff else {
+            push.opened = nil
+            return
+        }
+        showPair = false
+        showSettings = false
+        showSend = false
+        showCustomise = false
+        if !store.agentItems.contains(where: { $0.id == key }) {
+            path = NavigationPath([HomeRoute.agents]) // it shows what is known meanwhile, and which PC doesn't answer
+            await store.loadAgentMessages()
+        }
+        guard !Task.isCancelled, push.opened == key else { return }
+        if let item = store.agentItems.first(where: { $0.id == key }) {
+            path = NavigationPath([HomeRoute.agents, HomeRoute.agent(item)])
+        } else {
+            store.toast = "That question isn’t there any more, or its PC doesn’t answer"
+        }
+        push.opened = nil
+    }
+
     // MARK: the bar
 
     /// Icons only: Settings and Customise Home on the left; agents (a dot while something is unread), Notes, Send
@@ -107,7 +135,7 @@ struct HomeView: View {
             // Turn Orbit off: always on Home, one tap and a question away.
             if !store.orbitOff {
                 Button { askOff = true } label: { Image(systemName: "power") }
-                    .accessibilityLabel("Turn Orbit off")
+                    .accessibilityLabel("Turn Orbithread off")
             }
         }
         // The greeting is Home's title; the bar says nothing (the back button of a device page still says "Home").
@@ -160,6 +188,8 @@ struct HomeView: View {
         let play = !Self.settled && !reduceMotion
         let noPCs = store.agents.isEmpty
         let loading = !noPCs && store.devices.isEmpty && store.refreshing
+        // Until a PC was asked, the list from last time says nothing about now.
+        let checking = !store.checked && store.refreshing
         let hero = HomeGlance.hero(store.devices)
         let questions = store.agentItems.filter { $0.msg.isOpen }
         let attention = HomeGlance.attention(store.devices, questions: questions.count)
@@ -173,7 +203,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HomeHeader(style: layout.style(.header),
                                greeting: HomeGlance.greeting(hour: Calendar.current.component(.hour, from: Date())),
-                               status: HomeGlance.status(store.devices, noPCs: noPCs, loading: store.refreshing),
+                               status: HomeGlance.status(checking ? [] : store.devices, noPCs: noPCs, loading: store.refreshing),
                                needs: attention.count, needsBelow: shown.first == .needs, play: play,
                                onStatus: statusTarget(shown, hero: hero, noPCs: noPCs, loading: loading).map { b -> () -> Void in { cb.scrollTo(b) } },
                                onNeeds: { cb.scrollTo(.needs) })
@@ -336,7 +366,7 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("\(a.name) doesn't know this iPhone any more", systemImage: "link.badge.plus")
                             .font(.subheadline.weight(.semibold))
-                        Text("It was removed in Orbit on that PC. Open **Pair a device** there and scan the code with this iPhone's Camera.")
+                        Text("It was removed in Orbithread on that PC. Choose **Add a phone** there and scan the code with this iPhone's Camera.")
                             .font(.footnote).foregroundStyle(.secondary)
                         Button("Remove \(a.name) from this iPhone", role: .destructive) { store.unpair(a) }
                             .font(.footnote)
@@ -512,7 +542,7 @@ struct WelcomeView: View {
                 .foregroundStyle(.secondary)
             Text("Control your PCs and Macs")
                 .font(.title2.weight(.semibold))
-            Text("Install Orbit on a Windows PC or Mac. On the PC, open Orbit, then **Add a phone**, and scan its code here or with this iPhone's Camera, on the same Wi-Fi.")
+            Text("Install Orbithread on a Windows PC or Mac. On the PC, open Orbithread, then **Add a phone**, and scan its code here or with this iPhone's Camera, on the same Wi-Fi.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
             Button { showPair = true } label: {
@@ -595,6 +625,20 @@ struct ToastView: View {
                     try? await Task.sleep(nanoseconds: 3_000_000_000)
                     withAnimation { store.toast = nil }
                 }
+        }
+    }
+}
+
+/// An agent's call while Orbithread is open. Apart from HomeView's long chain, which the compiler has to type-check whole.
+private struct AgentRingCover: ViewModifier {
+    @ObservedObject var store: Store
+
+    func body(content: Content) -> some View {
+        content.fullScreenCover(item: $store.agentRing) { item in
+            AgentRingView(item: item, answer: {
+                store.agentRing = nil
+                PushCenter.shared.open(pc: item.agentId, id: item.msg.id)
+            }, later: { store.agentRing = nil })
         }
     }
 }

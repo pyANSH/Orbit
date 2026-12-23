@@ -72,24 +72,29 @@ export function demo() {
     { id: '3', name: 'Rahul Verma', starred: true, numbers: [{ number: '+91 99000 54321', label: 'mobile' }] },
     { id: '4', name: 'Priya Sharma', numbers: [{ number: '+91 98860 11223', label: 'mobile' }, { number: '+91 80 4718 2200', label: 'work' }] },
   ];
-  const permNames = ['power', 'media', 'ring', 'wake', 'notify', 'clipboard', 'files', 'telephony', 'location', 'scenes', 'relay', 'screen_view', 'screen_control', 'commands', 'mic', 'listen', 'approve', 'home', 'run_saved'];
-  const all = (v: string) => Object.fromEntries(permNames.map((p) => [p, ['screen_view', 'screen_control', 'commands', 'mic', 'listen'].includes(p) ? 'ask' : p === 'run_saved' && v !== 'ask' ? 'deny' : v]));
+  const permNames = ['power', 'media', 'ring', 'wake', 'notify', 'clipboard', 'files', 'telephony', 'location', 'scenes', 'relay', 'screen_view', 'screen_control', 'commands', 'mic', 'listen', 'approve', 'home', 'run_saved', 'heavy_work', 'agent_jobs', 'agent_prompt'];
+  const all = (v: string) => Object.fromEntries(permNames.map((p) => [p, ['screen_view', 'screen_control', 'commands', 'mic', 'listen'].includes(p) ? 'ask' : p === 'agent_prompt' ? 'deny' : (p === 'run_saved' || p === 'heavy_work' || p === 'agent_jobs') && v !== 'ask' ? 'deny' : v]));
   const paired = [
     { id: 'android-3f2a9c71d0e4b5a6', name: 'Pixel 8', kind: 'phone', os: 'android', agent: false, perms: { ...all('allow'), relay: 'deny', run_saved: 'allow' }, pairedAt: ago(47 * 864e5), lastSeen: ago(40000) },
     { id: '5e6f7a8b9c0d1e2f', name: 'Laptop', kind: 'laptop', os: 'windows', agent: true, mutual: true, perms: all('allow'), pairedAt: ago(112 * 864e5), lastSeen: ago(4000) },
     { id: 'android-9b1c4e7f20a35d68', name: 'Pixel', kind: 'phone', os: 'android', agent: false, perms: { ...all('allow'), telephony: 'ask', files: 'ask', location: 'deny', relay: 'deny' }, pairedAt: ago(9 * 864e5), lastSeen: ago(3 * 3600e3) },
   ];
   return {
-    selfId, devices, notifs, sms, contacts, paired, permNames,
+    selfId, devices, notifs, sms, contacts, paired, permNames, there: { ...all('allow'), approve: 'ask', home: 'ask' } as Record<string, string>,
     scenes: [
       { id: 's:9c1d', name: 'Goodnight', icon: 'moon', steps: [{ deviceId: '5e6f7a8b9c0d1e2f', action: 'shutdown', delaySec: 60 }, { deviceId: selfId, action: 'sleep' }] },
       { id: 's:4e2a', name: 'Movie', icon: 'film', steps: [{ deviceId: selfId, action: 'volume_set', value: 60 }, { deviceId: selfId, action: 'keep_awake_on' }] },
     ],
     config: { id: selfId, name: 'Desk PC', kind: 'pc', autostart: true, lanAuto: true, leftHomeNotice: true, bluetooth: { enabled: true }, lan: { enabled: false, port: 17801, networks: [], anyNetwork: false, full: false }, lanPrompt: !!process.env.ORBIT_LAN_PROMPT, labs: { screen: false }, modules: { calls: true, notifications: true, remote: true }, lock: { mode: 'off' },
       island: { media: true, thisPc: true, snoozeUntil: null, snoozedDevices: [], pos: null, hideAfter: 10, callHideAfter: 0, bar: true, reveal: true, popUp: true }, sync: { media: false, dnd: false } } as Record<string, any>,
-    // phone ↔ PC media (PROTOCOL 29.3): this PC has VB-CABLE (ORBIT_NO_CABLE=1 shows the install hint) and loopback
-    link: { cable: process.env.ORBIT_NO_CABLE ? '' : 'CABLE Input', loopback: true } as { cable: string; loopback: boolean },
-    links: {} as Record<string, Record<string, { on: boolean; waiting: boolean; since?: string; error?: string; low?: boolean }>>,
+    // phone ↔ PC media (PROTOCOL 29.3): this PC has VB-CABLE (ORBIT_NO_CABLE=1 shows the install hint) and loopback,
+    // and OBS Studio's virtual camera (29.8; ORBIT_NO_OBS=1 shows its hint)
+    link: { cable: process.env.ORBIT_NO_CABLE ? '' : 'CABLE Input', loopback: true, webcam: { supported: true, ready: !process.env.ORBIT_NO_OBS, name: 'OBS Virtual Camera',
+      ...(process.env.ORBIT_NO_OBS ? { hint: 'Install OBS Studio on Desk PC (free, obsproject.com), then pick “OBS Virtual Camera” as the camera in your call app. OBS doesn’t have to run' } : {}) } },
+    // this PC's camera on another PC (29.8): one at a time
+    pcCam: { to: '', camera: '' },
+    pcCams: [{ id: 'cam-1', name: 'Integrated Webcam' }, { id: 'cam-2', name: 'Logitech BRIO' }],
+    links: {} as Record<string, Record<string, { on: boolean; waiting: boolean; since?: string; error?: string; low?: boolean; webcam?: boolean }>>,
     photos: undefined as any[] | undefined, // PROTOCOL 45 (plugin.ts makes them on first use)
     // the mock's camera: config records only (no H.264), so the viewer shows its controls and "Waiting for the picture"
     camera: { codec: 'avc1.42e01f', w: 1280, h: 720, fps: 30, kbps: 2500, encoder: 'c2.android.avc.encoder', hw: true, facing: 'back', torch: false, rotation: 90, torchAvailable: true } as Record<string, any>,
@@ -135,30 +140,30 @@ export function setupMock(st: St, changed: () => void) {
       { id: 'tailscale.login', group: 'tailscale', title: 'Signed in to Tailscale', detail: 'alex@example.com · tail0000aa.ts.net', state: 'ok', optional: true },
       { id: 'tailscale.address', group: 'tailscale', title: 'Tailscale address', detail: '100.64.100.16 · desk.tail0000aa.ts.net', state: 'ok', optional: true },
     ] : [
-      { id: 'tailscale.installed', group: 'tailscale', title: 'Tailscale installed', detail: 'Optional: lets Orbit reach your devices away from home', state: 'unknown', optional: true, fix: { id: 'tailscale.install', label: 'Get Tailscale' } },
+      { id: 'tailscale.installed', group: 'tailscale', title: 'Tailscale installed', detail: 'Optional: lets Orbithread reach your devices away from home', state: 'unknown', optional: true, fix: { id: 'tailscale.install', label: 'Get Tailscale' } },
       { id: 'tailscale.running', group: 'tailscale', title: 'Tailscale running', detail: 'Install Tailscale first', state: 'unknown', optional: true },
       { id: 'tailscale.login', group: 'tailscale', title: 'Signed in to Tailscale', detail: 'Start Tailscale first', state: 'unknown', optional: true },
       { id: 'tailscale.address', group: 'tailscale', title: 'Tailscale address', detail: 'Appears once Tailscale is connected', state: 'unknown', optional: true },
     ]),
     mac
-      ? { id: 'firewall', group: 'network', title: 'Firewall lets Orbit in', detail: on.firewall ? 'Orbit is allowed' : 'The firewall blocks incoming connections to Orbit', state: on.firewall ? 'ok' : 'bad',
+      ? { id: 'firewall', group: 'network', title: 'Firewall lets Orbithread in', detail: on.firewall ? 'Orbithread is allowed' : 'The firewall blocks incoming connections to Orbithread', state: on.firewall ? 'ok' : 'bad',
         fix: { id: on.firewall ? '' : 'firewall.open', label: 'Open Firewall settings' } }
-      : { id: 'firewall', group: 'network', title: 'Firewall lets Orbit in', detail: on.firewall ? 'Inbound rule for TCP 17800 · Private, Tailscale' : 'No inbound rule for Orbit on TCP 17800', state: on.firewall ? 'ok' : 'bad',
+      : { id: 'firewall', group: 'network', title: 'Firewall lets Orbithread in', detail: on.firewall ? 'Inbound rule for TCP 17800 · Private, Tailscale' : 'No inbound rule for Orbithread on TCP 17800', state: on.firewall ? 'ok' : 'bad',
         ...(on.firewall ? {} : { fix: { id: 'firewall.allow', label: 'Allow' } }) },
-    { id: 'listen.tailscale', group: 'network', title: 'Orbit reachable over Tailscale', optional: true, detail: on.firewall ? 'http://100.64.100.16:17800 answers' : 'Answers here, but the firewall may block other devices', state: on.firewall ? 'ok' : 'warn',
+    { id: 'listen.tailscale', group: 'network', title: 'Orbithread reachable over Tailscale', optional: true, detail: on.firewall ? 'http://100.64.100.16:17800 answers' : 'Answers here, but the firewall may block other devices', state: on.firewall ? 'ok' : 'warn',
       ...(on.firewall ? {} : { fix: { id: 'listen.restart', label: 'Restart listener' } }) },
     scene.home === 'ask'
-      ? { id: 'lan', group: 'network', title: 'Home network', detail: 'Is “Home” your home network? Orbit will work here without Tailscale. Say yes only for your own network.', state: 'warn',
+      ? { id: 'lan', group: 'network', title: 'Home network', detail: 'Is “Home” your home network? Orbithread will work here without Tailscale. Say yes only for your own network.', state: 'warn',
         network: 'Home', fix: { id: `lan.trust.${TAG}`, label: 'Yes' }, no: { id: `lan.nothome.${TAG}`, label: 'Not here' }, optional: scene.ts }
       : scene.home === 'yes'
         ? { id: 'lan', group: 'network', title: 'Home network', network: 'Home', detail: 'Listening on 192.168.1.20:17801', state: 'ok', optional: scene.ts }
-        : { id: 'lan', group: 'network', title: 'Home network', detail: 'Not on your home network now. Orbit works when this PC is on it', state: 'unknown', optional: scene.ts },
+        : { id: 'lan', group: 'network', title: 'Home network', detail: 'Not on your home network now. Orbithread works when this PC is on it', state: 'unknown', optional: scene.ts },
     ...(mac ? [
       { id: 'os.accessibility', group: 'permissions', title: 'Accessibility', detail: 'Lock this Mac exactly and control it from your other devices', state: 'ok' },
       { id: 'os.screen', group: 'permissions', title: 'Screen & System Audio Recording', detail: 'View this Mac’s screen and take screenshots', state: on.screen ? 'ok' : 'bad',
         ...(on.screen ? {} : { fix: { id: 'os.screen', label: 'Open Settings' } }) },
     ] : []),
-    { id: 'autostart', group: 'permissions', title: mac ? 'Open at Login' : 'Start with Windows', detail: on.autostart ? 'Orbit starts with the computer' : 'Orbit only runs once you open it', state: on.autostart ? 'ok' : 'bad',
+    { id: 'autostart', group: 'permissions', title: mac ? 'Open at Login' : 'Start with Windows', detail: on.autostart ? 'Orbithread starts with the computer' : 'Orbithread only runs once you open it', state: on.autostart ? 'ok' : 'bad',
       ...(on.autostart ? {} : { fix: { id: 'autostart.on', label: 'Turn on' } }) },
     { id: 'phone.paired', group: 'phone', title: 'A phone is paired', detail: st.paired.filter((p) => p.kind === 'phone').map((p) => p.name).join(', ') || 'No phone yet',
       state: st.paired.some((p) => p.kind === 'phone') ? 'ok' : 'bad' },

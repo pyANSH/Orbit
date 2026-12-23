@@ -89,7 +89,7 @@ func wslWorkDir(info claudecode.WSLInfo) (string, error) {
 	m := claudecode.Mounts{Distro: info.Distro, List: info.Mounts}
 	d, err := m.Linux(claudeWorkDir())
 	if err != nil {
-		return "", errors.New("Orbit's data folder isn't reachable from " + info.Distro)
+		return "", errors.New("Orbithread's data folder isn't reachable from " + info.Distro)
 	}
 	return d, nil
 }
@@ -222,7 +222,7 @@ func (v *voiceState) claudeWSLOptions(c config.VoiceClaude) (claudecode.Options,
 	dir := c.WSLDir
 	if dir == "" {
 		if err := os.MkdirAll(claudeWorkDir(), 0o700); err != nil {
-			return claudecode.Options{}, errors.New("couldn't make Claude's folder in Orbit's data folder")
+			return claudecode.Options{}, errors.New("couldn't make Claude's folder in Orbithread's data folder")
 		}
 		if dir, err = wslWorkDir(info); err != nil {
 			return claudecode.Options{}, err
@@ -235,13 +235,13 @@ func (v *voiceState) claudeWSLOptions(c config.VoiceClaude) (claudecode.Options,
 	if err := os.MkdirAll(pd, 0o700); err != nil {
 		return claudecode.Options{}, err
 	}
-	if err := os.WriteFile(prompt, []byte(claudecode.Prompt), 0o600); err != nil {
+	if err := os.WriteFile(prompt, []byte(v.claudePrompt()), 0o600); err != nil {
 		return claudecode.Options{}, err
 	}
 	w := &claudecode.WSL{Exe: exe, Distro: info.Distro, Shell: info.Shell, Interop: info.Interop,
 		Mounts: claudecode.Mounts{Distro: info.Distro, List: info.Mounts}}
 	if _, err := w.Mounts.Linux(prompt); err != nil {
-		return claudecode.Options{}, errors.New("Orbit's data folder isn't reachable from " + info.Distro)
+		return claudecode.Options{}, errors.New("Orbithread's data folder isn't reachable from " + info.Distro)
 	}
 	o := claudecode.Options{Exe: info.Claude, Dir: dir, Model: c.ModelName(), Prompt: prompt, WSL: w, Deny: wslDeny(),
 		NoFetch: wslHoldsHome(info, dir)}
@@ -349,7 +349,7 @@ func (v *voiceState) wslNotesNote(info claudecode.WSLInfo) string {
 		return ""
 	}
 	if err := notesToolsWhy(w); err != nil {
-		return "Claude can't read Orbit Notes from " + info.Distro + ": the vault's drive isn't mounted there, and " + err.Error() + "."
+		return "Claude can't read Orbithread Notes from " + info.Distro + ": the vault's drive isn't mounted there, and " + err.Error() + "."
 	}
 	return ""
 }
@@ -441,11 +441,11 @@ func claudeWhereSet(c *config.VoiceClaude, where, distro, dir *string) {
 // in the session's file, never on a command line.
 func meetWSLServer(w *claudecode.WSL, exe string, env map[string]string) (string, error) {
 	if !w.Interop {
-		return "", errors.New("Windows programs can't be started from " + w.Mounts.Distro + ", so Orbit's meeting tools can't run there")
+		return "", errors.New("Windows programs can't be started from " + w.Mounts.Distro + ", so Orbithread's meeting tools can't run there")
 	}
 	lp, err := w.Mounts.Linux(exe)
 	if err != nil {
-		return "", errors.New("Orbit's own folder isn't reachable from " + w.Mounts.Distro)
+		return "", errors.New("Orbithread's own folder isn't reachable from " + w.Mounts.Distro)
 	}
 	env["WSLENV"] = "ORBIT_MEETING_URL/w:ORBIT_MEETING_TOKEN/w"
 	return lp, nil

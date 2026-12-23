@@ -54,7 +54,7 @@ struct PhoneMicView: View {
             Section {
                 Text("On \(device.name), choose “CABLE Output” as the microphone in your call or recording app. \(device.name) may ask before it lets this iPhone in.")
                     .font(.footnote).foregroundStyle(.secondary)
-                Text("The microphone stops when you leave this screen or Orbit.")
+                Text("The microphone stops when you leave this screen or Orbithread.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
@@ -62,7 +62,7 @@ struct PhoneMicView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear { model.stop() }
         .onChange(of: scenePhase) { _, p in
-            if p != .active, model.state != .off { model.stop(note: "Stopped: Orbit left the screen.") }
+            if p != .active, model.state != .off { model.stop(note: "Stopped: Orbithread left the screen.") }
         }
     }
 
@@ -94,7 +94,7 @@ final class PhoneMicModel: ObservableObject {
         }
         error = nil
         guard await Self.permission() else {
-            error = "Allow the microphone for Orbit in iPhone Settings → Privacy & Security → Microphone."
+            error = "Allow the microphone for Orbithread in iPhone Settings → Privacy & Security → Microphone."
             return
         }
         state = .starting

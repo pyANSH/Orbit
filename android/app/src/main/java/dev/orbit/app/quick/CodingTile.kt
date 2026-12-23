@@ -67,7 +67,7 @@ class CodingTileService : TileService() {
             }
             label = "Coding mode"
             if (Build.VERSION.SDK_INT >= 29) subtitle = when {
-                off -> "Orbit is off"
+                off -> "Orbithread is off"
                 pc == null -> "No PC offers it"
                 !pc.online -> if (locked) "Offline" else "${pc.name} is offline"
                 locked -> if (on) "On" else "Off"

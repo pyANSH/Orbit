@@ -212,8 +212,8 @@ object DeviceSync {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = Notifier.builder(app, Notifier.CH_RECEIVED)
             .setContentTitle("Allow Do Not Disturb access to sync")
-            .setContentText(if (askedBy != null) "$askedBy asked to turn Do Not Disturb ${if (on) "on" else "off"} here. Tap to allow Orbit to switch it."
-                else "Another device turned Do Not Disturb ${if (on) "on" else "off"}. Tap to let Orbit follow it.")
+            .setContentText(if (askedBy != null) "$askedBy asked to turn Do Not Disturb ${if (on) "on" else "off"} here. Tap to allow Orbithread to switch it."
+                else "Another device turned Do Not Disturb ${if (on) "on" else "off"}. Tap to let Orbithread follow it.")
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(pi)

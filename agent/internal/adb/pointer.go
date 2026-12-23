@@ -70,7 +70,7 @@ func (c Client) WakePointer(ctx context.Context, serial, pkg string) error {
 		return errWith(err, out)
 	}
 	if strings.Contains(out, "Error") || strings.Contains(out, "Exception") {
-		return errors.New("the phone didn't start Orbit: " + firstLine(out))
+		return errors.New("the phone didn't start Orbithread: " + firstLine(out))
 	}
 	return nil
 }

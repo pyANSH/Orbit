@@ -1,5 +1,5 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: Orbit
+Upstream-Name: Orbithread
 Upstream-Contact: @MAINTAINER@
 Source: @ORBIT_URL@
 Comment: /usr/bin/orbit is a statically linked Go program. It also contains the Go
@@ -9,7 +9,7 @@ Comment: /usr/bin/orbit is a statically linked Go program. It also contains the 
  /usr/share/doc/orbit/THIRD_PARTY_NOTICES.md.
 
 Files: *
-Copyright: Orbit contributors
+Copyright: Orbithread contributors
 License: GPL-3+
  This program is free software: you can redistribute it and/or modify
  it under the terms of the GNU General Public License as published by

@@ -23,6 +23,14 @@ var errQuickNone = errors.New("Claude Code isn't installed")
 // claudeQuick asks Claude Code input with the system prompt prompt (file: its name in Claude's data folder) and
 // model, and returns the reply's text. ctx bounds it all, starting included.
 func (v *voiceState) claudeQuick(ctx context.Context, file, prompt, model, input string) (string, error) {
+	if v.claudeOut() {
+		return "", errClaudeOut
+	}
+	if text, ok := v.workQuickly(ctx, file, prompt, model, input); ok { // on another device (work_claude.go)
+		return text, nil
+	} else if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
 	o, err := v.claudeOptionsFor(model)
 	if err != nil {
 		if strings.Contains(err.Error(), "isn't installed") {

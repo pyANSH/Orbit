@@ -88,6 +88,7 @@ func (l *appLink) conn() *ctrlConn {
 	cur.mouse.Store(1)
 	cur.lastPong.Store(l.s.now().UnixNano())
 	cur.use(l.s.now())
+	cur.pointerSize(int(l.s.smState().ptr.now.Load()))
 	cur.pointer(l.x, l.y, l.buttons)
 	return cur
 }
@@ -113,6 +114,7 @@ func (l *appLink) Enter(pos sharemouse.FPoint) bool {
 	c.lastPong.Store(now.UnixNano())
 	c.use(now)
 	c.mouse.Store(1)
+	c.pointerSize(int(l.s.smState().ptr.now.Load()))
 	l.entered.Store(true)
 	c.ping() // the first answer comes at once, not in 500 ms
 	go func() {
@@ -178,6 +180,13 @@ func (l *appLink) Leave(held []sharemouse.Key, buttons uint8) {
 			l.s.shareClipIn(text, l.dev)
 		}
 	}()
+}
+
+// giveClip hands over text that came after the mouse did.
+func (l *appLink) giveClip(text string) {
+	if c := l.conn(); c != nil {
+		c.sendJSON(map[string]string{"t": "clip", "s": clampShareText(text)})
+	}
 }
 
 func (l *appLink) Alive(now time.Time) (bool, string) {

@@ -412,7 +412,7 @@ const SharedPort = 5037
 // without a port of its own (0 or SharedPort) does nothing.
 func (c Client) KillServer(ctx context.Context) error {
 	if c.Port <= 0 || c.Port == SharedPort {
-		return errors.New("not Orbit's own adb server")
+		return errors.New("not Orbithread's own adb server")
 	}
 	out, err := c.run(ctx, timeoutQuick, "kill-server")
 	if err != nil {
@@ -664,7 +664,7 @@ func CaptureMissing(out string) bool {
 }
 
 // ErrNotInstalled: Orbit isn't installed on the phone (input needs its injector).
-var ErrNotInstalled = errors.New("Orbit isn't installed on the phone")
+var ErrNotInstalled = errors.New("Orbithread isn't installed on the phone")
 
 // ParsePackagePath picks base.apk (else the first APK) from `pm path` output; "" when there's none or it looks odd.
 func ParsePackagePath(out string) string {
@@ -725,7 +725,7 @@ func (c Client) PackagePath(ctx context.Context, serial string) (string, error) 
 		return "", err
 	}
 	if strings.Contains(out, "package:") { // there, but at a path we won't put on a command line
-		return "", errors.New("unexpected path of the Orbit app on the phone")
+		return "", errors.New("unexpected path of the Orbithread app on the phone")
 	}
 	return "", ErrNotInstalled
 }

@@ -77,13 +77,13 @@ fun AgentCards(s: DeckSnapshot, client: DeckClient) {
             Row(Modifier.fillMaxWidth().glass().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     when {
-                        s.agents.isNotEmpty() -> "$elsewhere more in Orbit."
-                        elsewhere == 1 -> "A question is waiting in Orbit."
-                        else -> "$elsewhere questions are waiting in Orbit."
+                        s.agents.isNotEmpty() -> "$elsewhere more in Orbithread."
+                        elsewhere == 1 -> "A question is waiting in Orbithread."
+                        else -> "$elsewhere questions are waiting in Orbithread."
                     },
                     style = MaterialTheme.typography.bodyMedium, color = c.text, modifier = Modifier.weight(1f),
                 )
-                QuietButton("Open Orbit", { client.openOrbit(context) })
+                QuietButton("Open Orbithread", { client.openOrbit(context) })
             }
         }
     }
@@ -98,7 +98,8 @@ private fun AgentCard(a: DeckAgent, client: DeckClient) {
     var sending by remember { mutableStateOf<Int?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(a.expiresAt) { while (a.expiresAt != null) { now = System.currentTimeMillis(); delay(1000) } }
+    val under = LocalUnderDeck.current
+    LaunchedEffect(a.expiresAt, under) { while (a.expiresAt != null && !under) { now = System.currentTimeMillis(); delay(1000) } }
 
     fun send(action: DeckAction, index: Int) {
         if (sending != null) return
@@ -108,7 +109,7 @@ private fun AgentCard(a: DeckAgent, client: DeckClient) {
         scope.launch {
             val r = client.run(action)
             when {
-                r == null -> problem = "Orbit didn't answer."
+                r == null -> problem = "Orbithread didn't answer."
                 r.needsOrbit -> client.openOrbit(context, a.id)
                 !r.ok -> { haptics.reject(); problem = r.message.ifBlank { "It didn't work." } }
             }
@@ -140,7 +141,7 @@ private fun AgentCard(a: DeckAgent, client: DeckClient) {
                 if (i == 0) PrimaryButton(label, { send(DeckAction(type = Deck.AGENT_ANSWER, id = a.id, value = i), i) })
                 else QuietButton(label, { send(DeckAction(type = Deck.AGENT_ANSWER, id = a.id, value = i), i) })
             }
-            if (a.options.isEmpty() || a.allowText) QuietButton(if (a.options.isEmpty()) "Answer in Orbit" else "Write an answer", { client.openOrbit(context, a.id) })
+            if (a.options.isEmpty() || a.allowText) QuietButton(if (a.options.isEmpty()) "Answer in Orbithread" else "Write an answer", { client.openOrbit(context, a.id) })
             QuietButton(if (sending == -1) "Dismissing…" else "Dismiss", { send(DeckAction(type = Deck.AGENT_DISMISS, id = a.id), -1) }, color = c.muted)
         }
         problem?.let {
@@ -164,7 +165,7 @@ fun HomeControls(home: DeckHome, client: DeckClient) {
         if (change != null) client.optimistic { s -> s.copy(home = s.home?.let { h -> h.copy(devices = h.devices.map { if (it.id == action.id) change(it) else it }) }) }
         scope.launch {
             val r = client.run(action)
-            if (r?.ok != true) problem = r?.message?.ifBlank { null } ?: "Orbit didn't answer."
+            if (r?.ok != true) problem = r?.message?.ifBlank { null } ?: "Orbithread didn't answer."
             else if (action.type == Deck.HOME_SCENE) done = action.id
         }
     }

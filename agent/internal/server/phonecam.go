@@ -225,7 +225,8 @@ func (h *linkHub) camera(phone string) *camRelay {
 
 // phoneCameraStream: POST /api/phone/link/camera?stream=… body application/x-orbit-video records, streamed.
 func (s *Server) phoneCameraStream(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.takeStream(w, r, model.LinkCamera); !ok {
+	g, granted := s.takeStream(w, r, model.LinkCamera)
+	if !granted {
 		return
 	}
 	p := peerOf(r)
@@ -245,6 +246,13 @@ func (s *Server) phoneCameraStream(w http.ResponseWriter, r *http.Request) {
 		old.close()
 	}
 	logf("phone link: %s camera started", p.Name)
+	if s.webcam().wants(p.DeviceID) {
+		if err := s.webcamPhone(p.DeviceID); err != nil {
+			h.stopLink(p.DeviceID, model.LinkCamera, err.Error()) // it was only for the webcam
+		} else if !g.tick {
+			s.webcamSaid(p)
+		}
+	}
 	errc := make(chan error, 1)
 	go func() {
 		saw := false

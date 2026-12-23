@@ -37,7 +37,7 @@ func VerifyUser(message string) (bool, error) {
 	}
 	reason := strings.TrimSuffix(CleanDisplay(message, 120), ".")
 	if reason == "" {
-		reason = "unlock Orbit"
+		reason = "unlock Orbithread"
 	}
 	done := make(chan bool, 1)
 	var ctx ID

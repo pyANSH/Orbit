@@ -59,7 +59,7 @@ enum MicLink {
             switch a.status {
             case 409: return a.message.lowercased().contains("cable") || a.message.lowercased().contains("vb-") ? noCableHint(pc) : a.message
             case 403: return "\(pc) didn't allow the microphone."
-            case 404: return "Update Orbit on \(pc) to use this iPhone as its microphone."
+            case 404: return "Update Orbithread on \(pc) to use this iPhone as its microphone."
             default: return a.message
             }
         }

@@ -43,8 +43,8 @@ func (s *Server) ShowCard(c platform.IslandCard, on func(buttonID string)) {
 	if s.paused() && !strings.HasPrefix(c.ID, grabCardPrefix) || c.Kind == "otp" && s.privacyOn() {
 		return
 	}
-	if len(c.Buttons) > 3 {
-		c.Buttons = c.Buttons[:3]
+	if len(c.Buttons) > 4 {
+		c.Buttons = c.Buttons[:4]
 	}
 	st := s.cardState()
 	st.mu.Lock()

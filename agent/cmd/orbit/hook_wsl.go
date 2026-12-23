@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"orbit/internal/claudecode"
 	"orbit/internal/config"
 )
 
@@ -23,7 +24,11 @@ import (
 const wslEnvVars = "T3CODE_THREAD_ID:HOME/p:WSL_DISTRO_NAME"
 
 // wslEnvPrefix is put before the program in a hook's shell command: WSLENV as it was, then ours.
-const wslEnvPrefix = `WSLENV="${WSLENV:+$WSLENV:}` + wslEnvVars + `" `
+const wslEnvPrefix = `WSLENV="${WSLENV:+$WSLENV:}` + wslEnvVars + ":" + wslTalkVars + `" `
+
+// wslTalkVars also go across for a hook: which run of Orbit's own it belongs to, and whether a person sits at the
+// agent (hook_talk.go).
+const wslTalkVars = claudecode.RunEnv + ":CLAUDE_CODE_ENTRYPOINT"
 
 // wslMCPEnvValue is env.WSLENV of Orbit's MCP server in Claude Code's ~/.claude.json: Claude Code puts the WSLENV
 // it has where "${WSLENV:-}" stands (an MCP server's env replaces the variable otherwise).
@@ -99,7 +104,7 @@ func wslMCPEnv(path string, now time.Time) (string, error) {
 		return "", err
 	}
 	_ = os.Chmod(path, mode)
-	return "Orbit's MCP server in " + path + " now gets T3 Code's thread from WSL (env WSLENV), for Open in T3 Code. " +
+	return "Orbithread's MCP server in " + path + " now gets T3 Code's thread from WSL (env WSLENV), for Open in T3 Code. " +
 		"The previous file is kept as " + backup + ". Restart Claude Code to use it.", nil
 }
 

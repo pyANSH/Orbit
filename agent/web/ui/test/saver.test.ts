@@ -4,7 +4,7 @@ import { SAVER_LIST, everyText, noSeconds, normSaver, saverHere, saverOf, saverT
 import { reduced } from '../src/lib/ui.svelte';
 import { applySaver, saver } from '../src/lib/saver.svelte';
 
-describe('Orbit power saver gating', () => {
+describe('Orbithread power saver gating', () => {
   test('on only when the PC says so: orbitSaver, not the old powerSaver', () => {
     expect(saverOf({ orbitSaver: true })).toBe(true);
     expect(saverOf({ powerSaver: true })).toBe(false);
@@ -31,6 +31,7 @@ describe('Orbit power saver gating', () => {
   test('the chip says why', () => {
     expect(saverText({ orbitSaver: false })).toBe('Off');
     expect(saverText({ orbitSaver: true, orbitSaverWhy: 'battery' })).toBe('On · low battery');
+    expect(saverText({ orbitSaver: true, orbitSaverWhy: 'system' })).toBe('On · with battery saver');
     expect(saverText({ orbitSaver: true, orbitSaverWhy: 'hand' })).toBe('On · tap to turn off');
   });
   test('the settings list: one line each, ids unique', () => {

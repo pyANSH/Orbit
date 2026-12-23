@@ -178,7 +178,7 @@ func TestBTDiag(t *testing.T) {
 	if !d.Listening || d.Addr != pcRadio || len(d.Bonded) != 1 || d.Bonded[0].Orbit != "Dev android-1" {
 		t.Fatalf("diag %+v", d)
 	}
-	for _, want := range []string{"Radio: present, on, address " + pcRadio, "RFCOMM: listening", "Pixel BT  AA:BB:CC:DD:EE:01  connected: yes  = Orbit Dev android-1",
+	for _, want := range []string{"Radio: present, on, address " + pcRadio, "RFCOMM: listening", "Pixel BT  AA:BB:CC:DD:EE:01  connected: yes  = Orbithread Dev android-1",
 		"bluetooth: serving RFCOMM"} {
 		if !strings.Contains(d.Text, want) {
 			t.Errorf("text lacks %q:\n%s", want, d.Text)

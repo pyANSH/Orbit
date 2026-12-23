@@ -1,4 +1,4 @@
-# Contributing to Orbit
+# Contributing to Orbithread
 
 Thanks for helping. Bug reports, fixes, docs and translations are all welcome. Security problems go through a
 private advisory, never a public issue: see [SECURITY.md](SECURITY.md).
@@ -7,7 +7,7 @@ Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Who deci
 [GOVERNANCE.md](GOVERNANCE.md). A question rather than a change: [SUPPORT.md](SUPPORT.md).
 
 By contributing you agree that your contribution is licensed under the project's license, the GNU General Public
-License v3.0 or later ([LICENSE](LICENSE)), with the additional terms in [NOTICE.md](NOTICE.md) (credit to Orbit's
+License v3.0 or later ([LICENSE](LICENSE)), with the additional terms in [NOTICE.md](NOTICE.md) (credit to Orbithread's
 authors stays in every copy and fork). Add your GitHub username to [AUTHORS.md](AUTHORS.md) in your first pull
 request. No CLA and no `Signed-off-by` line are required.
 Contributions to `ios/`, `agent/` and `packaging/mac/` are also accepted under the additional permission in
@@ -31,11 +31,11 @@ targets. Prerequisites and details per platform: [docs/BUILDING.md](docs/BUILDIN
 
 | Platform | Command | Needs |
 |---|---|---|
-| Windows (`Orbit.exe`, `Orbit-arm64.exe`) | `./build.sh windows` | Go (version in `agent/go.mod`), `go-winres`; builds on Linux, WSL or macOS |
+| Windows (`Orbithread.exe`, `Orbithread-arm64.exe`) | `./build.sh windows` | Go (version in `agent/go.mod`), `go-winres`; builds on Linux, WSL or macOS |
 | Microsoft Store (MSIX) | `./build.sh windows-store` | + Windows SDK; see [docs/WINDOWS-STORE.md](docs/WINDOWS-STORE.md) |
-| macOS (`Orbit.dmg`, `Orbit-mac.zip`) | `./build.sh mac` | Go; on Linux also `genisoimage`, `unzip` |
+| macOS (`Orbithread.dmg`, `Orbithread-mac.zip`) | `./build.sh mac` | Go; on Linux also `genisoimage`, `unzip` |
 | Linux (`.deb`, AppImage) | `./build.sh linux` | Go, `dpkg-deb`; see [packaging/linux/README.md](packaging/linux/README.md) |
-| Android (`Orbit-phone.apk`, GitHub flavor, and `Orbit-launcher.apk`) | `./build.sh android` | JDK 17, Android SDK |
+| Android (`Orbithread-phone.apk`, GitHub flavor, and `Orbithread-launcher.apk`) | `./build.sh android` | JDK 17, Android SDK |
 | Android (Play bundle) | `./build.sh android-play` | JDK 17, Android SDK |
 | iPhone | `./build.sh ios` or `ios-sim` | a Mac with Xcode 16+ |
 
@@ -69,9 +69,9 @@ platform code, and `cd agent/web/ui && npm run check` (svelte-check).
 - A change to the protocol updates [docs/PROTOCOL.md](docs/PROTOCOL.md) in the same pull request.
 - Behaviour that differs between this PC's system and a paired device's (Mac ↔ Windows, Windows ↔ Android, …) goes
   through `agent/internal/compat`, one file per pair; see [docs/COMPAT.md](docs/COMPAT.md).
-- Anything Orbit changes on a user's computer (files, registry, firewall, autostart, permissions) must be listed in
+- Anything Orbithread changes on a user's computer (files, registry, firewall, autostart, permissions) must be listed in
   [docs/TRANSPARENCY.md](docs/TRANSPARENCY.md).
-- A change to what Orbit keeps or sends updates [PRIVACY.md](PRIVACY.md) and, where it applies,
+- A change to what Orbithread keeps or sends updates [PRIVACY.md](PRIVACY.md) and, where it applies,
   [docs/DATA-DELETION.md](docs/DATA-DELETION.md), the Play Data safety notes in
   [docs/PLAY_DECLARATION.md](docs/PLAY_DECLARATION.md) and Apple's answers in [docs/APP_PRIVACY.md](docs/APP_PRIVACY.md).
 - A new dependency must be GPL-3.0-compatible; add it to [docs/DEPENDENCY_LICENSES.md](docs/DEPENDENCY_LICENSES.md)
@@ -83,7 +83,7 @@ platform code, and `cd agent/web/ui && npm run check` (svelte-check).
 
 ## Signing your own builds
 
-Building a fork, or your own release of Orbit to install on your devices? Use your own keys: the official signing
+Building a fork, or your own release of Orbithread to install on your devices? Use your own keys: the official signing
 keys are never in this repository. Without any key the build still works, unsigned. If you distribute a modified
 version, also rename it ([TRADEMARK.md](TRADEMARK.md)).
 
@@ -116,13 +116,13 @@ Actions secrets for both: [docs/BUILDING.md](docs/BUILDING.md#signing-in-github-
 
 ### 4. Renaming a fork
 
-If you distribute a modified Orbit, [TRADEMARK.md](TRADEMARK.md) asks you to use a different name and logo and to
+If you distribute a modified Orbithread, [TRADEMARK.md](TRADEMARK.md) asks you to use a different name and logo and to
 change the identifiers that would collide with the official app:
 
 | What | Where |
 |---|---|
 | Android `applicationId` `dev.orbit` | `android/app/build.gradle.kts` |
-| Orbit Launcher `applicationId` `dev.orbit.launcher` | `android/launcher/build.gradle.kts` |
+| Orbithread Launcher `applicationId` `dev.orbit.launcher` | `android/launcher/build.gradle.kts` |
 | The deck link between the two: package `dev.orbit`, authority `dev.orbit.deck`, permission `dev.orbit.permission.DECK` | `android/shared/.../Deck.kt` and both `AndroidManifest.xml` (a test compares them) |
 | Windows AppUserModelID `Orbit` | `agent/internal/platform/shell.go` (`AppID`), `toast_windows.go` |
 | Store package identity | `ORBIT_MSIX_*` (above) |

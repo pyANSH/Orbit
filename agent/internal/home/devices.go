@@ -241,7 +241,7 @@ func stateOf(d Device, vals map[string]any) DeviceState {
 	}
 	for _, c := range colourCodes {
 		if v, ok := vals[c]; ok {
-			if hsv, ok := parseColour(c, v); ok {
+			if hsv, ok := parseColour(colourFormat(d, c), v); ok {
 				st.Color = &hsv
 			}
 			break
@@ -404,7 +404,7 @@ func (m *Manager) read(ctx context.Context, d Device) (DeviceState, error) {
 	if c := m.cloudClient(); c != nil {
 		vals, err := c.CloudStatus(ctx, d.ID)
 		if err == nil {
-			st := stateOf(d, vals)
+			st := stateOf(d, modelCodes(d, vals))
 			st.Via = "cloud"
 			return st, nil
 		}
@@ -477,7 +477,14 @@ func (m *Manager) Control(ctx context.Context, id string, c Command) (DeviceStat
 				}
 				codes[k] = v
 			}
-			if err := cl.CloudSet(ctx, d.ID, codes); err == nil {
+			// the thing model's own codes first: they are the ones this device's model gave, and the older commands
+			// API takes some of them, then drops them without an error (a light's warmth and colour).
+			// It hands a value to the bulb as it is, so a colour goes as the bulb's hex; the commands API takes JSON.
+			err := cl.ThingSet(ctx, d.ID, thingColours(d, codes))
+			if err != nil {
+				err = cl.CloudSet(ctx, d.ID, codes)
+			}
+			if err == nil {
 				via, setErr = "cloud", nil
 			} else if setErr == nil {
 				setErr = err
@@ -615,4 +622,48 @@ func (m *Manager) pollSensors(ctx context.Context, cfg Config) {
 		}
 		ids = ids[n:]
 	}
+}
+
+// ---- protected devices (PROTOCOL 54.13) ----
+
+// ProtectedError: a command would turn off a protected device and wasn't confirmed. Callers answer 409 with
+// "protected": true, and the client asks the user, then sends the command again with "confirm": true.
+type ProtectedError struct{ ID, Name string }
+
+func (e *ProtectedError) Error() string {
+	return e.Name + " is protected. Turning it off needs the user's confirmation: ask them, then send the command again with \"confirm\": true."
+}
+
+// TurnsOff reports whether c switches a device off, given its last known state: on false, a toggle while it is
+// on, or an on/off data point set to false.
+func TurnsOff(st DeviceState, c Command) bool {
+	if c.On != nil && !*c.On {
+		return true
+	}
+	if c.Toggle && st.On != nil && *st.On {
+		return true
+	}
+	for k, v := range c.Values {
+		if b, ok := v.(bool); ok && !b && (slices.Contains(switchCodes, k) || k == "1") {
+			return true
+		}
+	}
+	return false
+}
+
+// CheckProtected returns a *ProtectedError when c would turn off the protected device id and confirm is false.
+// Unknown devices pass (Control says "no such device").
+func (m *Manager) CheckProtected(id string, c Command, confirm bool) error {
+	if confirm {
+		return nil
+	}
+	d, ok := m.store.Get().Device(id)
+	if !ok || !d.Protected || d.ReadOnly {
+		return nil
+	}
+	st, _ := m.State(id)
+	if !TurnsOff(st, c) {
+		return nil
+	}
+	return &ProtectedError{ID: d.ID, Name: d.Name}
 }

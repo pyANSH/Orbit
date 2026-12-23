@@ -114,7 +114,7 @@ func TestAnswerReadingTime(t *testing.T) {
 	if n := answerWords("明天巴黎是晴天，风很小。晚上会冷，带一件外套。"); n != 10 {
 		t.Fatalf("Chinese: %d words", n)
 	}
-	if n := answerWords("ok, 12 Orbit's"); n != 3 {
+	if n := answerWords("ok, 12 Orbithread's"); n != 3 {
 		t.Fatalf("plain words: %d", n)
 	}
 }

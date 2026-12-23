@@ -34,9 +34,9 @@ const (
 	appScreenLost     = "Lost the connection to the phone."
 	appInputWaiting   = "Waiting for the phone to connect for control"
 	appNoWindows      = "Phone apps in their own windows need Wireless debugging. Choose Wireless debugging for this phone to use them."
-	appNoSound        = "No phone sound through the Orbit app. Choose Wireless debugging for this phone to hear it here."
-	appControlOff     = "Turn on Control from your PC on the phone (Orbit → Control from your PC) to see and control it here."
-	appControlUpdate  = "Update Orbit on the phone to see and control it without Wireless debugging."
+	appNoSound        = "No phone sound through the Orbithread app. Choose Wireless debugging for this phone to hear it here."
+	appControlOff     = "Turn on Control from your PC on the phone (Orbithread → Control from your PC) to see and control it here."
+	appControlUpdate  = "Update Orbithread on the phone to see and control it without Wireless debugging."
 	appControlOffline = "The phone isn’t connected right now."
 )
 
@@ -77,7 +77,7 @@ func (s *Server) appMirrorStream(w http.ResponseWriter, r *http.Request, d model
 	kbps := intParam(q.Get("kbps"), mirrorDefaultKbps, 500, 40000)
 	s.ctrlWake(d.ID, model.ControlBody{Open: true}, true)
 	s.ctrlWake(d.ID, model.ControlBody{Screen: &model.ControlScreen{Session: sc.id, Max: maxSide, Kbps: kbps}}, true)
-	logf("mirror: %s asked through the Orbit app", nameOrID(d))
+	logf("mirror: %s asked through the Orbithread app", nameOrID(d))
 	defer func() { // the capture stops on the phone
 		if c := h.conn(d.ID); c != nil {
 			c.sendJSON(map[string]string{"t": "screenstop"})
@@ -107,7 +107,7 @@ func (s *Server) appMirrorStream(w http.ResponseWriter, r *http.Request, d model
 	}
 	run := &mirrorRun{m: m, w: w, rc: rc, kbps: kbps, maxSide: maxSide, fps: intParam(q.Get("fps"), mirrorDefaultFPS, 10, 120),
 		why: appInputWaiting, link: link, pending: rec}
-	logf("mirror: %s started through the Orbit app", nameOrID(d))
+	logf("mirror: %s started through the Orbithread app", nameOrID(d))
 	defer logf("mirror: %s ended", nameOrID(d))
 	run.runApp(m.ctx, errs)
 }

@@ -140,7 +140,7 @@ fun GlancePage(
             if (link != OrbitLink.Ready || s == null || !s.ok) {
                 val l = Glance.line(link, s)
                 Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp)).padding(18.dp), horizontalAlignment = if (left) Alignment.Start else Alignment.End) {
-                    Text(l.text.ifBlank { "Waiting for Orbit…" }, style = MaterialTheme.typography.bodyLarge, color = c.muted, textAlign = align)
+                    Text(l.text.ifBlank { "Waiting for Orbithread…" }, style = MaterialTheme.typography.bodyLarge, color = c.muted, textAlign = align)
                     if (l.button != null) {
                         Gap(h = 12.dp)
                         QuietButton(l.button, if (l.tap == GlanceTap.GetOrbit) onGetOrbit else onOrbit)
@@ -178,7 +178,7 @@ fun GlancePage(
             } else Gap(h = 12.dp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = if (left) Arrangement.spacedBy(10.dp, Alignment.Start) else Arrangement.spacedBy(10.dp, Alignment.End)) {
                 if (widgets.slots.size < WidgetCodec.MAX) QuietButton("Add a widget", widgets.onAdd)
-                if (link.installed) QuietButton("Open Orbit", onOrbit)
+                if (link.installed) QuietButton("Open Orbithread", onOrbit)
             }
             Gap(h = 40.dp)
         }
@@ -191,7 +191,7 @@ private fun Strip(tiles: List<GlanceTile>, onTap: () -> Unit) {
     val c = Orbit.colors
     Row(
         Modifier.fillMaxWidth().pressable(onClick = onTap).glass(RoundedCornerShape(24.dp)).padding(vertical = 14.dp, horizontal = 6.dp)
-            .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = tiles.joinToString(". ") { it.description } + ". Opens Orbit" },
+            .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = tiles.joinToString(". ") { it.description } + ". Opens Orbithread" },
     ) {
         tiles.forEach { t ->
             Column(Modifier.weight(1f).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {

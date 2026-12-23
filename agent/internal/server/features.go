@@ -53,7 +53,7 @@ var features = []feature{
 	{id: "notes", paths: []string{"/api/vault", "/api/x/v1/vault"}},
 	{id: "voice", get: func(c config.Config) bool { return c.Voice.Enabled }, set: func(c *config.Config, on bool) { c.Voice.Enabled = on }},
 	{id: "dictation", get: func(c config.Config) bool { return c.Voice.Dictation.On }, set: func(c *config.Config, on bool) { c.Voice.Dictation.On = on }},
-	{id: "meetings", paths: []string{"/api/voice/meeting"}},
+	{id: "meetings", paths: []string{"/api/voice/meeting", "/api/meeting", "/api/x/v1/meeting"}},
 	{id: "claude", get: func(c config.Config) bool { return c.Voice.Claude.Enabled }, set: func(c *config.Config, on bool) { c.Voice.Claude.Enabled = on }},
 	{id: "agents", paths: []string{"/api/x/v1/agent/", "/api/x/v1/connect", "/api/x/v1/presence", "/api/x/v1/usage", "/api/agent/", "/api/agentlink", "/api/agents/remote", "/api/presence"}},
 	{id: "quick-search", shell: true},
@@ -67,13 +67,11 @@ var features = []feature{
 	// PROTOCOL 54: off until turned on (it talks to cameras and smart devices on the home network)
 	{id: "home", get: func(c config.Config) bool { return c.HomeOn }, set: func(c *config.Config, on bool) { c.HomeOn = on },
 		paths: []string{"/api/home"}},
-	// PROTOCOL 58 (Windows): the music screen, off until turned on; its switch is the music screen's own (PUT /api/music)
-	{id: "music", get: func(c config.Config) bool { return c.Music.Enabled }, set: func(c *config.Config, on bool) { c.Music.Enabled = on && musicSupported() }},
 	// PROTOCOL 57: off until turned on, and the first time only after the person read what it means (savedOn). Its
 	// path is the phones' one: this PC's own dashboard edits and tests commands while it is off.
 	{id: "commands", get: func(c config.Config) bool { return c.RunCommands.On },
 		set:   func(c *config.Config, on bool) { c.RunCommands.On = on && c.RunCommands.Warned },
-		paths: []string{runDevicePath}},
+		paths: []string{runDevicePath, jobsPath}},
 }
 
 var errNoShell = errors.New("not supported on this machine")
@@ -290,8 +288,6 @@ func (s *Server) setFeature(f *feature, on bool) error {
 		s.devicesChanged() // its actions and Status.codingMode come or go
 	case "home":
 		s.homeSync() // Home starts or stops (home.go)
-	case "music":
-		s.StartMusic() // the music screen starts or stops watching (music.go)
 	}
 	return nil
 }

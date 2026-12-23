@@ -36,8 +36,16 @@ data class AgentMsg(
     val speech: Boolean = false,
     /** Where the agent's chat is (PROTOCOL 42.6), as the PC sent it; use [openApp]. */
     val open: AgentOpen? = null,
+    /**
+     * A form (PROTOCOL 67): several questions answered together. [details] is the agent's own text ([body] is written
+     * for apps without forms); [answers] one per question once answered ("" = not answered, from an app without forms).
+     */
+    val questions: List<AgentQuestion> = emptyList(),
+    val details: String = "",
+    val answers: List<String> = emptyList(),
 ) {
     val isQuestion: Boolean get() = kind == QUESTION
+    val isForm: Boolean get() = isQuestion && questions.isNotEmpty()
     /** The agent's app to go back to, when its kind is one this app knows ([AgentOpen.usable]); null = no button. */
     val openApp: AgentOpen? get() = open?.usable()
     val createdAt: Instant? get() = Times.parse(created)
@@ -83,12 +91,26 @@ data class AgentOpen(
     }
 }
 
+/** One question of a form (PROTOCOL 67): its own buttons and, when [allowText], a typed answer. */
+@Serializable
+data class AgentQuestion(
+    val question: String = "",
+    /** Markdown. */
+    val details: String = "",
+    val options: List<String> = emptyList(),
+    val allowText: Boolean = false,
+) {
+    /** Takes a typed answer: the PC allows it, or there is no button to pick. */
+    val takesText: Boolean get() = allowText || options.isEmpty()
+}
+
 /** `POST /api/agent/messages/{id}/open`'s answer: [locked] = the PC is locked, it opens after sign-in. */
 @Serializable data class AgentOpenResult(val ok: Boolean = false, val locked: Boolean = false, val text: String = "")
 
 @Serializable data class AgentMsgList(val messages: List<AgentMsg> = emptyList(), val unread: Int = 0)
 
 @Serializable internal data class AgentAnswerRequest(val answer: String)
+@Serializable internal data class AgentFormAnswerRequest(val answers: List<String>)
 @Serializable internal data class AgentReadRequest(val ids: List<String> = emptyList())
 
 /** A message with the paired PC it came from (ids are only unique per PC). */
@@ -151,6 +173,7 @@ object AgentMsgs {
             else -> if (m.kind == AgentMsg.REPORT) "Report" else "Alert"
         }
         isOpen(m, now) -> "Waiting for your answer" + (countdown(m.expiresAt, now)?.let { " · $it" } ?: "")
+        m.state == AgentMsg.ANSWERED && m.isForm -> "Answered ${m.questions.size} questions" + if (m.answeredBy.isNotBlank()) " on ${m.answeredBy}" else ""
         m.state == AgentMsg.ANSWERED -> "Answered “${m.answer.lineSequence().firstOrNull().orEmpty().take(60)}”" + if (m.answeredBy.isNotBlank()) " on ${m.answeredBy}" else ""
         m.state == AgentMsg.DISMISSED -> "Dismissed" + if (m.answeredBy.isNotBlank()) " on ${m.answeredBy}" else ""
         else -> "Expired without an answer"
@@ -207,6 +230,21 @@ object AgentMsgs {
         else -> null
     }
 
+    /**
+     * What a form's answers may be: one per question, each one of its buttons or, where it takes text, anything
+     * typed. Null = fine, else why not (the first question that isn't answered yet).
+     */
+    fun formProblem(m: AgentMsg, answers: List<String>, now: Instant = Instant.now()): String? {
+        if (!isOpen(m, now)) return "This question is closed"
+        if (answers.size != m.questions.size) return "Answer every question"
+        m.questions.forEachIndexed { i, q ->
+            val a = answers[i].trim()
+            if (a.isEmpty()) return "Answer question ${i + 1} first"
+            if (!q.takesText && a !in q.options) return "Question ${i + 1}: choose one of its answers"
+        }
+        return null
+    }
+
     /** What to tell the user after asking the PC to open the agent's app: its own words, else a plain one. */
     fun openedText(r: AgentOpenResult, pcName: String, label: String): String = r.text.trim().ifBlank {
         if (r.locked) "Opens on $pcName after you sign in" else label.removePrefix("Open ").let { "Opened ${it.ifBlank { "on $pcName" }}" }
@@ -221,10 +259,10 @@ object AgentMsgs {
         code == 0 -> "$pcName isn't in reach"
         // the PC names what this phone isn't allowed there (e.g. approving what AI agents ask to run)
         code == 403 && message.contains("isn't allowed", ignoreCase = true) ->
-            message.trim().replaceFirstChar { it.uppercase() }.removeSuffix(".") + ". To change it, on $pcName: Orbit → Settings → Paired devices → this phone."
-        code == 403 -> "$pcName doesn't share notifications with this phone. On $pcName: Orbit → Settings → Paired devices → this phone → allow Notifications."
+            message.trim().replaceFirstChar { it.uppercase() }.removeSuffix(".") + ". To change it, on $pcName: Orbithread → Settings → Paired devices → this phone."
+        code == 403 -> "$pcName doesn't share notifications with this phone. On $pcName: Orbithread → Settings → Paired devices → this phone → allow Notifications."
         code == 404 && message.contains("no such message", ignoreCase = true) -> "That message is gone"
-        code == 404 || code == 405 -> "Update Orbit on $pcName to see agent messages."
+        code == 404 || code == 405 -> "Update Orbithread on $pcName to see agent messages."
         code == 409 -> message.replaceFirstChar { it.uppercase() }.ifBlank { "It was answered already" }
         else -> message
     }

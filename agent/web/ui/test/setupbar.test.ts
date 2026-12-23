@@ -3,7 +3,7 @@
 // when it shows by itself, what a step offers, and "N of M features on" for this computer and another PC.
 import { describe, expect, test } from 'vitest';
 import { FEATURE_GROUPS, groupsHere, shownById, shownHere } from '../src/lib/featuregroups';
-import { NO_BAR, barOf, barShows, barSteps, countHere, countLine, countOf, decide, firstOpen, stepKind } from '../src/lib/setupbar';
+import { NO_BAR, barOf, barShows, barSteps, countHere, countLine, countOf, decide, firstOpen, someOff, stepKind } from '../src/lib/setupbar';
 
 const set = (...x: string[]) => new Set(x);
 
@@ -69,6 +69,13 @@ describe('the counts', () => {
     expect(countHere('windows', new Set(files.parts))).toEqual({ on: all - 1, of: all });
     expect(countLine({ on: 10, of: 14 })).toBe('10 of 14 features on');
     expect(countLine({ on: 1, of: 1 })).toBe('1 of 1 feature on');
+  });
+
+  test('shown only while a feature is off', () => {
+    expect(someOff({ on: 10, of: 14 })).toBe(true);
+    expect(someOff({ on: 14, of: 14 })).toBe(false);
+    expect(someOff({ on: 0, of: 0 })).toBe(false);
+    expect(someOff(null)).toBe(false);
   });
 
   test('another PC: from its status, only the features it has', () => {

@@ -98,7 +98,7 @@ class PcShotTileService : TileService() {
                 state = if (off || featureOff) Tile.STATE_UNAVAILABLE else Tile.STATE_INACTIVE // Turn Orbit off: the tile can't be used
                 label = "Screenshot PC"
                 if (Build.VERSION.SDK_INT >= 29) subtitle = when {
-                    off -> "Orbit is off"
+                    off -> "Orbithread is off"
                     featureOff -> "Turned off in Features"
                     locked -> "Screenshot PC"
                     else -> pc?.name ?: "No PC paired"
@@ -154,7 +154,7 @@ class PcShotActivity : ComponentActivity() {
             Panel(Modifier.navigationBarsPadding().padding(12.dp).clickable(remember { MutableInteractionSource() }, null) { }) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     SectionLabel("Screenshot a PC", Modifier.padding(horizontal = 12.dp))
-                    if (s != null && pcs.isEmpty()) Hint("Pair a PC in Orbit first.")
+                    if (s != null && pcs.isEmpty()) Hint("Pair a PC in Orbithread first.")
                     pcs.forEachIndexed { i, pc ->
                         if (i > 0) Divider()
                         SettingRow(pc.name, listOfNotNull(if (pc.online) "Online" else "Offline", "Used by the tile".takeIf { pc.id == current?.id }).joinToString(" · "),

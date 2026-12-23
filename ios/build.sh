@@ -7,9 +7,9 @@ usage() {
   cat <<'USAGE'
 usage: ios/build.sh [ipa | sim | test | project] [--skip-tests] [-o DIR]
 
-  ipa       (default) build for iPhone into DIR/Orbit-iOS.ipa. Unsigned unless ORBIT_IOS_TEAM_ID is set
+  ipa       (default) build for iPhone into DIR/Orbithread-iOS.ipa. Unsigned unless ORBIT_IOS_TEAM_ID is set
             (unsigned: install it with a sideloading tool such as AltStore or Sideloadly, which re-signs it).
-  sim       build for the iOS Simulator into DIR/Orbit-iOS-simulator.zip (drag Orbit.app onto a Simulator).
+  sim       build for the iOS Simulator into DIR/Orbithread-iOS-simulator.zip (drag Orbit.app onto a Simulator).
   test      run the unit tests on an iPhone Simulator.
   project   only generate ios/Orbit.xcodeproj (then open it in Xcode).
 
@@ -23,6 +23,10 @@ environment (all optional; nothing is needed for an unsigned build):
                           and the share extension get <id>.widgets and <id>.share, the app group group.<id>
   ORBIT_IOS_EXPORT        export method: development (default) | release-testing (ad hoc) | app-store-connect
   ORBIT_IOS_UPLOAD=1      with app-store-connect: upload to App Store Connect / TestFlight
+  ORBIT_IOS_PUSH=1        build with iPhone push and agent calls (project-push.yml). The team needs a paid Apple
+                          Developer membership; push stays off in the app until its user turns it on
+  ORBIT_IOS_BUILD         a number that grows with every upload of the same version (default: the GitHub Actions run,
+                          or the time of a build that uploads)
   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH
                           App Store Connect API key (.p8): lets xcodebuild create certificates and profiles
                           without a logged-in Xcode account (CI)
@@ -59,14 +63,24 @@ if ! command -v xcodegen >/dev/null; then
   brew install xcodegen
 fi
 step "Generating Orbit.xcodeproj"
-xcodegen generate --quiet
+spec=project.yml
+if [ "${ORBIT_IOS_PUSH:-0}" = 1 ]; then
+  [ "$mode" != ipa ] || [ -n "${ORBIT_IOS_TEAM_ID:-}" ] || die "ORBIT_IOS_PUSH=1 needs ORBIT_IOS_TEAM_ID: Apple allows push only in an app signed by a paid team"
+  spec=project-push.yml
+fi
+xcodegen generate --quiet --spec "$spec"
 [ "$mode" = project ] && { echo "Open ios/Orbit.xcodeproj in Xcode."; exit 0; }
 
 build="$here/build"
 rm -rf "$build"
 VERSION="${VERSION:-$(tr -d '[:space:]' <"$here/../VERSION")}"
 IFS=. read -r ma mi pa <<<"$VERSION"
-vers=(MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$((10#$ma * 10000 + 10#${mi:-0} * 100 + 10#${pa:-0}))")
+number="$((10#$ma * 10000 + 10#${mi:-0} * 100 + 10#${pa:-0}))"
+# App Store Connect takes each build number once: 50107.<run> or 50107.<time>.
+again="${ORBIT_IOS_BUILD:-${GITHUB_RUN_NUMBER:+$GITHUB_RUN_NUMBER${GITHUB_RUN_ATTEMPT:+.$GITHUB_RUN_ATTEMPT}}}"
+[ -n "$again" ] || [ "${ORBIT_IOS_UPLOAD:-0}" != 1 ] || again="$(date -u +%y%m%d%H%M)"
+[[ "$again" =~ ^([0-9]+(\.[0-9]+)?)?$ ]] || die "ORBIT_IOS_BUILD must be a number"
+vers=(MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$number${again:+.$again}")
 xb() { xcodebuild -project Orbit.xcodeproj -scheme Orbit "$@" | { command -v xcbeautify >/dev/null && xcbeautify || cat; }; }
 set -o pipefail
 
@@ -85,8 +99,8 @@ case "$mode" in
     step "Building for the iOS Simulator"
     xb -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath "$build/dd" \
       CODE_SIGNING_ALLOWED=NO ${vers[@]+"${vers[@]}"} build
-    (cd "$build/dd/Build/Products/Release-iphonesimulator" && ditto -c -k --keepParent Orbit.app "$out/Orbit-iOS-simulator.zip")
-    echo "Wrote $out/Orbit-iOS-simulator.zip"
+    (cd "$build/dd/Build/Products/Release-iphonesimulator" && ditto -c -k --keepParent Orbit.app "$out/Orbithread-iOS-simulator.zip")
+    echo "Wrote $out/Orbithread-iOS-simulator.zip"
     exit 0 ;;
 esac
 
@@ -97,8 +111,8 @@ if [ -z "${ORBIT_IOS_TEAM_ID:-}" ]; then
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" ${vers[@]+"${vers[@]}"} build
   mkdir -p "$build/ipa/Payload"
   cp -R "$build/dd/Build/Products/Release-iphoneos/Orbit.app" "$build/ipa/Payload/"
-  (cd "$build/ipa" && rm -f "$out/Orbit-iOS.ipa" && zip -qry "$out/Orbit-iOS.ipa" Payload)
-  echo "Wrote $out/Orbit-iOS.ipa (unsigned: a sideloading tool signs it with your Apple ID when it installs it)"
+  (cd "$build/ipa" && rm -f "$out/Orbithread-iOS.ipa" && zip -qry "$out/Orbithread-iOS.ipa" Payload)
+  echo "Wrote $out/Orbithread-iOS.ipa (unsigned: a sideloading tool signs it with your Apple ID when it installs it)"
   exit 0
 fi
 
@@ -131,6 +145,6 @@ xcodebuild -exportArchive -archivePath "$build/Orbit.xcarchive" -exportPath "$bu
 if [ "$dest" = upload ]; then
   echo "Uploaded to App Store Connect: it shows up in TestFlight after processing."
 else
-  cp "$build/export/Orbit.ipa" "$out/Orbit-iOS.ipa"
-  echo "Wrote $out/Orbit-iOS.ipa (signed for team $ORBIT_IOS_TEAM_ID, $method)"
+  cp "$build/export/"*.ipa "$out/Orbithread-iOS.ipa"
+  echo "Wrote $out/Orbithread-iOS.ipa (signed for team $ORBIT_IOS_TEAM_ID, $method)"
 fi

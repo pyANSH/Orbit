@@ -196,6 +196,11 @@ func TestSettingsFileForbidden(t *testing.T) {
 	if a := e.putSettings(t, "", map[string]any{"shareMouse.accept": true, "features.screen": true}, 200); a.skipped("shareMouse.accept") != whyControl || a.skipped("features.screen") != whyControl {
 		t.Errorf("control: %+v", a)
 	}
+	// the removed screens' keys (5.1.8) say so, and change nothing
+	if a := e.putSettings(t, "", map[string]any{"control.enabled": true, "music.enabled": true, "deskClock.enabled": true, "features.music": true}, 200); len(a.Changes) != 0 ||
+		a.skipped("control.enabled") != whyGone || a.skipped("music.enabled") != whyGone || a.skipped("deskClock.enabled") != whyGone || a.skipped("features.music") != whyGone {
+		t.Errorf("removed: %+v", a)
+	}
 	// next to a good one: that one applies, the rest is named
 	a := e.putSettings(t, "", map[string]any{"leftHomeNotice": true, "lan.full": true}, 200)
 	if len(a.Changes) != 1 || a.skipped("lan.full") != whyAccess || !e.cfg.Get().LeftHomeNotice || e.cfg.Get().LAN.Full {
@@ -209,7 +214,7 @@ func TestSettingsFileInvalid(t *testing.T) {
 	for key, v := range map[string]any{
 		"leftHomeNotice": "yes", "chargeLimit": 1000, "theme.mode": "pink", "theme.palette": 3, "popups.quiet.from": "25:99", "island.hideAfter": 4.5,
 		"agents.digestAt": "noon", "voice.languages": []any{"klingon"}, "coding.schedule.idleMinutes": 0, "dnd.calls": nil,
-		"coding.schedule.cheapWindows": "always", "control.sound.volume": 900, "notes.checklistDays": -4,
+		"coding.schedule.cheapWindows": "always", "notes.checklistDays": -4,
 	} {
 		for _, q := range []string{"?dryRun=1", ""} {
 			a := e.putSettings(t, q, map[string]any{"iosPush": true, "clipboard.history": false, "shortcuts.open": false, key: v}, 400)

@@ -150,13 +150,7 @@ func (s *Server) islandListen(act string) {
 		if r == nil {
 			break
 		}
-		text := meetKeyEnded
-		if r.rec.now() == recOn {
-			text = recKeySaved
-		}
-		if v.meetStop("") {
-			v.meetCard(text, "")
-		}
+		v.meetStopSay(r)
 	}
 	if err != nil {
 		v.meetCard(err.Error(), "bad")

@@ -16,8 +16,8 @@ import (
 // "Meeting" are never cut off (the pill is as wide as the words need), the recording pill is red with a solid record
 // dot and no glyph, and the listening pill is never red and never the record sign.
 var (
-	testRecPill  = IslandMini{Icon: "record", Title: "Orbit is recording the meeting", Text: "Recording", Accent: "bad", Steady: true}
-	testMeetPill = IslandMini{Icon: "mic", Title: "Orbit is listening to the meeting", Text: "Meeting", Accent: "live", Steady: true}
+	testRecPill  = IslandMini{Icon: "record", Title: "Orbithread is recording the meeting", Text: "Recording", Accent: "bad", Steady: true}
+	testMeetPill = IslandMini{Icon: "mic", Title: "Orbithread is listening to the meeting", Text: "Meeting", Accent: "live", Steady: true}
 )
 
 // miniSetup puts the island in design d at dpi with pill m as the timer pill, at the pill's full size.
@@ -126,7 +126,7 @@ func TestRenderMeetingPills(t *testing.T) {
 				// the card while recording: its record icon
 				miniSetup(d, dpi, dark, testRecPill)
 				mw.cards = []IslandCard{{ID: "voice-record", Kind: "info", Icon: "record", Title: "Recording this meeting",
-					Text: "“Orbit is recording this meeting.”", Accent: "bad", Style: CardStyleAnswer,
+					Text: "“Orbithread is recording this meeting.”", Accent: "bad", Style: CardStyleAnswer,
 					Buttons: []IslandButton{{ID: "copy", Label: "Copy"}, {ID: "skip", Label: "Skip"}}}}
 				w, h := mediaSizes(phaseExpanded)
 				mw.curW, mw.curH = pxAt(w, dpi), pxAt(h, dpi)

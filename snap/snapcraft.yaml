@@ -11,10 +11,10 @@
 # host binaries or managing user units, and uinput (`uinput` interface) is not auto-connected, so a strict snap would
 # lose most features. Classic needs a one-time manual approval in the Snap Store (forum request, docs/BUILDING.md).
 name: orbit
-title: Orbit
+title: Orbithread
 summary: Control your own phone and computers over Tailscale
 description: |
-  Orbit is the desktop agent of a self-hosted device remote: your phone reaches this computer over Tailscale for
+  Orbithread is the desktop agent of a self-hosted device remote: your phone reaches this computer over Tailscale for
   input, media, clipboard, files, notifications and calls. It listens on loopback and the Tailscale addresses only.
   Run `orbit` once, then pair your phone from the dashboard.
 license: GPL-3.0-or-later

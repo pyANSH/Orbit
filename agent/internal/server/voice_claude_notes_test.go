@@ -122,7 +122,7 @@ func TestClaudeNotesTools(t *testing.T) {
 	if st := claudecode.ToolStatus("mcp__orbit-notes__notes_search"); st != "Reading your notes…" {
 		t.Fatalf("status %q", st)
 	}
-	if l := logs(); strings.Contains(l, "can't read Orbit Notes") || strings.Contains(l, "42,000") {
+	if l := logs(); strings.Contains(l, "can't read Orbithread Notes") || strings.Contains(l, "42,000") {
 		t.Fatalf("log %q", l)
 	}
 
@@ -323,7 +323,7 @@ func TestClaudeNotesToolsCant(t *testing.T) {
 	if len(o.AddDirs) != 0 || o.MCPConfig != "" || len(o.MCPServers) != 0 {
 		t.Fatalf("options %+v", o)
 	}
-	if l := logs(); !strings.Contains(l, "voice: Claude Code can't read Orbit Notes: Windows programs can't be started there (WSL's interop is off)") {
+	if l := logs(); !strings.Contains(l, "voice: Claude Code can't read Orbithread Notes: Windows programs can't be started there (WSL's interop is off)") {
 		t.Fatalf("log %q", l)
 	}
 	if left, _ := filepath.Glob(filepath.Join(claudeDir(), "ask-*")); len(left) != 0 {
@@ -349,8 +349,9 @@ func TestClaudeNotesMeeting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !o.NoWeb || len(o.AddDirs) != 0 || !slices.Equal(o.MCPServers, []string{claudecode.MeetingServer}) ||
-		!strings.Contains(strings.Join(a, " "), "--tools Read,Glob,Grep --allowedTools Read(//mnt/c/Orbit/claude/work/**),mcp__orbit-meeting --strict-mcp-config") {
+	ctx := se.sess().ctxDir // where the meeting's context goes
+	if !o.NoWeb || !slices.Equal(o.AddDirs, []string{ctx}) || !slices.Equal(o.MCPServers, []string{claudecode.MeetingServer}) ||
+		!strings.Contains(strings.Join(a, " "), "--tools Read,Glob,Grep --allowedTools Read(//mnt/c/Orbit/claude/work/**),Read(//mnt/c/Orbit/claude/"+filepath.Base(filepath.Dir(ctx))+"/context/**),mcp__orbit-meeting --strict-mcp-config") {
 		t.Fatalf("options %+v %q", o, a)
 	}
 	skill, _ := os.ReadFile(o.Prompt)

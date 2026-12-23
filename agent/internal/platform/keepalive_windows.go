@@ -18,7 +18,7 @@ func bootTime() (time.Time, bool) {
 }
 
 // keepAliveTask is the scheduled task that starts Orbit again (keepalive.go).
-const keepAliveTask = "Orbit keep running"
+const keepAliveTask = "Orbithread keep running"
 
 // keepAliveXML is the task: every minute while the person is signed in, "Orbit.exe --keepalive", on battery too,
 // at normal priority (a task's default is below normal), never stopped for running long (the Orbit it starts is the
@@ -28,7 +28,7 @@ func keepAliveXML(exe string) string {
 	return `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>Starts Orbit again if it stopped without you quitting it. Orbit's "Start with Windows" switch adds and removes this task.</Description>
+    <Description>Starts Orbithread again if it stopped without you quitting it. Orbithread's "Start with Windows" switch adds and removes this task.</Description>
   </RegistrationInfo>
   <Triggers>
     <TimeTrigger>

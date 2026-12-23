@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -44,7 +45,7 @@ const meetRefreshLines = 8
 
 // The turns Orbit writes (on stdin). Each question carries the lines new since the session's last turn.
 const (
-	meetPrepAsk = `The meeting has just started%s. Before I ask anything, get ready: use your tools to look in my Orbit ` +
+	meetPrepAsk = `The meeting has just started%s. Before I ask anything, get ready: use your tools to look in my Orbithread ` +
 		`Notes and my earlier meetings (and the other tools you have) for what is likely to come up in this meeting, ` +
 		`such as the people, projects and topics, and the last meeting like it, and keep what you find in mind. ` +
 		`Don't summarise it. Reply with only: ready`
@@ -68,6 +69,14 @@ type meetSess struct {
 	dir   string // its files
 
 	turn sync.Mutex // one turn at a time
+
+	// the meeting's context (meet_context.go): the one the session has, where its files are copied for Claude ("" it
+	// can't open them), and that path as Claude Code sees it
+	ctxMu   sync.Mutex
+	ctxKey  string
+	ctxDir  string
+	ctxPath func(string) (string, error)
+	ctxT    *time.Timer // a change is read soon
 
 	mu       sync.Mutex
 	instr    string             // the owner's instructions the session has (a change goes with the next question)
@@ -240,6 +249,12 @@ func (v *voiceState) meetSessStart(r *meetRun) (*meetSess, error) {
 		return fail(err)
 	}
 	o.MCPServers = append([]string{claudecode.MeetingServer}, servers...)
+	if d := filepath.Join(s.dir, "context"); os.Mkdir(d, 0o700) == nil { // the files of the context, now or later
+		if _, err := o.Path(d); err == nil {
+			o.AddDirs = append(slices.Clone(o.AddDirs), d)
+			s.ctxDir, s.ctxPath = d, o.Path
+		}
+	}
 	o.NoWeb = true // the meeting's words are other people's: no web, so they can't have Claude send files out
 	conv, err := claudeStart(o)
 	if err != nil {
@@ -292,6 +307,11 @@ func (s *meetSess) Close() {
 		return
 	}
 	close(s.stop)
+	s.ctxMu.Lock()
+	if s.ctxT != nil {
+		s.ctxT.Stop()
+	}
+	s.ctxMu.Unlock()
 	if cancel != nil {
 		cancel()
 	}
@@ -352,16 +372,19 @@ func (s *meetSess) silentTurn(text func(conv claudeConv) string) {
 	r.mu.Lock()
 	sent, seq := r.sent, r.sentSeq
 	r.mu.Unlock()
+	had := s.contextHad()
 	t0 := time.Now()
 	_, err := claudeCount{s.conv, useMeetingAhead}.Ask(ctx, text(s), nil)
 	switch {
 	case ctx.Err() != nil: // a question took over (or the session ended): it says so, and takes the lines again
+		s.contextBack(had)
 		r.mu.Lock()
 		if r.sent == claudeConv(s) {
 			r.sent, r.sentSeq = sent, seq
 		}
 		r.mu.Unlock()
 	case err != nil:
+		s.contextBack(had)
 		logf("voice: meeting: Claude's silent turn failed: %v", err)
 	default:
 		logf("voice: meeting: Claude read up (%s)", time.Since(t0).Round(100*time.Millisecond))
@@ -390,10 +413,15 @@ func (s *meetSess) refreshLoop(every, check time.Duration) {
 
 // meetPrepTurn is the silent first turn: what is known about the meeting, and the ask to read up on it.
 func meetPrepTurn(r *meetRun) func(claudeConv) string {
-	return func(claudeConv) string {
+	return func(conv claudeConv) string {
 		about := ""
 		if r.call != "" {
 			about = " (a " + r.call + " call)"
+		}
+		if s, ok := conv.(*meetSess); ok {
+			if c := s.context(); c != "" { // the owner said what it is about: no search
+				return c + fmt.Sprintf(meetCtxPrep, about)
+			}
 		}
 		return fmt.Sprintf(meetPrepAsk, about)
 	}
@@ -440,11 +468,12 @@ func (r *meetRun) prompt(conv claudeConv, ask, q string) string {
 		case changed:
 			b.WriteString(meetInstrNew + "\n" + in + "\n\n")
 		}
+		b.WriteString(s.context())
 	}
 	switch {
 	case text != "":
 		b.WriteString(meetNewLines + "\n\n" + text + "\n\n")
-	case q == "" && ask != meetRefreshAsk:
+	case q == "" && ask != meetRefreshAsk && ask != meetCtxAsk:
 		b.WriteString(meetNoLines + "\n\n")
 	}
 	if q != "" {

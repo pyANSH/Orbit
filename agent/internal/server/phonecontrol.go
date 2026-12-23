@@ -67,7 +67,7 @@ func (s *Server) putPhoneControl(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in.Via != config.PhoneViaApp && in.Via != config.PhoneViaAdb {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Choose the Orbit app or Wireless debugging."})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Choose the Orbithread app or Wireless debugging."})
 		return
 	}
 	found := false
@@ -102,7 +102,7 @@ func (s *Server) putPhoneControl(w http.ResponseWriter, r *http.Request) {
 // its stream is open by the first push.
 func (s *Server) phoneControlSwitched(id string) {
 	app := s.viaApp(id)
-	logf("control: %s is now controlled %s", s.devName(id), map[bool]string{true: "through the Orbit app", false: "over Wireless debugging"}[app])
+	logf("control: %s is now controlled %s", s.devName(id), map[bool]string{true: "through the Orbithread app", false: "over Wireless debugging"}[app])
 	go s.stopMirror(id)
 	st := s.smState()
 	if _, on := st.m.Where(); on == id {

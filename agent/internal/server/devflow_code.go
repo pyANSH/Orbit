@@ -79,7 +79,7 @@ func (s *Server) postCode(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "unknown device")
 		return
 	case dev.Source != "self" && !dev.Agent:
-		writeErr(w, http.StatusBadRequest, "only a PC with Orbit can open an app")
+		writeErr(w, http.StatusBadRequest, "only a PC with Orbithread can open an app")
 		return
 	}
 	rc := http.NewResponseController(w)
@@ -201,7 +201,7 @@ func (s *Server) wakeToCode(ctx context.Context, dev model.Device, app string, p
 
 // forwardAction runs req on another agent (as this PC) and says why it didn't work.
 func (s *Server) forwardAction(ctx context.Context, dev model.Device, req model.ActionRequest) error {
-	ctx, cancel := context.WithTimeout(ctx, proxyRequest)
+	ctx, cancel := s.askWait(ctx, nil, dev.ID, proxyRequest)
 	defer cancel()
 	body, _ := json.Marshal(req)
 	hreq, err := http.NewRequestWithContext(ctx, http.MethodPost, agentURL(dev, "/api/action", nil), bytes.NewReader(body))

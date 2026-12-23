@@ -8,7 +8,7 @@
   import { onDestroy, tick, untrack } from 'svelte';
   import Icon from '../components/Icon.svelte';
   import BaseView from './BaseView.svelte';
-  import NoteBook from './NoteBook.svelte';
+  import OneBook from './OneBook.svelte';
   import Menu, { type MenuItem } from './Menu.svelte';
   import { api, ApiError } from '../lib/api';
   import { continueList, indentLines, relPath, renderMarkdown, splitEmbeds, toggleTask, wordCount, wrapSelection, type TextEdit } from '../lib/markdown';
@@ -19,8 +19,8 @@
   import { toast } from '../lib/ui.svelte';
 
   type AskFn = (o: { title: string; text?: string; value?: string; ok?: string; danger?: boolean; field?: boolean }) => Promise<string | null>;
-  let { path, edit = false, onopen, ontag, ongone, ask }:
-    { path: string; edit?: boolean; onopen: (p: string, edit?: boolean) => void; ontag: (t: string) => void; ongone: (newPath?: string) => void; ask: AskFn } = $props();
+  let { path, edit = false, whole = '', onbook, onopen, ontag, ongone, ask }:
+    { path: string; edit?: boolean; whole?: string; onbook?: () => void; onopen: (p: string, edit?: boolean) => void; ontag: (t: string) => void; ongone: (newPath?: string) => void; ask: AskFn } = $props();
 
   const pref = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
   let note = $state<Note | null>(null), err = $state(''), mode = $state<'read' | 'book' | 'edit'>(untrack(() => (edit ? 'edit' : 'read')));
@@ -217,7 +217,7 @@
       <nav class="crumb" aria-label="Folder">
         {#each crumbs as c, i (i)}<button type="button" onclick={() => onopen(crumbs.slice(0, i + 1).join('/'))}>{c}</button><span aria-hidden="true">/</span>{:else}<span class="root">Vault</span>{/each}
       </nav>
-      <span class="st {status}" role="status" title={status === 'offline' ? 'Orbit isn’t answering. Your text is kept here and saved as soon as it is back.' : status === 'saved' ? `Saved · edited ${fmtWhen(note.mtime)}` : undefined}>
+      <span class="st {status}" role="status" title={status === 'offline' ? 'Orbithread isn’t answering. Your text is kept here and saved as soon as it is back.' : status === 'saved' ? `Saved · edited ${fmtWhen(note.mtime)}` : undefined}>
         {#if status === 'saving'}<span class="spin"></span>Saving…
         {:else if status === 'offline'}<Icon name="wifi_off" size={13} />Offline
         {:else if status === 'conflict'}<Icon name="alert" size={13} />Changed elsewhere
@@ -227,7 +227,7 @@
       </span>
       <div class="seg" role="radiogroup" aria-label="View">
         <button type="button" role="radio" aria-checked={mode === 'read'} onclick={() => setMode('read')} title={`Read · ${mod} E`}><Icon name="note" size={14} /><span>Read</span></button>
-        <button type="button" role="radio" aria-checked={mode === 'book'} onclick={() => setMode('book')} disabled={!note.content.trim()} title="Book: pages that turn"><Icon name="book" size={14} /><span>Book</span></button>
+        <button type="button" role="radio" aria-checked={mode === 'book'} onclick={async () => { if (whole && onbook) { if (!offline) await save(); mode = 'read'; onbook(); } else setMode('book'); }} disabled={!note.content.trim()} title={whole ? `Read “${baseName(whole)}” as a book, from here` : 'Book: pages that turn'}><Icon name="book" size={14} /><span>Book</span></button>
         <button type="button" role="radio" aria-checked={mode === 'edit'} onclick={() => setMode('edit')} title={`Edit · ${mod} E`}><Icon name="pen" size={14} /><span>Edit</span></button>
       </div>
       <div class="mw">
@@ -259,7 +259,7 @@
         placeholder={'# Title\n\nWrite in Markdown. [[Links]] to other notes, #tags, - [ ] tasks.'}></textarea>
       <p class="hint keys"><span>Markdown · saves by itself</span><span><kbd>{mod}</kbd> <kbd>B</kbd> bold</span><span><kbd>{mod}</kbd> <kbd>I</kbd> italic</span><span><kbd>{mod}</kbd> <kbd>S</kbd> save now</span><span><kbd>Esc</kbd> read</span><span class="wc">{words} word{words === 1 ? '' : 's'}</span></p>
     {:else if mode === 'book'}
-      <NoteBook title={note.title} {html} {path} onclose={() => (mode = 'read')} onclick={click} />
+      <OneBook title={note.title} {html} {path} onclose={() => (mode = 'read')} onclick={click} />
     {:else}
       {#if propList.length || note.tags.length}
         <dl class="props">

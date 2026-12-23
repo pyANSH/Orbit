@@ -30,6 +30,7 @@ const (
 	KindMeetingAnswer = "meeting_answer" // suggest an answer in the meeting
 	KindRecordOn      = "record_on"      // start a recorded meeting
 	KindRecordOff     = "record_off"     // end the meeting, so its recording is saved
+	KindTestOn        = "test_on"        // start a test session (PROTOCOL 66)
 	KindScene         = "scene"          // Scene: a shortcut's id
 )
 
@@ -176,6 +177,7 @@ var meetingPats = []struct {
 	{KindMeetingOff, "Stop listening to the meeting", re(`^(?:stop|end|finish|leave) (?:the |this |my )?meeting(?: mode)?$`)},
 	{KindMeetingOff, "Stop listening to the meeting", re(`^(?:(?:turn|switch) off meeting mode|meeting mode off)$`)},
 	{KindMeetingAnswer, "Answer that", re(`^(?:answer (?:that|this)|what should i say|what do i say|help me answer(?: that| this)?|suggest an answer)$`)},
+	{KindTestOn, "Start a test session", re(`^(?:start|begin) (?:a |the )?(?:testing|test session)$`)},
 	{KindRecordOn, "Start recording a meeting", re(`^(?:start recording|record)(?: (?:this|the|my|our|a) (?:meeting|call))$|^start recording$`)},
 	{KindRecordOff, "End the meeting and save the recording", re(`^(?:stop|end|finish) (?:the )?recording(?: (?:of )?(?:this|the|my|our) (?:meeting|call))?$`)},
 }
@@ -250,12 +252,12 @@ func saver(s, _ string, c Ctx) *Command {
 	}
 	for _, r := range reSaverOff {
 		if r.MatchString(s) {
-			return &Command{Kind: KindAction, Action: off, Device: self.ID, Text: "Orbit power saver off"}
+			return &Command{Kind: KindAction, Action: off, Device: self.ID, Text: "Orbithread power saver off"}
 		}
 	}
 	for _, r := range reSaverOn {
 		if r.MatchString(s) {
-			return &Command{Kind: KindAction, Action: on, Device: self.ID, Text: "Orbit power saver on"}
+			return &Command{Kind: KindAction, Action: on, Device: self.ID, Text: "Orbithread power saver on"}
 		}
 	}
 	return nil

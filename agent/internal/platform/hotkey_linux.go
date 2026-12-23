@@ -257,7 +257,7 @@ func portalHotkey(k LauncherKey, press func()) (stop func(), name string, err er
 		Props map[string]dbus.Variant
 	}
 	want := []shortcut{{launcherID, map[string]dbus.Variant{
-		"description":       dbus.MakeVariant("Orbit Quick search"),
+		"description":       dbus.MakeVariant("Orbithread Quick search"),
 		"preferred_trigger": dbus.MakeVariant(shortcutTrigger(k.ID)),
 	}}}
 	res, err = s.request(ifaceShortcuts+".BindShortcuts", s.handle, want, "", map[string]dbus.Variant{})

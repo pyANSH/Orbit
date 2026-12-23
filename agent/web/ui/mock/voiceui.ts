@@ -21,10 +21,14 @@ export function voiceUi(voice: Record<string, any>) {
   const saver = { on: false, autoBelow: 20, hasBattery: true, waiting: [], scans: [] };
   const dict: Record<string, any> = { supported: true, on: true, hold: 'ctrl+win', toggle: '', keys: KEYS.slice(0, 4), suggest: { hold: 'ctrl+win', toggle: 'ctrl+space' }, mic: true, installed: true,
     installing: false, downloadBytes: 0, clean: true, cleanModel: 'haiku', fastModel: 'haiku', found: true, copy: true, pointer: true, pointerSupported: true, speech: '', commandsSpeech: 'light',
-    speechModels: [{ id: 'light', name: 'Light', memoryBytes: 300 << 20 }], words: ['Orbit', 'Tailscale', 'Svelte'] };
+    speechModels: [{ id: 'light', name: 'Light', memoryBytes: 300 << 20 }], words: ['Orbithread', 'Tailscale', 'Svelte'] };
   const shell: Record<string, any> = { supported: true, hotkey: 'Ctrl+Alt+O', hotkeyOn: true, hotkeyError: '', launcher: { supported: true, on: true, key: 'alt+space', name: 'Alt+Space', error: '', keys: KEYS },
     meeting: key('win+ctrl+shift+m'), record: key('win+ctrl+shift+r'), claude: { claude: key(), claudeChat: key('win+ctrl+shift+q'), claudeNew: key(), claudeTerminal: key(), claudeLang: key() } };
   const vkey: Record<string, any> = { supported: true, launcher: 'search', key: 'Alt+Space', claudeSupported: true, found: true, fallback: true, fallbackModel: '', meetModel: '', meetSpeech: '', fastModel: 'haiku', mic: true, installed: true, installing: false };
+  const offer = (ms: number, cpu: number, free: number, battery?: object) => ({ v: 1, allowed: true, models: [{ id: 'heavy', name: 'Heavy (Parakeet 0.6B)', ms }], cores: 16, cpu, memFree: free * 2 ** 30, memAll: 32 * 2 ** 30, battery, jobs: 0, claude: true });
+  const work: Record<string, any> = { name: 'Laptop', auto: true, kinds: [{ id: 'dictation', where: 'auto', last: { device: 'desk-pc', name: 'Studio PC', at: '', ms: 640 } }, { id: 'meetings', where: 'desk-pc', last: { device: 'desk-pc', name: 'Studio PC', at: '', ms: 910 } }, { id: 'prompts', where: '' }], noClaude: false, here: offer(2600, 0.2, 5),
+    devices: [{ id: 'desk-pc', name: 'Studio PC', kind: 'pc', os: 'windows', known: true, can: ['dictation', 'meetings', 'prompts'], via: 'lan', rtt: 3, offer: offer(610, 0.08, 21) },
+      { id: 'attic', name: 'Attic server', kind: 'pc', os: 'linux', known: true, can: [], why: 'Do heavy work for this device is denied on Attic server' }] };
   const turns: any[] = [];
   let seq = 0;
   const now = Math.floor(Date.now() / 1000);
@@ -33,6 +37,10 @@ export function voiceUi(voice: Record<string, any>) {
     if (p === '/api/audio') return json(res, 200, { groups: [{ name: 'Sound', devices: [{ id: 'mic0', name: 'Laptop microphone', flow: 'capture', default: true }, { id: 'mic1', name: 'Headset microphone', flow: 'capture' }] }] });
     if (p === '/api/voice/dictation') { if (m === 'PUT') Object.assign(dict, b); return json(res, 200, dict); }
     if (p === '/api/voice/words') return json(res, 200, { words, max: 500 });
+    if (p === '/api/work/local') {
+      if (m === 'PUT') { for (const k of work.kinds) if (b.where && k.id in b.where) k.where = b.where[k.id]; for (const d of work.devices) if (b.out) d.out = b.out.includes(d.id); if (b.order) work.devices.sort((x: any, y: any) => b.order.indexOf(x.id) - b.order.indexOf(y.id)); if ('noClaude' in b) work.noClaude = b.noClaude; }
+      return json(res, 200, work);
+    }
     if (p === '/api/saver') { if (m === 'PUT') Object.assign(saver, b); return json(res, 200, saver); }
     if (p === '/api/voice/key') { if (m === 'PUT') Object.assign(vkey, b); return json(res, 200, vkey); }
     if (p === '/api/app/shell' && m === 'GET') return json(res, 200, shell);

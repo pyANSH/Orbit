@@ -87,7 +87,7 @@ class AgentSpeechTest {
         assertEquals("“Maybe later.” isn’t one of the answers: Yes, No.", AgentSpeech.noMatchText("Maybe later.", yesNo))
         // free text allowed (or no options): the answer field
         assertEquals(Outcome.Text("Maybe later."), AgentSpeech.outcome("Maybe later.", yesNo, allowText = true))
-        assertEquals(Outcome.Text("Call it Orbit."), AgentSpeech.outcome("Call it Orbit.", emptyList(), allowText = false))
+        assertEquals(Outcome.Text("Call it Orbithread."), AgentSpeech.outcome("Call it Orbithread.", emptyList(), allowText = false))
         assertEquals(Outcome.Nothing, AgentSpeech.outcome("   ", yesNo, allowText = true))
     }
 

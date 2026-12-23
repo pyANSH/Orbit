@@ -68,12 +68,19 @@ object NoteSignals {
  * user turned on notification access for Orbit Launcher, and it lets go again by itself whenever that switch (or
  * suggestions as a whole) is off in the launcher's settings.
  *
- * Of a notification it looks at four things: the package that posted it, when, whether it is ongoing, and whether
- * it is silent. It never looks at a title, a text, a person, a picture or an action, keeps no notification, writes
+ * Of a notification it looks at five things: the package that posted it, when, whether it is ongoing, whether it is
+ * silent, and what kind it is marked as (its category, and whether Android counts it as a conversation). It never looks at a title, a text, a person, a picture or an action, keeps no notification, writes
  * nothing to storage and sends nothing anywhere (the launcher can't go online). The list it holds is [NoteSignals].
  * NotesListenerTest reads this file and fails when it starts to touch a notification's content or the disk.
  */
 class NotesListener : NotificationListenerService() {
+    private companion object {
+        val PERSONAL = setOf(
+            Notification.CATEGORY_MESSAGE, Notification.CATEGORY_EMAIL, Notification.CATEGORY_CALL, Notification.CATEGORY_MISSED_CALL,
+            Notification.CATEGORY_REMINDER, Notification.CATEGORY_EVENT, Notification.CATEGORY_ALARM,
+        )
+        val OFFERS = setOf(Notification.CATEGORY_PROMO, Notification.CATEGORY_RECOMMENDATION)
+    }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var pending: Job? = null
 
@@ -121,6 +128,10 @@ class NotesListener : NotificationListenerService() {
                 ongoing = sbn.isOngoing || !sbn.isClearable || flags and Notification.FLAG_FOREGROUND_SERVICE != 0,
                 silent = ranking != null && ranking.getRanking(sbn.key, rank) && rank.importance < NotificationManager.IMPORTANCE_DEFAULT,
                 summary = flags and Notification.FLAG_GROUP_SUMMARY != 0,
+                // From a person (a chat, a call, a mail, a reminder you set): an offer or a "you may like" never is.
+                personal = sbn.notification?.category in PERSONAL ||
+                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ranking != null && ranking.getRanking(sbn.key, rank) && rank.isConversation),
+                offer = sbn.notification?.category in OFFERS,
             )
         }, self = packageName))
     }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Builds dist/Orbit.exe (Windows x64), dist/Orbit-arm64.exe, dist/Orbit-mac.zip and dist/Orbit.dmg (macOS,
+# Builds dist/Orbithread.exe (Windows x64), dist/Orbithread-arm64.exe, dist/Orbithread-mac.zip and dist/Orbithread.dmg (macOS,
 # universal; see mac/build.sh) from WSL/Linux. Needs Go, go-winres, unzip and genisoimage.
 #
 # The build is plain and reproducible on purpose (docs/TRANSPARENCY.md, "The binary"): no packer, no obfuscation,
@@ -33,7 +33,7 @@ rm -f ../dist/orbit-update.json ../dist/orbit-update.sig ../dist/SHA256SUMS # wo
 # toolchain in the output. -w drops DWARF debug info only; the symbol table stays (no -s), so the exe looks like
 # what it is - an ordinary Go program - to anyone (or any scanner) inspecting it.
 for arch in amd64 arm64; do
-  out=../dist/Orbit.exe; [ "$arch" = arm64 ] && out=../dist/Orbit-arm64.exe
+  out=../dist/Orbithread.exe; [ "$arch" = arm64 ] && out=../dist/Orbithread-arm64.exe
   GOOS=windows GOARCH=$arch CGO_ENABLED=0 "$GO" build -trimpath -buildvcs=false \
     -ldflags "-w -H windowsgui -X main.version=$VERSION" -o "$out" ./cmd/orbit
 done
@@ -47,9 +47,9 @@ if [ -z "${ORBIT_SIGN_CERT:-}" ] && [ -n "${ORBIT_SIGN_CERT_BASE64:-}" ]; then
 fi
 if [ -n "${ORBIT_SIGN_CERT:-}" ]; then
   if command -v osslsigncode >/dev/null; then
-    for exe in ../dist/Orbit.exe ../dist/Orbit-arm64.exe; do
+    for exe in ../dist/Orbithread.exe ../dist/Orbithread-arm64.exe; do
       osslsigncode sign -pkcs12 "$ORBIT_SIGN_CERT" -pass "${ORBIT_SIGN_PASS:-}" -h sha256 \
-        -n "Orbit" -i "$ORBIT_URL" -t "${ORBIT_SIGN_TIMESTAMP:-http://timestamp.digicert.com}" \
+        -n "Orbithread" -i "$ORBIT_URL" -t "${ORBIT_SIGN_TIMESTAMP:-http://timestamp.digicert.com}" \
         -in "$exe" -out "$exe.signed"
       mv "$exe.signed" "$exe"
     done
@@ -65,6 +65,6 @@ fi
 # on a Mac.
 VERSION="$VERSION" ORBIT_URL="$ORBIT_URL" GO="$GO" ./mac/build.sh ../dist
 
-(cd ../dist && sha256sum Orbit.exe Orbit-arm64.exe Orbit-mac.zip Orbit.dmg >SHA256SUMS)
-ls -lh ../dist/Orbit*.exe ../dist/Orbit-mac.zip ../dist/Orbit.dmg
+(cd ../dist && sha256sum Orbithread.exe Orbithread-arm64.exe Orbithread-mac.zip Orbithread.dmg >SHA256SUMS)
+ls -lh ../dist/Orbithread*.exe ../dist/Orbithread-mac.zip ../dist/Orbithread.dmg
 cat ../dist/SHA256SUMS

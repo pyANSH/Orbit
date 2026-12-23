@@ -6,7 +6,7 @@
   // Modes: 'screen' (the Orbit window, toolbar), 'app' (one shared window in a window of its own shape, no chrome),
   // 'full' (borderless over the monitor). Typing goes through a hidden textarea (IME, dictation, Ctrl+V) unless the
   // keyboard is captured natively (/api/app/keys); Ctrl+Alt shortcuts arrive from either side.
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import Icon from '../components/Icon.svelte';
   import Menu, { type Item } from '../components/Menu.svelte';
   import { api, enc, hooks, post, type ApiError } from '../lib/api';
@@ -15,8 +15,10 @@
   import { appShortcut, pref, screenShortcut, setPref } from '../lib/prefs';
   import { isPinned, noteApp, togglePin } from '../lib/shortcuts.svelte';
   import { host } from '../lib/session.svelte';
-  import { byId, sendDropTo } from '../lib/store.svelte';
+  import { byId, selfId, sendDropTo } from '../lib/store.svelte';
   import { closeSheet, toast } from '../lib/ui.svelte';
+  import { pcCamBusy, pcCamFor, pcCamLabel, pcCamPick, pcCamSaid, pcCamShown } from '../lib/webcam';
+  import { pcCam, setPcCam, watchPcCam } from '../lib/webcam.svelte';
   import { streamFormat, grabOf, type Grab,
     BTN, PRESETS, PRESET_ORDER, SCR_KEYS, SHORTCUT_KEYS, appBox, canvasBox, cursorCss, cursorPng, filterWins, fitSize, inputQueue, isCtl, keyEvent,
     nextPreset, presetOf, rememberedWindow, shortcutAction, shortcutCap, shortcutFor, shortcutLabel, streamScale, takePart, tileParser, videoParser,
@@ -28,6 +30,15 @@
   let { id, pop = false, take = '' }: { id: string; pop?: boolean; take?: string } = $props();
   const d = $derived(byId(id));
   const name = $derived(nameOf(d) || 'the other PC');
+  // this PC's camera as that PC's webcam (PROTOCOL 29.8); it goes on when this window closes, as its device page shows
+  const camFor = $derived(pcCamFor(d, selfId())), cam = $derived(pcCam(id));
+  $effect(() => { if (camFor) return watchPcCam(id); });
+  let camWas = untrack(() => pcCam(id).phase);
+  $effect(() => {
+    const said = pcCamSaid(camWas, cam, name);
+    if (said) toast(said, { error: cam.phase === 'error' });
+    camWas = cam.phase;
+  });
 
   type Mode = 'screen' | 'app' | 'full';
   let mons = $state<{ width: number; height: number; primary: boolean }[]>([]), mon = $state(0);
@@ -163,7 +174,7 @@
         if (video && res.status === 404 && win) { const a = win.app; clearWin(); toast(`${a || 'That window'} isn’t open on ${name} any more`); return void stream(s, again, takeover); }
         if (res.status === 401 && j?.error === 'unauthorized') hooks.lost();
         if (again && [403, 404, 410].includes(res.status)) return void start(); // the session ended with the last stream
-        throw new Error(j?.error || `Orbit couldn’t do that (${res.status}). Try again.`);
+        throw new Error(j?.error || `Orbithread couldn’t do that (${res.status}). Try again.`);
       }
       const reader = res.body!.getReader(), ct = res.headers.get('content-type') || '';
       let first: ReadableStreamReadResult<Uint8Array> | null = await reader.read(); // the format by its type, else by its first bytes (an older relay may relabel it)
@@ -196,7 +207,7 @@
         ctl = null; session = ''; live = false; say('The screen session ended.', { err: true, retry: 'Reconnect' });
       }
     } catch (e) {
-      if (!c.signal.aborted && !handing) { if (ctl === c) ctl = null; session = ''; live = false; say((e as Error).name === 'TypeError' ? 'Can’t reach Orbit' : (e as Error).message, { err: true, retry: 'Reconnect' }); }
+      if (!c.signal.aborted && !handing) { if (ctl === c) ctl = null; session = ''; live = false; say((e as Error).name === 'TypeError' ? 'Can’t reach Orbithread' : (e as Error).message, { err: true, retry: 'Reconnect' }); }
     } finally { if (ctl === c || !ctl) clearInterval(tickT); }
   }
   function ready() {
@@ -295,7 +306,7 @@
     }
     if (i.held === true && Date.now() - heldTold > 20_000) { // a game holds the pointer: Orbit stops sending (PROTOCOL 48.4)
       heldTold = Date.now();
-      toast(`A game or another program on ${name} is holding the pointer, so Orbit can’t control it. Close it there to go on.`, { error: true });
+      toast(`A game or another program on ${name} is holding the pointer, so Orbithread can’t control it. Close it there to go on.`, { error: true });
     }
     if (typeof i.lat === 'number') st.lat = Math.round(i.lat);
     if (typeof i.fps === 'number') st.efps = Math.round(i.fps);
@@ -844,8 +855,12 @@
       <button type="button" class="ib sm" bind:this={keysBtn} onclick={() => (menu = menu === 'keys' ? '' : 'keys')} aria-label="Keys: Win, Alt+Tab and more" aria-haspopup="menu"><Icon name="keyboard" size={15} /></button>
       <button type="button" class="ib sm" disabled={!session} onclick={pasteClip} aria-label={`Paste ${host.here}’s clipboard there`}><Icon name="clipboard" size={15} /></button>
     {/if}
-    <button type="button" class="ib sm" onclick={toOrbit} aria-label={pop ? 'Show Orbit' : canPop ? 'Back to Orbit: open this screen in a new window' : 'Back to Orbit: close this screen'}
-      title={pop ? 'Show Orbit · Ctrl+Alt+O' : canPop ? 'Open in a new window, back to Orbit · Ctrl+Alt+O' : 'Close the screen, back to Orbit · ⌃⌥O'}><Icon name="orbit" size={15} /></button>
+    {#if camFor && pcCamShown(cam)}
+      <button type="button" class="ib sm" class:on={cam.phase === 'on'} disabled={pcCamBusy(cam)} aria-busy={pcCamBusy(cam)} aria-pressed={cam.phase === 'on'} onclick={() => setPcCam(id, name, cam.phase !== 'on')}
+        aria-label={pcCamLabel(name, host.here)} title={cam.phase === 'on' ? pcCamPick(name) : pcCamLabel(name, host.here)}>{#if pcCamBusy(cam)}<span class="spin"></span>{:else}<Icon name="webcam" size={15} />{/if}</button>
+    {/if}
+    <button type="button" class="ib sm" onclick={toOrbit} aria-label={pop ? 'Show Orbithread' : canPop ? 'Back to Orbithread: open this screen in a new window' : 'Back to Orbithread: close this screen'}
+      title={pop ? 'Show Orbithread · Ctrl+Alt+O' : canPop ? 'Open in a new window, back to Orbithread · Ctrl+Alt+O' : 'Close the screen, back to Orbithread · ⌃⌥O'}><Icon name="orbit" size={15} /></button>
     <button type="button" class="ib sm" onclick={toggleFull} aria-label={mode === 'full' ? 'Exit full screen' : 'Full screen'} title="Full screen · Ctrl+Alt+Enter"><Icon name={mode === 'full' ? 'shrink' : 'expand'} size={15} /></button>
     <button type="button" class="ib sm" bind:this={moreBtn} onclick={() => (menu = menu === 'more' ? '' : 'more')} aria-label="More options" aria-haspopup="menu"><Icon name="ellipsis" size={15} /></button>
     <button type="button" class="ib sm bye" onclick={() => closeSheet()} aria-label="Disconnect" title="Disconnect · Ctrl+Alt+X"><Icon name="close" size={15} /></button>

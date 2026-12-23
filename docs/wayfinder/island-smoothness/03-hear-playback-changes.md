@@ -1,6 +1,6 @@
 ---
 id: 03
-title: How can Orbit hear Music and Spotify playback changes instantly?
+title: How can Orbithread hear Music and Spotify playback changes instantly?
 labels: [wayfinder:research]
 status: closed
 assignee: claude
@@ -9,7 +9,7 @@ blocked_by: []
 
 ## Question
 
-Today Orbit polls Music and Spotify by spawning `osascript` (cached for 1.5 s in `media_darwin.go`, read through a 2 s cache in `server/media.go`). What can tell Orbit the moment playback changes, and what does it carry?
+Today Orbithread polls Music and Spotify by spawning `osascript` (cached for 1.5 s in `media_darwin.go`, read through a 2 s cache in `server/media.go`). What can tell Orbithread the moment playback changes, and what does it carry?
 
 Find out:
 
@@ -19,11 +19,11 @@ Find out:
 
 ## Resolution
 
-Stop polling. Listen for the playback notifications, and read only position and artwork with AppleScript compiled once inside Orbit.
+Stop polling. Listen for the playback notifications, and read only position and artwork with AppleScript compiled once inside Orbithread.
 
 - On macOS 27.2, Music posts `com.apple.Music.playerInfo` for play, pause, skips, shuffle and media keys. It carries state, title, artist, album and duration (ms), but no position or artwork, and no persistent id for tracks outside the library. Seeks and volume changes post nothing.
-- Listening needs no permission and works through `agent/internal/cocoa` (a throwaway Go probe received it on the main thread). Register with "deliver immediately", because Orbit is a background app.
-- The notification arrives 20 to 50 ms before AppleScript sees the change. Music itself reports 480 to 690 ms after a media key and 0.8 to 1.0 s after an AppleScript pause; Orbit cannot see the change before Music reports it.
+- Listening needs no permission and works through `agent/internal/cocoa` (a throwaway Go probe received it on the main thread). Register with "deliver immediately", because Orbithread is a background app.
+- The notification arrives 20 to 50 ms before AppleScript sees the change. Music itself reports 480 to 690 ms after a media key and 0.8 to 1.0 s after an AppleScript pause; Orbithread cannot see the change before Music reports it.
 - AppleScript compiled once in-process reads position in about 10 ms (20 ms from Go) and 493 KB of artwork in about 10 ms, against about 200 ms per `osascript` spawn. Same Automation permission; release builds already have the Apple Events entitlement.
 - In the agent, the device feed's 250 ms coalescing window eats most of the budget. A notification clears both media caches and wakes the Island directly.
 - Result: the Island shows a change about 50 ms after Music reports it.

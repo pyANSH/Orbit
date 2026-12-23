@@ -23,14 +23,14 @@ packages. It has no analytics, ads or crash reporting of its own.
 
 | Data | What happens | Collected? |
 |---|---|---|
-| Camera | Pairing QR code read on the iPhone; with the user's OK, video to one paired PC while Orbit is open | No: on the iPhone, or to the user's own PC |
+| Camera | Pairing QR code read on the iPhone; with the user's OK, video to one paired PC while Orbithread is open | No: on the iPhone, or to the user's own PC |
 | Microphone (audio) | Sent to one paired PC while the user uses the iPhone as its microphone | No: to the user's own PC |
 | Calendar | With Calendar on: the next 24 hours of events go to the user's paired PCs | No: to the user's own PCs |
 | Photos (screenshots) | With *Screenshots to your PCs* on: new screenshots go to the PC the user chose | No: to the user's own PC |
-| Clipboard text | With clipboard sync on, while Orbit is open | No: to the user's own PCs |
+| Clipboard text | With clipboard sync on, while Orbithread is open | No: to the user's own PCs |
 | Files and links the user sends | To the PC the user picks | No: to the user's own PC |
 | Battery level | To the user's paired PCs | No: to the user's own PCs |
-| Push token, pair addresses | With *Notifications while closed* on: to the push relay the user typed, which passes sealed pushes to Apple | See below |
+| Push tokens (notifications, and calls if turned on), pair addresses | With *Notifications while closed* on: to the push relay the user typed, which passes sealed pushes to Apple | See below |
 | Crash reports | Apple passes them on only if the user shares analytics with developers, or in TestFlight | See below |
 
 Not used: location, contacts, health, purchases, browsing history, search history, advertising identifier.
@@ -45,12 +45,12 @@ Not used: location, contacts, health, purchases, browsing history, search histor
   ([DATA-DELETION.md](DATA-DELETION.md)).
 
 **Push relay: not declared.** The maintainer runs no relay, and the app has no relay address built in: the user types
-the address of one they or someone they trust runs. What that relay keeps (the iPhone's push token, one pair address
+the address of one they or someone they trust runs. What that relay keeps (the iPhone's push tokens, one pair address
 per PC and when it was last used) never reaches the developer, so it isn't the developer's collection. If the
 maintainer ever runs a relay, declare *Identifiers → Device ID* (App Functionality, not linked to the user, not used
 for tracking), and update the privacy manifest and [PRIVACY.md](../PRIVACY.md).
 
-**Crash reports: not declared.** Orbit has no crash reporting of its own. Apple gathers the reports, from users who
+**Crash reports: not declared.** Orbithread has no crash reporting of its own. Apple gathers the reports, from users who
 share analytics and from TestFlight. Apple's [App privacy details](https://developer.apple.com/app-store/app-privacy-details/)
 say "You are not responsible for disclosing data collected by Apple", but also ask you to indicate data you collect
 about your app from Apple's services, and they don't name crash reports. If App Store Connect or App Review asks for
@@ -61,7 +61,8 @@ them, declare *Diagnostics → Crash Data*: purpose App Functionality, not linke
 Apple asks for a `PrivacyInfo.xcprivacy` with a reason for each "required reason" API an app uses. The app has
 `ios/Privacy/App/PrivacyInfo.xcprivacy`; the widgets and the share extension share
 `ios/Privacy/Extension/PrivacyInfo.xcprivacy`, which has the user defaults row only. The notification service
-extension uses none of these APIs, so it has no manifest. Both files say no tracking and no tracking domains.
+extension uses none of these APIs, and its `ios/Privacy/Push/PrivacyInfo.xcprivacy` says so. All three say no tracking
+and no tracking domains.
 
 | API category | Reason | Where |
 |---|---|---|
@@ -79,13 +80,13 @@ desktop app's data flows are in [PRIVACY.md](../PRIVACY.md) and [TRANSPARENCY.md
 Suggested answers, for the maintainer to check before the Mac build goes to the Mac App Store:
 
 - **Data collection:** none by us. The optional features below send data only to a service the user set up, with the
-  user's own account or key, and we can't get at any of it. Orbit's code includes no analytics, advertising or other
+  user's own account or key, and we can't get at any of it. Orbithread's code includes no analytics, advertising or other
   vendor's SDK, which is what Apple means by "third-party partners".
 - **Tracking:** no.
 
 | Optional feature | Where the data goes | Counted as collected by us? |
 |---|---|---|
-| Claude features (Ask Claude, dictation cleanup, meetings) | Claude Code on the user's Mac, then Anthropic, under the user's account | No |
+| Claude features (Ask Claude, dictation cleanup, meetings) | Claude Code on the user's Mac, or on another of their paired computers if they chose one, then Anthropic, under the user's account | No |
 | Home: Tuya | Tuya's cloud, with the user's own cloud project | No |
 | Home: Google Drive | The user's Drive, with the user's own OAuth client | No |
 | Home: Home Assistant | The address the user typed | No |

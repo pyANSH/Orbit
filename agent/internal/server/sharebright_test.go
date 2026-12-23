@@ -168,7 +168,9 @@ func TestBrightKeysFollowThePointer(t *testing.T) {
 // the next start, forgotten at full, and no picture stays darkened with the switch off.
 func TestBrightDimIsRemembered(t *testing.T) {
 	oStep, oOwn, oDim, oAfter, oWatch := brightStep, brightOwn, brightDim, brightSaveAfter, brightWatch
-	t.Cleanup(func() { brightStep, brightOwn, brightDim, brightSaveAfter, brightWatch = oStep, oOwn, oDim, oAfter, oWatch })
+	t.Cleanup(func() {
+		brightStep, brightOwn, brightDim, brightSaveAfter, brightWatch = oStep, oOwn, oDim, oAfter, oWatch
+	})
 	brightWatch = func(func(bool) bool) (func(), error) { return func() {}, nil }
 	brightSaveAfter = 60 * time.Millisecond
 	brightOwn = func() bool { return false }

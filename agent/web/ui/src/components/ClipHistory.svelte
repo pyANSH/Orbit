@@ -73,7 +73,7 @@
           </li>
         {/each}
       </ul>
-      {#if st}<p class="hint">{st.stored ? 'Kept encrypted for your account on this computer.' : 'Kept in memory only: gone when Orbit quits.'} Selected text: copy it, then “Send clipboard to…” in the tray or Ctrl+K. <button type="button" class="link" onclick={() => setOn(false)}>Turn off</button></p>{/if}
+      {#if st}<p class="hint">{st.stored ? 'Kept encrypted for your account on this computer.' : 'Kept in memory only: gone when Orbithread quits.'} Selected text: copy it, then “Send clipboard to…” in the tray or Ctrl+K. <button type="button" class="link" onclick={() => setOn(false)}>Turn off</button></p>{/if}
     {/if}
   </div>
 </Sheet>

@@ -164,6 +164,7 @@ type phoneSess struct {
 	x, y     float64
 	buttons  uint8
 	hiddenAt time.Time
+	sized    int // the pointer size this connection was told (the goroutine that writes the pointer only)
 
 	// the pointer: the newest wish, written by its own goroutine
 	pmu     sync.Mutex
@@ -201,7 +202,7 @@ func (l *phoneLink) open(parent context.Context) (*phoneSess, string, error) {
 	}
 	if err := c.WakePointer(ctx, serial, adb.Package); err != nil {
 		cancel()
-		return nil, "update", fmt.Errorf("the Orbit app on the phone has no pointer yet: %w", err)
+		return nil, "update", fmt.Errorf("the Orbithread app on the phone has no pointer yet: %w", err)
 	}
 	if err := c.AllowOverlay(ctx, serial, adb.Package); err != nil {
 		logf("sharemouse: %s: appops: %v", l.dev.Name, err) // the first "m" says whether it matters
@@ -234,7 +235,7 @@ func (l *phoneLink) open(parent context.Context) (*phoneSess, string, error) {
 	case a := <-ps.caps:
 		if f := strings.Fields(a); !containsAll(f, "pointer", "keys") {
 			ps.close()
-			return nil, "update", errors.New("the Orbit app on the phone is too old for the shared mouse")
+			return nil, "update", errors.New("the Orbithread app on the phone is too old for the shared mouse")
 		}
 	case <-time.After(phoneCapsWait):
 		ps.close()
@@ -384,6 +385,7 @@ func (ps *phoneSess) connectPointer(rewake bool) error {
 			return err
 		}
 	}
+	ps.sized = 0 // a new connection starts with the phone's own size
 	ps.pmu.Lock()
 	old, port := ps.conn, ps.port
 	ps.conn = nil
@@ -452,8 +454,24 @@ func (ps *phoneSess) writePointer(l string) error {
 	return err
 }
 
+// writeSize tells the app how big to draw the pointer, when that changed ("s N", before the "m" it holds for).
+func (ps *phoneSess) writeSize() {
+	if n := int(ps.l.s.smState().ptr.now.Load()); n != ps.sized && ps.writePointer("s "+strconv.Itoa(n)) == nil {
+		ps.sized = n
+	}
+}
+
+// resize draws the pointer again in the size that holds now.
+func (ps *phoneSess) resize() {
+	select {
+	case ps.kick <- struct{}{}:
+	default:
+	}
+}
+
 // firstM sends the connection's first "m" and reads the app's answer: ok, or why it can't draw.
 func (ps *phoneSess) firstM(x, y float64) (string, bool) {
+	ps.writeSize()
 	if err := ps.writePointer("m " + unit(x) + " " + unit(y)); err != nil {
 		return err.Error(), false
 	}
@@ -500,6 +518,7 @@ func (ps *phoneSess) pointerLoop() {
 		}
 		l := "h"
 		if w.visible {
+			ps.writeSize()
 			l = "m " + unit(w.x) + " " + unit(w.y)
 		}
 		if err := ps.writePointer(l); err != nil && w.visible {
@@ -559,17 +578,28 @@ func (l *phoneLink) Enter(pos sharemouse.FPoint) bool {
 	ps.point(x, y, true, now.Sub(ps.hiddenAt) >= phoneRewake)
 	go func() {
 		if text, ok := l.s.shareClipOut(l.dev); ok {
-			ps.clipMu.Lock()
-			defer ps.clipMu.Unlock()
-			b, _ := json.Marshal(clampShareText(text))
-			ps.line("clip set " + string(b))
-			select {
-			case <-ps.clips:
-			case <-time.After(phoneClipWait):
-			}
+			ps.clipSet(text)
 		}
 	}()
 	return true
+}
+
+func (ps *phoneSess) clipSet(text string) {
+	ps.clipMu.Lock()
+	defer ps.clipMu.Unlock()
+	b, _ := json.Marshal(clampShareText(text))
+	ps.line("clip set " + string(b))
+	select {
+	case <-ps.clips:
+	case <-time.After(phoneClipWait):
+	}
+}
+
+// giveClip hands over text that came after the mouse did.
+func (l *phoneLink) giveClip(text string) {
+	if ps := l.session(); ps != nil && !ps.broken.Load() {
+		go ps.clipSet(text)
+	}
 }
 
 func (l *phoneLink) Move(pos sharemouse.FPoint, buttons uint8) {

@@ -234,7 +234,7 @@ class ControlCaptureService : Service() {
                 }
                 if (r is ApiResult.Err && !stopped) why = when (r.code) {
                     0 -> null // the PC ended the upload (the viewer closed), or the link dropped
-                    404 -> "Update Orbit on $pcName to see this phone through the app"
+                    404 -> "Update Orbithread on $pcName to see this phone through the app"
                     else -> r.message
                 }
             }

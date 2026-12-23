@@ -80,7 +80,7 @@ type rig struct {
 func newRig(state string) *rig {
 	r := &rig{clock: newClock(), src: &fakeSource{}, sink: &fakeSink{}}
 	r.m = New(r.clock, r.src, func() (Point, error) { return Park(twoScreens) }, nil)
-	l := Links(twoScreens, []Place{{"phone", 0, Left, 240}}, map[string]Size{"phone": {432, 960}})[0]
+	l := Links(twoScreens, []Place{{"phone", 0, Left, 240, ""}}, map[string]Size{"phone": {432, 960}})[0]
 	r.t = Target{Link: l, Sink: r.sink, State: state, Knock: func() { r.knock++ }}
 	r.m.SetTargets([]Target{r.t})
 	return r

@@ -106,7 +106,7 @@ object SettingsCats {
         SettingsCat(page(Features.ALERTS), "Battery and left-behind", R.drawable.ic_battery, PAGES, "battery alerts low charged"),
         SettingsCat(page(Features.SYNC), "Sync and automation", R.drawable.ic_refresh, PAGES, "media pause others"),
         SettingsCat(page(Features.CALENDAR), "Calendar", R.drawable.ic_table, PAGES, "meetings events"),
-        SettingsCat(page(Features.NOTES), "Orbit Notes", R.drawable.ic_notes, PAGES, "notes"),
+        SettingsCat(page(Features.NOTES), "Orbithread Notes", R.drawable.ic_notes, PAGES, "notes"),
         SettingsCat(page(Features.MEETINGS), "Meetings", R.drawable.ic_meetings, PAGES, "meetings calls transcripts recordings minutes"),
         SettingsCat(page(Features.AGENTS), "AI agents", R.drawable.ic_terminal, PAGES, "ai agents claude codex mcp calls"),
         SettingsCat(page(Features.HOME), "Home", R.drawable.ic_plug, PAGES, "smart home lights plugs cameras clips routines tuya"),
@@ -116,7 +116,7 @@ object SettingsCats {
 
     // Ids are deep links too ("modules", "labs"…), so an id keeps its meaning when its label changes.
     val ALL = listOf(
-        SettingsCat(ORBIT_OFF, "Turn Orbit off", R.drawable.ic_power, "", "power stop everything"),
+        SettingsCat(ORBIT_OFF, "Turn Orbithread off", R.drawable.ic_power, "", "power stop everything"),
         SettingsCat(FEATURES, "Features", R.drawable.ic_sparkles, "", "switches"),
         SettingsCat(GENERAL, "General", R.drawable.ic_phone, "", "this phone device name battery background widget"),
         SettingsCat(LOOK, "Appearance", R.drawable.ic_show, "", "look theme colour color dark light customise customize home"),
@@ -155,7 +155,7 @@ object SettingsCats {
         Features.ALERTS to listOf("low-battery", "full-battery", "left-behind", "location"),
         Features.CALENDAR to listOf("calendar"),
         Features.CLIPBOARD to listOf("clip-sync"),
-        Features.AGENTS to listOf("full-screen-calls", "priority-calls"),
+        Features.AGENTS to listOf("full-screen-calls", "priority-calls", "read-calls"),
     ).flatMap { (f, ids) -> ids.map { it to f } }.toMap()
 
     /** A feature's settings that are on a page of another kind: left-behind alerts are one of the built-in automations. */
@@ -167,7 +167,7 @@ object SettingsCats {
     /** Every setting the search finds; the label (or anchor) is the title of the row it scrolls to. */
     private val ENTRIES = listOf(
         // Never a feature's: found whatever is off (FeatureTableTest).
-        item("orbit-off", ORBIT_OFF, "Turn Orbit off", "turn on power pause stop everything flight airplane quiet"),
+        item("orbit-off", ORBIT_OFF, "Turn Orbithread off", "turn on power pause stop everything flight airplane quiet"),
         item("features", FEATURES, "Features", "turn on off switch calls notifications remote screen clipboard screenshots files find media alerts sync calendar notes agents"),
         item("name", GENERAL, "Name", "rename phone"),
         item("report", GENERAL, "Share battery and network", "report state"),
@@ -175,7 +175,7 @@ object SettingsCats {
         item("battery-opt", GENERAL, "Battery", "optimisation optimization unrestricted doze"),
         item("post-notifs", GENERAL, "Notifications", "allow post rings"),
         item("widget", GENERAL, "Widget devices", "widget home screen order"),
-        item("orbit-saver", GENERAL, "Orbit power saver", "eco save power battery energy low power refresh animations saver"),
+        item("orbit-saver", GENERAL, "Orbithread power saver", "eco save power battery energy low power refresh animations saver"),
         item("setup", GENERAL, "Run setup again", "onboarding welcome"),
         item("theme", LOOK, "Theme", "dark light system mode"),
         item("reduce-motion", LOOK, "Reduce motion", "animations"),
@@ -185,8 +185,8 @@ object SettingsCats {
         item("location", TRIGGERS, "Location", "gps background last seen left behind"),
         item("y-dnd", MISC, "Do Not Disturb on every device", "dnd quiet sync silent"),
         item("permissions", PERMS, "Permissions", "allow grant access location microphone camera sms notification nearby bluetooth contacts calendar photos revoke"),
-        item("lock", PERMS, "Lock Orbit", "pin password fingerprint face biometric"),
-        item("lock-actions", PERMS, "Also for power actions & screen control", "shut down restart sign out", anchor = "Lock Orbit"),
+        item("lock", PERMS, "Lock Orbithread", "pin password fingerprint face biometric"),
+        item("lock-actions", PERMS, "Also for power actions & screen control", "shut down restart sign out", anchor = "Lock Orbithread"),
         item("scan", PAIR, "Scan a pairing code", "qr pc phone camera"),
         item("phone-code", PAIR, "Show this phone's code", "pair phone qr"),
         item("add-device", PAIR, "Add a device", "bluetooth nas address earbuds watch tag other"),
@@ -200,13 +200,14 @@ object SettingsCats {
         item("otp", MODULES, "Sync codes", "otp 2fa sms one-time codes forward"),
         item("other-notifs", MODULES, "Show other devices' notifications", "mirror other phone", anchor = "Notifications"),
         item("m-remote", MODULES, "Remote control", "trackpad keyboard mouse"),
-        item("notif-list", MODULES, "Notifications in Orbit", "list inbox received mirrored alerts clear dismiss"),
+        item("notif-list", MODULES, "Notifications in Orbithread", "list inbox received mirrored alerts clear dismiss"),
         item("low-battery", ALERTS, "Low battery", "battery alert"),
         item("full-battery", ALERTS, "Fully charged", "charge 100"),
         item("calendar", CALENDAR, "Show my calendar on my PCs", "meetings events island join"),
         item("clip-sync", CLIPS, "Clipboard sync", "copy paste"),
         item("full-screen-calls", AGENT_CALLS, "Full-screen calls", "lock screen"),
         item("priority-calls", AGENT_CALLS, "Priority calls through Do Not Disturb", "dnd silent alarm"),
+        item("read-calls", AGENT_CALLS, "Read questions aloud", "voice speak text to speech earpiece agent call yes send"),
         item("home-network", CONN, "Home network", "lan wifi local"),
         item("home-wifi", CONN, "Home Wi-Fi", "home away smart triggers wifi automation rules"),
         item("tailscale", CONN, "Away from home", "tailscale vpn tailnet anywhere remote"),
@@ -236,7 +237,7 @@ object SettingsCats {
      */
     private val MOVED_ROWS: Map<String, Pair<String, String?>> = mapOf(
         SCREEN to (page(Features.SCREEN) to "Control from your PC"),
-        LOCK to (PERMS to "Lock Orbit"),
+        LOCK to (PERMS to "Lock Orbithread"),
         SYNC to (MISC to null),
         page(Features.SYNC) to (MISC to null),
         CLIPS to (page(Features.SCREENSHOTS) to null),

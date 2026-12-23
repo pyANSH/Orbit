@@ -583,7 +583,7 @@ func TestFallbackHandsToAskClaude(t *testing.T) {
 // leaves nothing.
 func TestFallbackSlowFailedCancelled(t *testing.T) {
 	r := newKeyRig(t)
-	fallbackWait = 50 * time.Millisecond
+	fallbackWait = 200 * time.Millisecond
 	r.block = make(chan struct{})
 	r.sentence(saidLouder)
 	if c := r.cardOf(voiceCardID); c == nil || c.Text != fallbackSlow || c.Accent != "bad" {

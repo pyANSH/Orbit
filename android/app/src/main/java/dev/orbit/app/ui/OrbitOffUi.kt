@@ -28,14 +28,14 @@ import dev.orbit.app.R
 
 /** The words, kept in one place (docs/FEATURES.md "Turn Orbit off"). */
 object OrbitOffText {
-    const val TITLE = "Orbit is off"
-    const val TURN_OFF = "Turn Orbit off"
-    const val TURN_ON = "Turn Orbit on"
+    const val TITLE = "Orbithread is off"
+    const val TURN_OFF = "Turn Orbithread off"
+    const val TURN_ON = "Turn Orbithread on"
     const val OFF_LINE = "Nothing syncs, shows or makes a sound on this phone until you turn it on."
-    const val ASK = "Turn Orbit off?"
-    const val ASK_LINE = "Orbit stops on this phone: nothing syncs with your devices and nothing shows here. Your PCs see it as off. " +
+    const val ASK = "Turn Orbithread off?"
+    const val ASK_LINE = "Orbithread stops on this phone: nothing syncs with your devices and nothing shows here. Your PCs see it as off. " +
         "It stays off until you turn it on."
-    const val ON_LINE = "Orbit is on. Turn it off to stop everything on this phone."
+    const val ON_LINE = "Orbithread is on. Turn it off to stop everything on this phone."
 }
 
 /** Home while Orbit is off: one line and one button. Settings stays one tap away (it can be read and changed). */

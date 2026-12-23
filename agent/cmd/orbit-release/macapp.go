@@ -31,7 +31,7 @@ type bundleFile struct {
 	data []byte
 }
 
-// macapp writes out (Orbit-mac.zip): Orbit.app with a universal binary made of the two thin darwin builds, its
+// macapp writes out (Orbithread-mac.zip): Orbit.app with a universal binary made of the two thin darwin builds, its
 // Info.plist and icon, and Orbit's licence and the third-party notices in Resources (the copies embedded in the agent,
 // internal/notices). The zip is reproducible: same inputs and mtime, same bytes. Unsigned; agent/mac/sign.sh
 // signs and notarizes it on a Mac.
@@ -60,6 +60,7 @@ func macapp(arm64Path, amd64Path, version, out string, mtime time.Time) error {
 		{"Orbit.app/Contents/Info.plist", 0o644, infoPlist(num, os.Getenv("ORBIT_URL"))},
 		{"Orbit.app/Contents/MacOS/Orbit", 0o755, exe},
 		{"Orbit.app/Contents/Resources/Orbit.icns", 0o644, icns},
+		{"Orbit.app/Contents/Resources/en.lproj/InfoPlist.strings", 0o644, []byte(infoStrings)},
 		{"Orbit.app/Contents/Resources/LICENSE", 0o644, []byte(notices.Licence)},
 		{"Orbit.app/Contents/Resources/THIRD_PARTY_NOTICES.md", 0o644, []byte(notices.ThirdParty)},
 	}
@@ -205,7 +206,7 @@ func infoPlist(version, url string) []byte {
 		url = "https://github.com/pyANSH/Orbit"
 	}
 	return fmt.Appendf(nil, infoPlistTmpl, esc(version), esc(version),
-		esc("Copyright (c) Ayan Shrivastava (@pyANSH) and the Orbit contributors. Open source, see "+url))
+		esc("Copyright (c) Ayan Shrivastava (@pyANSH) and the Orbithread contributors. Open source, see "+url))
 }
 
 func esc(s string) string {
@@ -213,6 +214,14 @@ func esc(s string) string {
 	xml.EscapeText(&b, []byte(s))
 	return b.String()
 }
+
+// infoStrings is the name people see (Finder, Dock, Launchpad, System Settings, the menu bar): Orbithread. The bundle on
+// disk stays Orbit.app, as every version since 3.1 installed it, so an update replaces it in place and keeps its Open at
+// Login entry, its permissions and the paths that agents' hooks and MCP settings hold. macOS shows this name only when
+// LSHasLocalizedDisplayName is set and Info.plist's own CFBundleDisplayName is the bundle's file name.
+const infoStrings = `"CFBundleDisplayName" = "Orbithread";
+"CFBundleName" = "Orbithread";
+`
 
 // LSUIElement: Orbit lives in the menu bar; it turns into a regular app (Dock icon) while its window is open.
 const infoPlistTmpl = `<?xml version="1.0" encoding="UTF-8"?>
@@ -254,6 +263,8 @@ const infoPlistTmpl = `<?xml version="1.0" encoding="UTF-8"?>
 	</array>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
+	<key>LSHasLocalizedDisplayName</key>
+	<true/>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>
@@ -263,19 +274,19 @@ const infoPlistTmpl = `<?xml version="1.0" encoding="UTF-8"?>
 	<key>NSHumanReadableCopyright</key>
 	<string>%s</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Orbit reads and controls what Music or Spotify is playing, and asks System Events to shut down or restart when you choose that from your phone.</string>
+	<string>Orbithread reads and controls what Music or Spotify is playing, and asks System Events to shut down or restart when you choose that from your phone.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Orbit reaches your phone over Bluetooth when there is no network, and shows which of your Bluetooth accessories are connected to this Mac.</string>
+	<string>Orbithread reaches your phone over Bluetooth when there is no network, and shows which of your Bluetooth accessories are connected to this Mac.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Orbit finds your phone and talks to it over your local network.</string>
+	<string>Orbithread finds your phone and talks to it over your local network.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Orbit uses your microphone only for voice commands and meetings when you turn them on, and when you send it to another computer as a remote mic.</string>
+	<string>Orbithread uses your microphone only for voice commands and meetings when you turn them on, and when you send it to another computer as a remote mic.</string>
 	<key>NSLocationUsageDescription</key>
-	<string>Orbit records where your Mac is when you turn on Location in Orbit's settings, so you can find it from your other devices.</string>
+	<string>Orbithread records where your Mac is when you turn on Location in Orbithread's settings, so you can find it from your other devices.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Orbit records where your Mac is when you turn on Location in Orbit's settings, so you can find it from your other devices.</string>
+	<string>Orbithread records where your Mac is when you turn on Location in Orbithread's settings, so you can find it from your other devices.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Orbit records where your Mac is when you turn on Location in Orbit's settings, so you can find it from your other devices.</string>
+	<string>Orbithread records where your Mac is when you turn on Location in Orbithread's settings, so you can find it from your other devices.</string>
 </dict>
 </plist>
 `

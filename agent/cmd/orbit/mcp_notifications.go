@@ -25,11 +25,11 @@ func init() {
 
 var mcpNotificationsTool = map[string]any{
 	"name": "notifications",
-	"description": "The notifications that arrived on the user's phone lately, newest first, as Orbit mirrored them to " +
-		"this PC: app, sender or chat name, text, time and device. Orbit cleans them first: one-time codes, phone " +
+	"description": "The notifications that arrived on the user's phone lately, newest first, as Orbithread mirrored them to " +
+		"this PC: app, sender or chat name, text, time and device. Orbithread cleans them first: one-time codes, phone " +
 		"numbers and other long numbers (cards, accounts, orders, tracking), e-mail addresses and everything in a link " +
 		"after its host are removed; names stay. Use it to answer questions like \"what did I miss?\" or \"did Priya " +
-		"message me?\". Don't poll it or call it in a loop. Works only when the user turned it on in Orbit.",
+		"message me?\". Don't poll it or call it in a loop. Works only when the user turned it on in Orbithread.",
 	"inputSchema": schema(map[string]any{
 		"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 50, "default": 20,
 			"description": "How many notifications at most."},
@@ -41,11 +41,11 @@ var mcpNotificationsTool = map[string]any{
 
 // Answers that aren't errors to retry: the user decides (the setting, the feature), or it can't be had from here.
 const (
-	notifsOffText = "The user hasn't let AI agents read their phone notifications. They can turn it on in Orbit: " +
+	notifsOffText = "The user hasn't let AI agents read their phone notifications. They can turn it on in Orbithread: " +
 		"Settings → AI agents → \"Let AI agents read phone notifications\". Don't ask again unless it matters to them."
-	notifsModuleText  = "Phone notifications are turned off in Orbit (Settings → Features), so there are none to read."
-	notifsRemoteText  = "Phone notifications can only be read by an agent on the PC that runs Orbit, not from another machine."
-	notifsPrivateText = "Orbit is in privacy mode (the screen may be shared), so it shares no notifications right now. " +
+	notifsModuleText  = "Phone notifications are turned off in Orbithread (Settings → Features), so there are none to read."
+	notifsRemoteText  = "Phone notifications can only be read by an agent on the PC that runs Orbithread, not from another machine."
+	notifsPrivateText = "Orbithread is in privacy mode (the screen may be shared), so it shares no notifications right now. " +
 		"Try again later if the user asks."
 )
 
@@ -90,7 +90,7 @@ func (s *mcpServer) notificationsTool(ctx context.Context, raw json.RawMessage) 
 	switch {
 	case st == http.StatusOK:
 	case st == http.StatusNotFound:
-		return "", errors.New("This Orbit is too old to share phone notifications. Update Orbit.")
+		return "", errors.New("This Orbithread is too old to share phone notifications. Update Orbithread.")
 	case st == http.StatusForbidden && e.Setting != "":
 		return notifsOffText, nil
 	case st == http.StatusForbidden && e.Error == "module off":
@@ -98,7 +98,7 @@ func (s *mcpServer) notificationsTool(ctx context.Context, raw json.RawMessage) 
 	case st == http.StatusForbidden && strings.Contains(e.Error, "this PC only"):
 		return notifsRemoteText, nil
 	case st == http.StatusTooManyRequests:
-		return "", errors.New("Too many reads: Orbit allows 20 a minute. Use what you already have.")
+		return "", errors.New("Too many reads: Orbithread allows 20 a minute. Use what you already have.")
 	default:
 		return "", refusal(st, b)
 	}
@@ -107,7 +107,7 @@ func (s *mcpServer) notificationsTool(ctx context.Context, raw json.RawMessage) 
 		Private       bool             `json:"private"`
 	}
 	if err := json.Unmarshal(b, &out); err != nil {
-		return "", errors.New("Orbit sent an answer this tool can't read. Update Orbit.")
+		return "", errors.New("Orbithread sent an answer this tool can't read. Update Orbithread.")
 	}
 	switch {
 	case out.Private:
@@ -115,7 +115,7 @@ func (s *mcpServer) notificationsTool(ctx context.Context, raw json.RawMessage) 
 	case len(out.Notifications) == 0 && (q.Has("since") || q.Has("app")):
 		return "No phone notifications match.", nil
 	case len(out.Notifications) == 0:
-		return "No phone notifications since Orbit started on this PC.", nil
+		return "No phone notifications since Orbithread started on this PC.", nil
 	}
 	return notifsBlock(out.Notifications), nil
 }

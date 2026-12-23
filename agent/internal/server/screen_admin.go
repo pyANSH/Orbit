@@ -94,7 +94,7 @@ func (s *Server) warnAdminOpen() bool {
 	}
 	logf("screen: admin mode's helper is set up without a password")
 	s.notify(platform.Note{Security: true, Title: "Admin mode has no password",
-		Text: "Admin mode set up by an older Orbit is still open to programs on this PC. Set a password or remove admin mode in Orbit's Settings."})
+		Text: "Admin mode set up by an older Orbithread is still open to programs on this PC. Set a password or remove admin mode in Orbithread's Settings."})
 	return true
 }
 
@@ -667,11 +667,11 @@ func (s *Server) screenAdminSession(w http.ResponseWriter, r *http.Request) {
 	}
 	pc := s.cfg.Get().Name
 	if in.On && !s.adminReady() {
-		writeErr(w, http.StatusConflict, "Turn on Admin mode once in Orbit on "+pc+" (Settings → Screen sharing)")
+		writeErr(w, http.StatusConflict, "Turn on Admin mode once in Orbithread on "+pc+" (Settings → Screen sharing)")
 		return
 	}
 	if in.On && !s.adminHelper().HasPassword() {
-		writeErr(w, http.StatusConflict, "Set an admin password in Orbit on "+pc+" first (Settings → Screen sharing → Admin mode)")
+		writeErr(w, http.StatusConflict, "Set an admin password in Orbithread on "+pc+" first (Settings → Screen sharing → Admin mode)")
 		return
 	}
 	s.screenMu.Lock()
@@ -779,7 +779,7 @@ func (s *Server) writeAdminAuthErr(w http.ResponseWriter, err error) {
 		logf("screen: admin password locked after too many wrong tries")
 		writeErr(w, http.StatusTooManyRequests, fmt.Sprintf("Too many wrong tries. Try again in %d minutes", screenhelper.WaitMinutes(le.Wait)))
 	case errors.Is(err, screenhelper.ErrNoPassword):
-		writeErr(w, http.StatusConflict, "Set an admin password in Orbit on "+s.cfg.Get().Name+" first (Settings → Screen sharing → Admin mode)")
+		writeErr(w, http.StatusConflict, "Set an admin password in Orbithread on "+s.cfg.Get().Name+" first (Settings → Screen sharing → Admin mode)")
 	case errors.Is(err, screenhelper.ErrChallengeExpired):
 		writeErr(w, http.StatusConflict, "That took too long. Turn on admin mode again")
 	default:

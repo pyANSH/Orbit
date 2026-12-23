@@ -108,6 +108,12 @@ class MainActivity : FragmentActivity() {
         i.getStringExtra(EXTRA_AGENT)?.let { key ->
             vm.openDevice.value = ROUTE_AGENT + key
             i.removeExtra(EXTRA_AGENT)
+            // PROTOCOL 63: from a PC's Morning card, which hears that it was seen here.
+            i.getStringExtra(EXTRA_MORNING)?.let { pc ->
+                i.removeExtra(EXTRA_MORNING)
+                val app = applicationContext
+                lifecycleScope.launch { dev.orbit.app.agent.AgentMorningCard.seen(app, pc, key.substringAfter('/', "").ifEmpty { null }) }
+            }
         }
         // A note to open by its vault path (an agent's checklist): Notes on that note; Back goes Home.
         i.getStringExtra(EXTRA_NOTE)?.takeIf { it.isNotBlank() }?.let { path ->
@@ -123,6 +129,7 @@ class MainActivity : FragmentActivity() {
             i.removeExtra(EXTRA_COMMAND)
         }
         if (i.getStringExtra(EXTRA_TAB) == "Settings") vm.openDevice.value = ROUTE_SETTINGS
+        if (i.getStringExtra(EXTRA_TAB) == TAB_MEETINGS) vm.openDevice.value = ROUTE_MEETINGS
         if (i.getStringExtra(EXTRA_TAB) == TAB_CONTROL) vm.openDevice.value = ROUTE_CONTROL
     }
 
@@ -134,8 +141,13 @@ class MainActivity : FragmentActivity() {
         /** "Control from your PC" (CTRL-CONTRACT 6): the Permissions page at its row. */
         const val TAB_CONTROL = "Control"
         internal const val ROUTE_CONTROL = "\u0000control"
+        /** Meetings (a phone recording's notification: recording, sending, notes ready). */
+        const val TAB_MEETINGS = "Meetings"
+        internal const val ROUTE_MEETINGS = "\u0000meetings"
         /** The agent inbox, on message `pcId/msgId` when one follows ("" = the list). */
         const val EXTRA_AGENT = "agentMsg"
+        /** With [EXTRA_AGENT]: the PC whose Morning card was tapped. */
+        const val EXTRA_MORNING = "agentMorning"
         /** A saved command's Quick id (`cmd:<commandId>:<pcId>`): Home with that command's sheet open. */
         const val EXTRA_COMMAND = "savedCommand"
         internal const val ROUTE_AGENT = "\u0000agent:"
@@ -217,6 +229,7 @@ private fun OrbitRoot(vm: MainViewModel) {
         route = when {
             id == MainActivity.ROUTE_SETTINGS -> SETTINGS
             id == MainActivity.ROUTE_CONTROL -> { permsFromSettings = false; permsFocus = "control"; PERMISSIONS }
+            id == MainActivity.ROUTE_MEETINGS -> MEETINGS
             id.startsWith(MainActivity.ROUTE_AGENT) -> AGENTS + id.removePrefix(MainActivity.ROUTE_AGENT)
             id.startsWith(MainActivity.ROUTE_NOTE) -> HOME_NOTE + id.removePrefix(MainActivity.ROUTE_NOTE)
             else -> DEVICE + id

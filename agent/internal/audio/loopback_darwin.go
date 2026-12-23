@@ -200,7 +200,7 @@ func scShareable() (cocoa.ID, error) {
 	select {
 	case a := <-got:
 		if a.content == 0 {
-			return 0, fmt.Errorf("audio: can't capture this Mac's sound (allow Orbit in System Settings → Privacy & Security → Screen & System Audio Recording): %s", a.err)
+			return 0, fmt.Errorf("audio: can't capture this Mac's sound (allow Orbithread in System Settings → Privacy & Security → Screen & System Audio Recording): %s", a.err)
 		}
 		return a.content, nil
 	case <-time.After(30 * time.Second): // the first time macOS waits for the user's answer

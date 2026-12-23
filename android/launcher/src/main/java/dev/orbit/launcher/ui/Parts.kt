@@ -155,9 +155,9 @@ fun Modifier.pressable(enabled: Boolean = true, haptic: Boolean = true, onLongCl
 
 /** Orbit's glass: the surface colour, see-through enough for the wallpaper to tint it, with a hairline edge. */
 @Composable
-fun Modifier.glass(shape: Shape = RoundedCornerShape(20.dp), tint: Color? = null): Modifier {
+fun Modifier.glass(shape: Shape = RoundedCornerShape(20.dp)): Modifier {
     val c = Orbit.colors
-    return this.clip(shape).background(tint ?: c.surface.copy(alpha = if (c.isDark) 0.62f else 0.72f), shape)
+    return this.clip(shape).background(c.surface.copy(alpha = if (c.isDark) 0.62f else 0.72f), shape)
         .border(1.dp, c.line.copy(alpha = if (c.isDark) 0.7f else 0.9f), shape)
 }
 

@@ -30,7 +30,7 @@ class StepsTest {
         val lan = ApiResult.Err(0, "PC not found on this network", true)
         // Tailscale on, no answer: say so (the home-network text means nothing away from home).
         assertEquals(Steps.NO_ANSWER, Steps.shown(ApiResult.Err(0, OrbitApi.TIMED_OUT, true), lan).message)
-        assertEquals("Orbit isn't running", Steps.shown(ApiResult.Err(0, "Orbit isn't running", true), lan).message)
+        assertEquals("Orbithread isn't running", Steps.shown(ApiResult.Err(0, "Orbithread isn't running", true), lan).message)
         // Tailscale off or not used: the fallback's own reason stays.
         assertEquals(lan, Steps.shown(ApiResult.Err(0, Steps.TAILSCALE_OFF, true), lan))
         assertEquals(lan, Steps.shown(null, lan))

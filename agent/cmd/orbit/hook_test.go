@@ -28,7 +28,7 @@ func TestClaudeEvent(t *testing.T) {
 		in   string
 		want string // the hookPost as JSON; "" = ignored
 	}{
-		{`{"session_id":"s","cwd":"/p","hook_event_name":"SessionStart","source":"startup"}`, `{"event":"start","agent":"Claude Code","session":"s","project":"/p"}`},
+		{`{"session_id":"s","cwd":"/p","hook_event_name":"SessionStart","source":"startup"}`, `{"event":"start","agent":"Claude Code","session":"s","project":"/p","kind":"startup"}`},
 		{`{"session_id":"s","hook_event_name":"UserPromptSubmit","prompt":"hi"}`, `{"event":"prompt","agent":"Claude Code","session":"s","text":"hi"}`},
 		{`{"session_id":"s","hook_event_name":"PreToolUse","tool_name":"Bash"}`, `{"event":"working","agent":"Claude Code","session":"s"}`},
 		{`{"session_id":"s","cwd":"/p","hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"npm test","description":"Run tests"},"permission_suggestions":` + sugg + `}`,
@@ -50,7 +50,7 @@ func TestClaudeEvent(t *testing.T) {
 			`{"event":"needs","agent":"Claude Code","session":"s","kind":"input","text":"Pick a file"}`},
 		{`{"session_id":"s","hook_event_name":"Notification","message":"Signed in","notification_type":"auth_success"}`, ``},
 		{`{"session_id":"s","hook_event_name":"Stop","stop_hook_active":false,"last_assistant_message":"All done."}`, `{"event":"stop","agent":"Claude Code","session":"s","text":"All done."}`},
-		{`{"session_id":"s","hook_event_name":"Stop","stop_hook_active":true,"last_assistant_message":"x"}`, `{"event":"working","agent":"Claude Code","session":"s"}`},
+		{`{"session_id":"s","hook_event_name":"Stop","stop_hook_active":true,"last_assistant_message":"x"}`, `{"event":"working","agent":"Claude Code","session":"s","text":"x","stopActive":true}`},
 		{`{"session_id":"s","hook_event_name":"StopFailure","error":"rate_limit","last_assistant_message":"API Error: Rate limit reached"}`,
 			`{"event":"stop","agent":"Claude Code","session":"s","text":"Stopped: rate_limit"}`},
 		{`{"session_id":"s","hook_event_name":"SessionEnd","reason":"other"}`, `{"event":"end","agent":"Claude Code","session":"s"}`},
@@ -162,13 +162,13 @@ func TestPermissionDecision(t *testing.T) {
 		{agentMsg{State: "answered", Answer: server.PermSession},
 			`{"hookSpecificOutput":{"decision":{"behavior":"allow","updatedPermissions":[{"behavior":"allow","destination":"session","rules":[{"ruleContent":"npm test","toolName":"Bash"}],"type":"addRules"}]},"hookEventName":"PermissionRequest"}}`},
 		{agentMsg{State: "answered", Answer: server.PermDeny, AnsweredBy: "Pixel"},
-			`{"hookSpecificOutput":{"decision":{"behavior":"deny","message":"The user denied this in Orbit (on Pixel). Don't retry it; ask what to do instead if you're unsure."},"hookEventName":"PermissionRequest"}}`},
+			`{"hookSpecificOutput":{"decision":{"behavior":"deny","message":"The user denied this in Orbithread (on Pixel). Don't retry it; ask what to do instead if you're unsure."},"hookEventName":"PermissionRequest"}}`},
 		{agentMsg{State: "answered", Answer: server.PermTerminal}, ``},
 		{agentMsg{State: "answered", Answer: "use pnpm instead", AnsweredBy: "Pixel"}, // typed: a Deny with the user's words
-			`{"hookSpecificOutput":{"decision":{"behavior":"deny","message":"The user didn't allow this. They wrote on Pixel in Orbit: \"use pnpm instead\""},"hookEventName":"PermissionRequest"}}`},
+			`{"hookSpecificOutput":{"decision":{"behavior":"deny","message":"The user didn't allow this. They wrote on Pixel in Orbithread: \"use pnpm instead\""},"hookEventName":"PermissionRequest"}}`},
 		{agentMsg{State: "expired"}, ``},
 		{agentMsg{State: "expired", Fallback: "don't run it"}, // nobody answered while away: the safe default
-			`{"hookSpecificOutput":{"decision":{"behavior":"deny","message":"No answer from the user in Orbit before the question expired; go ahead with your fallback: don't run it."},"hookEventName":"PermissionRequest"}}`},
+			`{"hookSpecificOutput":{"decision":{"behavior":"deny","message":"No answer from the user in Orbithread before the question expired; go ahead with your fallback: don't run it."},"hookEventName":"PermissionRequest"}}`},
 		{agentMsg{State: "dismissed"}, ``},
 	} {
 		if got := string(permissionDecision(c.m, sugg)); got != c.want {
@@ -367,8 +367,8 @@ func TestWriteClaudeSettings(t *testing.T) {
 		t.Fatalf("mode: %v", st.Mode())
 	}
 	b, _ := os.ReadFile(path)
-	if !strings.HasPrefix(string(b), "{\n  \"model\": \"opus\",\n  \"hooks\": {") || strings.Count(string(b), `"/usr/bin/orbit hook"`) != len(claudeHookEvents)-1 ||
-		strings.Count(string(b), `"/usr/bin/orbit hook --wake"`) != 1 || !strings.Contains(string(b), `"asyncRewake": true`) {
+	if !strings.HasPrefix(string(b), "{\n  \"model\": \"opus\",\n  \"hooks\": {") || strings.Count(string(b), `"/usr/bin/orbit hook"`) != len(claudeHookEvents)-2 ||
+		strings.Count(string(b), `"/usr/bin/orbit hook --wake --talk"`) != 1 || strings.Count(string(b), `"/usr/bin/orbit hook --talk"`) != 1 || !strings.Contains(string(b), `"asyncRewake": true`) {
 		t.Fatalf("written: %s", b)
 	}
 	// again: nothing written, no second backup
@@ -415,12 +415,12 @@ func TestHookCommand(t *testing.T) {
 			t.Errorf("%s: %s", in, got)
 		}
 		if !orbitHookRe.MatchString(got) {
-			t.Errorf("%s: not recognised as Orbit's", got)
+			t.Errorf("%s: not recognised as Orbithread's", got)
 		}
 	}
 	for _, other := range []string{"say done", "/opt/orbital hook", "orbit-notify hook", "echo orbit hooks"} {
 		if orbitHookRe.MatchString(other) {
-			t.Errorf("%q taken for Orbit's", other)
+			t.Errorf("%q taken for Orbithread's", other)
 		}
 	}
 	var out bytes.Buffer
@@ -479,9 +479,9 @@ func TestHookInstallWSL(t *testing.T) {
 }
 
 func TestHookContext(t *testing.T) {
-	ans := []byte(`{"presence":"Orbit: the user is back at their PC."}`)
+	ans := []byte(`{"presence":"Orbithread: the user is back at their PC."}`)
 	got := string(hookContext("PostToolUse", ans))
-	want := `{"hookSpecificOutput":{"additionalContext":"Orbit: the user is back at their PC.","hookEventName":"PostToolUse"}}`
+	want := `{"hookSpecificOutput":{"additionalContext":"Orbithread: the user is back at their PC.","hookEventName":"PostToolUse"}}`
 	if got != want {
 		t.Fatalf("PostToolUse: %s", got)
 	}
@@ -497,13 +497,13 @@ func TestHookContext(t *testing.T) {
 	// the other agents: each one's own output for text after a tool result
 	for _, c := range []struct{ src, event, in, want string }{
 		{"codex", "PostToolUse", `{"hook_event_name":"PostToolUse","session_id":"s","tool_name":"shell","cwd":"/p"}`,
-			`{"hookSpecificOutput":{"additionalContext":"Orbit: the user is back at their PC.","hookEventName":"PostToolUse"}}`},
+			`{"hookSpecificOutput":{"additionalContext":"Orbithread: the user is back at their PC.","hookEventName":"PostToolUse"}}`},
 		{"gemini", "gemini:AfterTool", `{"hook_event_name":"AfterTool","session_id":"s","tool_name":"run_shell_command","cwd":"/p"}`,
-			`{"hookSpecificOutput":{"additionalContext":"Orbit: the user is back at their PC.","hookEventName":"AfterTool"}}`},
+			`{"hookSpecificOutput":{"additionalContext":"Orbithread: the user is back at their PC.","hookEventName":"AfterTool"}}`},
 		{"cursor", "cursor:postToolUse", `{"hook_event_name":"postToolUse","conversation_id":"s","tool_name":"Shell","cwd":"/p"}`,
-			`{"additional_context":"Orbit: the user is back at their PC."}`},
+			`{"additional_context":"Orbithread: the user is back at their PC."}`},
 		{"copilot", "copilot:postToolUse", `{"hook_event_name":"postToolUse","sessionId":"s","toolName":"bash","cwd":"/p"}`,
-			`{"additionalContext":"Orbit: the user is back at their PC."}`},
+			`{"additionalContext":"Orbithread: the user is back at their PC."}`},
 	} {
 		var ev hookPost
 		switch c.src {

@@ -176,10 +176,10 @@ object CallActions {
             when {
                 tm == null || !Tel.hasFeature(context) -> "This phone can't make calls"
                 b.action == Msgs.CALL_ANSWER ->
-                    if (!granted(context, Tel.ANSWER)) "Orbit may not answer calls on this phone" else { tm.acceptRingingCall(); null }
+                    if (!granted(context, Tel.ANSWER)) "Orbithread may not answer calls on this phone" else { tm.acceptRingingCall(); null }
                 b.action == Msgs.CALL_DECLINE || b.action == Msgs.CALL_HANGUP -> when {
                     Build.VERSION.SDK_INT < 28 -> "Ending calls needs Android 9 or newer"
-                    !granted(context, Tel.ANSWER) -> "Orbit may not end calls on this phone"
+                    !granted(context, Tel.ANSWER) -> "Orbithread may not end calls on this phone"
                     !tm.endCall() -> "No call to end"
                     else -> null
                 }
@@ -187,7 +187,7 @@ object CallActions {
                     val number = dev.orbit.shared.PhoneNumbers.sanitize(b.number).orEmpty()
                     when {
                         number.isEmpty() -> "Only digits and a leading + are allowed in the number"
-                        !granted(context, CALL_PHONE) -> "Orbit may not place calls on this phone"
+                        !granted(context, CALL_PHONE) -> "Orbithread may not place calls on this phone"
                         else -> {
                             CallWatcher.dialled = number; CallWatcher.dialledAt = System.currentTimeMillis()
                             tm.placeCall(Uri.fromParts("tel", number, null), Bundle()); null

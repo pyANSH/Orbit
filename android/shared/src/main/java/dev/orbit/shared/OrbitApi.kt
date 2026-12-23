@@ -86,7 +86,7 @@ class OrbitApi(
      * so the PC counts the link as a paired device's (PROTOCOL 20.2; unauthenticated links are closed after 15 s).
      */
     suspend fun ping(authed: Boolean = false): ApiResult<Ping> = when (val r = call<Ping>("GET", "/api/ping", null, auth = authed)) {
-        is ApiResult.Ok -> if (r.value.app == "orbit") r else ApiResult.Err(0, "That address isn't running Orbit")
+        is ApiResult.Ok -> if (r.value.app == "orbit") r else ApiResult.Err(0, "That address isn't running Orbithread")
         is ApiResult.Err -> r
     }
 
@@ -604,10 +604,36 @@ class OrbitApi(
 
     suspend fun agentMessages(): ApiResult<AgentMsgList> = vaultGet("/api/agent/messages")
 
+    // Agent sessions (PROTOCOL 42, 62): reading needs "notify", writing "agent_prompt" (off until the user allows it).
+
+    /** The sessions on that PC (404: a PC from before them). */
+    suspend fun agentSessions(): ApiResult<AgentSessionList> = vaultGet("/api/agent/sessions")
+
+    /** One session's page (404: gone, or a PC from before it). */
+    suspend fun agentSession(id: String): ApiResult<SessionView> = vaultGet("/api/agent/sessions/${queryEscape(id)}")
+
+    /**
+     * Writes [text] to a session. [resume]: the user knows it has ended and is continued in the background. 403 = not
+     * allowed for this phone, 409 = it can't be written to now. The PC may ask at its screen first. Never replayed: the
+     * first try may have counted.
+     */
+    suspend fun agentPrompt(session: String, text: String, resume: Boolean): ApiResult<SessionPrompt> =
+        exchange("POST", "/api/agent/prompts", readTimeoutMs = 75_000, idempotent = false,
+            write = jsonBody(encodeJson(SessionPromptRequest(session, text, resume)))) { conn -> decodeVault<SessionPrompt>(conn) }
+
+    /** Takes back a message nobody took yet, or stops its run in the background. */
+    suspend fun agentPromptStop(id: String): ApiResult<Unit> =
+        exchange("DELETE", "/api/agent/prompts/${queryEscape(id)}", readTimeoutMs = 15_000, idempotent = true, write = null) { conn -> readCapped(conn.inputStream, MAX_BODY); Unit }
+
     /** Answers an open question (409: closed meanwhile, or not one of its options). Not replayed: the first try may have counted. */
     suspend fun agentAnswer(id: String, answer: String): ApiResult<AgentMsg> =
         exchange("POST", "/api/agent/messages/${queryEscape(id)}/answer", readTimeoutMs = 15_000, idempotent = false,
             write = jsonBody(encodeJson(AgentAnswerRequest(answer)))) { conn -> decodeVault<AgentMsg>(conn) }
+
+    /** Answers an open form (PROTOCOL 67), one answer per question, all together. Not replayed, like [agentAnswer]. */
+    suspend fun agentAnswers(id: String, answers: List<String>): ApiResult<AgentMsg> =
+        exchange("POST", "/api/agent/messages/${queryEscape(id)}/answer", readTimeoutMs = 15_000, idempotent = false,
+            write = jsonBody(encodeJson(AgentFormAnswerRequest(answers)))) { conn -> decodeVault<AgentMsg>(conn) }
 
     /**
      * Has the PC write down a spoken answer to open question [id]: [pcm] is 16 kHz mono 16-bit PCM, at most
@@ -646,6 +672,10 @@ class OrbitApi(
     suspend fun agentRead(ids: List<String>): ApiResult<Unit> =
         exchange("POST", "/api/agent/messages/read", readTimeoutMs = 15_000, idempotent = true,
             write = jsonBody(encodeJson(AgentReadRequest(ids)))) { conn -> readCapped(conn.inputStream, MAX_BODY); Unit }
+
+    /** Tells the PC its Morning card was seen here (PROTOCOL 63): messages [ids] opened from it, or (empty) all of it. */
+    suspend fun agentMorningSeen(ids: List<String>): ApiResult<Unit> =
+        request("POST", "/api/agent/morning/seen", encodeJson(AgentMorningSeen(ids)), auth = true, idempotent = true) { }
 
     /** Answers a PC's presence probe (docs/PRESENCE.md): Wi-Fi samples, access point, Bluetooth reach. */
     suspend fun presenceReport(r: PresenceReport): ApiResult<Unit> =
@@ -735,6 +765,23 @@ class OrbitApi(
         exchange("PUT", "/api/rules", readTimeoutMs = 15_000, idempotent = true, write = jsonBody(body)) { conn ->
             readCapped(conn.inputStream, MAX_VAULT)
         }
+
+    // --- Phone meetings (PhoneMeetings): the phone records, the PC it chose reads and writes the notes ---
+
+    /** GET /api/meeting/phone/routines: the meeting routines that are on, for the Record picker. 404 = an older PC. */
+    suspend fun phoneMeetingRoutines(): ApiResult<PhoneMeetings.Routines> = call("GET", PhoneMeetings.ROUTINES_PATH)
+
+    /**
+     * POST /api/meeting/phone with [body] ([PhoneMeetings.submitBody]) → 202 with the meeting's id. Safe to send again:
+     * the PC answers the same id for the same `client`.
+     */
+    suspend fun phoneMeetingSubmit(body: String): ApiResult<PhoneMeetings.Submitted> =
+        exchange("POST", PhoneMeetings.SUBMIT_PATH, readTimeoutMs = 90_000, idempotent = true, write = jsonBody(body)) { conn ->
+            OrbitJson.decodeFromString(PhoneMeetings.Submitted.serializer(), readCapped(conn.inputStream, MAX_BODY))
+        }
+
+    /** GET /api/meeting/phone/{id}: reading, writing, done or failed. */
+    suspend fun phoneMeetingStatus(id: String): ApiResult<PhoneMeetings.Status> = call("GET", PhoneMeetings.statusPath(id))
 
     private suspend inline fun <reified T> vaultGet(path: String): ApiResult<T> =
         exchange("GET", path, readTimeoutMs = 20_000, write = null) { conn -> decodeVault<T>(conn) }
@@ -858,7 +905,7 @@ class OrbitApi(
             try {
                 (ApiResult.Ok(read(conn), latency) to null).also { reusable = true }
             } catch (_: IllegalArgumentException) { // SerializationException
-                ApiResult.Err(code, "Unexpected reply from Orbit") to null
+                ApiResult.Err(code, "Unexpected reply from Orbithread") to null
             }
         } catch (e: IOException) {
             onNetworkError?.invoke("$host:$port $method ${path.substringBefore('?')}", e)
@@ -976,7 +1023,7 @@ class OrbitApi(
             e is SocketTimeoutException -> TIMED_OUT
             e is UnknownHostException -> "Address not found"
             e is NoRouteToHostException -> "Unreachable"
-            e is ConnectException -> if (e.message?.contains("refused", true) == true) "Orbit isn't running" else "Unreachable"
+            e is ConnectException -> if (e.message?.contains("refused", true) == true) "Orbithread isn't running" else "Unreachable"
             e.message == TOO_LARGE -> "Response too large"
             dropped(e) -> DROPPED
             else -> "Network error"
@@ -984,7 +1031,7 @@ class OrbitApi(
 
         /** [networkMessage] for a failure before anything was sent (never "dropped": no connection existed). */
         internal fun connectMessage(e: IOException): String = when {
-            bindRefused(e) -> "This network is blocked for Orbit (a VPN that can't be bypassed)"
+            bindRefused(e) -> "This network is blocked for Orbithread (a VPN that can't be bypassed)"
             dropped(e) -> "Unreachable"
             else -> networkMessage(e)
         }

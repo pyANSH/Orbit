@@ -319,12 +319,12 @@ func TestClaudeWSLNotesLine(t *testing.T) {
 	f.info.Interop = false
 	f.mu.Unlock()
 	ce.v.wslForget()
-	if v := view(); v.Notes != "Claude can't read Orbit Notes from Ubuntu-20.04: the vault's drive isn't mounted there, and "+
+	if v := view(); v.Notes != "Claude can't read Orbithread Notes from Ubuntu-20.04: the vault's drive isn't mounted there, and "+
 		"Windows programs can't be started there (WSL's interop is off)." {
 		t.Fatalf("line %q", v.Notes)
 	}
 	w := ce.req("GET", "/api/voice", local, testKey, "")
-	if !strings.Contains(w.Body.String(), `"notes":"Claude can't read Orbit Notes from Ubuntu-20.04`) {
+	if !strings.Contains(w.Body.String(), `"notes":"Claude can't read Orbithread Notes from Ubuntu-20.04`) {
 		t.Fatalf("GET: %s", w.Body)
 	}
 	f.mu.Lock()
@@ -332,7 +332,7 @@ func TestClaudeWSLNotesLine(t *testing.T) {
 	f.mu.Unlock()
 	ce.v.wslForget()
 	meetExe = func() (string, error) { return `D:\Apps\Orbit.exe`, nil } // a drive WSL doesn't mount
-	if v := view(); !strings.HasSuffix(v.Notes, "and Orbit's own folder isn't reachable there.") {
+	if v := view(); !strings.HasSuffix(v.Notes, "and Orbithread's own folder isn't reachable there.") {
 		t.Fatalf("line %q", v.Notes)
 	}
 	setWhere(ce, "", "", "")

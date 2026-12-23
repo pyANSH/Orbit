@@ -32,7 +32,7 @@ import (
 // normal window.
 
 const (
-	winTitle         = "Orbit"
+	winTitle         = "Orbithread"
 	winClass         = "OrbitWindow"
 	winW, winH       = 420, 720 // client area, logical px (DESIGN.md)
 	winMinW, winMinH = 360, 520

@@ -1,10 +1,10 @@
-# How Orbit is run
+# How Orbithread is run
 
-Orbit is a maintainer-led open-source project. This page says who decides what, and how.
+Orbithread is a maintainer-led open-source project. This page says who decides what, and how.
 
 ## Roles
 
-- **Maintainer.** Orbit was created by Ayan Shrivastava ([@pyANSH](https://github.com/pyANSH)), who maintains it
+- **Maintainer.** Orbithread was created by Ayan Shrivastava ([@pyANSH](https://github.com/pyANSH)), who maintains it
   ([AUTHORS.md](AUTHORS.md)). The maintainer reviews and merges pull requests, decides what goes in, makes the
   releases, and holds the signing keys and the official store listings.
 - **Contributors.** Anyone who sends a fix, a feature, docs or a translation. Contributors add themselves to
@@ -17,7 +17,7 @@ Orbit is a maintainer-led open-source project. This page says who decides what, 
 - The maintainer decides, after listening to the people taking part. The code of conduct asks everyone to give
   reasons with their opinion and to accept the decision ([CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)).
 - A change that other clients see goes into [docs/PROTOCOL.md](docs/PROTOCOL.md) in the same pull request.
-- A change to what Orbit keeps or sends updates [PRIVACY.md](PRIVACY.md); a change to what Orbit does on a computer
+- A change to what Orbithread keeps or sends updates [PRIVACY.md](PRIVACY.md); a change to what Orbithread does on a computer
   updates [docs/TRANSPARENCY.md](docs/TRANSPARENCY.md).
 
 ## Releases
@@ -34,10 +34,10 @@ Security reports go through private GitHub advisories and get the highest priori
 ## License and name
 
 The code is GPL-3.0-or-later ([LICENSE](LICENSE)), with the additional terms in [NOTICE.md](NOTICE.md). Contributions
-come in under the same license, with no CLA ([CONTRIBUTING.md](CONTRIBUTING.md)). Nobody can make Orbit, or a fork of
+come in under the same license, with no CLA ([CONTRIBUTING.md](CONTRIBUTING.md)). Nobody can make Orbithread, or a fork of
 it, closed. The name and logo are covered by [TRADEMARK.md](TRADEMARK.md).
 
-You can always fork Orbit. If you disagree with a decision, a fork under its own name is a welcome way to try
+You can always fork Orbithread. If you disagree with a decision, a fork under its own name is a welcome way to try
 another direction.
 
 ## New maintainers, and if the maintainer steps away
@@ -52,4 +52,4 @@ name and keys ([TRADEMARK.md](TRADEMARK.md)).
 
 ## Changes to this page
 
-Changes to how Orbit is run are made by pull request to this page.
+Changes to how Orbithread is run are made by pull request to this page.

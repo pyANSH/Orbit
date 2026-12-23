@@ -65,7 +65,7 @@ final class ParityTests: XCTestCase {
         XCTAssertFalse(c.shouldSend("  \n", hash: "h3", types: []))
         XCTAssertFalse(c.shouldSend(String(repeating: "a", count: ClipSync.maxBytes + 1), hash: "h4", types: []))
         c.received(hash: "h5", changeCount: 9)
-        XCTAssertFalse(c.changed(9), "Orbit's own write isn't a change")
+        XCTAssertFalse(c.changed(9), "Orbithread's own write isn't a change")
         XCTAssertFalse(c.shouldSend("from pc", hash: "h5", types: []), "never sent back")
 
         let m = ClipSync.message("hello", hash: "h1", from: "ios-1", now: Date())
@@ -154,6 +154,18 @@ final class ParityTests: XCTestCase {
         let b = try body(t.sent.first)
         XCTAssertEqual(b["on"] as? Bool, false)
         XCTAssertNil(b["toggle"], "only the fields set are sent")
+    }
+
+    func testHomeProtectedAsksFirst() throws {
+        let json = #"{"id":"p1","name":"Fridge","kind":"plug","protected":true,"state":{"online":true,"on":true}}"#
+        let d = try JSONDecoder().decode(HomeDevice.self, from: Data(json.utf8))
+        XCTAssertTrue(SmartHome.needsConfirm(d, HomeCommand(on: false)))
+        XCTAssertTrue(SmartHome.needsConfirm(d, HomeCommand(toggle: true)))
+        XCTAssertFalse(SmartHome.needsConfirm(d, HomeCommand(on: false, confirm: true)))
+        XCTAssertFalse(SmartHome.needsConfirm(d, HomeCommand(on: true)))
+        var open = d
+        open.protected = nil
+        XCTAssertFalse(SmartHome.needsConfirm(open, HomeCommand(on: false)))
     }
 
     // MARK: Calendar

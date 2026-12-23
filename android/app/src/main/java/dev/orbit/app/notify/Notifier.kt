@@ -52,6 +52,11 @@ object Notifier {
     const val CH_LINKS = "media_links"
     /** CTRL-CONTRACT 6: "<PC> is controlling this phone" (with Stop), and a PC asking for it while it's off. */
     const val CH_CONTROL = "pc_control"
+    /** "Recording a meeting · 12:04" with Pause, Stop and (test sessions) Issue, while the phone records (low, no sound). */
+    const val CH_RECORDING = "meeting_recording"
+
+    /** The Morning card (PROTOCOL 63; low, no sound). */
+    const val CH_MORNING = "agent_morning"
 
     // Fixed notification ids; tags separate the per-item ones.
     const val ID_SERVICE = 1
@@ -71,6 +76,12 @@ object Notifier {
     const val ID_CONTROL = 25
     /** A PC sees this screen through the app: the capture's foreground service, with Stop. */
     const val ID_CONTROL_SCREEN = 26
+    /** A meeting being recorded on this phone (the recording's foreground service). */
+    const val ID_MEETING_REC = 27
+    /** A recording on its way to a PC, then "Notes ready" (tag: the recording's client id). */
+    const val ID_MEETING_SEND = 28
+    /** The recordings being sent: progress, the send worker's foreground notification (no tag). */
+    const val ID_MEETING_SENDING = 29
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
@@ -82,7 +93,7 @@ object Notifier {
             }
         nm.createNotificationChannels(listOf(
             ch(CH_SERVICE, "Background connection", NotificationManager.IMPORTANCE_LOW,
-                "Keeps Orbit connected so messages, rings and files arrive. Safe to hide.", silent = true),
+                "Keeps Orbithread connected so messages, rings and files arrive. Safe to hide.", silent = true),
             ch(CH_OTHER, "Other devices", NotificationManager.IMPORTANCE_DEFAULT, "Notifications from your other phones"),
             ch(CH_RECEIVED, "Received", NotificationManager.IMPORTANCE_DEFAULT, "Links, text and files sent to this phone"),
             ch(CH_CLIPBOARD, "Clipboard", NotificationManager.IMPORTANCE_LOW, "Clipboard received from another device", silent = true),
@@ -111,7 +122,15 @@ object Notifier {
         )
         nm.createNotificationChannel(
             ch(CH_CONTROL, "PC control", NotificationManager.IMPORTANCE_LOW,
-                "Shown while a PC controls or sees this phone through Orbit, with Stop", silent = true),
+                "Shown while a PC controls or sees this phone through Orbithread, with Stop", silent = true),
+        )
+        nm.createNotificationChannel(
+            ch(CH_MORNING, "Morning card", NotificationManager.IMPORTANCE_LOW,
+                "Once a day after quiet hours: what your AI agents finished, what failed and what waits for you", silent = true),
+        )
+        nm.createNotificationChannel(
+            ch(CH_RECORDING, "Recording meetings", NotificationManager.IMPORTANCE_LOW,
+                "Shown while this phone records a meeting, with Pause and Stop", silent = true),
         )
     }
 
@@ -141,6 +160,13 @@ object Notifier {
         deviceId?.let { i.putExtra(MainActivity.EXTRA_DEVICE, it) }
         return PendingIntent.getActivity(context, deviceId?.hashCode() ?: 0, i,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    /** Opens the app on Meetings (a recording's notifications). */
+    fun openMeetings(context: Context): PendingIntent {
+        val i = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_MEETINGS)
+        return PendingIntent.getActivity(context, "meetings".hashCode(), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
     /** Opens the app on the vault note [path] (a checklist opens as one): [MainActivity.openNoteIntent]. */

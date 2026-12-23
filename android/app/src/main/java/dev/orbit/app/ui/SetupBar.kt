@@ -84,8 +84,8 @@ object SetupSteps {
     /** Where the count chip leads: the step to reopen the bar at, or null for the Features page (every step decided). */
     fun chipTarget(steps: List<ShownFeature>, decided: Set<String>): Int? = firstUndecided(steps, decided)
 
-    const val FOOTER = "Orbit has no cloud. Your information stays on your devices and travels only between them — " +
-        "Orbit doesn’t send it anywhere or store it anywhere else."
+    const val FOOTER = "Orbithread has no cloud. Your information stays on your devices and travels only between them — " +
+        "Orbithread doesn’t send it anywhere or store it anywhere else."
 
     /** UiPrefs keys. */
     const val KEY_DONE = "setup_bar_done"
@@ -157,7 +157,7 @@ fun SetupBar(bar: SetupBarState, steps: List<ShownFeature>, off: Set<String>, se
     Column(modifier.fillMaxWidth().clip(TileShape).background(c.surface).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Set up Orbit", style = MaterialTheme.typography.titleSmall, color = c.text,
+                "Set up Orbithread", style = MaterialTheme.typography.titleSmall, color = c.text,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
             if (i != null) Text(
@@ -228,7 +228,7 @@ private fun Finishing(reduced: Boolean, canBack: Boolean, onBack: () -> Unit, on
         ready = true
     }
     Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-        Text(if (ready) "Orbit is set up" else "Finishing up Orbit", style = MaterialTheme.typography.titleMedium, color = c.text)
+        Text(if (ready) "Orbithread is set up" else "Finishing up Orbithread", style = MaterialTheme.typography.titleMedium, color = c.text)
         Spacer(Modifier.height(6.dp))
         if (!ready) LinearProgressIndicator(
             Modifier.fillMaxWidth().height(3.dp), color = c.accent, trackColor = c.raised, strokeCap = StrokeCap.Round, gapSize = 0.dp,

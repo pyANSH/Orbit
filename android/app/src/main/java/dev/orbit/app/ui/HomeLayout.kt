@@ -124,7 +124,7 @@ enum class HomeLook(
         ),
     ),
     Rings(
-        "rings", "Rings", "Your devices around Orbit", HomeSurface.Filled, 20, compact = false, board = false,
+        "rings", "Rings", "Your devices around Orbithread", HomeSurface.Filled, 20, compact = false, board = false,
         listOf(
             b(HomeBlock.Header, HomeStyle.COMPACT), b(HomeBlock.Devices, HomeStyle.RINGS), b(HomeBlock.Needs, HomeStyle.CARDS),
             b(HomeBlock.Routines, HomeStyle.CARD), b(HomeBlock.Pc, HomeStyle.COMPACT), b(HomeBlock.Shortcuts, HomeStyle.CHIPS), b(HomeBlock.Commands, HomeStyle.CARD),

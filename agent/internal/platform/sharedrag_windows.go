@@ -165,7 +165,7 @@ func (d *ShareDrag) run(paths []string) {
 	procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
 	// (the corner is negative left of or above the main display: uintptr keeps the sign's bits)
 	hwnd, _, e := procCreateWindowExW.Call(wsExTopmost|wsExToolWindow|wsExNoActivate|wsExLayered,
-		uintptr(unsafe.Pointer(wstr(shareDragClassName))), uintptr(unsafe.Pointer(wstr("Orbit: files from another PC"))), wsPopup,
+		uintptr(unsafe.Pointer(wstr(shareDragClassName))), uintptr(unsafe.Pointer(wstr("Orbithread: files from another PC"))), wsPopup,
 		uintptr(pt.X-shareDragHalf), uintptr(pt.Y-shareDragHalf), 2*shareDragHalf, 2*shareDragHalf, 0, 0, uintptr(moduleHandle()), 0)
 	if hwnd == 0 {
 		d.Err = fmt.Errorf("CreateWindowEx: %w", e)

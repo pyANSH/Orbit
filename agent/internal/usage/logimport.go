@@ -30,7 +30,7 @@ var (
 		use string
 	}{
 		{regexp.MustCompile(`^voice: asked Claude in a meeting: answered in ([0-9.hmµs]+)$`), ClaudeMeeting},
-		{regexp.MustCompile(`^voice: Claude answered a sentence Orbit didn't know: answered in ([0-9.hmµs]+)$`), ClaudeFallbackAnswer},
+		{regexp.MustCompile(`^voice: Claude answered a sentence Orbithread didn't know: answered in ([0-9.hmµs]+)$`), ClaudeFallbackAnswer},
 		{regexp.MustCompile(`^voice: asked Claude .*: answered in ([0-9.hmµs]+)$`), ClaudeAsk},
 		{regexp.MustCompile(`^voice: the meeting's notes written in ([0-9.hmµs]+)$`), ClaudeNotes},
 		{regexp.MustCompile(`^dictation: cleaned up by Claude in ([0-9.hmµs]+)$`), ClaudeCleanup},

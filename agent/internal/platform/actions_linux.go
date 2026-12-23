@@ -226,6 +226,7 @@ var awake struct {
 
 // SetSystemAwake is Coding mode's system-only keep awake: Windows and Mac only.
 func SetSystemAwake(on bool) error { return ErrUnsupported }
+func SetAwayAwake(on bool) error   { return ErrUnsupported }
 
 // SetKeepAwake keeps the system and display on (on) or lets them sleep again (PROTOCOL 16): a logind
 // "sleep:idle" inhibitor plus the desktop's idle inhibitor (GNOME and KDE blank the screen on their own timers).
@@ -251,7 +252,7 @@ func SetKeepAwake(on bool) error {
 	}
 	var errs []error
 	if awake.inhibit == nil {
-		f, err := logindInhibit("sleep:idle", "Kept awake from Orbit")
+		f, err := logindInhibit("sleep:idle", "Kept awake from Orbithread")
 		if err != nil {
 			errs = append(errs, err)
 		} else {
@@ -265,11 +266,11 @@ func SetKeepAwake(on bool) error {
 			switch {
 			case dbusHasOwner(conn, "org.gnome.SessionManager") &&
 				dbusCall(conn, "org.gnome.SessionManager", "/org/gnome/SessionManager", "org.gnome.SessionManager.Inhibit",
-					[]any{&c}, "orbit", uint32(0), "Kept awake from Orbit", uint32(inhibitSuspend|inhibitIdle)) == nil:
+					[]any{&c}, "orbit", uint32(0), "Kept awake from Orbithread", uint32(inhibitSuspend|inhibitIdle)) == nil:
 				awake.cookie, awake.gnome = c, true
 			case dbusHasOwner(conn, "org.freedesktop.ScreenSaver") &&
 				dbusCall(conn, "org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver", "org.freedesktop.ScreenSaver.Inhibit",
-					[]any{&c}, "Orbit", "Kept awake from Orbit") == nil:
+					[]any{&c}, "Orbithread", "Kept awake from Orbithread") == nil:
 				awake.cookie, awake.gnome = c, false
 			}
 		}

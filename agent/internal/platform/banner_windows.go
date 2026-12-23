@@ -44,7 +44,7 @@ const (
 	bannerFG            = 0x00FAFAFA
 	stopBG              = 0x002626DC // #dc2626
 	openBG              = 0x00463F3F // #3f3f46
-	openLabel           = "Open Orbit"
+	openLabel           = "Open Orbithread"
 )
 
 var (
@@ -151,7 +151,7 @@ func runBanner() {
 		return
 	}
 	hwnd, _, _ := procCreateWindowExW.Call(wsExTopmost|wsExToolWindow|wsExNoActivate|wsExLayered,
-		uintptr(unsafe.Pointer(wstr(bannerClass))), uintptr(unsafe.Pointer(wstr("Orbit screen sharing"))), wsPopup,
+		uintptr(unsafe.Pointer(wstr(bannerClass))), uintptr(unsafe.Pointer(wstr("Orbithread screen sharing"))), wsPopup,
 		0, 0, 1, 1, 0, 0, uintptr(moduleHandle()), 0)
 	if hwnd == 0 {
 		return

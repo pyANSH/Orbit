@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -120,6 +121,47 @@ func withModel(d Device, vals map[string]any) Device {
 	return d
 }
 
+// colourFormat is how a light's colour data point is written: "colour_data_v2" (h 0–360, s and v 0–1000) or
+// "colour_data" (s and v 0–255). The code alone doesn't say: many "type B" bulbs (data points 20–24, brightness
+// 10–1000) call it colour_data in their thing model and still take the 0–1000 form.
+func colourFormat(d Device, code string) string {
+	if code != "colour_data" {
+		return code
+	}
+	if dp, ok := dpByCode(d, code); ok && dp.ID >= 20 {
+		return "colour_data_v2"
+	}
+	if dp, ok := dpByCode(d, brightCodes...); ok && dp.Max != nil && *dp.Max > 255 {
+		return "colour_data_v2"
+	}
+	return code
+}
+
+// modelCodes gives a cloud reading the names of the device's own model: for some bulbs the status API says temp_value_v2
+// where the model (and so every command) says temp_value.
+func modelCodes(d Device, vals map[string]any) map[string]any {
+	out := maps.Clone(vals)
+	for _, codes := range [][]string{brightCodes, tempCodes, colourCodes} {
+		dp, ok := dpByCode(d, codes...)
+		if !ok {
+			continue
+		}
+		if _, has := vals[dp.Code]; has {
+			continue
+		}
+		for _, c := range codes {
+			if v, has := vals[c]; has {
+				if _, own := dpByCode(d, c); !own {
+					out[dp.Code] = v
+					delete(out, c)
+					break
+				}
+			}
+		}
+	}
+	return out
+}
+
 // parseColour reads colour_data / colour_data_v2 as the cloud sends it (JSON: h 0–360, s and v 0–1000, or 0–255 for
 // colour_data) or the bulb on the home network (hex: hhhhssssvvvv for v2, rrggbb0hhhssvv for colour_data).
 func parseColour(code string, v any) (HSV, bool) {
@@ -147,11 +189,11 @@ func parseColour(code string, v any) (HSV, bool) {
 	var h, sat, val float64
 	var ok1, ok2, ok3 bool
 	switch {
-	case len(s) == 12 && code == "colour_data_v2":
+	case len(s) == 12:
 		h, ok1 = hex(s[0:4])
 		sat, ok2 = hex(s[4:8])
 		val, ok3 = hex(s[8:12])
-	case len(s) == 14 && code == "colour_data":
+	case len(s) == 14:
 		h, ok1 = hex(s[6:10])
 		sat, ok2 = hex(s[10:12])
 		val, ok3 = hex(s[12:14])
@@ -160,6 +202,11 @@ func parseColour(code string, v any) (HSV, bool) {
 	}
 	if !ok1 || !ok2 || !ok3 {
 		return HSV{}, false
+	}
+	if len(s) == 12 {
+		full = 1000
+	} else {
+		full = 255
 	}
 	return HSV{H: max(0, min(360, int(h))), S: pct(sat), V: pct(val)}, true
 }
@@ -233,8 +280,27 @@ func localColours(d Device, cur DeviceState, num map[string]any) map[string]any 
 		if was, ok := cur.Values[code].(string); ok && strings.HasPrefix(strings.TrimSpace(was), "{") {
 			continue
 		}
-		if c, ok := parseColour(code, s); ok {
-			out[k] = encodeColour(code, c, true)
+		if c, ok := parseColour(colourFormat(d, code), s); ok {
+			out[k] = encodeColour(colourFormat(d, code), c, true)
+		}
+	}
+	return out
+}
+
+// thingColours turns the colours in a command's data points (by code) into the hex the bulb takes: the thing model's
+// API passes a "string" data point on unchanged, and a bulb ignores JSON there. A "json" one keeps its JSON.
+func thingColours(d Device, codes map[string]any) map[string]any {
+	out := maps.Clone(codes)
+	for _, code := range colourCodes {
+		s, ok := codes[code].(string)
+		if !ok || !strings.HasPrefix(s, "{") {
+			continue
+		}
+		if dp, ok := dpByCode(d, code); ok && dp.Type == "json" {
+			continue
+		}
+		if c, ok := parseColour(colourFormat(d, code), s); ok {
+			out[code] = encodeColour(colourFormat(d, code), c, true)
 		}
 	}
 	return out
@@ -350,7 +416,7 @@ func lightValues(d Device, st DeviceState, c Command, out map[string]any) (modeD
 		if c.Brightness != nil {
 			hsv.V = *c.Brightness
 		}
-		out[dp.Code] = encodeColour(dp.Code, hsv, false)
+		out[dp.Code] = encodeColour(colourFormat(d, dp.Code), hsv, false)
 	}
 	return lightMode, setMode(ModeColour)
 }

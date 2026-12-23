@@ -24,7 +24,7 @@ func TestDictKeysPresets(t *testing.T) {
 	taken = append(taken, HotkeyName)
 	for _, k := range DictKeys {
 		if slices.Contains(taken, k.Name) {
-			t.Errorf("%s is another shortcut of Orbit's", k.Name)
+			t.Errorf("%s is another shortcut of Orbithread's", k.Name)
 		}
 		if k.Modifiers() != (k.hk == 0) {
 			t.Errorf("%s: an ordinary key needs RegisterHotKey's modifiers", k.Name)

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -39,12 +40,17 @@ func init() {
 var (
 	shareDetect = platform.ScreenShareApp // the app sharing this screen now ("" = none)
 	privacyTick = 3 * time.Second
+	// how often while a meeting is on: a share then is likely, and the island must turn plain soon
+	privacyMeetTick = time.Second
+	islandPlainSet  = platform.SetIslandPlain
+	islandCaptured  = platform.IslandInCapture
 )
 
 type privacyState struct {
 	mu      sync.Mutex
 	sharing string      // the app sharing this screen at the last look ("" = none)
 	last    privacyView // the view published last
+	latch   *meetRun    // a browser shared this screen during this meeting: the island stays plain until it ends
 }
 
 var privacyOf sync.Map // *Server → *privacyState
@@ -78,7 +84,7 @@ func (s *Server) sharingWith() string {
 	}
 	s.screenMu.Unlock()
 	if name != "" {
-		return name + " through Orbit"
+		return name + " through Orbithread"
 	}
 	st := s.priv()
 	st.mu.Lock()
@@ -112,9 +118,9 @@ func (s *Server) isOff() bool { return s.cfg.Get().Privacy.Off }
 // pausedWord is what refusals say while paused: "Orbit is off" or "Orbit is paused".
 func (s *Server) pausedWord() string {
 	if s.isOff() {
-		return "Orbit is off"
+		return "Orbithread is off"
 	}
-	return "Orbit is paused"
+	return "Orbithread is paused"
 }
 
 // publishPrivacy tells the dashboard when the view changed (and logs the changes that matter).
@@ -143,11 +149,12 @@ func (s *Server) publishPrivacy() {
 	}
 	switch {
 	case v.Off && !old.Off:
-		logf("Orbit turned off until turned on")
+		logf("Orbithread turned off until turned on")
 	case v.Paused && v.PausedUntil != nil && (!old.Paused || old.Off || !timeEq(v.PausedUntil, old.PausedUntil)):
-		logf("Orbit paused until %s", v.PausedUntil.Local().Format("15:04"))
+		logf("Orbithread paused until %s", v.PausedUntil.Local().Format("15:04"))
 	case !v.Paused && old.Paused:
-		logf("Orbit resumed")
+		logf("Orbithread resumed")
+		s.talkRunWaiting() // what devices wrote to ended sessions before the pause (agenttalk.go)
 	}
 	s.events.PublishLocal("privacy", v)
 	if v.Off != old.Off && s.opt.OnOff != nil { // the tray's "Turn Orbit off" / "Turn Orbit on"
@@ -159,20 +166,50 @@ func timeEq(a, b *time.Time) bool {
 	return a == nil && b == nil || a != nil && b != nil && a.Equal(*b)
 }
 
+// shareLook is the app sharing this screen now for privacy mode ("" with it off), and makes the island plain meanwhile
+// where a share could show it (platform/islandplain.go), whatever privacy mode is set to. The bar a browser shows
+// while it shares can be hidden, so during a meeting the island stays plain after a browser shared, until it ends.
+func (s *Server) shareLook() string {
+	c := s.cfg.Get()
+	seen := islandCaptured(c.Island.InShare)
+	app := ""
+	if seen || !c.Privacy.AutoOff {
+		app = shareDetect()
+	}
+	st, r := s.priv(), s.voice().meetNow()
+	st.mu.Lock()
+	switch {
+	case st.latch != nil && st.latch != r:
+		st.latch = nil
+	case r != nil && (app == "your browser" || slices.Contains(callBrowsers, callApp(app))):
+		st.latch = r
+	}
+	plain := seen && (app != "" || st.latch != nil)
+	st.mu.Unlock()
+	islandPlainSet(plain)
+	if c.Privacy.AutoOff {
+		return ""
+	}
+	return app
+}
+
 // watchPrivacy looks for screen sharing and the end of a pause every privacyTick.
 func (s *Server) watchPrivacy(ctx context.Context) {
-	t := time.NewTicker(privacyTick)
+	t := time.NewTimer(privacyTick)
 	defer t.Stop()
+	defer islandPlainSet(false)
 	for {
-		app := ""
-		if !s.cfg.Get().Privacy.AutoOff {
-			app = shareDetect()
-		}
+		app := s.shareLook()
 		st := s.priv()
 		st.mu.Lock()
 		st.sharing = app
 		st.mu.Unlock()
 		s.publishPrivacy()
+		wait := privacyTick
+		if s.voice().meetOn() {
+			wait = min(wait, privacyMeetTick)
+		}
+		t.Reset(wait)
 		select {
 		case <-ctx.Done():
 			return
@@ -314,13 +351,13 @@ func (s *Server) TogglePower() {
 	switch {
 	case s.isOff():
 		if err := s.TurnOn(); err != nil {
-			logf("turn Orbit on: %v", err)
+			logf("turn Orbithread on: %v", err)
 		}
 	case s.meetingNow() != "":
 		s.Show(SheetIntent("settings", "pause"))
 	default:
 		if err := s.TurnOff(); err != nil {
-			logf("turn Orbit off: %v", err)
+			logf("turn Orbithread off: %v", err)
 		}
 	}
 }
@@ -340,9 +377,9 @@ func (s *Server) meetingNow() string {
 // offMeetingAsk is the question the dashboard shows before turning Orbit off during a meeting.
 func offMeetingAsk(m string) string {
 	if m == "record" {
-		return "A meeting is being recorded. Stop it and turn Orbit off?"
+		return "A meeting is being recorded. Stop it and turn Orbithread off?"
 	}
-	return "Orbit is following a meeting. Stop it and turn Orbit off?"
+	return "Orbithread is following a meeting. Stop it and turn Orbithread off?"
 }
 
 // refusePaused answers a paired device while Orbit is paused: 503 with when it's back, or "off" with no end.
@@ -350,9 +387,9 @@ func (s *Server) refusePaused(w http.ResponseWriter) {
 	c := s.cfg.Get()
 	body := map[string]any{"paused": true}
 	if c.Privacy.Off || c.Privacy.PausedUntil == nil {
-		body["error"], body["off"] = "Orbit is off on "+nonEmpty(c.Name, "this PC")+".", true
+		body["error"], body["off"] = "Orbithread is off on "+nonEmpty(c.Name, "this PC")+".", true
 	} else {
-		body["error"] = "Orbit is paused on " + nonEmpty(c.Name, "this PC") + " until " + c.Privacy.PausedUntil.Local().Format("3:04 PM") + "."
+		body["error"] = "Orbithread is paused on " + nonEmpty(c.Name, "this PC") + " until " + c.Privacy.PausedUntil.Local().Format("3:04 PM") + "."
 		body["until"] = c.Privacy.PausedUntil
 	}
 	w.Header().Set("Content-Type", "application/json")

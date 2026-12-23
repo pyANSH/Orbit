@@ -42,16 +42,17 @@ var mcpAgentTools = []map[string]any{
 	{"name": "ask", "description": "Ask the user a question and wait for the answer. It shows as an urgent island card and notification on this computer (no window) and as a " +
 		"notification on their devices; they can answer from any of them. Give options for quick answers; free text is " +
 		"allowed too unless allow_text is false. Use when you're blocked on a decision only the user can make; for news, " +
-		"notify. If it can't wait and nobody answers, ring them with call_me (question_id).",
+		"notify. If it can't wait and nobody answers, ring them with call_me (question_id). " + formText,
 		"inputSchema": schema(map[string]any{"question": str("The question itself, one short line under 80 characters (it is the bold title on the card and the call screen), e.g. \"Deploy billing to production now?\". Never put context here."), "details": str("Everything else, Markdown: the context, what each answer will do, what you recommend. Shown under the question."),
 			"options":         map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "maxItems": 6, "description": "Answer buttons."},
 			"allow_text":      map[string]any{"type": "boolean", "description": "A typed answer next to the options (default true; false: only the options)."},
 			"timeout_minutes": map[string]any{"type": "integer", "minimum": 1, "maximum": 1440, "default": 30},
+			"questions":       questionsSchema,
 			"fallback":        fallbackSchema}, "question")},
 	{"name": "get_answer", "description": "Check (and wait up to 4 minutes) for the answer to a question asked earlier with ask or call_me.",
 		"inputSchema": schema(map[string]any{"id": str("The question's id.")}, "id")},
 	{"name": "report", "description": "Send the user a completion report when you finish a substantial task: what was done, results, " +
-		"what's left. Saved in their Orbit notes (Agents/Reports/) and shown in Orbit's agent inbox, with a notification.",
+		"what's left. Saved in their Orbithread notes (Agents/Reports/) and shown in Orbithread's agent inbox, with a notification.",
 		"inputSchema": schema(map[string]any{"title": str("A few words, under 60 characters, e.g. \"Refactor of the billing module\"."),
 			"summary": str("The report, Markdown: done, results (tests, numbers), open issues, next steps."),
 			"status":  map[string]any{"type": "string", "enum": []string{"success", "partial", "failed"}, "default": "success"}}, "title", "summary")},
@@ -73,7 +74,7 @@ const callMeText = "Call the user: their phones show a full-screen incoming call
 	"shows an urgent island card; they answer it like ask. Only when you're blocked and it can't wait: notify for news, " +
 	"ask when it can wait. Call with a new question (question, options…), or ring about one you asked earlier " +
 	"(question_id) that went unanswered. It rings as a priority call (through Silent / Do Not Disturb / Focus): keep " +
-	"that for when waiting costs something real, else set priority false. Orbit limits calls for all agents together " +
+	"that for when waiting costs something real, else set priority false. Orbithread limits calls for all agents together " +
 	"(a few an hour and a day, as the user chose; a question rings at most twice, the second time 10 minutes after the " +
 	"first; more often only in the user's alarm mode). When a call doesn't ring, the question still reaches the user as " +
 	"a notification and the answer says when the next call is possible: that's not an error, don't retry earlier or try " +
@@ -83,7 +84,9 @@ const callMeText = "Call the user: their phones show a full-screen incoming call
 type agentMsg struct {
 	ID, Kind, Title, State, Answer, AnsweredBy, Note, Call, Fallback string
 	Expires                                                          time.Time
-	quietAnswer                                                      // on the answer to a post: Orbit kept it quiet (inbox only), or Do Not Disturb did on that PC (DND)
+	Questions                                                        []struct{ Question string } // a form (PROTOCOL 67)
+	Answers                                                          []string                    // … one answer per question
+	quietAnswer                                                                                  // on the answer to a post: Orbit kept it quiet (inbox only), or Do Not Disturb did on that PC (DND)
 	// on the answer to a post: the call didn't ring: why, and when the next one may ("Next call possible at 14:32
 	// (in 7 min).")
 	NotCalled, NextCall string
@@ -117,7 +120,7 @@ func (s *mcpServer) agentPost(ctx context.Context, tool string, body map[string]
 	case err != nil:
 		return m, err
 	case st == http.StatusNotFound:
-		return m, errors.New("This Orbit is too old for agent messages. Update Orbit, then try again.")
+		return m, errors.New("This Orbithread is too old for agent messages. Update Orbithread, then try again.")
 	case st != http.StatusOK:
 		return m, refusal(st, b)
 	}
@@ -148,6 +151,9 @@ func (s *mcpServer) waitAnswer(ctx context.Context, tool, id string) (string, er
 			if m.AnsweredBy != "" {
 				by = " (on " + m.AnsweredBy + ")"
 			}
+			if len(m.Questions) > 0 {
+				return fmt.Sprintf("The user answered the form%s:\n%s", by, formAnswers(m)), nil
+			}
 			return fmt.Sprintf("The user answered%s: %s", by, m.Answer), nil
 		case "dismissed":
 			return "The user dismissed the question without answering. Don't ask again right away; continue without it or stop.", nil
@@ -177,9 +183,9 @@ func (s *mcpServer) agentAlert(ctx context.Context, raw json.RawMessage) (string
 	}
 	if m.DND {
 		if devices == "all" {
-			return fmt.Sprintf("Do Not Disturb is on: kept quietly in Orbit's agent inbox on this computer, and sent to the user's other devices (id %s).", m.ID), nil
+			return fmt.Sprintf("Do Not Disturb is on: kept quietly in Orbithread's agent inbox on this computer, and sent to the user's other devices (id %s).", m.ID), nil
 		}
-		return fmt.Sprintf("Kept in Orbit's agent inbox: Do Not Disturb is on (id %s).", m.ID), nil
+		return fmt.Sprintf("Kept in Orbithread's agent inbox: Do Not Disturb is on (id %s).", m.ID), nil
 	}
 	return fmt.Sprintf("Shown on this computer (island card and notification)%s (id %s).", map[bool]string{true: " and sent to all devices"}[devices == "all"], m.ID), nil
 }
@@ -199,12 +205,17 @@ func (s *mcpServer) ask(ctx context.Context, raw json.RawMessage) (text string, 
 		AllowText      *bool    `json:"allow_text"`
 		TimeoutMinutes int      `json:"timeout_minutes"`
 		Fallback       string   `json:"fallback"`
+		Questions      []formQ  `json:"questions"`
 	}
 	if err := args(raw, &a); err != nil {
 		return "", false, err
 	}
 	if strings.TrimSpace(a.Question) == "" {
 		return "", false, errors.New("question is required")
+	}
+	form, err := formBody(a.Questions)
+	if err != nil {
+		return "", false, err
 	}
 	body := map[string]any{"kind": "question", "title": a.Question, "body": a.Details, "options": a.Options, "devices": "all",
 		"timeout": max(a.TimeoutMinutes, 0) * 60}
@@ -217,9 +228,16 @@ func (s *mcpServer) ask(ctx context.Context, raw json.RawMessage) (text string, 
 	if f := strings.TrimSpace(a.Fallback); f != "" {
 		body["fallback"] = f
 	}
+	if form != nil {
+		body["questions"] = form
+	}
 	m, err := s.agentPost(ctx, "ask", body)
 	if err != nil {
 		return "", false, err
+	}
+	if form != nil && len(m.Questions) == 0 { // an older Orbit dropped them: the user sees only the title
+		return fmt.Sprintf("This Orbithread is too old for question forms: the user only sees %q (id %s). Ask the questions one at a "+
+			"time, or update Orbithread.", a.Question, m.ID), true, nil
 	}
 	if m.Quiet {
 		return fmt.Sprintf("%s Call get_answer with id %q to wait for the answer, or go on without it.", m.line(inInbox), m.ID), false, nil
@@ -257,9 +275,9 @@ func (s *mcpServer) agentReport(ctx context.Context, raw json.RawMessage) (strin
 		quiet = " " + m.line(inInbox)
 	}
 	if m.Note != "" {
-		return fmt.Sprintf("Report delivered and saved as %s in the user's Orbit notes.%s", m.Note, quiet), nil
+		return fmt.Sprintf("Report delivered and saved as %s in the user's Orbithread notes.%s", m.Note, quiet), nil
 	}
-	return "Report delivered to Orbit's agent inbox." + quiet, nil
+	return "Report delivered to Orbithread's agent inbox." + quiet, nil
 }
 
 func (s *mcpServer) agentCallMe(ctx context.Context, raw json.RawMessage) (string, error) {
@@ -269,13 +287,14 @@ func (s *mcpServer) agentCallMe(ctx context.Context, raw json.RawMessage) (strin
 
 // callArgs are call_me's arguments.
 type callArgs struct {
-	QuestionID string   `json:"question_id"`
-	Question   string   `json:"question"`
-	Details    string   `json:"details"`
-	Options    []string `json:"options"`
-	Reason     string   `json:"reason"`
-	Priority   *bool    `json:"priority"`
-	Fallback   string   `json:"fallback"` // a new question: what the agent does when nobody answers
+	QuestionID string           `json:"question_id"`
+	Question   string           `json:"question"`
+	Details    string           `json:"details"`
+	Options    []string         `json:"options"`
+	Reason     string           `json:"reason"`
+	Priority   *bool            `json:"priority"`
+	Fallback   string           `json:"fallback"` // a new question: what the agent does when nobody answers
+	form       []map[string]any // reach_me's form (PROTOCOL 67): the phone shows it, or its first question
 }
 
 // callMe is the call_me tool; called false: the phones didn't ring (Orbit's limits, the quiet hours, a muted agent)
@@ -309,6 +328,9 @@ func (s *mcpServer) call(ctx context.Context, a callArgs, news bool) (text strin
 		if f := strings.TrimSpace(a.Fallback); f != "" && !news {
 			body["fallback"] = f
 		}
+		if a.form != nil && !news {
+			body["questions"] = a.form
+		}
 		s.withSession(body)
 		s.withContext(body)
 		st, b, err = s.orbit.call(ctx, "call_me", http.MethodPost, "/api/x/v1/agent/messages", body)
@@ -330,9 +352,9 @@ func (s *mcpServer) call(ctx context.Context, a callArgs, news bool) (text strin
 	case st == http.StatusConflict: // Orbit's rules: the question stays as it was, the answer says when to try again
 		return "Not called. " + apiError(b), false, nil
 	case st == http.StatusNotFound:
-		return "", false, errors.New("No such question (or this Orbit is too old for calls).")
+		return "", false, errors.New("No such question (or this Orbithread is too old for calls).")
 	case st == http.StatusBadRequest && strings.Contains(apiError(b), "agents can't call directly"):
-		return "", false, errors.New("This Orbit is too old to call with a new question: ask first, then call_me with its question_id.")
+		return "", false, errors.New("This Orbithread is too old to call with a new question: ask first, then call_me with its question_id.")
 	case st != http.StatusOK:
 		return "", false, refusal(st, b)
 	case posted.Quiet && news: // kept in the inbox as an alert: nothing to wait for
@@ -392,4 +414,60 @@ func expiredText(m agentMsg) string {
 		return "No answer before the question expired; go ahead with your fallback: " + m.Fallback
 	}
 	return "Nobody answered before the question expired."
+}
+
+// formText tells agents to gather their open questions into one form.
+const formText = "Several open questions? Ask them all in ONE ask with questions (a form: each question with its own " +
+	"buttons, answered and sent together) instead of one ask after another; question is then the form's title."
+
+// questionsSchema is ask's and reach_me's questions: a form.
+var questionsSchema = map[string]any{"type": "array", "maxItems": 8, "description": "Several questions in one form (optional): " +
+	"the user answers each and sends them together; the answer lists each question with its answer. question is then the " +
+	"form's title and details its introduction. Apps that can't show forms answer only the first question (the others come " +
+	"back \"(not answered)\"), so put the most important one first.",
+	"items": schema(map[string]any{"question": str("One short line under 80 characters."), "details": str("Context for this question, Markdown (optional)."),
+		"options":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "maxItems": 6, "description": "Answer buttons."},
+		"allow_text": map[string]any{"type": "boolean", "description": "A typed answer next to the options (default true; false: only the options)."}}, "question")}
+
+// formQ is one question of a form, as an agent gives it.
+type formQ struct {
+	Question  string   `json:"question"`
+	Details   string   `json:"details"`
+	Options   []string `json:"options"`
+	AllowText *bool    `json:"allow_text"`
+}
+
+// formBody is a form's questions as Orbit takes them (PROTOCOL 67); nil for none.
+func formBody(qs []formQ) ([]map[string]any, error) {
+	if len(qs) > 8 {
+		return nil, errors.New("at most 8 questions in one form: ask the rest once these are answered")
+	}
+	var out []map[string]any
+	for i, q := range qs {
+		if strings.TrimSpace(q.Question) == "" {
+			return nil, fmt.Errorf("questions[%d].question is required", i)
+		}
+		m := map[string]any{"question": q.Question, "details": q.Details, "options": q.Options}
+		if q.AllowText != nil {
+			m["allowText"] = *q.AllowText
+		}
+		out = append(out, m)
+	}
+	return out, nil
+}
+
+// formAnswers is a form's answers for the agent, a line each: "1. Deploy billing now? → Ship it".
+func formAnswers(m agentMsg) string {
+	var b strings.Builder
+	for i, q := range m.Questions {
+		a := "(not answered: the user answered from an app that shows only the first question)"
+		if i < len(m.Answers) && m.Answers[i] != "" {
+			a = m.Answers[i]
+		}
+		if i > 0 {
+			b.WriteByte('\n')
+		}
+		fmt.Fprintf(&b, "%d. %s → %s", i+1, q.Question, a)
+	}
+	return b.String()
 }

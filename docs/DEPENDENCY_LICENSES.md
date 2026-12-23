@@ -1,6 +1,6 @@
 # Third-party dependency licenses
 
-Audit of every third-party component that Orbit builds with or ships, checked for compatibility with Orbit's
+Audit of every third-party component that Orbithread builds with or ships, checked for compatibility with Orbithread's
 license, **GPL-3.0-or-later**. Audited on **2026-11-21** against branch `open-source-prep`; re-checked on
 **2026-12-07** against `main` (Go linkage, run-time downloads and the AppImage runtime re-checked). The Android
 dependency tree was re-resolved on **2026-12-08**, after Google's Play services and ML Kit libraries were replaced with
@@ -44,12 +44,12 @@ grep -rIl -i copyright --exclude-dir=node_modules --exclude-dir=.git .
 
 ### 1. Proprietary Google Play Services and ML Kit libraries in the Android app (conflict; resolved in 5.0.0)
 
-Resolved in 5.0.0 by replacing them with free libraries, in both flavours: the QR pairing scanner is Orbit's own
+Resolved in 5.0.0 by replacing them with free libraries, in both flavours: the QR pairing scanner is Orbithread's own
 (`ui/QrScanner.kt`: CameraX for the camera, ZXing for decoding, both Apache-2.0), and location and left-behind watching
 use Android's own `LocationManager` (`find/Locator.kt`, `find/LastSeen.kt` `LeftBehindWatch`). No Play services, ML Kit,
 Firebase or datatransport artifact is on the runtime classpath any more, and `android/app/build.gradle.kts` fails the
 build if one comes back (`check<Variant>FreeDependencies`, run before every variant's build). On phones with Google
-services Android's own location provider is still Google's, but that is part of the phone, not of Orbit (item 3).
+services Android's own location provider is still Google's, but that is part of the phone, not of Orbithread (item 3).
 What it was:
 
 The release APK links nine artifacts that are not free software. Both flavours link them (`github`, the APK attached
@@ -78,7 +78,7 @@ Ways to resolve it (pick one):
 - **Add a GPL-3.0 section 7 additional permission** to the license notice that allows linking and distributing with
   Google Play services / ML Kit client libraries. Only works if every contributor to the Android code agrees, so it is
   easiest before outside contributions arrive.
-- **Replace them with free libraries**: `android.location.LocationManager` (+ `addProximityAlert` or Orbit's own
+- **Replace them with free libraries**: `android.location.LocationManager` (+ `addProximityAlert` or Orbithread's own
   geofence logic) for location, and ZXing (Apache-2.0) or zxing-cpp with CameraX (Apache-2.0) for QR scanning.
 - **Ship two flavors**: a `foss` flavor without Play libraries (what F-Droid would build) and a `play` flavor that
   keeps them under a section 7 exception.
@@ -107,13 +107,13 @@ binary, and/or show it from an About → Open source licenses screen in the dash
 
 ### 3. Proprietary platform components loaded at run time (note only)
 
-Not distributed with Orbit, so covered by the GPL-3.0 System Library exception; listed for completeness:
+Not distributed with Orbithread, so covered by the GPL-3.0 System Library exception; listed for completeness:
 
 - **Microsoft Edge WebView2 Runtime** (Windows): `agent/internal/webview2/loader` finds the installed runtime and
-  loads its `EmbeddedBrowserWebView.dll`. Orbit does not bundle `WebView2Loader.dll` (upstream go-webview2 did; Orbit
+  loads its `EmbeddedBrowserWebView.dll`. Orbithread does not bundle `WebView2Loader.dll` (upstream go-webview2 did; Orbithread
   removed it).
-- **VB-CABLE** (VB-Audio, donationware): not bundled and not installed by Orbit. The user installs the driver
-  themselves; Orbit only plays audio into the "CABLE Input" device if it exists.
+- **VB-CABLE** (VB-Audio, donationware): not bundled and not installed by Orbithread. The user installs the driver
+  themselves; Orbithread only plays audio into the "CABLE Input" device if it exists.
 - Windows APIs, macOS system frameworks (called through purego), Android framework, Google Play services APK on the
   phone, iOS frameworks and SF Symbols (used only through `Image(systemName:)`, not bundled).
 
@@ -143,7 +143,7 @@ Not distributed with Orbit, so covered by the GPL-3.0 System Library exception; 
 | npm, dashboard (`agent/web/ui`) | 89 lockfile entries (64 installed + 25 other-platform optional binaries not installed on Linux); **3 shipped** in the built bundle | MIT 70, MPL-2.0 12, Apache-2.0 5, ISC 1, BSD-3-Clause 1 | OK (shipped part is MIT only) |
 | npm, demo tooling (`demo/rec`) | 3 | Apache-2.0 2, MIT 1 | OK, not shipped |
 | Android release runtime classpath | 151 artifacts (24 declared directly) | Apache-2.0 149 (`camera-core` also carries libyuv, BSD-3-Clause), BSD-3-Clause 2 | OK (the proprietary Google libraries of item 1 were removed in 5.0.0) |
-| Orbit Launcher release runtime classpath | 121 artifacts, 8 of them not in the phone app (2 declared directly) | Apache-2.0 119, BSD-3-Clause 2 | OK |
+| Orbithread Launcher release runtime classpath | 121 artifacts, 8 of them not in the phone app (2 declared directly) | Apache-2.0 119, BSD-3-Clause 2 | OK |
 | iOS | 0 third-party packages | none | OK |
 | Vendored code | 1 (go-webview2, incl. go-ole-derived `guid.go`) | MIT | OK |
 | Fonts / icons | Geist font, Lucide icons | OFL-1.1, ISC (Feather-derived icons MIT) | OK |
@@ -172,7 +172,7 @@ go-qrcode, x/sys; Linux: systray, godbus, go-qrcode, x/sys; macOS: purego, go-qr
 
 Optional voice features on Windows and macOS download these from `https://github.com/k2-fsa/sherpa-onnx/releases/download/`
 when the user turns them on, each archive pinned by SHA-256 (`agent/internal/voice/install.go`). None is in any
-Orbit binary; `THIRD_PARTY_NOTICES.md` credits each of them.
+Orbithread binary; `THIRD_PARTY_NOTICES.md` credits each of them.
 
 | Name | Version / file | License | Notes |
 |---|---|---|---|
@@ -184,12 +184,12 @@ Orbit binary; `THIRD_PARTY_NOTICES.md` credits each of them.
 | Parakeet TDT 0.6B v2 (heavy speech model) | `sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8` | CC-BY-4.0 (NVIDIA) | meetings, on request |
 | Whisper large-v3, large-v3-turbo (speech models) | `sherpa-onnx-whisper-large-v3`, `sherpa-onnx-whisper-turbo` | MIT (OpenAI); ONNX export by sherpa-onnx (Apache-2.0) | on request only; never bundle |
 | Whisper distil-large-v3.5 (speech model) | `sherpa-onnx-whisper-distil-large-v3.5` | MIT (Hugging Face, Distil-Whisper); ONNX export by sherpa-onnx (Apache-2.0) | on request only; never bundle |
-| Supertonic 3 (natural voice) | `sherpa-onnx-supertonic-3-tts-int8-2026-05-11` | model OpenRAIL-M (use restrictions, not free software); code MIT (Supertone Inc.) | on request only; the dashboard names the licence before the download; never bundle it. The `LICENSE` file Orbit keeps from the export is the MIT code licence, not the model's |
+| Supertonic 3 (natural voice) | `sherpa-onnx-supertonic-3-tts-int8-2026-05-11` | model OpenRAIL-M (use restrictions, not free software); code MIT (Supertone Inc.) | on request only; the dashboard names the licence before the download; never bundle it. The `LICENSE` file Orbithread keeps from the export is the MIT code licence, not the model's |
 
 The Linux AppImage also starts with the [AppImage type2-runtime](https://github.com/AppImage/type2-runtime), which
 appimagetool prepends at build time (fetched from its releases unless `APPIMAGE_RUNTIME_DIR` is set): MIT, statically
 linking musl (MIT), libfuse (LGPL-2.1), squashfuse (BSD-2-Clause), zstd (BSD-3-Clause) and zlib (zlib). A separate
-executable, not combined with Orbit's code; credited in `THIRD_PARTY_NOTICES.md`. The runtime release used is not
+executable, not combined with Orbithread's code; credited in `THIRD_PARTY_NOTICES.md`. The runtime release used is not
 pinned.
 
 ## npm: dashboard (`agent/web/ui`)
@@ -279,7 +279,7 @@ lightningcss, Apache-2.0 TypeScript etc. are fine for that too).
 
 ### Demo tooling (`demo/rec`, not shipped)
 
-Used to record the trailer and screenshots; nothing from it is part of any Orbit build.
+Used to record the trailer and screenshots; nothing from it is part of any Orbithread build.
 
 | Package | Version | License |
 |---|---|---|
@@ -450,7 +450,7 @@ dependencies are not in release builds and are not listed. Licenses are the POM 
 Build-only (not in the APK): Android Gradle Plugin 8.13.2, Kotlin 2.2.21 compiler and the Compose / serialization
 compiler plugins, Gradle 8.13 and the committed `gradle-wrapper.jar` / `gradlew` scripts: all Apache-2.0.
 
-### Orbit Launcher (`:launcher`)
+### Orbithread Launcher (`:launcher`)
 
 Resolved `releaseRuntimeClasspath` of `:launcher` (includes `:shared` and `:ui`): 121 artifacts, all Apache-2.0
 except the two BSD-3-Clause ones the app also has. 113 of them are in the table above at the same versions. The
@@ -470,7 +470,7 @@ launcher adds these eight; it uses none of the app's camera, QR, WebView or loca
 
 ## iOS
 
-`ios/project.yml` (XcodeGen) declares no package dependencies; `ios/Package.swift` only builds Orbit's own core
+`ios/project.yml` (XcodeGen) declares no package dependencies; `ios/Package.swift` only builds Orbithread's own core
 (`Orbit/Core`) and its tests, with no dependencies, and the repo has no `Package.resolved`, `Podfile` or `Cartfile`.
 The Swift sources import only Apple frameworks (`Foundation`, `SwiftUI`, `UIKit`, `Security`, `AudioToolbox`;
 `FoundationNetworking` only when built on Linux; `XCTest` in tests). Icons use SF Symbols through `Image(systemName:)`
@@ -481,16 +481,16 @@ bundled. XcodeGen (MIT) is a build tool only. Nothing to flag.
 Apple's App Store and TestFlight terms restrict copying and devices, which GPL-3.0 section 10 would not allow a
 distributor to add. [LICENSE-APPSTORE.md](../LICENSE-APPSTORE.md) gives a section 7 additional permission for the
 iPhone app (`ios/`) and the Mac app (`agent/` and `packaging/mac/`, as built for macOS) so that they, and forks of
-them, may be published there; contributions to those folders are accepted under it (`CONTRIBUTING.md`). It covers no other part of Orbit.
+them, may be published there; contributions to those folders are accepted under it (`CONTRIBUTING.md`). It covers no other part of Orbithread.
 
 ## Vendored and copied code
 
 | Path | Origin | License | Notes |
 |---|---|---|---|
-| `agent/internal/webview2/` (`edge/`, `internal/w32/`) | [jchv/go-webview2](https://github.com/jchv/go-webview2) at `v0.0.0-20260205173254-56598839c808` | MIT (Copyright 2020 John Chadwick, portions 2017 Serge Zaitsev); `LICENSE` kept in the folder | Orbit changes listed in `agent/internal/webview2/README.md`; `loader/` is Orbit's own code |
+| `agent/internal/webview2/` (`edge/`, `internal/w32/`) | [jchv/go-webview2](https://github.com/jchv/go-webview2) at `v0.0.0-20260205173254-56598839c808` | MIT (Copyright 2020 John Chadwick, portions 2017 Serge Zaitsev); `LICENSE` kept in the folder | Orbithread changes listed in `agent/internal/webview2/README.md`; `loader/` is Orbithread's own code |
 | `agent/internal/webview2/edge/guid.go` | adapted from [go-ole/go-ole](https://github.com/go-ole/go-ole) | MIT (Copyright 2013-2017 Yasuhiro Matsumoto), full text kept in the file header | |
 | `android/gradlew`, `android/gradlew.bat`, `android/gradle/wrapper/gradle-wrapper.jar` | Gradle | Apache-2.0 (SPDX header) | build tooling |
-| `android/app/src/main/java/dev/orbit/app/mirror/ShellContext.kt` (part) | adapted from [scrcpy](https://github.com/Genymobile/scrcpy) `Workarounds.java` / `FakeContext.java` | Apache-2.0 (Copyright 2018 Genymobile, 2018-2026 Romain Vimont); header in the file, notice in `THIRD_PARTY_NOTICES.md` | the rest of `mirror/` uses the same platform APIs as scrcpy but is Orbit's own code (checked 2026-12-07) |
+| `android/app/src/main/java/dev/orbit/app/mirror/ShellContext.kt` (part) | adapted from [scrcpy](https://github.com/Genymobile/scrcpy) `Workarounds.java` / `FakeContext.java` | Apache-2.0 (Copyright 2018 Genymobile, 2018-2026 Romain Vimont); header in the file, notice in `THIRD_PARTY_NOTICES.md` | the rest of `mirror/` uses the same platform APIs as scrcpy but is Orbithread's own code (checked 2026-12-07) |
 
 No other third-party copyright headers or copied code were found (search covered `copyright`, `SPDX`, "adapted from",
 "ported from", "derived from", "vendored", "copied from").
@@ -501,14 +501,14 @@ No other third-party copyright headers or copied code were found (search covered
 |---|---|---|---|
 | Geist (Vercel / basement.studio) | `agent/web/static/fonts/geist.woff2` and `agent/web/ui/public/fonts/geist.woff2` (embedded in the agent), `android/shared/src/main/res/font/geist_{regular,medium,semibold}.ttf` | SIL OFL-1.1, text in `design/GEIST-LICENSE.txt` | No Reserved Font Name is declared, so the subset woff2 may keep the name. The TTFs carry the OFL notice in their metadata. Ship the license text with releases (item 2). |
 | Lucide icons | `design/icons/*.svg` (59), `agent/web/ui/src/lib/icons.ts` (dashboard), 103 Android vector drawables (84 in `android/shared/.../drawable`, 19 in `android/app/.../drawable`) (each marked `<!-- lucide "<name>" (ISC) -->`) | ISC (Lucide); the Feather-derived icons are MIT (Cole Bemis); both texts in `design/icons/LICENSE` | |
-| Orbit logo and app icons | `design/logo*`, `agent/assets/*`, the `orbit` glyph and favicon in the dashboard, Android `ic_launcher_*` and `ic_orbit`, `ios/Orbit/Assets.xcassets/AppIcon.appiconset`, `packaging/windows/msix/Assets/` (all made by `design/gen-logo.py`) | Orbit's own (GPL-3.0-or-later as part of Orbit) | Drawn for Orbit; the name and logo as marks are covered by `TRADEMARK.md` |
+| Orbithread logo and app icons | `design/logo*`, `agent/assets/*`, the `orbit` glyph and favicon in the dashboard, Android `ic_launcher_*` and `ic_orbit`, `ios/Orbit/Assets.xcassets/AppIcon.appiconset`, `packaging/windows/msix/Assets/` (all made by `design/gen-logo.py`) | Orbithread's own (GPL-3.0-or-later as part of Orbithread) | Drawn for Orbithread; the name and logo as marks are covered by `TRADEMARK.md` |
 
 ## Build-time tools that touch the binaries
 
 | Tool | License | What it contributes to the output |
 |---|---|---|
 | Go toolchain | BSD-3-Clause | the Go runtime / standard library (listed above) |
-| [go-winres](https://github.com/tc-hib/go-winres) (`agent/build.sh`) | 0BSD (v0.3.3 checked) | writes `rsrc_*.syso` containing only Orbit's own icon, manifest and version info |
+| [go-winres](https://github.com/tc-hib/go-winres) (`agent/build.sh`) | 0BSD (v0.3.3 checked) | writes `rsrc_*.syso` containing only Orbithread's own icon, manifest and version info |
 | Vite 8 / rolldown / lightningcss / Svelte compiler | MIT / MIT / MPL-2.0 / MIT | compiled dashboard; only the Svelte runtime (MIT) is copied in |
 | Android Gradle Plugin, R8, Kotlin compiler | Apache-2.0 | minified APK; no tool code beyond the Kotlin stdlib (listed) |
 | XcodeGen | MIT | generates the Xcode project only |

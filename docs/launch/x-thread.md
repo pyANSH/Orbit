@@ -5,14 +5,14 @@ post 1 and a screenshot of the phone's agent call to post 2.
 
 **1/5**
 
-Orbit is open source (GPL). Your AI agents know where you are: at your desk, a question shows on a small island on
+Orbithread is open source (GPL). Your AI agents know where you are: at your desk, a question shows on a small island on
 your screen. Walked away, your Android phone rings with it. Answer from any device and the agent carries on.
 
 https://github.com/pyANSH/Orbit
 
 **2/5**
 
-"Away" isn't screen lock. You hold your phone next to the PC once; Orbit records its Wi-Fi signal, access point and
+"Away" isn't screen lock. You hold your phone next to the PC once; Orbithread records its Wi-Fi signal, access point and
 Bluetooth reach. A different access point, Bluetooth out of reach or a signal off the benchmark means you've left.
 
 **3/5**

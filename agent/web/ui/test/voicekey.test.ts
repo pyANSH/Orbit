@@ -9,7 +9,7 @@ const raw = {
 };
 
 describe('the shortcut opens voice', () => {
-  it('reads the settings, and nothing from an older Orbit', () => {
+  it('reads the settings, and nothing from an older Orbithread', () => {
     expect(keyOf(null)).toBeNull();
     expect(keyOf({})).toBeNull();
     const k = keyOf({ ...raw, launcher: 'both', progress: 'x' })!;
@@ -34,7 +34,7 @@ describe('the shortcut opens voice', () => {
   });
 });
 
-describe('Claude for what Orbit doesn’t know, and the cleanup', () => {
+describe('Claude for what Orbithread doesn’t know, and the cleanup', () => {
   it('says what it does, and that it needs Claude Code', () => {
     const k = keyOf(raw)!;
     expect(fallbackHint(k).text).toContain('Did you mean');

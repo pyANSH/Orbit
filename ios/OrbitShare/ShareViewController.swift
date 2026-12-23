@@ -4,7 +4,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 // "Share → Orbit": sends what another app shares (files, photos, text, a link) to one paired PC, straight from this
-// extension over Tailscale with the token the app shared (AppGroup). Files go in parts like the app's (FileSender);
+// extension over the home network or Tailscale with the token the app shared (AppGroup). Files go in parts like the app's (FileSender);
 // the sheet stays open until they are sent, since iOS stops a share extension once it closes.
 
 /// The extension's entry point (NSExtensionPrincipalClass in project.yml): hosts the SwiftUI sheet.
@@ -77,7 +77,7 @@ final class ShareModel: ObservableObject {
             if case .file(let u, _) = it { return sum + ((try? FileSender.size(of: u)) ?? 0) }
             return sum
         }
-        if out.isEmpty { error = "Orbit can't send this. Share a file, a photo, text or a link." }
+        if out.isEmpty { error = "Orbithread can't send this. Share a file, a photo, text or a link." }
     }
 
     /// What one attachment is, in this order: a file, a web link, text, any other data as a file.
@@ -134,22 +134,20 @@ final class ShareModel: ObservableObject {
 
     func send() {
         // Turn Orbit off, and Files and sending off in Features: the share target says so and sends nothing.
-        if AppGroup.readSwitches() { error = "\(OrbitOff.message). Turn it on in Orbit to send."; return }
+        if AppGroup.readSwitches() { error = "\(OrbitOff.message). Turn it on in Orbithread to send."; return }
         if !Features.isOn("files") { error = "Files and sending is turned off in Features."; return }
         guard let snap = snapshot, let pc = snap.agent(target) else { return }
-        guard let client = snap.client(pc.id) else {
-            error = "Open Orbit once, then share again."
-            return
-        }
         AppGroup.lastShareTarget = pc.id
         sending = true
         error = nil
         sent = 0
         let items = self.items
         task = Task {
-            let sender = FileSender(client: client, pcId: pc.id, pcName: pc.name, phoneId: snap.phoneId)
             var before: Int64 = 0
             do {
+                status = "Reaching \(pc.name)…"
+                let client = try await snap.reach(pc.id)
+                let sender = FileSender(client: client, pcId: pc.id, pcName: pc.name, phoneId: snap.phoneId)
                 for item in items {
                     switch item {
                     case .file(let u, let name):
@@ -214,14 +212,14 @@ struct ShareSheet: View {
                         }
                     }
                 } else {
-                    Text("Open Orbit and pair a PC first. Then you can share to it from here.")
+                    Text("Open Orbithread and pair a PC first. Then you can share to it from here.")
                         .foregroundStyle(.secondary)
                 }
                 if let e = model.error {
                     Label(e, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Color.orange)
                 }
             }
-            .navigationTitle("Orbit")
+            .navigationTitle("Orbithread")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.cancel() } }

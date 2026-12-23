@@ -76,7 +76,7 @@ var hookTargets = map[string]*hookTarget{
 		{"PermissionRequest", false, 660},             // runs only when Codex would ask you
 		{"PostToolUse", false, 5}, {"Stop", true, 30}, // PostToolUse waits (≤ 2 s): it tells the agent the user left (presence push)
 		{"SessionEnd", false, 3}, // Codex: 1 s by default, 3 s at most
-	}, after: " Codex runs new hooks only once you trust them: open /hooks in Codex and trust Orbit's."},
+	}, after: " Codex runs new hooks only once you trust them: open /hooks in Codex and trust Orbithread's."},
 	"gemini": {agent: "gemini", matcher: "*", entry: geminiEntry, events: []hookEventSpec{ // milliseconds; Gemini waits for every hook
 		{"SessionStart", false, 5000}, {"BeforeAgent", false, 5000}, {"AfterTool", false, 5000},
 		{"Notification", false, 15000}, {"AfterAgent", false, 15000}, {"SessionEnd", false, 5000},
@@ -94,14 +94,25 @@ var hookTargets = map[string]*hookTarget{
 // claudeWakeTimeout: Claude Code's Stop hook waits in the background (hookWakeFor) for a late answer; its timeout.
 const claudeWakeTimeout = 1860
 
-// claudeEntry is commandEntry, but Stop also waits for a late answer to an Orbit question and wakes the idle
-// session with it: `--wake`, asyncRewake (exit 2 wakes Claude). async stays too: a Claude Code without asyncRewake
-// keeps it in the background and ignores the exit code.
+// claudeTalkTimeout: … and, while the user may write to the session, for what they write (hookTalkFor, hook_talk.go).
+const claudeTalkTimeout = 43200
+
+// claudeFlags are what claudeEntry adds to the command line, for existingOrbitCmd to take off again.
+var claudeFlags = []string{" --wake --talk", " --talk", " --wake"}
+
+// claudeEntry is commandEntry, but SessionStart and Stop also wait in the background and wake the idle session:
+// `--talk` with what the user writes to it (PROTOCOL 62), and Stop's `--wake` with a late answer to an Orbit question.
+// asyncRewake: exit 2 wakes Claude. async stays too: a Claude Code without asyncRewake keeps the hook in the background
+// and ignores the exit code.
 func claudeEntry(c hookCmd, e hookEventSpec) *jsonObj {
-	if e.name != "Stop" {
+	flags := map[string]string{"SessionStart": " --talk", "Stop": " --wake --talk"}[e.name]
+	if flags == "" || strings.Contains(c.line, " --remote ") && e.name != "Stop" { // only sessions on Orbit's own PC
 		return commandEntry(c, e)
 	}
-	h := orbitHookEntry(c.line+" --wake", true, claudeWakeTimeout)
+	h := orbitHookEntry(c.line+flags, true, claudeTalkTimeout)
+	if strings.Contains(c.line, " --remote ") {
+		h = orbitHookEntry(c.line+" --wake", true, claudeWakeTimeout)
+	}
 	h.set("asyncRewake", true)
 	return h
 }
@@ -196,9 +207,9 @@ var hookFileName = map[string]string{"claude": "~/.claude/settings.json", "codex
 func runHookInstall(verb string, args []string, out io.Writer) int {
 	fs := flag.NewFlagSet("hook "+verb, flag.ContinueOnError)
 	write := fs.Bool("write", false, "change the agent's file (default: only print)")
-	exe := fs.String("exe", "", "the Orbit program as the agent runs it (default: this one; from WSL: /mnt/c/…/Orbit.exe)")
+	exe := fs.String("exe", "", "the Orbithread program as the agent runs it (default: this one; from WSL: /mnt/c/…/Orbit.exe)")
 	settings := fs.String("settings", "", "the agent's file (default: ~/.claude/settings.json, ~/.codex/hooks.json…)")
-	remote := fs.String("remote", "", "the hooks talk to Orbit on this PC of your tailnet (orbit agent-pair first)")
+	remote := fs.String("remote", "", "the hooks talk to Orbithread on this PC of your tailnet (orbit agent-pair first)")
 	notify := fs.Bool("notify", false, "codex: print the older notify line for ~/.codex/config.toml instead of hooks")
 	agent := "claude"
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
@@ -211,13 +222,13 @@ func runHookInstall(verb string, args []string, out io.Writer) int {
 	host := remoteKey(*remote)
 	if host != "" {
 		if _, err := remoteURL(host); err != nil {
-			fmt.Fprintln(os.Stderr, "Orbit hook:", err)
+			fmt.Fprintln(os.Stderr, "Orbithread hook:", err)
 			return 2
 		}
 	}
 	if agent == "codex" && *notify {
 		if verb != "install" {
-			fmt.Fprintln(out, "Take the notify line that runs Orbit out of ~/.codex/config.toml (Orbit never writes that file).")
+			fmt.Fprintln(out, "Take the notify line that runs Orbithread out of ~/.codex/config.toml (Orbithread never writes that file).")
 			return 0
 		}
 		extra := ""
@@ -252,7 +263,7 @@ func runHookInstall(verb string, args []string, out io.Writer) int {
 	t := hookTargets[agent]
 	if !*write {
 		if verb == "uninstall" {
-			fmt.Fprintln(out, "Run again with --write to take Orbit's hooks out of", path)
+			fmt.Fprintln(out, "Run again with --write to take Orbithread's hooks out of", path)
 			return 0
 		}
 		b, _ := hooksBlock(t, c)
@@ -261,17 +272,17 @@ func runHookInstall(verb string, args []string, out io.Writer) int {
 	}
 	msg, err := writeHookFile(path, t, c, verb == "uninstall", time.Now())
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "Orbit hook:", err)
+		fmt.Fprintln(os.Stderr, "Orbithread hook:", err)
 		return 1
 	}
 	if agent == "codex" && verb == "install" && codexNotifyInstalled() {
-		msg += " Your ~/.codex/config.toml also runs Orbit as its notify program: take that line out, the Stop hook replaces it (else each finished turn shows twice)."
+		msg += " Your ~/.codex/config.toml also runs Orbithread as its notify program: take that line out, the Stop hook replaces it (else each finished turn shows twice)."
 	}
 	fmt.Fprintln(out, msg)
 	if agent == "claude" && verb == "install" && wslWindowsExe(prog) { // its MCP server needs the same (hook_wsl.go)
 		m, err := wslMCPEnv(claudeJSONFor(path), time.Now())
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "Orbit hook: MCP server:", err)
+			fmt.Fprintln(os.Stderr, "Orbithread hook: MCP server:", err)
 		} else if m != "" {
 			fmt.Fprintln(out, m)
 		}
@@ -315,12 +326,12 @@ func wslMessage(kind, verb string) string {
 	case "windows":
 		head += "Run from WSL, Orbit.exe would pick the Windows one. "
 	default:
-		head += "Run in WSL, this program would pick the WSL one; when Orbit runs on Windows, the hook must run Orbit.exe (--exe). "
+		head += "Run in WSL, this program would pick the WSL one; when Orbithread runs on Windows, the hook must run Orbit.exe (--exe). "
 	}
 	return head + "Say which with --settings, nothing is written without it. For Claude Code in WSL:\n  " + exe + " hook " + verb +
 		" claude --write --exe " + exe + " --settings \"$(wslpath -w ~/.claude/settings.json)\"\n" +
 		"For Claude Code on Windows (in PowerShell): Orbit.exe hook " + verb + " claude --write --settings \"$env:USERPROFILE\\.claude\\settings.json\"\n" +
-		"Orbit's MCP server for Claude Code in WSL (install with --write also adds WSLENV to an existing one in ~/.claude.json):\n  " +
+		"Orbithread's MCP server for Claude Code in WSL (install with --write also adds WSLENV to an existing one in ~/.claude.json):\n  " +
 		"claude mcp add --scope user orbit -e 'WSLENV=" + wslMCPEnvValue + "' -- " + exe + " mcp"
 }
 
@@ -410,12 +421,12 @@ func writeHookFile(path string, t *hookTarget, c hookCmd, remove bool, now time.
 	}
 	if !changed {
 		if remove {
-			return "Orbit's hooks aren't in " + path + "; nothing changed.", nil
+			return "Orbithread's hooks aren't in " + path + "; nothing changed.", nil
 		}
-		return "Orbit's hooks are already in " + path + "; nothing changed.", nil
+		return "Orbithread's hooks are already in " + path + "; nothing changed.", nil
 	}
 	if remove && t.own && ownFileEmpty(next) { // Orbit's own file, and nothing else was in it
-		return removeWithBackup(path, old, now, "Took Orbit's hooks out: removed "+path+".")
+		return removeWithBackup(path, old, now, "Took Orbithread's hooks out: removed "+path+".")
 	}
 	return saveWithBackup(path, old, exists, next, now, remove, t.after)
 }
@@ -426,9 +437,9 @@ func saveWithBackup(path string, old []byte, exists bool, next []byte, now time.
 	if err != nil {
 		return "", err
 	}
-	what := "Added Orbit's hooks to " + path + "."
+	what := "Added Orbithread's hooks to " + path + "."
 	if remove {
-		what = "Took Orbit's hooks out of " + path + "."
+		what = "Took Orbithread's hooks out of " + path + "."
 	}
 	if backup != "" {
 		what += " The previous file is kept as " + backup + "."
@@ -476,7 +487,7 @@ func unchangedSince(path string, old []byte, existed bool) error {
 	case err != nil:
 		return fmt.Errorf("%s: %w (nothing was changed)", path, err)
 	case !existed || !bytes.Equal(now, old):
-		return fmt.Errorf("%s changed while Orbit was updating it (did the agent save its settings?): nothing was changed; run the command again", path)
+		return fmt.Errorf("%s changed while Orbithread was updating it (did the agent save its settings?): nothing was changed; run the command again", path)
 	}
 	return nil
 }

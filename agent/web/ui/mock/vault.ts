@@ -50,8 +50,12 @@ const LONG = '# Home network\n\n' + PARA + '\n\n' + ['Cabling', 'Wi-Fi', 'Addres
 function seed(): Map<string, Item> {
   const m = new Map<string, Item>();
   const put = (p: string, content: string, ago: number) => m.set(p, { content, mtime: now - ago * 60000 });
-  put('Welcome.md', `# Welcome to Orbit Notes\n\nYour notes live in a plain folder on this PC and stay in sync with your other PCs. Open the same folder in **Obsidian** and it just works.\n\n- [[Ideas]] — a scratchpad\n- [[Projects/Orbit launch|Orbit launch]] — a project page\n- Files you drop in **Shared files** reach every PC\n\n> [!tip] For AI agents\n> Claude Code and other agents can search, read and write these notes with Orbit's MCP tools.\n\n#orbit #start\n`, 300);
+  put('Welcome.md', `# Welcome to Orbithread Notes\n\nYour notes live in a plain folder on this PC and stay in sync with your other PCs. Open the same folder in **Obsidian** and it just works.\n\n- [[Ideas]] — a scratchpad\n- [[Projects/Orbit launch|Orbit launch]] — a project page\n- Files you drop in **Shared files** reach every PC\n\n> [!tip] For AI agents\n> Claude Code and other agents can search, read and write these notes with Orbithread's MCP tools.\n\n#orbit #start\n`, 300);
   put('Guides/Home network.md', LONG, 300);
+  // a book: units and chapters (docs/NOTES.md 10)
+  put('House book/00 — Start here.md', '# The house book\n\nHow this house works, from the cellar up. Start with [[House book/01 — Water/01.1 — The main valve|the main valve]].\n', 900);
+  [['01 — Water', ['01.0 Overview — Water', '01.1 — The main valve', '01.2 — The boiler', '01.10 — Winter']], ['02 — Power', ['02.1 — The fuse box', '02.2 — The meter']], ['10 — Garden', ['10.1 — The pump']]].forEach(([u, cs]) =>
+    (cs as string[]).forEach((c, i) => put(`House book/${u}/${c}.md`, `# ${c}\n\n${PARA}\n\n## What it does\n\n${PARA}${PARA}\n\n- [ ] Look at it once a year\n- Keep the **red key** beside it\n\n${i % 2 ? `| Part | Where |\n|---|---|\n| Valve | Cellar |\n| Key | Hall |\n\n## When it breaks\n\n${PARA}${PARA}${PARA}\n\n> Make tea first.\n\n${PARA}` : PARA}\n`, 800)));
   put('Ideas.md', `---\ntags: [ideas]\n---\n# Ideas\n\n- [ ] Notes widget on the island\n- [x] Sync the vault between PCs\n- [ ] ==Daily review== routine for agents\n\nSee also [[Welcome]] and [[Not written yet]].\n`, 40);
   put('Projects/Orbit launch.md', `---\nstatus: doing\nowner: Alex\ndue: 2026-11-30\n---\n# Orbit launch\n\n| Step | Owner | Done |\n|---|---|:-:|\n| Landing page | Alex | ✓ |\n| Release notes | Claude | |\n\n\`\`\`bash\n./build.sh --release\n\`\`\`\n\n![[Files/screenshot.png]]\n`, 15);
   put('Inbox/2026-11-14.md', `- 09:12 call the bank about the card #todo\n- 11:40 Claude: build passed on teams-concept\n`, 5);
@@ -71,7 +75,7 @@ function seed(): Map<string, Item> {
   m.set('Files/build.log', { bytes: Buffer.from(Array.from({ length: 60 }, (_, i) => `12:${String(i).padStart(2, '0')}:07 INFO  step ${i + 1}/60  ${i % 7 ? 'compile' : 'test'} ok (${(i * 37) % 900} ms)`).join('\n') + '\n12:59:59 DONE  build passed\n'), mtime: now - 50 * 60000 });
   // a recorded meeting (voice_notes.go): the note, and its folder with the transcript, both sides' sound, screenshots
   const mt = 'Meetings/2026-12-09 — Release planning', ml = '2026-12-09%20—%20Release%20planning/';
-  put(`${mt}.md`, `---\nmeeting: 2026-12-09T10:00\ntags: [meeting, meeting-notes]\nsummary: Ship 5.0 on Thursday; notes on the phone first.\n---\n# Release planning\n\n## Decisions\n\n- Ship 5.0 on **Thursday**.\n- Files in notes open inside Orbit.\n\n![The release board](${ml}shots/0001.jpg)\n\n## Recording\n\n- [Transcript](${ml}transcript.md)\n- [My microphone](${ml}audio-me.wav)\n- [The PC's sound](${ml}audio-them.wav)\n- Screenshots (1, in shots/): [00:42](${ml}shots/0001.jpg)\n`, 35);
+  put(`${mt}.md`, `---\nmeeting: 2026-12-09T10:00\ntags: [meeting, meeting-notes]\nsummary: Ship 5.0 on Thursday; notes on the phone first.\n---\n# Release planning\n\n## Decisions\n\n- Ship 5.0 on **Thursday**.\n- Files in notes open inside Orbithread.\n\n![The release board](${ml}shots/0001.jpg)\n\n## Recording\n\n- [Transcript](${ml}transcript.md)\n- [My microphone](${ml}audio-me.wav)\n- [The PC's sound](${ml}audio-them.wav)\n- Screenshots (1, in shots/): [00:42](${ml}shots/0001.jpg)\n`, 35);
   put(`${mt}/transcript.md`, `# Release planning: transcript\n\n**[00:00] Me:** Let's look at the board.\n\n**[00:42] Them:** Thursday works for us.\n`, 35);
   m.set(`${mt}/audio-me.wav`, { bytes: wav(6, 330), mtime: now - 35 * 60000 });
   m.set(`${mt}/audio-them.wav`, { bytes: wav(6, 247), mtime: now - 35 * 60000 });
@@ -79,7 +83,7 @@ function seed(): Map<string, Item> {
   // checklists from AI agents (docs/NOTES.md 8): one half done, one all done
   const iso = (ago: number) => new Date(now - ago * 60000).toISOString().replace(/\.\d+Z$/, 'Z');
   put('Checklists/Set up the new laptop.md', `---\ntype: checklist\nmade: ${iso(120)}\nby: Claude Code\nkeep: 7\n---\nDo these in order. The backup must finish before you sign out of the old one.\n\n` +
-    `- [x] Back up the old laptop\n  Settings → Backup → Back up now. About 20 minutes.\n- [x] Sign in to the new laptop with your account\n- [x] Install Orbit and pair it with your phone\n` +
+    `- [x] Back up the old laptop\n  Settings → Backup → Back up now. About 20 minutes.\n- [x] Sign in to the new laptop with your account\n- [x] Install Orbithread and pair it with your phone\n` +
     `- [ ] Copy the Documents folder\n  Use the USB drive, not the cloud: it is faster.\n- [ ] Install the printer driver\n- [ ] Turn on disk encryption\n- [ ] Sign out of the old laptop\n`, 110);
   put('Checklists/Ship 5.1.md', `---\ntype: checklist\nmade: ${iso(26 * 60)}\nby: Codex\nkeep: 3\n---\n- [x] Merge the release branch\n- [x] Build the installers\n- [x] Upload them\n  Windows, macOS and Linux.\n- [x] Post the release notes\n`, 60);
   return m;
@@ -150,7 +154,7 @@ export function vaultMock(publish: (type: string, data?: unknown) => void) {
       { type: 'calendar', name: 'Calendar', date: 'due', order: ['file.name'] },
       { type: 'cards', name: 'Cards', order: ['file.name', 'status', 'due'], image: 'cover' },
     ] } }]]);
-  let sync = true, dir = '', checklistDays = 7;
+  let sync = true, dir = '', checklistDays = 7, marks: any[] = [];
   const hash = (p: string) => `${p.length}-${v.get(p)?.mtime}`;
   const changed = () => publish('vault', {});
   const find = (p: string) => [...v.keys()].find((k) => k.toLowerCase() === p.toLowerCase());
@@ -310,6 +314,15 @@ export function vaultMock(publish: (type: string, data?: unknown) => void) {
       }
       changed();
       return json(res, 200, { folder, imported, skipped }), true;
+    }
+    if (r === '/books' && m === 'GET') return json(res, 200, { books: [...v.keys()].filter((k) => base(k) === '_book.json').map((k) => ({ ...JSON.parse(v.get(k)!.content!), path: parent(k) })).filter((x) => x.title)
+      .map((x) => ({ path: x.path, title: x.title, order: x.order, chapters: [...v.keys()].filter((k) => k.startsWith(`${x.path}/`) && k.endsWith('.md')).length, marks: marks.length })) }), true;
+    if (r === '/marks' && m === 'GET') return json(res, 200, { marks: marks.filter((x) => x.path === path || x.path.startsWith(`${path}/`)) }), true;
+    if (r === '/marks' && m === 'POST') {
+      const ids = new Set([...(b.del || []), ...(b.set || []).map((x: any) => x.id)]);
+      marks = [...marks.filter((x) => !ids.has(x.id)), ...(b.set || []).map((x: any) => ({ made: Date.now(), ...x }))];
+      if (b.book && !v.has(`${b.book}/_book.json`)) v.set(`${b.book}/_book.json`, { content: JSON.stringify({ title: base(b.book) }), mtime: Date.now() });
+      return changed(), json(res, 200, { marks: b.set || [] }), true;
     }
     if (r === '/dbs' && m === 'GET') return json(res, 200, { dbs: dbs() }), true;
     if (r === '/dbs' && m === 'POST') { write(`${b.path}/_database.json`, JSON.stringify({ name: b.name, description: b.description, fields: b.fields }, null, 2)); return json(res, 200, dbs().find((d) => d.path === b.path)), true; }

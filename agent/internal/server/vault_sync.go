@@ -238,8 +238,12 @@ func (s *Server) vaultPull(ctx context.Context, v *vault.Vault, d model.Device) 
 		return false
 	case http.StatusOK:
 	case http.StatusNotFound, http.StatusMethodNotAllowed:
-		return fail("Update Orbit on " + d.Name + " to sync notes")
+		return fail("Update Orbithread on " + d.Name + " to sync notes")
 	case http.StatusForbidden:
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		if no, ok := refusalOf(resp.StatusCode, b); ok {
+			return fail(no.Error)
+		}
 		return fail(d.Name + " doesn't share notes with this PC (Notes sync is off there, or files aren't allowed)")
 	default:
 		return fail(fmt.Sprintf("%s answered %d", d.Name, resp.StatusCode))

@@ -15,6 +15,7 @@
   import DbEdit from './DbEdit.svelte';
   import DbView from './DbView.svelte';
   import FileView from './FileView.svelte';
+  import FolderBook from './FolderBook.svelte';
   import FolderView from './FolderView.svelte';
   import ImportPanel from './ImportPanel.svelte';
   import Menu, { type MenuItem } from './Menu.svelte';
@@ -22,6 +23,7 @@
   import Tree from './Tree.svelte';
   import { ApiError } from '../lib/api';
   import { bases as basesApi, isBasePath, type BaseInfo } from '../lib/bases';
+  import { bookFinder, shelfOf, type BookInfo } from '../lib/folderbook';
   import { goesWhen, liveChecklists, progressText } from '../lib/checklist';
   import { buildTree, fileIcon, fmtSize, fmtWhen, highlight, joinPath, noteFile, parentOf, stem, syncStatus, vault, vaultLive, type DB, type Entry, type Hit, type VaultInfo } from '../lib/notes.svelte';
   import { fromDrop, fromFileList, hasFiles, importArchive, importBusy, importFiles, importer, isZip, topFolder, type ImportItem } from '../lib/vaultImport.svelte';
@@ -37,6 +39,7 @@
   let info = $state<VaultInfo | null>(null), err = $state(''), loaded = $state(false), now = $state(Date.now());
   let view = $state<View>({ kind: 'home', path: '' }), back = $state<View[]>([]);
   let q = $state(''), hits = $state<Hit[] | null>(null), sel = $state(0), searching = $state(false), drawer = $state(false), open = $state<Record<string, boolean>>({});
+  let books = $state<BookInfo[]>([]), reading = $state<{ root: string; at: string } | null>(null); // reading: a folder open as a book, from chapter at
   let capture = $state(''), capBusy = $state(false), newDb = $state(false), addMenu = $state(false), allTags = $state(false);
   let searchEl = $state<HTMLInputElement>(), sideEl = $state<HTMLElement>(), rootEl = $state<HTMLElement>();
   let pickFiles = $state<HTMLInputElement>(), pickFolder = $state<HTMLInputElement>(), pickZip = $state<HTMLInputElement>(), pickInto = '';
@@ -45,6 +48,8 @@
   const tree = $derived(buildTree(entries));
   const byPath = $derived(new Map(entries.map((e) => [e.path.toLowerCase(), e])));
   const checklists = $derived(liveChecklists(entries, now)); // docs/NOTES.md 8: newest first, never an expired one
+  const shelf = $derived(shelfOf(entries, books));
+  const whole = $derived(view.kind === 'note' ? bookFinder(entries, books)(view.path) || '' : ''); // the book the open note is a chapter of
   const wide = $derived(ui.wide);
   const sync = $derived(syncStatus(info, now));
   // where "+" puts things: the folder being looked at
@@ -58,9 +63,9 @@
   async function loadAll() {
     try {
       // bases: an older Orbit has no such route; the rest works without them
-      const [e, d, t, r, i, b] = await Promise.all([vault.tree(), vault.dbs(), vault.tags(), vault.recent(8), vault.info(), basesApi.list().catch(() => [] as BaseInfo[])]);
-      entries = e; dbs = d; tags = t; recent = r; info = i; bases = b; err = ''; loaded = true; now = Date.now();
-    } catch (e) { err = (e as ApiError).status === 404 ? 'Update Orbit on this PC to use Notes.' : (e as Error).message; loaded = true; }
+      const [e, d, t, r, i, b, k] = await Promise.all([vault.tree(), vault.dbs(), vault.tags(), vault.recent(8), vault.info(), basesApi.list().catch(() => [] as BaseInfo[]), vault.books().catch(() => [] as BookInfo[])]);
+      entries = e; dbs = d; tags = t; recent = r; info = i; bases = b; books = k; err = ''; loaded = true; now = Date.now();
+    } catch (e) { err = (e as ApiError).status === 404 ? 'Update Orbithread on this PC to use Notes.' : (e as Error).message; loaded = true; }
   }
   let reloadT = 0;
   let seen = vaultLive.tick;
@@ -222,7 +227,7 @@
 
   const typing = (t: EventTarget | null) => { const el = t as HTMLElement | null; return !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)); };
   function key(e: KeyboardEvent) {
-    if (e.defaultPrevented || asking || newDb) return;
+    if (e.defaultPrevented || asking || newDb || reading) return;
     const cmd = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey, k = e.key.toLowerCase();
     if ((cmd && (k === 'k' || k === 'p')) || (k === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e.target))) { e.preventDefault(); focusSearch(); }
     else if (cmd && k === 'n') { e.preventDefault(); newNote(); }
@@ -293,6 +298,13 @@
               {:else}<p class="hint none">Tables of notes — tasks, reading lists, contacts.</p>{/each}
             {/if}
 
+            {#if shelf.length}
+              <div class="sec"><h3 class="label">Books</h3></div>
+              {#each shelf as b (b.path)}
+                <button type="button" class="nav press" onclick={() => (reading = { root: b.path, at: '' })} title={`Read ${b.path} from where you left it`}><Icon name="book" size={15} /><span class="grow">{b.title}</span><small>{b.chapters}</small></button>
+              {/each}
+            {/if}
+
             {#if bases.length}
               <div class="sec"><h3 class="label">Bases</h3></div>
               {#each bases as b (b.path)}
@@ -328,7 +340,7 @@
             {#if byPath.get(view.path.toLowerCase())?.checklist && !view.raw}
               <ChecklistView path={view.path} onopen={(p, ed) => go(p, ed)} onraw={() => show({ kind: 'note', path: view.path, edit: true, raw: true })} ongone={gone} {ask} />
             {:else}
-              <NoteView path={view.path} edit={!!view.edit} onopen={(p, ed) => go(p, ed)} ontag={tag} ongone={gone} {ask} />
+              <NoteView path={view.path} edit={!!view.edit} {whole} onbook={() => (reading = { root: whole, at: view.path })} onopen={(p, ed) => go(p, ed)} ontag={tag} ongone={gone} {ask} />
             {/if}
           {/key}
         {:else if view.kind === 'file'}
@@ -337,7 +349,7 @@
           {:else if loaded}<div class="nempty"><Icon name="file" size={34} stroke={1.5} /><strong>Not in the vault anymore</strong><p>{view.path} was moved or deleted.</p></div>
           {:else}<div class="skv"><span class="nsk w4"></span><span class="nsk t"></span><span class="nsk card"></span></div>{/if}
         {:else if view.kind === 'folder'}
-          {#key view.path}<FolderView path={view.path} {entries} {loaded} {now} dbs={dbs.map((d) => d.path)} drop={dragging ? dropAt : null} onopen={(p) => go(p)} onnew={newItem} onimport={(k) => pick(k, view.path)} ongone={gone} {ask} />{/key}
+          {#key view.path}<FolderView path={view.path} {entries} {loaded} {now} dbs={dbs.map((d) => d.path)} drop={dragging ? dropAt : null} onbook={() => (reading = { root: view.path, at: '' })} onopen={(p) => go(p)} onnew={newItem} onimport={(k) => pick(k, view.path)} ongone={gone} {ask} />{/key}
         {:else if view.kind === 'db'}
           {#key view.path}<DbView path={view.path} onopen={(p, ed) => go(p, ed)} ongone={gone} onbase={async (p) => { await loadAll(); show({ kind: 'base', path: p }); }} {ask} />{/key}
         {:else if view.kind === 'base'}
@@ -390,7 +402,7 @@
                 {/each}
               </ul>
             {:else if !err}
-              <div class="nempty"><Icon name="note" size={34} stroke={1.5} /><strong>No notes yet</strong><p>Write one, import a folder, or ask an AI agent to keep notes here — it can use Orbit’s notes tools.</p>
+              <div class="nempty"><Icon name="note" size={34} stroke={1.5} /><strong>No notes yet</strong><p>Write one, import a folder, or ask an AI agent to keep notes here — it can use Orbithread’s notes tools.</p>
                 <div class="acts"><button type="button" class="btn sm primary press" onclick={() => newItem('', 'note')}><Icon name="plus" size={14} />New note</button></div></div>
             {/if}
             {#if info}
@@ -415,7 +427,10 @@
   <input type="file" accept=".zip,application/zip" hidden bind:this={pickZip} onchange={(e) => picked(e, 'zip')} aria-hidden="true" tabindex="-1" />
 </div>
 
-{#if asking}<Ask title={asking.title} text={asking.text} bind:value={asking.value} ok={asking.ok} danger={asking.danger} field={asking.field ?? true} onanswer={asking.done} />{/if}
+{#if reading}
+    {#key `${reading.root}|${reading.at}`}<FolderBook root={reading.root} at={reading.at} {entries} {books} onclose={() => (reading = null)} onopen={(p) => go(p)} ontag={tag} />{/key}
+  {/if}
+  {#if asking}<Ask title={asking.title} text={asking.text} bind:value={asking.value} ok={asking.ok} danger={asking.danger} field={asking.field ?? true} onanswer={asking.done} />{/if}
 {#if newDb}<DbEdit onclose={async (d) => { newDb = false; if (d) { await loadAll(); show({ kind: 'db', path: d.path }); } }} />{/if}
 
 <style>

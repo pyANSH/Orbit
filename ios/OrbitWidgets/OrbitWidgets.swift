@@ -4,7 +4,7 @@ import SwiftUI
 import WidgetKit
 
 // Home-screen widgets: your devices with battery and online state, and buttons for a PC (lock, mute) and scenes.
-// They show what Orbit last saw (the app shares it while open) and, when Tailscale is on, ask a paired PC for the
+// They show what Orbit last saw (the app shares it while open) and, when a paired PC can be reached, ask it for the
 // current list when iOS lets them refresh (about every 15 minutes or more). The buttons run App Intents in this
 // extension, straight to the PC.
 
@@ -60,11 +60,10 @@ struct OrbitProvider: TimelineProvider {
         }
     }
 
-    /// The device list from the first paired PC that answers within a few seconds; nil without Tailscale or a PC.
+    /// The device list from the first paired PC that answers within a few seconds; nil when none can be reached.
     static func fetch(_ snap: SharedSnapshot) async -> [Device]? {
-        guard Interfaces.tailscaleUp() else { return nil }
         for a in snap.agents {
-            guard let c = snap.client(a.id) else { continue }
+            guard let c = await PCRoute.reach(snap.ways(a.id)) else { continue }
             let r = await withTaskGroup(of: [Device]?.self) { g -> [Device]? in
                 g.addTask { try? await c.devices().devices }
                 g.addTask {
@@ -220,7 +219,7 @@ struct OpenOrbitNote: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Image(systemName: "circle.circle").font(.title3)
-            Text("Open Orbit and pair a PC to see it here.").font(.caption).foregroundStyle(.secondary)
+            Text("Open Orbithread and pair a PC to see it here.").font(.caption).foregroundStyle(.secondary)
         }
     }
 }

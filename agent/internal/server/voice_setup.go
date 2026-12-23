@@ -288,7 +288,7 @@ func (v *voiceState) setupMic() (string, string, error) {
 
 func errMicDenied() error {
 	if goos == "darwin" {
-		return errors.New("Orbit isn’t allowed to use the microphone. Turn on Orbit in System Settings → Privacy & Security → Microphone, then retry")
+		return errors.New("Orbithread isn’t allowed to use the microphone. Turn on Orbithread in System Settings → Privacy & Security → Microphone, then retry")
 	}
 	return errors.New("Desktop apps aren’t allowed to use the microphone. Turn it on in Settings → Privacy & security → Microphone, then retry")
 }
@@ -377,7 +377,7 @@ func (v *voiceState) setupTest() (string, error) {
 			return "Heard “" + heard + "”", nil
 		}
 	}
-	return "Heard “" + heard + "”: the model works. If Orbit misses you later, teach it your voice", nil
+	return "Heard “" + heard + "”: the model works. If Orbithread misses you later, teach it your voice", nil
 }
 
 // setupOn turns voice commands on.

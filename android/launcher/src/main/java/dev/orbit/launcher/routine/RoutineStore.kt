@@ -81,8 +81,8 @@ class RoutineStore private constructor(private val app: Context) {
         p[IMPORTED] = until
     }
 
-    /** Forgets apps that are not installed any more. */
-    fun prune(installed: Set<String>) = log { l, _ -> Activity.prune(l, installed) }
+    /** Forgets the apps of the [gone] packages (uninstalled). */
+    fun prune(gone: Set<String>) = log { l, _ -> Activity.prune(l, l.cells.keys.map { it.key }.filterNot { dev.orbit.launcher.apps.AppKeys.pkg(it) in gone }.toSet()) }
 
     fun quiet(change: (Quiet) -> Quiet) = write { p ->
         val now = localMinutes(LocalDateTime.now())

@@ -14,13 +14,13 @@ func TestQuietAnswerWhileOrbitIsOff(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"ok":true,"quiet":true,"off":true}`), &q); err != nil {
 		t.Fatal(err)
 	}
-	want := "Orbit is off on the user's PC until they turn it on: stored in the inbox, the user will see it then."
+	want := "Orbithread is off on the user's PC until they turn it on: stored in the inbox, the user will see it then."
 	if got := q.line(inInbox); got != want {
 		t.Errorf("line %q, want %q", got, want)
 	}
 	var muted quietAnswer
 	json.Unmarshal([]byte(`{"ok":true,"quiet":true}`), &muted)
-	if got := muted.why(); got != "The user muted this agent in Orbit" {
+	if got := muted.why(); got != "The user muted this agent in Orbithread" {
 		t.Errorf("muted: %q", got)
 	}
 }

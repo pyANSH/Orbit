@@ -17,8 +17,8 @@ export function meetAutoHint(m: Pick<VoiceMeeting, 'auto' | 'autoMode' | 'hotkey
   const does = m.record ? 'record' : 'listen';
   switch (meetAuto(m)) {
     case 'off': return 'Calls start nothing. Say “Orbit, start meeting”, or use a shortcut or Quick search.';
-    case 'start': return 'Orbit begins listening when a call app uses the microphone, and shows it on screen. You can cancel there.';
+    case 'start': return 'Orbithread begins listening when a call app uses the microphone, and shows it on screen. You can cancel there.';
   }
   const how = m.hotkey && m.hotkeyName ? `${m.hotkeyName} or Start` : 'Start';
-  return `When a call app uses the microphone, Orbit asks on screen first. Press ${how} within 15 seconds to ${does}.`;
+  return `When a call app uses the microphone, Orbithread asks on screen first. Press ${how} within 15 seconds to ${does}.`;
 }

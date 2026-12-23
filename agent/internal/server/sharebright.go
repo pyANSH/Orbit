@@ -262,6 +262,6 @@ func (s *Server) brightSay(b *brightState, res platform.BrightResult, err error,
 	}
 	if note {
 		s.notify(platform.Note{Title: name + " is dimmed in software", Silent: true,
-			Text: "Its cable carries no brightness commands, so Orbit darkens the picture instead of the backlight. A USB-C to DisplayPort cable usually carries them."})
+			Text: "Its cable carries no brightness commands, so Orbithread darkens the picture instead of the backlight. A USB-C to DisplayPort cable usually carries them."})
 	}
 }

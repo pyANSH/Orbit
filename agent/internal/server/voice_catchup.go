@@ -152,6 +152,18 @@ type catchMark struct {
 	From    int           `json:"from"`            // the meeting's clock when recording started, in 16 kHz samples
 	Gaps    [][2]int      `json:"gaps,omitempty"`  // the pauses on that clock (left out of the audio)
 	Skipped []voice.Place `json:"skipped,omitempty"`
+	// what kind of meeting it is (PROTOCOL 66): "" or "meeting", or "test" (a test session); imported from a file;
+	// the routine it was started or imported for ("": any that matches); the title it was given ("": none)
+	Kind     string `json:"kind,omitempty"`
+	Imported bool   `json:"imported,omitempty"`
+	Routine  string `json:"routine,omitempty"`
+	Title    string `json:"title,omitempty"`
+	Added    string `json:"added,omitempty"` // imported: when (RFC 3339; the sweep keeps its sound from then)
+	// PROTOCOL 66.7: recorded on a phone ("phone"), the phone meeting's id (its record, meet_phone.go) and the phone's
+	// name ("from" is taken: the meeting's clock)
+	Source string `json:"source,omitempty"`
+	Phone  string `json:"phone,omitempty"`
+	Device string `json:"device,omitempty"`
 }
 
 // catchMarkOf reads dir's marker (false: there's none).
@@ -168,6 +180,7 @@ func catchMarkOf(dir string) (catchMark, bool) {
 // markWrite writes dir's marker: a hidden file put in place, its time kept at when recording started (at), which is
 // what a meeting read back from its folder times its screenshots by (recLoad).
 func markWrite(dir string, mk catchMark, at time.Time) error {
+	defer meetCacheForget(dir)
 	b, err := json.Marshal(mk)
 	if err != nil {
 		return err
@@ -194,7 +207,7 @@ func markWrite(dir string, mk catchMark, at time.Time) error {
 // mark is m's marker now (m.mu held).
 func (m *meetRec) mark() catchMark {
 	return catchMark{Start: m.start.Format(time.RFC3339), Call: m.call, Model: m.model, From: m.from,
-		Gaps: slices.Clone(m.gaps), Skipped: slices.Clone(m.skipped)}
+		Gaps: slices.Clone(m.gaps), Skipped: slices.Clone(m.skipped), Kind: m.kind, Routine: m.routine, Title: m.title}
 }
 
 // keepSkipped keeps the places the backlog dropped and writes them into the marker soon (off the caller's goroutine): only
@@ -359,7 +372,8 @@ func (v *voiceState) catchAfter(r *meetRun, d recDone, skipped []voice.Place) (i
 	}
 	j := &catchJob{dir: d.dir, model: r.model, from: d.from, gaps: d.gaps, places: places, t: t, d: d}
 	j.t.All = true
-	if r.heavy != nil { // the meeting's own instance, one more user: never loaded again
+	if r.far != nil { // read on another device, as the meeting was: opened when the pass starts (catchOpen)
+	} else if r.heavy != nil { // the meeting's own instance, one more user: never loaded again
 		if eng, rel, why := v.speechOpen(r.model); eng != nil {
 			j.eng, j.side, j.close = eng, catchSide(eng), rel
 		} else {
@@ -387,8 +401,11 @@ func (r *meetRun) keepLast(s voice.Stretch, text string, err error) {
 }
 
 // catchOpen loads model id for a pass that has none (after a restart, Read again): the light model, or the one by
-// id shared with whatever uses it already.
+// id shared with whatever uses it already; when meetings are read on another device, the reader that asks it.
 func (v *voiceState) catchOpen(id string) (voice.Transcriber, func(), error) {
+	if far := v.workPass(id); far != nil {
+		return far, far.Close, nil
+	}
 	if id == "" || id == config.SpeechLight {
 		eng, err := v.acquire()
 		if err != nil {
@@ -717,13 +734,16 @@ func (v *voiceState) catchOne(ctx context.Context, j *catchJob, p voice.Place) (
 	if samples == nil {
 		return "", true, nil
 	}
-	if v.catchLive() { // its card says what it waits for
-		v.catchShow()
+	far, away := j.eng.(*workReader) // on another device: nothing here has to wait or make room
+	if !away {
+		if v.catchLive() { // its card says what it waits for
+			v.catchShow()
+		}
+		if err := v.heavy.gate.enterBack(ctx, j.eng, !j.side, v.catchLive, v.catchSlots); err != nil {
+			return "", false, err
+		}
+		defer v.heavy.gate.leaveBack(j.eng)
 	}
-	if err := v.heavy.gate.enterBack(ctx, j.eng, !j.side, v.catchLive, v.catchSlots); err != nil {
-		return "", false, err
-	}
-	defer v.heavy.gate.leaveBack(j.eng)
 	c := &v.meet.catch
 	c.mu.Lock()
 	j.reading++
@@ -736,7 +756,11 @@ func (v *voiceState) catchOne(ctx context.Context, j *catchJob, p voice.Place) (
 		j.work(-1)
 		c.mu.Unlock()
 	}()
-	catchLow(func() { text, err = speechCtx(ctx, j.eng).Transcribe(samples) }) // counted (usage.go)
+	if away {
+		text, err = far.read(ctx, samples, "")
+	} else {
+		catchLow(func() { text, err = speechCtx(ctx, j.eng).Transcribe(samples) }) // counted (usage.go)
+	}
 	if err != nil {
 		return "", false, errors.New("couldn't read with the speech model: " + err.Error())
 	}
@@ -783,7 +807,9 @@ func (v *voiceState) catchEnd(j *catchJob) {
 	case complete || !j.had:
 		d.lines = j.t.Lines()
 	default: // Read again stopped or failed: everything stays as it was, and what it read is kept for the next one
-		v.notesShowLine("The transcript is as it was", res)
+		if d.phone == "" {
+			v.notesShowLine("The transcript is as it was", res)
+		}
 		v.catchMarkDone(j)
 		return
 	}
@@ -797,7 +823,9 @@ func (v *voiceState) catchEnd(j *catchJob) {
 	if j.again {
 		title = "Read again from the sound"
 	}
-	v.notesShowLine(title, res)
+	if d.phone == "" { // from a phone: quiet here (meet_phone.go)
+		v.notesShowLine(title, res)
+	}
 	switch {
 	case j.again && recNotesPath(d.dir) != "":
 		if d.spoken() < notesMinSpeech || !v.claudeOn() {
@@ -864,7 +892,7 @@ func (v *voiceState) catchAgain(dir string) error {
 	}
 	mk, ok := catchMarkOf(dir)
 	if !ok {
-		return errors.New("not a recording of Orbit's")
+		return errors.New("not a recording of Orbithread's")
 	}
 	secs := 0
 	for _, name := range []string{recMeFile, recThemFile} {
@@ -890,6 +918,7 @@ func (v *voiceState) catchDone(dir string, mk catchMark) (recDone, bool) {
 	_, terr := os.Stat(filepath.Join(dir, recTranscript))
 	if err != nil {
 		d = recDone{dir: dir, call: mk.Call}
+		d.kindOf(mk) // PROTOCOL 66
 		d.start, _ = time.Parse(time.RFC3339, mk.Start)
 		d.start = d.start.Local()
 		d.at = d.start
@@ -1000,7 +1029,7 @@ func (v *voiceState) catchResume() {
 				continue
 			}
 			if _, err := os.Stat(filepath.Join(dir, recTranscript)); err != nil {
-				logf("voice: a recording an earlier Orbit left has no transcript: reading it again from its sound")
+				logf("voice: a recording an earlier Orbithread left has no transcript: reading it again from its sound")
 				if err := v.catchAgain(dir); err != nil {
 					logf("voice: couldn't read it again: %v", err)
 				}

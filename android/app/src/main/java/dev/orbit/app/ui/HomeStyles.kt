@@ -120,7 +120,7 @@ internal fun HomeBar(unread: Int, showPlaces: Boolean, onCustomise: () -> Unit, 
         // Meetings (MEET): only while Home offers it (Meetings.offered); its switch off takes it away.
         if (showPlaces && meetings) IconBtn(R.drawable.ic_meetings, "Meetings", cb.meetings, tint = c.text)
         // Turn Orbit off: always on Home, one tap and a question away.
-        IconBtn(R.drawable.ic_power, "Turn Orbit off", cb.turnOff, tint = c.text)
+        IconBtn(R.drawable.ic_power, "Turn Orbithread off", cb.turnOff, tint = c.text)
         IconBtn(R.drawable.ic_settings, "Settings", cb.settings, tint = c.text)
     }
 }

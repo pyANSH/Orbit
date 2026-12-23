@@ -60,7 +60,7 @@ func SetIslandStatus(list []IslandStatus) {
 func currentIslandStatus() []IslandStatus {
 	islandStatus.Lock()
 	defer islandStatus.Unlock()
-	return slices.Clone(islandStatus.list)
+	return plainStatus(slices.Clone(islandStatus.list))
 }
 
 // statusBeside: status shows on the island's right (island.floatStatus with the bar: the Hidden rest keeps today's
@@ -174,16 +174,37 @@ func statusCards(cards []IslandCard, list []IslandStatus, open string) []IslandC
 }
 
 // statusFirst puts the card with ID open first (a click on its icon: its controls show at the top), keeping the
-// others in their order.
-func statusFirst(cards []IslandCard, open string) []IslandCard {
+// others in their order. The island shows only its first card, so a question that came after that click (Sticky, not
+// in had) goes before the controls: what one of their buttons asks (Change: what the recording's pictures show) is
+// seen, and the controls are back once it's answered. News that comes and goes stays behind them.
+func statusFirst(cards []IslandCard, open string, had []string) []IslandCard {
 	i := slices.IndexFunc(cards, func(c IslandCard) bool { return c.ID == open })
 	if open == "" || i <= 0 {
 		return cards
 	}
-	out := make([]IslandCard, 0, len(cards))
-	out = append(out, cards[i])
-	out = append(out, cards[:i]...)
-	return append(out, cards[i+1:]...)
+	var newer, rest []IslandCard
+	for j, c := range cards {
+		switch {
+		case j == i:
+		case c.Sticky && !c.Quiet && !slices.Contains(had, statusKey(c)):
+			newer = append(newer, c)
+		default:
+			rest = append(rest, c)
+		}
+	}
+	return slices.Concat(newer, cards[i:i+1], rest)
+}
+
+// statusKey tells a card asked again (a later Until) from the one that was there.
+func statusKey(c IslandCard) string { return c.ID + "\x00" + c.Title + "\x00" + c.Until.String() }
+
+// statusHad are the cards there when an icon is clicked.
+func statusHad(cards []IslandCard) []string {
+	had := make([]string, len(cards))
+	for i, c := range cards {
+		had[i] = statusKey(c)
+	}
+	return had
 }
 
 // statusRight: the status pill goes right of the island (need device px beside it in [l, r) of a monitor's work area

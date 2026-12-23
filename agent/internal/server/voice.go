@@ -242,7 +242,7 @@ func (s *Server) startVoice(ctx context.Context) {
 		// a pause ends with the setting; the island's controls follow (voice_pause.go)
 		go v.voiceHoldConfig(old, new)
 		if new.Privacy.Paused(s.opt.Now()) && !old.Privacy.Paused(s.opt.Now()) { // PROTOCOL 48: nothing listens for Orbit then
-			go v.meetStop("Orbit paused")
+			go v.meetStop("Orbithread paused")
 		}
 		if k := claudeKey(new.Voice); k != claudeKey(old.Voice) || k != "" && new.Vault.Dir != old.Vault.Dir { // turned off, or another folder, model or vault
 			go func() {
@@ -299,7 +299,7 @@ func (v *voiceState) manage(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			stop()
-			v.meetStop("Orbit stopping")
+			v.meetStop("Orbithread stopping")
 			v.claudeShutdown()
 			return
 		case <-v.changed:
@@ -638,6 +638,11 @@ func (s *Server) voiceRun(intent string) (string, error) {
 			return "", err
 		}
 		return "Claude is thinking…", nil
+	case voice.MeetingTest: // PROTOCOL 66
+		if _, err := s.voice().testBegin("", "", false, nil); err != nil {
+			return "", err
+		}
+		return "Test session: say what's wrong as you go", nil
 	}
 	a, ok := voiceActions[intent]
 	if !ok {
@@ -793,6 +798,7 @@ func (s *Server) voiceView() voiceView {
 	cl.MCPAsk = c.Claude.MCPAsk
 	if voice.Supported() {
 		cl.Found, cl.Version = s.voice().claudeStatus()
+		cl.Found = cl.Found || s.voice().claudeAny() // or on the device its answers come from (work_claude.go)
 	}
 	models := s.voice().modelViews()
 	return voiceView{Voice: c, Aliases: c.Aliases, Off: c.Off, Custom: c.Custom, Mid: c.MidOn(), Model: c.Speech(), Models: models, Heavy: heavyOf(models),
@@ -962,7 +968,7 @@ func (s *Server) putVoice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if l := in.Languages; l != nil && !new(config.Voice).SetLangs(*l) {
-		writeErr(w, http.StatusBadRequest, fmt.Sprintf("languages: 1 to %d of the ones Orbit can read", config.MaxSpeechLanguages))
+		writeErr(w, http.StatusBadRequest, fmt.Sprintf("languages: 1 to %d of the ones Orbithread can read", config.MaxSpeechLanguages))
 		return
 	}
 	if run := s.voice().meetNow(); in.Model != nil && *in.Model != config.SpeechLight && run != nil && run.heavy != nil &&

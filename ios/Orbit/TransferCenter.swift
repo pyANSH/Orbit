@@ -170,7 +170,7 @@ final class TransferCenter: ObservableObject {
     /// Asks iOS for time to finish when the app leaves the screen mid-transfer.
     private func holdBackground(_ busy: Bool) {
         if busy, background == .invalid {
-            background = UIApplication.shared.beginBackgroundTask(withName: "Orbit transfers") { [weak self] in
+            background = UIApplication.shared.beginBackgroundTask(withName: "Orbithread transfers") { [weak self] in
                 Task { @MainActor in self?.holdBackground(false) }
             }
         } else if !busy, background != .invalid {
@@ -208,9 +208,9 @@ final class TransferCenter: ObservableObject {
         guard let store, let pc = store.agent(s.via) else {
             return finish(id, .failed("Pair \(j.pcName) with this iPhone to get files from it."))
         }
-        guard let part = Self.part(s) else { return finish(id, .failed("Orbit refused a file with a bad id.")) }
+        guard let part = Self.part(s) else { return finish(id, .failed("Orbithread refused a file with a bad id.")) }
         if s.folder != nil, Transfers.folderParts(folder: s.folder, rel: s.rel) == nil {
-            return finish(id, .failed("Orbit refused \(j.name): its path in the folder isn't safe."))
+            return finish(id, .failed("Orbithread refused \(j.name): its path in the folder isn't safe."))
         }
         let have = (try? part.resourceValues(forKeys: [.fileSizeKey]).fileSize).map { Int64($0) } ?? 0
         let free = try? Self.saveFolder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])

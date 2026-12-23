@@ -13,8 +13,9 @@ import (
 // One-time codes on the island (PROTOCOL 27.2). A paired phone forwards codes only with its "Forward one-time
 // codes" on (off by default: the phone redacts them, so there's nothing to show); then a code found in one of its
 // notifications or SMS (otpCode, the toast's pattern) becomes an "otp" card — Secret (hidden until the mouse is on
-// it), "Code from <app / sender>", Copy / Dismiss, gone after 2 min. The PC-side setting "Show codes on the
-// island" (config otpIslandOff) turns the card off. Copy puts the code on the clipboard marked private (never
+// it), "Code from <app / sender>", Copy / Dismiss, gone after 2 min. The phone's switch is the only consent: the PC
+// has no setting or prompt of its own, and only paired phones' messages reach here (the pairing's signed
+// transport). Privacy mode still keeps the card off the screen (msg.go). Copy puts the code on the clipboard marked private (never
 // synced, never in any clipboard history, Orbit's or Windows') and empties the clipboard 60 s later if it still
 // holds the code. Codes are never logged.
 
@@ -43,11 +44,11 @@ type otpClear struct {
 	stop func() bool
 }
 
-// otpIslandOn: the setting (default on); never in demo mode.
-func (s *Server) otpIslandOn() bool { return !s.opt.Demo && !s.cfg.Get().OtpIslandOff }
+// otpIslandOn: always, except in demo mode (the phone's "Forward one-time codes" decides; no PC setting).
+func (s *Server) otpIslandOn() bool { return !s.opt.Demo }
 
 // otpCard shows the code in text (a phone notification's title and text, or an SMS body) on the island; source
-// is the app or the sender. Nothing happens without a code or with the setting off.
+// is the app or the sender. Nothing happens without a code.
 func (s *Server) otpCard(source, text string) {
 	if !s.otpIslandOn() {
 		return

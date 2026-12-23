@@ -283,7 +283,7 @@ func TypeText(text string) error {
 		return nil
 	}
 	if !axAllowed() {
-		return fmt.Errorf("%w: turn Orbit on in System Settings → Privacy & Security → Accessibility", ErrDictAccess)
+		return fmt.Errorf("%w: turn Orbithread on in System Settings → Privacy & Security → Accessibility", ErrDictAccess)
 	}
 	return SendInputEvents(Monitor{}, []InputEvent{{Kind: "text", Text: text}})
 }

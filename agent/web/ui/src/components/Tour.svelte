@@ -39,7 +39,7 @@
 
   // the parts, for the chips under the slides
   const PARTS: { kind: SlideKind; label: string }[] = [
-    { kind: 'new', label: 'What’s new' }, { kind: 'scene', label: 'What Orbit does' }, { kind: 'start', label: 'Quick start' },
+    { kind: 'new', label: 'What’s new' }, { kind: 'scene', label: 'What Orbithread does' }, { kind: 'start', label: 'Quick start' },
   ];
   const parts = $derived(PARTS.filter((p) => SLIDES.some((x) => x.kind === p.kind)));
   const firstOf = (k: SlideKind) => SLIDES.findIndex((x) => x.kind === k);
@@ -98,7 +98,7 @@
       {/each}
     </div>
     <div class="top">
-      <span class="brand"><Icon name="orbit" size={16} />{s.kind === 'new' ? `New in Orbit ${s.v}` : s.kind === 'start' ? 'Quick start' : 'What Orbit does'}</span>
+      <span class="brand"><Icon name="orbit" size={16} />{s.kind === 'new' ? `New in Orbithread ${s.v}` : s.kind === 'start' ? 'Quick start' : 'What Orbithread does'}</span>
       <span class="count" aria-hidden="true">{tourCounter(i, n)}</span>
       {#if autoHere}
         <button type="button" class="ib sm press" onclick={() => (held = !held)} aria-pressed={held} aria-label={held ? 'Play the slideshow' : 'Pause the slideshow'} title={held ? 'Play' : 'Pause'}>
@@ -121,7 +121,7 @@
           <h1 id="tour-h">{s.h}</h1>
           <QuickSteps />
           <div class="more">
-            <button type="button" class="link press" onclick={() => go(Math.max(0, firstOf('scene')))}><Icon name="play" size={14} />Replay what Orbit does</button>
+            <button type="button" class="link press" onclick={() => go(Math.max(0, firstOf('scene')))}><Icon name="play" size={14} />Replay what Orbithread does</button>
             <button type="button" class="link press" onclick={() => openSheet('whatsnew')}><Icon name="list_checks" size={14} />Full changelog</button>
           </div>
         </div>
@@ -150,7 +150,7 @@
         {#key i}
           <div class="slot" in:fly={{ y: 10, duration: ms(380), delay: ms(140) }} out:fade={{ duration: ms(120) }}>
             {#if s.kind === 'new'}
-              <p class="ver"><span class="pill">Orbit {s.v}</span>{#if s.fresh}<span class="pill new">New</span>{/if}</p>
+              <p class="ver"><span class="pill">Orbithread {s.v}</span>{#if s.fresh}<span class="pill new">New</span>{/if}</p>
             {/if}
             <h1 id="tour-h">{s.h}</h1>
             {#if s.p}<p>{s.p}</p>{/if}

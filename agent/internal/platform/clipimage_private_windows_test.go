@@ -41,7 +41,7 @@ func TestClipboardImagePrivate(t *testing.T) {
 		t.Fatal("private image: CF_DIB / PNG missing")
 	}
 	if seq := ClipboardSeq(); seq == 0 || seq != ownImageSeq.Load() {
-		t.Errorf("not noted as Orbit's own (seq %d, own %d)", seq, ownImageSeq.Load())
+		t.Errorf("not noted as Orbithread's own (seq %d, own %d)", seq, ownImageSeq.Load())
 	}
 
 	if err := SetClipboardImage(b.Bytes()); err != nil {

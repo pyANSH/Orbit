@@ -32,7 +32,7 @@ import (
 
 const (
 	linkID          = "orbit-mcp" // AgentMsg.Ext of its messages; its notifications are from "x:orbit-mcp"
-	linkName        = "Orbit MCP"
+	linkName        = config.OwnAgentName
 	linkTokenPrefix = "orbx_"
 	linkRequestTTL  = 5 * time.Minute
 	linkMaxRequests = 4 // answered requests waiting for their poll (the pending one is always the newest)
@@ -189,7 +189,7 @@ func (s *Server) deleteAgentLink(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	logf("agents: Orbit MCP revoked")
+	logf("agents: Orbithread MCP revoked")
 	s.linkClearCards(linkID)
 	ok(w)
 }
@@ -214,7 +214,7 @@ func (s *Server) linkAnswer(id string, allow bool) error {
 		x.mu.Lock()
 		rq.state = "denied"
 		x.mu.Unlock()
-		logf("agents: Orbit MCP connect denied")
+		logf("agents: Orbithread MCP connect denied")
 		return nil
 	}
 	tok := linkTokenPrefix + auth.NewToken()
@@ -230,7 +230,7 @@ func (s *Server) linkAnswer(id string, allow bool) error {
 	x.mu.Lock()
 	rq.state, rq.token = "allowed", tok
 	x.mu.Unlock()
-	logf("agents: Orbit MCP connected")
+	logf("agents: Orbithread MCP connected")
 	return nil
 }
 
@@ -370,9 +370,9 @@ func (s *Server) linkConnect(w http.ResponseWriter, r *http.Request) {
 	// the request is refused, not shown: the card would offer another user's program the agent tools.
 	if same, err := s.peerIsUser(r); !same {
 		logf("agents: connect refused: the caller isn't this OS user (%v)", err)
-		msg := "only programs of the user running Orbit can connect"
+		msg := "only programs of the user running Orbithread can connect"
 		if errors.Is(err, platform.ErrUnsupported) {
-			msg += "; Orbit couldn't check this one, try again"
+			msg += "; Orbithread couldn't check this one, try again"
 		}
 		writeErr(w, http.StatusForbidden, msg)
 		return
@@ -397,9 +397,9 @@ func (s *Server) linkConnect(w http.ResponseWriter, r *http.Request) {
 		x.reqs = x.reqs[1:]
 	}
 	x.mu.Unlock()
-	logf("agents: Orbit MCP asks to connect")
+	logf("agents: Orbithread MCP asks to connect")
 	s.ShowCard(platform.IslandCard{ID: linkCard, Kind: "info", Icon: "sparkles", Title: linkName,
-		Text: "AI agents want to use Orbit", Sticky: true, Until: time.Now().Add(linkRequestTTL),
+		Text: "AI agents want to use Orbithread", Sticky: true, Until: time.Now().Add(linkRequestTTL),
 		Buttons: []platform.IslandButton{{ID: "allow", Label: "Allow", Primary: true}, {ID: "deny", Label: "Deny"}}},
 		func(button string) {
 			switch button {

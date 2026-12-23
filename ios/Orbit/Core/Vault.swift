@@ -179,11 +179,11 @@ enum Vault {
         let m = message.lowercased()
         switch status {
         case 403 where m.contains("files") || m.contains("forbidden") || m.contains("permission"):
-            return "\(pc) doesn't share notes with this iPhone. On \(pc): Orbit → Settings → Paired devices → this iPhone → allow Files."
+            return "\(pc) doesn't share notes with this iPhone. On \(pc): Orbithread → Settings → Paired devices → this iPhone → allow Files."
         case 404 where m.contains("not found"):
             return "Not found (deleted or moved?)"
         case 404, 405:
-            return "Update Orbit on \(pc) to use Notes."
+            return "Update Orbithread on \(pc) to use Notes."
         case 409:
             return "It changed on another device since you opened it. Your text is kept here: copy it, reload, and edit again."
         case 503:

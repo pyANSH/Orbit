@@ -89,6 +89,7 @@ type Options struct {
 	VerifyUser     func(message string) (bool, error)                     // Windows Hello; default platform.VerifyUser
 	Volume         VolumeControl                                          // default playback device (default: audio package)
 	KeepAwake      func(on bool) error                                    // default platform.SetKeepAwake
+	AwayAwake      func(on bool) error                                    // the away rule's hold (awaypower.go); default platform.SetAwayAwake, none in tests
 	PowerSaver     PowerSaver                                             // the system's power saver, Coding mode's (default: powersave, ConfigDir)
 	Saver          *orbitsaver.Store                                      // Orbit power saver (default: ConfigDir\orbit-saver.json; in memory in tests and demo)
 	SaverQueue     *orbitsaver.Queue                                      // its deferral queue (default: DataDir\orbit-saver-queue.json; in memory in tests and demo)
@@ -160,7 +161,6 @@ type Server struct {
 	digestDay    atomic.Value // the local date (2006-01-02) today's digest was handled on (digest.go)
 	digestTried  atomic.Value // time.Time: when Orbit last looked for reports to digest (digest.go)
 	callsWaiting atomic.Bool  // an agent's call may be waiting behind another's (agentbatch.go)
-	ctlTry       controlTry   // the control screen's alert tries (controlagents.go)
 	ipush        iosPush      // iPhone push through a relay, a preview (iospush.go)
 	replay       actionReplay // retried actions run once (v3_dedupe.go)
 	devFeed      devicesFeed  // "devices" events (v3_devices.go)
@@ -255,6 +255,9 @@ func New(opt Options) *Server {
 	}
 	if opt.KeepAwake == nil {
 		opt.KeepAwake = platform.SetKeepAwake
+	}
+	if opt.AwayAwake == nil && !opt.Demo && !testing.Testing() {
+		opt.AwayAwake = platform.SetAwayAwake
 	}
 	if opt.PowerSaver == nil {
 		opt.PowerSaver = &powersave.Saver{}
@@ -374,7 +377,7 @@ func New(opt Options) *Server {
 		panic(err)
 	}
 	if s.index, err = fs.ReadFile(sub, "index.html"); err != nil {
-		s.index = []byte(`<!doctype html><title>Orbit</title><p>Dashboard missing from this build.`)
+		s.index = []byte(`<!doctype html><title>Orbithread</title><p>Dashboard missing from this build.`)
 	}
 	s.static = http.FileServerFS(sub)
 	s.routes()
@@ -535,9 +538,13 @@ func (s *Server) Handler() http.Handler {
 		switch {
 		case r.URL.Path == "/api/msg":
 			limit = maxMsg
+		case r.URL.Path == "/api/voice/meeting/import" && r.Method == http.MethodPost:
+			limit = importMax // a recording to import (meet_import.go)
 		case r.URL.Path == "/api/files" && r.Method == http.MethodPost,
 			strings.HasPrefix(r.URL.Path, "/api/uploads/") && r.Method == http.MethodPut: // PROTOCOL 43.1
 			limit = maxFile
+		case r.URL.Path == workPath+"/read": // a stretch of sound another PC sends to be read (work.go)
+			limit = workMaxSound + 1
 		case strings.HasSuffix(r.URL.Path, "/screen/input"):
 			limit = maxMsg // paste events carry up to 1 MB of text
 		case strings.HasPrefix(r.URL.Path, "/api/devices/") && strings.HasSuffix(r.URL.Path, "/mirror/push") && r.Method == http.MethodPost:
@@ -558,9 +565,9 @@ func (s *Server) Handler() http.Handler {
 		if n := vaultBodyLimit(r); n > 0 { // docs/NOTES.md 3
 			limit = n
 		}
-		pipe := r.URL.Path == "/api/screen/input" && r.URL.Query().Get("pipe") == "1"                        // lines are limited one by one
-		screenUp := r.URL.Path == "/api/control/screen" && r.Method == http.MethodPost                       // a phone's screen through the Orbit app (control.go)
-		if r.URL.Path != "/api/screen/mic" && !pipe && !phoneLinkStream(r) && !photoUpload(r) && !screenUp { // open-ended audio / video streams (mic.go, phonelink.go)
+		pipe := r.URL.Path == "/api/screen/input" && r.URL.Query().Get("pipe") == "1"                                                          // lines are limited one by one
+		screenUp := r.URL.Path == "/api/control/screen" && r.Method == http.MethodPost                                                         // a phone's screen through the Orbit app (control.go)
+		if r.URL.Path != "/api/screen/mic" && r.URL.Path != "/api/pc/camera" && !pipe && !phoneLinkStream(r) && !photoUpload(r) && !screenUp { // open-ended audio / video streams (mic.go, phonelink.go, webcam.go)
 			r.Body = http.MaxBytesReader(baseWriter(w), r.Body, limit)
 		}
 		s.mux.ServeHTTP(w, r)
@@ -634,9 +641,12 @@ func (s *Server) Start(addr string) error {
 		go s.watch(ctx)
 		go s.watchSync(ctx)       // docs/SYNC.md 3 (sync.go)
 		go s.watchRules(ctx)      // smart triggers, PROTOCOL 26 (rules.go)
+		go s.watchAwayPower(ctx)  // the PC stays awake unless you're away and nothing runs (awaypower.go)
+		go s.watchSaverLink(ctx)  // Orbit power saver and the system's battery saver together (saverlink.go)
 		go s.watchPrivacy(ctx)    // privacy mode and the pause, PROTOCOL 48 (privacy.go)
 		go s.watchShareMouse(ctx) // shared mouse and keyboard, PROTOCOL 51 (sharemouse.go)
 		go s.watchPCSound(ctx)    // another PC's sound played here (pcsound.go)
+		go s.watchWork(ctx)       // what the other PCs can do for this one, PROTOCOL 61 (work_ask.go)
 		go s.watchBrightKeys(ctx) // brightness keys for the screen the pointer is on (sharebright.go)
 		s.startPriority()         // above normal while the shared mouse or sound is used (sharepriority.go)
 		s.usageStart(ctx)         // what Orbit spends, counted: PROTOCOL 49.21 (usage.go)
@@ -649,6 +659,7 @@ func (s *Server) Start(addr string) error {
 		go s.watchAdminOpen(ctx)  // admin mode's helper left without a password by 5.1.0 (screen_admin.go)
 		go s.watchVault(ctx)      // Orbit Notes sync, docs/NOTES.md 4 (vault_sync.go)
 		go s.watchChecklists(ctx) // expired checklists to the trash, docs/NOTES.md 8 (checklists.go)
+		go s.watchMorning(ctx)    // the Morning card after the quiet hours, PROTOCOL 63 (agentmorning.go)
 		go s.watchDigest(ctx)     // the daily digest of agent reports, docs/NOTES.md 6.1 (digest.go)
 		// resumed receives and the offline queue, PROTOCOL 43 (transfers.go)
 		go s.transfersLoop(ctx)
@@ -663,14 +674,20 @@ func (s *Server) Start(addr string) error {
 // home network, Bluetooth) wait for their in-flight handlers, then message work started by requests is waited for
 // (bounded by ctx and shutdownWait); work a late handler tries to start after that is dropped (goBG).
 func (s *Server) Shutdown(ctx context.Context) error {
+	if !s.opt.Demo {
+		s.sharePointerEnd() // this PC's own pointer size, before the process is gone (sharepointer.go)
+	}
 	s.linkStop() // endpoint.json goes (agentlink.go)
 	if s.http != nil && !s.opt.Demo {
 		s.codingEnd() // the PC's settings come back (coding.go)
 		s.homeStop()  // cameras and devices let go, a clip being recorded finished (home.go)
 	}
+	s.talkStop() // the sessions Orbit continues in the background (agenttalk.go)
 	s.StopCalls()
 	s.StopMics()
 	s.StopPhoneLinks() // phone ↔ PC media streams (phonelink.go)
+	s.StopWebcam()     // another device's camera as this PC's webcam (webcam.go)
+	s.StopCameras()    // this PC's camera as another PC's webcam (webcam_send.go)
 	s.StopAdb()        // Orbit's own adb server (adb_idle.go)
 	s.stopClipWatch()
 	s.stopPush()                   // iPhone pushes in flight (iospush.go)

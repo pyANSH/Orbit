@@ -79,8 +79,9 @@ import java.util.Locale
 
 // Meetings on the phone (MEET; docs/PROTOCOL.md 49.9): every meeting a PC recorded, one tap from Home, newest first by
 // day, searchable; a meeting's notes, transcript and pictures with Notes' own reader. Read-only: it reads the copy of
-// the vault Notes keeps on this phone (NotesVault), so it works wherever Notes works, also offline. Starting, stopping,
-// writing notes and reading again stay on the PC. "Open in Notes" opens the same note in Notes, to edit it.
+// the vault Notes keeps on this phone (NotesVault), so it works wherever Notes works, also offline. Writing notes and
+// reading again stay on the PC. "Open in Notes" opens the same note in Notes, to edit it. Record (MeetingRecord.kt)
+// records on the phone and sends the recording to a PC or Mac, which writes the notes.
 
 private enum class MeetingTab(val label: String) { NOTES("Notes"), TRANSCRIPT("Transcript"), PICTURES("Pictures") }
 
@@ -104,6 +105,7 @@ fun MeetingsScreen(openId: String?, onBack: () -> Unit, onOpenNote: (meetingId: 
     var viewing by remember { mutableStateOf<Pair<String, String>?>(null) } // a picture full screen: its path, caption
     var sound by remember { mutableStateOf<VaultEntry?>(null) } // playing under the page
     var opened by remember { mutableStateOf<VaultEntry?>(null) } // a video, PDF or text file, or the sheet for anything else
+    var recordSheet by rememberSaveable { mutableStateOf(false) }
     val list = rememberLazyListState()
 
     LaunchedEffect(Unit) { vault.load() }
@@ -172,7 +174,8 @@ fun MeetingsScreen(openId: String?, onBack: () -> Unit, onOpenNote: (meetingId: 
             ) { id ->
                 val m = id?.let { i -> all.firstOrNull { it.id == i } }
                 if (m == null) Refreshable(refreshing, ::refresh) {
-                    MeetingList(all, state.loaded, query, { query = it }, list, onOpen = { openedId = it.id }, onSync = ::refresh)
+                    MeetingList(all, state.loaded, query, { query = it }, list, onOpen = { openedId = it.id }, onSync = ::refresh,
+                        onRecord = { recordSheet = true }, onSnack = { snack = Triple(it, null, null) })
                 } else MeetingPage(
                     m, vault, state,
                     onPicture = { p, alt -> viewing = p to alt },
@@ -203,6 +206,7 @@ fun MeetingsScreen(openId: String?, onBack: () -> Unit, onOpenNote: (meetingId: 
     }
 
     viewing?.let { (path, alt) -> PictureViewer(path, alt, state) { viewing = null } }
+    if (recordSheet) RecordSheet(onDismiss = { recordSheet = false }, onStarted = { recordSheet = false })
     opened?.let { e ->
         when (VaultFiles.kind(e.path)) {
             VaultFiles.Kind.VIDEO -> VideoViewer(e, fileActions) { opened = null }
@@ -216,7 +220,7 @@ fun MeetingsScreen(openId: String?, onBack: () -> Unit, onOpenNote: (meetingId: 
 @Composable
 private fun MeetingList(
     all: List<Meetings.Meeting>, loaded: Boolean, query: String, onQuery: (String) -> Unit, list: LazyListState,
-    onOpen: (Meetings.Meeting) -> Unit, onSync: () -> Unit,
+    onOpen: (Meetings.Meeting) -> Unit, onSync: () -> Unit, onRecord: () -> Unit, onSnack: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val shown = remember(all, query) { Meetings.search(all, query) }
@@ -226,13 +230,14 @@ private fun MeetingList(
         Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 88.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        item("record") { PhoneRecordings(onRecord, onSnack) }
         if (all.isNotEmpty()) item("search") { NotesInput(query, onQuery, "Search meetings and people", R.drawable.ic_search) }
         when {
             !loaded -> item("loading") { NotesEmpty(R.drawable.ic_meetings, "Reading your meetings…") }
             all.isEmpty() -> item("empty") {
                 NotesEmpty(
                     R.drawable.ic_meetings, "No meetings yet",
-                    "Meetings recorded on your Windows PC or Mac show here with their notes, once Notes has synced.", "Sync now", onAction = onSync,
+                    "Meetings recorded on your Windows PC or Mac, or here with Record, show here with their notes, once Notes has synced.", "Sync now", onAction = onSync,
                 )
             }
             shown.isEmpty() -> item("none") { NotesEmpty(R.drawable.ic_search, "No meetings match “${query.trim()}”") }

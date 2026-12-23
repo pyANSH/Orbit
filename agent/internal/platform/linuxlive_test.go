@@ -332,11 +332,11 @@ func TestLiveFprint(t *testing.T) {
 	if !HelloAvailable() {
 		t.Fatal("finger enrolled but not available")
 	}
-	if ok, err := VerifyUser("Unlock Orbit"); !ok || err != nil || f.tries != 2 || f.claimed {
+	if ok, err := VerifyUser("Unlock Orbithread"); !ok || err != nil || f.tries != 2 || f.claimed {
 		t.Fatalf("second scan matches: %v %v tries %d claimed %v", ok, err, f.tries, f.claimed)
 	}
 	f.tries, f.matchAt = 0, 99
-	if ok, err := VerifyUser("Unlock Orbit"); ok || err != nil || f.tries != fprintMaxTries {
+	if ok, err := VerifyUser("Unlock Orbithread"); ok || err != nil || f.tries != fprintMaxTries {
 		t.Fatalf("never matches: %v %v tries %d", ok, err, f.tries)
 	}
 }

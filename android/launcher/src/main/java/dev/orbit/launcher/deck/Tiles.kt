@@ -7,7 +7,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -78,17 +77,19 @@ import dev.orbit.ui.motion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** The shortcuts as rows of [columns] keys; a short last row keeps the keys' size. */
+/** The shortcuts as one grid of [columns] keys a row; a short last row keeps the keys' size. */
 @Composable
-fun ShortcutGrid(shortcuts: List<DeckShortcut>, columns: Int, gapDp: Int, client: DeckClient) {
+fun ShortcutGrid(shortcuts: List<DeckShortcut>, columns: Int, client: DeckClient) {
+    val light = rememberGridLight()
     androidx.compose.foundation.layout.BoxWithConstraints {
         // Square keys while they are small; a wide key stops growing taller, so a deck on its side keeps its rows.
-        val width = (maxWidth - gapDp.dp * (columns - 1)) / columns
+        val width = maxWidth / columns
         val height = width.coerceIn(88.dp, 112.dp)
-        Column(verticalArrangement = Arrangement.spacedBy(gapDp.dp)) {
-            shortcuts.chunked(columns).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(gapDp.dp)) {
-                    row.forEach { s -> androidx.compose.runtime.key(s.id) { ShortcutTile(s, client, Modifier.weight(1f).height(height)) } }
+        val rows = shortcuts.chunked(columns)
+        Column(Modifier.gridLines(columns, rows.size, 20.dp, light)) {
+            rows.forEachIndexed { r, row ->
+                Row {
+                    row.forEachIndexed { i, s -> androidx.compose.runtime.key(s.id) { ShortcutTile(s, client, Modifier.weight(1f).height(height).sends(light, i, r)) } }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
@@ -201,7 +202,7 @@ fun Modifier.tileSemantics(tile: TileControl): Modifier = semantics(mergeDescend
     role = Role.Button
     stateDescription = tile.line
     liveRegion = LiveRegionMode.Polite
-    onClick(if (tile.watching) "Open in Orbit" else if (tile.shortcut.hold) "Hold to run" else "Run") { tile.click(); true }
+    onClick(if (tile.watching) "Open in Orbithread" else if (tile.shortcut.hold) "Hold to run" else "Run") { tile.click(); true }
     // A double-tap explains, a double-tap-and-hold runs: the same two steps as a finger.
     if (tile.shortcut.hold) onLongClick("Run") { tile.hold(); true }
 }
@@ -245,7 +246,7 @@ fun ShortcutTile(s: DeckShortcut, client: DeckClient, modifier: Modifier = Modif
             is TileState.Holding -> c.danger
             is TileState.Failed -> c.bad.copy(alpha = 0.7f)
             is TileState.Done -> c.live.copy(alpha = 0.6f)
-            else -> c.line.copy(alpha = 0.8f)
+            else -> Color.Transparent // the grid's lines are its edge
         }, motion(MotionKind.Smooth), label = "edge",
     )
     val shape = RoundedCornerShape(20.dp)

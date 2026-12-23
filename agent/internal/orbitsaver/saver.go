@@ -29,6 +29,7 @@ import (
 const (
 	WhyHand    = "hand"    // switched on by hand (dashboard, island, tray, phone, scene, CLI)
 	WhyBattery = "battery" // the battery rule: on battery below the setting
+	WhySystem  = "system"  // with the system's battery saver (Link)
 )
 
 // MaxAutoBelow is the highest battery level the rule may be set to.

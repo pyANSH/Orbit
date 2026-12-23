@@ -19,7 +19,7 @@ func TestSetupAgents(t *testing.T) {
 			asked = append(asked, ids)
 			var out []AgentHookResult
 			for _, id := range ids {
-				out = append(out, AgentHookResult{ID: id, OK: true, Message: "Added Orbit's hooks"})
+				out = append(out, AgentHookResult{ID: id, OK: true, Message: "Added Orbithread's hooks"})
 			}
 			return out
 		},

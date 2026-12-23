@@ -230,7 +230,7 @@ final class ScreenModel: ObservableObject {
         do {
             let i = try await client.screenInfo()
             guard i.isEnabled else {
-                phase = .failed("Screen control is off on \(name). Turn it on in Orbit's settings on that PC.")
+                phase = .failed("Screen control is off on \(name). Turn it on in Orbithread's settings on that PC.")
                 return
             }
             info = i
@@ -238,7 +238,7 @@ final class ScreenModel: ObservableObject {
             monitor = i.startMonitor
             await newSession()
         } catch {
-            phase = .failed(explain(error, missing: "Update Orbit on \(name) to control it from this iPhone."))
+            phase = .failed(explain(error, missing: "Update Orbithread on \(name) to control it from this iPhone."))
         }
     }
 
@@ -263,7 +263,7 @@ final class ScreenModel: ObservableObject {
         } catch let e as APIError where e.status == 403 {
             phase = .failed("\(name) declined screen sharing.")
         } catch {
-            phase = .failed(explain(error, missing: "Update Orbit on \(name) to view its screen."))
+            phase = .failed(explain(error, missing: "Update Orbithread on \(name) to view its screen."))
         }
     }
 
@@ -438,7 +438,7 @@ final class ScreenModel: ObservableObject {
             }
             if i.held == true && now.timeIntervalSince(heldTold) > 20 {
                 heldTold = now
-                show("A game or another program on \(name) is holding the pointer, so Orbit can't control it. Close it there to go on.")
+                show("A game or another program on \(name) is holding the pointer, so Orbithread can't control it. Close it there to go on.")
             }
             if i.locked == true {
                 lockedAt = now

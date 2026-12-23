@@ -56,6 +56,9 @@ class AppRepo private constructor(private val app: Context) {
     val apps: StateFlow<List<AppEntry>> = _apps.asStateFlow()
     private val _loaded = MutableStateFlow(false)
     val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
+    private val _removed = MutableStateFlow<Set<String>>(emptySet())
+    /** Packages Android said were uninstalled while the launcher ran: only these have their history forgotten. */
+    val removed: StateFlow<Set<String>> = _removed.asStateFlow()
 
     @Volatile private var infos: Map<String, LauncherActivityInfo> = emptyMap()
     private val icons = LruCache<String, ImageBitmap>(ICON_CACHE)
@@ -63,7 +66,10 @@ class AppRepo private constructor(private val app: Context) {
     private var listening = false
 
     private val callback = object : LauncherApps.Callback() {
-        override fun onPackageRemoved(packageName: String, user: UserHandle) = changed(packageName)
+        override fun onPackageRemoved(packageName: String, user: UserHandle) {
+            _removed.value = _removed.value + packageName
+            changed(packageName)
+        }
         override fun onPackageAdded(packageName: String, user: UserHandle) = changed(packageName)
         override fun onPackageChanged(packageName: String, user: UserHandle) = changed(packageName)
         override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = changed(null)
@@ -90,17 +96,39 @@ class AppRepo private constructor(private val app: Context) {
         if (packageName == null || packageName == dev.orbit.shared.Deck.ORBIT_PACKAGE) dev.orbit.launcher.deck.DeckClient.get(app).refreshSoon()
     }
 
+    /**
+     * Reads the list. A read Android fails (a busy system, a profile being switched) never empties it: the personal
+     * profile must answer with at least one app, else the last list stays and the read is tried again shortly; a work
+     * profile that can't be read keeps its last apps.
+     */
     private fun load(settle: Boolean = false) {
         reload?.cancel()
         reload = scope.launch {
             if (settle) delay(250)
+            var tries = 0
+            while (!read()) {
+                if (++tries >= READ_TRIES) return@launch
+                delay(READ_RETRY_MS * tries)
+            }
+        }
+    }
+
+    private fun read(): Boolean {
             val found = LinkedHashMap<String, LauncherActivityInfo>()
             val list = ArrayList<AppEntry>()
             val me = Process.myUserHandle()
-            val profiles = runCatching { launcher.profiles }.getOrDefault(listOf(me))
+            val profiles = runCatching { launcher.profiles }.getOrNull()?.takeIf { me in it } ?: listOf(me)
             for (user in profiles) {
-                val serial = runCatching { users.getSerialNumberForUser(user) }.getOrDefault(0L)
-                val activities = runCatching { launcher.getActivityList(null, user) }.getOrDefault(emptyList())
+                val serial = runCatching { users.getSerialNumberForUser(user) }.getOrNull() ?: return false
+                val activities = runCatching { launcher.getActivityList(null, user) }.getOrNull()
+                if (activities == null || (user == me && activities.none { it.componentName.packageName != app.packageName })) {
+                    if (user == me) return false
+                    // the work profile didn't answer: its apps as they were
+                    val suffix = "#$serial"
+                    infos.filterKeys { it.endsWith(suffix) }.forEach { (k, v) -> found[k] = v }
+                    list += _apps.value.filter { it.key.endsWith(suffix) }
+                    continue
+                }
                 for (info in activities) {
                     val component = info.componentName
                     if (component.packageName == app.packageName) continue // the launcher doesn't list itself
@@ -115,7 +143,7 @@ class AppRepo private constructor(private val app: Context) {
             infos = found
             _apps.value = AppSearch.rank("", list, { it.label })
             _loaded.value = true
-        }
+            return true
     }
 
     fun cachedIcon(key: String): ImageBitmap? = icons.get(key)
@@ -159,6 +187,8 @@ class AppRepo private constructor(private val app: Context) {
 
     companion object {
         private const val ICON_CACHE = 320
+        private const val READ_TRIES = 6
+        private const val READ_RETRY_MS = 500L
 
         @Volatile private var instance: AppRepo? = null
         fun get(context: Context): AppRepo = instance ?: synchronized(this) {

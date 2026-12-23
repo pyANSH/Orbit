@@ -403,7 +403,7 @@ func TestPowerSaverActionIsOrbitSaver(t *testing.T) {
 	ps := &fakeSaver{}
 	e := newEnv(t, func(o *Options, _ *registry.Options) { o.PowerSaver = ps })
 	w := e.req("POST", "/api/action", tsPeer, testKey, `{"action":"power_saver_on"}`)
-	if w.Code != 200 || !strings.Contains(w.Body.String(), "Orbit power saver on for Desk") {
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "Orbithread power saver on for Desk") {
 		t.Fatalf("on: %d %s", w.Code, w.Body)
 	}
 	if st := e.reg.SelfStatus(); !st.PowerSaver || !st.OrbitSaver || st.OrbitSaverWhy != "hand" {
@@ -414,7 +414,7 @@ func TestPowerSaverActionIsOrbitSaver(t *testing.T) {
 		t.Fatalf("device row: %+v", d)
 	}
 	w = e.req("POST", "/api/action", tsPeer, testKey, `{"action":"orbit_saver_off"}`)
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `"Orbit power saver off for Desk"`) || e.reg.SelfStatus().PowerSaver {
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"Orbithread power saver off for Desk"`) || e.reg.SelfStatus().PowerSaver {
 		t.Fatalf("off: %d %s", w.Code, w.Body)
 	}
 	if len(ps.calls) != 0 {

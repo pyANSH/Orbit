@@ -86,6 +86,9 @@ type Device struct {
 	Bridge   string `json:"bridge,omitempty"`   // hue: the bridge id
 	Ref      string `json:"ref,omitempty"`      // hue: l<light> | g<group> | s<group>/<scene>; ha: the entity id
 	ReadOnly bool   `json:"readOnly,omitempty"` // shown, not switched (a Home Assistant domain Orbit doesn't control)
+	// Protected: turning it off from the dashboard, a phone or an agent needs the user's confirmation first
+	// (PROTOCOL 54.13): a warning, not a block. Routines and scenes the user set up still switch it.
+	Protected bool `json:"protected,omitempty"`
 }
 
 // Camera is one ONVIF camera (its password is in the secret store).

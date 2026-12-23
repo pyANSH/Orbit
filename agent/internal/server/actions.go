@@ -381,7 +381,7 @@ func (s *Server) routeAction(w http.ResponseWriter, ctx context.Context, id stri
 	case req.Action == model.ActWake && dev.Wake != nil:
 		s.wake(w, dev.Wake.MAC, dev.Wake.Broadcast, dev.Name, dev.ID)
 	case dev.Off: // Orbit was turned off there (PROTOCOL 11.1): nothing is kept to run later
-		writeErr(w, http.StatusConflict, "Orbit is off on "+dev.Name+".")
+		writeErr(w, http.StatusConflict, "Orbithread is off on "+dev.Name+".")
 	case dev.Source == "self":
 		res, then, aerr := s.runLocal(req)
 		s.respond(w, res, aerr)
@@ -427,7 +427,8 @@ func (s *Server) routeAction(w http.ResponseWriter, ctx context.Context, id stri
 	return nil
 }
 
-// forward relays an action to a paired agent (the client adds our token for it; 5 s) and passes its answer through.
+// forward relays an action to a paired agent (the client adds our token for it; 5 s, longer while
+// a Windows PC says it is asking its person) and passes its answer through.
 func (s *Server) forward(w http.ResponseWriter, ctx context.Context, dev model.Device, req model.ActionRequest) {
 	port := dev.Port
 	if port == 0 {
@@ -437,7 +438,7 @@ func (s *Server) forward(w http.ResponseWriter, ctx context.Context, dev model.D
 		writeErr(w, http.StatusBadGateway, dev.Name+" has no address")
 		return
 	}
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	ctx, cancel := s.askWait(ctx, w, dev.ID, 5*time.Second)
 	defer cancel()
 	body, _ := json.Marshal(req)
 	url := "http://" + net.JoinHostPort(dev.Host, strconv.Itoa(port)) + "/api/action"
@@ -494,10 +495,10 @@ var phrases = map[string][2]string{ // [now, later]; %[1]s = device name, %[2]s 
 	model.ActAllowSleep:    {"%[1]s may sleep again"},
 	model.ActMuteOn:        {"Muted %[1]s"},
 	model.ActMuteOff:       {"Unmuted %[1]s"},
-	model.ActSaverOn:       {"Orbit power saver on for %[1]s"},
-	model.ActSaverOff:      {"Orbit power saver off for %[1]s"},
-	model.ActOrbitSaverOn:  {"Orbit power saver on for %[1]s"},
-	model.ActOrbitSaverOff: {"Orbit power saver off for %[1]s"},
+	model.ActSaverOn:       {"Orbithread power saver on for %[1]s"},
+	model.ActSaverOff:      {"Orbithread power saver off for %[1]s"},
+	model.ActOrbitSaverOn:  {"Orbithread power saver on for %[1]s"},
+	model.ActOrbitSaverOff: {"Orbithread power saver off for %[1]s"},
 	model.ActGamingOn:      {"%[1]s is in gaming mode for 3 hours"},
 	model.ActGamingOff:     {"Gaming mode off for %[1]s"},
 	model.ActCodingOn:      {"Coding mode on for %[1]s"},

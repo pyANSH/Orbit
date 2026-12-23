@@ -121,7 +121,7 @@ func remoteResolve(ctx context.Context, base string) (string, error) {
 			return "http://" + net.JoinHostPort(ip.Unmap().String(), u.Port()), nil
 		}
 	}
-	return "", fmt.Errorf("%s is not a Tailscale address (%v): Orbit pairs only over your tailnet. Use the PC's Tailscale name or its 100.x.y.z address", host, addrs)
+	return "", fmt.Errorf("%s is not a Tailscale address (%v): Orbithread pairs only over your tailnet. Use the PC's Tailscale name or its 100.x.y.z address", host, addrs)
 }
 
 func remotePath(dir string) string { return filepath.Join(dir, remoteFile) }
@@ -153,7 +153,7 @@ func (o *mcpOrbit) useRemote(host string) error {
 	key := remoteKey(host)
 	pc, ok := loadRemote(o.dir).PCs[key]
 	if !ok || pc.Token == "" {
-		return fmt.Errorf("this machine isn't paired with %s: in Orbit on that PC open Settings → AI agents → Agents on other machines → Add, then run the command it shows here (orbit agent-pair %s <code>)", host, host)
+		return fmt.Errorf("this machine isn't paired with %s: in Orbithread on that PC open Settings → AI agents → Agents on other machines → Add, then run the command it shows here (orbit agent-pair %s <code>)", host, host)
 	}
 	u, err := url.Parse(pc.URL)
 	ip, perr := netip.ParseAddr(u.Hostname())
@@ -174,11 +174,11 @@ func (o *mcpOrbit) remoteToken() string {
 }
 
 func (o *mcpOrbit) errRemoteUnpaired() error {
-	return fmt.Errorf("Orbit on %s doesn't accept this machine (removed, or never paired). Pair it again: in Orbit on %s, Settings → AI agents → Agents on other machines → Add, then run the command it shows on this machine.", o.remote.pc, o.remote.pc)
+	return fmt.Errorf("Orbithread on %s doesn't accept this machine (removed, or never paired). Pair it again: in Orbithread on %s, Settings → AI agents → Agents on other machines → Add, then run the command it shows on this machine.", o.remote.pc, o.remote.pc)
 }
 
 func (o *mcpOrbit) errRemoteDown() error {
-	return fmt.Errorf("Can't reach Orbit on %s over Tailscale: the PC is off or asleep, Orbit isn't running there, or this machine is off the tailnet.", o.remote.pc)
+	return fmt.Errorf("Can't reach Orbithread on %s over Tailscale: the PC is off or asleep, Orbithread isn't running there, or this machine is off the tailnet.", o.remote.pc)
 }
 
 // remoteInstructions is said to the agent on top of the usual instructions: where "this computer" is.
@@ -186,7 +186,7 @@ func (o *mcpOrbit) remoteInstructions() string {
 	if o.remote == nil {
 		return ""
 	}
-	return " Orbit runs on the user's PC " + o.remote.pc + ", not on this machine: \"this computer\" in these tools means " +
+	return " Orbithread runs on the user's PC " + o.remote.pc + ", not on this machine: \"this computer\" in these tools means " +
 		"that PC, and files_put reads files from this machine."
 }
 
@@ -220,9 +220,9 @@ func agentPair(args []string, dir string, out, errOut io.Writer) int {
 	fs.SetOutput(errOut)
 	forget := fs.Bool("forget", false, "forget the PC: delete this machine's token for it")
 	list := fs.Bool("list", false, "list the PCs this machine is paired with")
-	name := fs.String("name", "", "what Orbit calls this machine when its Tailscale name is unknown (default: the host name)")
+	name := fs.String("name", "", "what Orbithread calls this machine when its Tailscale name is unknown (default: the host name)")
 	fs.Usage = func() {
-		fmt.Fprintln(errOut, "usage: orbit agent-pair <pc> <code>   pair this machine's AI agents with Orbit on that PC (over Tailscale)\n"+
+		fmt.Fprintln(errOut, "usage: orbit agent-pair <pc> <code>   pair this machine's AI agents with Orbithread on that PC (over Tailscale)\n"+
 			"       orbit agent-pair --list\n"+
 			"       orbit agent-pair --forget <pc>")
 	}
@@ -260,7 +260,7 @@ func agentPair(args []string, dir string, out, errOut io.Writer) int {
 			fmt.Fprintln(errOut, "agent-pair:", err)
 			return 1
 		}
-		fmt.Fprintf(out, "Forgot %s. Remove this machine in Orbit on that PC too (Settings → AI agents → Agents on other machines).\n", fs.Arg(0))
+		fmt.Fprintf(out, "Forgot %s. Remove this machine in Orbithread on that PC too (Settings → AI agents → Agents on other machines).\n", fs.Arg(0))
 		return 0
 	case fs.NArg() != 2:
 		fs.Usage()
@@ -290,7 +290,7 @@ func agentPair(args []string, dir string, out, errOut io.Writer) int {
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := (&http.Client{Transport: &http.Transport{Proxy: nil}}).Do(req)
 	if err != nil {
-		fmt.Fprintf(errOut, "Can't reach Orbit on %s (%s): is the PC on, with Orbit running, and this machine on the same tailnet? (%v)\n", host, base, err)
+		fmt.Fprintf(errOut, "Can't reach Orbithread on %s (%s): is the PC on, with Orbithread running, and this machine on the same tailnet? (%v)\n", host, base, err)
 		return 1
 	}
 	defer resp.Body.Close()
@@ -301,16 +301,16 @@ func agentPair(args []string, dir string, out, errOut io.Writer) int {
 	}
 	switch {
 	case resp.StatusCode == http.StatusNotFound:
-		fmt.Fprintf(errOut, "Orbit on %s is too old for agents on other machines. Update it, then try again.\n", host)
+		fmt.Fprintf(errOut, "Orbithread on %s is too old for agents on other machines. Update it, then try again.\n", host)
 		return 1
 	case resp.StatusCode == http.StatusForbidden && apiError(b) == "forbidden":
-		fmt.Fprintf(errOut, "Orbit on %s refused this machine: it must be on the same Tailscale account as the PC (not shared in, and tagged only with a tag the PC trusts).\n", host)
+		fmt.Fprintf(errOut, "Orbithread on %s refused this machine: it must be on the same Tailscale account as the PC (not shared in, and tagged only with a tag the PC trusts).\n", host)
 		return 1
 	case resp.StatusCode != http.StatusOK:
-		fmt.Fprintf(errOut, "Orbit on %s refused: %s\n", host, apiError(b))
+		fmt.Fprintf(errOut, "Orbithread on %s refused: %s\n", host, apiError(b))
 		return 1
 	case json.Unmarshal(b, &r) != nil || !strings.HasPrefix(r.Token, "orba_"):
-		fmt.Fprintf(errOut, "Orbit on %s gave an unexpected answer.\n", host)
+		fmt.Fprintf(errOut, "Orbithread on %s gave an unexpected answer.\n", host)
 		return 1
 	}
 	st.PCs[remoteKey(host)] = remotePCEntry{URL: base, Token: r.Token, PC: r.PC, ID: r.ID, Name: r.Name, Paired: time.Now().UTC()}
@@ -323,10 +323,10 @@ func agentPair(args []string, dir string, out, errOut io.Writer) int {
 		may += ", ringing your phone"
 	}
 	if r.Notes {
-		may += ", Orbit Notes"
+		may += ", Orbithread Notes"
 	}
 	h := remoteKey(host)
-	fmt.Fprintf(out, "Paired with %s as %s (%s). The token is in %s.\n\nAdd Orbit to the agents on this machine:\n"+
+	fmt.Fprintf(out, "Paired with %s as %s (%s). The token is in %s.\n\nAdd Orbithread to the agents on this machine:\n"+
 		"  claude mcp add orbit -- orbit mcp --remote %s\n  orbit hook install claude --remote %s --write\n",
 		cmpOr(r.PC, host), cmpOr(r.Name, me), may, remotePath(dir), h, h)
 	return 0

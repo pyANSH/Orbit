@@ -239,7 +239,7 @@ object Quick {
             val pcs = pcsFor(q.action, devices)
             val info = Actions.info(q.action)
             val title = when (q.action) {
-                Actions.POWER_SAVER -> "Orbit power saver"
+                Actions.POWER_SAVER -> "Orbithread power saver"
                 Actions.SCREEN_OFF -> "Screens off"
                 else -> "${info.label} all PCs"
             }

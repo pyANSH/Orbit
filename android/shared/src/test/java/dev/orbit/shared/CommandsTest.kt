@@ -18,7 +18,7 @@ class CommandsTest {
     private val momo = Contact("2", "Momo Sushi", numbers = listOf(ContactNumber("030 1234")))
     private val ctx = Commands.Context(
         devices = listOf(phone, desk, laptop, nas), scenes = listOf(goodnight), contacts = listOf(momo, mom),
-        settings = listOf(SettingEntry("clipboard", "Clipboard sync", listOf("copy", "paste")), SettingEntry("security", "Lock Orbit", listOf("biometric", "pin"))),
+        settings = listOf(SettingEntry("clipboard", "Clipboard sync", listOf("copy", "paste")), SettingEntry("security", "Lock Orbithread", listOf("biometric", "pin"))),
         now = 1_000_000L, selfId = "android-1",
     )
 

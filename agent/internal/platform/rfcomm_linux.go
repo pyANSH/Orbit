@@ -61,7 +61,7 @@ type bzListener struct {
 type bzProfile struct{ l *bzListener }
 
 func (p bzProfile) Release() *dbus.Error {
-	log.Printf("bluetooth: BlueZ released the Orbit profile")
+	log.Printf("bluetooth: BlueZ released the Orbithread profile")
 	p.l.shut()
 	return nil
 }

@@ -394,6 +394,10 @@ func (s *Server) fetchJob(ctx context.Context, r *inRun) error {
 	case http.StatusGone:
 		return permanent{errChanged}
 	case http.StatusUnauthorized, http.StatusForbidden:
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		if no, ok := refusalOf(resp.StatusCode, b); ok {
+			return permanent{errors.New(no.Error)}
+		}
 		return permanent{fmt.Errorf("%s doesn't let this PC fetch its files", dev.Name)}
 	default:
 		if resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests {

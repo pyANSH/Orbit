@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"mime"
 	"net/http"
 	"net/url"
@@ -43,7 +44,7 @@ type vaultState struct {
 	swept   atomic.Int64 // the last sweep of expired checklists, unix ns (checklists.go)
 }
 
-func defaultVaultDir() string { return filepath.Join(platform.DocumentsDir(), "Orbit Vault") }
+var defaultVaultDir = func() string { return filepath.Join(platform.DocumentsDir(), "Orbit Vault") }
 
 func (s *Server) vaultDir() string {
 	if d := strings.TrimSpace(s.cfg.Get().Vault.Dir); d != "" {
@@ -138,7 +139,7 @@ func seedVault(v *vault.Vault) {
 	for _, d := range []string{"Inbox", "Files", "Databases"} {
 		_ = v.Mkdir(d)
 	}
-	_, _ = v.Write("Welcome.md", "# Welcome to Orbit Notes\n\n"+
+	_, _ = v.Write("Welcome.md", "# Welcome to Orbithread Notes\n\n"+
 		"Your notes live as plain Markdown files in this folder, on every PC you paired. You can open the same folder in Obsidian too.\n\n"+
 		"- **Inbox/** — quick captures, from you or your AI agents\n"+
 		"- **Files/** — anything you put here is on all your PCs, and your phones can open it\n"+
@@ -147,7 +148,7 @@ func seedVault(v *vault.Vault) {
 		"Link notes with `[[Note name]]`, tag them with `#tag`, and add properties at the top between two `---` lines. "+
 		"Drop a folder, files or a Notion / Obsidian export `.zip` here to import them.\n\n"+
 		"AI agents (Claude Code, Codex…) reach this vault through `Orbit mcp`: they search, read and write notes, query databases, "+
-		"ask you questions and send reports. Ask yours to \"save this to my Orbit notes\".\n", vault.IfNew)
+		"ask you questions and send reports. Ask yours to \"save this to my Orbithread notes\".\n", vault.IfNew)
 	_, _ = v.CreateDB("Databases/Tasks", vault.Schema{Name: "Tasks", Description: "Things to do",
 		Fields: []vault.Field{{Name: "status", Type: vault.FSelect, Options: []string{"todo", "doing", "done"}},
 			{Name: "due", Type: vault.FDate}, {Name: "priority", Type: vault.FNumber}}})
@@ -206,6 +207,10 @@ func (s *Server) vaultRoutes() {
 		{"POST", "/dbs", s.vaultCreateDB},
 		{"POST", "/query", s.vaultQuery},
 		{"POST", "/rows", s.vaultAddRow},
+		{"GET", "/books", s.vaultBooks}, // vault_book.go
+		{"POST", "/books", s.vaultMakeBook},
+		{"GET", "/marks", s.vaultMarks},
+		{"POST", "/marks", s.vaultSetMarks},
 		{"GET", "/bases", s.vaultBases},
 		{"GET", "/base", s.vaultReadBase},
 		{"PUT", "/base", s.vaultWriteBase},
@@ -243,7 +248,7 @@ func (s *Server) vaultDev(h http.HandlerFunc) http.Handler {
 			return
 		}
 		if p.Can(auth.PermFiles) != auth.Allow {
-			writeErr(w, http.StatusForbidden, permMessage(p, auth.PermFiles))
+			s.denyQuiet(w, p, auth.PermFiles)
 			return
 		}
 		h(w, r.WithContext(auth.WithPeer(r.Context(), p)))
@@ -457,6 +462,9 @@ func (s *Server) vaultMove(w http.ResponseWriter, r *http.Request) {
 	if err := v.MoveBy(in.From, in.To, vaultOrigin(r)); err != nil {
 		vaultErr(w, err)
 		return
+	}
+	if err := v.MoveMarks(in.From, in.To, vaultOrigin(r)); err != nil { // the move itself is done
+		log.Printf("notes: the bookmarks of a moved note stay where they were: %v", err)
 	}
 	ok(w)
 }

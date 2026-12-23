@@ -1,7 +1,7 @@
 # Changelog
 
-What changed in each Orbit release. The same highlights show in the apps under **What's new**
-(`agent/web/ui/src/lib/shared/releases.json`); [docs/FEATURES.md](docs/FEATURES.md) lists everything Orbit does.
+What changed in each Orbithread release (called Orbit up to 5.1.7). The same highlights show in the apps under **What's new**
+(`agent/web/ui/src/lib/shared/releases.json`); [docs/FEATURES.md](docs/FEATURES.md) lists everything Orbithread does.
 
 ## Unreleased
 
@@ -10,14 +10,97 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 
 ### What you will notice
 
+- **Orbit is now called Orbithread.** The apps, the installers and the downloads have the new name. Install it over
+  what you have: your pairings, permissions, notes and settings stay. The `orbit` command, the wake word
+  (“Orbit, pause”), your data folders and `Orbit.exe` / `Orbit.app` on your PC or Mac keep their names, so your
+  agents' settings and your shortcuts keep working.
+- **Your phone or laptop is your PC's webcam.** A Teams, Meet or Zoom call on your Windows PC can show your phone's
+  camera (*Use as PC webcam* in the Android app) or your Windows laptop's camera (*Use this PC's camera on …*, also in the
+  toolbar while you control that PC), over your home network or Tailscale. Pick “OBS Virtual Camera” in the call app.
+  It needs OBS Studio installed on that PC; OBS doesn't have to run.
+- **Heavy work on your strongest PC.** Dictation, meetings and Claude's prompts can run on another of your PCs: one you
+  pick, or *Automatic*, which takes the strongest one that is free. Off until you choose it in Settings → Voice → *Heavy
+  work runs on* and allow it on the other PC (*Do heavy work for this device*). It goes over your home network or
+  Tailscale only, the other PC keeps neither sound nor text, and when it can't be reached your PC does the work itself.
+  Text for Claude still goes to Anthropic, whichever PC runs it; *Keep Claude out* stops that.
+- **Two Windows PCs: who may do what, and who does the work, in one place.** The other PC's page has *Permissions and
+  work*: what it may do here, what this PC may do there, and which device does dictation, meetings and Claude's prompts.
+  *Ask … to allow* shows the question on the other PC, and someone there answers it. A refusal now names the PC and the
+  permission. An action the other PC asks about first waits for the answer instead of saying it couldn't be reached.
+- **Shared mouse between two Windows PCs: arrange everything as it stands on your desk.** A phone can sit beside the other
+  PC's screens too, and the mouse goes on to it from there. The other PC's screens can be moved one by one, for example
+  swapped, and the mouse follows the picture. Devices no longer lie on top of each other, which could also keep the mouse
+  from reaching the other PC. A phone that touches both PCs' screens leads to both. “Will ask first” goes away as soon as you allow it on that PC, and the page
+  says which PC decides and where to allow it.
+- **One pointer size on all your devices.** Settings → Shared mouse and keyboard → *Pointer size* makes the mouse pointer
+  bigger on this PC, your other Windows PCs and your Android phones at once. A device that disconnects goes back to its
+  own size, and *Use own sizes* does that for all of them. Your own Windows setting is never overwritten.
+- **Change works on a recording's controls (Windows).** Clicking the recording icon and then *Change* showed the choice of
+  window behind the controls, where nobody could see it. It now shows in front, and the controls come back after it.
+- **Two Windows PCs find each other again after a network change.** When a laptop changes Wi-Fi or wakes up, the shared
+  mouse links to it again within seconds. Until then the page says *Connecting…*, not *Offline*, for a PC that is there.
+- **A folder of chapters reads as one book.** Notes in numbered folders (units, with chapters inside) show under *Books*
+  in Notes on the PC, Mac and Linux. The last page of a chapter turns to the next, the contents list every unit, and the
+  book opens where you stopped on that computer. *Book* on a chapter opens the whole book there. Bookmark a page (B),
+  or select words to highlight them in four colours and add a note. Your chapters are not changed; bookmarks and
+  highlights sync to your other PCs. An agent can make a book of any folder and read what you marked. Not on phones yet.
+- **Give Claude the context of a meeting.** On the Meetings page, type what it is about or add files (PDF, Word,
+  PowerPoint, text, pictures), before the meeting or while it is on. Claude reads them first and answers from them
+  instead of searching. They are in the folder *Meeting context* in Notes, so you or an agent can also put notes there.
+  A recorded meeting keeps them with its notes. Their text goes to Anthropic, like everything you ask Claude.
+- **Your agents can use your strongest PC too.** An AI agent can start a test suite or build on another of your PCs: only
+  a command you saved there and marked for agents. Off until you allow it on that PC.
+- **Recordings notice when a meeting is over.** After 2 minutes without sound, when the call ends, or when you open the
+  laptop again, the island asks whether to stop, also for recordings you started by hand.
+- **See and change what a recording pictures.** The island shows the window's name and a small preview, with *Change*.
+- **Only a small icon on the island while you share your screen**, where the share could show it.
+- **Claude's answers are suitable for all ages.** What you dictate and what people say in a meeting stays as it was said.
+- **An agent's questions in one form.** When an agent has several open questions, Orbithread shows them together:
+  each question with its own answer buttons (and a box to type your own), sent with one **Send**. The dashboard and
+  the Android app show the whole form; the island's card opens it. Older apps and the iPhone show the first question
+  and say where to answer the rest.
+- **Meetings that turn into work.** On the Meetings page, **Add a recording** turns an audio or video file into a
+  meeting with its transcript and notes. **Start a test session** (or "Orbit, start testing") records you while you
+  try an app: say "this is broken", "why is this…", "galat hai", "kaam nahi kar raha" or "issue: …" (but not "no
+  issues"), or press the Orbithread shortcut, and the screen from just before is kept with that issue. Afterwards Claude
+  writes a test report with user stories, issues and tasks, and adds the problems you described in other words, each
+  with its time and the screenshots of that moment. Pick the **App to test** when you start, and only its window is
+  captured, even behind your coding tool (Orbithread's own window can be picked too); otherwise the window in front is, skipping T3 Code, terminals, the Claude
+  app, VS Code and Cursor. **Routines** hand
+  a meeting to a coding agent: a scheduled task in T3 Code or Claude Code picks it up through Orbithread's MCP tools
+  (`meeting_job_take`), fixes what was found in the project's folder, opens a pull request and reports back, issue by
+  issue. `orbit routine prompt` prints that task's prompt.
 - **Back to your agent's chat.** A message, question or report from an agent running in T3 Code has an
   **Open in T3 Code** button on the island, the toast and in the Agent inbox: your PC wakes its screen and opens
   that very chat (after you sign in, if it was locked).
+- **Follow a Claude Code session and write to it.** Open a session in the Agent inbox, on the PC or on your Android
+  phone: its steps, the files it changed with their diffs, its output and replies, and a box to send it a message.
+  Claude Code marks a message to an open session as not typed by you, so Claude may refuse it or ask you to confirm at
+  the PC. An ended session goes on in the background. Both are off until you turn them on in Settings → AI agents, and each
+  phone needs the new *Write to AI agents* permission. Claude Code still asks before it runs what it always asks about.
+  Codex and the other agents can be followed, not written to. Hooks in WSL: run `hook install claude --write` again.
+- **A black deck without a clock.** Orbithread Launcher's deck is keys and thin grid lines on plain black, always visible:
+  its clocks are gone, and the keys get the room when nothing plays. The layout moves a little every minute, home's too.
+  On its side, the deck also gets darker after a minute without a touch, and a touch or a new question lights it up.
+  Launcher settings can make the dark deck draw once a second, so a screen that supports 1 Hz can go down to it.
+- **The sideways deck moves.** A press tilts the key and sends light through the grid lines, a light runs around a key
+  while its command works, and a hold fills like water. Songs, covers and words slide to the next. With Android's
+  animations off, it stays still.
+- **"Needs you" on home is for people.** Only apps with a message, a call, a mail, a reminder or the like show there.
+  Other apps with a notification still get their dot; one marked as an offer or a recommendation gets neither.
+- **Shortcuts keep their icon on Android.** Film, briefcase, home and coffee all showed as a play button there.
 - **Your phone is a deck when you turn it sideways.** On Orbit Launcher's home, lay the phone on its side: music
   with an equalizer on the left, up to 12 of your shortcuts and commands as keys in the middle, and how much of
   your Claude Code and Codex limits is used, with how many agents are working, on the right. An agent's question
   shows there with its answers. Put a GIF, a photo or a pixel loop on any key. Settings → **Open the deck when
   turned sideways** turns it off.
+- **Agent calls talk (Android).** Answer an agent's call and your phone reads the question and its answers aloud, on
+  the earpiece or your headset, or on the speaker. Tap **Speak**, say your answer, then say “yes, send” or tap it.
+  Approving a command or a file edit always takes a tap. It uses only voices that work without the internet.
+  Settings → AI agents → **Read questions aloud** turns it off.
+- **A Morning card after quiet hours.** Once a day, when you are first back at your PC or pick up your Android phone, one
+  card says what your agents finished overnight, what failed and what waits for you. Tap a line to open it. It replaces
+  the card that only counted messages. Settings → AI agents → **Morning card** turns it off.
 - **Far fewer settings, on every device.** Each feature is one row in Settings with one switch and one short page.
   Files, photos and screenshots are together, so are screens, mouse and keyboard (*Screens and control*), and coding
   mode with the power saver (*Coding and power*). All keyboard shortcuts are on one page that warns when two clash.
@@ -84,14 +167,9 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   Tap the moment's name for Not now or to change its apps; mark your Wi-Fi as Home, Work or Study place, and turn
   on "Learn from all app use" to count apps opened elsewhere. Everything stays on the phone and is kept 60 days
   at most.
-- **Control screen as an agent monitor.** One line on top says who needs you; a card per AI agent shows its
-  step and plan; the screen's edges glow and a short sound plays per alert level (done, your turn, caution,
-  urgent) until you tap. The clock with seconds fits its column, and tall displays get their own arrangement.
-- **Control screen on a tall display.** Everything is larger, what's playing is one card with its art beside the
-  title, shortcuts sit in even rows with their names whole, and phones go two across. On a narrow display the
-  line on top no longer squeezes into a strip.
-- **Control screen settings.** Its own page in Settings (This PC), with a preview, 13 themes, five clock faces,
-  size, block order for wide and tall displays, and Try it for each alert.
+- **Removed: the control screen, the music screen and the desktop clock.** Their settings and code are gone. If
+  you had the music screen on or the control screen opening at start, it is off now and stays off; the phone's
+  sideways deck keeps its equalizer.
 - **Home on the computer, redesigned.** A glance that says what matters now, devices by kind, four looks
   (Overview, Focus, Console, Rings) and Customise Home.
 - **Lights with white and colour.** Bulbs say whether they have white, colour or both, with a White / Colour switch
@@ -145,6 +223,24 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 
 ### Fixed
 
+- **A test report's Tasks tick themselves as the work gets done.** The agent ticks each task of the note's
+  "## Tasks" list as soon as it's done (`meeting_job_update` `tasks`), a task is ticked when every issue it names is
+  fixed or skipped, and **Mark done** ticks them all. Only the box changes, so your own edits to the note stay. The
+  agent's steps now say to report as it goes and always end with a final done or partial update.
+- **Home header in a narrow window.** When the row of buttons doesn't fit beside the PC's name and "Live", it goes
+  under them starting at the left, not pushed to the right.
+- **Meetings list: a meeting's length no longer runs over "Recording now".** "under a minute" was wider than its
+  column and was drawn over the red "Recording now" of the meeting being recorded; it now wraps in its column.
+- **Every routine can be picked for a new test session or recording.** **Hand to** listed only the routines that
+  were on, from the list read when the page opened, so a routine turned off (or added since) couldn't be picked, even
+  though Orbithread hands a recording to any routine chosen for it. It now lists them all (those off marked "(off)")
+  and reads them again when it opens; an earlier hand-off's state never matters. **Hand to routine** in a meeting's
+  menu lists them all too.
+- **A hand-off that ended partial no longer stays "needs you" for good.** The agent that does the rest can take it
+  again by its id and report on it (`meeting_job_take`, `meeting_job_update`), and you can answer it yourself: the
+  hand-off card on the meeting and its entry under Hand-offs in Routines have **Mark done**, **Send back to the
+  agent** (waiting again, so a scheduled agent picks it up; its issues keep their states) and **Dismiss**. Its status
+  reads the same on the meetings list, the meeting and the Routines dialog.
 - **Security: a paired device could write outside the screen clipboard's folder.** A device with screen control
   could name a staging folder like `../../.ssh` and drop a new file there. The folder name must now be the one the
   sending PC makes. Other checks from code scanning: bounded number parsing, unbiased window ids, a Secure session

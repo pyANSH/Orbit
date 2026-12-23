@@ -295,7 +295,7 @@ func (s *Server) screenSession(w http.ResponseWriter, r *http.Request) {
 	}
 	http.NewResponseController(w).SetWriteDeadline(time.Now().Add(consentWait))
 	if perm := s.screenConsent(p, in.Control); perm != "" {
-		writeErr(w, http.StatusForbidden, permMessage(p, perm))
+		s.deny(w, p, perm)
 		return
 	}
 	tok, aerr := s.startScreenSession(p, m.Index, in.Control)
@@ -1127,7 +1127,7 @@ func (s *Server) proxyScreen(w http.ResponseWriter, r *http.Request, dev model.D
 		writeErr(w, http.StatusBadGateway, "this PC isn't paired with "+dev.Name+" — pair them first")
 		return
 	case http.StatusNotFound, http.StatusMethodNotAllowed:
-		writeErr(w, http.StatusNotImplemented, "Update Orbit on "+dev.Name+" to control its screen")
+		writeErr(w, http.StatusNotImplemented, "Update Orbithread on "+dev.Name+" to control its screen")
 		return
 	}
 	stream := op == "stream" && resp.StatusCode == http.StatusOK

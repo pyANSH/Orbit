@@ -104,7 +104,7 @@ final class LearnTests: XCTestCase {
         XCTAssertNil(s.takeRing()) // once
         var c = InboxState()
         c.apply([Msg(id: "2222222222222222", type: "clipboard", from: "pc1", fromName: "Desk", to: "ios-1", time: IDs.iso(now),
-                     body: MsgBody(text: "Hello from Orbit"))], now: now)
+                     body: MsgBody(text: "Hello from Orbithread"))], now: now)
         XCTAssertEqual(c.received.first?.source?.id, "2222222222222222")
         XCTAssertEqual(c.received.first?.arrived, now)
         c.stopRinging()

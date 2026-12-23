@@ -255,7 +255,7 @@ func (s *Server) wakeNudge(e model.CalendarEvent, now time.Time) string {
 	})
 	// the agent inbox's title for it (Android AgentMsgs.alertTitle): the phone's notification gets Answer
 	s.send(s.newMsg(model.MsgAlert, model.MsgToAll, model.AlertBody{Title: agentAlertTitle(wakeAgent, "asks: "+out.Title),
-		Text: out.Body + "\nAnswer I'm ready, or Orbit calls you.", DeviceID: s.cfg.ID()}))
+		Text: out.Body + "\nAnswer I'm ready, or Orbithread calls you.", DeviceID: s.cfg.ID()}))
 	return out.ID
 }
 

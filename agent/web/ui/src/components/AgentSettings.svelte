@@ -104,20 +104,20 @@
 <h3 class="label first">Connect an agent</h3>
 <div class="group">
   <div class="row" id="s-n-ai"><Icon name="sparkles" /><span class="grow">Connect an agent
-    <small>Add Orbit’s MCP server to Claude Code, Codex or another agent. For Claude Code, run this in a terminal:</small>
+    <small>Add Orbithread’s MCP server to Claude Code, Codex or another agent. For Claude Code, run this in a terminal:</small>
     <small class="mono cmd">{agentLink.v.command || 'claude mcp add --scope user orbit -- orbit mcp'}</small>
-    <small>It can then use your notes, ask you questions, show alerts and call you. Orbit asks you to allow it the first time.</small></span></div>
-  <div class="row" id="s-n-link"><Icon name="lock" /><span class="grow">Orbit MCP connection<small>{agentLink.v.pending ? 'An agent on this computer wants to use Orbit: notifications, island cards, questions, calls and your notes.' : agentLink.v.connected ? `Connected${agentLink.v.addedAt ? ` since ${new Date(agentLink.v.addedAt).toLocaleDateString()}` : ''}. Revoking access cuts off every agent until you allow it again.` : 'Not connected. Orbit asks you when an agent first connects.'}</small></span>
+    <small>It can then use your notes, ask you questions, show alerts and call you. Orbithread asks you to allow it the first time.</small></span></div>
+  <div class="row" id="s-n-link"><Icon name="lock" /><span class="grow">Orbithread MCP connection<small>{agentLink.v.pending ? 'An agent on this computer wants to use Orbithread: notifications, island cards, questions, calls and your notes.' : agentLink.v.connected ? `Connected${agentLink.v.addedAt ? ` since ${new Date(agentLink.v.addedAt).toLocaleDateString()}` : ''}. Revoking access cuts off every agent until you allow it again.` : 'Not connected. Orbithread asks you when an agent first connects.'}</small></span>
     {#if agentLink.v.pending}
       {@const rq = agentLink.v.pending.request}
-      <button type="button" class="btn sm press" disabled={linkBusy} onclick={() => linkDo(() => answerAgentLink(rq, false), 'Orbit MCP denied')}>Deny</button>
-      <button type="button" class="btn sm primary press" disabled={linkBusy} onclick={() => linkDo(() => answerAgentLink(rq, true), 'Orbit MCP connected')}>Allow</button>
+      <button type="button" class="btn sm press" disabled={linkBusy} onclick={() => linkDo(() => answerAgentLink(rq, false), 'Orbithread MCP denied')}>Deny</button>
+      <button type="button" class="btn sm primary press" disabled={linkBusy} onclick={() => linkDo(() => answerAgentLink(rq, true), 'Orbithread MCP connected')}>Allow</button>
     {:else if agentLink.v.connected}
       <button type="button" class="btn sm press" disabled={linkBusy} onclick={() => linkDo(revokeAgentLink, 'Access revoked')}>Revoke access</button>
     {/if}</div>
   {#if hooks.length}
     <div class="row col" id="s-n-hooks"><Icon name="plug" /><span class="grow">Agent hooks
-      <small>With Orbit’s hooks, an agent’s permission prompts and finished tasks reach the island and your phone. Orbit adds them to the agent’s settings file and keeps a copy of the old one.</small></span>
+      <small>With Orbithread’s hooks, an agent’s permission prompts and finished tasks reach the island and your phone. Orbithread adds them to the agent’s settings file and keeps a copy of the old one.</small></span>
       <ul class="ml" aria-label="Agents found on this PC">
         {#each hooks as a (a.id)}
           <li><span class="grow">{a.name}</span>
@@ -138,11 +138,19 @@
   {#if ag}
     <div class="row" id="s-n-read-notifs" class:off={!notifsOn}><Icon name="bell" /><span class="grow">Let AI agents read phone notifications
       <small>An agent on this PC can see your recent phone notifications: the app, who sent it, the text and the time. Ask it “Did Priya message me?”</small>
-      <small>Orbit removes codes, long numbers, email addresses and links first. Names stay.</small>
+      <small>Orbithread removes codes, long numbers, email addresses and links first. Names stay.</small>
       {#if !notifsOn}<small>Turn on Phone notifications first.</small>{/if}</span>
       <button type="button" class="switch" role="switch" aria-checked={notifsOn && ag.readNotifications} aria-label="Let AI agents read phone notifications" disabled={agBusy || !notifsOn} onclick={() => ag && setAgent({ readNotifications: !ag.readNotifications }, ag.readNotifications ? 'Agents can’t read phone notifications' : 'Agents can read phone notifications')}></button></div>
+    <div class="row" id="s-n-talk"><Icon name="message" /><span class="grow">Write to Claude Code sessions
+      <small>Send a message to a session from the Agent inbox. An open session gets it when it’s next listening, marked as not typed by you, so Claude may refuse it or ask you to confirm. An ended one continues in the background on {host.here}.</small>
+      <small>A phone or another PC can write only after you allow it in Permissions. Claude Code still asks before it runs what it always asks about. Codex and other agents can’t be written to.</small></span>
+      <button type="button" class="switch" role="switch" aria-checked={ag.talk} aria-label="Write to Claude Code sessions" disabled={agBusy} onclick={() => ag && setAgent({ talk: !ag.talk }, ag.talk ? 'Nobody can write to sessions' : 'You can write to Claude Code sessions')}></button></div>
+    <div class="row" id="s-n-content"><Icon name="file" /><span class="grow">Show code changes and output
+      <small>What Claude Code changed, what its commands printed and its replies, here and on devices that get your notifications.</small>
+      <small>Kept in memory only, until Orbithread closes. Orbithread hides secrets it recognizes, but it can miss some.</small></span>
+      <button type="button" class="switch" role="switch" aria-checked={ag.content} aria-label="Show code changes and output" disabled={agBusy} onclick={() => ag && setAgent({ content: !ag.content }, ag.content ? 'Code changes and output are off' : 'Code changes and output are shown')}></button></div>
     <div class="row digest" id="s-n-digest"><Icon name="calendar" /><span class="grow">Daily digest
-      <small>Once a day, Orbit reads the reports your routines and agents left in Orbit Notes (Agents/Reports) and sends you one summary: what needs you first.</small>
+      <small>Once a day, Orbithread reads the reports your routines and agents left in Orbithread Notes (Agents/Reports) and sends you one summary: what needs you first.</small>
       <small>{digestOn ? `Every day at ${ag.digestAt}, when there is something to tell.` : 'Off.'}</small></span>
       {#if digestOn}<input class="input sel" type="time" aria-label="Digest time" value={ag.digestAt} disabled={agBusy}
         onchange={(e) => { const v = (e.currentTarget as HTMLInputElement).value; if (v) setAgent({ digestAt: v }, `Digest at ${v}`); }} />{/if}
@@ -155,6 +163,8 @@
   <div class="group">
     <div class="row"><Icon name="moon" /><span class="grow">Do Not Disturb and quiet hours<small>One place for phones, notifications and agents.</small></span>
       <button type="button" class="btn sm press" onclick={() => openSheet('settings', 'misc')}>Open</button></div>
+    <div class="row" id="s-n-morning"><Icon name="sun" /><span class="grow">Morning card<small>Once a day, when you’re back after quiet hours: what agents finished, what failed and what waits for you. Made on {host.here}, without AI.</small></span>
+      <button type="button" class="switch" role="switch" aria-checked={ag.morning} aria-label="Morning card" disabled={agBusy} onclick={() => ag && setAgent({ morning: !ag.morning }, ag.morning ? 'Morning card off' : 'Morning card on')}></button></div>
     <!-- gaming mode (docs/NOTES.md 6): agents stay quiet, only priority calls ring; meetings and voice are off -->
     <div class="row" id="s-n-gaming"><Icon name="gamepad" /><span class="grow">Gaming mode<small>Agents show nothing and normal calls don’t ring. Messages wait in the Agent inbox. {ag.quietPriority && ag.priority ? 'Priority calls still ring.' : 'Nothing rings.'}</small>
       {#if ag.gaming.on && ag.gaming.until}<small>On until {hm(ag.gaming.until)}.</small>{:else if ag.gamingNow}<small>On now: a full-screen game is running.</small>{/if}</span>
@@ -223,12 +233,12 @@
   {/each}
   {#if limits && !limits.some((l) => l.agent === 'claude')}
     <div class="row col"><Icon name="gauge" /><span class="grow">Claude’s limits
-      <small>Claude Code tells Orbit what’s left of your plan through its status line. To turn it on, run this in {host.win ? 'PowerShell' : 'a terminal'}, then use Claude Code once:</small>
+      <small>Claude Code tells Orbithread what’s left of your plan through its status line. To turn it on, run this in {host.win ? 'PowerShell' : 'a terminal'}, then use Claude Code once:</small>
       <small class="mono cmd">{statusCommand(host.win)}</small>
       {#if host.win}<small>Claude Code in WSL? Run “Orbit.exe statusline install” there to see its command.</small>{/if}</span></div>
   {/if}
-  <div class="row col"><Icon name="gauge" /><span class="grow">What Orbit used
-    <small>What Orbit asked Claude Code for you: questions, chat, meeting notes and cleanups. The price is Claude Code’s estimate, not a bill.</small></span>
+  <div class="row col"><Icon name="gauge" /><span class="grow">What Orbithread used
+    <small>What Orbithread asked Claude Code for you: questions, chat, meeting notes and cleanups. The price is Claude Code’s estimate, not a bill.</small></span>
     {#if usage && !nothingCounted(usage)}
       <div class="use" role="table" aria-label="Claude usage">
         <div class="use-row head" role="row"><span role="columnheader"></span>{#each usageCells(usage[0].use) as c (c.label)}<span role="columnheader">{c.label}</span>{/each}</div>
@@ -237,7 +247,7 @@
         {/each}
       </div>
     {:else if usage}
-      <small class="none">Nothing counted yet. Ask Claude something with Orbit and it shows up here.</small>
+      <small class="none">Nothing counted yet. Ask Claude something with Orbithread and it shows up here.</small>
     {:else if usageFailed}
       <small class="none">Usage can’t be read right now.</small>
     {:else}

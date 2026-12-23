@@ -146,7 +146,7 @@ func TestMeetSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := se.sess()
-	if j := strings.Join(args, " "); strings.Contains(j, s.token) || !strings.Contains(j, "--allowedTools Read(/"+filepath.ToSlash(o.Dir)+"/**),mcp__orbit-meeting ") ||
+	if j := strings.Join(args, " "); strings.Contains(j, s.token) || !strings.Contains(j, "--allowedTools Read(/"+filepath.ToSlash(o.Dir)+"/**),Read(/"+filepath.ToSlash(s.ctxDir)+"/**),mcp__orbit-meeting ") ||
 		!strings.Contains(j, "--strict-mcp-config") || !strings.Contains(j, "--mcp-config "+o.MCPConfig) {
 		t.Fatalf("args %q", j)
 	}
@@ -282,7 +282,7 @@ func TestMeetTools(t *testing.T) {
 	os.MkdirAll(past, 0o700)
 	os.WriteFile(filepath.Join(past, recMarker), nil, 0o600)
 	os.WriteFile(filepath.Join(past, recNotes), []byte("# Kestrel kickoff\n\nDecided: launch in March.\n"), 0o600)
-	os.MkdirAll(filepath.Join(se.srv.vaultDir(), recMeetings, "Not Orbit's"), 0o700)
+	os.MkdirAll(filepath.Join(se.srv.vaultDir(), recMeetings, "Not Orbithread's"), 0o700)
 	if err := se.v.meetBegin("Teams"); err != nil {
 		t.Fatal(err)
 	}
@@ -340,7 +340,7 @@ func TestMeetTools(t *testing.T) {
 	if _, text, _ = se.tool(tok, meetToolRead, `{"meeting":"2026-12-01 10-00 Zoom call"}`); !strings.Contains(text, "launch in March") {
 		t.Fatalf("meeting %q", text)
 	}
-	for _, bad := range []string{`{"meeting":"../../Projects"}`, `{"meeting":"Not Orbit's"}`, `{"meeting":"2026-12-01 10-00 Zoom call","part":"../x"}`} {
+	for _, bad := range []string{`{"meeting":"../../Projects"}`, `{"meeting":"Not Orbithread's"}`, `{"meeting":"2026-12-01 10-00 Zoom call","part":"../x"}`} {
 		if _, text, isErr := se.tool(tok, meetToolRead, bad); !isErr || strings.Contains(text, "Budget") {
 			t.Fatalf("%s: %q %v", bad, text, isErr)
 		}

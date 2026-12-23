@@ -39,6 +39,9 @@ func TestSavedCommandValid(t *testing.T) {
 		"a folder with a tab":    func(c *SavedCommand) { c.Dir = "/a\tb" },
 		"a Windows folder, WSL":  func(c *SavedCommand) { c.Shell, c.Dir = ShellWSL, `C:\Users` },
 		"a negative time limit":  func(c *SavedCommand) { c.TimeoutSec = -1 },
+		"agents, no folder":      func(c *SavedCommand) { c.Agents = true },
+		"agents, the home":       func(c *SavedCommand) { c.Agents, c.Dir = true, "~" },
+		"newest code, no folder": func(c *SavedCommand) { c.Pull = true },
 		"a time limit past 1 h":  func(c *SavedCommand) { c.TimeoutSec = MaxRunTimeout + 1 },
 	}
 	for name, change := range bad {
@@ -55,6 +58,7 @@ func TestSavedCommandValid(t *testing.T) {
 		"one line for cmd":      func(c *SavedCommand) { c.Shell, c.Text = ShellCmd, "dir & echo %USERNAME%\r\n" },
 		"WSL with a distro":     func(c *SavedCommand) { c.Shell, c.Distro, c.Dir = ShellWSL, "Ubuntu-24.04", "/home/me" },
 		"WSL in the home":       func(c *SavedCommand) { c.Shell, c.Dir = ShellWSL, "~" },
+		"agents in a folder":    func(c *SavedCommand) { c.Agents, c.Pull, c.Dir = true, true, "/work/app" },
 		"one second":            func(c *SavedCommand) { c.TimeoutSec = 1 },
 		"an hour":               func(c *SavedCommand) { c.TimeoutSec = MaxRunTimeout },
 		"an icon":               func(c *SavedCommand) { c.Icon = "terminal" },

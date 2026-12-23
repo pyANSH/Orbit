@@ -10,6 +10,7 @@
   import HoldButton from './HoldButton.svelte';
   import VoiceSetup from './VoiceSetup.svelte';
   import ClaudeCodeSettings from './ClaudeCodeSettings.svelte';
+  import WorkSettings from './WorkSettings.svelte'; // where heavy work runs (PROTOCOL 61)
   import DictationSettings from './DictationSettings.svelte'; // Dictation (PROTOCOL 49.18)
   import { api } from '../lib/api';
   import { claudeKeysOf } from '../lib/claudekeys';
@@ -70,7 +71,7 @@
   function pickMic(id: string) {
     const m = id ? mics.find((x) => x.id === id) : here;
     if (m) save({ mic: m.id, micName: m.name }, `Listening only to ${m.name}`).then(loadDict);
-    else toast(`Orbit can’t tell which microphone is the main one. Pick one.`, { error: true });
+    else toast(`Orbithread can’t tell which microphone is the main one. Pick one.`, { error: true });
   }
 
   // Voice commands: Live, On demand or Off. Turning on asks first: the model keeps memory and some CPU busy for as long
@@ -132,7 +133,7 @@
   async function tickLang(id: string) {
     if (!v) return;
     const next = langsToggled(langsOf(v), id);
-    if (!next.length) return toast('Orbit needs at least one language', { error: true });
+    if (!next.length) return toast('Orbithread needs at least one language', { error: true });
     if (next.length > LANGUAGES_MAX) return toast(`At most ${LANGUAGES_MAX} languages`, { error: true });
     if (await save({ languages: next }) && d?.language) saveDict({ language: '' });
   }
@@ -188,7 +189,7 @@
 {/snippet}
 
 {#if v?.status.supported}
-  <h3 class="label first">What Orbit listens for</h3>
+  <h3 class="label first">What Orbithread listens for</h3>
   <div class="group uses">
     <VoiceSetup onchange={() => { load(); loadDict(); }} />
     {@render row('s-voice', 'voice', 'Voice commands', v.enabled || wantOn, () => mode(v?.enabled ? 'off' : 'live'), line.text, line.tone, v.status.installing)}
@@ -201,7 +202,7 @@
           <b id="vw-t">Voice commands use memory and CPU all the time</b>
           <ul id="vw-d">
             <li>About <b>{COST.ram}</b> of RAM while they’re on, for the speech model.</li>
-            <li>{wantListen === 'live' ? `${COST.cpu}, because Orbit is always listening to the microphone.` : 'On demand, the microphone is used only when you press a shortcut.'}</li>
+            <li>{wantListen === 'live' ? `${COST.cpu}, because Orbithread is always listening to the microphone.` : 'On demand, the microphone is used only when you press a shortcut.'}</li>
             {#if !v.status.installed}<li>A one-time <b>{mb(v.downloadBytes)}</b> download.</li>{/if}
           </ul>
           <small>Nothing you say is saved or sent anywhere. Turning them off frees the memory right away.</small>
@@ -217,8 +218,8 @@
     {#if meetHere}
       {@render row('s-voice-use-meet', 'meet', 'Meeting: listen', meetOn, () => setFeature('meetings', !meetOn, 'Meetings'), 'Follows a meeting and suggests what to say. Nothing is kept.', '', false)}
       <div class="pn" data-anchor="voice-use-meet">{@render panel('meet')}</div>
-      {@render row('s-voice-record-on', 'record', 'Meeting: listen and record', v.meeting.record && meetOn, () => v && save({ meeting: { record: !v.meeting.record } }, v.meeting.record ? 'Meetings aren’t recorded' : 'Meetings Orbit listens to are recorded'),
-        meetOn ? 'Also keeps the sound, the transcript and notes in Orbit Notes. Reads with the model above.' : 'Turn on listening first.', '', !meetOn)}
+      {@render row('s-voice-record-on', 'record', 'Meeting: listen and record', v.meeting.record && meetOn, () => v && save({ meeting: { record: !v.meeting.record } }, v.meeting.record ? 'Meetings aren’t recorded' : 'Meetings Orbithread listens to are recorded'),
+        meetOn ? 'Also keeps the sound, the transcript and notes in Orbithread Notes. Reads with the model above.' : 'Turn on listening first.', '', !meetOn)}
     {/if}
     {#if d}
       {@render row('s-voice-dictate', 'dictate', 'Dictation', d.on, flipDict, dictStatus?.text ?? '', dictStatus?.tone ?? '', false)}
@@ -228,7 +229,7 @@
   </div>
 
   <div class="group">
-    <div class="row" id="s-voice-mic"><Icon name="mic" /><span class="grow">Microphone<small>{v.mic ? 'Orbit listens to this one only, whatever connects later.' : `Automatic takes ${host.here}’s main microphone${here ? `, ${here.name}` : ''}.`}</small></span>
+    <div class="row" id="s-voice-mic"><Icon name="mic" /><span class="grow">Microphone<small>{v.mic ? 'Orbithread listens to this one only, whatever connects later.' : `Automatic takes ${host.here}’s main microphone${here ? `, ${here.name}` : ''}.`}</small></span>
       <select class="input" aria-label="Microphone" value={v.mic ?? ''} disabled={busy} onfocus={loadMics} onchange={(e) => pickMic((e.currentTarget as HTMLSelectElement).value)}>
         <option value="">Automatic{here ? ` (${here.name})` : ''}</option>
         {#if v.mic && !micKnown}<option value={v.mic}>{v.micName || 'Microphone'} (not connected)</option>{/if}
@@ -243,13 +244,15 @@
       {#if langs}
         <div class="langs" role="group" aria-label="Languages you speak" data-anchor="voice-language">
           {#each v.languageChoices as l (l.id)}<button type="button" class="chip" aria-pressed={on.includes(l.id)} disabled={busy} onclick={() => tickLang(l.id)}>{l.name}</button>{/each}
-          <small>Pick what you speak, up to {LANGUAGES_MAX}. Fewer is more accurate. Orbit’s own commands stay in English.</small>
+          <small>Pick what you speak, up to {LANGUAGES_MAX}. Fewer is more accurate. Orbithread’s own commands stay in English.</small>
         </div>
       {/if}
     {/if}
   </div>
 
   {#if d?.on}<DictationSettings bind:d />{/if}
+
+  <WorkSettings />
 
   <ClaudeCodeSettings bind:v {k} onkey={(x) => (k = x)} />
 

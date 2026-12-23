@@ -71,7 +71,7 @@ class PcShotsTest {
         assertEquals("Not allowed on Desk", PcShots.grabError(403, "Desk", "Forbidden"))
         assertEquals("Desk is locked", PcShots.grabError(409, "Desk", "locked"))
         assertEquals("Slow down", PcShots.grabError(429, "Desk"))
-        assertEquals("Update Orbit on Desk to take screenshots", PcShots.grabError(404, "Desk", "HTTP 404"))
+        assertEquals("Update Orbithread on Desk to take screenshots", PcShots.grabError(404, "Desk", "HTTP 404"))
         assertEquals("Desk: Timed out", PcShots.grabError(0, "Desk", "Timed out"))
         assertEquals("Can't reach Desk", PcShots.grabError(0, "Desk", ""))
         assertEquals("Couldn't take a screenshot of Desk", PcShots.grabError(500, "Desk", "HTTP 500"))

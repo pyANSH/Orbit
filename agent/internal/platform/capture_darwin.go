@@ -80,7 +80,7 @@ func loadSCK() error {
 		}
 		cocoa.Load("ScreenCaptureKit")
 		if cocoa.Class("SCStream") == 0 || cocoa.Class("SCShareableContent") == 0 || cocoa.Class("SCScreenshotManager") == 0 {
-			sck.err = errors.New("ScreenCaptureKit is missing (Orbit needs macOS 14 or later)")
+			sck.err = errors.New("ScreenCaptureKit is missing (Orbithread needs macOS 14 or later)")
 			return
 		}
 		need := func(f any, fw, name string) {

@@ -123,7 +123,7 @@ func TestMeetingMCPNotes(t *testing.T) {
 	out.Reset()
 	m.token = "old"
 	m.serve(strings.NewReader(`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"notes_search"}}` + "\n"))
-	if !strings.Contains(out.String(), "this conversation has ended in Orbit") || !strings.Contains(out.String(), `"isError":true`) {
+	if !strings.Contains(out.String(), "this conversation has ended in Orbithread") || !strings.Contains(out.String(), `"isError":true`) {
 		t.Fatalf("after the conversation %q", out.String())
 	}
 }

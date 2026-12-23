@@ -97,8 +97,7 @@ func onNewWindowRequested(this *comHandler, sender, args unsafe.Pointer) uintptr
 // the Orbit window and the pop-out run on threads of their own, and changing the environment while the other one
 // reads it would race.
 // Every window shares one browser process (one data folder), so its arguments are set here for all of them: audio
-// may play without a click first (the control screen's alert sounds, PROTOCOL 55.4: that window never gets a click
-// before its first alert). The guard keeps every window on the dashboard's own origin.
+// may play without a click first (a window may sound before it was ever clicked). The guard keeps every window on the dashboard's own origin.
 var webView2Env = sync.OnceFunc(func() {
 	clearWebView2Env()
 	os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "FF09090B")                                       // read when a controller is created

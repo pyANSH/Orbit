@@ -9,8 +9,8 @@ import kotlin.test.assertTrue
 class DeckLayoutTest {
     @Test fun columnsComeFromTheWindow() {
         // phones upright: one column, three tiles across (two on a narrow one)
-        assertEquals(DeckLayout(1, 3, 20, 10), DeckLayout.of(360, 780))
-        assertEquals(DeckLayout(1, 3, 20, 10), DeckLayout.of(412, 915))
+        assertEquals(DeckLayout(1, 3, 20), DeckLayout.of(360, 780))
+        assertEquals(DeckLayout(1, 3, 20), DeckLayout.of(412, 915))
         assertEquals(2, DeckLayout.of(300, 640).tiles)
         // the same phones on their side: two columns, not a stretched one
         assertEquals(2, DeckLayout.of(780, 360).panes)
@@ -22,14 +22,14 @@ class DeckLayoutTest {
         assertEquals(3, DeckLayout.of(1280, 800).panes)
         assertEquals(32, DeckLayout.of(1280, 800).paddingDp)
         // a split-screen sliver still works
-        assertEquals(DeckLayout(1, 2, 20, 10), DeckLayout.of(200, 300))
+        assertEquals(DeckLayout(1, 2, 20), DeckLayout.of(200, 300))
     }
 
     @Test fun aTileIsNeverTooSmallToHit() {
         for (w in 240..1600 step 20) for (h in listOf(320, 600, 900)) {
             val l = DeckLayout.of(w, h)
             val pane = (w - 2 * l.paddingDp - (l.panes - 1) * l.paddingDp) / l.panes
-            val tile = (pane - (l.tiles - 1) * l.gapDp) / l.tiles
+            val tile = pane / l.tiles
             assertTrue(tile >= 48, "$w×$h: a $tile dp tile")
             if (l.tiles > 2) assertTrue(tile >= DeckLayout.MIN_TILE_DP, "$w×$h: a $tile dp tile")
             if (l.panes > 1) assertTrue(pane >= 240, "$w×$h: a $pane dp column")

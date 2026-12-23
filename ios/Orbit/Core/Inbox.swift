@@ -84,6 +84,9 @@ struct InboxState: Equatable {
                 guard Features.isOn("phone-mic"), !OrbitOff.isOff else { continue }
                 mediaLinks.append(m)
                 if mediaLinks.count > 8 { mediaLinks.removeFirst(mediaLinks.count - 8) }
+            case "agent_call", "agent_call_end":
+                // The agent messages say which question it is and whether it is still open (AgentCalls): read them now.
+                agentCallChanged = true
             case "ring_stop":
                 guard b.target == nil else { continue }
                 stopRinging()
@@ -99,6 +102,14 @@ struct InboxState: Equatable {
     mutating func takeMediaLinks() -> [Msg] {
         defer { mediaLinks = [] }
         return mediaLinks
+    }
+
+    /// An agent's call started or ended since this was last asked.
+    private(set) var agentCallChanged = false
+
+    mutating func takeAgentCallChange() -> Bool {
+        defer { agentCallChanged = false }
+        return agentCallChanged
     }
 
     /// The automatic clip to put on the clipboard, once.

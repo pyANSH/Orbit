@@ -150,8 +150,11 @@ var permTextLinux = map[string]string{
 	auth.PermRelay:         "relay messages through this computer",
 	auth.PermCommands:      "run a saved command on this computer and see its output",
 	auth.PermApprove:       "approve a command an AI agent wants to run on this computer",
-	auth.PermRunSaved:      "run a command you saved on this computer and see its output", // PROTOCOL 57
-	auth.PermMic:           "use its microphone as a microphone on this computer",
+	auth.PermRunSaved:      "run a command you saved on this computer and see its output",             // PROTOCOL 57
+	auth.PermWork:          "use this computer for its heavy work: speech reading and Claude prompts", // PROTOCOL 61
+	auth.PermJobs:          "run a saved command on this computer for an AI agent",                    // PROTOCOL 64
+	auth.PermPrompt:        "write to an AI agent on this computer, which then works here",            // PROTOCOL 62
+	auth.PermMic:           "use its microphone or camera as one of this computer's",
 	auth.PermListen:        "play this computer's sound on it",
 }
 
@@ -169,7 +172,7 @@ func consentText(peerName, perm, detail string) (question, text string) {
 	if text != "" {
 		text += "\n\n"
 	}
-	text += "Only allow this if you are expecting it. Orbit denies automatically after 30 seconds."
+	text += "Only allow this if you are expecting it. Orbithread denies automatically after 30 seconds."
 	return fmt.Sprintf("Allow “%s” to %s?", name, what), text
 }
 
@@ -181,14 +184,14 @@ func Consent(peerName, perm, detail string) (allow, always bool) {
 	q, text := consentText(peerName, perm, detail)
 	switch dialogTool() {
 	case "zenity":
-		code, out := runDialog(consentTimeout+2*time.Second, "zenity", "--question", "--no-markup", "--title=Orbit",
+		code, out := runDialog(consentTimeout+2*time.Second, "zenity", "--question", "--no-markup", "--title=Orbithread",
 			"--text="+q+"\n\n"+text, "--ok-label=Allow", "--cancel-label=Deny", "--extra-button=Always allow",
 			"--default-cancel", "--timeout=30", "--icon-name=dialog-warning")
 		allow = code == 0 || out == "Always allow"
 		always = out == "Always allow"
 	case "kdialog":
 		// kdialog has no timeout of its own (killed after 30 s); "Deny" is the default button.
-		code, _ := runDialog(consentTimeout, "kdialog", "--title", "Orbit", "--warningyesnocancel", q+"\n\n"+text,
+		code, _ := runDialog(consentTimeout, "kdialog", "--title", "Orbithread", "--warningyesnocancel", q+"\n\n"+text,
 			"--yes-label", "Deny", "--no-label", "Allow", "--cancel-label", "Always allow")
 		allow, always = code == 1 || code == 2, code == 2
 	default:
@@ -252,9 +255,9 @@ func ShowShareBanner(text string, onStop, onOpen func()) {
 	banner.text = text
 	buttons := []NoteButton{{Label: "Stop", Args: "banner:stop"}}
 	if onOpen != nil {
-		buttons = append(buttons, NoteButton{Label: "Open Orbit", Args: "banner:open"})
+		buttons = append(buttons, NoteButton{Label: "Open Orbithread", Args: "banner:open"})
 	}
-	banner.id = notify(Note{Title: CleanDisplay(text, 120), Text: "Orbit is sharing this screen.", Security: true,
+	banner.id = notify(Note{Title: CleanDisplay(text, 120), Text: "Orbithread is sharing this screen.", Security: true,
 		Silent: banner.id != 0, Buttons: buttons}, banner.id, func() {
 		banner.Lock()
 		banner.id = 0

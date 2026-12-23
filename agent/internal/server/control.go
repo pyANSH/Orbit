@@ -290,6 +290,7 @@ type ctrlConn struct {
 	mouse    atomic.Int32 // the shared mouse is on the phone (0 or 1)
 	screens  atomic.Int32 // Phone screen viewers using it
 	pingN    atomic.Int64
+	size     atomic.Int32             // the pointer size this stream was told (0: the phone's own)
 	busy     atomic.Pointer[ctrlBusy] // the phone said it can't be controlled now
 	clips    chan ctrlReply
 }
@@ -370,6 +371,13 @@ func (c *ctrlConn) sendJSON(v any) {
 		return
 	}
 	c.send(bytes.TrimRight(buf.Bytes(), "\n"))
+}
+
+// pointerSize tells the phone how big to draw the pointer (0: its own size), once per change.
+func (c *ctrlConn) pointerSize(n int) {
+	if c.size.Swap(int32(n)) != int32(n) {
+		c.sendJSON(map[string]any{"t": "ps", "n": n})
+	}
 }
 
 // pointer queues "the mouse is at x, y with buttons b": a waiting pointer line with the same buttons is replaced

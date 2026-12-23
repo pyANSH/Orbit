@@ -233,7 +233,7 @@ func (s *Server) postProcWatch(w http.ResponseWriter, r *http.Request) {
 	pw.mu.Lock()
 	if len(pw.list) >= maxProcWatches {
 		pw.mu.Unlock()
-		writeErr(w, http.StatusTooManyRequests, fmt.Sprintf("Orbit watches at most %d programs at once", maxProcWatches))
+		writeErr(w, http.StatusTooManyRequests, fmt.Sprintf("Orbithread watches at most %d programs at once", maxProcWatches))
 		return
 	}
 	pw.seq++

@@ -91,9 +91,9 @@ func (s *Server) postPairCode(w http.ResponseWriter, r *http.Request) {
 	}
 	if ip == "" && (conn == nil || conn.LAN == nil) {
 		// home-network words first (5.1): the dashboard shows the button that marks this network as home
-		msg := "Connect this PC to your home Wi-Fi first, and say yes when Orbit asks if it's your home network. Or use Tailscale to pair from anywhere."
+		msg := "Connect this PC to your home Wi-Fi first, and say yes when Orbithread asks if it's your home network. Or use Tailscale to pair from anywhere."
 		if unread {
-			msg = "Connect this PC to your home Wi-Fi first, and say yes when Orbit asks if it's your home network. (Orbit can't read Tailscale on this PC right now.)"
+			msg = "Connect this PC to your home Wi-Fi first, and say yes when Orbithread asks if it's your home network. (Orbithread can't read Tailscale on this PC right now.)"
 		}
 		writeErr(w, http.StatusServiceUnavailable, msg)
 		return
@@ -228,7 +228,7 @@ func (s *Server) postPair(w http.ResponseWriter, r *http.Request) {
 		fail(http.StatusBadRequest, "pairing needs a valid device id")
 		return
 	case s.idTaken(cfg, in.ID, in.Kind, idn):
-		fail(http.StatusConflict, "another device already uses this id — remove it in Orbit on the PC first")
+		fail(http.StatusConflict, "another device already uses this id — remove it in Orbithread on the PC first")
 		return
 	case !validName(in.Name):
 		fail(http.StatusBadRequest, "name must be 1–64 characters")
@@ -248,7 +248,7 @@ func (s *Server) postPair(w http.ResponseWriter, r *http.Request) {
 	case lan && auth.IsPC(in.Kind) && (tlsPeerPin(r) == "" || in.Token == "" || !s.inTrustedSubnet(ip)):
 		// Over the home network a PC pairs with its own certificate, which this PC pins (PROTOCOL 20.1b); older
 		// versions send none.
-		fail(http.StatusForbidden, "update Orbit on that PC: PCs pair over the home network with their own key")
+		fail(http.StatusForbidden, "update Orbithread on that PC: PCs pair over the home network with their own key")
 		return
 	}
 	// The code of the pairing dialog is also the one typed on another PC, so it takes every kind.
@@ -282,17 +282,17 @@ func (s *Server) postPair(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, errTooMany) {
 			code = http.StatusConflict
 		}
-		fail(code, err.Error()+" — remove one in Orbit on the PC first")
+		fail(code, err.Error()+" — remove one in Orbithread on the PC first")
 		return
 	}
 	logf("paired %s (%s)", dev.Name, dev.Kind)
-	note := platform.Note{Security: true, Device: dev.Name, Title: "Paired", Text: "It can now use this PC. Change what it may do in Orbit.",
+	note := platform.Note{Security: true, Device: dev.Name, Title: "Paired", Text: "It can now use this PC. Change what it may do in Orbithread.",
 		Silent: true}
 	if auth.IsPC(dev.Kind) {
 		// A PC gets more than a phone (it may pass on other devices' messages), and the same code pairs both: say
 		// so, with sound, so a device that came in as a PC with a code meant for a phone doesn't go unnoticed.
 		note.Title, note.Silent = "Paired as a PC", false
-		note.Text = "It can now use this PC and pass on messages from your other devices. Not you? Remove it in Orbit."
+		note.Text = "It can now use this PC and pass on messages from your other devices. Not you? Remove it in Orbithread."
 	}
 	s.notify(note)
 	if dev.Agent() && s.reg != nil {
@@ -534,7 +534,7 @@ func (s *Server) getPaired(w http.ResponseWriter, r *http.Request) {
 		"trust": auth.TrustLevels})
 }
 
-// patchPaired: PATCH /api/paired/{id} {"name"?, "trust"?: full|control|ask, "perms"?: {perm: allow|ask|deny}}
+// patchPaired: PATCH /api/paired/{id} {"name"?, "trust"?: everything|full|control|ask, "perms"?: {perm: allow|ask|deny}}
 // (local). A trust level replaces the whole table (docs/V3-API.md 6); perms given too are applied after it.
 func (s *Server) patchPaired(w http.ResponseWriter, r *http.Request) {
 	var in struct {
@@ -558,7 +558,7 @@ func (s *Server) patchPaired(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if in.Trust != nil && !slices.Contains(auth.TrustLevels, *in.Trust) {
-		writeErr(w, http.StatusBadRequest, `trust must be "full", "control" or "ask"`)
+		writeErr(w, http.StatusBadRequest, `trust must be "everything", "full", "control" or "ask"`)
 		return
 	}
 	id := r.PathValue("id")
@@ -578,6 +578,9 @@ func (s *Server) patchPaired(w http.ResponseWriter, r *http.Request) {
 			c.Devices[i].Perms = auth.FillPerms(c.Devices[i].Perms, c.Devices[i].Kind)
 		}
 		for p, d := range in.Perms {
+			if p == auth.PermPrompt && in.Trust != nil {
+				continue // only ever turned on by itself, never with a level (PROTOCOL 62)
+			}
 			c.Devices[i].Perms[p] = d
 		}
 		dev = c.Devices[i]

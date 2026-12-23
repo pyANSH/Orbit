@@ -298,7 +298,7 @@ class OrbitService : Service() {
             if (holdingLive) add("Showing what your other devices play")
         }
         return Notifier.builder(this, Notifier.CH_SERVICE)
-            .setContentTitle(if (st.totalCount > 0) "Orbit · " + Format.onlineSummary(st.onlineCount, st.totalCount) else "Orbit")
+            .setContentTitle(if (st.totalCount > 0) "Orbithread · " + Format.onlineSummary(st.onlineCount, st.totalCount) else "Orbithread")
             .setContentText(sub)
             .setStyle(NotificationCompat.BigTextStyle().bigText(sub + "\n" + does.joinToString("\n")))
             .setOngoing(true)

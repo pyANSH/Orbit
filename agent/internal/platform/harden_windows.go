@@ -111,7 +111,7 @@ func openSaved(p string) error {
 		dir = SavedDir()
 	}
 	if !within(p, dir) {
-		return errors.New("not an Orbit download")
+		return errors.New("not an Orbithread download")
 	}
 	root, err := finalPath(dir, true) // Downloads itself may legitimately be redirected
 	if err != nil {

@@ -125,7 +125,7 @@ func TestCommandOutputLimit(t *testing.T) {
 	withCommands(t, e, config.Command{ID: "big", Run: "sh", Args: []string{"-c", "head -c 1200000 /dev/zero | tr '\\0' a; echo; echo after"}, Output: true})
 	w := e.req("POST", "/api/commands/big/run?stream=1", local, "session", "")
 	body := w.Body.String()
-	if n := strings.Count(body[:max(0, strings.Index(body, "[Orbit"))], "a"); n != maxCmdOutput {
+	if n := strings.Count(body[:max(0, strings.Index(body, "[Orbithread"))], "a"); n != maxCmdOutput {
 		t.Errorf("%d bytes of output passed on, want %d", n, maxCmdOutput)
 	}
 	if !strings.Contains(body, "output stopped at 1 MB") || strings.Contains(body, "after") {

@@ -99,24 +99,24 @@ func TestCheck(t *testing.T) {
 		code   string
 		at     []int
 	}{
-		{"phone on the left", []Place{{"phone", 0, Left, 240}}, "", []int{240}},
-		{"clamped", []Place{{"phone", 0, Left, 2000}}, "", []int{480}},
-		{"negative clamped", []Place{{"phone", 0, Left, -5}}, "", []int{0}},
-		{"longer than the edge", []Place{{"big", 0, Left, 99}}, "", []int{0}},
-		{"top of the primary", []Place{{"pc", 0, Top, 100}}, "", []int{100}},
-		{"primary right above screen 1: free", []Place{{"tab", 0, Right, 0}}, "", []int{0}},
-		{"primary right where screen 1 touches", []Place{{"tab", 0, Right, 100}}, CodeInner, nil},
-		{"primary right below screen 1: free", []Place{{"tab", 0, Right, 1260}}, "", []int{1260}},
-		{"screen 1 left: all inner", []Place{{"tab", 1, Left, 0}}, CodeInner, nil},
-		{"screen 1 right: free", []Place{{"pc", 1, Right, 0}}, "", []int{0}},
-		{"two on one stretch", []Place{{"phone", 0, Left, 0}, {"tab", 0, Left, 500}}, CodeOverlap, nil},
-		{"two side by side", []Place{{"phone", 0, Left, 0}, {"tab", 0, Left, 960}}, "", []int{0, 960}},
-		{"same stretch, other edges", []Place{{"phone", 0, Left, 0}, {"tab", 0, Top, 0}}, "", []int{0, 0}},
-		{"unknown id", []Place{{"ghost", 0, Left, 0}}, CodeUnknown, nil},
-		{"no such screen", []Place{{"phone", 7, Left, 0}}, CodeBad, nil},
-		{"no such edge", []Place{{"phone", 0, "middle", 0}}, CodeBad, nil},
-		{"twice", []Place{{"phone", 0, Left, 0}, {"phone", 0, Top, 0}}, CodeBad, nil},
-		{"no id", []Place{{"", 0, Left, 0}}, CodeBad, nil},
+		{"phone on the left", []Place{{"phone", 0, Left, 240, ""}}, "", []int{240}},
+		{"clamped", []Place{{"phone", 0, Left, 2000, ""}}, "", []int{480}},
+		{"negative clamped", []Place{{"phone", 0, Left, -5, ""}}, "", []int{0}},
+		{"longer than the edge", []Place{{"big", 0, Left, 99, ""}}, "", []int{0}},
+		{"top of the primary", []Place{{"pc", 0, Top, 100, ""}}, "", []int{100}},
+		{"primary right above screen 1: free", []Place{{"tab", 0, Right, 0, ""}}, "", []int{0}},
+		{"primary right where screen 1 touches", []Place{{"tab", 0, Right, 100, ""}}, CodeInner, nil},
+		{"primary right below screen 1: free", []Place{{"tab", 0, Right, 1260, ""}}, "", []int{1260}},
+		{"screen 1 left: all inner", []Place{{"tab", 1, Left, 0, ""}}, CodeInner, nil},
+		{"screen 1 right: free", []Place{{"pc", 1, Right, 0, ""}}, "", []int{0}},
+		{"two on one stretch", []Place{{"phone", 0, Left, 0, ""}, {"tab", 0, Left, 500, ""}}, CodeOverlap, nil},
+		{"two side by side", []Place{{"phone", 0, Left, 0, ""}, {"tab", 0, Left, 960, ""}}, "", []int{0, 960}},
+		{"same stretch, other edges", []Place{{"phone", 0, Left, 0, ""}, {"tab", 0, Top, 0, ""}}, "", []int{0, 0}},
+		{"unknown id", []Place{{"ghost", 0, Left, 0, ""}}, CodeUnknown, nil},
+		{"no such screen", []Place{{"phone", 7, Left, 0, ""}}, CodeBad, nil},
+		{"no such edge", []Place{{"phone", 0, "middle", 0, ""}}, CodeBad, nil},
+		{"twice", []Place{{"phone", 0, Left, 0, ""}, {"phone", 0, Top, 0, ""}}, CodeBad, nil},
+		{"no id", []Place{{"", 0, Left, 0, ""}}, CodeBad, nil},
 	}
 	for _, c := range cases {
 		got, err := Check(twoScreens, c.places, tiles, names)
@@ -130,7 +130,7 @@ func TestCheck(t *testing.T) {
 			}
 		}
 	}
-	if _, err := Check(twoScreens, []Place{{"phone", 0, Left, 0}, {"tab", 0, Left, 500}}, tiles, names); err == nil ||
+	if _, err := Check(twoScreens, []Place{{"phone", 0, Left, 0, ""}, {"tab", 0, Left, 500, ""}}, tiles, names); err == nil ||
 		err.Error() != "Pixel 9 and That device can't share the same stretch of a screen's edge." {
 		t.Errorf("overlap message: %v", err)
 	}
@@ -138,7 +138,7 @@ func TestCheck(t *testing.T) {
 
 func TestResolveMovesToPrimary(t *testing.T) {
 	tiles := map[string]Size{"phone": {432, 960}}
-	stored := []Place{{"phone", 1, Right, 500}} // screen 1 was unplugged
+	stored := []Place{{"phone", 1, Right, 500, ""}} // screen 1 was unplugged
 	one := twoScreens[:1]
 	got := Resolve(one, stored, tiles)
 	if len(got) != 1 || got[0].Screen != 0 || got[0].Edge != Right || got[0].At != 480 {
@@ -150,7 +150,7 @@ func TestResolveMovesToPrimary(t *testing.T) {
 	if Resolve(nil, stored, tiles) != nil {
 		t.Error("no screens: nothing placed")
 	}
-	if len(Resolve(one, []Place{{"gone", 0, Left, 0}}, tiles)) != 0 {
+	if len(Resolve(one, []Place{{"gone", 0, Left, 0, ""}}, tiles)) != 0 {
 		t.Error("a device not listed is left out")
 	}
 }
@@ -158,19 +158,19 @@ func TestResolveMovesToPrimary(t *testing.T) {
 func TestLinksSkipConflicts(t *testing.T) {
 	tiles := map[string]Size{"a": {400, 300}, "b": {400, 300}}
 	// b was on screen 1's right side, which is gone: it moves to the primary's right, where a already sits.
-	ls := Links(twoScreens[:1], []Place{{"a", 0, Right, 0}, {"b", 1, Right, 0}}, tiles)
+	ls := Links(twoScreens[:1], []Place{{"a", 0, Right, 0, ""}, {"b", 1, Right, 0, ""}}, tiles)
 	if len(ls) != 1 || ls[0].ID != "a" {
 		t.Fatalf("links: %+v", ls)
 	}
 	// On two screens, a stretch where screen 1 touches is never a link.
-	ls = Links(twoScreens, []Place{{"a", 0, Right, 200}}, tiles)
+	ls = Links(twoScreens, []Place{{"a", 0, Right, 200, ""}}, tiles)
 	if len(ls) != 0 {
 		t.Fatalf("inner link: %+v", ls)
 	}
 }
 
 func TestHitAndCorners(t *testing.T) {
-	l := Links(twoScreens, []Place{{"phone", 0, Left, 240}}, map[string]Size{"phone": {432, 960}})[0]
+	l := Links(twoScreens, []Place{{"phone", 0, Left, 240, ""}}, map[string]Size{"phone": {432, 960}})[0]
 	if l.Span != (Span{240, 1200}) {
 		t.Fatalf("span %v", l.Span)
 	}
@@ -187,12 +187,12 @@ func TestHitAndCorners(t *testing.T) {
 		}
 	}
 	// A tile from the very top: never within 24 px of the corner.
-	top := Links(twoScreens, []Place{{"phone", 0, Left, 0}}, map[string]Size{"phone": {432, 960}})[0]
+	top := Links(twoScreens, []Place{{"phone", 0, Left, 0, ""}}, map[string]Size{"phone": {432, 960}})[0]
 	if top.Hit(Point{0, 23}) || !top.Hit(Point{0, 24}) {
 		t.Error("corner rule at the top")
 	}
 	// The bottom side of the primary, a tile at its right end: the last 24 px are the corner.
-	bot := Links(twoScreens, []Place{{"phone", 0, Bottom, 5000}}, map[string]Size{"phone": {432, 960}})[0]
+	bot := Links(twoScreens, []Place{{"phone", 0, Bottom, 5000, ""}}, map[string]Size{"phone": {432, 960}})[0]
 	if bot.Hit(Point{2559 - 23, 1439}) || !bot.Hit(Point{2559 - 24, 1439}) {
 		t.Error("corner rule at the end")
 	}
@@ -204,9 +204,9 @@ func TestHitAndCorners(t *testing.T) {
 func TestEnterBackRoundTrip(t *testing.T) {
 	tiles := map[string]Size{"d": {432, 960}}
 	for _, e := range []Edge{Left, Right, Top, Bottom} {
-		l := Links(twoScreens, []Place{{"d", 0, e, 100}}, tiles)
+		l := Links(twoScreens, []Place{{"d", 0, e, 100, ""}}, tiles)
 		if e == Right { // the primary's right side is free only above y=180
-			l = Links(twoScreens[:1], []Place{{"d", 0, e, 100}}, tiles)
+			l = Links(twoScreens[:1], []Place{{"d", 0, e, 100, ""}}, tiles)
 		}
 		if len(l) != 1 {
 			t.Fatalf("%s: no link", e)
@@ -266,7 +266,7 @@ func TestEnterBackRoundTrip(t *testing.T) {
 
 func TestStretchMapsOntoWholeSide(t *testing.T) {
 	// A 1920×1080 PC on the primary's left side: its 1080 px side runs along 1080 px of the edge, 1:1.
-	l := Links(twoScreens, []Place{{"pc", 0, Left, 200}}, map[string]Size{"pc": {1920, 1080}})[0]
+	l := Links(twoScreens, []Place{{"pc", 0, Left, 200, ""}}, map[string]Size{"pc": {1920, 1080}})[0]
 	if in := l.Enter(Point{0, 200}); in.X != 1919 || in.Y > 1 {
 		t.Errorf("top of the stretch: %v", in)
 	}
@@ -274,7 +274,7 @@ func TestStretchMapsOntoWholeSide(t *testing.T) {
 		t.Errorf("bottom of the stretch: %v", in)
 	}
 	// A PC longer than the edge: the whole edge maps onto its whole side.
-	tall := Links(twoScreens, []Place{{"pc", 0, Left, 0}}, map[string]Size{"pc": {1080, 2400}})[0]
+	tall := Links(twoScreens, []Place{{"pc", 0, Left, 0, ""}}, map[string]Size{"pc": {1080, 2400}})[0]
 	if tall.Span != (Span{0, 1440}) {
 		t.Fatalf("span %v", tall.Span)
 	}

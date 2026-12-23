@@ -20,13 +20,13 @@ export async function stream(path: string, body: unknown, onChunk: (s: string) =
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new StreamError(signal?.aborted ? 'Stopped' : 'Can’t reach Orbit');
+    throw new StreamError(signal?.aborted ? 'Stopped' : 'Can’t reach Orbithread');
   }
   if (!res.ok) {
     const data = await res.json().catch(() => null);
     if (res.status === 401 && data?.error === 'unauthorized') hooks.lost();
     if (res.status === 423) hooks.locked();
-    throw new StreamError(typeof data?.error === 'string' ? data.error : `Orbit couldn’t do that (${res.status}). Try again.`, res.status);
+    throw new StreamError(typeof data?.error === 'string' ? data.error : `Orbithread couldn’t do that (${res.status}). Try again.`, res.status);
   }
   onHead?.(res.headers);
   const rd = res.body?.getReader();
@@ -104,14 +104,6 @@ export const runCommand = (dev: string, name: string, onChunk: (s: string) => vo
 export const stopCommand = (dev: string, job: string) => post(`/api/devices/${enc(dev)}/commands/jobs/${enc(job)}/stop`);
 
 
-// ---- watch a process (28.3) ----
-
-export interface ProcWatch { id: string; name: string; since: string }
-export const listProcs = () => api<{ procs: { name: string; count: number }[] }>('/api/procs');
-export const procWatches = () => api<{ watches: ProcWatch[] }>('/api/procs/watch');
-export const watchProc = (name: string) => post<ProcWatch>('/api/procs/watch', { name });
-export const unwatchProc = (id: string) => api(`/api/procs/watch/${enc(id)}`, { method: 'DELETE' });
-
 // ---- wake to coding (28.4) ----
 
 export interface CodeStep { step?: 'wake' | 'wait' | 'launch' | 'screen'; sec?: number; command?: string; ok?: boolean; launched?: boolean; error?: string }
@@ -150,7 +142,7 @@ export async function runCode(id: string, dev: string, app: string, open: () => 
     delete codeProgress[id];
   }
   const e = end as CodeStep | null;
-  if (!e) throw new Error('No answer from Orbit');
+  if (!e) throw new Error('No answer from Orbithread');
   if (e.error) throw new Error(e.error);
   open();
 }

@@ -31,17 +31,17 @@ data class GlanceLine(val text: String, val tap: GlanceTap = GlanceTap.None, val
 /**
  * The one line under the clock: the single thing about Orbit worth a glance right now. An agent waiting for you
  * beats everything; then what stands in the way (not installed, not set up, off, out of reach); then what is playing;
- * then who is online. Home itself shows [home]; the deck and the resting clock show this.
+ * then who is online. Home itself shows [home]; the deck shows this.
  */
 object Glance {
     fun line(link: OrbitLink, s: DeckSnapshot?): GlanceLine = when {
-        link == OrbitLink.Missing -> GlanceLine("Orbit isn't installed.", GlanceTap.GetOrbit, "Get Orbit")
-        link == OrbitLink.Old -> GlanceLine("Update Orbit to use it from here.", GlanceTap.OpenOrbit, "Open Orbit")
-        link == OrbitLink.Stranger -> GlanceLine("This launcher and Orbit come from different builds, so they can't talk.")
-        link == OrbitLink.Newer -> GlanceLine("Update Orbit Launcher to keep up with Orbit.")
+        link == OrbitLink.Missing -> GlanceLine("Orbithread isn't installed.", GlanceTap.GetOrbit, "Get Orbithread")
+        link == OrbitLink.Old -> GlanceLine("Update Orbithread to use it from here.", GlanceTap.OpenOrbit, "Open Orbithread")
+        link == OrbitLink.Stranger -> GlanceLine("This launcher and Orbithread come from different builds, so they can't talk.")
+        link == OrbitLink.Newer -> GlanceLine("Update Orbithread Launcher to keep up with Orbithread.")
         s == null -> GlanceLine("")
-        s.state == Deck.UNPAIRED -> GlanceLine("Orbit isn't set up.", GlanceTap.OpenOrbit, "Open Orbit")
-        s.state == Deck.OFF -> GlanceLine("Orbit is off.", GlanceTap.OpenOrbit, "Open Orbit")
+        s.state == Deck.UNPAIRED -> GlanceLine("Orbithread isn't set up.", GlanceTap.OpenOrbit, "Open Orbithread")
+        s.state == Deck.OFF -> GlanceLine("Orbithread is off.", GlanceTap.OpenOrbit, "Open Orbithread")
         s.agentsWaiting > 0 -> GlanceLine(agents(s), GlanceTap.OpenDeck, live = true)
         s.state == Deck.UNREACHABLE -> GlanceLine(s.message.ifBlank { "None of your PCs is in reach." }, GlanceTap.OpenDeck)
         else -> playing(s) ?: GlanceLine(online(s), GlanceTap.OpenDeck)

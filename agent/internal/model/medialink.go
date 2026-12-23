@@ -25,4 +25,5 @@ type MediaLinkBody struct {
 	Low    bool   `json:"low,omitempty"`
 	Facing string `json:"facing,omitempty"` // front | back
 	On     *bool  `json:"on,omitempty"`     // torch
+	Webcam bool   `json:"webcam,omitempty"` // camera start: the PC uses it as its webcam, not (only) its dashboard
 }

@@ -45,7 +45,7 @@ describe('words', () => {
     expect(normPrivacy({ on: false, paused: true, pausedUntil: '2026-12-07T18:40:00Z', off: true })?.pausedUntil).toBeNull();
     expect(normPrivacy({ on: false, off: true })?.paused).toBe(true); // off is a pause whatever paused says
     expect(normPrivacy({ on: false, paused: true, pausedUntil: '2026-12-07T18:40:00Z' })?.off).toBe(false); // an older Orbit
-    expect(pausedText(v)).toBe('Orbit is off');
+    expect(pausedText(v)).toBe('Orbithread is off');
   });
   test('hours', () => {
     expect(hoursLabel(1)).toBe('1 hour');

@@ -41,7 +41,7 @@
          first (DeckLinkTest in :app compares the two). -->
     <permission
         android:name="dev.orbit.permission.DECK"
-        android:label="Use Orbit's deck"
+        android:label="Use Orbithread's deck"
         android:description="@string/deck_permission_description"
         android:protectionLevel="signature" />
 
@@ -64,7 +64,7 @@
         android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="Orbit Launcher"
+        android:label="Orbithread Launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.OrbitLauncher"
         tools:targetApi="31">
@@ -104,7 +104,7 @@
         <service
             android:name=".apps.NotesListener"
             android:exported="true"
-            android:label="Orbit Launcher"
+            android:label="Orbithread Launcher"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

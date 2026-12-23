@@ -40,6 +40,7 @@ func TestProfiles(t *testing.T) {
 		phoneTile, control, relay bool
 		files                     Files
 		ctrlForCmd, winKeys       bool // ShareMouse: a Mac host's capture only
+		around                    bool // ShareMouse: Windows to Windows only
 		clip                      Clipboard
 	}
 	clipIOS := Clipboard{Text: true}
@@ -60,6 +61,7 @@ func TestProfiles(t *testing.T) {
 	want[Pair{Mac, Windows}] = row{files: win, ctrlForCmd: true, winKeys: true}
 	want[Pair{Mac, Linux}] = row{ctrlForCmd: true}
 	want[Pair{Mac, Unknown}] = row{relay: true, ctrlForCmd: true}
+	want[Pair{Windows, Windows}] = row{files: win, around: true}
 	for pair, w := range want {
 		switch pair.Peer {
 		case Android:
@@ -71,7 +73,7 @@ func TestProfiles(t *testing.T) {
 		}
 		p := Lookup(pair.Host, pair.Peer)
 		got := row{p.ShareMouse.PhoneTarget, p.PhoneControl, p.Push.Relay, p.Files,
-			p.ShareMouse.CtrlForCommand, p.ShareMouse.WindowsShortcuts, p.Clipboard}
+			p.ShareMouse.CtrlForCommand, p.ShareMouse.WindowsShortcuts, p.ShareMouse.Around, p.Clipboard}
 		if got != w {
 			t.Errorf("%s: %+v, want %+v", pair, got, w)
 		}

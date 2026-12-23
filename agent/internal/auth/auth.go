@@ -20,12 +20,15 @@ const (
 	PermRelay         = "relay"
 	PermScreenView    = "screen_view"
 	PermScreenControl = "screen_control"
-	PermCommands      = "commands"  // run a saved command with its output sent back (PROTOCOL 28.1)
-	PermMic           = "mic"       // a phone's microphone into this PC's virtual cable (PROTOCOL 29.1)
-	PermListen        = "listen"    // what this PC plays, on a phone (PROTOCOL 29.1)
-	PermApprove       = "approve"   // answer an AI agent's request to run a tool, such as "Allow once" (PROTOCOL 19.5)
-	PermHome          = "home"      // Home: smart devices, cameras and their clips (PROTOCOL 54)
-	PermRunSaved      = "run_saved" // a phone starts a command saved on this PC's Commands page (PROTOCOL 57)
+	PermCommands      = "commands"     // run a saved command with its output sent back (PROTOCOL 28.1)
+	PermMic           = "mic"          // a phone's microphone into this PC's virtual cable, a phone's or PC's camera as its webcam (PROTOCOL 29.1, 29.8)
+	PermListen        = "listen"       // what this PC plays, on a phone (PROTOCOL 29.1)
+	PermApprove       = "approve"      // answer an AI agent's request to run a tool, such as "Allow once" (PROTOCOL 19.5)
+	PermHome          = "home"         // Home: smart devices, cameras and their clips (PROTOCOL 54)
+	PermRunSaved      = "run_saved"    // a phone starts a command saved on this PC's Commands page (PROTOCOL 57)
+	PermWork          = "heavy_work"   // a PC's speech reading and Claude prompts done on this one (PROTOCOL 61)
+	PermPrompt        = "agent_prompt" // a phone writes to an AI agent's session on this PC (PROTOCOL 62)
+	PermJobs          = "agent_jobs"   // a PC's AI agents start the saved commands marked for agents here (PROTOCOL 64)
 )
 
 // Decision is a permission value.

@@ -14,9 +14,6 @@ import { codingMock } from './coding.ts'; // Coding mode (PROTOCOL 53)
 import { commandsMock } from './commands.ts'; // Commands (PROTOCOL 57)
 import { homeMock } from './home.ts'; // Home: smart devices and cameras (PROTOCOL 54)
 import { homePageMock } from './homepage.ts'; // the window's first page: routines, device scenes for screenshots
-import { controlMock } from './control.ts'; // the control screen (PROTOCOL 55), its takeovers and resting clock
-import { musicMock } from './music.ts'; // the music screen's stream (PROTOCOL 58): ORBIT_MOCK_MUSIC=upbeat …
-import { musicSettingsMock } from './musicsettings.ts'; // the Music screen settings and the desktop clock (PROTOCOL 58)
 import { MOCK_QR, connections, demo, scene, setupMock, type Dev } from './demo.ts';
 import { settingsFileMock } from './settingsfile.ts';
 import { readFileSync } from 'node:fs';
@@ -104,12 +101,8 @@ export function orbitMock(): Plugin {
   const ctrlm = phoneControlMock(publish); // how this PC controls each phone (CTRL-CONTRACT 3)
   const coding = codingMock(() => pubDevices()); // Coding mode (PROTOCOL 53)
   if (process.env.ORBIT_MOCK_COMMANDS === 'new') featOff.add('commands'); // never turned on
-  if (!process.env.ORBIT_MOCK_MUSIC) featOff.add('music'); // the music screen: off unless set, like the agent's
   const cmdm = commandsMock(() => !featOff.has('commands'), (on) => { if (on) featOff.delete('commands'); else featOff.add('commands'); publish('config', { offFeatures: [...featOff] }); }); // Commands (PROTOCOL 57)
   const home = homeMock(() => publish('home', { changed: true })); // Home (PROTOCOL 54); ORBIT_MOCK_OFF=home turns it off
-  const musm = musicMock(process.env.ORBIT_MOCK_MUSIC); // the music screen (PROTOCOL 58), off unless set
-  const ctlm = controlMock(publish, (n) => { st.notifs = [n, ...st.notifs]; }, { devices: () => st.devices, changed: () => pubDevices() }, (b) => am('/api/dev/agentmsg', 'POST', b, { setHeader() {}, end() {} } as never)); // the control screen (PROTOCOL 55)
-  const musset = musicSettingsMock(); // ORBIT_MOCK_MUSIC_SET=playing|none|off
   const sharem = shareMock(publish, () => !featOff.has('sharemouse'), ctrlm.phoneShare); // its switch is the feature's (ORBIT_MOCK_OFF=sharemouse: off)
   const voiceMock: Record<string, any> = {
     enabled: true, mic: 'mic1', micName: 'Headset microphone', aliases: [], mid: true, model: 'light', downloadBytes: 0, prompts: [], commands: [],
@@ -138,7 +131,7 @@ export function orbitMock(): Plugin {
     const none = process.env.ORBIT_MOCK_USAGE === 'none';
     const f = none ? 0 : days === 1 ? 1 : days <= 7 ? 6.2 : 23.5;
     const to = new Date().toISOString().slice(0, 10), from = new Date(Date.now() - (days - 1) * 86400000).toISOString().slice(0, 10);
-    return { from, to, by: 'total', note: 'Counted by Orbit on this PC, numbers only.', periods: [], derived: { meetingHours: 0, recordedHours: 0, speech: {}, dictation: { count: 0, spokenSec: 0, chars: 0 },
+    return { from, to, by: 'total', note: 'Counted by Orbithread on this PC, numbers only.', periods: [], derived: { meetingHours: 0, recordedHours: 0, speech: {}, dictation: { count: 0, spokenSec: 0, chars: 0 },
       claude: { calls: Math.round(14 * f), waitHours: 0, avgWaitSec: none ? 0 : 6.8 + f / 10, cancelled: 0, failures: {}, reported: Math.round(13 * f),
         tokensIn: Math.round(18_400 * f), tokensOut: Math.round(9_650 * f), cacheReadTokens: Math.round(410_000 * f), cacheWriteTokens: Math.round(52_000 * f),
         costUSD: Math.round(0.4721 * f * 10000) / 10000, byUse: {}, byModel: {} } } };
@@ -167,13 +160,10 @@ export function orbitMock(): Plugin {
           req.on('close', () => { subs.delete(res); clearInterval(ka); });
           return;
         }
-        if (musm(p, res)) return; // the music screen's stream (PROTOCOL 58)
         if (p === '/api/vault/upload' || p === '/api/vault/import') { await vm(p, m, url, {}, req, res); return; } // raw bytes, not JSON
         const b = m === 'GET' || m === 'DELETE' ? {} : await body(req);
         if (await vm(p, m, url, b, req, res)) return; // Orbit Notes
         if (am(p, m, b, res)) return; // agent messages
-        if (musset(p, m, b, res)) return; // the music screen settings and the desktop clock (PROTOCOL 58)
-        if (ctlm(p, m, b, res)) return; // the control screen (PROTOCOL 55); POST /api/mock/notify, /api/mock/media
         if (p.startsWith('/api/voice/meeting') && featOff.has('meetings')) return json(res, 403, { error: 'module off' }); // Settings → Features
         if (meetm(p, m, url, b, res)) return; // the Meetings page (PROTOCOL 49.9)
         if (sharem(p, m, b, res)) return; // Shared mouse and keyboard (SHARE-CONTRACT 2)
@@ -261,6 +251,15 @@ export function orbitMock(): Plugin {
           if (b.perms) { x.perms = { ...x.perms, ...b.perms }; delete (x as { trust?: string }).trust; }
           return json(res, 200, x);
         }
+        // what this PC may do on another Windows PC, and asking it (PROTOCOL 65): the mock's person says "always" after 2 s
+        const pp = /^\/api\/devices\/([^/]+)\/perms(\/ask)?$/.exec(p);
+        if (pp) {
+          const x = st.paired.find((q) => q.id === decodeURIComponent(pp[1]) && q.agent && q.os === 'windows');
+          if (!x || process.env.ORBIT_MOCK_MAC) return json(res, 404, { error: 'not found' });
+          if (!pp[2]) return json(res, 200, { state: 'ok', name: x.name, perms: { ...st.there } });
+          setTimeout(() => { st.there[b.perm] = 'allow'; json(res, 200, { decision: 'allow' }); }, 2000);
+          return;
+        }
         // this computer's OS privacy permissions (macOS); the mock shows one missing
         if (p === '/api/os/perms') return json(res, 200, { perms: process.env.ORBIT_MOCK_MAC ? [
           { id: 'accessibility', label: 'Accessibility', why: 'Lock this Mac exactly and control it from your other devices', granted: true },
@@ -268,7 +267,7 @@ export function orbitMock(): Plugin {
           { id: 'notifications', label: 'Notifications', why: 'Calls, alerts and messages from your devices pop up here', granted: true },
           { id: 'automation', label: 'Automation: System Events', why: 'Shut down, restart or log out this Mac from your other devices', granted: false, unknown: true, optional: true },
           { id: 'bluetooth', label: 'Bluetooth', why: 'Show which of your Bluetooth accessories are connected to this Mac', granted: false, optional: true },
-          { id: 'localnet', label: 'Local Network', why: 'Reach your phone over your home Wi-Fi and wake devices there. macOS doesn’t let Orbit check this one', granted: false, unknown: true, optional: true },
+          { id: 'localnet', label: 'Local Network', why: 'Reach your phone over your home Wi-Fi and wake devices there. macOS doesn’t let Orbithread check this one', granted: false, unknown: true, optional: true },
         ] : scene.perm ? [
           { id: 'mic', label: 'Microphone', why: 'Voice commands and calls through this PC', granted: false },
           { id: 'notifications', label: 'Notifications', why: 'Calls, alerts and messages from your devices pop up here', granted: true },
@@ -276,7 +275,7 @@ export function orbitMock(): Plugin {
         if (/^\/api\/os\/perms\/[^/]+\/open$/.test(p)) return json(res, 200, { ok: true });
         if (pm && m === 'DELETE') { st.paired = st.paired.filter((q) => q.id !== decodeURIComponent(pm[1])); return json(res, 200, { ok: true }); }
         if (p === '/api/pair/code' && m === 'POST') {
-          if (!scene.ts && scene.home !== 'yes') return json(res, 503, { error: "Connect this PC to your home Wi-Fi first, and say yes when Orbit asks if it's your home network. Or use Tailscale to pair from anywhere." });
+          if (!scene.ts && scene.home !== 'yes') return json(res, 503, { error: "Connect this PC to your home Wi-Fi first, and say yes when Orbithread asks if it's your home network. Or use Tailscale to pair from anywhere." });
           return json(res, 200, { code: 'K7Q2M9XD', display: 'K7Q2-M9XD', expiresAt: new Date(Date.now() + 300000).toISOString(), qr: MOCK_QR,
             ...(scene.ts ? { host: '100.64.100.16', dns: 'desk.tail0000aa.ts.net' } : {}), ...(scene.home === 'yes' ? { lanCode: 'K7Q2-M9XD-4HPA-W8RT' } : {}) });
         }
@@ -316,6 +315,23 @@ export function orbitMock(): Plugin {
           return json(res, 200, d || {});
         }
         if (p === '/api/clipboard' || p === '/api/msg' || p === '/api/files') return json(res, 200, { ok: true, fileId: 'f1' });
+        // this PC's camera as another PC's webcam (PROTOCOL 29.8): that PC "asks" for 2.5 s
+        const wc = /^\/api\/devices\/([^/]+)\/webcam$/.exec(p);
+        if (wc) {
+          const d = find(decodeURIComponent(wc[1]));
+          if (!d) return json(res, 404, { error: 'unknown device' });
+          const on = st.pcCam.to === d.id;
+          if (m === 'GET') return json(res, 200, { on, camera: on ? st.pcCam.camera : '', error: '', supported: true, ...(url.searchParams.get('list') === '1' ? { cameras: st.pcCams } : {}) });
+          if (m === 'DELETE') { if (on) st.pcCam = { to: '', camera: '' }; return json(res, 200, { on: false }); }
+          const c = b.camera ? st.pcCams.find((x) => x.id === b.camera) : st.pcCams[0];
+          if (!c) return json(res, 409, { error: 'That camera isn’t connected' });
+          setTimeout(() => {
+            if (!d.online) return json(res, 502, { error: `Couldn’t reach ${d.name}` });
+            st.pcCam = { to: d.id, camera: c.name };
+            json(res, 200, { on: true, camera: c.name });
+          }, 2500);
+          return;
+        }
         // phone ↔ PC media (PROTOCOL 29.3): start → waiting → on after 2.5 s (Q never answers: the ticket runs out)
         const lk = /^\/api\/devices\/([^/]+)\/link(?:\/(\w+))?$/.exec(p);
         if (lk) {
@@ -328,10 +344,17 @@ export function orbitMock(): Plugin {
           if (!['mic', 'listen', 'speakers', 'camera'].includes(k)) return json(res, 400, { error: 'unknown kind' });
           if (b.op === 'start') {
             if (k === 'mic' && !st.link.cable) return json(res, 409, { error: 'Install VB-CABLE on Desk PC (free, vb-audio.com/Cable), then pick “CABLE Output” as the microphone in your call app' });
-            links[k] = { on: false, waiting: true, ...(k === 'listen' && b.low ? { low: true } : {}) };
+            if (k === 'camera' && b.webcam && !st.link.webcam.ready) return json(res, 409, { error: st.link.webcam.hint });
+            links[k] = { on: false, waiting: true, ...(k === 'listen' && b.low ? { low: true } : {}), ...(k === 'camera' && b.webcam ? { webcam: true } : {}) };
             if (d.online) setTimeout(() => { if (links[k]?.waiting) links[k] = { ...links[k], on: true, waiting: false, since: new Date().toISOString() }; }, 2500);
             else setTimeout(() => { if (links[k]?.waiting) links[k] = { on: false, waiting: false }; }, 12000);
             return json(res, 200, { ok: true, waiting: true });
+          }
+          if (k === 'camera' && b.op === 'webcam') {
+            if (b.on && !links.camera?.on) return json(res, 409, { error: 'The camera isn’t on' });
+            if (b.on && !st.link.webcam.ready) return json(res, 409, { error: st.link.webcam.hint });
+            if (links.camera?.on) links.camera = b.on || camSubs.get(d.id)?.size ? { ...links.camera, webcam: !!b.on } : { on: false, waiting: false };
+            return json(res, 200, { ok: true });
           }
           if (k === 'camera' && (b.op === 'switch' || b.op === 'torch')) {
             if (!links.camera?.on) return json(res, 409, { error: 'The camera isn’t on' });
@@ -349,7 +372,7 @@ export function orbitMock(): Plugin {
         if (ph) {
           const d = find(decodeURIComponent(ph[1]));
           if (!d || (d.kind !== 'phone' && d.kind !== 'tablet') || d.source !== 'report') return json(res, 404, { error: 'not a paired phone' });
-          if (!d.online) return setTimeout(() => json(res, 504, { error: `${d.name} didn't answer. Check that it's online and that Orbit on it is up to date.` }), 1500);
+          if (!d.online) return setTimeout(() => json(res, 504, { error: `${d.name} didn't answer. Check that it's online and that Orbithread on it is up to date.` }), 1500);
           const all = (st.photos ||= Array.from({ length: 230 }, (_, i) => {
             const video = i % 9 === 4, shot = i % 5 === 2;
             return { id: `${video ? 'v' : 'i'}${1000 - i}`, name: video ? `VID_${1000 - i}.mp4` : shot ? `Screenshot_${1000 - i}.png` : `PXL_${1000 - i}.jpg`,

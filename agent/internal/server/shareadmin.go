@@ -329,7 +329,7 @@ func (l *pcLink) adminSet(pw string) (shareLine, error) {
 		return shareLine{}, fmt.Errorf("%s isn't connected", l.dev.Name)
 	}
 	if l.peerV.Load() < shareHelloAdmin {
-		return shareLine{}, fmt.Errorf("update Orbit on %s first", l.dev.Name)
+		return shareLine{}, fmt.Errorf("update Orbithread on %s first", l.dev.Name)
 	}
 	a := &l.adm
 	a.mu.Lock()
@@ -422,8 +422,8 @@ func (s *Server) shareAdminPost(w http.ResponseWriter, r *http.Request) {
 	msg := map[string]string{
 		"wrong":   fmt.Sprintf("Wrong admin password (%d tries left)", res.Left),
 		"locked":  fmt.Sprintf("Too many wrong tries. Try again in %d minutes", screenhelper.WaitMinutes(time.Duration(res.Left)*time.Second)),
-		"off":     "Turn on Admin mode with a password in Orbit on " + pc + " first (Settings, Screens, Admin mode)",
-		"helper":  "Orbit on " + pc + " couldn't start its admin helper",
+		"off":     "Turn on Admin mode with a password in Orbithread on " + pc + " first (Settings, Screens, Admin mode)",
+		"helper":  "Orbithread on " + pc + " couldn't start its admin helper",
 		"timeout": "That took too long. Try again",
 	}[res.Why]
 	writeJSON(w, http.StatusConflict, map[string]any{"error": cmp.Or(msg, "It didn't work ("+res.Why+")"), "why": res.Why, "left": res.Left})

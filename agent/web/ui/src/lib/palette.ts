@@ -89,7 +89,7 @@ export function palItems(q: string, c: PalCtx, remote = false, shots = remote): 
   }
   if (c.dnd) {
     const d = c.dnd;
-    add({ k: 'Action', id: 'x|dnd', label: d.on ? 'End Do Not Disturb' : 'Do Not Disturb for an hour', sub: d.on ? 'Phone notifications pop up again' : 'Phone notifications wait in Orbit', icon: 'moon', text: 'do not disturb dnd focus quiet mute silence pause resume notifications', run: d.toggle });
+    add({ k: 'Action', id: 'x|dnd', label: d.on ? 'End Do Not Disturb' : 'Do Not Disturb for an hour', sub: d.on ? 'Phone notifications pop up again' : 'Phone notifications wait in Orbithread', icon: 'moon', text: 'do not disturb dnd focus quiet mute silence pause resume notifications', run: d.toggle });
   }
   if (c.phone) {
     const m = /^(?:call|dial|ring up)\s+(\+?\d[\d\s\-().]{2,})$/i.exec(text);

@@ -20,7 +20,7 @@ class ClipboardTileService : TileService() {
         qsTile?.apply {
             state = if (off) Tile.STATE_UNAVAILABLE else Tile.STATE_INACTIVE // Turn Orbit off: the tile can't be used
             label = "Send clipboard"
-            if (android.os.Build.VERSION.SDK_INT >= 29) subtitle = if (off) "Orbit is off" else null
+            if (android.os.Build.VERSION.SDK_INT >= 29) subtitle = if (off) "Orbithread is off" else null
             updateTile()
         }
     }

@@ -53,7 +53,7 @@ struct SceneItem: Identifiable, Hashable {
 }
 
 /// An AI agent's message with the paired PC that owns it (ids are only unique per PC).
-struct AgentItem: Identifiable, Hashable {
+struct AgentItem: Identifiable, Hashable, Codable {
     var msg: AgentMsg
     var agentId: String
     var agentName: String
@@ -84,6 +84,19 @@ final class Store: ObservableObject {
         didSet { defaults.set(welcomeDone, forKey: "welcomeDone") }
     }
 
+    /// Paired PCs that didn't answer the last time they were asked, and what that try ended with.
+    @Published private(set) var unreached: [String: String] = [:]
+    /// PCs that answer but don't let this iPhone read agent messages, and what they said.
+    @Published private(set) var agentsRefused: [String: String] = [:]
+    /// The device list is current: some PC was asked in the last minute. Until then Home says it is checking.
+    @Published private(set) var checked = false
+    private var checkedAt = Date.distantPast
+    /// PC id → when it last answered (seconds since 1970).
+    private var seenAt: [String: Double] = [:]
+    /// An agent is calling and Orbit is open: AgentRingView. Its question, and the rings already heard.
+    @Published var agentRing: AgentItem?
+    private var rung = AgentCalls.Rung()
+
     /// Which paired agent listed each device (the one asked to run its actions).
     private var via: [String: String] = [:]
     private var agentMsgsAt = Date.distantPast
@@ -109,6 +122,11 @@ final class Store: ObservableObject {
         }
         if let d = defaults.data(forKey: "devicesCache"), let c = try? JSONDecoder().decode([Device].self, from: d) {
             devices = c
+        }
+        via = defaults.dictionary(forKey: "devicesVia") as? [String: String] ?? [:]
+        seenAt = defaults.dictionary(forKey: "seenAt") as? [String: Double] ?? [:]
+        if let d = defaults.data(forKey: "agentItems"), let i = try? JSONDecoder().decode([AgentItem].self, from: d) {
+            agentItems = i
         }
         if let d = defaults.data(forKey: "health"), let h = try? JSONDecoder().decode(AgentHealth.self, from: d) {
             health = h
@@ -175,7 +193,7 @@ final class Store: ObservableObject {
         }
         let ping = try await AgentClient(host: h, port: input.port).ping()
         guard ping.app == "orbit", PairLink.validID(ping.id) else {
-            throw APIError(message: "That address isn't running Orbit.", kind: .badAnswer)
+            throw APIError(message: "That address isn't running Orbithread.", kind: .badAnswer)
         }
         return PairLink(id: ping.id, name: ping.name ?? ping.id, host: h, port: input.port,
                         code: code.trimmingCharacters(in: .whitespaces))
@@ -235,11 +253,14 @@ final class Store: ObservableObject {
         if homeOn { home.enabled = true }
         if overHome { home.remember(a.id, overHome: true) }
         save()
+        PushCenter.shared.paired()
         toast = homeOn ? "Paired with \(a.name) · Home network turned on" : "Paired with \(a.name)"
         await refresh(force: true)
     }
 
     func unpair(_ a: PairedAgent) {
+        // While the token is still here: the PC forgets where to push, the relay forgets the pair's address.
+        PushCenter.shared.forget(a, client: client(a))
         TokenStore.delete(a.id)
         agents.removeAll { $0.id == a.id }
         devices.removeAll { via[$0.id] == a.id || $0.id == a.id }
@@ -247,7 +268,31 @@ final class Store: ObservableObject {
         agentItems.removeAll { $0.agentId == a.id }
         health.forget(a.id)
         home.forget(a.id)
+        unreached[a.id] = nil
+        agentsRefused[a.id] = nil
+        seenAt[a.id] = nil
+        if agentRing?.agentId == a.id { agentRing = nil }
+        saveDevices()
+        saveAgentItems()
         save()
+    }
+
+    private func saveDevices() {
+        defaults.set(try? JSONEncoder().encode(devices), forKey: "devicesCache")
+        defaults.set(via, forKey: "devicesVia")
+        defaults.set(seenAt, forKey: "seenAt")
+    }
+
+    /// The newest messages stay for the next start, so a question is there before the first PC answers.
+    private func saveAgentItems() {
+        defaults.set(try? JSONEncoder().encode(Array(agentItems.prefix(50))), forKey: "agentItems")
+    }
+
+    /// Why this iPhone can't use PC `d` right now (DevicePage); nil when it can.
+    func whyNot(_ d: Device) -> String? {
+        guard isPaired(d) else { return nil }
+        let seen = seenAt[d.id].map { Date(timeIntervalSince1970: $0).formatted(.relative(presentation: .named)) }
+        return Reach.why(d.name, failed: unreached[d.id], online: d.isOnline, needsPair: health.needsPair.contains(d.id), seen: seen)
     }
 
     // MARK: sync (docs/PROTOCOL.md 8)
@@ -258,6 +303,8 @@ final class Store: ObservableObject {
         var msgs: [Msg] = []
         var scenes: [SceneInfo]?
         var agentMsgs: [AgentMsg]?
+        /// The PC refused this iPhone its agent messages.
+        var agentRefused: String?
         /// The devices came over the home network (nil: no step answered).
         var overHome: Bool?
         /// The PC's `connect` (PROTOCOL 20.3) and whether it was asked for this time.
@@ -266,11 +313,17 @@ final class Store: ObservableObject {
     }
 
     /// force: a pull to refresh or a new pairing — PCs that answered 429 are asked again and agent messages are
-    /// read now, not on their 30-second turn.
-    func refresh(force: Bool = false) async {
+    /// read now, not on their turn. now: the same without asking the 429 PCs (Orbit was just opened). Both wait for a
+    /// refresh that is still running, which may be stuck on a network this iPhone has left, instead of giving up.
+    func refresh(force: Bool = false, now urgent: Bool = false) async {
         if OrbitOff.isOff { return } // Turn Orbit off: nothing is fetched or reported
         checkTailscale()
-        guard !agents.isEmpty, !refreshing else { return }
+        guard !agents.isEmpty else { return }
+        while refreshing {
+            guard force || urgent else { return }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+            if Task.isCancelled { return }
+        }
         // HOMEFIRST: a refresh stops only when neither way can be tried (the Home network switch turned off and no
         // Tailscale); it never stops because Tailscale is down while the home network is on.
         guard tailscaleUp || home.enabled else {
@@ -281,7 +334,9 @@ final class Store: ObservableObject {
         defer { refreshing = false }
         if force { health.clearBackoff() }
         let now = Date()
-        let wantAgentMsgs = force || now.timeIntervalSince(agentMsgsAt) >= 30
+        if now.timeIntervalSince(checkedAt) > 60 { checked = false }
+        // Every turn while a question waits, so an answer given elsewhere closes it here.
+        let wantAgentMsgs = force || urgent || openQuestions > 0 || now.timeIntervalSince(agentMsgsAt) >= 30
         if wantAgentMsgs { agentMsgsAt = now }
         let rep = currentReport()
         let paired = agents.filter { health.shouldAsk($0.id, now: now) }
@@ -344,12 +399,18 @@ final class Store: ObservableObject {
                     // Optional parts: a PC that denies this iPhone "scenes" or "notify" just has none.
                     f.msgs = (try? await c.inbox()) ?? []
                     f.scenes = try? await c.scenes()
-                    if wantAgentMsgs { f.agentMsgs = try? await c.agentMessages().messages }
+                    if wantAgentMsgs {
+                        do { f.agentMsgs = try await c.agentMessages().messages } catch {
+                            if (error as? APIError)?.status == 403 { f.agentRefused = error.localizedDescription }
+                        }
+                    }
                     return f
                 }
             }
             for await r in g { results.append(r) }
         }
+        // Orbit left the screen while it asked: what failed says nothing about the PCs.
+        if Task.isCancelled { results.removeAll { if case .failure = $0.devices { return true } else { return false } } }
         merge(results, now: now)
     }
 
@@ -391,6 +452,8 @@ final class Store: ObservableObject {
         var order: [String] = []
         var newVia: [String: String] = [:]
         var errors: [String] = []
+        var answered = Set<String>()
+        var silent = health.needsPair
         var sceneList: [SceneItem] = []
         var items = agentItems
         // Paired agents in pairing order, so the first PC's view wins ties.
@@ -402,9 +465,17 @@ final class Store: ObservableObject {
             switch f.devices {
             case .failure(let e):
                 health.record(agent.id, e, now: now)
+                // An HTTP error is an answer: the PC is there.
+                if (e as? APIError)?.status == nil || health.needsPair.contains(agent.id) {
+                    silent.insert(agent.id)
+                    unreached[agent.id] = e.localizedDescription
+                }
                 if !health.needsPair.contains(agent.id) { errors.append(e.localizedDescription) }
             case .success(let list):
                 health.record(agent.id, nil, now: now)
+                answered.insert(agent.id)
+                unreached[agent.id] = nil
+                seenAt[agent.id] = now.timeIntervalSince1970
                 if let overHome = f.overHome { home.remember(agent.id, overHome: overHome, now: now) }
                 // Only a status over Tailscale may change the PC's key; over the home network only its addresses.
                 if f.statusRead { home.learn(agent.id, f.connect, trusted: f.overHome == false, now: now) }
@@ -420,23 +491,39 @@ final class Store: ObservableObject {
                 for s in f.scenes ?? [] where !sceneList.contains(where: { $0.scene.id == s.id }) {
                     sceneList.append(SceneItem(scene: s, agentId: agent.id))
                 }
+                if let no = f.agentRefused {
+                    agentsRefused[agent.id] = no
+                    items.removeAll { $0.agentId == agent.id }
+                }
                 if let msgs = f.agentMsgs {
+                    agentsRefused[agent.id] = nil
                     items.removeAll { $0.agentId == agent.id }
                     items += msgs.map { AgentItem(msg: $0, agentId: agent.id, agentName: agent.name) }
                 }
             }
         }
-        if !byId.isEmpty {
-            devices = order.compactMap { byId[$0] }
-            via = newVia
-            defaults.set(try? JSONEncoder().encode(devices), forKey: "devicesCache")
+        if !results.isEmpty {
+            // A PC that didn't answer isn't shown as online from last time (Core/Reach.swift).
+            let list = Reach.merge(fresh: order.compactMap { id in byId[id].map { Reach.Listed(device: $0, via: newVia[id] ?? "") } },
+                                   old: devices.map { Reach.Listed(device: $0, via: via[$0.id] ?? "") },
+                                   silent: silent, paired: Set(agents.map(\.id)), answered: answered)
+            devices = list.map(\.device)
+            via = Dictionary(list.map { ($0.device.id, $0.via) }, uniquingKeysWith: { a, _ in a }).filter { !$0.value.isEmpty }
+            saveDevices()
+            checked = true
+            checkedAt = now
         }
-        if ranked.contains(where: { if case .success = $0.devices { return true } else { return false } }) {
+        if !answered.isEmpty {
             scenes = sceneList
         }
+        // A PC unpaired while it was being asked leaves nothing behind.
+        items.removeAll { i in !agents.contains { $0.id == i.agentId } }
         agentItems = items.sorted { (IDs.parseDate($0.msg.created) ?? .distantPast) > (IDs.parseDate($1.msg.created) ?? .distantPast) }
+        saveAgentItems()
         lastError = errors.isEmpty ? nil : errors.joined(separator: "\n")
         save()
+        if inbox.takeAgentCallChange() { Task { await loadAgentMessages() } }
+        ringForAgent(now)
         applyAutoClip()
         // A PC's camera viewer (PROTOCOL 29.4): only from a paired PC.
         let paired = Set(agents.map(\.id))
@@ -540,26 +627,51 @@ final class Store: ObservableObject {
         return false
     }
 
-    func answer(_ item: AgentItem, _ text: String) async -> Bool {
-        guard let a = agent(item.agentId) else { return false }
+    /// Sends the answer; nil when the PC took it, else what went wrong.
+    func answer(_ item: AgentItem, _ text: String) async -> AnswerFailure? {
+        guard let a = agent(item.agentId) else { return .gone }
         do {
-            let m = try await client(a).answer(item.msg.id, text)
-            replace(item, with: m)
+            replace(item, with: try await client(a).answer(item.msg.id, text))
             toast = "Answer sent"
-            return true
+            return nil
         } catch {
-            show(error, from: a)
-            return false
+            return failed(error, item, a)
         }
     }
 
-    func dismiss(_ item: AgentItem) async {
-        guard let a = agent(item.agentId) else { return }
+    func dismiss(_ item: AgentItem) async -> AnswerFailure? {
+        guard let a = agent(item.agentId) else { return .gone }
         do {
             replace(item, with: try await client(a).dismiss(item.msg.id))
+            return nil
         } catch {
-            show(error, from: a)
+            return failed(error, item, a)
         }
+    }
+
+    private func failed(_ error: Error, _ item: AgentItem, _ a: PairedAgent) -> AnswerFailure {
+        let f = AnswerFailure.of(error, pc: a.name)
+        if case .notSent = f { show(error, from: a) }
+        if f == .gone { agentItems.removeAll { $0.id == item.id } }
+        if f.closed { Task { await loadAgentMessages() } }
+        return f
+    }
+
+    /// Orbit is open and an agent calls: the call screen, once for each time it rings. CallKit rings by itself.
+    private func ringForAgent(_ now: Date) {
+        if let r = agentRing, !(agentItems.first { $0.id == r.id }?.msg.canAnswer(now) ?? false) { agentRing = nil }
+        guard agentRing == nil, Features.isOn("agents"), UIApplication.shared.applicationState == .active else { return }
+        for i in agentItems where AgentCalls.shouldRing(i.msg, now: now) && !AgentCallCenter.shared.has(pc: i.agentId, id: i.msg.id) {
+            guard rung.take(i.id, ring: i.msg.rings ?? 1) else { continue }
+            agentRing = i
+            return
+        }
+    }
+
+    /// CallKit rings for this question: the call screen isn't needed too.
+    func callKitRings(_ c: AgentCall) {
+        if agentRing?.id == c.key { agentRing = nil }
+        _ = rung.take(c.key, ring: c.ring)
     }
 
     /// Delete all (the inbox): every PC deletes its messages, the open questions stay.
@@ -571,16 +683,21 @@ final class Store: ObservableObject {
                 agentItems.removeAll { $0.agentId == a.id && !$0.msg.isOpen }
             } catch { failed = (error, a) }
         }
+        saveAgentItems()
         if let (e, a) = failed { show(e, from: a) }
     }
 
     func loadAgentMessages() async {
-        agentMsgsAt = .distantPast
-        await refresh()
+        await refresh(now: true)
     }
 
     private func replace(_ item: AgentItem, with m: AgentMsg) {
         if let i = agentItems.firstIndex(where: { $0.id == item.id }) { agentItems[i].msg = m }
+        if !m.isOpen {
+            if agentRing?.id == item.id { agentRing = nil }
+            AgentCallCenter.shared.closed(pc: item.agentId, id: item.msg.id)
+        }
+        saveAgentItems()
     }
 
     var openQuestions: Int { agentItems.filter { $0.msg.isOpen }.count }

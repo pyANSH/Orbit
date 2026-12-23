@@ -169,7 +169,7 @@ func lookIcon(font int) bool { return font == mfIcon || font == mfIconBig || fon
 
 // lookLong: a text the island may end with "…" (the song, its device, the long names); anything else must fit.
 func lookLong(text string) bool {
-	for _, s := range []string{"The Long", "Florence", "Pixel 8 Pro", "Send clip", "Do not dis", "Orbit is listening",
+	for _, s := range []string{"The Long", "Florence", "Pixel 8 Pro", "Send clip", "Do not dis", "Orbithread is listening",
 		"orbit-agent", "Earth"} {
 		if strings.Contains(text, s) {
 			return true

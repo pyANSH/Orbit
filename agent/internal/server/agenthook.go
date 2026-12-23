@@ -77,6 +77,8 @@ type AgentSession struct {
 	asked    time.Time       // the last permission question
 	told     string          // what this session was last told of the user: "" (nothing yet) | desk | away (hookPresenceNote)
 	once     map[string]bool // tools the user answered "Allow once" for in this session (hookAsk offers the session first)
+	alive    time.Time       // its hook waited for the user's text (agenttalk.go): it is open, however long it rests
+	resting  bool            // its turn is over: it waits for the user's next prompt
 	open     *AgentOpen      // the app's chat to go back to (agentopen.go), as the last event that had one said
 }
 
@@ -99,7 +101,8 @@ func planOf(done, total int) *AgentProgress {
 }
 
 // AgentStep is one thing a session did: a tool that ran, or what the user asked. Only the one line the hook sent
-// (a command's first line, a file, a pattern; the prompt's first words): never file contents or tool output.
+// (a command's first line, a file, a pattern; the prompt's first words): file contents and tool output are never in a
+// step (agenttalk_content.go keeps those apart, once the user turned them on).
 type AgentStep struct {
 	At   time.Time `json:"at"`
 	Kind string    `json:"kind"`           // tool | prompt
@@ -107,14 +110,15 @@ type AgentStep struct {
 	Text string    `json:"text,omitempty"` // tool: its one line; prompt: what the user asked, cut short
 }
 
-// publishSessions sends the list to the dashboard and paired devices, without the steps: those stay on this PC
-// (GET /api/agent/sessions).
+// publishSessions sends the list to the dashboard and paired devices, without the steps: a session's own
+// page has them (GET /api/agent/sessions/{id}, agenttalk.go).
 func (s *Server) publishSessions(list []AgentSession) {
 	pub := slices.Clone(list)
 	for i := range pub {
 		pub[i].Steps = nil
 	}
 	s.events.PublishPerm("agentsessions", auth.PermNotify, pub)
+	s.morningNote(list) // what finished in the quiet hours, for the Morning card (agentmorning.go)
 }
 
 var (
@@ -208,6 +212,14 @@ type hookEvent struct {
 	Tell bool `json:"tell"`
 	// Open: the app's chat to go back to ("Open in T3 Code", agentopen.go): ids only, the link is built here
 	Open *AgentOpen `json:"open"`
+	// Writing to a session (agenttalk.go, PROTOCOL 62)
+	Talks      bool   `json:"talks"`      // start / stop: this hook can wait for the user's text
+	Headless   bool   `json:"headless"`   // a program runs the agent for one task (claude -p)
+	Distro     string `json:"distro"`     // the WSL distribution the agent runs in
+	Run        string `json:"run"`        // the prompt whose run Orbit started this agent for
+	TalkID     string `json:"talkId"`     // prompt: it is this text of the user's, handed over by the hook
+	Woke       bool   `json:"woke"`       // prompt: Orbit woke the session with a late answer (agentwake.go)
+	StopActive bool   `json:"stopActive"` // working: a stop that Claude Code marks as following a stop hook
 }
 
 // hookAnswer is what the endpoint answers.
@@ -221,6 +233,7 @@ type hookAnswer struct {
 	// The hook hands it to the agent as context (Claude Code: additionalContext), so an agent can save its
 	// questions for one call while the user is away. Text for the agent, "" = nothing new.
 	Presence string `json:"presence,omitempty"`
+	Content  bool   `json:"content,omitempty"` // the hook should send the change, output or reply (POST …/hook/content)
 }
 
 // linkAgentHook: POST /api/x/v1/agent/hook (hookEvent) → hookAnswer.
@@ -263,8 +276,11 @@ func (s *Server) linkAgentHook(w http.ResponseWriter, r *http.Request) {
 	default: // the agent moved on, or asks again: a question still open was answered in its terminal (one per session)
 		s.hookCloseAsks(key, "")
 	}
+	steps := s.talkEvent(key, agent, &in) // agenttalk.go; it may turn a "working" into the "stop" it is
 	if in.Event == "end" {
-		s.hookForget(key)
+		if !s.talkStillOpen(key) {
+			s.hookForget(key)
+		}
 		writeJSON(w, http.StatusOK, hookAnswer{Shown: "none"})
 		return
 	}
@@ -290,7 +306,13 @@ func (s *Server) linkAgentHook(w http.ResponseWriter, r *http.Request) {
 		}
 		switch in.Event {
 		case "start":
+			if in.Kind == "compact" && ss.State == "working" { // it compacts its conversation in the middle of a turn
+				break
+			}
 			ss.State, ss.Detail, ss.Progress = "idle", "", nil
+			if len(ss.Steps) == 0 {
+				ss.Steps = steps
+			}
 		case "prompt", "working", "tool_done":
 			ss.State, ss.Detail = "working", ""
 			if tells && !s.cfg.Get().Agents.PresencePushOff { // once per change; the first news worth telling is "away"
@@ -315,8 +337,9 @@ func (s *Server) linkAgentHook(w http.ResponseWriter, r *http.Request) {
 		case "stop":
 			ss.State, ss.Detail = "done", firstLine(in.Text, 100)
 		}
+		ss.resting = ss.State == "idle" || ss.State == "done" || in.Event == "needs" && in.Kind == "idle"
 	})
-	out := hookAnswer{Session: &sess, Shown: "none", Presence: hookPresenceNote(told, s.opt.Now().Add(-idle))}
+	out := hookAnswer{Content: caller.ext == linkID && in.Source == "hook" && s.cfg.Get().Agents.Content, Session: &sess, Shown: "none", Presence: hookPresenceNote(told, s.opt.Now().Add(-idle))}
 	// muted by the name the session started with too: a session can't get around muting by changing its name
 	hushed, _, until := s.agentHush(sess.Agent, caller.name, s.opt.Now())
 	if !hushed && agent != sess.Agent {
@@ -352,11 +375,11 @@ func (s *Server) linkAgentHook(w http.ResponseWriter, r *http.Request) {
 func hookPresenceNote(told string, since time.Time) string {
 	switch told {
 	case "away":
-		return "Orbit: the user stepped away from their PC at " + since.Format("15:04") + " (no keyboard or mouse input since). " +
+		return "Orbithread: the user stepped away from their PC at " + since.Format("15:04") + " (no keyboard or mouse input since). " +
 			"Questions now reach their phone. Group anything that can wait into one question, keep going on work that " +
-			"doesn't need them, and choose safe defaults where you can. Orbit will say when they're back."
+			"doesn't need them, and choose safe defaults where you can. Orbithread will say when they're back."
 	case "desk":
-		return "Orbit: the user is back at their PC. Questions show on its screen again."
+		return "Orbithread: the user is back at their PC. Questions show on its screen again."
 	}
 	return ""
 }
@@ -443,6 +466,9 @@ func (s *Server) hookTouch(key, agent, project, source string, now time.Time, f 
 func (s *Server) hookPruneLocked(now time.Time) {
 	for k, x := range s.amsg.live.sessions {
 		age := now.Sub(x.Updated)
+		if x.alive.After(x.Updated) {
+			age = now.Sub(x.alive)
+		}
 		if age > hookStaleAfter || (x.State == "done" || x.State == "idle") && age > hookDoneFor {
 			delete(s.amsg.live.sessions, k)
 		}
@@ -521,17 +547,18 @@ func (s *Server) agentSessionsGet(w http.ResponseWriter, r *http.Request) {
 	s.hookPruneLocked(s.now())
 	list := s.hookListLocked()
 	l.mu.Unlock()
-	if p := peerOf(r); p == nil || !p.Local { // the steps (prompts, commands) stay on this PC, as in publishSessions
+	if p := peerOf(r); p == nil || !p.Local { // the steps (prompts, commands) come with one session (talkGet), as in publishSessions
 		list = slices.Clone(list)
 		for i := range list {
 			list[i].Steps = nil
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"sessions": list})
+	writeJSON(w, http.StatusOK, map[string]any{"sessions": list, "ended": s.talkEnded()})
 }
 
 // agentSessionDelete: DELETE /api/agent/sessions/{id} — take one off the list (it comes back with its next event).
 func (s *Server) agentSessionDelete(w http.ResponseWriter, r *http.Request) {
+	s.talkForget(r.PathValue("id"))
 	s.hookForget(r.PathValue("id"))
 	ok(w)
 }
@@ -696,7 +723,7 @@ func (s *Server) hookAsk(ctx context.Context, key string, ss AgentSession, in ho
 	}
 	s.amsg.mu.Unlock()
 	if (open >= hookMaxAsks || ext != linkID && mine >= raMaxAsks) && !hushed { // an agent machine can't crowd out this PC's agents
-		return AgentMsg{}, fmt.Errorf("%d permission requests are already waiting in Orbit: this one is asked in the terminal", max(open, mine))
+		return AgentMsg{}, fmt.Errorf("%d permission requests are already waiting in Orbithread: this one is asked in the terminal", max(open, mine))
 	}
 	away, wait := false, hookWaitHere
 	if !hushed {

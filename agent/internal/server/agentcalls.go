@@ -122,7 +122,7 @@ func (s *Server) agentBudgetLocked(p agentPace, now time.Time) error {
 			continue
 		}
 		if at := in[len(in)-w.max].Add(w.span); at.After(next) { // the one that has to drop out of the window first
-			why, next = "Call limit reached: Orbit allows "+w.name+" from all agents together", at
+			why, next = "Call limit reached: Orbithread allows "+w.name+" from all agents together", at
 		}
 	}
 	if why == "" {
@@ -154,9 +154,9 @@ func (s *Server) agentRingAgainLocked(m *AgentMsg, c config.AgentCalls, idle tim
 	case m.News:
 		return callRefusal{why: "News rings once."}
 	case c.Bypass && m.Rings >= agentAlarmRings:
-		return callRefusal{why: fmt.Sprintf("This question rang %d times, the most Orbit allows.", agentAlarmRings)}
+		return callRefusal{why: fmt.Sprintf("This question rang %d times, the most Orbithread allows.", agentAlarmRings)}
 	case !c.Bypass && m.Rings >= agentRingsMax:
-		return callRefusal{why: "This question rang twice already, the most Orbit allows."}
+		return callRefusal{why: "This question rang twice already, the most Orbithread allows."}
 	case c.Bypass && now.Sub(m.RangAt) < agentRecallEvery:
 		return s.refusalAt("Too soon: in alarm mode a question rings again every 2 minutes", m.RangAt.Add(agentRecallEvery), "ring")
 	case !c.Bypass && now.Sub(m.RangAt) < agentRingAgain:

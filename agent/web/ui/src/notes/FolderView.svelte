@@ -8,20 +8,21 @@
   import Icon from '../components/Icon.svelte';
   import Menu, { type MenuItem } from './Menu.svelte';
   import { isImagePath } from '../lib/markdown';
-  import { baseName, fileIcon, fileUrl, fmtSize, fmtWhen, labelOf, parentOf, vault, type Entry } from '../lib/notes.svelte';
+  import { baseName, fileIcon, fileUrl, fmtSize, fmtWhen, hiddenFile, labelOf, parentOf, vault, type Entry } from '../lib/notes.svelte';
   import { toast } from '../lib/ui.svelte';
 
   type AskFn = (o: { title: string; text?: string; value?: string; ok?: string; danger?: boolean; field?: boolean }) => Promise<string | null>;
-  let { path, entries, loaded = true, now = Date.now(), dbs = [], drop = null, onopen, onnew, onimport, ongone, ask }: {
-    path: string; entries: Entry[]; loaded?: boolean; now?: number; dbs?: string[]; drop?: string | null; onopen: (p: string) => void; onnew: (folder: string, kind: 'note' | 'folder') => void;
+  let { path, entries, loaded = true, now = Date.now(), dbs = [], drop = null, onbook, onopen, onnew, onimport, ongone, ask }: {
+    path: string; entries: Entry[]; loaded?: boolean; now?: number; dbs?: string[]; drop?: string | null; onbook?: () => void; onopen: (p: string) => void; onnew: (folder: string, kind: 'note' | 'folder') => void;
     onimport: (kind: 'files' | 'folder' | 'zip') => void; ongone: (newPath?: string) => void; ask: AskFn;
   } = $props();
 
   const pref = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
-  const kids = $derived(entries.filter((e) => parentOf(e.path).toLowerCase() === path.toLowerCase() && baseName(e.path) !== '_database.json')
+  const kids = $derived(entries.filter((e) => parentOf(e.path).toLowerCase() === path.toLowerCase() && !hiddenFile(e.path))
     .sort((a, b) => (a.kind === 'folder') !== (b.kind === 'folder') ? (a.kind === 'folder' ? -1 : 1) : a.kind === 'folder' ? a.path.localeCompare(b.path, undefined, { numeric: true, sensitivity: 'base' }) : (b.mtime || 0) - (a.mtime || 0)));
   const inside = $derived.by(() => { const m = new Map<string, number>(), pre = path ? `${path.toLowerCase()}/` : ''; for (const e of entries) { if (e.kind === 'folder' || !e.path.toLowerCase().startsWith(pre)) continue; const rest = e.path.slice(pre.length), i = rest.indexOf('/'); if (i > 0) m.set(rest.slice(0, i).toLowerCase(), (m.get(rest.slice(0, i).toLowerCase()) || 0) + 1); } return m; });
   const dbSet = $derived(new Set(dbs.map((d) => d.toLowerCase())));
+  const hasNotes = $derived(!!path && !dbSet.has(path.toLowerCase()) && entries.some((e) => e.kind === 'note' && e.path.toLowerCase().startsWith(`${path.toLowerCase()}/`)));
   const pictures = $derived(kids.filter((e) => e.kind === 'file' && isImagePath(e.path)).length);
   // a folder of pictures opens as a grid; the choice made by hand is remembered
   let chosen = $state(untrack(() => pref('orbit.notes.grid')));
@@ -68,6 +69,7 @@
       <button type="button" class="btn sm press" onclick={() => (menu = !menu)} aria-haspopup="menu" aria-expanded={menu}><Icon name="upload" size={14} />Import<Icon name="chevron_down" size={12} /></button>
       {#if menu}<Menu label="Import" {items} align="left" onpick={(id) => onimport(id as 'files' | 'folder' | 'zip')} onclose={() => (menu = false)} />{/if}
     </div>
+    {#if hasNotes && onbook}<button type="button" class="btn sm press" onclick={onbook} title="Every note in this folder and its folders, page after page"><Icon name="book" size={14} />Read as a book</button>{/if}
     <span class="grow"></span>
     <div class="seg" role="radiogroup" aria-label="Layout">
       <button type="button" role="radio" aria-checked={!grid} aria-label="List" title="List" onclick={() => setGrid(false)}><Icon name="list" size={14} /></button>

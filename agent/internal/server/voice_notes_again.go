@@ -105,7 +105,7 @@ func (v *voiceState) notesFailCard(d recDone, why string) {
 // notesAgain writes d's notes now, off the caller's goroutine: the island says so, then shows them or why not.
 func (v *voiceState) notesAgain(d recDone) error {
 	if !v.claudeOn() {
-		return errors.New("Turn on “Ask Claude” for notes")
+		return errors.New(v.claudeOffWhy("Turn on “Ask Claude” for notes"))
 	}
 	if busy, _ := v.meet.runs.state(d.dir); busy {
 		return errors.New("Its notes are being written")
@@ -132,13 +132,16 @@ var recLineRe = regexp.MustCompile(`^\*\*\[(?:(\d+):)?(\d+):(\d{2})\] ([^*:]+):\
 func (v *voiceState) recLoad(dir string) (recDone, error) {
 	mark, ok := recMarkOf(dir)
 	if !ok {
-		return recDone{}, errors.New("not a recording of Orbit's")
+		return recDone{}, errors.New("not a recording of Orbithread's")
 	}
 	b, err := os.ReadFile(filepath.Join(dir, recTranscript))
 	if err != nil {
 		return recDone{}, errors.New("its transcript isn't there")
 	}
 	d := recDone{dir: dir, start: mark.Start.Local(), call: mark.Call}
+	if mk, ok := catchMarkOf(dir); ok {
+		d.kindOf(mk) // PROTOCOL 66
+	}
 	began := d.start
 	if st, err := os.Stat(filepath.Join(dir, recMarker)); err == nil {
 		began = st.ModTime()
@@ -313,7 +316,7 @@ func (v *voiceState) notesWriteAgain(w http.ResponseWriter, id string) {
 	busy, _ := v.meet.runs.state(dir)
 	switch {
 	case !v.claudeOn():
-		writeErr(w, http.StatusConflict, "Turn on “Ask Claude” for notes")
+		writeErr(w, http.StatusConflict, v.claudeOffWhy("Turn on “Ask Claude” for notes"))
 		return
 	case busy:
 		writeErr(w, http.StatusConflict, "Its notes are being written")

@@ -30,7 +30,7 @@ var mcpChecklistTool = map[string]any{
 	"name": "checklist",
 	"description": "Give the user a checklist to follow: steps they tick off one by one in a full-page view on their PC " +
 		"and Android phone (an iPhone shows it as a normal note). Use it when the user has to do several things " +
-		"themselves, in order (set something up, a release, a trip). It is saved in their Orbit notes (Checklists/), " +
+		"themselves, in order (set something up, a release, a trip). It is saved in their Orbithread notes (Checklists/), " +
 		"they get a notification that opens it, and it is removed after a few days (the user chooses how long; " +
 		"keep_days overrides that). Read their ticks later with notes_read (\"- [x]\" = done) and change it with " +
 		"notes_write (mode overwrite, keep the front matter). Steps: short, one action each.",
@@ -84,9 +84,9 @@ func (s *mcpServer) checklistTool(ctx context.Context, raw json.RawMessage) (str
 	}
 	switch {
 	case st == http.StatusNotFound:
-		return "", errors.New("This Orbit can't make checklists yet. Update Orbit, then try again.")
+		return "", errors.New("This Orbithread can't make checklists yet. Update Orbithread, then try again.")
 	case st == http.StatusForbidden && apiError(ans) == "module off":
-		return "", errors.New("Orbit Notes (or AI agents) is turned off in Orbit, so no checklist was made.")
+		return "", errors.New("Orbithread Notes (or AI agents) is turned off in Orbithread, so no checklist was made.")
 	case st != http.StatusOK:
 		return "", refusal(st, ans)
 	}
@@ -106,10 +106,10 @@ func (s *mcpServer) checklistTool(ctx context.Context, raw json.RawMessage) (str
 func checklistAnswer(title, p string, steps, keep int, q quietAnswer) string {
 	var t strings.Builder
 	fmt.Fprintf(&t, "Made the checklist %q (%d step%s) at %s. ", title, steps, sOf(steps), p)
-	if line := q.line("the notification is in Orbit's list"); line != "" {
-		t.WriteString(line + " The user can open it in Orbit Notes → Checklists. ")
+	if line := q.line("the notification is in Orbithread's list"); line != "" {
+		t.WriteString(line + " The user can open it in Orbithread Notes → Checklists. ")
 	} else {
-		t.WriteString("The user got a notification on their PC and phones that opens it; it is also in Orbit Notes → Checklists. ")
+		t.WriteString("The user got a notification on their PC and phones that opens it; it is also in Orbithread Notes → Checklists. ")
 	}
 	if keep == 0 {
 		t.WriteString("It is kept until they delete it. ")

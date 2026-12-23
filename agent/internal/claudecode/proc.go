@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//go:build windows || darwin
+//go:build windows || darwin || linux
 
 package claudecode
 
@@ -17,8 +17,8 @@ import (
 	"time"
 )
 
-// One Claude Code process: what Windows and macOS share. Starting it, so that everything it starts ends with it, is
-// each system's own (proc_windows.go: a job object; proc_darwin.go: a process group), as is finding it.
+// One Claude Code process: what the systems share. Starting it, so that everything it starts ends with it, is
+// each system's own (proc_windows.go: a job object; proc_unix.go: a process group), as is finding it.
 
 // Timeouts of one answer (variables for tests).
 var (
@@ -65,10 +65,6 @@ func Version(exe string) (string, error) {
 	v, _, _ := strings.Cut(strings.TrimSpace(out.String()), "\n")
 	return strings.TrimSpace(v), nil
 }
-
-// group is a started process with everything it starts: end kills them all and lets go of the group (once; later
-// calls do nothing).
-type group interface{ end() }
 
 // Proc is one Claude Code process: one conversation. Ask asks one question at a time; Close ends it and
 // everything it started.

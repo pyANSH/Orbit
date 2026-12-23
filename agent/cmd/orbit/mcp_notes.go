@@ -49,7 +49,7 @@ var filterSchema = map[string]any{"type": "array", "description": `Conditions, a
 		"required": []string{"field", "op"}}}
 
 var mcpNoteTools = []map[string]any{
-	{"name": "notes_search", "description": "Search the user's Orbit notes (their personal knowledge base, synced across their PCs). " +
+	{"name": "notes_search", "description": "Search the user's Orbithread notes (their personal knowledge base, synced across their PCs). " +
 		"Ranked full-text search with snippets. Query syntax: words (prefix match), \"exact phrase\", -exclude, tag:name or #name, in:Folder.",
 		"inputSchema": schema(map[string]any{"query": str("What to look for. Empty lists the newest notes."),
 			"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 100, "default": 10}})},
@@ -71,7 +71,7 @@ var mcpNoteTools = []map[string]any{
 	{"name": "notes_update_props", "description": "Set properties (YAML front matter) of a note; null removes one. Other properties and the text stay.",
 		"inputSchema": schema(map[string]any{"path": str("Vault path."), "props": map[string]any{"type": "object", "description": `e.g. {"status":"done","rating":4}`}},
 			"path", "props")},
-	{"name": "db_list", "description": "List the databases in the user's Orbit notes (tables whose rows are notes), with their fields.",
+	{"name": "db_list", "description": "List the databases in the user's Orbithread notes (tables whose rows are notes), with their fields.",
 		"inputSchema": schema(map[string]any{})},
 	{"name": "db_create", "description": "Create a database (or change its fields). A database is a folder; each row is a note in it.",
 		"inputSchema": schema(map[string]any{"name": str("Database name, e.g. Reading list."),
@@ -109,17 +109,28 @@ var mcpNoteTools = []map[string]any{
 				`"sort":[{"property":"due","direction":"ASC"}]},{"type":"board","name":"Board","groupBy":{"property":"status"}},` +
 				`{"type":"calendar","name":"Calendar","date":"due"}]. Default: one table.`, "items": map[string]any{"type": "object"}}},
 			"path", "filters")},
-	{"name": "files_put", "description": "Copy a file from this computer into the user's Orbit vault, which syncs it to all their PCs " +
+	{"name": "book_create", "description": "Make a folder of notes one book the user reads from start to end in Orbithread " +
+		"(its folders are units, its notes chapters), with bookmarks and highlights. The notes stay as they are. Chapters go by " +
+		"number and name (\"01 — Unit/01.2 — Chapter.md\"), so give order only when the names don't say it. Call it again to change " +
+		"the title or order.",
+		"inputSchema": schema(map[string]any{"folder": str(`The outermost folder of the book, e.g. "Interview Prep".`),
+			"title": str("The book's title (default: the folder's name)."), "description": str("What it is about."),
+			"order": map[string]any{"type": "array", "items": map[string]any{"type": "string"},
+				"description": "Folders and notes, relative to the folder, that come first and in this order at their level; the rest follow by name."}}, "folder")},
+	{"name": "book_marks", "description": "The user's bookmarks and highlights, with their own remarks, in a book, a folder or a note " +
+		"(all of them without a path), and the list of books.",
+		"inputSchema": schema(map[string]any{"path": str("A book's folder, any folder or a note; empty = everything.")})},
+	{"name": "files_put", "description": "Copy a file from this computer into the user's Orbithread vault, which syncs it to all their PCs " +
 		"(and their phones can open it). Default folder: Files/.",
 		"inputSchema": schema(map[string]any{"local_path": str("Absolute path of the file on this computer."),
 			"path":      str(`Vault path to store it at (e.g. "Files/report.pdf"); default: Files/<file name>, renamed if taken.`),
 			"overwrite": map[string]any{"type": "boolean", "default": false}}, "local_path")},
-	{"name": "notes_import", "description": "Bulk import into the user's Orbit vault: a local folder (an Obsidian vault, a folder " +
+	{"name": "notes_import", "description": "Bulk import into the user's Orbithread vault: a local folder (an Obsidian vault, a folder " +
 		"of notes or files; hidden files are skipped) or a .zip (e.g. a Notion export, whose page ids are cleaned up). " +
 		"Nothing existing is overwritten.",
 		"inputSchema": schema(map[string]any{"local_path": str("Absolute path of the folder or .zip on this computer."),
 			"folder": str(`Vault folder to import into; default "Imported/<folder or zip name>".`)}, "local_path")},
-	{"name": "files_get", "description": "Copy a file (or note) from the user's Orbit vault to this computer.",
+	{"name": "files_get", "description": "Copy a file (or note) from the user's Orbithread vault to this computer.",
 		"inputSchema": schema(map[string]any{"path": str("Vault path."), "local_path": str("Absolute destination (or an existing folder) inside the current project, Downloads, Desktop or temp; " +
 			"Documents takes documents only (PDF, Office, text, pictures, sound, video). Never replaces a file. A file that could " +
 			"run (.exe, .ps1, .bat, .py…) gets .download added to its name; names that programs run by themselves " +
@@ -139,6 +150,7 @@ var mcpNoteHandlers = map[string]noteTool{
 	"notes_update_props": (*mcpServer).notesProps, "db_list": (*mcpServer).dbList, "db_create": (*mcpServer).dbCreate,
 	"db_query": (*mcpServer).dbQuery, "db_add_row": (*mcpServer).dbAddRow, "db_update_row": (*mcpServer).dbUpdateRow,
 	"base_list": (*mcpServer).baseList, "base_create": (*mcpServer).baseCreate,
+	"book_create": (*mcpServer).bookCreate, "book_marks": (*mcpServer).bookMarks,
 	"files_put": (*mcpServer).filesPut, "files_get": (*mcpServer).filesGet, "notes_import": (*mcpServer).notesImport,
 }
 
@@ -194,7 +206,7 @@ func notesRefusal(st int, b []byte) error {
 	case st == http.StatusNotFound && e == "not found":
 		return errors.New("Not found in the vault.")
 	case st == http.StatusNotFound:
-		return errors.New("This Orbit has no Notes yet. Update Orbit, then try again.")
+		return errors.New("This Orbithread has no Notes yet. Update Orbithread, then try again.")
 	case st == http.StatusConflict:
 		return fmt.Errorf("%s.", strings.TrimSuffix(e, "."))
 	}
@@ -223,7 +235,7 @@ func (o *mcpOrbit) vaultReq(ctx context.Context, tool, method, p string, body fu
 		case err != nil:
 			return 0, nil, err
 		case st == http.StatusUnauthorized && attempt == 0:
-			log.Printf("Orbit no longer accepts the token; connecting again")
+			log.Printf("Orbithread no longer accepts the token; connecting again")
 			o.dropToken(tok)
 			continue
 		}
@@ -263,7 +275,7 @@ func (o *mcpOrbit) raw(ctx context.Context, method, p, bearer string, body io.Re
 		if _, _, derr := o.do(ctx, http.MethodGet, "/health", "", nil); errors.Is(derr, errMCPNotRunning) {
 			return 0, nil, errMCPNotRunning
 		}
-		return 0, nil, fmt.Errorf("can't reach Orbit: %v", err)
+		return 0, nil, fmt.Errorf("can't reach Orbithread: %v", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusOK && out != nil {
@@ -572,6 +584,46 @@ func (s *mcpServer) baseQuery(ctx context.Context, a map[string]any) (string, er
 	return fmt.Sprintf("%d row(s) of %d: %s", len(r.Rows), r.Total, compact(b)), nil
 }
 
+func (s *mcpServer) bookCreate(ctx context.Context, raw json.RawMessage) (string, error) {
+	var a struct {
+		Folder      string   `json:"folder"`
+		Title       *string  `json:"title,omitempty"`
+		Description *string  `json:"description,omitempty"`
+		Order       []string `json:"order,omitempty"`
+	}
+	if err := args(raw, &a); err != nil {
+		return "", err
+	}
+	p := strings.Trim(strings.TrimSpace(strings.ReplaceAll(a.Folder, "\\", "/")), "/")
+	if p == "" {
+		return "", errors.New("folder is required")
+	}
+	b, err := s.notesJSON(ctx, "book_create", http.MethodPost, "/books",
+		map[string]any{"path": p, "title": a.Title, "description": a.Description, "order": a.Order})
+	if err != nil {
+		return "", err
+	}
+	return "Book ready, in Notes under Books: " + compact(b), nil
+}
+
+func (s *mcpServer) bookMarks(ctx context.Context, raw json.RawMessage) (string, error) {
+	var a struct {
+		Path string `json:"path"`
+	}
+	if err := args(raw, &a); err != nil {
+		return "", err
+	}
+	books, err := s.notesJSON(ctx, "book_marks", http.MethodGet, "/books", nil)
+	if err != nil {
+		return "", err
+	}
+	marks, err := s.notesJSON(ctx, "book_marks", http.MethodGet, "/marks?path="+vq(strings.Trim(strings.ReplaceAll(a.Path, "\\", "/"), "/")), nil)
+	if err != nil {
+		return "", err
+	}
+	return notesUntrusted + "\n\n" + compact(books) + "\n" + compact(marks), nil
+}
+
 func (s *mcpServer) baseList(ctx context.Context, raw json.RawMessage) (string, error) {
 	b, err := s.notesJSON(ctx, "base_list", http.MethodGet, "/bases", nil)
 	if err != nil {
@@ -783,7 +835,7 @@ func (o *mcpOrbit) sourcePath(p string) (string, error) {
 }
 
 var errHiddenSource = errors.New("files in hidden folders (.ssh, .config…), in application data folders (AppData, " +
-	"Library), in system folders (/proc, /sys, /dev) or in Orbit's own folders aren't shared; copy the file somewhere " +
+	"Library), in system folders (/proc, /sys, /dev) or in Orbithread's own folders aren't shared; copy the file somewhere " +
 	"visible first if the user wants it")
 
 // secretPath: p (resolved) is inside a place where secrets live without a "." in the name: Orbit's config and data

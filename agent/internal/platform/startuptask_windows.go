@@ -129,13 +129,13 @@ func setStartupTask(enable bool) (state int32, err error) {
 func startupTaskErr(enable bool, state int32) error {
 	switch {
 	case enable && state == stDisabledByUser:
-		return errors.New("Orbit's startup is turned off in Task Manager → Startup apps; turn it on there")
+		return errors.New("Orbithread's startup is turned off in Task Manager → Startup apps; turn it on there")
 	case enable && state == stDisabledByPolicy:
-		return errors.New("your organization doesn't allow Orbit to start with Windows")
+		return errors.New("your organization doesn't allow Orbithread to start with Windows")
 	case !enable && state == stEnabledByPolicy:
-		return errors.New("your organization starts Orbit with Windows")
+		return errors.New("your organization starts Orbithread with Windows")
 	case enable && state != stEnabled && state != stEnabledByPolicy:
-		return fmt.Errorf("Windows didn't turn on Orbit's startup (state %d)", state)
+		return fmt.Errorf("Windows didn't turn on Orbithread's startup (state %d)", state)
 	}
 	return nil
 }

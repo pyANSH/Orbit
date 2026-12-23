@@ -36,16 +36,16 @@ func TestJumpItems(t *testing.T) {
 	}
 	devs = append([]model.Device{{ID: "blank", Name: "​"}}, devs...)
 	tasks, items := jumpItems(devs, []string{"--task device:pcb"})
-	if len(tasks) != len(jumpTasks) || tasks[0].Args != "--task open" || tasks[0].Title != "Open Orbit" {
+	if len(tasks) != len(jumpTasks) || tasks[0].Args != "--task open" || tasks[0].Title != "Open Orbithread" {
 		t.Fatalf("tasks %+v", tasks)
 	}
 	if len(items) != 8 || items[0].Args != "--task device:pca" || items[1].Args != "--task device:pcc" {
 		t.Fatalf("devices %+v", items)
 	}
-	if items[0].Title != "PC A" || items[0].Desc != "Open PC A in Orbit" || !strings.HasSuffix(items[1].Desc, "in Orbit") {
+	if items[0].Title != "PC A" || items[0].Desc != "Open PC A in Orbithread" || !strings.HasSuffix(items[1].Desc, "in Orbithread") {
 		t.Fatalf("device item %+v / %+v", items[0], items[1])
 	}
-	if items[2].Desc != "Open PC D in Orbit (offline)" {
+	if items[2].Desc != "Open PC D in Orbithread (offline)" {
 		t.Fatalf("offline item %+v", items[2])
 	}
 }
@@ -58,10 +58,10 @@ func TestTooltipText(t *testing.T) {
 		{ID: "ph", Source: "report", Online: false, Battery: chg}, // offline: last known, not counted
 		{ID: "acc", Source: "accessory", Online: true, Battery: chg},
 	}
-	if got := tooltipText(devs, 0); got != "Orbit — 2 of 3 online · 2 charging" {
+	if got := tooltipText(devs, 0); got != "Orbithread — 2 of 3 online · 2 charging" {
 		t.Fatalf("got %q", got)
 	}
-	if got := tooltipText(devs[:1], 1); got != "Orbit — Screen shared · 1 of 1 online" {
+	if got := tooltipText(devs[:1], 1); got != "Orbithread — Screen shared · 1 of 1 online" {
 		t.Fatalf("got %q", got)
 	}
 }

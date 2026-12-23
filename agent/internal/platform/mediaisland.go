@@ -251,7 +251,7 @@ type IslandCard struct {
 	Accent  string         // "" | live | warn | bad
 	Until   time.Time      // gone after this (zero = until replaced or dismissed)
 	Ends    time.Time      // counts down to this (mm:ss at the card's right; a timer, a meeting's start)
-	Buttons []IslandButton // at most 3, left to right
+	Buttons []IslandButton // at most 4, left to right
 	Sticky  bool           // matters more: shows by itself for islandStickyPeek, not just the island's hide time
 	Secret  bool           // Text is hidden until the mouse is on the card (one-time codes)
 	// Progress draws a bar under the text, filled to Progress (0..1); 0 = no bar (an order on its way: placed,
@@ -272,6 +272,11 @@ type IslandCard struct {
 	// Pin: a click on an answer card's text (Windows) is its button "pin" (Claude's answer stays until it's closed).
 	// Fixed for a card's ID, so cardsEqual needn't compare it.
 	Pin bool
+	// Thumb is a small picture in place of the icon (a data: URI, JPEG or PNG at most 64 KB; the window a recorded
+	// meeting's screenshots are of). "" = the icon.
+	Thumb string
+	// Shared: it shows even while the island is plain because the screen is shared (islandplain.go).
+	Shared bool
 }
 
 // Card styles (IslandCard.Style).
@@ -555,7 +560,7 @@ func cardsEqual(a, b []IslandCard) bool {
 		return x.ID == y.ID && x.Kind == y.Kind && x.Icon == y.Icon && x.Title == y.Title && x.Text == y.Text &&
 			x.Accent == y.Accent && x.Until.Equal(y.Until) && x.Ends.Equal(y.Ends) && x.Sticky == y.Sticky &&
 			x.Secret == y.Secret && x.Progress == y.Progress && x.Style == y.Style && x.Step == y.Step && x.Note == y.Note &&
-			x.Tail == y.Tail && x.Quiet == y.Quiet &&
+			x.Tail == y.Tail && x.Quiet == y.Quiet && x.Thumb == y.Thumb && x.Shared == y.Shared &&
 			slices.Equal(x.Steps, y.Steps) && slices.Equal(x.Buttons, y.Buttons)
 	})
 }
@@ -592,7 +597,7 @@ func currentIslandCards(now time.Time) []IslandCard {
 			out = append(out, c)
 		}
 	}
-	return out
+	return plainCards(out)
 }
 
 // ---- the timer pill (docs/SYNC.md 2d) ----------------------------------------------------------------------
@@ -608,6 +613,7 @@ type IslandMini struct {
 	// Steady: it shows even with island.timerPill off (Windows): Orbit is listening to a meeting (PROTOCOL 49.8), which
 	// the owner must always be able to see
 	Steady bool
+	Bare   bool // the icon alone, no words (the plain island: islandplain.go)
 }
 
 var islandMini struct {
@@ -639,11 +645,14 @@ func currentIslandMini() *IslandMini {
 		return nil
 	}
 	c := *islandMini.m
-	return &c
+	return plainMini(&c)
 }
 
 // miniText is what the pill says at now: the countdown to Ends, else Text ("12:00" paused, "Focus").
 func miniText(m IslandMini, now time.Time) string {
+	if m.Bare {
+		return ""
+	}
 	if cd := cardCountdown(m.Ends, now); cd != "" {
 		return cd
 	}
@@ -732,7 +741,7 @@ func cardTitle(c IslandCard) string {
 	if t := CleanDisplay(c.Title, 80); t != "" {
 		return t
 	}
-	return "Orbit"
+	return "Orbithread"
 }
 
 // cardMore is the chip for the cards waiting behind the first ("+2"; "" for none).
@@ -1470,6 +1479,9 @@ func (m *mediaMachine) bar() bool { return m.prefs.Bar && !m.mac }
 func (m *mediaMachine) phase(now time.Time) islandPhase {
 	if !m.prefs.On {
 		return phaseHidden
+	}
+	if islandPlain() {
+		return m.plainPhase(now)
 	}
 	if m.voice { // someone talks to Orbit: what they say, for as long as the card is there (even over full screen)
 		return phaseVoice

@@ -101,7 +101,7 @@ export class PaletteState {
       { label: 'Paired devices & trust', icon: 'shield', words: 'trust paired unpair', run: () => open('settings', 'paired') },
       { label: 'Permissions', icon: 'shield', words: 'permissions allow ask deny access privacy accessibility screen recording', run: () => open('settings', 'perms') },
       { label: 'Calls and notifications settings', icon: 'bell', words: 'modules calls notifications remote enable pop ups', run: () => open('settings', 'modules') },
-      { label: 'Lock Orbit', icon: 'lock', words: 'lock orbit app lock pin hello touch id password', run: () => open('settings', 'lock') },
+      { label: 'Lock Orbithread', icon: 'lock', words: 'lock orbit app lock pin hello touch id password', run: () => open('settings', 'lock') },
       { label: 'Edit shortcuts', icon: 'edit', words: 'shortcuts scenes quick buttons pin', run: () => open('shortcuts') },
       // the Meetings page (PROTOCOL 49.9), where meetings exist (the filter below: lib/shared/features.json)
       { feat: 'meetings', label: 'Meetings', icon: 'users', words: 'meetings meeting notes transcript recordings calls minutes summary', run: () => open('meetings') },
@@ -122,19 +122,19 @@ export class PaletteState {
       ...(priv.v ? [
         { label: priv.v.on ? 'Turn off privacy mode' : 'Turn on privacy mode', icon: 'hide', words: 'privacy mode private hide notifications screen share sharing presenting', run: togglePrivacy },
         ...(priv.v.off
-          ? [{ label: 'Turn Orbit on', icon: 'power', words: 'turn orbit on back resume start enable unpause', run: turnOn }]
+          ? [{ label: 'Turn Orbithread on', icon: 'power', words: 'turn orbit on back resume start enable unpause', run: turnOn }]
           : priv.v.paused
-          ? [{ label: `Resume Orbit · ${pausedText(priv.v)}`, icon: 'play', words: 'resume unpause pause orbit back on', run: resume },
-            { label: 'Turn Orbit off', icon: 'power', words: 'turn orbit off stop disable quit until i turn it on', run: () => offAsk() }]
-          : [...PAUSE_HOURS.map((h) => ({ label: `Pause Orbit for ${hoursLabel(h)}`, icon: 'pause', words: `pause orbit off break stop ${h} hours hour`, run: () => pause(h) })),
-            { label: 'Turn Orbit off', icon: 'power', words: 'turn orbit off stop disable quit until i turn it on', run: () => offAsk() }]),
+          ? [{ label: `Resume Orbithread · ${pausedText(priv.v)}`, icon: 'play', words: 'resume unpause pause orbit back on', run: resume },
+            { label: 'Turn Orbithread off', icon: 'power', words: 'turn orbit off stop disable quit until i turn it on', run: () => offAsk() }]
+          : [...PAUSE_HOURS.map((h) => ({ label: `Pause Orbithread for ${hoursLabel(h)}`, icon: 'pause', words: `pause orbit off break stop ${h} hours hour`, run: () => pause(h) })),
+            { label: 'Turn Orbithread off', icon: 'power', words: 'turn orbit off stop disable quit until i turn it on', run: () => offAsk() }]),
       ] : []),
       // gaming mode on this PC (PROTOCOL 18.1), where the agent has it
       ...(gamingText(self) ? [{ label: self?.gaming ? (self.gamingUntil ? 'Turn off gaming mode' : 'Gaming mode settings') : 'Turn on gaming mode for 3 hours', icon: 'gamepad', words: 'gaming mode game play quiet agents calls', run: toggleGaming }] : []),
       // Orbit power saver on this PC (PROTOCOL 18): "power saver", "eco", "save power"
-      ...(self && saverHere(self) ? [{ label: saverOf(self) ? 'Turn off Orbit power saver' : 'Turn on Orbit power saver', icon: 'eco',
+      ...(self && saverHere(self) ? [{ label: saverOf(self) ? 'Turn off Orbithread power saver' : 'Turn on Orbithread power saver', icon: 'eco',
         words: `orbit power saver eco mode save power battery saver energy low power quiet ${saverOf(self) ? 'off stop end' : 'on start'}`, run: toggleSaver },
-        { label: 'Orbit power saver settings', icon: 'settings', words: 'orbit power saver eco save power battery saver settings what it pauses automatic', run: () => open('settings', 'saver') }] : []),
+        { label: 'Orbithread power saver settings', icon: 'settings', words: 'orbit power saver eco save power battery saver settings what it pauses automatic', run: () => open('settings', 'saver') }] : []),
       // Coding mode on this PC (PROTOCOL 53), where the agent has it: on (until turned off), off, for a while ("coding 3h")
       ...(self && codingHere(self) ? this.codingRows(self, open) : []),
       // a meeting (PROTOCOL 49.8): the answer, or why there's none, shows on the island

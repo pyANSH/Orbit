@@ -118,7 +118,7 @@ func (s *Server) screenShot(w http.ResponseWriter, r *http.Request) {
 	rc := http.NewResponseController(w)
 	rc.SetWriteDeadline(time.Now().Add(consentWait + grabTransfer))
 	if !p.Local && !s.allowed(p, auth.PermScreenView, "take a screenshot of this screen") {
-		writeErr(w, http.StatusForbidden, permMessage(p, auth.PermScreenView))
+		s.deny(w, p, auth.PermScreenView)
 		return
 	}
 	data, ct, aerr := s.grabEncoded(in)
@@ -365,7 +365,7 @@ func (s *Server) fetchShot(ctx context.Context, dev model.Device, in shotReq) ([
 	case http.StatusUnauthorized:
 		return nil, &apiError{http.StatusBadGateway, "this PC isn't paired with " + dev.Name + " — pair them first"}
 	case http.StatusNotFound, http.StatusMethodNotAllowed:
-		return nil, &apiError{http.StatusNotImplemented, "Update Orbit on " + dev.Name + " to take screenshots"}
+		return nil, &apiError{http.StatusNotImplemented, "Update Orbithread on " + dev.Name + " to take screenshots"}
 	default:
 		var e struct {
 			Error string `json:"error"`

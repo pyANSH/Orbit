@@ -105,6 +105,10 @@ object OrbitPower {
         SyncWorker.cancel(app)
         OrbitRepository.get(app).pauseLive()
         dev.orbit.app.medialink.LinkService.live.values.toList().forEach { runCatching { it.stopLink(tellPc = false) } }
+        // a meeting the phone records stops and is kept (sent once Orbithread is on again)
+        if (dev.orbit.app.meeting.MeetingRecordService.live.value != null) {
+            dev.orbit.app.meeting.MeetingRecordService.command(app, dev.orbit.app.meeting.MeetingRecordService.ACTION_STOP)
+        }
         runCatching { dev.orbit.app.control.ControlLink.stopAll(app) } // CTRL-CONTRACT 6: the PC's mouse and screen end here
         runCatching { dev.orbit.app.find.Ringer.stop(app) }
         runCatching { dev.orbit.app.find.AccessoryRinger.stopTone(app) }

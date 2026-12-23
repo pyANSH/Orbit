@@ -1,0 +1,35 @@
+# Orbithread for winget: default locale manifest (template). How to fill it in and publish it: docs/BUILDING.md, "Publishing to Homebrew and winget".
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+
+PackageIdentifier: OWNER.Orbithread
+PackageVersion: 0.0.0
+PackageLocale: en-US
+Publisher: Orbithread
+PublisherUrl: https://github.com/OWNER
+PublisherSupportUrl: https://github.com/pyANSH/Orbit/issues
+Author: OWNER
+PackageName: Orbithread
+PackageUrl: https://github.com/pyANSH/Orbit
+License: GPL-3.0-or-later
+LicenseUrl: https://github.com/pyANSH/Orbit/blob/main/LICENSE
+Copyright: Orbithread contributors
+ShortDescription: Lets AI agents reach you on your PC or phone, and links all your devices over Tailscale.
+Description: |-
+  Orbithread lets AI agents reach you where you are. At your desk, an agent's question shows as a card on the island at
+  the top of your screen; when you've walked away, your Android phone rings with it. It works with any MCP agent
+  (Claude Code, Codex, Cursor and others) through `Orbit.exe mcp`. Orbithread also puts every device you own on one screen:
+  batteries (Bluetooth accessories included), lock, sleep, shut down and Wake-on-LAN, media, files, clipboard and
+  phone notifications. Devices talk directly over your own Tailscale network: no Orbithread server, no account, no
+  telemetry. Needs Tailscale on every device.
+Moniker: orbit-agent
+Tags:
+  - ai-agents
+  - android
+  - mcp
+  - notifications
+  - remote-control
+  - tailscale
+  - wake-on-lan
+ReleaseNotesUrl: https://github.com/pyANSH/Orbit/blob/main/CHANGELOG.md
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

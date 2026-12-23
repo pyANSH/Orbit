@@ -99,6 +99,6 @@ export const dndOn = (d: Device) => d.dnd === true;
 // dndLine: what a device view shows about Do Not Disturb ('' = nothing known).
 export function dndLine(d: Device): string {
   if (typeof d.dnd !== 'boolean') return '';
-  if (d.dnd && typeof d.dndFollowing === 'string' && d.dndFollowing) return `Do Not Disturb · following ${d.dndFollowing} (Orbit stays quiet here)`;
+  if (d.dnd && typeof d.dndFollowing === 'string' && d.dndFollowing) return `Do Not Disturb · following ${d.dndFollowing} (Orbithread stays quiet here)`;
   return d.dnd ? 'Do Not Disturb is on' : 'Do Not Disturb is off';
 }

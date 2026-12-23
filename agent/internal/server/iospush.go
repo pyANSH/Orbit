@@ -285,7 +285,7 @@ func (s *Server) pushSend(stop context.Context, id, relay, to string, key ed2551
 	case pushrelay.Gone(err):
 		logf("push: the relay no longer knows %s (%v); stopped pushing to it", id, err)
 		s.dropPush(id, to)
-		s.pushOutcome(id, kind, "the iPhone is no longer registered: open Orbit on it")
+		s.pushOutcome(id, kind, "the iPhone is no longer registered: open Orbithread on it")
 	default:
 		logf("push to %s failed: %v", id, err)
 		s.pushOutcome(id, kind, err.Error())

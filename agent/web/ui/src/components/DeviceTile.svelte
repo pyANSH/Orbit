@@ -3,6 +3,7 @@
   // One device on Home, in the Cards style: ring, name, one meta line and its one primary action. Click the tile →
   // device view (shared-element transition). Files dropped on a phone/PC tile are sent to it. Accessories are small
   // tiles. What it says and does is lib/devicecell.svelte.ts, shared with Home's other styles.
+  import GatedButton from './GatedButton.svelte';
   import Icon from './Icon.svelte';
   import OrbitRing from './OrbitRing.svelte';
   import PhoneMore from './homepage/PhoneMore.svelte';
@@ -33,10 +34,10 @@
     </button>
   {/if}
   {#if c.action && !c.acc}
-    <button type="button" class="act press" class:wake={c.action === 'wake'} class:on={c.action === 'ring_stop'} aria-busy={c.busy}
+    <GatedButton gate={c.gate} block class="act press{c.action === 'wake' ? ' wake' : ''}{c.action === 'ring_stop' ? ' on' : ''}" aria-busy={c.busy}
       disabled={c.actionOff} title={c.notHome ? c.notHomeWhy : undefined} onclick={c.tap} aria-label={`${c.actionLabel} ${c.name}`}>
       <Icon name={c.actionIcon} size={15} />{c.actionLabel}
-    </button>
+    </GatedButton>
   {:else if c.action && c.acc}
     <button type="button" class="ib sm press" class:on={c.ringing} onclick={c.tap} aria-label={`${c.actionLabel} ${c.name}`} title={c.findHub ? 'Open Find Hub' : c.actionLabel}>
       <Icon name={c.actionIcon} size={15} />
@@ -68,15 +69,16 @@
   .lv.tone-warn { color: var(--warn); }
   .lv.tone-bad { color: var(--bad); }
   .off .name { color: var(--muted); }
-  .act {
+  .tile > :global(.gated) { margin-top: auto; }
+  .tile :global(.act) {
     display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; border-radius: 12px;
     background: var(--raised); font-weight: 500; font-size: 13px; margin-top: auto;
   }
-  .act:hover:not(:disabled) { background: var(--raised-hover); }
-  .act:disabled { opacity: .5; cursor: default; }
-  .act.wake { background: color-mix(in srgb, var(--live) 16%, var(--raised)); color: var(--live); }
-  .act.on { background: var(--accent); color: var(--accent-text); }
-  .act[aria-busy='true'] { opacity: .6; }
+  .tile :global(.act:hover:not(:disabled)) { background: var(--raised-hover); }
+  .tile :global(.act:disabled) { opacity: .5; cursor: default; }
+  .tile :global(.act.wake) { background: color-mix(in srgb, var(--live) 16%, var(--raised)); color: var(--live); }
+  .tile :global(.act.on) { background: var(--accent); color: var(--accent-text); }
+  .tile :global(.act[aria-busy='true']) { opacity: .6; }
 
   /* accessories: one compact row after their host */
   .tile.acc { flex-direction: row; align-items: center; padding: 8px 6px 8px 10px; gap: 4px; border-radius: 16px; }

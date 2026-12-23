@@ -29,8 +29,8 @@ export const ACT: Record<string, [string, string]> = {
   find: ['Find', 'radar'], screenshot: ['Screenshot', 'camera'], // PROTOCOL 31.2
   gaming_on: ['Gaming mode on', 'gamepad'], gaming_off: ['Gaming mode off', 'gamepad'], // PROTOCOL 18.1
   coding_on: ['Coding mode on', 'leaf'], coding_off: ['Coding mode off', 'leaf'], // PROTOCOL 53
-  orbit_saver_on: ['Orbit power saver on', 'eco'], orbit_saver_off: ['Orbit power saver off', 'eco'], // PROTOCOL 18
-  power_saver_on: ['Orbit power saver on', 'eco'], power_saver_off: ['Orbit power saver off', 'eco'],
+  orbit_saver_on: ['Orbithread power saver on', 'eco'], orbit_saver_off: ['Orbithread power saver off', 'eco'], // PROTOCOL 18
+  power_saver_on: ['Orbithread power saver on', 'eco'], power_saver_off: ['Orbithread power saver off', 'eco'],
 };
 // Extra words the palette matches for an action.
 export const ALIAS: Record<string, string> = {
@@ -221,34 +221,43 @@ const CONTROL_ALLOW = new Set(['power', 'media', 'ring', 'wake', 'scenes', 'rela
 // asked for at every level but "ask" (always allow keeps the level): the screen, and PROTOCOL 28's commands
 const SCREEN = new Set(['screen_view', 'screen_control', 'commands']);
 
+// Heavy work (PROTOCOL 61) and agents’ jobs (64) are given on their own: denied at every level.
+const OWN = new Set(['heavy_work', 'agent_jobs', 'agent_prompt']);
+
 // trustPerms: the per-permission table a level stands for (what PATCH /api/paired sends alongside `trust`, so
 // agents that predate trust levels get the same result).
 export function trustPerms(level: Exclude<Trust, 'custom'>, names: string[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const p of names) {
-    out[p] = p === 'run_saved' && level !== 'ask' ? 'deny' : level === 'ask' || SCREEN.has(p) ? 'ask' : level === 'full' ? 'allow' : CONTROL_ALLOW.has(p) ? 'allow' : 'deny';
+    out[p] = OWN.has(p) ? 'deny' : level === 'everything' ? 'allow' : p === 'run_saved' && level !== 'ask' ? 'deny' : level === 'ask' || SCREEN.has(p) ? 'ask' : level === 'full' ? 'allow' : CONTROL_ALLOW.has(p) ? 'allow' : 'deny';
   }
   return out;
 }
 
-// run_saved (PROTOCOL 57) is given on its own, so it never changes the level.
+// run_saved (PROTOCOL 57), heavy_work (61), agent_prompt (62) and agent_jobs (64) are given on their own, so they never
+// change the level.
 // trustOf: the level of a paired device: its `trust` field, else read from its permission table ("custom" when the
 // table matches no level).
 export function trustOf(p: Pick<Paired, 'trust' | 'perms'>): Trust {
-  if (p.trust === 'full' || p.trust === 'control' || p.trust === 'ask' || p.trust === 'custom') return p.trust;
+  if ((TRUST_LEVELS as readonly string[]).includes(p.trust || '') || p.trust === 'custom') return p.trust as Trust;
   const perms = p.perms && typeof p.perms === 'object' ? p.perms : {};
   const names = Object.keys(perms);
   if (!names.length) return 'custom';
+  if (names.every((n) => perms[n] === 'allow' || n === 'relay') && perms.run_saved === 'allow') return 'everything';
   for (const lv of ['full', 'control', 'ask'] as const) {
     const want = trustPerms(lv, names);
     // relay never applies to phones, screen "allow" means "always allow" was given: both still count as the level
-    if (names.every((n) => perms[n] === want[n] || n === 'relay' || (n === 'run_saved' && lv !== 'ask') || (SCREEN.has(n) && perms[n] === 'allow' && lv !== 'ask'))) return lv;
+    if (names.every((n) => perms[n] === want[n] || n === 'relay' || OWN.has(n) || (n === 'run_saved' && lv !== 'ask') || (SCREEN.has(n) && perms[n] === 'allow' && lv !== 'ask'))) return lv;
   }
   return 'custom';
 }
 
+// TRUST_LEVELS: the levels a device can be set to, most trusted first (auth.TrustLevels).
+export const TRUST_LEVELS = ['everything', 'full', 'control', 'ask'] as const;
+
 export const TRUST_TEXT: Record<Trust, [string, string]> = {
-  full: ['Full', 'Everything, including clipboard, files, calls and notifications. Screen control still asks.'],
+  everything: ['Everything', 'Allows everything without asking: the screen, commands, saved commands, AI approvals and Home too. Only for devices you fully trust.'],
+  full: ['Full', 'Clipboard, files, calls and notifications too. The screen, commands and AI approvals still ask.'],
   control: ['Control only', 'Power, media, ring, wake and shortcuts. No clipboard, files, calls or notifications.'],
   ask: ['Ask every time', 'A prompt on this PC for anything it asks to do.'],
   custom: ['Custom', 'Set for each permission. Pick a level to replace them all.'],
@@ -325,7 +334,7 @@ export function describePin(r: DevRef, devs: Device[], selfId: string,
   else if (r.t === 'send') { if (!canSend(d, selfId) && !(d.agent && !isSelf(d, selfId))) disabled = `Can’t send to ${name}`; } // PROTOCOL 27.3
   else if (r.t === 'act' && !pinActs(d, selfId).includes(r.act)) disabled = `${name} can’t do “${short}” any more`;
   else if (r.t === 'mirror' || r.t === 'phoneapp') { if (!canMirror(d)) disabled = `${name} isn’t an Android phone`; }
-  else if (r.t === 'code' && !isPC(d, selfId)) disabled = `${name} isn’t a PC with Orbit`; // PROTOCOL 28.4: offline is fine, it wakes it
+  else if (r.t === 'code' && !isPC(d, selfId)) disabled = `${name} isn’t a PC with Orbithread`; // PROTOCOL 28.4: offline is fine, it wakes it
   else if (r.t !== 'act' && !(r.t === 'code' && offline) && !capsOf(d, selfId).has('screen')) disabled = `${name} can’t share its screen`;
   else if (r.t !== 'act' && !o.screen) disabled = 'Turn on Screen view in Settings → Screen sharing first';
   const sub = d ? [name, unpaired(d) ? 'not paired' : offline ? (r.t === 'code' ? 'wakes it first' : 'offline') : ''].filter(Boolean).join(' · ') : o.loaded ? 'Device removed' : 'Loading…';

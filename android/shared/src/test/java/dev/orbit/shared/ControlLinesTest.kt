@@ -24,6 +24,9 @@ class ControlLinesTest {
         assertEquals(ControlLines.Pointer(1f, 0f, 5), p("""{"t":"p","x":1.2,"y":-0.1,"b":5}""")) // clamped
         assertEquals(ControlLines.Pointer(0.5f, 0.5f, 7), p("""{"t":"p","x":0.5,"y":0.5,"b":255}""")) // only left, right, middle
         assertEquals(ControlLines.Hide, p("""{"t":"h"}"""))
+        assertEquals(ControlLines.PointerSize(5), p("""{"t":"ps","n":5}"""))
+        assertEquals(ControlLines.PointerSize(0), p("""{"t":"ps","n":0}"""))
+        for (n in listOf("16", "-1", "1.5", "\"x\"")) assertTrue(p("""{"t":"ps","n":$n}""") is ControlLines.Bad, n)
         assertEquals(ControlLines.Wheel(0f, -1f), p("""{"t":"w","dx":0,"dy":-1}"""))
         assertEquals(ControlLines.Wheel(0f, 2f), p("""{"t":"w","dy":2}"""))
         assertEquals(ControlLines.Key(29, false), p("""{"t":"k","c":29,"up":false}"""))

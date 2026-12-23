@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
@@ -98,7 +99,7 @@ internal fun rememberArt(uri: String?): Art? = produceState<Art?>(null, uri) {
 }.value
 
 /**
- * What is playing, as one card: the art and the colour it lends the card, the title, who plays it, the three
+ * What is playing, as one card: the art and the colour it lends the controls, the title, who plays it, the three
  * controls, how far the track is, and the PC's volume. Other players wait below as one line each.
  */
 @Composable
@@ -116,12 +117,8 @@ fun NowPlaying(media: List<DeckMedia>, volumes: List<DeckVolume>, client: DeckCl
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (main != null) {
             val art = rememberArt(main.art)
-            val tint by animateColorAsState(
-                art?.tint?.let { lerp(c.surface, it, if (c.isDark) 0.26f else 0.18f).copy(alpha = 0.86f) } ?: c.surface.copy(alpha = if (c.isDark) 0.62f else 0.74f),
-                motion(MotionKind.Smooth), label = "art tint",
-            )
             val accent by animateColorAsState(art?.tint?.let { lerp(it, c.text, 0.35f) } ?: c.text, motion(MotionKind.Smooth), label = "art accent")
-            Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), tint)) {
+            Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp))) {
                 Row(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)).background(c.raised), contentAlignment = Alignment.Center) {
                         if (art != null) Image(art.image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp))
@@ -137,7 +134,7 @@ fun NowPlaying(media: List<DeckMedia>, volumes: List<DeckVolume>, client: DeckCl
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     IconButton48(R.drawable.ic_previous, "Previous track", { control(main, MediaControl.PREVIOUS) }, tint = c.text, size = 22.dp, enabled = main.canPrev)
-                    PlayPause(main.playing, accent, c.bg) { control(main, MediaControl.PLAY_PAUSE) }
+                    PlayPause(main.playing, accent) { control(main, MediaControl.PLAY_PAUSE) }
                     IconButton48(R.drawable.ic_next, "Next track", { control(main, MediaControl.NEXT) }, tint = c.text, size = 22.dp, enabled = main.canNext)
                 }
                 TrackLine(main, accent)
@@ -168,7 +165,7 @@ fun NowPlaying(media: List<DeckMedia>, volumes: List<DeckVolume>, client: DeckCl
 internal suspend fun controlMedia(client: DeckClient, m: DeckMedia, action: String): String? {
     if (action == MediaControl.PLAY_PAUSE) client.optimistic { s -> s.copy(media = s.media.map { if (it.id == m.id) it.copy(playing = !it.playing, at = System.currentTimeMillis(), positionMs = position(it)) else it }) }
     val r = client.run(DeckAction(type = Deck.MEDIA, id = m.id, arg = action))
-    return if (r?.ok == true) null else r?.message?.ifBlank { null } ?: "Orbit didn't answer."
+    return if (r?.ok == true) null else r?.message?.ifBlank { null } ?: "Orbithread didn't answer."
 }
 
 internal fun position(m: DeckMedia, now: Long = System.currentTimeMillis()): Long? {
@@ -183,9 +180,10 @@ private fun TrackLine(m: DeckMedia, color: Color) {
     val c = Orbit.colors
     val duration = m.durationMs?.takeIf { it > 0 } ?: return
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(m.playing, m.at) {
+    val under = LocalUnderDeck.current
+    LaunchedEffect(m.playing, m.at, under) {
         now = System.currentTimeMillis()
-        while (m.playing) { delay(500); now = System.currentTimeMillis() }
+        while (m.playing && !under) { delay(500); now = System.currentTimeMillis() }
     }
     val pos = position(m, now) ?: return
     val f = (pos.toFloat() / duration).coerceIn(0f, 1f)
@@ -221,7 +219,7 @@ private fun VolumeRow(v: DeckVolume, client: DeckClient, color: Color, named: Bo
                 sent = value
                 scope.launch {
                     val r = client.run(DeckAction(type = Deck.VOLUME, id = v.id, value = value))
-                    if (r?.ok != true) { sent = null; onProblem(r?.message?.ifBlank { null } ?: "Orbit didn't answer.") }
+                    if (r?.ok != true) { sent = null; onProblem(r?.message?.ifBlank { null } ?: "Orbithread didn't answer.") }
                 }
             }, "Volume on ${v.device}", color = color)
         }
@@ -235,12 +233,12 @@ private val squircle = RoundedPolygon.rectangle(width = 1.9f, height = 1.9f, rou
 private val buttonMorph = Morph(circle, squircle)
 
 /**
- * Play and pause as one button that changes shape with the music: a disc while paused, a soft square while it
+ * Play and pause as one button that changes shape with the music: a ring while paused, a soft square while it
  * plays, and inside it the triangle opens into the two bars. Both move on the same spring; with animations off they
  * simply switch.
  */
 @Composable
-fun PlayPause(playing: Boolean, color: Color, on: Color, size: Dp = 64.dp, onClick: () -> Unit) {
+fun PlayPause(playing: Boolean, color: Color, size: Dp = 64.dp, onClick: () -> Unit) {
     val spec = motion<Float>(MotionKind.Bouncy)
     val t = remember { Animatable(if (playing) 1f else 0f) }
     LaunchedEffect(playing) { t.animateTo(if (playing) 1f else 0f, spec) }
@@ -251,11 +249,11 @@ fun PlayPause(playing: Boolean, color: Color, on: Color, size: Dp = 64.dp, onCli
             .semantics { role = Role.Button; contentDescription = if (playing) "Pause" else "Play" }
             .drawBehind {
                 val p = t.value
-                // the container: disc → soft square (androidx.graphics.shapes morphs the outline)
+                // the container: disc → soft square (androidx.graphics.shapes morphs the outline), drawn as a line
                 val outline = buttonMorph.toPath(p.coerceIn(0f, 1f), path).asComposePath()
                 val m = Matrix().apply { translate(this@drawBehind.size.width / 2, this@drawBehind.size.height / 2); scale(this@drawBehind.size.minDimension / 2 * 0.86f, this@drawBehind.size.minDimension / 2 * 0.86f) }
                 outline.transform(m)
-                drawPath(outline, color)
+                drawPath(outline, color, style = Stroke(1.5.dp.toPx()))
                 // the glyph: each half of the triangle becomes one bar
                 val w = this@drawBehind.size.minDimension * 0.30f
                 val h = this@drawBehind.size.minDimension * 0.34f
@@ -277,8 +275,8 @@ fun PlayPause(playing: Boolean, color: Color, on: Color, size: Dp = 64.dp, onCli
                     lineTo(x(gap), cy + h / 2 - (1 - p) * h / 4)
                     close()
                 }
-                drawPath(left, on)
-                drawPath(right, on)
+                drawPath(left, color)
+                drawPath(right, color)
             },
     )
 }

@@ -5,7 +5,7 @@
 import type { ServerResponse } from 'node:http';
 
 type Msg = {
-  session?: string; // the live session it came from (the control screen's card)
+  session?: string; // the live session it came from
   id: string; kind: 'alert' | 'question' | 'report'; agent: string; title: string; body?: string; level?: string; options?: string[]; allowText?: boolean; urgent?: boolean; call?: string; callReason?: string;
   state: string; answer?: string; answeredBy?: string; answeredAt?: string; expires?: string; note?: string; device: string; created: string; read: boolean;
 };
@@ -61,16 +61,17 @@ export function agentMock(publish: (type: string, data?: unknown) => void) {
     const m: Msg = kind === 'urgent' ? { ...base, kind: 'question', agent: 'Claude Code', title: 'I need you: the migration is half done', body: 'The schema migration stopped at step **4 of 9** and the app is in maintenance mode.\n\nShould I roll back or keep going?', level: 'error', urgent: true, options: ['Roll back', 'Keep going'], allowText: true, state: 'open', expires: new Date(Date.now() + 10 * 60000).toISOString() }
       : kind === 'alert' ? { ...base, kind: 'alert', agent: 'Codex', title: 'Tests are green again', body: 'All **330** tests pass on `notes-vault`.', level: 'success', state: 'done' }
       : kind === 'report' ? { ...base, kind: 'report', agent: 'Claude Code', title: 'Refactor finished', body: REPORT, level: 'success', state: 'done', note: 'Projects/Reading.md' }
-      // four answers, and one that only takes typed text (the control screen's takeover shows both)
+      // four answers, and one that only takes typed text
       : kind === 'four' ? { ...base, kind: 'question', agent: 'Claude Code', title: 'Which release channel should 4.2 go to first?', body: 'The build is signed and every check passed. **Beta** reaches about 40 people; **Stable** everyone.', options: ['Beta', 'Stable', 'Internal only', 'Hold it'], state: 'open', expires: new Date(Date.now() + 9 * 60000).toISOString() }
-      : kind === 'text' ? { ...base, kind: 'question', agent: 'Codex', title: 'What should the new settings page be called?', body: 'It holds the control screen, the island and the hotkeys.', options: [], allowText: true, state: 'open', expires: new Date(Date.now() + 5 * 60000).toISOString() }
+      : kind === 'text' ? { ...base, kind: 'question', agent: 'Codex', title: 'What should the new settings page be called?', body: 'It holds the island and the hotkeys.', options: [], allowText: true, state: 'open', expires: new Date(Date.now() + 5 * 60000).toISOString() }
       : { ...base, kind: 'question', agent: 'Claude Code', title: 'Should I also update the Android app?', body: 'The vault API gained `/import`. The phone could offer **Import** too — about an hour of work.', options: ['Yes, do it', 'Not now'], allowText: true, state: 'open', expires: new Date(Date.now() + 75000).toISOString() };
     list.push(m);
     publish('agentmsg', m);
   }
 
   const settings = { calls: true, priority: true, bypass: false, pace: 'normal', questions: 'auto', quiet: { hours: false, from: '22:00', to: '07:00' } as { hours?: boolean; from?: string; to?: string; until?: string },
-    muted: ['Backup agent'] as string[], fullPage: true, readNotifications: false };
+    muted: ['Backup agent'] as string[], fullPage: true, readNotifications: false, talk: true, content: true, morning: true };
+  let morningClosed = false;
   // settingsOut: what GET answers: the stored members, what is quiet now (the pause; the mock keeps no clock for the hours) and who wrote.
   const settingsOut = () => {
     const paused = !!settings.quiet.until && Date.parse(settings.quiet.until) > Date.now();
@@ -94,6 +95,19 @@ export function agentMock(publish: (type: string, data?: unknown) => void) {
     ] },
     { id: 'orbit-mcp:c1', agent: 'Codex', project: 'api', state: 'done', detail: 'Fixed the flaky login test.', source: 'hook', started: ago(5000), updated: ago(1200) },
   ];
+  // one that ended, and what one session's page shows (PROTOCOL 62)
+  let ended = [{ id: 'orbit-mcp:e1', agent: 'Claude Code', project: 'docs', state: 'ended', detail: 'The guide is written.', source: 'hook', started: ago(9000), updated: ago(4000), steps: [{ at: ago(8900), kind: 'prompt', text: 'Write the setup guide' }] }];
+  const prompts: any[] = [{ id: 'p1', session: 'orbit-mcp:s2', text: 'Check the tablet width too', by: 'Pixel 8', state: 'delivered', how: 'live', created: ago(400), updated: ago(390) }];
+  const items = [
+    { id: 'i1', at: ago(300), kind: 'diff', tool: 'Edit', title: 'src/styles/layout.css', text: '@@ -12,3 +12,4 @@\n .header-bar {\n-  height: 0;\n+  height: 56px;\n+  min-width: 0;\n }', added: 2, removed: 1 },
+    { id: 'i2', at: ago(200), kind: 'diff', tool: 'Write', title: '.env', hidden: 'secret', created: true, added: 3 },
+    { id: 'i3', at: ago(60), kind: 'output', tool: 'Bash', title: 'npm run test -- header', text: 'Test Files  1 failed (1)\n     Tests  1 failed | 6 passed (7)', failed: true, cut: 1840 },
+    { id: 'i4', at: ago(500), kind: 'reply', text: 'The header has no height below 480 px. I’ll fix the layout and run its tests.' },
+  ];
+  const talkOf = (r: any) => (r.agent !== 'Claude Code' ? { can: false, code: 'agent', text: `${r.agent} has no way for another program to hand a message to its session, so you can only follow it here.` }
+    : !settings.talk ? { can: false, code: 'off', text: 'Writing to sessions is off on Desk PC. Turn it on there in Settings, AI agents.' }
+    : r.state === 'ended' ? { can: true, how: 'resume', text: 'This session has ended. Your message continues it in the background on Desk PC. What it wants to run is still asked about, and refused when nobody answers.' }
+    : { can: true, how: 'live' });
   // Orbit's MCP server (docs/PROTOCOL.md 40): connected, Revoke drops it
   let link: { connected: boolean; addedAt?: string } = { connected: true, addedAt: new Date(Date.now() - 9 * 86400000).toISOString() };
   // agents on other machines (PROTOCOL 46): one paired, a code once asked for
@@ -124,12 +138,40 @@ export function agentMock(publish: (type: string, data?: unknown) => void) {
       if (method === 'PUT') { if (typeof b?.calls === 'boolean') settings.calls = b.calls; if (typeof b?.priority === 'boolean') settings.priority = b.priority; if (typeof b?.bypass === 'boolean') settings.bypass = b.bypass; if (b?.pace === 'rarely' || b?.pace === 'normal' || b?.pace === 'often') settings.pace = b.pace; if (b?.questions === 'auto' || b?.questions === 'orbit') settings.questions = b.questions; if (!settings.calls) settings.priority = false;
         if (b?.quiet && typeof b.quiet === 'object') settings.quiet = { hours: b.quiet.hours === true, from: b.quiet.from || '22:00', to: b.quiet.to || '07:00', ...(b.quiet.until ? { until: b.quiet.until } : {}) };
         if (Array.isArray(b?.muted)) settings.muted = b.muted.filter((n: unknown) => typeof n === 'string'); if (typeof b?.fullPage === 'boolean') settings.fullPage = b.fullPage;
-        if (typeof b?.readNotifications === 'boolean') settings.readNotifications = b.readNotifications; }
+        if (typeof b?.morning === 'boolean') settings.morning = b.morning;
+        if (typeof b?.readNotifications === 'boolean') settings.readNotifications = b.readNotifications;
+        if (typeof b?.talk === 'boolean') settings.talk = b.talk; if (typeof b?.content === 'boolean') settings.content = b.content; }
       return json(res, 200, settingsOut());
     }
+    if (p === '/api/agent/morning/seen') { if (b?.close) morningClosed = true; return json(res, 200, { ok: true }); }
+    if (p === '/api/agent/morning') { // PROTOCOL 63: today's Morning card
+      if (morningClosed || !settings.morning) return json(res, 200, { lines: [] });
+      const line = (kind: string, m: Msg) => ({ kind, id: m.id, agent: m.agent, title: m.title, at: m.created });
+      const pick = (kind: Msg['kind'], state: string) => sorted().find((m) => m.kind === kind && m.state === state);
+      const lines = [['waiting', pick('question', 'open')], ['failed', pick('alert', 'done')], ['finished', pick('report', 'done')]].flatMap(([k, m]) => (m ? [line(k as string, m as Msg)] : []));
+      return json(res, 200, { title: 'Overnight: 1 waits for you, 1 failed, 2 finished', at: iso(0), lines: [...lines, { kind: 'finished', session: 'orbit-mcp:c1', agent: 'Codex', title: 'Fixed the flaky login test.', project: 'api', at: iso(3600000) }] });
+    }
+    if (p === '/api/agent/prompts' && method === 'POST') { // PROTOCOL 62
+      const m = { id: id(), session: b.session, text: String(b.text), by: 'Desk PC', state: 'waiting', how: b.resume ? 'resume' : 'live', created: ago(0), updated: ago(0) };
+      prompts.push(m);
+      const step = (ms: number, x: object) => setTimeout(() => { if (m.state !== 'cancelled') Object.assign(m, x); publish('agenttalk', { session: m.session }); }, ms);
+      step(1500, { state: 'sent' }); step(3000, { state: 'delivered' });
+      return json(res, 200, m);
+    }
+    if (p.startsWith('/api/agent/prompts/') && method === 'DELETE') {
+      const m = prompts.find((x) => x.id === decodeURIComponent(p.slice('/api/agent/prompts/'.length)));
+      if (!m) return json(res, 404, { error: 'that message isn’t there any more' });
+      m.state = 'cancelled';
+      return json(res, 200, { ok: true });
+    }
+    if (p.startsWith('/api/agent/sessions/') && method === 'GET') {
+      const sid = decodeURIComponent(p.slice('/api/agent/sessions/'.length)), r = [...runs, ...ended].find((x) => x.id === sid);
+      if (!r) return json(res, 404, { error: 'that session isn’t there any more' });
+      return json(res, 200, { session: r, ended: r.state === 'ended', content: settings.content, items: settings.content && sid.endsWith('s2') ? items : [], prompts: prompts.filter((x) => x.session === sid), talk: talkOf(r) });
+    }
     if (p.startsWith('/api/agent/sessions')) { // PROTOCOL 42: "Running now"
-      if (method === 'DELETE') { const id = decodeURIComponent(p.slice('/api/agent/sessions/'.length)); runs = runs.filter((r) => r.id !== id); publish('agentsessions', runs); return json(res, 200, { ok: true }); }
-      return json(res, 200, { sessions: runs });
+      if (method === 'DELETE') { const id = decodeURIComponent(p.slice('/api/agent/sessions/'.length)); runs = runs.filter((r) => r.id !== id); ended = ended.filter((r) => r.id !== id); publish('agentsessions', runs); return json(res, 200, { ok: true }); }
+      return json(res, 200, { sessions: runs, ended });
     }
     if (!p.startsWith('/api/agent/messages')) return false;
     expire();
