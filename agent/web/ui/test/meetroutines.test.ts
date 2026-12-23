@@ -2,8 +2,8 @@
 // Meeting routines (src/lib/meetroutines.ts, PROTOCOL 66): routines and hand-offs made safe, a row's kind and hand-off,
 // the templates and checks, recordings' names.
 import { describe, expect, it } from 'vitest';
-import { cancellable, isWebLink, jobOne, kindBadges, linkLabel, meetingRoutineOf, newRoutine, recordingOk, routineChip, routineOne, routineProblem,
-  routinesOf, TEMPLATES, testWindowLabel, testWindowsOf, tidy, titleFromFile, whenWords } from '../src/lib/meetroutines';
+import { cancellable, isWebLink, jobChip, jobOne, kindBadges, linkLabel, meetingRoutineOf, newRoutine, recordingOk, routineChip, routineChoices, routineFor, routineOne, routineProblem,
+  routinesOf, settleActs, TEMPLATES, testWindowLabel, testWindowsOf, tidy, titleFromFile, whenWords, type Routine } from '../src/lib/meetroutines';
 import { matches, meetingOne } from '../src/lib/meetings';
 
 describe('routines and hand-offs made safe', () => {
@@ -107,5 +107,54 @@ describe('the app to test', () => {
     expect(testWindowLabel(l[0])).toBe('Orbithread');
     expect(testWindowLabel(l[1])).toBe('Microsoft Edge: Shop');
     expect(testWindowLabel(l[2])).toBe('Notepad: Old (minimised)');
+  });
+});
+
+describe('a hand-off that ended partial or failed', () => {
+  it('says the same on the list, the meeting and the Routines dialog', () => {
+    const row = meetingRoutineOf({ id: 'm:r1', state: 'partial', fixed: 4, total: 20 })!;
+    const job = jobOne({ id: 'm:r1', state: 'partial', fixed: 4, issues: 20 })!;
+    expect(routineChip(row)).toEqual({ text: 'Done 4 of 20 · needs you', tone: 'warn' });
+    expect(jobChip(job)).toEqual(routineChip(row));
+    expect(jobChip(jobOne({ id: 'm:r1', state: 'done', fixed: 5, issues: [1, 2, 3, 4, 5] })!).text).toBe('Done 5 of 5');
+  });
+
+  it('once dismissed, no longer needs you', () => {
+    const row = meetingRoutineOf({ id: 'm:r1', state: 'partial', fixed: 4, total: 20, dismissed: true })!;
+    expect(row.dismissed).toBe(true);
+    expect(routineChip(row)).toEqual({ text: 'Partly done 4 of 20', tone: '' });
+    expect(routineChip({ state: 'failed', fixed: 0, total: 0, dismissed: true })).toEqual({ text: 'Failed', tone: '' });
+    expect(meetingRoutineOf({ id: 'x', dismissed: 'yes' })!.dismissed).toBe(false);
+    expect(jobOne({ id: 'x', state: 'failed', dismissed: true })!.dismissed).toBe(true);
+  });
+
+  it('offers Mark done, Send back and Dismiss only then', () => {
+    expect(settleActs({ state: 'partial' }).map((a) => a.do)).toEqual(['done', 'again', 'dismiss']);
+    expect(settleActs({ state: 'failed', dismissed: true }).map((a) => a.do)).toEqual(['done', 'again']);
+    expect(settleActs({ state: 'partial' })[1].label).toBe('Send back to the agent');
+    for (const s of ['waiting', 'taken', 'working', 'done', 'cancelled'] as const) expect(settleActs({ state: s })).toEqual([]);
+  });
+});
+
+describe('Hand to, when adding a recording or starting a test session', () => {
+  const r = (id: string, on: boolean, when: Routine['when']) => ({ ...newRoutine('', id), name: id.toUpperCase(), on, when });
+  it('offers every routine, the ones off too, on ones first', () => {
+    expect(routineChoices([r('a', false, 'test'), r('b', true, 'all'), { ...r('c', true, 'meetings'), name: '' }])).toEqual([
+      { id: 'b', label: 'B' }, { id: 'c', label: 'Untitled routine' }, { id: 'a', label: 'A (off)' }]);
+    expect(routineChoices([])).toEqual([]);
+  });
+
+  it('a routine whose earlier hand-off needs you is still offered and picked', () => {
+    // the hand-offs are not part of the choice at all: only the routines are
+    const got = routinesOf({ routines: [{ id: 'fix', name: 'Fix', on: true, when: 'test', project: '/p' }], jobs: [{ id: 'm:fix', state: 'partial', fixed: 4, issues: 20 }] });
+    expect(routineChoices(got.routines).map((c) => c.id)).toEqual(['fix']);
+    expect(routineFor(got.routines, 'test')).toBe('fix');
+  });
+
+  it('picks the first routine on for test sessions, else for everything; none for a meeting', () => {
+    expect(routineFor([r('a', false, 'test'), r('b', true, 'all'), r('c', true, 'test')], 'test')).toBe('c');
+    expect(routineFor([r('a', false, 'test'), r('b', true, 'all')], 'test')).toBe('b');
+    expect(routineFor([r('a', true, 'meetings')], 'test')).toBe('');
+    expect(routineFor([r('c', true, 'test')], 'meeting')).toBe('');
   });
 });

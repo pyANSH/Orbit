@@ -194,6 +194,24 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 
 ### Fixed
 
+- **A test report's Tasks tick themselves as the work gets done.** The agent ticks each task of the note's
+  "## Tasks" list as soon as it's done (`meeting_job_update` `tasks`), a task is ticked when every issue it names is
+  fixed or skipped, and **Mark done** ticks them all. Only the box changes, so your own edits to the note stay. The
+  agent's steps now say to report as it goes and always end with a final done or partial update.
+- **Home header in a narrow window.** When the row of buttons doesn't fit beside the PC's name and "Live", it goes
+  under them starting at the left, not pushed to the right.
+- **Meetings list: a meeting's length no longer runs over "Recording now".** "under a minute" was wider than its
+  column and was drawn over the red "Recording now" of the meeting being recorded; it now wraps in its column.
+- **Every routine can be picked for a new test session or recording.** **Hand to** listed only the routines that
+  were on, from the list read when the page opened, so a routine turned off (or added since) couldn't be picked, even
+  though Orbithread hands a recording to any routine chosen for it. It now lists them all (those off marked "(off)")
+  and reads them again when it opens; an earlier hand-off's state never matters. **Hand to routine** in a meeting's
+  menu lists them all too.
+- **A hand-off that ended partial no longer stays "needs you" for good.** The agent that does the rest can take it
+  again by its id and report on it (`meeting_job_take`, `meeting_job_update`), and you can answer it yourself: the
+  hand-off card on the meeting and its entry under Hand-offs in Routines have **Mark done**, **Send back to the
+  agent** (waiting again, so a scheduled agent picks it up; its issues keep their states) and **Dismiss**. Its status
+  reads the same on the meetings list, the meeting and the Routines dialog.
 - **Security: a paired device could write outside the screen clipboard's folder.** A device with screen control
   could name a staging folder like `../../.ssh` and drop a new file there. The folder name must now be the one the
   sending PC makes. Other checks from code scanning: bounded number parsing, unbiased window ids, a Secure session

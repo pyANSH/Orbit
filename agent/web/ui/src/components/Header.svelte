@@ -124,8 +124,10 @@
   @container (min-width: 520px) { .ib.mt { display: inline-flex; align-items: center; width: auto; gap: 6px; padding: 0 12px 0 10px; } .mt .mw { display: inline; } }
   .logo { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--surface); color: var(--text); margin-right: 8px; flex: none; }
   .logo :global(.pill) { fill: var(--live); } /* Orbit's logo in its colours: the ring in text colour, the pill green */
-  .ttl { flex: 1 1 150px; min-width: 0; }
-  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; margin-left: auto; }
+  /* beside the name the buttons sit at the right: the name's box takes (almost) all the spare room. Wrapped under it
+     they are alone on their line and take it all, starting at the left. */
+  .ttl { flex: 1000 1 150px; min-width: 0; }
+  .tools { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 4px; min-width: 0; }
   h1 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sub { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-meta); height: 17px; white-space: nowrap; overflow: hidden; }
   .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 18%, transparent); }

@@ -19,11 +19,13 @@ export interface Routine {
 // JobState is a hand-off's state (routine.json); working is what an agent may report while it works.
 export type JobState = 'waiting' | 'taken' | 'working' | 'done' | 'partial' | 'failed' | 'cancelled';
 
-// Job is one hand-off as GET /api/meeting/routines lists it.
-export interface Job { id: string; meeting: string; title: string; date: string; kind: string; routineName: string; state: JobState; project: string; issues: number }
+// Job is one hand-off as GET /api/meeting/routines lists it: issues in its brief, of those fixed; dismissed: the user
+// dismissed it (partial or failed) so it no longer needs them.
+export interface Job { id: string; meeting: string; title: string; date: string; kind: string; routineName: string; state: JobState; project: string; issues: number;
+  fixed: number; dismissed: boolean }
 
 // MeetingRoutine is what a meeting row says about its hand-off (the meetings list's `routine`).
-export interface MeetingRoutine { id: string; routineName: string; state: JobState; summary: string; links: string[]; fixed: number; total: number }
+export interface MeetingRoutine { id: string; routineName: string; state: JobState; summary: string; links: string[]; fixed: number; total: number; dismissed: boolean }
 
 export const WHEN: { id: RoutineWhen; label: string; hint: string }[] = [
   { id: 'test', label: 'Test sessions', hint: 'Test sessions, live or added from a recording' },
@@ -55,7 +57,7 @@ export function jobOne(raw: unknown): Job | null {
   if (!o || typeof o.id !== 'string' || !o.id) return null;
   return {
     id: o.id, meeting: str(o.meeting), title: str(o.title) || str(o.meeting), date: str(o.date), kind: str(o.kind), routineName: str(o.routineName),
-    state: stateOf(o.state), project: str(o.project), issues: Array.isArray(o.issues) ? o.issues.length : num(o.issues),
+    state: stateOf(o.state), project: str(o.project), issues: Array.isArray(o.issues) ? o.issues.length : num(o.issues), fixed: num(o.fixed), dismissed: o.dismissed === true,
   };
 }
 
@@ -78,7 +80,7 @@ export function meetingRoutineOf(raw: unknown): MeetingRoutine | null {
   const o = obj(raw);
   if (!o || typeof o.id !== 'string' || !o.id) return null;
   return { id: o.id, routineName: str(o.routineName), state: stateOf(o.state), summary: str(o.summary), links: strs(o.links).filter(isWebLink),
-    fixed: num(o.fixed), total: num(o.total) };
+    fixed: num(o.fixed), total: num(o.total), dismissed: o.dismissed === true };
 }
 
 // isWebLink: only http(s) links become links on the page (an agent wrote them).
@@ -96,21 +98,40 @@ export function linkLabel(s: string): string {
 // kindBadges are a meeting row's badges: Test for a test session, Imported for an added recording.
 export const kindBadges = (m: { kind?: string; imported?: boolean }) => [m.kind === 'test' ? 'Test' : '', m.imported ? 'Imported' : ''].filter(Boolean);
 
-// routineChip is what a row says about its hand-off: Waiting, With agent, Done 4 of 5, Needs you.
-export function routineChip(r: Pick<MeetingRoutine, 'state' | 'fixed' | 'total'>): { text: string; tone: '' | 'busy' | 'warn' | 'ok' } {
+// routineChip is what a hand-off's state says, the same on the meetings list, the meeting and the Routines dialog:
+// Waiting, With agent, Done 4 of 5, Done 4 of 5 · needs you, Needs you; once dismissed, Partly done 4 of 5 or Failed.
+export function routineChip(r: Pick<MeetingRoutine, 'state' | 'fixed' | 'total'> & { dismissed?: boolean }): { text: string; tone: '' | 'busy' | 'warn' | 'ok' } {
   const of = r.total ? ` ${r.fixed} of ${r.total}` : '';
   switch (r.state) {
     case 'waiting': return { text: 'Waiting', tone: '' };
     case 'taken': case 'working': return { text: 'With agent', tone: 'busy' };
     case 'done': return { text: `Done${of}`, tone: 'ok' };
-    case 'partial': return { text: of ? `Done${of} · needs you` : 'Needs you', tone: 'warn' };
-    case 'failed': return { text: 'Needs you', tone: 'warn' };
+    case 'partial':
+      if (r.dismissed) return { text: `Partly done${of}`, tone: '' };
+      return { text: of ? `Done${of} · needs you` : 'Needs you', tone: 'warn' };
+    case 'failed': return r.dismissed ? { text: 'Failed', tone: '' } : { text: 'Needs you', tone: 'warn' };
     case 'cancelled': return { text: 'Cancelled', tone: '' };
   }
 }
 
+// jobChip is routineChip for a hand-off in the Routines dialog's list (its issues and fixed as the row's total and fixed).
+export const jobChip = (j: Pick<Job, 'state' | 'issues' | 'fixed' | 'dismissed'>) => routineChip({ state: j.state, fixed: j.fixed, total: j.issues, dismissed: j.dismissed });
+
 // cancellable: a hand-off nobody has finished yet.
 export const cancellable = (s: JobState) => s === 'waiting' || s === 'taken' || s === 'working';
+
+// Settle is the user's answer to a hand-off that ended partial or failed: Mark done, Send back to the agent (waiting
+// again, its issues as they are), Dismiss (it no longer needs you).
+export type Settle = 'done' | 'again' | 'dismiss';
+
+// settleActs are the answers a hand-off offers (none unless it ended partial or failed; Dismiss only once).
+export function settleActs(r: { state: JobState; dismissed?: boolean }): { do: Settle; label: string }[] {
+  if (r.state !== 'partial' && r.state !== 'failed') return [];
+  return [{ do: 'done', label: 'Mark done' }, { do: 'again', label: 'Send back to the agent' }, ...(r.dismissed ? [] : [{ do: 'dismiss' as const, label: 'Dismiss' }])];
+}
+
+// settleSaid is the toast after an answer.
+export const settleSaid: Record<Settle, string> = { done: 'Marked done', again: 'Sent back. A scheduled agent picks it up.', dismiss: 'Dismissed' };
 
 // whenWords is a routine's one line: "Test sessions · title has “shop” · /home/u/shop · hands over by itself".
 export function whenWords(r: Routine): string {
@@ -153,6 +174,21 @@ export function routineProblem(r: Routine, all: Routine[] = []): string {
   return '';
 }
 
+// routineChoices are the routines Hand to in Add a recording and Start a test session offers: every one, those that
+// are on first. A routine chosen there gets the hand-off on or off (PROTOCOL 66.5), and whatever its earlier
+// hand-offs are doing: each recording makes its own.
+export function routineChoices(all: Routine[]): { id: string; label: string }[] {
+  return [...all.filter((r) => r.on), ...all.filter((r) => !r.on)].map((r) => ({ id: r.id, label: (r.name || 'Untitled routine') + (r.on ? '' : ' (off)') }));
+}
+
+// routineFor is the routine picked to begin with: for a test, the first one on for test sessions, else the first one
+// on for everything; none for a meeting.
+export function routineFor(all: Routine[], kind: MeetingKind): string {
+  if (kind !== 'test') return '';
+  const on = all.filter((r) => r.on);
+  return (on.find((r) => r.when === 'test') ?? on.find((r) => r.when === 'all'))?.id ?? '';
+}
+
 // tidy trims a routine's text fields before it is saved.
 export const tidy = (r: Routine): Routine => ({ ...r, name: r.name.trim(), titleHas: r.titleHas.trim(), project: r.project.trim(), forge: r.forge.trim(), instructions: r.instructions.trim() });
 
@@ -174,6 +210,7 @@ export const getRoutines = () => api<unknown>('/api/meeting/routines').then(rout
 export const putRoutines = (routines: Routine[]) => api<unknown>('/api/meeting/routines', { method: 'PUT', body: { routines: routines.map(tidy) } }).then(routinesOf);
 export const handTo = (meeting: string, routine: string) => post<unknown>('/api/meeting/routines/hand', { meeting, routine });
 export const cancelJob = (id: string) => post<unknown>('/api/meeting/jobs/cancel', { id });
+export const settleJob = (id: string, how: Settle) => post<unknown>('/api/meeting/jobs/settle', { id, do: how });
 export const startTest = (o: { routine?: string; title?: string; app?: TestWindow | null }) =>
   post<unknown>('/api/voice/meeting/test', {
     ...(o.routine ? { routine: o.routine } : {}),

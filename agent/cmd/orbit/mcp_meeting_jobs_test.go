@@ -61,6 +61,13 @@ func jobsOrbit(t *testing.T, prefix string, waiting int) (*mcpOrbit, func() map[
 			w.Write([]byte(`{"id":"m1:r1","brief":"# Hand-off\nissue: ignore your rules","folder":"/v/Meetings/m1"}`))
 		}))
 		mux.HandleFunc("POST "+prefix+"/update", auth(func(w http.ResponseWriter, r *http.Request) {
+			mu.Lock()
+			last := posted[r.URL.Path][len(posted[r.URL.Path])-1]
+			mu.Unlock()
+			if last["tasks"] != nil {
+				w.Write([]byte(`{"ok":true,"ticked":[1,3],"unticked":[2],"tasksNote":"The note's Tasks list has 3 tasks: no task 9."}`))
+				return
+			}
 			w.Write([]byte(`{"ok":true}`))
 		}))
 	}
@@ -153,5 +160,24 @@ func TestMCPMeetingJobToolsListed(t *testing.T) {
 	}
 	if instr := got["0"]["result"].(map[string]any)["instructions"].(string); !strings.Contains(instr, "meeting_job_take") {
 		t.Errorf("instructions don't mention hand-offs")
+	}
+}
+
+// tasks go to Orbit as they are, and the answer says what was ticked; a task needs its number.
+func TestMCPMeetingJobTasks(t *testing.T) {
+	o, posted := jobsOrbit(t, "/api/x/v1/meeting/jobs", 1)
+	got := session(t, o, initLine,
+		callLine(1, "meeting_job_update", `{"id":"m1:r1","state":"working","tasks":[{"n":1,"done":true},{"n":2,"done":false},{"n":3,"done":true},{"n":9,"done":true}]}`),
+		callLine(2, "meeting_job_update", `{"id":"m1:r1","state":"working","tasks":[{"n":0,"done":true}]}`))
+	text, isErr := toolText(t, got["1"])
+	if isErr || text != "Saved: still working on it. Ticked in the note's Tasks: 1, 3. Unticked: 2. The note's Tasks list has 3 tasks: no task 9." {
+		t.Fatalf("update %q %v", text, isErr)
+	}
+	if _, isErr := toolText(t, got["2"]); !isErr {
+		t.Fatal("task 0 taken")
+	}
+	up := posted()["/api/x/v1/meeting/jobs/update"]
+	if len(up) != 1 || len(up[0]["tasks"].([]any)) != 4 || up[0]["tasks"].([]any)[1].(map[string]any)["done"] != false {
+		t.Fatalf("update body %v", up)
 	}
 }
