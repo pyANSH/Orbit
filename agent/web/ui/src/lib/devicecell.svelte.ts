@@ -11,6 +11,7 @@ import { countLine, countOf, someOff } from './setupbar';
 import { host as thisHost } from './session.svelte';
 import { byId, extra, media, now, openUrl, ringOfAction, run, selfId, sendDropTo } from './store.svelte';
 import { featureOn } from './features.svelte';
+import { actionNeed } from './gate.svelte';
 import { openSheet } from './ui.svelte';
 import type { Device } from './types';
 
@@ -78,6 +79,8 @@ export function deviceCell(get: () => Device) {
     get ringing() { return ringing; },
     get busy() { return rs === 'busy'; },
     get actionOff() { return (rs === 'busy' && shown !== 'ring_stop') || notHome; },
+    /** the primary action's permission: closed when the device refused it (lib/gate.ts) */
+    get gate() { return actionNeed({ id: d.id, name: nameOf(d) }, ['play_pause', 'find', 'mirror'].includes(shown) ? '' : shown, { self, here: nameOf(byId(selfId())) || undefined }); },
     /** for screen readers: "Pixel 8, online, battery 81%, Home · 34 ms" */
     get label() { return `${nameOf(d)}${self ? `, ${thisHost.here}` : ''}, ${ring.label}${base ? `, ${base}` : ''}${cnt ? `, ${countLine(cnt)}` : ''}`; },
     get here() { return thisHost.here; },

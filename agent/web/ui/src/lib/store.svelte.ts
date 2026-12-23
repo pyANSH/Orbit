@@ -13,6 +13,7 @@ import { applyEvent, emptyLive, mergeAction, modulesOf, normCalls, normNotifs, p
 import { K, load, pref, save, setPref } from './prefs';
 import { host, session } from './session.svelte';
 import { onLeftBehindEvent } from './leftbehind.svelte'; // PROTOCOL 32
+import { actionAnswer } from './gate.svelte'; // permission-gated buttons
 import { onPrivacyEvent } from './privacy.svelte'; // Privacy mode and Pause Orbit
 import { onVaultEvent } from './notes.svelte'; // Orbit Notes (docs/NOTES.md 3)
 import { onShareEvent } from './sharemouse.svelte'; // Shared mouse and keyboard (SHARE-CONTRACT 2)
@@ -257,6 +258,7 @@ export async function run(d: Device, a: string, body: Record<string, unknown> = 
     const undoUntil = delay > 0 && DELAYABLE.has(a) && UNDOABLE.has(a) ? new Date(now() + delay * 1000).toISOString() : undefined;
     const prev = live.actions[actionId];
     // the stream may already have settled it; never undo a failure the stream reported
+    actionAnswer(d.id, a); // it worked there: the device's refusals go (lib/gate.svelte.ts)
     if (!prev || prev.state === 'pending') {
       live.actions[actionId] = { ...mergeAction(prev, { actionId, state: 'done', message: r.message, undoUntil: prev?.undoUntil || undoUntil }, Date.now()), local: true };
       onAction(live.actions[actionId]);
@@ -270,6 +272,7 @@ export async function run(d: Device, a: string, body: Record<string, unknown> = 
   } catch (e) {
     const prev = live.actions[actionId];
     live.actions[actionId] = { ...mergeAction(prev, { actionId, state: 'failed', error: (e as Error).message }, Date.now()), local: true };
+    actionAnswer(d.id, a, (e as Error).message); // a refusal of its permission gates its buttons
     onAction(live.actions[actionId]);
   } finally {
     refreshSoon();

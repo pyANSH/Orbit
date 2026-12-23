@@ -9,6 +9,8 @@
   import '../lib/md.css';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import Ask from '../notes/Ask.svelte';
+  import GatedButton from './GatedButton.svelte'; // needs this computer's microphone permission (lib/gate.ts)
+  import { osNeed } from '../lib/gate.svelte';
   import Icon from './Icon.svelte';
   import Menu, { type Item } from './Menu.svelte';
   import Sheet from './Sheet.svelte';
@@ -244,12 +246,12 @@
               <span class="dot" class:rec={voice.meeting.recording === 'on' && !voice.meeting.paused} class:held={voice.meeting.paused} aria-hidden="true"></span>
               <span class="grow"><strong>{meet.title}</strong><small>{meet.line}</small></span>
               <span class="nb">
-                {#if voice.meeting.recording === 'asking'}<button type="button" class="btn sm primary press" disabled={!!busy} onclick={() => nowAct(() => recordMeeting(true), 'rec')}>Start recording</button>{/if}
+                {#if voice.meeting.recording === 'asking'}<GatedButton gate={osNeed('mic')} class="btn sm primary press" disabled={!!busy} onclick={() => nowAct(() => recordMeeting(true), 'rec')}>Start recording</GatedButton>{/if}
                 <button type="button" class="btn sm press" disabled={!!busy} onclick={() => nowAct(() => pauseMeeting(!voice!.meeting.paused), 'hold')}><Icon name={voice.meeting.paused ? 'play' : 'pause'} size={15} />{voice.meeting.paused ? 'Resume' : 'Pause'}</button>
                 <button type="button" class="btn sm press" disabled={!!busy} onclick={() => nowAct(() => setMeeting(false), 'end')}><Icon name="stop" size={15} />End</button>
               </span>
             {:else}
-              <button type="button" class="btn primary press" disabled={!!busy} onclick={start}><Icon name="mic" size={16} />Start a meeting</button>
+              <GatedButton gate={osNeed('mic')} class="btn primary press" disabled={!!busy} onclick={start}><Icon name="mic" size={16} />Start a meeting</GatedButton>
               {#if set}<small class="set">{set}</small>{/if}
             {/if}
           </div>
@@ -289,7 +291,7 @@
           <div class="empty">
             <Icon name="users" size={34} stroke={1.5} />
             <p>{loadErr || 'No meetings yet. Start one, and its notes land here.'}</p>
-            {#if !voice}<button type="button" class="btn primary press" disabled={!!busy} onclick={start}><Icon name="mic" size={16} />Start a meeting</button>{/if}
+            {#if !voice}<GatedButton gate={osNeed('mic')} class="btn primary press" disabled={!!busy} onclick={start}><Icon name="mic" size={16} />Start a meeting</GatedButton>{/if}
           </div>
         {:else if list.length && !shown.length}
           <p class="none">No meeting matches “{q}”.</p>
@@ -392,7 +394,7 @@
   .side { display: grid; gap: 10px; align-content: start; padding-top: 4px; }
 
   .now { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; padding: 14px; border-radius: var(--r-card); background: var(--surface); }
-  .now > .btn.primary { min-height: 40px; }
+  .now > :global(.btn.primary), .now > :global(.gated) > :global(.btn) { min-height: 40px; }
   .now .set { flex-basis: 100%; color: var(--muted); font-size: var(--fs-meta); }
   .now.on { background: color-mix(in srgb, var(--live) 9%, var(--surface)); }
   .now .grow { flex: 1; min-width: 140px; display: grid; gap: 2px; }

@@ -658,6 +658,11 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   Orbit on button on Home. During a recorded or followed meeting it asks first (PROTOCOL 48.2) [PC]
 - Settings shows every setting of a section or feature page, always: no Simple / Advanced views and no "How to".
   Each setting's own line under its name is the help; the tour and Quick start (Settings → About) show the rest [PC]
+- A button whose permission isn't granted is disabled, and its tooltip (on hover and focus; a tap shows it as a
+  toast) gives the reason and where to turn it on: this computer's OS permission (Start a meeting and Start recording
+  need the microphone: Settings → Permissions → Windows permissions → …), or a permission another device refused this
+  computer (its device actions, Ring, Wake, the volume: "on <device>, open Settings → Permissions → What each device may
+  do → <this PC> → …"; for 10 minutes, or until another action works there). lib/gate.ts, GatedButton.svelte [PC]
 - Android: every permission on first run's first page (and Settings → Permissions) with Allow all, each optional, under the privacy line (what leaves the phone: docs/TRANSPARENCY.md); no tab asks by itself later [Phone]
 - Theme System / Dark / Light and an accent colour; reduced motion [All]
 - App lock: PIN, Windows Hello or Touch ID on PCs; fingerprint / face / PIN on the phone [PC/Phone]

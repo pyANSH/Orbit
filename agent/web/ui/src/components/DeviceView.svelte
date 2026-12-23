@@ -7,6 +7,7 @@
   import { away } from '../lib/away.svelte'; // 5.1: a phone not at home while away is off
   import { NOT_HOME, NOT_HOME_WHY, notAtHome } from '../lib/homefirst';
   import { fade, slide } from 'svelte/transition';
+  import GatedButton from './GatedButton.svelte'; // a button whose permission that device refused (lib/gate.ts)
   import HoldButton from './HoldButton.svelte';
   import Icon from './Icon.svelte';
   import MediaCard from './MediaCard.svelte';
@@ -18,6 +19,7 @@
   import PhoneLink from './PhoneLink.svelte'; // phone ↔ PC media (PROTOCOL 29)
   import CodingHogs from './CodingHogs.svelte'; // Coding mode's watchdog (PROTOCOL 53)
   import { featureOn } from '../lib/features.svelte';
+  import { actionNeed } from '../lib/gate.svelte';
   import { orderDevices, own } from '../lib/core';
   import { ACT, FIND_HUB_URL, KIND_LABEL, TRUST_LEVELS, TRUST_TEXT, batteryLine, can, canMirror, capsOf, hostLabel, isAcc, isFindHub, isPC, isPhone, isSelf, kindIcon, leftBehind, metaLine, nameOf, normMac, pendingText, pinOptions, spotMap, telephony, trustHint } from '../lib/devices';
   import { actShortcut, appShortcut, mirrorShortcut, screenShortcut } from '../lib/prefs';
@@ -34,6 +36,8 @@
 
   const sid = $derived(selfId());
   const self = $derived(isSelf(d, sid));
+  // what that device refused this computer, by action (lib/gate.svelte.ts): its buttons are disabled and say why
+  const need = (a: string) => actionNeed({ id: d.id, name: nameOf(d) }, a, { self, here: nameOf(byId(sid)) || undefined });
   const acc = $derived(isAcc(d));
   const fh = $derived(isFindHub(d));
   const pc = $derived(isPC(d, sid));
@@ -149,11 +153,11 @@
 
 {#snippet deckBtn(a: string, label: string, icon: string, on = false, onclick = () => run(d, a))}
   {@const st = actState(d.id, a)}
-  <button type="button" class="dk press" class:on class:ok={st === 'done'} class:bad={st === 'failed'} aria-pressed={on || undefined} aria-busy={st === 'busy'} data-pin={a} {onclick}>
+  <GatedButton gate={need(a)} block class="dk press{on ? ' on' : ''}{st === 'done' ? ' ok' : ''}{st === 'failed' ? ' bad' : ''}" aria-pressed={on || undefined} aria-busy={st === 'busy'} data-pin={a} {onclick}>
     <span class="dki">{#if st === 'busy'}<span class="spin"></span>{:else}<Icon name={stIcon(st, icon)} size={20} />{/if}</span>
     <span>{label}</span>
     {#if isPinned(pinIdOf(a))}<span class="pinb" title="On Home"><Icon name="pin" size={11} /><span class="sr">, on Home</span></span>{/if}
-  </button>
+  </GatedButton>
 {/snippet}
 
 <section class="dv" aria-labelledby="dv-name">
@@ -245,9 +249,9 @@
 
   <div class="deck" class:nhd={nh} inert={nh} bind:this={deckEl}>
     {#if can(d, 'wake', sid)}
-      <button type="button" class="btn wide big live press" aria-busy={actState(d.id, 'wake') === 'busy'} data-pin="wake" onclick={() => run(d, 'wake')}>
+      <GatedButton gate={need('wake')} block class="btn wide big live press" aria-busy={actState(d.id, 'wake') === 'busy'} data-pin="wake" onclick={() => run(d, 'wake')}>
         {#if actState(d.id, 'wake') === 'busy'}<span class="spin"></span>{:else}<Icon name="wake" />{/if}Wake {nameOf(d)}
-      </button>
+      </GatedButton>
     {/if}
 
     {#if deck.length || awake}
@@ -273,9 +277,9 @@
     {#if (can(d, 'ring', sid) && !acc) || remote || shot || mirror || photos || (m.calls && telephony(d))}
       <div class="row2">
         {#if can(d, 'ring', sid) && !acc}
-          <button type="button" class="btn press" class:primary={ringing} data-pin="ring" onclick={() => run(d, ringing ? 'ring_stop' : 'ring')}>
+          <GatedButton gate={need('ring')} block class="btn press{ringing ? ' primary' : ''}" data-pin="ring" onclick={() => run(d, ringing ? 'ring_stop' : 'ring')}>
             <Icon name={ringing ? 'stop' : 'bell'} size={16} />{ringing ? 'Stop ringing' : 'Ring'}
-          </button>
+          </GatedButton>
         {/if}
         {#if remote}
           <button type="button" class="btn press" data-pin="screen" onclick={() => openSheet('screen', d.id)}><Icon name="monitor" size={16} />Remote</button>
@@ -320,9 +324,9 @@
     {#if self && d.os === 'windows' && featureOn('coding') && codingHere(d)}<CodingHogs />{/if}<!-- Coding mode's watchdog (PROTOCOL 53): this PC's power hogs -->
 
     {#if acc && can(d, 'ring', sid)}
-      <button type="button" class="btn wide press" class:primary={ringing} onclick={() => run(d, ringing ? 'ring_stop' : 'ring')}>
+      <GatedButton gate={need('ring')} block class="btn wide press{ringing ? ' primary' : ''}" onclick={() => run(d, ringing ? 'ring_stop' : 'ring')}>
         <Icon name={ringing ? 'stop' : 'bell'} size={16} />{ringing ? 'Stop ringing' : `Ring ${nameOf(d)}`}
-      </button>
+      </GatedButton>
     {/if}
 
     {#if fh}
@@ -370,23 +374,23 @@
   .meta { color: var(--muted); font-size: 13px; }
   .pend { display: flex; align-items: center; gap: 8px; color: var(--warn); font-size: 13px; padding: 4px 4px 4px 12px; border-radius: 999px; background: color-mix(in srgb, var(--warn) 10%, var(--surface)); }
   .deck { display: grid; gap: 10px; }
-  .big { min-height: 48px; font-size: 15px; }
+  .deck :global(.big) { min-height: 48px; font-size: 15px; }
   .grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; }
-  .dk {
+  .deck :global(.dk) {
     display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 76px; padding: 10px 4px; border-radius: var(--r-card);
     background: var(--raised); font-size: 12px; font-weight: 500; color: var(--muted);
   }
-  .dk:hover { background: var(--raised-hover); color: var(--text); }
+  .deck :global(.dk:hover) { background: var(--raised-hover); color: var(--text); }
   .dki { display: grid; place-items: center; height: 22px; color: var(--text); }
-  .dk.on { background: color-mix(in srgb, var(--live) 16%, var(--raised)); color: var(--live); }
-  .dk.on .dki { color: var(--live); }
-  .dk.ok .dki { color: var(--live); animation: pop var(--dur-bouncy) var(--ease-bouncy); }
-  .dk.bad { animation: shake 400ms ease-out; }
-  .dk.bad .dki { color: var(--danger); }
+  .deck :global(.dk.on) { background: color-mix(in srgb, var(--live) 16%, var(--raised)); color: var(--live); }
+  .deck :global(.dk.on .dki) { color: var(--live); }
+  .deck :global(.dk.ok .dki) { color: var(--live); animation: pop var(--dur-bouncy) var(--ease-bouncy); }
+  .deck :global(.dk.bad) { animation: shake 400ms ease-out; }
+  .deck :global(.dk.bad .dki) { color: var(--danger); }
   @keyframes pop { from { transform: scale(.4); } }
   @keyframes shake { 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
   .row2 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .row2 > :global(.btn) { flex: 1 1 auto; }
+  .row2 > :global(.btn), .row2 > :global(.gated) { flex: 1 1 auto; }
   .fhn { margin: 0; color: var(--muted); font-size: var(--fs-meta); text-align: center; }
   .row2 .hint { flex: 1 1 100%; text-align: center; }
   .dnd { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--r-card); background: var(--surface); color: var(--muted); font-size: var(--fs-meta); }
@@ -414,7 +418,7 @@
   .pn[aria-pressed='true'] { border-color: color-mix(in srgb, var(--live) 55%, var(--line)); background: color-mix(in srgb, var(--live) 10%, var(--bg)); }
   .pn[aria-pressed='true'] :global(.icon:last-child) { color: var(--live); }
   .pins > .btn { justify-self: end; }
-  .dk { position: relative; }
+  .deck :global(.dk) { position: relative; }
   .pinb { position: absolute; top: 6px; right: 7px; color: var(--muted); }
   .tl { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); text-align: left; }
   .tl b { font-weight: 600; font-size: 13px; }
