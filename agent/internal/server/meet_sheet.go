@@ -133,7 +133,12 @@ func sheetCompose(frames []sheetFrame, moment int) *image.RGBA {
 		if err != nil {
 			img = image.NewRGBA(image.Rect(0, 0, 16, 9))
 		}
-		t := notesTile(img, sheetLabel(i+1, f.off))
+		label := sheetLabel(i+1, f.off)
+		if len(frames) == 1 {
+			// alike frames are dropped, so one frame means the screen didn't change in the whole window
+			label = fmt.Sprintf("1  still -%d s to +%d s", int(sheetBefore/time.Second), int(sheetAfter/time.Second))
+		}
+		t := notesTile(img, label)
 		at := sheetTileAt(i)
 		draw.Draw(sheet, t.Rect.Add(at), t, image.Point{}, draw.Src)
 		if i == moment {
