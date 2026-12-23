@@ -8,7 +8,7 @@ import { FEATURES, FEATURE_UI, featuresHere } from '../src/lib/features';
 import {
   ALWAYS_ON, EVERYDAY, FEATURE_GROUPS, NOTES, QUICK_PICKS, ROW_FEATURES, SHOWN, chosenOf, featuresPage, missingOf, groupOf, groupState, groupsHere, isOn, notesOf,
   partWords, partsOf, pickOf, rowNeeded, sameSet, setsUp, setupChanges, shownById, shownChanges, shownHere, shownNotes, shownOf, sidebar,
-  startChoice, toggleGroup, turnAll, WHOLE,
+  startChoice, toggleGroup, turnAll, WHOLE, NO_PAGE, hasPage,
 } from '../src/lib/featuregroups';
 
 const ids = (gs: { id: string; features: { id: string }[] }[]) => Object.fromEntries(gs.map((g) => [g.id, g.features.map((f) => f.id)]));
@@ -206,15 +206,24 @@ describe('the sidebar', () => {
     expect(s.map((g) => g.id)).toEqual(['everyday', 'screens', 'desk', 'notes', 'voice', 'dev']);
     expect(s.find((g) => g.id === 'voice')!.features.map((f) => f.name)).toEqual(['Meetings']);
     expect(s[0]).toEqual({ id: 'everyday', name: 'Everyday', features: [
-      { id: 'clipboard', name: 'Clipboard', icon: 'clipboard' }, { id: 'files', name: 'Files and photos', icon: 'folder' },
+      { id: 'files', name: 'Files and photos', icon: 'folder' },
       { id: 'find', name: 'Find my devices', icon: 'radar' }, { id: 'media', name: 'Media', icon: 'music' }] });
+  });
+  test('a feature that is only a switch isn’t listed: it stays in Features, on', () => {
+    for (const id of NO_PAGE) {
+      expect(hasPage(id)).toBe(false);
+      expect(sidebar('windows', new Set()).flatMap((g) => g.features.map((f) => f.id))).not.toContain(id);
+      expect(featuresPage('windows', new Set()).on.flatMap((g) => g.features.map((f) => f.id))).toContain(id);
+    }
+    expect(hasPage('clip-history')).toBe(false);
+    expect(hasPage('files')).toBe(true);
   });
   test('a feature turned off goes; one partly on stays', () => {
     const before = sidebar('windows', new Set());
-    const after = sidebar('windows', set('clipboard', 'clip-history'));
-    expect(before[0].features.map((f) => f.id)).toContain('clipboard');
-    expect(after[0].features.map((f) => f.id)).not.toContain('clipboard');
-    expect(sidebar('windows', set('clipboard'))[0].features.map((f) => f.id)).toContain('clipboard');
+    const after = sidebar('windows', set('files', 'screenshots', 'pc-shots'));
+    expect(before[0].features.map((f) => f.id)).toContain('files');
+    expect(after[0].features.map((f) => f.id)).not.toContain('files');
+    expect(sidebar('windows', set('files'))[0].features.map((f) => f.id)).toContain('files');
     expect(sidebar('windows', new Set(winIds))).toEqual([]);
   });
   test('a Mac and Linux list only what they have', () => {

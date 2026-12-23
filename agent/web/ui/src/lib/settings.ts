@@ -5,7 +5,7 @@
 // feature is on that feature's page: "feature pages" below).
 
 import { FEATURE_UI, featureIds, featuresHere } from './features';
-import { ALWAYS_ON, WHOLE, partWords, partsOf, shownHere, shownOf } from './featuregroups';
+import { ALWAYS_ON, WHOLE, hasPage, partWords, partsOf, shownHere, shownOf } from './featuregroups';
 
 export interface SettingsHost { mac: boolean; Here: string; login: string; hello: string; osName?: string; os?: string }
 
@@ -173,7 +173,6 @@ function allItems(h: SettingsHost): SettingsItem[] {
       { cat: 'sync', label: 'Meeting wake-up', anchor: 'i-wake', words: 'calendar meeting call ready idle work wake me before built in', feat: 'calendar' }] : []),
     { cat: 'sync', label: 'Phone left home', anchor: 'c-left', words: 'left behind wifi away notice device leaves home tell me built in', feat: 'automation' },
     { cat: 'sync', label: 'Left behind and low battery', anchor: 'b-left', words: 'left behind battery alerts low alert forget phone built in', feat: 'automation' },
-    { cat: 'clips', label: 'Clipboard history', anchor: 'clip-history', words: 'clips copy paste', feat: 'clip-history' },
     { cat: 'modules', label: 'Sync codes', anchor: 'clip-codes', words: 'otp one-time code sms 2fa island copy', feat: 'notifications' },
     { cat: 'clips', label: 'Save files to', anchor: 'files-folder', words: 'folder downloads save where received photos screenshots taildrop drive change', feat: 'files' },
     { cat: 'notes', label: 'Vault folder', anchor: 'n-dir', words: 'notes folder location obsidian documents google drive backup cloud', feat: 'notes' },
@@ -285,7 +284,7 @@ export function catOf(anchor: string, items: SettingsItem[] = []): string {
 
 // ---- feature pages (Settings → Features → a feature) ----
 // Every setting whose index item names a feature (feat, one of the agent's switches: a part) lives on the page of the
-// feature shown for it (lib/featuregroups.ts shownOf: Clipboard history's rows are on Clipboard's page), and nowhere
+// feature shown for it (lib/featuregroups.ts shownOf: Dictation's rows are on Voice's page), and nowhere
 // else; the rest stay in their sections. A section left with nothing isn't listed, and its id still opens where its
 // rows went. Pages are ids too: a section's id, or "feature:<id>" for a shown feature's page; an old part's page id
 // opens its feature's page at that part. A part this computer doesn't have (featuresHere: Linux has no island,
@@ -385,7 +384,7 @@ export function placeOf(to: string, items: SettingsItem[], here: Set<string>): {
   to = RENAMED[to] || to;
   const part = pageFeature(to) || (to.startsWith('feature-') && !items.some((i) => i.anchor === to) ? to.slice(8) : '');
   if (part) {
-    if (!shownIn(part, here)) return { page: 'features', anchor: `feature-${shownOf(part)}` };
+    if (!shownIn(part, here) || !hasPage(part)) return { page: 'features', anchor: `feature-${shownOf(part)}` };
     const own = shownOf(part);
     return { page: featurePage(own), anchor: part === own ? '' : partAnchor(part, here) };
   }
@@ -441,7 +440,6 @@ export const PARTS: SettingsPart[] = [
   { cat: 'modules', key: 'modules', feats: ['calls', 'notifications'] },
   { cat: 'island', key: 'island', feats: ['island'] },
   { cat: 'sync', key: 'Automations', feats: ['automation', 'calendar'] },
-  { cat: 'clips', key: 'clipboard', feats: ['clip-history'] },
   { cat: 'clips', key: 'FilesSettings', feats: ['files'] },
   { cat: 'notes', key: 'NotesSettings', feats: ['notes'] },
   { cat: 'ai', key: 'AgentSettings', feats: ['agents'] },

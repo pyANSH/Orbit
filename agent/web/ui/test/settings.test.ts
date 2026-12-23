@@ -69,7 +69,7 @@ describe('deep links', () => {
     const at = (to: string) => { const p = placeOf(to, win, hereOf(HOSTS[0][1])); return p.anchor ? `${p.page}#${p.anchor}` : p.page; };
     for (const [to, want] of [['pair', 'pair'], ['paired', 'paired'], ['perms', 'perms'], ['modules', 'features'], ['lock', 'perms#lock'], ['lock-orbit', ''],
       ['labs', 'feature:agents'], ['island', 'feature:island'], ['dev', 'features'], ['pc', 'general#pc'], ['quick', 'feature:quick-search#quick'], ['look', 'look'],
-      ['dnd', 'misc#dnd'], ['dnd-apps', 'misc#dnd'], ['y-dnd', 'misc#dnd'], ['clips', 'features'], ['shots', 'feature:files'], ['pcshots', 'feature:files'], ['conn', 'conn'], ['about', 'about'],
+      ['dnd', 'misc#dnd'], ['dnd-apps', 'misc#dnd'], ['y-dnd', 'misc#dnd'], ['clips', 'feature:files'], ['shots', 'feature:files'], ['pcshots', 'feature:files'], ['conn', 'conn'], ['about', 'about'],
       ['notes', 'feature:notes'], ['popups', 'feature:notifications'], ['popups-inorbit', 'feature:notifications'], ['popups-quiet', 'misc#popups-quiet'],
       ['i-media', 'feature:island#i-media'], ['i-meet', 'feature:automation#i-meet'], ['labs-iospush', 'feature:agents'], ['m-calls', 'feature:calls#m-calls']]) expect(at(to), to).toBe(want);
   });

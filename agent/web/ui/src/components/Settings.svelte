@@ -25,7 +25,6 @@
   import VoiceSettings from './VoiceSettings.svelte'; // voice commands (PROTOCOL 49)
   import MeetingSettings from './MeetingSettings.svelte';
   import CodesRow from './CodesRow.svelte'; // codes from phones' messages
-  import ClipSettings from './ClipSettings.svelte'; // PROTOCOL 27
   import FilesSettings from './FilesSettings.svelte'; // where files are saved
   import KeySettings from './KeySettings.svelte'; // every keyboard shortcut
   import MiscSettings from './MiscSettings.svelte'; // Do Not Disturb, quiet hours
@@ -61,7 +60,7 @@
   import FeaturePage from './FeaturePage.svelte'; // a feature's own page, with all of its settings
   import { feats, flipFeature, master, masters, onPage, offNow, setFeature, switchShown, turnRest } from '../lib/features.svelte';
   import { FEATURE_ICON, FEATURE_UI, offOf } from '../lib/features';
-  import { FEATURE_GROUPS, WHOLE, groupOf, isOn, missingOf, partWords, setsUp, shownHere, sidebar } from '../lib/featuregroups'; // feature pages, their groups, the sidebar
+  import { FEATURE_GROUPS, WHOLE, groupOf, hasPage, isOn, missingOf, partWords, setsUp, shownHere, sidebar } from '../lib/featuregroups'; // feature pages, their groups, the sidebar
 
   let cfg = $state<Config | null>(null), cfgErr = $state('');
   let conn = $state<any>(null), hidden = $state<Device[] | null>(null), shell = $state<any>(null);
@@ -372,7 +371,7 @@
   // open: a search result, on the page it's on now; a feature's row on the Features page opens the feature's page
   function open(it: SettingsItem) {
     const f = it.cat === 'features' && it.anchor?.startsWith('feature-') ? it.anchor.slice(8) : '';
-    if (f && shownList.some((x) => x.id === f)) go(featurePage(f));
+    if (f && shownList.some((x) => x.id === f) && hasPage(f)) go(featurePage(f));
     else go(homeOf(it, here), it.anchor || '');
   }
   // back from a feature's page: the Features page, at that feature's row
@@ -579,7 +578,6 @@
   {:else if k === 'modules'}{@render modules()}
   {:else if k === 'island'}{@render island()}
   {:else if k === 'Automations'}<Automations />
-  {:else if k === 'clipboard'}{@render clipboard()}
   {:else if k === 'FilesSettings'}<FilesSettings />
   {:else if k === 'OwnCommands'}<OwnCommands />
   {:else if k === 'MiscSettings'}<MiscSettings />
@@ -907,12 +905,6 @@
       {:else}<span class="pill" class:on={conn?.bt?.active}>{conn?.bt?.active ? 'On' : 'Off'}</span>{/if}</div>
     {#if host.lanHint}<div class="row"><small class="grow">{host.lanHint}</small></div>{/if}
   </div>
-{/snippet}
-
-<!-- clipboard history, copied images and codes on the island (PROTOCOL 27) -->
-{#snippet clipboard()}
-  <h3 class="label first" id="s-clips">Clipboard</h3>
-  <ClipSettings />
 {/snippet}
 
 {#snippet lock()}

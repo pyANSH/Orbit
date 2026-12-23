@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { ANCHOR_CAT, RENAMED, CATS, PARTS, WIN_ONLY, catOff, featureAnchors, featurePage, heirs, hereOf, homeOf, itemOff, keyShown, movedAnchors, offAnchors, offPlace, pageFeature, pageMarks, pagePlan, pageParts,
   partSwitches, placeOf, searchPages, searchSettings, sectionGone, sectionPage, settingsItems, switchAnchors, type SettingsHost, type SettingsItem } from '../src/lib/settings';
-import { ALWAYS_ON, WHOLE, partsOf, shownHere, shownOf } from '../src/lib/featuregroups';
+import { ALWAYS_ON, WHOLE, hasPage, partsOf, shownHere, shownOf } from '../src/lib/featuregroups';
 import { FEATURES, FEATURE_ICON, FEATURE_UI, featuresHere } from '../src/lib/features';
 import { FIRST, HIDE, markRows, type RowEl } from '../src/lib/pagerows';
 
@@ -425,8 +425,8 @@ describe.each([['Windows', WIN, win], ['Mac', MAC, mac], ['Linux', LINUX, linux]
       const p = placeOf(featurePage(f.id), items, here);
       if (ALWAYS_ON.includes(f.id)) { expect(p, f.id).toEqual({ page: 'features', anchor: '' }); continue; } // no page of its own
       const has = partsOf(shownOf(f.id)).some((x) => here.has(x)); // Media on a PC: its sync part is here
-      expect(p.page, f.id).toBe(has ? featurePage(shownOf(f.id)) : 'features');
-      if (has) expect(placeOf(`feature-${f.id}`, items, here).page, f.id).toBe(f.id === shownOf(f.id) ? 'features' : p.page);
+      expect(p.page, f.id).toBe(has && hasPage(f.id) ? featurePage(shownOf(f.id)) : 'features');
+      if (has && hasPage(f.id)) expect(placeOf(`feature-${f.id}`, items, here).page, f.id).toBe(f.id === shownOf(f.id) ? 'features' : p.page);
     }
   });
 });
@@ -500,7 +500,7 @@ describe('one switch per page', () => {
 // power (38 to 13), Notes and AI agents kept the few rows people use.
 const COUNTS = {
   features: 18, general: 4, control: 21, look: 3, privacy: 4, perms: 3, misc: 3, keys: 2, file: 3, pair: 3, paired: 2, conn: 4, about: 4,
-  'feature:clipboard': 1, 'feature:files': 1, 'feature:notifications': 2, 'feature:find': 0, 'feature:media': 0,
+  'feature:clipboard': 0, 'feature:files': 1, 'feature:notifications': 2, 'feature:find': 0, 'feature:media': 0,
   'feature:screen': 6, 'feature:voice': 16, 'feature:automation': 5, 'feature:calls': 1, 'feature:island': 3, 'feature:quick-search': 2,
   'feature:notes': 2, 'feature:meetings': 7, 'feature:agents': 16,
   'feature:music': 4, 'feature:coding': 13, 'feature:home': 12, 'feature:commands': 4,
@@ -510,7 +510,7 @@ describe('feature pages: what moved (Windows)', () => {
     const gone = CATS.filter((c) => sectionGone(c.id, win, here)).map((c) => `${c.id} → ${sectionPage(c.id, win, here)}`);
     expect(gone).toEqual([
       'saver → feature:coding', 'screen → feature:screen', 'modules → features', 'island → feature:island', 'sync → feature:automation',
-      'clips → features', 'notes → feature:notes', 'ai → feature:agents', 'integrations → features',
+      'clips → feature:files', 'notes → feature:notes', 'ai → feature:agents', 'integrations → features',
     ]);
     expect(heirs('modules', win, here)).toEqual(['calls', 'notifications']);
     expect(heirs('integrations', win, here)).toEqual(['voice', 'meetings', 'coding', 'home', 'commands']); // shown features: Voice took voice, dictation and Ask Claude
@@ -627,7 +627,7 @@ describe('feature pages: the page keeps its own rows', () => {
 // ---- shown features of several parts (lib/featuregroups.ts): one page for all of a feature's parts ----
 describe('a feature of several parts', () => {
   test('its page: each part’s own switch above that part’s rows (Settings draws one of a part with a settings row only while it’s off)', () => {
-    expect(pagePlan('feature:clipboard', win, here)).toEqual(['clipboard']);
+    expect(pagePlan('feature:clipboard', win, here)).toEqual([]); // only a switch, in Features (NO_PAGE)
     expect(pagePlan('feature:files', win, here)).toEqual(['FilesSettings']);
     expect(pagePlan('feature:find', win, here)).toEqual([]); // its switch is all of it
     expect(pagePlan('feature:screen', win, here)).toEqual(['PhoneAppSettings', 'screenSharing', 'ShareMouse']); // one switch for all of it;
@@ -661,13 +661,13 @@ describe('a feature of several parts', () => {
     const at = (to: string) => { const p = placeOf(to, win, here); return `${p.page}#${p.anchor}`; };
     expect(['feature:clip-history', 'feature-clip-history', 'feature:dictation', 'feature-dictation', 'feature:sharemouse', 'feature:phone-screen',
       'feature:alerts', 'feature:calendar', 'feature:sync', 'feature:screenshots', 'feature:pc-shots', 'feature:clipboard', 'feature-clipboard'].map(at)).toEqual([
-      'feature:clipboard#', 'feature:clipboard#', 'feature:voice#', 'feature:voice#',
+      'features#feature-clipboard', 'features#feature-clipboard', 'feature:voice#', 'feature:voice#',
       'feature:screen#', 'feature:screen#', 'feature:find#', 'feature:automation#',
-      'feature:media#', 'feature:files#', 'feature:files#', 'feature:clipboard#', 'features#feature-clipboard',
+      'feature:media#', 'feature:files#', 'feature:files#', 'features#feature-clipboard', 'features#feature-clipboard',
     ]);
     expect(['share-how', 'phone-apps', 'c-left', 'i-meet', 'voice-dictate-hold', 'clip-images', 'y-dnd', 'sync', 'clips', 'screen'].map(at)).toEqual([
       'feature:screen#share-how', 'feature:screen#phone-apps', 'feature:automation#c-left', 'feature:automation#i-meet', 'keys#',
-      'feature:clipboard#', 'misc#dnd', 'feature:automation#', 'features#', 'feature:screen#',
+      'features#feature-clipboard', 'misc#dnd', 'feature:automation#', 'feature:files#', 'feature:screen#',
     ]);
   });
   test('a row of a part that is off opens its feature’s page at that part’s switch', () => {
@@ -683,7 +683,7 @@ describe('a feature of several parts', () => {
       expect(hits.find((h) => h.page === 'features')?.items.map((i) => i.anchor), q).toContain(`feature-${pageFeature(page)}`);
       for (const a of anchors) expect(hits.find((h) => h.page === page)?.items.map((i) => i.anchor), `${q}: ${a}`).toContain(a);
     };
-    has('clipboard history', 'feature:clipboard', ['clip-history']);
+    expect(searchPages('clipboard history', win, here).find((h) => h.page === 'features')?.items.map((i) => i.anchor)).toContain('feature-clipboard');
     has('dictation', 'feature:voice', ['voice-dictate']);
     has('shared mouse', 'feature:screen', ['share-arrange']);
     has('phone screen', 'feature:screen', []);

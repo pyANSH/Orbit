@@ -140,10 +140,16 @@ export function turnAll(g: GroupHere, off: Set<string>, on: boolean): { features
   return { features: fs.map((f) => f.id), changes: fs.flatMap((f) => shownChanges(f, off, on)) };
 }
 
-// ---- the sidebar (Settings.svelte): the shown features that are on, under their groups ----
+// NO_PAGE: the shown features that are only a switch on this dashboard: their row in Features has no arrow, the
+// sidebar doesn't list them, and a link to their page opens their row in Features.
+export const NO_PAGE = new Set(['clipboard']);
+export const hasPage = (id: string) => !NO_PAGE.has(shownOf(id));
+
+// ---- the sidebar (Settings.svelte): the shown features that are on and have a page, under their groups ----
 export interface SideGroup { id: string; name: string; features: { id: string; name: string; icon: string }[] }
 export function sidebar(os: string, off: Set<string>): SideGroup[] {
-  return featuresPage(os, off).on.map((g) => ({ id: g.id, name: g.name, features: g.features.map((f) => ({ id: f.id, name: f.name, icon: f.icon })) }));
+  return featuresPage(os, off).on.map((g) => ({ id: g.id, name: g.name, features: g.features.filter((f) => hasPage(f.id)).map((f) => ({ id: f.id, name: f.name, icon: f.icon })) }))
+    .filter((g) => g.features.length > 0);
 }
 
 // ---- first-run setup: "What do you want to use Orbit for?" ----
