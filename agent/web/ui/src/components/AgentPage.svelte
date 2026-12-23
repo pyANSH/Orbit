@@ -3,13 +3,14 @@
   // An agent message, full page (docs/NOTES.md 6): an alert, a question the agent is waiting on, or a report — over
   // everything, one at a time ("1 of 3" when several wait). Questions: the answer buttons (keys 1–6), a text box
   // (Enter sends), the time left. Esc never drops anything: it puts the message away in the Agent inbox, where a
-  // question stays open. Urgent ones ("call me") say that the phones are ringing until this is answered or dismissed.
+  // question stays open. A form (several questions) shows them all with one Send (AgentForm). Urgent ones ("call me") say that the phones are ringing until this is answered or dismissed.
   import '../lib/md.css';
   import { onMount, tick, untrack } from 'svelte';
   import { fade, fly, scale } from 'svelte/transition';
   import Icon from './Icon.svelte';
+  import AgentForm from './AgentForm.svelte';
   import { ApiError } from '../lib/api';
-  import { RING_SECONDS, agents, answerMsg, byMsgId, callLine, countdown, dismissMsg, hurry, kindIcon, leaveAll, leavePage, levelOf, loadAgentMsgs, markRead, openInApp, optionKey, pageOrder, stateOf, waiting, when } from '../lib/agentmsg.svelte';
+  import { RING_SECONDS, agents, answerForm, answerMsg, byMsgId, callLine, countdown, dismissMsg, hurry, kindIcon, leaveAll, leavePage, levelOf, loadAgentMsgs, markRead, openInApp, optionKey, pageOrder, stateOf, waiting, when } from '../lib/agentmsg.svelte';
   import { renderMarkdown } from '../lib/markdown';
   import { openSheet, reduced, toast, ui } from '../lib/ui.svelte';
 
@@ -32,7 +33,8 @@
   const pos = $derived(order.indexOf(curId));
   const st = $derived(m ? stateOf(m, agents.now) : 'done');
   const open = $derived(!!m && waiting(m, agents.now));
-  const html = $derived(m?.body ? renderMarkdown(m.body) : '');
+  // a form's body is written for apps without forms: the page shows the agent's own text and the questions instead
+  const html = $derived(m?.questions ? (m.details ? renderMarkdown(m.details) : '') : m?.body ? renderMarkdown(m.body) : '');
   const left = $derived(m && open ? countdown(m.expires, agents.now) : '');
   const ring = $derived(m ? callLine(m, agents.now) : null);
   const ringing = $derived(!!ring);
@@ -47,7 +49,7 @@
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); later(); return; }
       if (e.key === 'Tab') { trap(e); return; }
       const typing = ['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName);
-      if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && m && open && !busy) {
+      if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && m && open && !busy && !m.questions) {
         const i = optionKey(e.key, m.options);
         if (i >= 0) { e.preventDefault(); e.stopPropagation(); answer(m.options![i]); return; }
       }
@@ -80,6 +82,14 @@
     const cur = m;
     try { await answerMsg(cur.id, v); done(cur.id, `Sent to ${cur.agent}`, v.length > 80 ? `${v.slice(0, 79)}…` : v); }
     catch (e) { err = (e as ApiError).status === 409 ? 'This question isn’t open anymore.' : (e as Error).message; if ((e as ApiError).status === 409 || (e as ApiError).status === 404) loadAgentMsgs(); }
+    finally { busy = ''; }
+  }
+  async function sendForm(answers: string[]) {
+    if (!m || busy) return;
+    busy = 'form'; err = '';
+    const cur = m;
+    try { await answerForm(cur.id, answers); done(cur.id, `Sent to ${cur.agent}`, `${answers.length} answers`); }
+    catch (e) { err = (e as ApiError).status === 409 ? (e as Error).message || 'This question isn’t open anymore.' : (e as Error).message; if ((e as ApiError).status === 409 || (e as ApiError).status === 404) loadAgentMsgs(); }
     finally { busy = ''; }
   }
   async function dismiss() {
@@ -160,7 +170,9 @@
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
           {#if html}<div class="md" id="ap-b" onclick={click}>{@html html}</div>{/if}
 
-          {#if m.kind === 'question' && open}
+          {#if m.kind === 'question' && open && m.questions}
+            <AgentForm questions={m.questions} agent={m.agent} busy={busy === 'form'} onsend={sendForm} />
+          {:else if m.kind === 'question' && open}
             <div class="ans">
               {#if m.options?.length}
                 <div class="opts" class:two={m.options.length === 2} role="group" aria-label="Answers">
@@ -179,6 +191,11 @@
                 </form>
                 <p class="hint keys"><kbd>Enter</kbd> sends · <kbd>Shift</kbd> <kbd>Enter</kbd> new line</p>
               {/if}
+            </div>
+          {:else if m.kind === 'question' && st === 'answered' && m.questions}
+            <div class="res answered"><Icon name="check_circle" size={16} />
+              <div>Answered{m.answeredBy ? ` on ${m.answeredBy}` : ''}:
+                <ol class="fa">{#each m.questions as q, i (i)}<li>{q.question} <b>{m.answers?.[i] ? `“${m.answers[i]}”` : 'not answered'}</b></li>{/each}</ol></div>
             </div>
           {:else if m.kind === 'question'}
             <p class="res {st}"><Icon name={st === 'answered' ? 'check_circle' : st === 'expired' ? 'clock' : 'close'} size={16} />
@@ -272,6 +289,7 @@
   .res :global(svg) { margin-top: 2px; }
   .res b { color: var(--text); font-weight: 600; }
   .res.answered :global(svg) { color: var(--live); }
+  .fa { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
   .foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; padding-top: 16px; border-top: 1px solid var(--line); }
   .left { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; }
   .left b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }

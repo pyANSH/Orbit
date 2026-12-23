@@ -19,7 +19,11 @@ export interface AgentMsg {
   tool?: string; // a permission request from an agent's hook (PROTOCOL 42.2): the tool
   session?: string; // the live session it came from, when Orbit knows (PROTOCOL 42): the control screen's card for it
   open?: AgentOpen; // the agent's chat in its app, to go back to (PROTOCOL 42.6): "Open in T3 Code"
+  // A form (PROTOCOL 61): several questions answered together. details is the agent's own text (body is written for
+  // apps without forms); answers: one per question once answered ('' = not answered, from an app without forms).
+  questions?: AgentQuestion[]; details?: string; answers?: string[];
 }
+export interface AgentQuestion { question: string; details?: string; options: string[]; allowText: boolean }
 // AgentOpen: what the PC opens for "Open in T3 Code". The PC builds the link itself; the dashboard only shows the label.
 export interface AgentOpen { kind: string; label: string; web?: string }
 // OPEN_KINDS: the apps the PC can open (its own table, PROTOCOL 42.6), with their default label.
@@ -42,6 +46,18 @@ const str = (v: unknown, max = 200000) => (typeof v === 'string' ? v.slice(0, ma
 const time = (v: unknown) => (typeof v === 'string' && !v.startsWith('0001-') && !isNaN(Date.parse(v)) ? v : ''); // Go's zero time = none
 export const ms = (iso: string | undefined) => (iso ? Date.parse(iso) || 0 : 0);
 
+// normQuestions: a form's questions → well-formed ones (at most 8), or undefined for an ordinary question.
+export function normQuestions(v: unknown): AgentQuestion[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = v.slice(0, 8).flatMap((x): AgentQuestion[] => {
+    const q = x as Record<string, unknown> | null;
+    if (!q || typeof q !== 'object' || !str(q.question, 300).trim()) return [];
+    const options = Array.isArray(q.options) ? q.options.filter((o): o is string => typeof o === 'string' && !!o.trim()).slice(0, 6) : [];
+    return [{ question: str(q.question, 300), ...(str(q.details, 2000) ? { details: str(q.details, 2000) } : {}), options, allowText: q.allowText === true || !options.length }];
+  });
+  return out.length ? out : undefined;
+}
+
 // normMsg: one message as the agent sends it → a well-formed AgentMsg, or null when it isn't one.
 export function normMsg(v: unknown): AgentMsg | null {
   const m = v as Record<string, unknown> | null;
@@ -58,7 +74,13 @@ export function normMsg(v: unknown): AgentMsg | null {
     ...(str(m.tool, 80) ? { tool: str(m.tool, 80) } : {}),
     ...(str(m.session, 200) ? { session: str(m.session, 200) } : {}),
     ...(normOpen(m.open) ? { open: normOpen(m.open) } : {}),
+    ...(kind === 'question' && normQuestions(m.questions) ? { questions: normQuestions(m.questions), details: str(m.details), answers: Array.isArray(m.answers) ? m.answers.map((a) => str(a, 4000)) : [] } : {}),
   };
+}
+
+// formReady: every question of a form has an answer (a button picked, or text typed where it's allowed).
+export function formReady(qs: AgentQuestion[], answers: string[]): boolean {
+  return qs.length > 0 && qs.every((q, i) => { const a = (answers[i] || '').trim(); return !!a && (q.allowText || q.options.includes(a)); });
 }
 export const normList = (v: unknown): AgentMsg[] => sortNewest((Array.isArray(v) ? v : []).map(normMsg).filter((m): m is AgentMsg => !!m));
 export const sortNewest = (l: AgentMsg[]) => [...l].sort((a, b) => ms(b.created) - ms(a.created) || (a.id < b.id ? 1 : -1));
@@ -218,6 +240,8 @@ export const leaveAll = () => { agents.queue = []; agents.pinned = ''; };
 
 const put = (m: AgentMsg | null) => { if (m) { agents.list = upsert(agents.list, m); agents.unread = unreadCount(agents.list); } return m; };
 export const answerMsg = async (id: string, answer: string) => put(normMsg(await post(`/api/agent/messages/${enc(id)}/answer`, { answer })));
+// answerForm: a form's answers, one per question, sent together.
+export const answerForm = async (id: string, answers: string[]) => put(normMsg(await post(`/api/agent/messages/${enc(id)}/answer`, { answers: answers.map((a) => a.trim()) })));
 // openInApp: the PC opens the agent's chat in its app (wakes the screen; a locked PC opens it after sign-in). → the line to show.
 export async function openInApp(id: string): Promise<string> {
   const r = await post(`/api/agent/messages/${enc(id)}/open`, {});
