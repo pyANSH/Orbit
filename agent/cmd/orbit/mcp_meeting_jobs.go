@@ -47,8 +47,10 @@ var mcpMeetingJobTools = []map[string]any{
 		"partial or failed, with a short summary, links (the pull request) and each issue's state. Anything unclear " +
 		"(a product decision, a missing account, a design choice) is needs-human: never guess. On done, partial or " +
 		"failed the user is told. A hand-off that ended partial or failed may be updated too (working takes it back), " +
-		"so the agent that did the rest can say so. Always end a run with a done, partial or failed update: one that " +
-		"ends without it leaves the hand-off showing as still with an agent.",
+		"so the agent that did the rest can say so. Call it as you go, not only at the end: a working update with " +
+		"each issue's state as it gets fixed, and tasks to tick each task of the meeting note's \"## Tasks\" list as " +
+		"soon as it is done (a task whose issues are all fixed or skipped is ticked by itself). Always end a run with " +
+		"a done, partial or failed update: one that ends without it leaves the hand-off showing as still with an agent.",
 		"inputSchema": schema(map[string]any{
 			"id":      str("The hand-off's id (from meeting_job_take)."),
 			"state":   map[string]any{"type": "string", "enum": jobStates},
@@ -60,6 +62,12 @@ var mcpMeetingJobTools = []map[string]any{
 					"state": map[string]any{"type": "string", "enum": jobIssueStates},
 					"note":  str("One line: what was changed, or why not.")},
 					"required": []string{"n", "state"}}},
+			"tasks": map[string]any{"type": "array", "description": "Tasks of the meeting note's \"## Tasks\" checklist to tick " +
+				"(done: true) or untick, by their number in that list counting from 1. Only the box changes.",
+				"items": map[string]any{"type": "object", "properties": map[string]any{
+					"n":    map[string]any{"type": "integer", "minimum": 1},
+					"done": map[string]any{"type": "boolean"}},
+					"required": []string{"n", "done"}}},
 		}, "id", "state")},
 }
 
@@ -256,6 +264,11 @@ func (s *mcpServer) meetingJobTake(ctx context.Context, raw json.RawMessage) (st
 	return out.String(), nil
 }
 
+type jobTask struct {
+	N    int  `json:"n"`
+	Done bool `json:"done"`
+}
+
 type jobIssue struct {
 	N     int    `json:"n"`
 	State string `json:"state"`
@@ -269,6 +282,7 @@ func (s *mcpServer) meetingJobUpdate(ctx context.Context, raw json.RawMessage) (
 		Summary string     `json:"summary"`
 		Links   []string   `json:"links"`
 		Issues  []jobIssue `json:"issues"`
+		Tasks   []jobTask  `json:"tasks"`
 	}
 	if err := args(raw, &a); err != nil {
 		return "", err
@@ -287,7 +301,15 @@ func (s *mcpServer) meetingJobUpdate(ctx context.Context, raw json.RawMessage) (
 			return "", fmt.Errorf("issue %d: state is fixed, skipped, needs-human or open", i.N)
 		}
 	}
+	for _, t := range a.Tasks {
+		if t.N < 1 {
+			return "", errors.New("each task needs its number n (1 or more, as the note's Tasks list counts them)")
+		}
+	}
 	body := map[string]any{"id": a.ID, "state": a.State}
+	if len(a.Tasks) > 0 {
+		body["tasks"] = a.Tasks
+	}
 	if a.Summary != "" {
 		body["summary"] = a.Summary
 	}
@@ -304,8 +326,39 @@ func (s *mcpServer) meetingJobUpdate(ctx context.Context, raw json.RawMessage) (
 	if st != http.StatusOK {
 		return "", jobRefusal(st, b)
 	}
+	said := "Saved as " + a.State + ". The user is told."
 	if a.State == "working" {
-		return "Saved: still working on it.", nil
+		said = "Saved: still working on it."
 	}
-	return "Saved as " + a.State + ". The user is told.", nil
+	return said + tasksSaid(b), nil
+}
+
+// tasksSaid is what an update's answer says of the note's tasks: those ticked and unticked, and why one wasn't.
+func tasksSaid(b []byte) string {
+	var r struct {
+		Ticked    []int  `json:"ticked"`
+		Unticked  []int  `json:"unticked"`
+		TasksNote string `json:"tasksNote"`
+	}
+	if json.Unmarshal(b, &r) != nil {
+		return ""
+	}
+	nums := func(l []int) string {
+		s := make([]string, len(l))
+		for i, n := range l {
+			s[i] = fmt.Sprint(n)
+		}
+		return strings.Join(s, ", ")
+	}
+	out := ""
+	if len(r.Ticked) > 0 {
+		out += " Ticked in the note's Tasks: " + nums(r.Ticked) + "."
+	}
+	if len(r.Unticked) > 0 {
+		out += " Unticked: " + nums(r.Unticked) + "."
+	}
+	if r.TasksNote != "" {
+		out += " " + r.TasksNote
+	}
+	return out
 }

@@ -46,7 +46,7 @@ import (
 //	POST /api/meeting/jobs/settle     (local) {id, do: done|again|dismiss} → job (a partial or failed one)
 //	GET  /api/meeting/jobs            (local) [?state=waiting|all] → {jobs}
 //	POST /api/meeting/jobs/take       (local) {id?, by} → {id, brief, folder}; 409 none waiting, or taken
-//	POST /api/meeting/jobs/update     (local) {id, state, summary?, links?, issues?} → job
+//	POST /api/meeting/jobs/update     (local) {id, state, summary?, links?, issues?, tasks?} → job (+ ticked, unticked)
 //	GET  /api/x/v1/meeting/jobs, POST /api/x/v1/meeting/jobs/take, /update: the same for Orbit's MCP server (its token)
 
 const (
@@ -57,6 +57,7 @@ const (
 	jobNote      = 1000
 	jobLinks     = 10
 	jobIssues    = 200
+	jobTasksMax  = 500 // tasks one update may set
 	jobBriefText = 200 << 10 // bytes of notes or report put in a brief
 )
 
@@ -796,6 +797,11 @@ func (s *Server) jobsSettle(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, recErr(err).Error())
 		return
 	}
+	if in.Do == "done" { // Mark done: every task of the note's list ticked
+		if _, err := v.jobTasks(j.dir, nil); err != nil && !errors.Is(err, errNoTasks) {
+			logf("meeting routines: couldn't tick the note's tasks: %v", recErr(err))
+		}
+	}
 	logf("meeting routines: the user settled a hand-off (%s)", in.Do)
 	v.s.events.PublishLocal("meeting-jobs", map[string]string{"id": j.ID, "state": j.State})
 	writeJSON(w, http.StatusOK, j.view())
@@ -891,9 +897,20 @@ func (s *Server) jobsUpdate(w http.ResponseWriter, r *http.Request) {
 		Summary *string    `json:"summary"`
 		Links   []string   `json:"links"`
 		Issues  []jobIssue `json:"issues"`
+		Tasks   []jobTask  `json:"tasks"`
 	}
 	if !decode(w, r, &in) {
 		return
+	}
+	if len(in.Tasks) > jobTasksMax {
+		writeErr(w, http.StatusBadRequest, fmt.Sprintf("at most %d tasks", jobTasksMax))
+		return
+	}
+	for _, t := range in.Tasks {
+		if t.N < 1 {
+			writeErr(w, http.StatusBadRequest, "each task needs its number n (1 or more, as the note's Tasks list counts them)")
+			return
+		}
 	}
 	switch in.State {
 	case jobWorking, jobDone, jobPartial, jobFailed:
@@ -965,12 +982,73 @@ func (s *Server) jobsUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, recErr(err).Error())
 		return
 	}
+	out := jobUpdated{meetJobView: j.view()}
+	if len(in.Tasks) > 0 || len(in.Issues) > 0 {
+		out.Ticked, out.Unticked, out.TasksNote = v.jobTasksUpdate(j, in.Tasks, in.Issues)
+	}
 	v.s.events.PublishLocal("meeting-jobs", map[string]string{"id": j.ID, "state": j.State})
 	if in.State != jobWorking {
 		logf("meeting routines: a hand-off is %s", j.State)
 		s.jobNotify(j)
 	}
-	writeJSON(w, http.StatusOK, j.view())
+	writeJSON(w, http.StatusOK, out)
+}
+
+// jobTask is an update's task: its number in the note's Tasks list and whether it is done.
+type jobTask struct {
+	N    int  `json:"n"`
+	Done bool `json:"done"`
+}
+
+// jobUpdated is an update's answer: the job, the note's tasks it ticked and unticked, and why a task asked for
+// wasn't changed.
+type jobUpdated struct {
+	meetJobView
+	Ticked    []int  `json:"ticked,omitempty"`
+	Unticked  []int  `json:"unticked,omitempty"`
+	TasksNote string `json:"tasksNote,omitempty"`
+}
+
+// jobTasksUpdate ticks the note's tasks for an update (meet_tasks.go): those it names, and each whose every issue is
+// now fixed or skipped (when the update says something of one of them). A task named wins over its issues.
+func (v *voiceState) jobTasksUpdate(j jobAt, set []jobTask, issues []jobIssue) (ticked, unticked []int, note string) {
+	var want map[int]bool
+	count := 0
+	changed, err := v.jobTasks(j.dir, func(tasks []noteTask) map[int]bool {
+		count = len(tasks)
+		want = tasksDoneBy(tasks, issues, j.Issues)
+		for _, t := range set {
+			want[t.N] = t.Done
+		}
+		return want
+	})
+	switch {
+	case errors.Is(err, errNoTasks):
+		if len(set) > 0 {
+			note = "The meeting's note has no Tasks list, so no task was ticked."
+		}
+		return nil, nil, note
+	case err != nil:
+		logf("meeting routines: couldn't tick the note's tasks: %v", recErr(err))
+		return nil, nil, "Couldn't tick the note's tasks: " + recErr(err).Error()
+	}
+	for _, n := range changed {
+		if want[n] {
+			ticked = append(ticked, n)
+		} else {
+			unticked = append(unticked, n)
+		}
+	}
+	var missing []string
+	for _, t := range set {
+		if t.N > count {
+			missing = append(missing, fmt.Sprint(t.N))
+		}
+	}
+	if len(missing) > 0 {
+		note = fmt.Sprintf("The note's Tasks list has %d tasks: no task %s.", count, strings.Join(missing, ", "))
+	}
+	return ticked, unticked, note
 }
 
 // jobLinksOf checks an update's links: http(s) URLs, at most jobLinks.

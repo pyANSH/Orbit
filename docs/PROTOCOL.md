@@ -8063,14 +8063,24 @@ POST /api/meeting/jobs/take {"id"?,"by"?} → {"id","brief" (handoff.md),"folder
      failed job (taken again). 409 "Nothing is waiting", or for an id that is taken (and heard of in the last 6 h),
      done or cancelled; 404 no such job
 POST /api/meeting/jobs/update {"id","state":"working"|"done"|"partial"|"failed","summary"?,"links"?:[http(s) URLs, ≤10],
-     "issues"?:[{"n","state","note"}]} → the list item. For a taken, partial or failed job (409 otherwise).
-     "working" keeps it taken (takes a partial or failed one back) and counts as word from the agent; issues are
-     merged by n.
+     "issues"?:[{"n","state","note"}],"tasks"?:[{"n","done"}] (≤500)} → the list item, with "ticked"?, "unticked"?
+     (task numbers) and "tasksNote"? (why a task asked for wasn't changed). For a taken, partial or failed job (409
+     otherwise). "working" keeps it taken (takes a partial or failed one back) and counts as word from the agent;
+     issues are merged by n.
 POST /api/meeting/jobs/cancel (local) {"id"} → the list item (409 when it has ended)
 POST /api/meeting/jobs/settle (local) {"id","do":"done"|"again"|"dismiss"} → the list item. Only for a partial or
-     failed job (409 otherwise). done: Mark done (state done); again: Send back to the agent (waiting, taken and done
+     failed job (409 otherwise). done: Mark done (state done, every task ticked); again: Send back to the agent (waiting, taken and done
      cleared, the issues keep their states, so a scheduled agent picks it up); dismiss: it no longer needs the user.
 ```
+
+**The note's tasks.** A test report's note ends with `## Tasks`: one `- [ ] …` line per piece of work, each ending
+in `(issue N)` or `(issues N, M)`. The section runs from the first `## Tasks` heading to the next `#` or `##`
+heading; a task is an unindented line `-`, `*` or `+`, a space, `[ ]`, `[x]` or `[X]`, then a space or the line's
+end, outside fenced code. Tasks are numbered from 1 in that order. An update ticks (`- [x]`) or unticks the tasks in
+`tasks`, and ticks each task one of whose issues the update names and whose every issue is now fixed or skipped (a
+task in `tasks` wins). Only the box's character changes; the note is written through the vault with the hash it was
+read with (read again when it changed meanwhile), so the user's edits are kept. A note with no Tasks list is left
+alone (`tasksNote` says so when tasks were asked for).
 
 The page shows a job's state the same way on the meetings list, the meeting and the Routines dialog: Waiting, With
 agent, Done 4 of 5, Done 4 of 5 · needs you (partial), Needs you (failed), Partly done 4 of 5 or Failed (dismissed),

@@ -155,6 +155,10 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 
 ### Fixed
 
+- **A test report's Tasks tick themselves as the work gets done.** The agent ticks each task of the note's
+  "## Tasks" list as soon as it's done (`meeting_job_update` `tasks`), a task is ticked when every issue it names is
+  fixed or skipped, and **Mark done** ticks them all. Only the box changes, so your own edits to the note stay. The
+  agent's steps now say to report as it goes and always end with a final done or partial update.
 - **Home header in a narrow window.** When the row of buttons doesn't fit beside the PC's name and "Live", it goes
   under them starting at the left, not pushed to the right.
 - **Meetings list: a meeting's length no longer runs over "Recording now".** "under a minute" was wider than its

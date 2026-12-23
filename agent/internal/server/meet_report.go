@@ -54,7 +54,8 @@ const reportAskTail = `Use only what was said or shown: never invent features, n
 	`(blocker, major, minor or polish) and the user story it belongs to. Also find the problems that were said but ` +
 	`not marked, in any words: not only "issue" or "bug", but anything that didn't do what they wanted, looked off, ` +
 	`confused them, or that they asked "why" about; number them after the marked ones, and never list a marked issue ` +
-	`twice. Then "## Tasks": a checklist ("- [ ] …") of the work to do. Last, a ` +
+	`twice. Then "## Tasks": a checklist ("- [ ] …") of the work to do, each task on one line ending in the ` +
+	`issues it settles, as "(issue 3)" or "(issues 3, 5)". Last, a ` +
 	"fenced ```json block with exactly this shape: " + `{"stories":[{"id":"S1","title":"","story":"","acceptance":[""]}],` +
 	`"issues":[{"n":1,"at":65,"title":"","severity":"minor","story":"S1","expected":"","actual":"","steps":[""],"shots":["issue-01-1-00-01-05.jpg"]}]}` +
 	` (at: the seconds into the recording when it was said, from its line's time; shots are file names). Nothing ` +
