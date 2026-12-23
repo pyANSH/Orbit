@@ -35,12 +35,12 @@ describe('the sidebar', () => {
     expect(sidebar(H)).toEqual([
       ['', ['Features']],
       ['Devices', ['Add a phone or PC', 'Paired devices', 'Connections']],
-      ['This PC', ['General', 'Appearance', 'Privacy mode & pause', 'Permissions', 'Miscellaneous', 'Keyboard shortcuts', 'Settings file']],
+      ['This PC', ['General', 'Appearance', 'Privacy mode', 'Permissions', 'Miscellaneous', 'Keyboard shortcuts', 'Settings file']],
       ['', ['About']],
     ]);
   });
   test('a Mac says This Mac', () => {
-    expect(sidebar(M)[2]).toEqual(['This Mac', ['General', 'Appearance', 'Privacy mode & pause', 'Permissions', 'Miscellaneous', 'Keyboard shortcuts', 'Settings file']]);
+    expect(sidebar(M)[2]).toEqual(['This Mac', ['General', 'Appearance', 'Privacy mode', 'Permissions', 'Miscellaneous', 'Keyboard shortcuts', 'Settings file']]);
     expect(sidebar(M).map(([g]) => g)).not.toContain('More');
   });
   test('Linux: the island’s section still has rows there, so More holds it', () => {
@@ -82,7 +82,7 @@ describe('deep links', () => {
     for (const a of Object.keys(RENAMED)) { expect(at(a), a).not.toBe(''); expect(win.some((i) => i.anchor === a), a).toBe(false); }
   });
   test('the new rows', () => {
-    for (const [to, cat] of [['privacy', 'privacy'], ['privacy-mode', 'privacy'], ['privacy-auto', 'privacy'], ['pause', 'privacy'],
+    for (const [to, cat] of [['privacy', 'privacy'], ['privacy-mode', 'privacy'], ['privacy-auto', 'privacy'], ['pause', 'features'],
       ['screen', 'screen'], ['screen-admin', 'screen'], ['ai', 'ai']]) expect(catOf(to, win), to).toBe(cat);
   });
   test('every row anchor is unique to one category', () => {

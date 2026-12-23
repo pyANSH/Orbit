@@ -402,7 +402,7 @@
   }
   function navVal(id: string) { // the narrow list shows a few current values, like a phone's settings
     if (id === 'paired') return !pairedState.list ? '' : pairedState.list.length ? String(pairedState.list.length) : 'None';
-    if (id === 'privacy') return !priv.v ? '' : priv.v.off ? 'Orbit is off' : priv.v.paused ? 'Paused' : priv.v.on ? 'On' : 'Off';
+    if (id === 'privacy') return !priv.v ? '' : priv.v.on ? 'On' : 'Off';
     if (id === 'saver') return saverState.on ? 'On' : 'Off';
     if (id === 'look') return th.mode === 'system' ? 'System' : th.mode === 'dark' ? 'Dark' : 'Light';
     if (id === 'about') return session.boot?.version || '';
@@ -474,6 +474,7 @@
 
 <Sheet title={!wide && cur ? (fid ? 'Features' : cur.label) : 'Settings'} onback={!wide && cur ? () => (fid ? backToFeatures() : go('')) : undefined} wide={wide}>
   <div class="st" class:wide bind:this={root}>
+    {@render pauseBar()}
     {#if wide || !cur}
       <nav class="nav" aria-label="Settings">
         <div class="sq">
@@ -685,11 +686,42 @@
   <HomeLook />
 {/snippet}
 
-<!-- Privacy mode, Pause Orbit (lib/privacy.svelte.ts) and the island in screen shares -->
+<!-- Privacy mode (lib/privacy.svelte.ts) and the island in screen shares -->
 {#snippet islandShare()}
   {#if cfg && allItems.some((i) => i.anchor === 'i-share')}
       <div class="row" id="s-i-share"><Icon name="monitor" /><span class="grow">Show the island in screen shares<small>Off: only you see the island and the call card. Screen shares, recordings and screenshots don’t.</small><small>With privacy mode on, it shows nothing private either way.</small></span>
         {@render sw(isl.inShare, 'Show the island in screen shares', (v) => setIsland({ inShare: v }, v ? 'The island shows in screen shares' : 'Screen shares don’t show the island'))}</div>
+  {/if}
+{/snippet}
+
+<!-- Pause Orbithread (lib/privacy.svelte.ts): at the top of Settings, whatever page is open. A pause for a few hours, or
+  until it's turned back on (config.privacy.off, which lasts over a restart). -->
+{#snippet pauseBar()}
+  {#if priv.v}
+    {@const v = priv.v}
+    <div class="group top" role="region" aria-label="Pause Orbithread">
+      <div class="row pz" id="s-pause"><Icon name={v.off ? 'power' : 'pause'} /><span class="grow">{v.paused ? pausedText(v) : 'Pause Orbithread'}
+        {#if v.off}<small>Nothing reaches or leaves {host.here}, and the microphone is free. This dashboard and Quick search still work.</small>
+        <small>Stays off after a restart, until you turn it back on.</small>
+        {:else if v.paused}<small>Paired devices can’t reach or control {host.here} until it’s back.</small>
+        {:else}<small>No notifications, calls or sync for a while, or until you turn it back on.</small>{/if}</span>
+        {#if v.off}
+          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={turnOn}>Turn Orbithread on</button>
+        {:else if v.paused}
+          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={resume}>Resume</button>
+        {:else}
+          <div class="seg" role="group" aria-label="Pause Orbithread for">
+            {#each PAUSE_HOURS as h (h)}<button type="button" disabled={priv.busy} onclick={() => pause(h)}>{hoursLabel(h)}</button>{/each}
+            <button type="button" disabled={priv.busy} onclick={() => turnOff()}>Until I turn it back on</button>
+          </div>
+        {/if}
+      </div>
+      {#if priv.ask}
+        <div class="row" role="alertdialog" aria-label="Turn Orbithread off"><Icon name="alert" /><span class="grow">{priv.ask}</span>
+          <button type="button" class="btn sm press" disabled={priv.busy} onclick={() => (priv.ask = '')}>Cancel</button>
+          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={() => turnOff(true)}>Stop it and turn Orbithread off</button></div>
+      {/if}
+    </div>
   {/if}
 {/snippet}
 
@@ -707,32 +739,8 @@
         {@render sw(v.auto, 'Turn on while I share my screen', (on) => setPrivacyAuto(on), priv.busy)}</div>
       {@render islandShare()}
     </div>
-    <h3 class="label">Pause</h3>
-    <div class="group">
-      <div class="row pz" id="s-pause"><Icon name={v.off ? 'power' : 'pause'} /><span class="grow">{v.paused ? pausedText(v) : 'Pause Orbit'}
-        {#if v.off}<small>Nothing reaches or leaves {host.here}, and the microphone is free. This dashboard and Quick search still work.</small>
-        <small>Stays off after a restart, until you turn it on.</small>
-        {:else}<small>Turns Orbit off for a while: no notifications, calls or sync.</small>
-        <small>Paired devices can’t reach or control {host.here} until it’s back.</small>{/if}</span>
-        {#if v.off}
-          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={turnOn}>Turn Orbit on</button>
-        {:else if v.paused}
-          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={resume}>Resume</button>
-        {:else}
-          <div class="seg" role="group" aria-label="Pause Orbit for">
-            {#each PAUSE_HOURS as h (h)}<button type="button" disabled={priv.busy} onclick={() => pause(h)}>{hoursLabel(h)}</button>{/each}
-            <button type="button" disabled={priv.busy} onclick={() => turnOff()}>Until I turn it on</button>
-          </div>
-        {/if}
-      </div>
-      {#if priv.ask}
-        <div class="row" role="alertdialog" aria-label="Turn Orbit off"><Icon name="alert" /><span class="grow">{priv.ask}</span>
-          <button type="button" class="btn sm press" disabled={priv.busy} onclick={() => (priv.ask = '')}>Cancel</button>
-          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={() => turnOff(true)}>Stop it and turn Orbit off</button></div>
-      {/if}
-    </div>
   {:else if privTried}
-    <p class="hint lead">Privacy mode and Pause didn’t load. Close Settings and open it again to retry.</p>
+    <p class="hint lead">Privacy mode didn’t load. Close Settings and open it again to retry.</p>
   {/if}
   {#if !priv.v && cfg && hereOf(host).has('island')}<div class="group">{@render islandShare()}</div>{/if}
 {/snippet}
@@ -951,6 +959,7 @@
   .row small.on { color: var(--live); }
   .st { display: grid; gap: 8px; }
   .st.wide { grid-template-columns: 216px minmax(0, 1fr); gap: 32px; align-items: start; }
+  .st > .top { grid-column: 1 / -1; }
 
   /* the category list: a sidebar when wide, grouped rows like a phone's settings when narrow */
   .nav { display: grid; gap: 14px; align-content: start; }

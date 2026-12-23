@@ -643,13 +643,15 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   name isn't shown. A setting is on a feature's page when its item in the
   settings index names that feature (`feat`), and nowhere else. The sections left with nothing (Screen sharing, Calls
   & notifications, Island, Sync & automation, Clipboard & screenshots, Notes, AI agents,
-  Integrations, Labs) are gone from the sidebar; General, Appearance, Privacy mode & pause, Lock Orbit,
+  Integrations, Labs) are gone from the sidebar; General, Appearance, Privacy mode, Lock Orbit,
   Permissions, Add a phone or PC, Paired devices, Connections and About stay. Search, links from the island,
   notifications, Quick search and the tour open each setting on its feature's page; an old section's id
   opens the feature page that took its rows, or the Features list when they went to several. On Linux the features it
   doesn't have (island, voice, dictation, meetings, Ask Claude, Quick search) have no page, and their rows stay where
   they were [PC]
-- Turn Orbit off: Settings → Privacy mode & pause → "Until I turn it on", the tray or menu bar, or Quick search. Like
+- Pause Orbithread sits at the top of Settings, above every page: 1, 6 or 8 hours, or "Until I turn it
+  back on" (Turn Orbit off). Search and links to the pause land there.
+- Turn Orbit off: the top of Settings → "Until I turn it back on", the tray or menu bar, or Quick search. Like
   a pause with no end: nothing reaches or leaves the PC, the microphone is free, AI agents' messages wait in the
   inbox. It stays off after a restart. The dashboard and Quick search keep working, with "Orbit is off" and a Turn
   Orbit on button on Home. During a recorded or followed meeting it asks first (PROTOCOL 48.2) [PC]

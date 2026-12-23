@@ -29,7 +29,7 @@ export const CATS: SettingsCat[] = [
   { id: 'features', label: 'Features', icon: 'toggle', group: '', words: 'features turn on off enable disable switch use what orbit can do add' }, // lib/features.ts
   { id: 'general', label: 'General', icon: 'settings', group: 'pc', words: 'this pc this mac computer' },
   { id: 'look', label: 'Appearance', icon: 'sun', group: 'pc', words: 'look theme colour color customise customize home blocks order background wallpaper' },
-  { id: 'privacy', label: 'Privacy mode & pause', icon: 'hide', group: 'pc', words: 'private screen share sharing presenting meeting pause break' },
+  { id: 'privacy', label: 'Privacy mode', icon: 'hide', group: 'pc', words: 'private screen share sharing presenting meeting' },
   // Orbit power saver (PROTOCOL 18, SaverSettings.svelte): part of Coding and power's page; a section only where this
   // computer has no coding mode (Linux)
   { id: 'saver', label: 'Power saver', icon: 'eco', group: 'pc', words: 'power saver eco save power battery saver energy low power' },
@@ -62,6 +62,10 @@ export const groupLabel = (id: string, h: { Here: string }) => (id === 'pc' ? h.
 // Settings only Windows has: their rows are drawn only there (the agent supports them on Windows only, or the markup
 // says host.win), so a Mac's and Linux's index leave them out and search doesn't offer them. Nothing else is left out of
 // any computer's index (test/settings.test.ts pins this list; test/pagerows.test.ts checks the markup's Windows-only rows).
+// TOP: rows Settings draws above every page, whatever page is open (Settings.svelte pauseBar), so they belong to no
+// page's parts. Their index items name the page Settings opens on (features), where a link to them lands.
+export const TOP = new Set(['pause']);
+
 export const WIN_ONLY = new Set(['n-gaming-auto', 'i-status', 'screen-admin', 'voice-claude-where', 'voice-claude-distro',
   'voice-claude-wsldir', 'voice-record-shots']);
 
@@ -83,6 +87,9 @@ function allItems(h: SettingsHost): SettingsItem[] {
   const names = new Map(featuresHere(sys).map((f) => [f.id, f.name]));
   return [
     { cat: 'features', label: 'Turn features on or off', words: 'features enable disable switch' },
+    // Pause Orbithread sits at the top of Settings, above every page (Settings.svelte pauseBar): its link opens the
+    // page Settings opens on, at it
+    { cat: 'features', label: 'Pause Orbithread', anchor: 'pause', words: 'pause orbit break off stop resume hours permanently forever until turn back on' },
     // each shown feature's row on the page (FeaturesSettings.svelte, id "s-feature-<id>"): never hidden, it's how a
     // feature comes back. Its parts' names are its words: "clipboard history" and "dictation" find Clipboard and Voice.
     ...shownHere(sys).map((f) => ({ cat: 'features', label: f.name, anchor: `feature-${f.id}`,
@@ -100,7 +107,6 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'look', label: 'Home page', anchor: 'home-look', words: 'customise customize home background wallpaper blocks order cards bubble tiles size' },
     { cat: 'privacy', label: 'Privacy mode', anchor: 'privacy-mode', words: 'private hide notifications texts sms codes clipboard previews island presenting' },
     { cat: 'privacy', label: 'Turn on while I share my screen', anchor: 'privacy-auto', words: 'automatic auto screen share sharing zoom teams meet presenting' },
-    { cat: 'privacy', label: 'Pause Orbit', anchor: 'pause', words: 'pause break off stop resume hours' },
     ...(names.has('island') ? [{ cat: 'privacy', label: 'Show the island in screen shares', anchor: 'i-share', words: 'hide island screen share sharing screenshots' }] : []),
     { cat: 'saver', label: 'Orbit power saver', anchor: 'saver', words: 'power saver eco save power battery saver energy low power quiet voice', feat: 'coding', always: true },
     { cat: 'saver', label: 'Turn on by itself on battery', anchor: 'saver-auto', words: 'power saver automatic auto battery low charger percent', feat: 'coding', always: true },

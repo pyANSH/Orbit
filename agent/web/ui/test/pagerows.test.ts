@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { ANCHOR_CAT, RENAMED, CATS, PARTS, WIN_ONLY, catOff, featureAnchors, featurePage, heirs, hereOf, homeOf, itemOff, keyShown, movedAnchors, offAnchors, offPlace, pageFeature, pageMarks, pagePlan, pageParts,
+import { ANCHOR_CAT, RENAMED, CATS, PARTS, TOP, WIN_ONLY, catOff, featureAnchors, featurePage, heirs, hereOf, homeOf, itemOff, keyShown, movedAnchors, offAnchors, offPlace, pageFeature, pageMarks, pagePlan, pageParts,
   partSwitches, placeOf, searchPages, searchSettings, sectionGone, sectionPage, settingsItems, switchAnchors, type SettingsHost, type SettingsItem } from '../src/lib/settings';
 import { ALWAYS_ON, WHOLE, hasPage, partsOf, shownHere, shownOf } from '../src/lib/featuregroups';
 import { FEATURES, FEATURE_ICON, FEATURE_UI, featuresHere } from '../src/lib/features';
@@ -113,7 +113,7 @@ describe('deep links land', () => {
     const lands = Object.fromEntries(callers().map((to) => [to, placeOf(to, win, here).page]));
     expect(lands).toEqual({
       conn: 'conn', features: 'features', 'hm-devices': 'feature:home', island: 'feature:island', keys: 'keys', lock: 'perms', look: 'look', misc: 'misc', modules: 'features', 'n-gaming-auto': 'feature:agents', pair: 'pair',
-      paired: 'paired', pause: 'privacy', perms: 'perms', privacy: 'privacy', saver: 'feature:coding', 'screen-view': 'feature:screen', 'voice-meeting': 'feature:meetings', 'voice-record-on': 'feature:voice',
+      paired: 'paired', pause: 'features', perms: 'perms', privacy: 'privacy', saver: 'feature:coding', 'screen-view': 'feature:screen', 'voice-meeting': 'feature:meetings', 'voice-record-on': 'feature:voice',
     });
   });
   // The links no literal names: the rows a feature's setup opens
@@ -350,7 +350,7 @@ describe('feature pages: the parts', () => {
     const all = new Map<string, string[]>();
     for (const p of PARTS) for (const a of partIds(p.key)) all.set(a, [...(all.get(a) || []), p.key]);
     expect([...all].filter(([, ps]) => ps.length > 1)).toEqual([]);
-    const pageIdsNow = [...pageIds().keys()].filter((a) => !a.startsWith('feature-') && !a.startsWith('part-'));
+    const pageIdsNow = [...pageIds().keys()].filter((a) => !a.startsWith('feature-') && !a.startsWith('part-') && !TOP.has(a));
     expect(pageIdsNow.filter((a) => !all.has(a))).toEqual([]);
   });
 });
@@ -418,7 +418,7 @@ describe.each([['Windows', WIN, win], ['Mac', MAC, mac], ['Linux', LINUX, linux]
     for (const a of anchorsOf(items)) {
       const p = placeOf(a, items, here);
       expect(exists(p.page) && (p.anchor === a || CATS.some((c) => c.id === a)), a).toBe(true); // lock, pair: also a section's id, which opens it
-      expect(a.startsWith('feature-') || a.startsWith('part-') || shows(p.page).includes(a), `${a} on ${p.page}`).toBe(true);
+      expect(a.startsWith('feature-') || a.startsWith('part-') || TOP.has(a) || shows(p.page).includes(a), `${a} on ${p.page}`).toBe(true);
     }
     // an old part's page and its old Features row: its feature's page, at the part's switch when there are several
     for (const f of FEATURES) {
@@ -499,7 +499,7 @@ describe('one switch per page', () => {
 // (Find my devices 0), all shortcuts went to one page (2 rows), and Voice (41 to 16), Meetings (18 to 7), Coding and
 // power (38 to 13), Notes and AI agents kept the few rows people use.
 const COUNTS = {
-  features: 17, general: 4, look: 3, privacy: 4, perms: 3, misc: 3, keys: 2, file: 3, pair: 3, paired: 2, conn: 4, about: 4,
+  features: 18, general: 4, look: 3, privacy: 3, perms: 3, misc: 3, keys: 2, file: 3, pair: 3, paired: 2, conn: 4, about: 4,
   'feature:clipboard': 0, 'feature:files': 1, 'feature:notifications': 1, 'feature:find': 0, 'feature:media': 0,
   'feature:screen': 6, 'feature:voice': 16, 'feature:automation': 5, 'feature:calls': 1, 'feature:island': 3, 'feature:quick-search': 2,
   'feature:notes': 2, 'feature:meetings': 7, 'feature:agents': 16,
@@ -519,7 +519,7 @@ describe('feature pages: what moved (Windows)', () => {
     const stay = win.filter((i) => homeOf(i, here) === i.cat);
     const left = Object.fromEntries(CATS.filter((c) => c.id !== 'features' && !sectionGone(c.id, win, here)).map((c) => [c.id, stay.filter((i) => i.cat === c.id && i.anchor).map((i) => i.anchor).join(' ')]));
     expect(left).toEqual({
-      general: 'name type login setup', look: 'theme colour home-look', privacy: 'privacy-mode privacy-auto pause i-share', perms: 'lock perms-os perms-devices',
+      general: 'name type login setup', look: 'theme colour home-look', privacy: 'privacy-mode privacy-auto i-share', perms: 'lock perms-os perms-devices',
       misc: 'dnd popups-quiet popups-pause', keys: 'keys quick-opens', file: 'file-export file-import file-prompt',
       pair: 'pair agents agents-lan', paired: 'paired paired hidden', conn: 'c-lan c-ts c-bt c-trust',
       about: 'version guide licences privacy-page',
