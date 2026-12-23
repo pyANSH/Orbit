@@ -2306,10 +2306,11 @@ time moved by more than 20 s, so phones count down locally between updates.
   pairing tokens), written 2 s after a change (tmp + rename, 0600), deleted when empty. Other OSes: memory only.
   An unreadable file is ignored (a new history starts). Turning the history off forgets every clip (pins included)
   and deletes the file. Clips are never logged and never leave the PC except by an explicit send.
-- Config: `clipHistoryOff` (default false = on), `otpIslandOff` (27.2), both changed only through this API.
+- Config: `clipHistoryOff` (default false = on), changed only through this API. (`otpIslandOff` is gone, 27.2;
+  an old config's value is ignored.)
 
 Local endpoints (dashboard session only, 19.7 **local**):
-- `GET /api/clips?q=` → `{"on","otpIsland","stored":bool,"max":50,"pinMax":10,"items":[{"id","text","from","fromName",
+- `GET /api/clips?q=` → `{"on","images","stored":bool,"max":50,"pinMax":10,"items":[{"id","text","from","fromName",
   "time","pinned"?,"size","truncated"?,"self"?}]}` — pinned first, then the rest, each newest first; `q` matches text
   or device name (case-insensitive, ≤ 256 B). `text` is capped at 4 KB (`truncated`, `size` = full bytes).
 - `POST /api/clips/{id}/copy` → puts the full clip on this PC's clipboard; its hash is remembered first, so it is
@@ -2318,7 +2319,7 @@ Local endpoints (dashboard session only, 19.7 **local**):
 - `POST /api/clips/{id}/send {"to":"<device id>"|"*"}` → the clip as a `clipboard` Msg (not `auto`), like
   `POST /api/clipboard`; 404 unknown device.
 - `DELETE /api/clips/{id}`; `DELETE /api/clips` (unpinned ones; `?pinned=1` everything).
-- `PUT /api/clips/settings {"history"?:bool,"otpIsland"?:bool}` → `{"ok","on","otpIsland"}`.
+- `PUT /api/clips/settings {"history"?:bool,"images"?:bool}` → `{"ok","on","images"}` (an old `otpIsland` is ignored).
 
 Dashboard: Ctrl+K then `clip …` / `clips …` / `v …` — or Ctrl+Shift+V inside the palette — lists clips (Enter copies);
 the *Clipboard history* sheet searches, pins, copies, deletes and sends a clip to a device; Settings → Clipboard has
@@ -2326,8 +2327,10 @@ the two switches and *Clear history*.
 
 ### 27.2 One-time codes on the island
 - A paired phone forwards codes only with its **"Forward one-time codes"** on (19.6, default **off**: the phone
-  redacts them to `••••••`, so the PC finds nothing). PC setting **"Show codes on the island"** (`otpIslandOff`,
-  default on) — so codes show only when the phone forwards them.
+  redacts them to `••••••`, so the PC finds nothing). That switch is the only consent: the PC has **no setting and
+  no prompt** of its own, so codes show as soon as the phone forwards them. Only paired devices' messages are
+  handled (the pairing token and its signed transport), and an `sms` only from a paired phone (19.6). Privacy mode
+  (48) and demo mode still keep the card off the screen.
 - On a mirrored `notification` (title + text, capped as in 19.6) and an inbound `sms` body, the agent runs the
   one-time-code search (`otpCode`, the toast's *Copy code* pattern). A code → island card (`ShowCard`):
   `{"id":"otp","kind":"otp","icon":"key","title":"Code from <app | SMS sender>","text":"<code>","secret":true,

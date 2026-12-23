@@ -200,7 +200,6 @@ var settingKeys = slices.Concat([]settingKey{
 	setBoolKey("clipboard.sync", "config", "clipboardSync", "What I copy on one device can be pasted on the others.", func(c config.Config) bool { return c.ClipboardSync }),
 	setBoolKey("clipboard.images", "clips", "images", "Pictures too.", func(c config.Config) bool { return !c.ClipImagesOff }),
 	setBoolKey("clipboard.history", "clips", "history", "Orbit keeps what I copied lately. Off also forgets it.", func(c config.Config) bool { return !c.ClipHistoryOff }),
-	setBoolKey("clipboard.codes", "clips", "otpIsland", "Sign-in codes from my phone show on the island, ready to copy.", func(c config.Config) bool { return !c.OtpIslandOff }),
 	setBoolKey("screenshots.fromPC", "pcshots", "on", "A screenshot taken here goes to my other devices' clipboards.", func(c config.Config) bool { return c.PCShots.On }),
 	setBoolKey("screenshots.fromPhone", "screenshots", "on", "Screenshots taken on my phone come to this PC.", func(c config.Config) bool { return !c.Screenshots.Off }),
 	setBoolKey("screenshots.copy", "screenshots", "clipboard", "They go on this PC's clipboard.", func(c config.Config) bool { return !c.Screenshots.NoClipboard }),

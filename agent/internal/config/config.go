@@ -63,9 +63,8 @@ type Config struct {
 	DND            DNDExceptions       `json:"dnd,omitzero"`        // what still reaches this PC while Do Not Disturb is on (PROTOCOL 25.3)
 	Popups         Popups              `json:"popups"`              // which phone notifications also pop up as system notifications (PROTOCOL 33)
 	Theme          Theme               `json:"theme"`               // dashboard and island look (PROTOCOL 34)
-	// --- clipboard history, codes on the island (PROTOCOL 27); false = on ---
+	// --- clipboard history (PROTOCOL 27); false = on. Codes on the island have no PC setting (27.2) ---
 	ClipHistoryOff bool `json:"clipHistoryOff,omitempty"` // "Clipboard history" off
-	OtpIslandOff   bool `json:"otpIslandOff,omitempty"`   // "Show codes on the island" off
 	ClipImagesOff  bool `json:"clipImagesOff,omitempty"`  // images in clipboard sync and history off (PROTOCOL 41)
 	// --- end PROTOCOL 27 ---
 	// --- smart triggers (PROTOCOL 26) ---
