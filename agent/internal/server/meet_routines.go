@@ -420,7 +420,10 @@ func (v *voiceState) routineBrief(dir string, r config.MeetingRoutine, title str
 	if d.kind == meetKindTest {
 		kind = "test session"
 	}
-	if d.imported {
+	switch {
+	case d.phone != "":
+		kind += " (recorded on a phone)"
+	case d.imported:
 		kind += " (imported from a recording)"
 	}
 	fmt.Fprintf(&b, "# Hand-off: %s\n\n", title)
@@ -464,12 +467,22 @@ func (v *voiceState) routineBrief(dir string, r config.MeetingRoutine, title str
 	if st, err := os.Stat(filepath.Join(dir, recShotsDir)); err == nil && st.IsDir() {
 		fmt.Fprintf(&b, "- Screenshots: %s\n", bothPaths(filepath.Join(dir, recShotsDir)))
 	}
+	if _, err := os.Stat(filepath.Join(dir, testScreenFile)); err == nil {
+		fmt.Fprintf(&b, "- The screen as a video (optional, MJPEG AVI at 2 frames a second; the sheets usually say enough): %s\n",
+			bothPaths(filepath.Join(dir, testScreenFile)))
+	}
+	if _, err := os.Stat(filepath.Join(dir, "source.mp4")); err == nil && d.phone != "" {
+		fmt.Fprintf(&b, "- The phone's video (optional): %s\n", bothPaths(filepath.Join(dir, "source.mp4")))
+	}
 
 	count := 0
 	issues := v.briefIssues(dir)
 	if len(issues) > 0 {
 		count = len(issues)
-		b.WriteString("\n## Issues\n\nLook at every screenshot (open each path with your image-reading tool).\n\n")
+		b.WriteString("\n## Issues\n\nLook at every screenshot (open each path with your image-reading tool), each issue's sheet first.\n\n")
+		if hasSheet(dir) {
+			b.WriteString(sheetHow + "\n\n")
+		}
 		for _, is := range issues {
 			b.WriteString(is)
 		}
@@ -505,9 +518,13 @@ func (v *voiceState) briefIssues(dir string) []string {
 			if _, err := os.Stat(p); err != nil {
 				continue
 			}
-			b.WriteString("  - Screenshot: " + bothPaths(p) + "\n")
+			b.WriteString("  - " + shotWhat(n) + ": " + bothPaths(p) + "\n")
 		}
 		return b.String()
+	}
+	sheetFirst := func(names []string) []string { // the sheet, then the moment, then the rest
+		slices.SortStableFunc(names, func(a, b string) int { return shotRank(a) - shotRank(b) })
+		return names
 	}
 	marked := map[int]testIssue{}
 	for _, is := range issuesRead(dir) {
@@ -546,7 +563,7 @@ func (v *voiceState) briefIssues(dir string) []string {
 						}
 					}
 				}
-				b.WriteString(shots(names) + "\n")
+				b.WriteString(shots(sheetFirst(names)) + "\n")
 				out = append(out, b.String())
 			}
 			return out
@@ -561,10 +578,37 @@ func (v *voiceState) briefIssues(dir string) []string {
 		if is.Window != "" {
 			fmt.Fprintf(&b, "- Window in front: %q\n", oneLine(is.Window))
 		}
-		b.WriteString(shots(is.Shots) + "\n")
+		b.WriteString(shots(sheetFirst(slices.Clone(is.Shots))) + "\n")
 		out = append(out, b.String())
 	}
 	return out
+}
+
+// shotRank orders an issue's pictures: its sheet, its moment, the rest.
+func shotRank(name string) int {
+	switch {
+	case strings.HasSuffix(name, "-sheet.jpg"):
+		return 0
+	case strings.HasSuffix(name, "-moment.jpg"):
+		return 1
+	}
+	return 2
+}
+
+// shotWhat says what an issue's picture is, for a brief or a report's question.
+func shotWhat(name string) string {
+	switch shotRank(name) {
+	case 0:
+		return "Sheet (frames over time, left to right, top to bottom; the outlined one is the moment)"
+	case 1:
+		return "Moment (the outlined frame, full size)"
+	}
+	return "Screenshot"
+}
+
+// hasSheet: an issue in dir has a sheet.
+func hasSheet(dir string) bool {
+	return slices.ContainsFunc(issuesRead(dir), func(is testIssue) bool { return is.Sheet != "" })
 }
 
 // oneLine is s on one line.

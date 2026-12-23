@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -31,7 +32,9 @@ const reportAskHead = `Write the report of a test session from its transcript be
 	`talked about what they saw. The transcript was written down by a speech model as they spoke, so it may contain ` +
 	`mishearings; each line starts with its time since the recording began. Issues they marked (by saying so, or by ` +
 	`pressing a key) are listed after the transcript with the screenshots taken at that moment: look at every one of ` +
-	`those with your Read tool. `
+	`those with your Read tool, each issue's sheet first. ` + sheetHow + ` Where the frames show motion, an animation ` +
+	`or a transition going wrong (a flicker, a jump, something appearing late, in the wrong place or not at all), ` +
+	`describe it from the sheet frame by frame in the issue, by the frames' numbers. `
 
 const reportAskTail = `Use only what was said or shown: never invent features, numbers or decisions; where something ` +
 	`is unclear, say so. Line 1 is "# " and a short title for the session. Then a short summary paragraph of two or ` +
@@ -83,8 +86,14 @@ func reportIssues(d recDone, path func(string) string, unseen bool) string {
 		if unseen {
 			continue
 		}
-		for _, s := range is.Shots {
-			fmt.Fprintf(&b, "  %s %s\n", s, path(recShotsDir+"/"+s))
+		names := slices.Clone(is.Shots)
+		slices.SortStableFunc(names, func(a, b string) int { return shotRank(a) - shotRank(b) })
+		for _, s := range names {
+			what := ""
+			if r := shotRank(s); r < 2 {
+				what = map[int]string{0: "sheet: ", 1: "moment: "}[r]
+			}
+			fmt.Fprintf(&b, "  %s%s %s\n", what, s, path(recShotsDir+"/"+s))
 		}
 	}
 	return b.String()

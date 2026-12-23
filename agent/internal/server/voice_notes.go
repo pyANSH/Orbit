@@ -110,12 +110,19 @@ func (d *recDone) hasIssues() bool {
 
 // recNotes writes the notes of a finished recording, or says on the island why there are none.
 func (v *voiceState) recNotes(d recDone) {
+	why := ""
 	switch {
 	case d.spoken() < notesMinSpeech && !(d.kind == meetKindTest && d.hasIssues()): // a short test with issues still gets its report
-		v.notesCard(d.file(recTranscript), "Meeting saved", "Recording and transcript saved; no notes: under a minute of speech")
-		return
+		why = "Recording and transcript saved; no notes: under a minute of speech"
 	case !v.claudeOn():
-		v.notesCard(d.file(recTranscript), "Meeting saved", "Recording and transcript saved. Turn on “Ask Claude” for notes")
+		why = "Recording and transcript saved. Turn on “Ask Claude” for notes"
+	}
+	if why != "" {
+		if d.phone != "" { // from a phone: quiet here, the phone is told (meet_phone.go)
+			v.s.phoneMeetEnd(d.dir, pmDone, why, recFile{}, "")
+			return
+		}
+		v.notesCard(d.file(recTranscript), "Meeting saved", why)
 		return
 	}
 	v.notesRun(d)
@@ -128,6 +135,9 @@ func (v *voiceState) notesRun(d recDone) {
 	runs := &v.meet.runs
 	if !runs.begin(d.dir) {
 		return // being written already
+	}
+	if d.phone != "" {
+		v.s.phoneMeetEnd(d.dir, pmWriting, "", recFile{}, "")
 	}
 	t0 := time.Now()
 	v.meet.catch.claude.take() // at most notesAtOnce at once, in order (voice_catch_side.go)
@@ -148,13 +158,22 @@ func (v *voiceState) notesRun(d recDone) {
 		why := recErr(err).Error()
 		runs.end(d.dir, why)
 		logf("voice: the meeting's notes: %v", recErr(err))
+		if d.phone != "" {
+			v.s.phoneMeetEnd(d.dir, pmFailed, "The notes failed: "+why, recFile{}, "")
+			return
+		}
 		v.notesFailCard(d, why)
 		return
 	}
 	runs.end(d.dir, "")
 	logf("voice: the meeting's notes written in %s", time.Since(t0).Round(time.Second))
-	v.notesCard(f, "Meeting notes saved", nonEmpty(n.title, d.title()))
+	if d.phone == "" {
+		v.notesCard(f, "Meeting notes saved", nonEmpty(n.title, d.title()))
+	}
 	v.s.routinesAfterNotes(d, f) // hand it to the routines it matches (meet_routines.go)
+	if d.phone != "" {
+		v.s.phoneMeetEnd(d.dir, pmDone, "", f, nonEmpty(n.title, d.title()))
+	}
 }
 
 // notesOut are Claude's notes, where the screenshots it was given are (the meeting's folder, or its copy, as Orbit
@@ -328,7 +347,10 @@ func (v *voiceState) notesQuestion(d recDone, o claudecode.Options, at string, s
 	if d.kind == meetKindTest {
 		ask, what = reportAsk(shots, sheets, unseen), "The test session: "
 	}
-	if d.imported {
+	switch {
+	case d.phone != "":
+		ask += " " + phoneAsk
+	case d.imported:
 		ask += " " + importAsk
 	}
 	b.WriteString(ask + "\n\n" + what + d.title() + ".\n\nTranscript:\n\n" + d.transcript())

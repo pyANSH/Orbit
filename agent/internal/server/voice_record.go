@@ -448,6 +448,7 @@ type recDone struct {
 	imported bool
 	routine  string
 	name     string
+	phone    string // PROTOCOL 66.7: the phone meeting's id ("": not from a phone)
 }
 
 // stamp is a line's time in the audio (since recording started, less the pauses before it), "mm:ss" (or "h:mm:ss").
@@ -519,6 +520,8 @@ func (v *voiceState) recWriteTranscript(d *recDone) error {
 	b.WriteString(vault.SetProps("", map[string]any{"meeting": d.at.Format("2006-01-02T15:04"), "tags": []any{"meeting"}}))
 	b.WriteString("\n# Transcript: " + d.title() + "\n\n")
 	switch {
+	case d.phone != "":
+		b.WriteString("Written down on this PC by a speech model from a recording made on a phone, so some words may be misheard. Everyone in it is Them.\n\n")
 	case d.imported:
 		b.WriteString("Written down on this PC by a speech model from an imported recording, so some words may be misheard. Everyone in it is Them.\n\n")
 	default:
@@ -736,7 +739,7 @@ func recSweepIn(base, cur string, keep int, now time.Time) {
 				shown[filepath.Base(filepath.FromSlash(n))] = true
 			}
 		}
-		for _, name := range append([]string{recMeFile, recThemFile, recShotsDir, catchKeptFile}, importSources(dir)...) {
+		for _, name := range append([]string{recMeFile, recThemFile, recShotsDir, catchKeptFile, testScreenFile}, importSources(dir)...) {
 			p := filepath.Join(dir, name)
 			if name == recShotsDir && len(shown) > 0 {
 				gone += recSweepShots(p, shown)

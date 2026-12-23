@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/draw"
 	"image/jpeg"
 	"net/http"
 	"os"
@@ -27,15 +28,17 @@ import (
 // once with no consent card (only the owner's own microphone and screen are in it; the PC's sound only when asked),
 // whose marker says kind "test", and whose notes are a test report (meet_report.go).
 //
-// While it records, the screen the window in front is on is kept in memory once a second (testRingEvery), the last
-// testRingKeep of it, as JPEGs, frames the same as the one before skipped, at most testRingMost. Every finished line
-// is looked at for a cue (meetroutine.Cue: "bug", "doesn't work", "should be"…); the meeting key (launcher_hotkey.go)
-// marks one too. On a cue the frames from 3 s before the line began until now (at most 6, spread evenly) and a fresh
-// capture are saved as shots/issue-NN-<seq>-<hh-mm-ss>.jpg (the time in the recording), and the issue is added to
-// issues.json: {n, at (seconds into the recording), said (the line and the one before), shots (names in shots/),
-// window (the title of the window in front), source (voice or hotkey)}. The island says "Issue N noted" ("Issue N
-// marked" for the key). A cue line within testCueJoin of the last one adds to that issue instead. Every testFlowEvery
-// the newest frame is kept as a flow screenshot (shots/0001.jpg, as a meeting's) when the screen changed.
+// While it records, the screen the window in front is on is kept in memory 5 times a second (testRingEvery), the
+// last testRingKeep of it, as JPEGs at most testFrameLong across, frames the same as the one before skipped, at most
+// testRingMost frames and testRingBytes; testVideoFPS times a second the newest frame goes into screen.avi
+// (meet_avi.go). Every finished line is looked at for a cue (meetroutine.Cue: "bug", "doesn't work", "should be"…);
+// the meeting key (launcher_hotkey.go) marks one too. The issue is added to issues.json at once: {n, at (seconds into
+// the recording), said (the line and the one before), shots, sheet, moment, window (the title of the window in
+// front), source (voice or hotkey)}; 2 s after its moment (the line's start, or the key) up to 15 frames from 5 s
+// before to 2 s after are made into one sheet (meet_sheet.go): shots/issue-NN-sheet.jpg, and the moment's frame at
+// full size, shots/issue-NN-moment.jpg. The island says "Issue N noted" ("Issue N marked" for the key). A cue line
+// within testCueJoin of the last one adds to that issue instead. Every testFlowEvery the newest frame is kept as a flow
+// screenshot (shots/0001.jpg, as a meeting's) when the screen changed.
 //
 //	POST /api/voice/meeting/test (local) {routine?, title?, sound?} → {ok, id} (id: the recording's folder name)
 
@@ -44,9 +47,10 @@ const (
 	meetKindTest    = "test"
 	issuesFile      = "issues.json"
 	testRingKeep    = 30 * time.Second
-	testRingMost    = 40
-	testIssueShots  = 6 // frames from the buffer per issue, besides the fresh capture
-	testCueBefore   = 3 * time.Second
+	testRingMost    = 200      // frames in the buffer
+	testRingBytes   = 40 << 20 // and their bytes
+	testFrameLong   = 1280     // a frame's long side at most
+	testVideoFPS    = 2        // screen.avi's frames a second
 	testCueJoin     = 8 * time.Second
 	testIssuesMost  = 200
 	testTitleMost   = 80
@@ -55,8 +59,9 @@ const (
 
 // The parts tests replace.
 var (
-	testRingEvery = time.Second
+	testRingEvery = 200 * time.Millisecond // 5 frames a second
 	testFlowEvery = 20 * time.Second
+	testSheetWait = sheetAfter // how long after an issue's moment its sheet is made
 )
 
 func init() {
@@ -72,7 +77,10 @@ type testIssue struct {
 	Said   string   `json:"said"`
 	Shots  []string `json:"shots"` // names in shots/
 	Window string   `json:"window,omitempty"`
-	Source string   `json:"source"` // voice or hotkey
+	Source string   `json:"source"` // voice, hotkey or phone (PROTOCOL 66.7: a mark made on the phone)
+	// the issue's sheet (meet_sheet.go) and its moment's frame at full size, names in shots/ (also in Shots)
+	Sheet  string `json:"sheet,omitempty"`
+	Moment string `json:"moment,omitempty"`
 }
 
 // issuesRead is dir's issues.json (nil: none, or not readable).
@@ -90,7 +98,7 @@ func issuesRead(dir string) []testIssue {
 
 // kindOf takes the kind, imported, routine and title from the recording's marker.
 func (d *recDone) kindOf(mk catchMark) {
-	d.kind, d.imported, d.routine = mk.Kind, mk.Imported, mk.Routine
+	d.kind, d.imported, d.routine, d.phone = mk.Kind, mk.Imported, mk.Routine, mk.Phone
 	if d.name == "" {
 		d.name = mk.Title
 	}
@@ -173,7 +181,9 @@ func (t *testRun) startShots(v *voiceState, r *meetRun) {
 		defer m.shotDone.Done()
 		tick := time.NewTicker(testRingEvery)
 		defer tick.Stop()
-		flow := time.Now()
+		var vid testVideo
+		defer vid.close()
+		flow, video := time.Now(), time.Now()
 		for {
 			select {
 			case <-ctx.Done():
@@ -184,12 +194,93 @@ func (t *testRun) startShots(v *voiceState, r *meetRun) {
 				continue
 			}
 			t.frame(r)
+			if time.Since(video) >= time.Second/testVideoFPS {
+				video = time.Now()
+				vid.add(t, m)
+			}
 			if time.Since(flow) >= testFlowEvery {
 				flow = time.Now()
 				t.flowShot(r)
 			}
 		}
 	}()
+}
+
+// testVideo is a test session's screen.avi (meet_avi.go): the buffer's newest frame testVideoFPS times a second, the
+// same frame again as an empty one.
+type testVideo struct {
+	avi  *aviWriter
+	last time.Time // the newest frame written
+	off  bool      // given up (couldn't write, or full)
+}
+
+func (tv *testVideo) add(t *testRun, m *meetRec) {
+	if tv.off {
+		return
+	}
+	t.mu.Lock()
+	var f testFrame
+	if n := len(t.ring); n > 0 {
+		f = t.ring[n-1]
+	}
+	t.mu.Unlock()
+	if f.jpg == nil {
+		return
+	}
+	if tv.avi == nil {
+		img, err := jpeg.DecodeConfig(bytes.NewReader(f.jpg))
+		m.mu.Lock()
+		dir := m.dir
+		m.mu.Unlock()
+		if err == nil {
+			tv.avi, err = aviCreate(filepath.Join(dir, testScreenFile), testVideoFPS, img.Width, img.Height)
+		}
+		if err != nil {
+			logf("voice: couldn't record the test session's screen as a video: %v", recErr(err))
+			tv.off = true
+			return
+		}
+	}
+	var jpg []byte // nil: the same frame again
+	if !f.at.Equal(tv.last) {
+		jpg, tv.last = f.jpg, f.at
+	}
+	if err := tv.avi.frame(jpg); err != nil {
+		if !errors.Is(err, errAviFull) {
+			logf("voice: the test session's screen video stopped: %v", recErr(err))
+		}
+		tv.off = true
+	}
+}
+
+func (tv *testVideo) close() {
+	if tv.avi == nil {
+		return
+	}
+	if err := tv.avi.close(); err != nil {
+		logf("voice: couldn't finish the test session's screen video: %v", recErr(err))
+	}
+	tv.avi = nil
+}
+
+// fitLong is img made at most most pixels on its long side (as it is when it fits).
+func fitLong(img *image.RGBA, most int) *image.RGBA {
+	w, h := img.Rect.Dx(), img.Rect.Dy()
+	if max(w, h) <= most || w < 1 || h < 1 {
+		return img
+	}
+	nw, nh := most, h*most/w
+	if h > w {
+		nw, nh = w*most/h, most
+	}
+	out := image.NewRGBA(image.Rect(0, 0, max(nw, 1), max(nh, 1)))
+	if img.Rect.Min != (image.Point{}) {
+		c := image.NewRGBA(image.Rect(0, 0, w, h))
+		draw.Draw(c, c.Rect, img, img.Rect.Min, draw.Src)
+		img = c
+	}
+	notesScale(out, out.Rect, img)
+	return out
 }
 
 // testCapture is the screen the window in front is on, as a JPEG: the frame (ok false: none now).
@@ -211,9 +302,7 @@ func testCapture(r *meetRun) (testFrame, bool) {
 	if err != nil || img == nil {
 		return testFrame{}, false
 	}
-	for img.Bounds().Dx() > recShotWide {
-		img = halve(img)
-	}
+	img = fitLong(img, testFrameLong)
 	var b bytes.Buffer
 	if jpeg.Encode(&b, image.Image(img), &jpeg.Options{Quality: recShotJPEG}) != nil {
 		return testFrame{}, false
@@ -233,8 +322,13 @@ func (t *testRun) frame(r *meetRun) {
 		return
 	}
 	t.ring = append(t.ring, f)
+	size := 0
+	for _, g := range t.ring {
+		size += len(g.jpg)
+	}
 	cut := 0
-	for cut < len(t.ring) && (f.at.Sub(t.ring[cut].at) > testRingKeep || len(t.ring)-cut > testRingMost) {
+	for cut < len(t.ring)-1 && (f.at.Sub(t.ring[cut].at) > testRingKeep || len(t.ring)-cut > testRingMost || size > testRingBytes) {
+		size -= len(t.ring[cut].jpg)
 		cut++
 	}
 	t.ring = append(t.ring[:0:0], t.ring[cut:]...)
@@ -318,8 +412,11 @@ func (t *testRun) heard(v *voiceState, r *meetRun, line, prev voice.Line) {
 // markNow marks an issue now (the meeting key).
 func (t *testRun) markNow(v *voiceState, r *meetRun) { go t.mark(v, r, "hotkey", nil, nil) }
 
-// mark saves an issue: its frames, a fresh capture and issues.json. line: the cue line (nil: the key).
+// mark saves an issue: issues.json at once, then (sheetAfter after the moment, so the frames after it are there) its
+// sheet of the buffer's frames from sheetBefore before the moment to sheetAfter after it and the moment's frame at full
+// size (meet_sheet.go). The moment: when the cue line began (line), else now (the key).
 func (t *testRun) mark(v *voiceState, r *meetRun, source string, line, prev *voice.Line) {
+	now := time.Now() // before waiting for another mark: the key's moment is when it was pressed
 	t.markMu.Lock()
 	defer t.markMu.Unlock()
 	m := r.rec
@@ -330,12 +427,11 @@ func (t *testRun) mark(v *voiceState, r *meetRun, source string, line, prev *voi
 	dir := m.dir
 	clock := recDone{from: m.from, gaps: slices.Clone(m.gaps)}
 	m.mu.Unlock()
-	now := time.Now()
-	from := now.Add(-5 * time.Second)
+	moment, pos := now, r.pos()
 	said := ""
 	var lineEnd time.Time
 	if line != nil {
-		from = r.start.Add(time.Duration(line.From)*time.Second/voice.Rate - testCueBefore)
+		moment, pos = r.start.Add(time.Duration(line.From)*time.Second/voice.Rate), line.From
 		lineEnd = r.start.Add(time.Duration(line.To) * time.Second / voice.Rate)
 		said = strings.TrimSpace(line.Text)
 		if prev != nil && strings.TrimSpace(prev.Text) != "" {
@@ -344,7 +440,7 @@ func (t *testRun) mark(v *voiceState, r *meetRun, source string, line, prev *voi
 	}
 	t.mu.Lock()
 	if line != nil && len(t.issues) > 0 && t.issues[len(t.issues)-1].Source == "voice" && !t.cueTo.IsZero() &&
-		r.start.Add(time.Duration(line.From)*time.Second/voice.Rate).Sub(t.cueTo) <= testCueJoin {
+		moment.Sub(t.cueTo) <= testCueJoin {
 		is := &t.issues[len(t.issues)-1] // said soon after the last cue: the same issue
 		if !strings.Contains(is.Said, strings.TrimSpace(line.Text)) {
 			is.Said = strings.TrimSpace(is.Said + " " + strings.TrimSpace(line.Text))
@@ -359,38 +455,8 @@ func (t *testRun) mark(v *voiceState, r *meetRun, source string, line, prev *voi
 		t.mu.Unlock()
 		return
 	}
-	var frames []testFrame
-	for _, f := range t.ring {
-		if !f.at.Before(from) {
-			frames = append(frames, f)
-		}
-	}
 	n := len(t.issues) + 1
-	t.mu.Unlock()
-	frames = spread(frames, testIssueShots)
-	if f, ok := testCapture(r); ok {
-		frames = append(frames, f)
-	}
-	is := testIssue{N: n, At: clock.secs(r.pos()), Said: said, Shots: []string{}, Source: source}
-	if line != nil {
-		is.At = clock.secs(line.From)
-	}
-	var kept []recShot
-	for i, f := range frames {
-		s := clock.secs(f.pos)
-		name := fmt.Sprintf("issue-%02d-%d-%02d-%02d-%02d.jpg", n, i+1, s/3600, s/60%60, s%60)
-		if err := testSave(dir, name, f); err != nil {
-			logf("voice: couldn't save an issue's screenshot: %v", recErr(err))
-			continue
-		}
-		is.Shots = append(is.Shots, name)
-		kept = append(kept, recShot{recShotsDir + "/" + name, f.pos})
-		if f.window != "" {
-			is.Window = f.window
-		}
-	}
-	t.mu.Lock()
-	t.issues = append(t.issues, is)
+	t.issues = append(t.issues, testIssue{N: n, At: clock.secs(pos), Said: said, Shots: []string{}, Source: source})
 	if line != nil {
 		t.cueTo = lineEnd
 	} else {
@@ -399,17 +465,55 @@ func (t *testRun) mark(v *voiceState, r *meetRun, source string, line, prev *voi
 	list := append([]testIssue(nil), t.issues...)
 	t.mu.Unlock()
 	issuesWrite(dir, list)
-	m.mu.Lock()
-	if m.state == recOn {
-		m.shots.kept = append(m.shots.kept, kept...)
-	}
-	m.mu.Unlock()
 	word := "noted"
 	if source == "hotkey" {
 		word = "marked"
 	}
 	v.meetCard(fmt.Sprintf("Issue %d %s", n, word), "")
-	logf("voice: test session: issue %d %s (%d screenshots)", n, word, len(is.Shots))
+
+	if wait := time.Until(moment.Add(testSheetWait)); wait > 0 {
+		time.Sleep(wait)
+	}
+	t.mu.Lock()
+	offs := make([]time.Duration, len(t.ring))
+	for i, f := range t.ring {
+		offs[i] = f.at.Sub(moment)
+	}
+	picked, mi := sheetPick(offs)
+	frames := make([]sheetFrame, 0, len(picked))
+	window := ""
+	for k, i := range picked {
+		frames = append(frames, sheetFrame{jpg: t.ring[i].jpg, off: offs[i]})
+		if k == mi || window == "" {
+			window = nonEmpty(t.ring[i].window, window)
+		}
+	}
+	t.mu.Unlock()
+	if len(frames) == 0 { // nothing in the buffer (a locked screen, a capture that failed): a fresh capture
+		if f, ok := testCapture(r); ok {
+			frames, mi, window = []sheetFrame{{jpg: f.jpg, off: f.at.Sub(moment)}}, 0, f.window
+		}
+	}
+	sheet, mom := sheetSave(dir, n, frames, mi)
+	var kept []recShot
+	t.mu.Lock()
+	is := &t.issues[n-1]
+	is.Sheet, is.Moment, is.Window = sheet, mom, window
+	for _, name := range []string{sheet, mom} {
+		if name != "" {
+			is.Shots = append(is.Shots, name)
+			kept = append(kept, recShot{recShotsDir + "/" + name, pos})
+		}
+	}
+	list = append([]testIssue(nil), t.issues...)
+	t.mu.Unlock()
+	issuesWrite(dir, list)
+	m.mu.Lock()
+	if m.state == recOn {
+		m.shots.kept = append(m.shots.kept, kept...)
+	}
+	m.mu.Unlock()
+	logf("voice: test session: issue %d %s (a sheet of %d frames)", n, word, len(frames))
 }
 
 // issuesWrite saves issues.json in dir.

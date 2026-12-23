@@ -159,6 +159,11 @@ type catchMark struct {
 	Routine  string `json:"routine,omitempty"`
 	Title    string `json:"title,omitempty"`
 	Added    string `json:"added,omitempty"` // imported: when (RFC 3339; the sweep keeps its sound from then)
+	// PROTOCOL 66.7: recorded on a phone ("phone"), the phone meeting's id (its record, meet_phone.go) and the phone's
+	// name ("from" is taken: the meeting's clock)
+	Source string `json:"source,omitempty"`
+	Phone  string `json:"phone,omitempty"`
+	Device string `json:"device,omitempty"`
 }
 
 // catchMarkOf reads dir's marker (false: there's none).
@@ -790,7 +795,9 @@ func (v *voiceState) catchEnd(j *catchJob) {
 	case complete || !j.had:
 		d.lines = j.t.Lines()
 	default: // Read again stopped or failed: everything stays as it was, and what it read is kept for the next one
-		v.notesShowLine("The transcript is as it was", res)
+		if d.phone == "" {
+			v.notesShowLine("The transcript is as it was", res)
+		}
 		v.catchMarkDone(j)
 		return
 	}
@@ -804,7 +811,9 @@ func (v *voiceState) catchEnd(j *catchJob) {
 	if j.again {
 		title = "Read again from the sound"
 	}
-	v.notesShowLine(title, res)
+	if d.phone == "" { // from a phone: quiet here (meet_phone.go)
+		v.notesShowLine(title, res)
+	}
 	switch {
 	case j.again && recNotesPath(d.dir) != "":
 		if d.spoken() < notesMinSpeech || !v.claudeOn() {

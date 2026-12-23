@@ -4,8 +4,10 @@ package server
 
 import (
 	"image"
+	"image/jpeg"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -22,12 +24,13 @@ func solid(c uint8) *image.RGBA {
 	return img
 }
 
-// A cue said while testing saves the buffer's frames from 3 s before the line (at most 6) and a fresh capture as the
-// issue's screenshots and adds it to issues.json; a cue within 8 s adds to that issue; the key marks another one.
+// A cue said while testing adds the issue to issues.json with its sheet (the buffer's frames from 5 s before the line
+// began to 2 s after) and its moment's frame; a cue within 8 s adds to that issue; the key marks another one.
 func TestTestSessionIssues(t *testing.T) {
 	re := newRecEnv(t)
-	oldScreen, oldLocked, oldWins := recScreen, recLocked, recWindows
-	t.Cleanup(func() { recScreen, recLocked, recWindows = oldScreen, oldLocked, oldWins })
+	oldScreen, oldLocked, oldWins, oldWait := recScreen, recLocked, recWindows, testSheetWait
+	t.Cleanup(func() { recScreen, recLocked, recWindows, testSheetWait = oldScreen, oldLocked, oldWins, oldWait })
+	testSheetWait = 0
 	shade := uint8(0)
 	recScreen = func(uint64) (*image.RGBA, error) { shade += 40; return solid(shade), nil }
 	recLocked = func() bool { return false }
@@ -65,18 +68,23 @@ func TestTestSessionIssues(t *testing.T) {
 		list[0].Window != "Shop – Checkout" {
 		t.Fatalf("issues %+v", list)
 	}
-	if n := len(list[0].Shots); n != 7 { // 6 from the buffer + the fresh one
-		t.Fatalf("%d shots: %v", n, list[0].Shots)
+	if !slices.Equal(list[0].Shots, []string{"issue-01-sheet.jpg", "issue-01-moment.jpg"}) || list[0].Sheet != "issue-01-sheet.jpg" ||
+		list[0].Moment != "issue-01-moment.jpg" || list[0].At != 50 {
+		t.Fatalf("issue %+v", list[0])
 	}
 	for _, s := range list[0].Shots {
-		if !strings.HasPrefix(s, "issue-01-") || !strings.HasSuffix(s, ".jpg") {
-			t.Fatalf("name %q", s)
-		}
 		if _, err := os.Stat(filepath.Join(dir, recShotsDir, s)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if len(r.rec.shots.kept) != 7 {
+	// the sheet: 5 tiles wide, two rows for the 7 frames from 15 s to 8 s ago
+	f, _ := os.Open(filepath.Join(dir, recShotsDir, "issue-01-sheet.jpg"))
+	cfg, err := jpeg.DecodeConfig(f)
+	f.Close()
+	if err != nil || cfg.Width != notesSheetGap+sheetCols*(notesTileW+notesSheetGap) || cfg.Height != sheetTileAt(2*sheetCols).Y {
+		t.Fatalf("sheet %+v %v", cfg, err)
+	}
+	if len(r.rec.shots.kept) != 2 {
 		t.Fatalf("kept %d", len(r.rec.shots.kept))
 	}
 	more := voice.Line{Who: voice.Me, From: at(5), To: at(4), Text: "It is wrong again"}
@@ -86,7 +94,7 @@ func TestTestSessionIssues(t *testing.T) {
 	}
 	ts.mark(re.v, r, "hotkey", nil, nil)
 	if list = issuesRead(dir); len(list) != 2 || list[1].Source != "hotkey" || len(list[1].Shots) == 0 ||
-		!strings.HasPrefix(list[1].Shots[0], "issue-02-") {
+		list[1].Shots[0] != "issue-02-sheet.jpg" {
 		t.Fatalf("hotkey %+v", list)
 	}
 	if c, _ := re.card(voiceCardID); c.Text != "Issue 2 marked" {
