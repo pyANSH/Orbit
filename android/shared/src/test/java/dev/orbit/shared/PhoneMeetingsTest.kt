@@ -309,4 +309,103 @@ class PhoneMeetingsTest {
         assertEquals("m-1", OrbitJson.decodeFromString(PhoneMeetings.Submitted.serializer(), """{"id":"m-1"}""").id)
         assertEquals("/api/meeting/phone/a%20b", PhoneMeetings.statusPath("a b"))
     }
+
+    // --- the PC's answers ---
+
+    @Test fun meetingsOffSaysTurnItOn() {
+        val j = Queue.failed(job(), 403, "module off", 0)
+        assertEquals(State.FAILED, j.state)
+        assertEquals("Turn on Meetings on Desk PC, then Retry", Queue.statusText(j))
+        assertTrue(j.canRetry)
+    }
+
+    @Test fun filesNotAllowedSaysAllowIt() {
+        val j = Queue.failed(job(), 403, "Pixel isn't allowed to send files on this PC", 0)
+        assertEquals(State.FAILED, j.state)
+        assertEquals("Desk PC doesn't let this phone send files. Allow Files for this phone on Desk PC, then Retry", j.error)
+    }
+
+    @Test fun pausedPcIsWaitedFor() {
+        val j = Queue.failed(job(), 403, "Orbit is paused on Desk PC until 3:00 PM.", 0)
+        assertEquals(State.WAITING, j.state)
+        assertTrue(j.nextTry > 0)
+    }
+
+    @Test fun uploadsGoneOnThePcAreSentAgain() {
+        val sent = Queue.fileSent(Queue.fileSent(job(), "audio.wav", "f1"), "video.mp4", "f2")
+        val j = Queue.failed(sent, 404, "There's no file f1 from this device here: upload it first", 0)
+        assertEquals(State.WAITING, j.state)
+        assertEquals(j.names, j.unsent)
+    }
+
+    @Test fun deletedRoutineIsLeftOut() {
+        val j = Queue.failed(job().copy(routine = "r1", routineName = "Fix"), 400, "There's no such routine", 0)
+        assertEquals(State.QUEUED, j.state)
+        assertEquals("", j.routine)
+        assertTrue(Queue.due(j, 0))
+    }
+
+    @Test fun refusedWhileReadingStaysSent() {
+        val j = Queue.failed(Queue.submitted(job(), "m1", 0), 403, "module off", 1_000)
+        assertEquals(State.SENT, j.state)
+        assertEquals("Sent to Desk PC · Turn on Meetings on Desk PC, then Retry", Queue.statusText(j))
+        assertEquals(State.SENT, Queue.status(j, PhoneMeetings.Status("reading")).state)
+        assertNull(Queue.status(j, PhoneMeetings.Status("reading")).error)
+    }
+
+    @Test fun doneWithoutNotes() {
+        val j = Queue.status(Queue.submitted(job(), "m1", 0), PhoneMeetings.Status("done", notes = false))
+        assertEquals("Read on Desk PC — too little speech for notes", Queue.statusText(j))
+        val k = Queue.status(Queue.submitted(job(), "m1", 0), PhoneMeetings.Status("done", notes = true))
+        assertEquals("Notes ready on Desk PC", Queue.statusText(k))
+    }
+
+    @Test fun statusHasNotesAndRoutineName() {
+        val s = OrbitJson.decodeFromString(PhoneMeetings.Status.serializer(),
+            """{"state":"done","title":"T","notes":true,"routine":"fix","routineName":"Fix what testing found"}""")
+        assertTrue(s.notes)
+        assertEquals("Fix what testing found", s.routineName)
+    }
+
+    @Test fun routineWhenLabels() {
+        assertEquals("For test sessions", PhoneMeetings.whenLabel("test"))
+        assertEquals("", PhoneMeetings.whenLabel("weird"))
+    }
+
+    // --- fit: never refused for good ---
+
+    @Test fun fitKeepsMarksAndPhotosInTheSound() {
+        val j = job().copy(duration = 10_000,
+            marks = listOf(PhoneMeetings.Mark(12_000, "x".repeat(600)), PhoneMeetings.Mark(-5)),
+            photos = listOf(PhoneMeetings.Photo("b.jpg", 10_900), PhoneMeetings.Photo("a.jpg", 2_000), PhoneMeetings.Photo("c.jpg", 11_500)))
+        val f = Queue.fit(j)
+        assertEquals(listOf(10_000L, 0L), f.marks.map { it.at })
+        assertEquals(PhoneMeetings.NOTE_MOST, f.marks[0].note.length)
+        assertEquals(listOf("a.jpg", "b.jpg"), f.photos.map { it.name })
+        assertEquals(f, Queue.fit(f))
+    }
+
+    @Test fun fitThinsPhotos() {
+        val j = job().copy(duration = 10_000_000, photos = List(3000) { PhoneMeetings.Photo("p$it.jpg", it * 1000L) })
+        val f = Queue.fit(j)
+        assertEquals(PhoneMeetings.PHOTOS_MOST, f.photos.size)
+        assertEquals("p0.jpg", f.photos.first().name)
+        assertEquals("p2999.jpg", f.photos.last().name)
+        assertEquals(f.photos.size, f.photos.map { it.name }.toSet().size)
+    }
+
+    @Test fun repairFixesACutOffWav() {
+        val f = File.createTempFile("cut", ".wav")
+        try {
+            val w = WavWriter(f, patchEvery = Long.MAX_VALUE)
+            w.write(ByteArray(1001))
+            // no close: as after a crash, the header still says 0
+            val data = WavWriter.repair(f)
+            assertEquals(1000L, data)
+            val b = f.readBytes()
+            assertEquals(44 + 1000, b.size)
+            assertEquals(1000L, le32(b, 40))
+            assertEquals(36L + 1000, le32(b, 4))
+        } finally { f.delete() }
+    }
 }

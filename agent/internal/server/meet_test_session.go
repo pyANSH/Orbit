@@ -210,6 +210,7 @@ func (t *testRun) startShots(v *voiceState, r *meetRun) {
 // same frame again as an empty one.
 type testVideo struct {
 	avi  *aviWriter
+	w, h int       // its frames' size (the first frame's)
 	last time.Time // the newest frame written
 	off  bool      // given up (couldn't write, or full)
 }
@@ -233,6 +234,7 @@ func (tv *testVideo) add(t *testRun, m *meetRec) {
 		dir := m.dir
 		m.mu.Unlock()
 		if err == nil {
+			tv.w, tv.h = img.Width, img.Height
 			tv.avi, err = aviCreate(filepath.Join(dir, testScreenFile), testVideoFPS, img.Width, img.Height)
 		}
 		if err != nil {
@@ -243,7 +245,7 @@ func (tv *testVideo) add(t *testRun, m *meetRec) {
 	}
 	var jpg []byte // nil: the same frame again
 	if !f.at.Equal(tv.last) {
-		jpg, tv.last = f.jpg, f.at
+		jpg, tv.last = aviFit(f.jpg, tv.w, tv.h), f.at
 	}
 	if err := tv.avi.frame(jpg); err != nil {
 		if !errors.Is(err, errAviFull) {
@@ -261,6 +263,39 @@ func (tv *testVideo) close() {
 		logf("voice: couldn't finish the test session's screen video: %v", recErr(err))
 	}
 	tv.avi = nil
+}
+
+// aviFit is a frame drawn at w × h (in proportion, on black) when it is another size: every frame of screen.avi is the
+// size its header says, also after the window in front moved to a screen of another size. nil: not readable (the
+// frame before is shown again).
+func aviFit(jpg []byte, w, h int) []byte {
+	c, err := jpeg.DecodeConfig(bytes.NewReader(jpg))
+	if err != nil || c.Width < 1 || c.Height < 1 {
+		return nil
+	}
+	if c.Width == w && c.Height == h {
+		return jpg
+	}
+	img, err := jpeg.Decode(bytes.NewReader(jpg))
+	if err != nil {
+		return nil
+	}
+	src := image.NewRGBA(image.Rect(0, 0, c.Width, c.Height))
+	draw.Draw(src, src.Rect, img, img.Bounds().Min, draw.Src)
+	out := image.NewRGBA(image.Rect(0, 0, w, h))
+	draw.Draw(out, out.Rect, image.Black, image.Point{}, draw.Src)
+	fw, fh := w, c.Height*w/c.Width
+	if fh > h {
+		fw, fh = c.Width*h/c.Height, h
+	}
+	fw, fh = max(fw, 1), max(fh, 1)
+	x, y := (w-fw)/2, (h-fh)/2
+	notesScale(out, image.Rect(x, y, x+fw, y+fh), src)
+	var b bytes.Buffer
+	if jpeg.Encode(&b, out, &jpeg.Options{Quality: recShotJPEG}) != nil {
+		return nil
+	}
+	return b.Bytes()
 }
 
 // fitLong is img made at most most pixels on its long side (as it is when it fits).

@@ -81,6 +81,14 @@ import kotlin.concurrent.thread
  * (CameraX ImageCapture, near-identical ones skipped, [PhotoDedup]), or a 720p video (CameraX VideoCapture, no sound)
  * from which the phone takes pictures after Stop: one every 10 s and 15 around each mark ([PhoneMeetings.frameTimes]).
  * After Stop the recording joins the send queue ([MeetingSendWorker]).
+ *
+ * Camera and microphone in the background (Android 11+): the service must become a foreground service of type
+ * camera / microphone while Orbithread is in the foreground ("while in use"); Record on the Meetings screen does
+ * that, and from then on the camera and microphone keep working with the screen off or another app open, until Stop.
+ * The service is never started from the background (no boot or notification start), so it never runs without them.
+ * Pause / Resume / Issue from the notification reach the running service only. If the app's process dies while
+ * recording, the sound up to then is kept ([MeetingQueue.load] repairs the WAV's header and queues it, without the
+ * video, which has no index); if only the service is ended, [onDestroy] does the same at once.
  */
 class MeetingRecordService : Service(), LifecycleOwner {
     private val registry = LifecycleRegistry(this)
@@ -176,7 +184,7 @@ class MeetingRecordService : Service(), LifecycleOwner {
         val app = applicationContext
         scope.launch {
             val name = runCatching { OrbitRepository.get(app).settings.snapshot().phoneName }.getOrDefault("")
-            rec = rec?.copy(device = name)
+            synchronized(this@MeetingRecordService) { rec = rec?.copy(device = name) }
             save()
         }
         registry.currentState = Lifecycle.State.RESUMED
@@ -423,7 +431,21 @@ class MeetingRecordService : Service(), LifecycleOwner {
         runCatching { wake?.release() }
         scope.cancel()
         io.shutdown()
-        if (!finishing) _live.value = null
+        if (!finishing) {
+            _live.value = null
+            // ended without Stop (Android stopped the service): what was recorded is kept and sent, as after a crash
+            val r = synchronized(this) { rec }
+            val d = dir
+            if (r != null && d != null) {
+                val app = applicationContext
+                val sound = audio
+                rec = null
+                thread(name = "orbit-meeting-keep") {
+                    sound?.join(3000) // the WAV is closed (its header written) when the thread ends
+                    kotlinx.coroutines.runBlocking { MeetingQueue.get(app).recover(r) }
+                }
+            }
+        }
         super.onDestroy()
     }
 

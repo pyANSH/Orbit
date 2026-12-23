@@ -77,6 +77,8 @@ object Notifier {
     const val ID_MEETING_REC = 27
     /** A recording on its way to a PC, then "Notes ready" (tag: the recording's client id). */
     const val ID_MEETING_SEND = 28
+    /** The recordings being sent: progress, the send worker's foreground notification (no tag). */
+    const val ID_MEETING_SENDING = 29
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return

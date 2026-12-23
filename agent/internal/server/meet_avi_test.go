@@ -3,7 +3,10 @@
 package server
 
 import (
+	"bytes"
 	"encoding/binary"
+	"image"
+	"image/jpeg"
 	"os"
 	"path/filepath"
 	"testing"
@@ -59,5 +62,28 @@ func TestAviWriter(t *testing.T) {
 		if size > 0 && string(chunk[8:10]) != "\xff\xd8" {
 			t.Fatalf("frame %d isn't a JPEG", i)
 		}
+	}
+}
+
+func TestAviFitKeepsTheVideoSize(t *testing.T) {
+	enc := func(w, h int) []byte {
+		var b bytes.Buffer
+		if err := jpeg.Encode(&b, image.NewRGBA(image.Rect(0, 0, w, h)), nil); err != nil {
+			t.Fatal(err)
+		}
+		return b.Bytes()
+	}
+	same := enc(64, 40)
+	if got := aviFit(same, 64, 40); !bytes.Equal(got, same) {
+		t.Fatal("a frame of the video's size is kept as it is")
+	}
+	for _, sz := range [][2]int{{100, 40}, {30, 90}} {
+		c, err := jpeg.DecodeConfig(bytes.NewReader(aviFit(enc(sz[0], sz[1]), 64, 40)))
+		if err != nil || c.Width != 64 || c.Height != 40 {
+			t.Fatalf("%v: %v %dx%d", sz, err, c.Width, c.Height)
+		}
+	}
+	if aviFit([]byte("not a jpeg"), 64, 40) != nil {
+		t.Fatal("not a JPEG: nil")
 	}
 }

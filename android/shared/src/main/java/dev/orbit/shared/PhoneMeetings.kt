@@ -49,6 +49,39 @@ object PhoneMeetings {
     /** "Update Orbithread on Desk PC to process recordings": a PC answering 404 is older than phone meetings. */
     fun updateText(pc: String): String = "Update Orbithread on $pc to process recordings"
 
+    /** What the PC takes at most (PROTOCOL 66.7): photos, marks, a mark's note in letters. */
+    const val PHOTOS_MOST = 2000
+    const val MARKS_MOST = 200
+    const val NOTE_MOST = 500
+
+    /**
+     * What to tell the person when [pc] refused a request with 403 [message]: Meetings turned off there (`module off`),
+     * or this phone not allowed to send files (permission `files`). Null: another refusal (its own message says it).
+     */
+    fun refusedText(code: Int, message: String, pc: String): String? = when {
+        code != 403 -> null
+        message.contains("module off", ignoreCase = true) -> "Turn on Meetings on $pc, then Retry"
+        message.contains("isn't allowed", ignoreCase = true) ->
+            "$pc doesn't let this phone send files. Allow Files for this phone on $pc, then Retry"
+        else -> null
+    }
+
+    /** A 403 because Orbithread is paused or off on the PC (PROTOCOL 48): it passes, so the queue just waits. */
+    fun pausedRefusal(code: Int, message: String): Boolean =
+        code == 403 && (message.contains(" is paused on ", ignoreCase = true) || message.contains(" is off on ", ignoreCase = true))
+
+    /** A 404 to the request naming the files: the PC no longer has an upload (kept a day there), so all are sent again. */
+    fun uploadsGone(code: Int, message: String): Boolean = code == 404 && message.contains("upload it first", ignoreCase = true)
+
+    /** A routine's `when` as the picker says it. */
+    fun whenLabel(w: String): String = when (w) {
+        "test" -> "For test sessions"
+        "meetings" -> "For meetings"
+        "imported" -> "For added recordings"
+        "all" -> "For every meeting and test session"
+        else -> ""
+    }
+
     /**
      * The video frames to take after a recording of [durationMs] with marks at [marks]: one every [every] ms from 0, and
      * for each mark [burst] frames evenly spread from [before] ms before it to [after] ms after it. Clamped to the
@@ -90,9 +123,12 @@ object PhoneMeetings {
     @Serializable
     data class Submitted(val id: String)
 
-    /** `GET /api/meeting/phone/{id}`: reading | writing | done | failed. */
+    /** `GET /api/meeting/phone/{id}`: reading | writing | done | failed; [notes] false when done with no note written. */
     @Serializable
-    data class Status(val state: String = "", val error: String? = null, val title: String = "", val routine: String? = null)
+    data class Status(
+        val state: String = "", val error: String? = null, val title: String = "", val notes: Boolean = false,
+        val routine: String? = null, val routineName: String? = null,
+    )
 
     /**
      * The `POST /api/meeting/phone` body for [job], its files sent as [fileIds] (local name → the PC's fileId). Null
@@ -167,6 +203,10 @@ object PhoneMeetings {
         val sentAt: Long = 0,
         /** Still being recorded (a recording the app lost half way is finished from its files, [recovered]). */
         val recording: Boolean = false,
+        /** Done on the PC: a note was written (false: too little speech). Null until done. */
+        val notes: Boolean? = null,
+        /** The PC's own alert about how it ended reached the phone (PROTOCOL 66.7): the queue doesn't notify again. */
+        val told: Boolean = false,
     ) {
         /** Every file to send: the sound first, then the video, then the photos. */
         val names: List<String> get() = listOf(audio) + listOfNotNull(video) + photos.map { it.name }
@@ -195,24 +235,51 @@ object PhoneMeetings {
             j.copy(state = State.SENT, meetingId = id, pcState = "reading", error = null, tries = 0, nextTry = 0, sentAt = now, uploads = emptyMap())
 
         /**
-         * A request failed with HTTP [code] (0 = no answer). No answer or a busy PC: wait and try again; 404 before the
-         * PC took it: the PC is too old (no uploads or no phone meetings); anything else: the PC's message, for Retry.
+         * A request failed with HTTP [code] (0 = no answer). No answer, a busy or paused PC: wait and try again; the
+         * PC lost the uploads (kept a day there): send them again; 404 before the PC took it: the PC is too old (no
+         * uploads or no phone meetings); 403: Meetings off there or this phone not allowed files; anything else: the
+         * PC's message, for Retry. Once the PC took it ([Job.local] false) only the status is asked: it stays sent.
          */
-        fun failed(j: Job, code: Int, message: String, now: Long): Job = when {
-            code == 0 || code == 408 || code == 429 || code >= 500 && code != 507 -> {
-                val n = j.tries + 1
-                j.copy(state = if (j.meetingId != null) State.SENT else State.WAITING, tries = n, nextTry = now + backoffMs(n),
-                    error = if (code == 0) null else message)
+        fun failed(j: Job, code: Int, message: String, now: Long): Job {
+            val pc = j.pcName.ifBlank { "the PC" }
+            val n = j.tries + 1
+            return when {
+                !j.local -> j.copy(state = State.SENT, tries = n, nextTry = now + backoffMs(n),
+                    error = if (code == 0) null else refusedText(code, message, pc) ?: message)
+                code == 0 || code == 408 || code == 409 || code == 429 || code >= 500 && code != 507 || pausedRefusal(code, message) ->
+                    j.copy(state = State.WAITING, tries = n, nextTry = now + backoffMs(n), error = if (code == 0) null else message)
+                // the routine chosen was deleted on the PC meanwhile: sent without one rather than never
+                code == 400 && j.routine.isNotEmpty() && message.contains("no such routine", ignoreCase = true) ->
+                    j.copy(state = State.QUEUED, routine = "", routineName = "", tries = n, nextTry = 0, error = null)
+                uploadsGone(code, message) ->
+                    j.copy(state = State.WAITING, files = emptyMap(), uploads = emptyMap(), tries = n, nextTry = now + backoffMs(n), error = null)
+                code == 404 -> j.copy(state = State.UPDATE, error = updateText(pc), tries = 0, nextTry = 0)
+                else -> j.copy(state = State.FAILED, error = refusedText(code, message, pc) ?: message.ifBlank { "The PC said no ($code)" },
+                    tries = 0, nextTry = 0)
             }
-            code == 404 && j.local -> j.copy(state = State.UPDATE, error = updateText(j.pcName.ifBlank { "the PC" }), tries = 0, nextTry = 0)
-            else -> j.copy(state = State.FAILED, error = message.ifBlank { "The PC said no ($code)" }, tries = 0, nextTry = 0)
+        }
+
+        /**
+         * [j] made to fit what the PC takes (PROTOCOL 66.7), so it isn't refused for good: marks within the sound
+         * ([Job.duration]; the microphone may stop before the clock) and at most [MARKS_MOST], notes cut to
+         * [NOTE_MOST] letters, photos past the sound's end dropped and at most [PHOTOS_MOST] (spread evenly).
+         */
+        fun fit(j: Job): Job {
+            val d = j.duration.coerceAtLeast(0)
+            val marks = j.marks.take(MARKS_MOST).map { m ->
+                val note = m.note.trim().let { if (it.codePointCount(0, it.length) > NOTE_MOST) it.substring(0, it.offsetByCodePoints(0, NOTE_MOST)) else it }
+                m.copy(at = m.at.coerceIn(0, d), note = note)
+            }
+            var photos = j.photos.filter { it.at in 0..d + 1000 }.sortedBy { it.at }
+            if (photos.size > PHOTOS_MOST) photos = List(PHOTOS_MOST) { photos[(it.toLong() * (photos.size - 1) / (PHOTOS_MOST - 1)).toInt()] }
+            return if (marks == j.marks && photos == j.photos) j else j.copy(marks = marks, photos = photos)
         }
 
         /** The PC's answer to `GET /api/meeting/phone/{id}`. */
         fun status(j: Job, s: Status): Job = when (s.state) {
-            "done" -> j.copy(state = State.DONE, pcState = "done", error = null, title = s.title.ifBlank { j.title })
+            "done" -> j.copy(state = State.DONE, pcState = "done", error = null, title = s.title.ifBlank { j.title }, notes = s.notes)
             "failed" -> j.copy(state = State.FAILED, pcState = "failed", error = s.error?.ifBlank { null } ?: "The PC couldn't read it")
-            else -> j.copy(state = State.SENT, pcState = s.state.ifBlank { j.pcState }, tries = 0, nextTry = 0, title = s.title.ifBlank { j.title })
+            else -> j.copy(state = State.SENT, pcState = s.state.ifBlank { j.pcState }, error = null, tries = 0, nextTry = 0, title = s.title.ifBlank { j.title })
         }
 
         /**
@@ -247,11 +314,12 @@ object PhoneMeetings {
             return when (j.state) {
                 State.QUEUED -> if (percent != null) "Sending $percent%" else "Waiting to send to $pc"
                 State.WAITING -> if (j.error != null) "Trying again soon · ${j.error}" else "Waiting for $pc to come online"
-                State.SENT -> when (j.pcState) {
-                    "writing" -> "Sent — writing notes on $pc"
+                State.SENT -> when {
+                    j.error != null -> "Sent to $pc · ${j.error}"
+                    j.pcState == "writing" -> "Sent — writing notes on $pc"
                     else -> "Sent — reading on $pc"
                 }
-                State.DONE -> "Notes ready on $pc"
+                State.DONE -> if (j.notes == false) "Read on $pc — too little speech for notes" else "Notes ready on $pc"
                 State.FAILED -> j.error ?: "Couldn't send it"
                 State.UPDATE -> j.error ?: updateText(pc)
             }
@@ -348,6 +416,21 @@ class WavWriter(file: File, private val rate: Int = PhoneMeetings.RATE, private 
 
         fun durationMs(dataBytes: Long, rate: Int = PhoneMeetings.RATE, channels: Int = 1, bits: Int = 16): Long =
             dataBytes * 1000 / (rate.toLong() * channels * bits / 8)
+
+        /**
+         * A WAV cut off while recording (16-bit mono, as [WavWriter] writes it): its header rewritten for the whole
+         * samples on disk (a half sample at the end is cut off). The bytes of sound, 0 when there is none.
+         */
+        fun repair(file: File, rate: Int = PhoneMeetings.RATE): Long {
+            if (!file.exists() || file.length() <= HEADER) return 0
+            RandomAccessFile(file, "rw").use { raf ->
+                val data = (raf.length() - HEADER) and 1L.inv()
+                raf.setLength(HEADER + data)
+                raf.seek(0)
+                raf.write(header(data, rate))
+                return data
+            }
+        }
     }
 }
 

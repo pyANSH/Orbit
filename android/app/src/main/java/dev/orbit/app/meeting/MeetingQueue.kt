@@ -5,6 +5,7 @@ import android.content.Context
 import dev.orbit.shared.OrbitJson
 import dev.orbit.shared.PhoneMeetings
 import dev.orbit.shared.PhoneMeetings.Job
+import dev.orbit.shared.WavWriter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,8 +35,14 @@ class MeetingQueue private constructor(private val app: Context) {
     fun dir(client: String): File = File(root, client)
 
     /** Reads the queue from disk once; a recording the app lost half way is finished from its files. */
-    suspend fun load() = lock.withLock {
-        if (loaded) return@withLock
+    suspend fun load() {
+        if (loadOnce()) MeetingSendWorker.kick(app) // a recording finished from its files goes out now
+    }
+
+    /** True when it finished a recording the app lost. */
+    private suspend fun loadOnce(): Boolean = lock.withLock {
+        if (loaded) return@withLock false
+        var recovered = false
         withContext(Dispatchers.IO) {
             val out = mutableListOf<Job>()
             root.listFiles()?.filter { it.isDirectory }?.forEach { d ->
@@ -43,20 +50,56 @@ class MeetingQueue private constructor(private val app: Context) {
                 val j = runCatching { OrbitJson.decodeFromString(Job.serializer(), f.readText()) }.getOrNull()
                 if (j == null) { d.deleteRecursively(); return@forEach }
                 if (j.recording && MeetingRecordService.recordingClient() != j.client) {
-                    val wav = File(d, j.audio)
-                    if (wav.length() <= dev.orbit.shared.WavWriter.HEADER) { d.deleteRecursively(); return@forEach }
-                    runCatching { File(d, j.video ?: "").takeIf { j.video != null }?.delete() }
-                    val r = PhoneMeetings.Queue.recovered(j, wav.length())
-                    write(r)
+                    val r = finishLost(d, j)
+                    if (r == null) { d.deleteRecursively(); return@forEach }
                     out += r
+                    recovered = true
                 } else out += j
             }
             _jobs.value = out.sortedByDescending { it.created }
             loaded = true
         }
+        recovered
+    }
+
+    /**
+     * The recording PC [pc]'s alert [title] / [text] is about (PROTOCOL 66.7: "Notes ready", "Recording read" or
+     * "Couldn't read a recording"), marked told so the queue doesn't notify about it again: the client id, or null
+     * when it is about none of them. Matched by its title in the text, else the only one that PC is reading.
+     */
+    suspend fun toldBy(pc: String, title: String, text: String): String? {
+        if (title !in PC_TITLES) return null
+        load()
+        val open = _jobs.value.filter { it.pc == pc && !it.local && !it.told }
+        val j = open.firstOrNull { it.title.isNotBlank() && text.contains("‘${it.title}’") } ?: open.singleOrNull() ?: return null
+        update(j.client) { it.copy(told = true) }
+        return j.client
     }
 
     fun job(client: String): Job? = _jobs.value.firstOrNull { it.client == client }
+
+    /**
+     * A recording cut off ([j], still recording) made sendable from its files in [d]: the WAV's header repaired to
+     * what is on disk (it was last written a few seconds before), the video (no index) dropped. Null: no sound.
+     */
+    private fun finishLost(d: File, j: Job): Job? {
+        val wav = File(d, j.audio)
+        val bytes = runCatching { WavWriter.repair(wav) }.getOrDefault(0L)
+        if (bytes <= 0) return null
+        j.video?.let { runCatching { File(d, it).delete() } }
+        val r = PhoneMeetings.Queue.recovered(j, WavWriter.HEADER + bytes)
+        write(r)
+        return r
+    }
+
+    /** The recording service ended without Stop: [j] (its latest state) is finished from its files and sent. */
+    suspend fun recover(j: Job) {
+        load()
+        val r = lock.withLock { withContext(Dispatchers.IO) { finishLost(dir(j.client), j) } }
+        if (r == null) { delete(j.client); return }
+        _jobs.update { list -> (list.filterNot { it.client == r.client } + r).sortedByDescending { it.created } }
+        MeetingSendWorker.kick(app)
+    }
 
     /** Adds or replaces [j] (written to disk first). */
     suspend fun put(j: Job) = lock.withLock {
@@ -109,6 +152,7 @@ class MeetingQueue private constructor(private val app: Context) {
 
     companion object {
         private const val JOB = "job.json"
+        private val PC_TITLES = setOf("Notes ready", "Recording read", "Couldn't read a recording")
         @Volatile private var instance: MeetingQueue? = null
         fun get(context: Context): MeetingQueue =
             instance ?: synchronized(this) { instance ?: MeetingQueue(context.applicationContext).also { instance = it } }

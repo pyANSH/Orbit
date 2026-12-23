@@ -296,10 +296,14 @@ object MessageHandler {
                     .setContentIntent(note?.let { Notifier.openNote(ctx, it) } ?: paired?.let { p -> camera?.let { Notifier.openCamera(ctx, p.id, it) } }
                         ?: Notifier.openApp(ctx, b.deviceId))
                     .build()
-                Notifier.post(ctx, "alert:${m.id}", Notifier.ID_ITEM, n)
+                // PROTOCOL 66.7: the PC that read this phone's recording says how it ended; it takes the place of the
+                // send queue's own notification about that recording
+                val meeting = paired?.let { p -> runCatching { dev.orbit.app.meeting.MeetingQueue.get(ctx).toldBy(p.id, b.title, text) }.getOrNull() }
+                if (meeting != null) Notifier.post(ctx, meeting, Notifier.ID_MEETING_SEND, n)
+                else Notifier.post(ctx, "alert:${m.id}", Notifier.ID_ITEM, n)
                 Inbox.add(ctx, item)
                 // docs/NOTES.md 6: an agent's message announced by its PC gets "Answer" / "Open" (the agent inbox).
-                if (paired != null && note == null) dev.orbit.app.agent.AgentInbox.get(ctx).onAlert(paired.id, from, b.title, text, "alert:${m.id}")
+                if (paired != null && note == null && meeting == null) dev.orbit.app.agent.AgentInbox.get(ctx).onAlert(paired.id, from, b.title, text, "alert:${m.id}")
             }
         }
     }

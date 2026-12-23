@@ -2,12 +2,15 @@
 package dev.orbit.app.meeting
 
 import android.content.Context
-import androidx.core.app.NotificationCompat
+import android.content.pm.ServiceInfo
+import android.os.Build
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dev.orbit.app.R
@@ -28,6 +31,11 @@ import java.util.concurrent.TimeUnit
  * restart it goes on from what the PC has), then `POST /api/meeting/phone` hands the recording over (the same
  * `client` id each time, so a lost answer is harmless) and the phone's copy is deleted. A PC that doesn't answer is
  * tried again later with a growing wait; the run after the last one is queued by this worker itself.
+ *
+ * Sending a long video can take far longer than the 10 minutes WorkManager gives a worker, so while there are files
+ * to send the worker runs as a foreground service of type dataSync (its notification shows the progress). Android 12+
+ * refuses that when Orbithread is in the background and has no exemption: the worker then sends what it can before
+ * it is stopped, and the next run goes on from what the PC has (the uploads are resumable).
  */
 class MeetingSendWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     private val q = MeetingQueue.get(applicationContext)
@@ -36,6 +44,8 @@ class MeetingSendWorker(context: Context, params: WorkerParameters) : CoroutineW
         if (dev.orbit.shared.OrbitOff.off) return Result.success()
         q.load()
         q.sweep(System.currentTimeMillis())
+        val due = q.jobs.value.filter { Queue.due(it, System.currentTimeMillis()) }
+        due.firstOrNull { it.local }?.let { runCatching { setForeground(foregroundInfo(it, null)) } }
         for (j in q.jobs.value) {
             if (!Queue.due(j, System.currentTimeMillis())) continue
             if (j.local) send(j) else poll(j)
@@ -48,6 +58,7 @@ class MeetingSendWorker(context: Context, params: WorkerParameters) : CoroutineW
         val app = applicationContext
         var j = start
         if (j.state != State.QUEUED) j = q.update(j.client) { it.copy(state = State.QUEUED) } ?: return
+        j = q.update(j.client) { Queue.fit(it) } ?: return // never refused for good: marks and photos within the sound
         val dir = q.dir(j.client)
         // A photo that is gone (storage cleaned) is left out; the sound is the recording.
         val missing = j.photos.filter { it.name !in j.files && !File(dir, it.name).exists() }.map { it.name }.toSet()
@@ -83,6 +94,7 @@ class MeetingSendWorker(context: Context, params: WorkerParameters) : CoroutineW
                 }
             }
             val body = PhoneMeetings.submitBody(j, j.files) ?: return
+            // the PC may ask its user first (permission files on "ask"): its question waits up to 30 s
             val r = OrbitRepository.get(app).callAgentById(j.pc, 15_000) { phoneMeetingSubmit(body) }
             val now = System.currentTimeMillis()
             when (r) {
@@ -94,6 +106,8 @@ class MeetingSendWorker(context: Context, params: WorkerParameters) : CoroutineW
             }
         } finally {
             q.setProgress(j.client, null)
+            lastPercent = -1
+            Notifier.cancel(app, null, Notifier.ID_MEETING_SENDING)
             notifyState(q.job(j.client))
         }
     }
@@ -104,32 +118,59 @@ class MeetingSendWorker(context: Context, params: WorkerParameters) : CoroutineW
         val now = System.currentTimeMillis()
         val next = when (r) {
             is ApiResult.Ok -> q.update(j.client) { Queue.status(it, r.value).copy(nextTry = now + POLL_MS) }
-            is ApiResult.Err -> if (r.code == 404) q.update(j.client) { it.copy(state = State.FAILED, error = "${it.pcName.ifBlank { "The PC" }} no longer has this recording") }
-            else q.update(j.client) { it.copy(nextTry = now + POLL_MS) }
+            is ApiResult.Err -> when {
+                r.code == 404 ->
+                    q.update(j.client) { it.copy(state = State.FAILED, error = "${it.pcName.ifBlank { "The PC" }} no longer has this recording") }
+                // unreachable, Meetings turned off, or the status not allowed (files on "ask"): asked again later; the
+                // PC's alert says when it is done
+                else -> q.update(j.client) { Queue.failed(it, r.code, r.message, now).let { f -> f.copy(nextTry = maxOf(f.nextTry, now + POLL_MS)) } }
+            }
         } ?: return
         if (next.state != j.state || next.pcState != j.pcState) notifyState(next)
     }
 
+    private var lastPercent = -1
+
     private fun progress(j: Job, percent: Int) {
+        if (percent == lastPercent) return
+        lastPercent = percent
         q.setProgress(j.client, percent)
+        // the same id as the foreground notification: updates it while the worker is a foreground service
+        Notifier.post(applicationContext, null, Notifier.ID_MEETING_SENDING, foregroundInfo(j, percent).notification)
+    }
+
+    /** "Sending ‘Standup’ to Desk PC · 40%": the worker's foreground notification (dataSync). */
+    private fun foregroundInfo(j: Job, percent: Int?): ForegroundInfo {
         val n = Notifier.builder(applicationContext, Notifier.CH_TRANSFER)
             .setSmallIcon(R.drawable.ic_upload)
-            .setContentTitle("Sending ${j.label} to ${j.pcName.ifBlank { "your PC" }}")
-            .setContentText("Sending $percent%")
-            .setProgress(100, percent, false)
+            .setContentTitle("Sending ‘${j.label}’ to ${j.pcName.ifBlank { "your PC" }}")
+            .setContentText(if (percent != null) "Sending $percent%" else "Starting…")
+            .setProgress(100, percent ?: 0, percent == null)
             .setOngoing(true).setSilent(true).setOnlyAlertOnce(true)
             .setContentIntent(Notifier.openMeetings(applicationContext))
             .build()
-        Notifier.post(applicationContext, j.client, Notifier.ID_MEETING_SEND, n)
+        return if (Build.VERSION.SDK_INT >= 29) ForegroundInfo(Notifier.ID_MEETING_SENDING, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        else ForegroundInfo(Notifier.ID_MEETING_SENDING, n)
     }
 
-    /** The notification follows the recording: sent, notes ready, or what went wrong; nothing while it waits. */
+    /** Expedited runs (a recording just stopped) need this before Android 12; the first file is named once sending starts. */
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        q.load()
+        val j = q.jobs.value.firstOrNull { it.local && !it.recording } ?: q.jobs.value.firstOrNull()
+            ?: PhoneMeetings.Job(client = "-", pc = "", started = 0)
+        return foregroundInfo(j, null)
+    }
+
+    /**
+     * The notification follows the recording: sent, notes ready, or what went wrong; nothing while it waits. Once the
+     * PC's own alert about it arrived ([Job.told], MessageHandler) that alert stands in its place.
+     */
     private fun notifyState(j: Job?) {
         val app = applicationContext
-        if (j == null) return
+        if (j == null || j.told) return
         val pc = j.pcName.ifBlank { "your PC" }
         val (channel, title) = when (j.state) {
-            State.DONE -> Notifier.CH_RECEIVED to "Notes ready for ‘${j.label}’"
+            State.DONE -> Notifier.CH_RECEIVED to (if (j.notes == false) "‘${j.label}’ read on $pc" else "Notes ready for ‘${j.label}’")
             State.FAILED, State.UPDATE -> Notifier.CH_ALERTS to "Couldn't send ‘${j.label}’"
             State.SENT -> Notifier.CH_TRANSFER to "‘${j.label}’ sent to $pc"
             else -> { Notifier.cancel(app, j.client, Notifier.ID_MEETING_SEND); return }
@@ -153,8 +194,11 @@ class MeetingSendWorker(context: Context, params: WorkerParameters) : CoroutineW
         fun kick(context: Context) = enqueue(context, 0)
 
         private fun enqueue(context: Context, delayMs: Long) {
-            val req = OneTimeWorkRequestBuilder<MeetingSendWorker>().setConstraints(connected)
-                .setInitialDelay(delayMs.coerceAtLeast(0), TimeUnit.MILLISECONDS).build()
+            val b = OneTimeWorkRequestBuilder<MeetingSendWorker>().setConstraints(connected)
+            // now: expedited (it may then run as a foreground service even with Orbithread in the background); later: plain
+            if (delayMs <= 0) b.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            else b.setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+            val req = b.build()
             WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, req)
         }
 

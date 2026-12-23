@@ -204,15 +204,18 @@ internal fun RecordSheet(onDismiss: () -> Unit, onStarted: () -> Unit) {
     var routine by rememberSaveable { mutableStateOf("") }
     var routines by remember { mutableStateOf<List<PhoneMeetings.Routine>>(emptyList()) }
     var tooOld by remember { mutableStateOf(false) }
+    var refused by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
     val callHint = remember { !prefs.getBoolean(PREF_CALL_HINT, false) }
 
     LaunchedEffect(pc?.id) {
-        routines = emptyList(); routine = ""; tooOld = false
+        routines = emptyList(); routine = ""; tooOld = false; refused = null
         val p = pc ?: return@LaunchedEffect
         when (val r = repo.callAgentById(p.id, 8000) { phoneMeetingRoutines() }) {
             is ApiResult.Ok -> routines = r.value.routines
-            is ApiResult.Err -> tooOld = r.code == 404 // unreachable now: recorded anyway, sent when it is back
+            // unreachable now: recorded anyway, sent when it is back. Meetings off there, or this phone not allowed files:
+            // said now (it can still record; Retry once it is fixed)
+            is ApiResult.Err -> { tooOld = r.code == 404; refused = PhoneMeetings.refusedText(r.code, r.message, p.name) }
         }
     }
 
@@ -280,6 +283,7 @@ internal fun RecordSheet(onDismiss: () -> Unit, onStarted: () -> Unit) {
                 pcs.forEach { p -> TextChip(p.name, p.id == pc?.id, R.drawable.ic_pc) { pcId = p.id } }
             }
             if (tooOld && pc != null) Text(PhoneMeetings.updateText(pc.name), style = MaterialTheme.typography.bodySmall, color = c.bad)
+            refused?.takeIf { pc != null }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.bad) }
 
             if (pc != null && !tooOld) {
                 SectionLabel("Routine")
@@ -287,7 +291,7 @@ internal fun RecordSheet(onDismiss: () -> Unit, onStarted: () -> Unit) {
                     TextChip("None", routine.isEmpty()) { routine = "" }
                     routines.forEach { r -> TextChip(r.name.ifBlank { r.id }, routine == r.id) { routine = r.id } }
                 }
-                routines.firstOrNull { it.id == routine }?.whenText?.takeIf { it.isNotBlank() }?.let { RecordHint(it) }
+                routines.firstOrNull { it.id == routine }?.let { PhoneMeetings.whenLabel(it.whenText) }?.takeIf { it.isNotBlank() }?.let { RecordHint(it) }
             }
 
             if (callHint) RecordHint("For a phone call, use the speaker. Android doesn't let apps record the other side of a call.")

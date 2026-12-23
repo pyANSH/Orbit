@@ -746,7 +746,7 @@ class OrbitApi(
      * the PC answers the same id for the same `client`.
      */
     suspend fun phoneMeetingSubmit(body: String): ApiResult<PhoneMeetings.Submitted> =
-        exchange("POST", PhoneMeetings.SUBMIT_PATH, readTimeoutMs = 30_000, idempotent = true, write = jsonBody(body)) { conn ->
+        exchange("POST", PhoneMeetings.SUBMIT_PATH, readTimeoutMs = 90_000, idempotent = true, write = jsonBody(body)) { conn ->
             OrbitJson.decodeFromString(PhoneMeetings.Submitted.serializer(), readCapped(conn.inputStream, MAX_BODY))
         }
 
