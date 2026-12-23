@@ -111,7 +111,14 @@ export const guide = $state({
   marks: normMarks(load(KG.marks, [])), // quick-start steps tried
   pillOff: !!load(KG.pillOff, 0), // the corner launcher was dismissed
   onboarded: !!load(K.onboarded, 0),
+  introSince: Number(load(KG.introSince, 0)) || 0, // when Home first showed the introduction (Quick start, What's new, the tour)
 });
+// noteIntro: remember when Home first showed the introduction (once; lib/guide.ts introShown counts the week from it).
+export function noteIntro(t = Date.now()) {
+  if (guide.introSince > 0) return;
+  guide.introSince = t;
+  save(KG.introSince, t);
+}
 export function markDone(id: Mark) {
   if (guide.marks.includes(id)) return;
   guide.marks = [...guide.marks, id];

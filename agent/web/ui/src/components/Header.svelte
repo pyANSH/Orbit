@@ -1,17 +1,17 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
-  // Home header: this PC, how many devices are online, Meetings (with its word where there is room; only where
-  // meetings exist and the feature is on), Home devices (HomeQuick, with the Home feature on and a device), Notes, search, notifications, help (Quick start / What's new / Tour), settings. Under it, a slim line while Orbit is off (with Turn Orbit on), paused (with Resume) or Privacy mode is on.
+  // Home header: this PC and whether live updates are connected (the "n of m online" count is At a glance's), Meetings (with its word where there is room; only where
+  // meetings exist and the feature is on), Home devices (HomeQuick, with the Home feature on and a device), Notes, search, notifications, help (Quick start / What's new / Tour: the first week only, lib/guide.ts introShown), settings. Under it, a slim line while Orbit is off (with Turn Orbit on), paused (with Resume) or Privacy mode is on.
   import { onMount } from 'svelte';
   import Icon from './Icon.svelte';
   import Menu from './Menu.svelte';
   import HomeQuick from './HomeQuick.svelte'; // Home devices popover (PROTOCOL 54)
-  import { onlineCount } from '../lib/core';
   import { isSelf, nameOf } from '../lib/devices';
   import { host } from '../lib/session.svelte';
   import { conn, devices, extra, mods, now, run, selfId, unread } from '../lib/store.svelte';
   import { agents, waitingCount } from '../lib/agentmsg.svelte'; // docs/NOTES.md 6
-  import { openGuide, openSheet, ui } from '../lib/ui.svelte';
+  import { guide, openGuide, openSheet, ui } from '../lib/ui.svelte';
+  import { introShown } from '../lib/guide';
   import { PAUSE_HOURS, clock, hoursLabel, privacyLine } from '../lib/privacy';
   import { loadPrivacy, pause, priv, resume, turnOff, turnOn } from '../lib/privacy.svelte'; // Privacy mode and Pause Orbit
   import { featureOn } from '../lib/features.svelte';
@@ -22,11 +22,11 @@
   onMount(() => { loadPrivacy(); });
 
   const self = $derived(devices().find((d) => isSelf(d, selfId())));
-  const n = $derived(onlineCount(devices(), selfId()));
   const bell = $derived(unread());
   const asks = $derived(waitingCount(agents.list, agents.now)), inbox = $derived(agents.unread);
   const palKey = $derived(host.mac ? '⌘K' : 'Ctrl+K');
   let helpBtn = $state<HTMLElement>(), help = $state(false);
+  const intro = $derived(introShown(guide.introSince, extra.tick >= 0 ? Date.now() : 0)); // after a week the guide lives in Settings → About
   // Pause: paused or off, one press turns Orbit back on; else a menu of how long (or off until turned on). Turning it
   // off during a meeting asks first, in Settings (priv.ask).
   let pauseBtn = $state<HTMLElement>(), pauseMenu = $state(false);
@@ -58,8 +58,7 @@
     <h1>{self ? nameOf(self) : 'Orbit'}</h1>
     <p class="sub">
       {#if conn.loaded}
-        <span class="dot" class:poll={conn.mode !== 'stream'}></span>{n.on} of {n.all} online
-        {#if conn.mode === 'poll'}<span class="sr">, reconnecting to live updates</span>{/if}
+        <span class="dot" class:poll={conn.mode !== 'stream'}></span>{#if conn.mode === 'stream'}Live{:else}Reconnecting…<span class="sr"> to live updates</span>{/if}
       {:else}<span class="sk"></span>{/if}
     </p>
   </div>
@@ -88,11 +87,11 @@
       aria-label={priv.v.off ? 'Turn Orbit on' : priv.v.paused ? 'Resume Orbit' : 'Pause Orbit'} title={priv.v.off ? 'Turn Orbit on' : priv.v.paused ? 'Resume Orbit' : 'Pause Orbit'}
       aria-haspopup={held ? undefined : 'menu'} aria-expanded={held ? undefined : pauseMenu}><Icon name={held ? 'play' : 'pause'} /></button>
   {/if}
-  <button type="button" class="ib press" bind:this={helpBtn} onclick={() => (help = !help)} aria-label="Help" title="Help" aria-haspopup="menu" aria-expanded={help}><Icon name="help" /></button>
+  {#if intro}<button type="button" class="ib press" bind:this={helpBtn} onclick={() => (help = !help)} aria-label="Help" title="Help" aria-haspopup="menu" aria-expanded={help}><Icon name="help" /></button>{/if}
   <button type="button" class="ib press" onclick={() => openSheet('settings')} aria-label="Settings" title="Settings"><Icon name="settings" /></button>
   </div>
 </header>
-{#if help && helpBtn}<Menu anchor={helpBtn} items={helpItems} onclose={() => (help = false)} />{/if}
+{#if help && helpBtn && intro}<Menu anchor={helpBtn} items={helpItems} onclose={() => (help = false)} />{/if}
 {#if pauseMenu && pauseBtn && !held}<Menu anchor={pauseBtn} items={pauseItems} onclose={() => (pauseMenu = false)} />{/if}
 {#if priv.v?.off}
   <p class="banner pz" role="status"><Icon name="power" size={14} /><span class="grow">Orbit is off</span>

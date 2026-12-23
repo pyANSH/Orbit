@@ -164,8 +164,8 @@
   .col { display: grid; gap: var(--hp-gap, 18px); min-width: 0; align-content: start; }
   .blk { min-width: 0; }
   .blk:empty { display: none; }
-  /* a rail beside the page (Overview: what needs you, what ran) */
-  .two .cols { grid-template-columns: minmax(0, 1fr) minmax(260px, 30%); }
+  /* a rail beside the page (Overview, Console: what needs you, shortcuts, what ran): wide enough that both columns carry the page */
+  .two .cols { grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); }
   /* a stage: the second column is the big one (Rings: the map) */
   .two.stage .cols { grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr); }
   .two.stage .rail { position: sticky; top: 12px; }

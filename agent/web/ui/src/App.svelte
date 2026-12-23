@@ -31,7 +31,7 @@
   import { api, post } from './lib/api';
   import { vertStep } from './lib/core';
   import { isPhone, isSelf } from './lib/devices';
-  import { launcherShown, setupState, shouldShowWhatsNew } from './lib/guide';
+  import { introShown, launcherShown, setupState, shouldShowWhatsNew } from './lib/guide';
   import { DEVICE_SHEETS, INTENT_PALETTE, parseSheetIntent } from './lib/launcher';
   import { appWinArg } from './screen/appwin';
   import { K, KG, load, save } from './lib/prefs';
@@ -39,7 +39,7 @@
   import { go, shortcutList } from './lib/shortcuts.svelte';
   import { byId, conn, devices, extra, live, loadDevices, mods, selfId, startLive, stopLive } from './lib/store.svelte';
   import { applyTheme, sysAccent, themeOf, watchSystemAccent } from './lib/theme.svelte'; // PROTOCOL 34
-  import { closeDevice, closeSheet, guide, markDone, openDevice, openGuide, openPalette, openSheet, runUndo, setOnboarded, ui } from './lib/ui.svelte';
+  import { closeDevice, closeSheet, guide, markDone, noteIntro, openDevice, openGuide, openPalette, openSheet, runUndo, setOnboarded, ui } from './lib/ui.svelte';
   import { featureOn } from './lib/features.svelte'; // Settings → Features
   import { applySaver } from './lib/saver.svelte'; // Orbit power saver (PROTOCOL 18)
   import { saverOf } from './lib/saver';
@@ -110,7 +110,10 @@
   $effect(() => { if (ui.palette) markDone('palette'); });
   $effect(() => { if (ui.sheet === 'screen') markDone('screen'); });
   $effect(() => { if (Object.keys(extra.ringing).some((id) => isPhone(byId(id)))) markDone('ring'); });
-  const pill = $derived(session.view === 'app' && !lnch && launcherShown({ dismissed: guide.pillOff, onboarded: guide.onboarded, overlay, deviceOpen: !!ui.device, wide: ui.wide }));
+  // the introduction (help menu, corner pill) counts its week from the first time Home shows it after setup
+  $effect(() => { if (session.view === 'app' && !lnch && guide.onboarded) noteIntro(); });
+  const intro = $derived(introShown(guide.introSince, extra.tick >= 0 ? Date.now() : 0)); // extra.tick: re-checked as time passes
+  const pill = $derived(session.view === 'app' && !lnch && launcherShown({ dismissed: guide.pillOff, onboarded: guide.onboarded, intro, overlay, deviceOpen: !!ui.device, wide: ui.wide }));
 
   // Home's shortcuts go to this PC's agent for the island (SYNC 2b), once devices and scenes are in, when they change.
   let sentShortcuts = '';
@@ -317,6 +320,7 @@
   .home { max-width: 760px; margin: 0 auto; }
   .wide { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(340px, 420px); gap: 8px; max-width: 1640px; margin: 0 auto; }
   .wide .home { max-width: none; width: 100%; margin: 0; }
-  .wide .side { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow: auto; border-left: 1px solid var(--line); padding-bottom: 32px; }
+  /* the device panel scrolls with the page: one scroll bar */
+  .wide .side { align-self: start; border-left: 1px solid var(--line); padding-bottom: 32px; }
   .app:not(.wide) .side { max-width: 560px; margin: 0 auto; }
 </style>

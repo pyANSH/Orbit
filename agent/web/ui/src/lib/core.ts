@@ -248,12 +248,6 @@ export function orderDevices(devices: unknown, selfId = '') {
 // signalBars: Wi-Fi signal 0..100 → 0..4 bars (0 = unknown).
 export const signalBars = (s: unknown) => (typeof s === 'number' && Number.isFinite(s) && s > 0 ? Math.max(1, Math.min(4, Math.ceil(s / 25))) : 0);
 
-// onlineCount: "n of m" over top-level devices (accessories and plain Tailscale peers don't count).
-export function onlineCount(devices: unknown, selfId = '') {
-  const g = orderDevices(devices, selfId);
-  return { on: g.online.length, all: g.online.length + g.offline.length };
-}
-
 // ---- untrusted-data helpers (device fields come from other PCs and phones) ----
 // own: table lookup that only sees the table's own keys ("constructor", "__proto__", "toString" → undefined).
 // Reads before checking, so a Svelte $state proxy tracks the key even while it is missing.

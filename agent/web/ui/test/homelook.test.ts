@@ -102,17 +102,19 @@ describe('changing it', () => {
 });
 
 describe('arrange', () => {
-  test('Overview: glance with the tiles on top; needs and routines in a rail once wide enough', () => {
+  test('Overview: glance with the tiles on top; needs, shortcuts and routines in a rail once wide enough', () => {
     const wide = arrange(DEFAULT_LAYOUT, 1000);
-    expect(wide).toEqual({ top: ['header', 'summary'], main: ['shortcuts', 'devices'], side: ['needs', 'routines'], stage: false });
+    expect(wide).toEqual({ top: ['header', 'summary'], main: ['devices'], side: ['needs', 'shortcuts', 'routines'], stage: false });
     const narrow = arrange(DEFAULT_LAYOUT, 600);
     expect(narrow).toEqual({ top: ['header', 'summary'], main: ['needs', 'shortcuts', 'devices', 'routines'], side: [], stage: false });
   });
   test('sections that are off or have nothing to show are left out; an empty rail folds away', () => {
     const p = arrange(DEFAULT_LAYOUT, 1000, { needs: false, routines: false });
-    expect(p.side).toEqual([]);
-    expect(p.main).toEqual(['shortcuts', 'devices']);
-    expect(arrange(toggle(DEFAULT_LAYOUT, 'shortcuts', false), 1000).main).toEqual(['devices']);
+    expect(p.side).toEqual(['shortcuts']); // the rail still has something: both columns stay filled
+    expect(p.main).toEqual(['devices']);
+    const bare = arrange(toggle(DEFAULT_LAYOUT, 'shortcuts', false), 1000, { needs: false, routines: false });
+    expect(bare.side).toEqual([]);
+    expect(bare.main).toEqual(['devices']);
   });
   test('the tiles only join the glance when they come right after it as tiles', () => {
     expect(arrange(withStyle(DEFAULT_LAYOUT, 'summary', 'row'), 1000).top).toEqual(['header']);
@@ -135,12 +137,15 @@ describe('arrange', () => {
     let o = DEFAULT_LAYOUT;
     for (const id of ['shortcuts', 'devices'] as BlockId[]) o = toggle(o, id, false);
     expect(arrange(o, 1000)).toEqual({ top: ['header', 'summary'], main: ['needs', 'routines'], side: [], stage: false });
+    expect(arrange(toggle(DEFAULT_LAYOUT, 'devices', false), 1000)).toEqual({ top: ['header', 'summary'], main: ['needs', 'shortcuts', 'routines'], side: [], stage: false });
     // Rings with only the map left: Right now stands beside it
     let r = layoutOf(look('rings'));
     for (const id of ['needs', 'shortcuts', 'routines', 'summary'] as BlockId[]) r = toggle(r, id, false);
     expect(arrange(r, 1000)).toEqual({ top: [], main: ['header'], side: ['devices'], stage: true });
   });
-  test('Focus and Console are one column at any width', () => {
-    for (const id of ['focus', 'console']) expect(arrange(layoutOf(look(id)), 2000).side).toEqual([]);
+  test('Focus is one column at any width; Console gets a rail on a wide page', () => {
+    expect(arrange(layoutOf(look('focus')), 2000).side).toEqual([]);
+    expect(arrange(layoutOf(look('console')), 900).side).toEqual([]);
+    expect(arrange(layoutOf(look('console')), 1200)).toMatchObject({ main: ['summary', 'devices'], side: ['needs', 'shortcuts', 'routines'] });
   });
 });
