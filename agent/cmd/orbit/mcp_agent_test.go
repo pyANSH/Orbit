@@ -30,6 +30,9 @@ func (f *fakeOrbit) serveAgent(w http.ResponseWriter, r *http.Request, write fun
 		json.NewDecoder(r.Body).Decode(&in)
 		f.agentMsgs = append(f.agentMsgs, in)
 		out := map[string]any{"id": "m1", "kind": in["kind"], "state": "open"}
+		if q, ok := in["questions"].([]any); ok {
+			f.form, out["questions"] = q, q
+		}
 		if in["call"] == true && len(f.quiet) == 0 {
 			out["call"] = "priority"
 			if in["priority"] == false {
@@ -52,6 +55,10 @@ func (f *fakeOrbit) serveAgent(w http.ResponseWriter, r *http.Request, write fun
 			out["dnd"] = true
 		}
 		write(200, f.withQuiet(out))
+		return
+	}
+	if f.answers2 != nil {
+		write(200, map[string]any{"id": "m1", "kind": "question", "state": "answered", "questions": f.form, "answers": f.answers2, "answeredBy": "Pixel"})
 		return
 	}
 	if f.answer2 == "" {
@@ -107,6 +114,36 @@ func TestMCPAgentTools(t *testing.T) {
 	}
 	if kinds["report"]["level"] != "warn" || kinds["question"]["agent"] != "Claude Code" || f.callBody["priority"] != true {
 		t.Errorf("posted %v", f.agentMsgs)
+	}
+}
+
+// A form: several questions in one ask; the answer lists each with its answer, one the user couldn't answer from an
+// app without forms says so.
+func TestMCPAskForm(t *testing.T) {
+	f, o := newFakeOrbit(t)
+	f.tokens["orbx_ok"] = true
+	f.answers2 = []string{"Ship it", ""}
+	saveToken(t, o, "orbx_ok")
+	got := session(t, o, initLine,
+		callLine(1, "ask", `{"question":"Release plan","questions":[{"question":"Deploy?","options":["Ship it","Wait"],"allow_text":false},{"question":"Region?"}]}`),
+		callLine(2, "ask", `{"question":"Plan","questions":[{"question":" "}]}`),
+		callLine(3, "reach_me", `{"questions":[{"question":"Deploy?"}]}`),
+	)
+	text, isErr := toolText(t, got["1"])
+	if isErr || !strings.HasPrefix(text, "The user answered the form (on Pixel):\n1. Deploy? → Ship it\n2. Region? → (not answered") {
+		t.Errorf("ask: %q", text)
+	}
+	if text, isErr := toolText(t, got["2"]); !isErr || !strings.Contains(text, "questions[0].question") {
+		t.Errorf("empty question: %q", text)
+	}
+	if text, isErr := toolText(t, got["3"]); !isErr || !strings.Contains(text, "form's title") {
+		t.Errorf("reach_me without a title: %q", text)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	q, _ := f.form[0].(map[string]any)
+	if len(f.form) != 2 || q["allowText"] != false || q["question"] != "Deploy?" {
+		t.Errorf("posted form: %v", f.form)
 	}
 }
 
