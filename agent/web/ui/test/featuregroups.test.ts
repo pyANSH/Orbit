@@ -46,7 +46,7 @@ describe('the shared table', () => {
       screen: 'Screens and control', coding: 'Coding and power', voice: 'Voice', automation: 'Automations', agents: 'AI agents', calls: 'Calls and texts', island: 'Island' });
     expect(Object.fromEntries(FEATURE_GROUPS.map((g) => [g.id, g.features]))).toEqual({
       everyday: ['clipboard', 'files', 'find', 'media'], phone: ['notifications', 'calls', 'phone-mic'], screens: ['screen'],
-      desk: ['island', 'quick-search', 'automation', 'music'], notes: ['notes'], voice: ['voice', 'meetings'], dev: ['agents', 'coding', 'commands'], home: ['home'],
+      desk: ['island', 'quick-search', 'automation'], notes: ['notes'], voice: ['voice', 'meetings'], dev: ['agents', 'coding', 'commands'], home: ['home'],
     });
   });
   test('groups: unique ids, in the dashboard’s order, plain words', () => {

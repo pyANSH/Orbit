@@ -64,7 +64,7 @@ describe('one index, no second list', () => {
     expect([...anchors].filter((a) => !ids.has(a!))).toEqual([]);
   });
   test('a Mac’s index is Windows’ less what a Mac doesn’t have', () => {
-    // the Features page lists each computer's own features: a Mac has no Music screen (Windows only)
+    // the Features page lists each computer's own features
     const macHas = (a?: string) => !a?.startsWith('feature-') || shownHere('darwin').some((f) => `feature-${f.id}` === a);
     expect(mac.map((i) => i.anchor)).toEqual(win.filter((i) => (!i.anchor || !WIN_ONLY.has(i.anchor)) && macHas(i.anchor)).map((i) => i.anchor));
     expect(mac.filter((i) => i.anchor && WIN_ONLY.has(i.anchor))).toEqual([]);
@@ -435,7 +435,7 @@ describe.each([['Windows', WIN, win], ['Mac', MAC, mac], ['Linux', LINUX, linux]
 // launcher) names that setting's row (FEATURE_UI.master). On the feature's page the row is drawn once, as the page's
 // top switch (FeaturePage gives it the row's anchor), and the row's component leaves it out there (onPage).
 const goFeatures = readFileSync(join(src, '../../../internal/server/features.go'), 'utf8');
-const NO_ROW = ['clipboard', 'clip-history', 'screenshots', 'pc-shots', 'remote', 'screen', 'downloads', 'sharemouse', 'coding', 'home', 'music']; // their switch has no row of its own on the dashboard: the page's switch is all of it (music: retired here, lib/features.ts RETIRED)
+const NO_ROW = ['clipboard', 'clip-history', 'screenshots', 'pc-shots', 'remote', 'screen', 'downloads', 'sharemouse', 'coding', 'home']; // their switch has no row of its own on the dashboard: the page's switch is all of it
 const MASTER = Object.entries(FEATURE_UI).filter(([, u]) => u.master).map(([f, u]) => [f, u.master!] as const);
 // the {#if}s around a point of a Svelte file: their conditions, and whether the point is in their {:else}
 function ifsAt(text: string, at: number): { c: string; inElse: boolean }[] {

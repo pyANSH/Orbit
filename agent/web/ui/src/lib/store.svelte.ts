@@ -83,9 +83,6 @@ function handle(type: string, ev: MessageEvent) {
 function open() {
   if (es || document.visibilityState !== 'visible' || session.view !== 'app') return;
   clearTimeout(retryT);
-  // the desktop clock's pages (PROTOCOL 58.6) poll instead: the browser keeps 6 connections to Orbit for all its
-  // windows together, and a stream each on every display would leave none for anything else (a tap, the Orbit window)
-  if (session.desk) { conn.mode = 'poll'; startPolls(); return; }
   const s = new EventSource('/api/events');
   es = s;
   s.addEventListener('hello', (e) => {

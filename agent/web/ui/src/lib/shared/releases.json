@@ -28,10 +28,6 @@
         "text": "Make and change routines on your phone, and see which one runs next"
       },
       {
-        "icon": "monitor",
-        "text": "Control screen on a small second monitor, with themes and a layout you can edit"
-      },
-      {
         "icon": "list_checks",
         "text": "Which routines just ran, on the dashboard and the phone’s Home screen"
       }

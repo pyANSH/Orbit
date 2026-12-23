@@ -460,7 +460,7 @@ export function searchPages(query: string, items: SettingsItem[], here: Set<stri
     if (!h.items.length) at(sectionPage(h.cat.id, items, here));
     for (const i of h.items) at(homeOf(i, here)).items.push(i);
   }
-  // a page whose own name is what was typed ("control screen") before one that only holds a setting like it
+  // a page whose own name is what was typed ("shared mouse") before one that only holds a setting like it
   const q = words(query), named = (p: string) => { const c = CATS.find((x) => x.id === p); return !!c && hits(q, c.label) ? 0 : 1; };
   return [...out.values()].sort((a, b) => named(a.page) - named(b.page));
 }

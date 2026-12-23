@@ -315,7 +315,7 @@
 
     {#if isPhone(d) && !self && !acc}<PhoneLink {d} />{/if}<!-- phone ↔ PC media (PROTOCOL 29): mic, listen, speakers, camera -->
 
-    {#if pc}<DevFlow {d} />{/if}<!-- developer flow (PROTOCOL 28): commands, notify when a program finishes -->
+    {#if pc}<DevFlow {d} />{/if}<!-- developer flow (PROTOCOL 28): another PC's saved commands -->
 
     {#if self && d.os === 'windows' && featureOn('coding') && codingHere(d)}<CodingHogs />{/if}<!-- Coding mode's watchdog (PROTOCOL 53): this PC's power hogs -->
 

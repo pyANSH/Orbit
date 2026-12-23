@@ -18,9 +18,9 @@ export const FEATURES: Feature[] = (data as { features: Feature[] }).features;
 // platformOf: this computer in the list's terms.
 export const platformOf = (os: string): Platform => (os === 'darwin' ? 'mac' : os === 'linux' ? 'linux' : 'win');
 
-// RETIRED: switches the agent and the shared list still have that this dashboard no longer offers (the music screen,
-// a demo): no Features row, page or setup pick here. Their switch keeps its value and its API.
-export const RETIRED = new Set(['music']);
+// RETIRED: switches the agent and the shared list still have that this dashboard no longer offers: no Features row,
+// page or setup pick here. Their switch keeps its value and its API. None now (the music screen was removed in 5.1.8).
+export const RETIRED = new Set<string>();
 
 // featuresHere: the features this computer has, in the list's order, in its own words.
 export function featuresHere(os: string): { id: string; name: string; line: string }[] {
@@ -37,7 +37,7 @@ export const FEATURE_ICON: Record<string, string> = {
   'clip-history': 'list', screenshots: 'image', 'pc-shots': 'camera', files: 'folder', find: 'radar', island: 'app_window',
   alerts: 'battery', sync: 'swap', automation: 'list_checks', calendar: 'calendar', notes: 'note',
   voice: 'mic', dictation: 'type', meetings: 'users', claude: 'message', agents: 'sparkles', 'quick-search': 'search',
-  downloads: 'download', sharemouse: 'mouse', coding: 'leaf', home: 'home', commands: 'terminal', music: 'music',
+  downloads: 'download', sharemouse: 'mouse', coding: 'leaf', home: 'home', commands: 'terminal',
 };
 
 // What a feature hides on this dashboard besides its Settings rows (those name their feature in the settings index):

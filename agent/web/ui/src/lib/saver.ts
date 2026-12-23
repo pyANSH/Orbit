@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Orbit power saver (PROTOCOL 18): Orbit's own low-resource mode, read from this PC's status (orbitSaver). While it is
 // on the dashboard goes easy too: no seconds on any clock, reduced motion forced, no blur, polling and refresh
-// SLOW times less often, the media visualizer and cover art paused, the control screen's clock a still face. The
-// pure parts are here; the live state is lib/saver.svelte.ts.
+// SLOW times less often, the media visualizer and cover art paused. The pure parts are here; the live state is
+// lib/saver.svelte.ts.
 import type { Device } from './types';
 
 // SLOW: how many times longer the dashboard's polls and refresh timers wait while the mode is on.
@@ -43,7 +43,7 @@ export const SAVER_LIST: { id: string; icon: string; title: string; detail: stri
   { id: 'meetshots', icon: 'image', title: 'Meeting screenshots', detail: 'One a minute instead of every 10 seconds.' },
   { id: 'shots', icon: 'phone', title: 'Screenshots to phones', detail: 'Screenshots taken here aren’t sent by themselves.' },
   { id: 'scans', icon: 'radar', title: 'Background scans', detail: 'Other devices, the battery, Bluetooth accessories, the walk-away lock and the power hog watchdog look less often.' },
-  { id: 'clock', icon: 'timer', title: 'Clocks', detail: 'No seconds. The control screen shows a still clock that changes once a minute.' },
+  { id: 'clock', icon: 'timer', title: 'Clocks', detail: 'No seconds on any clock.' },
   { id: 'motion', icon: 'pause', title: 'Animations and blur', detail: 'Off on the dashboard and the island, as with reduced motion.' },
   { id: 'refresh', icon: 'refresh', title: 'Refresh', detail: `The dashboard checks for changes ${SLOW} times less often.` },
   { id: 'media', icon: 'music', title: 'Now playing', detail: 'No moving bars and no cover art.' },

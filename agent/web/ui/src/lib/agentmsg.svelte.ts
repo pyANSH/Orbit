@@ -17,7 +17,7 @@ export interface AgentMsg {
   state: AgentState; answer?: string; answeredBy?: string; answeredAt?: string; expires?: string; note?: string; device: string; created: string; read: boolean;
   quiet?: boolean; // it came in the quiet hours, during a pause or from a muted agent: in the inbox only
   tool?: string; // a permission request from an agent's hook (PROTOCOL 42.2): the tool
-  session?: string; // the live session it came from, when Orbit knows (PROTOCOL 42): the control screen's card for it
+  session?: string; // the live session it came from, when Orbit knows (PROTOCOL 42)
   open?: AgentOpen; // the agent's chat in its app, to go back to (PROTOCOL 42.6): "Open in T3 Code"
 }
 // AgentOpen: what the PC opens for "Open in T3 Code". The PC builds the link itself; the dashboard only shows the label.
