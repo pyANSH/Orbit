@@ -130,7 +130,11 @@ func TestMeetPauseLetsGo(t *testing.T) {
 	if ge.island() != meetPill {
 		t.Fatalf("pill %+v", ge.island())
 	}
-	meetWait(t, "silence since the resume ends it", func() bool { return !ge.v.meetOn() })
+	// meetStop clears the meeting before it finishes using the test's voice settings.
+	meetWait(t, "silence since the resume ends it", func() bool {
+		c, _ := ge.card(voiceCardID)
+		return !ge.v.meetOn() && c.Text == "Meeting ended: no one spoke for 10 minutes"
+	})
 }
 
 // A recorded meeting: the consent card goes after 3 s and comes back for nothing; the controls keep Copy (on this PC
@@ -146,8 +150,12 @@ func TestMeetPauseRecording(t *testing.T) {
 	r := re.v.meetNow()
 	consent, _ := re.card(recCardID)
 	c, ok := re.card(meetCtlCardID)
+	want := []string{"pause", "stop", "copy"}
+	if recPickable() {
+		want = append(want, "change")
+	}
 	if consent.Sticky || time.Until(consent.Until) > recConsentFor || !ok || !c.Quiet || c.Title != "Recording this meeting" ||
-		!slices.Equal(buttons(c), []string{"pause", "stop", "copy"}) {
+		!slices.Equal(buttons(c), want) {
 		t.Fatalf("consent %+v, controls %+v", consent, c)
 	}
 	re.srv.cardClicked(recCardID, "copy")
@@ -168,7 +176,8 @@ func TestMeetPauseRecording(t *testing.T) {
 		t.Fatalf("pause: %d %s", w.Code, w.Body)
 	}
 	c, _ = re.card(meetCtlCardID)
-	if r.rec.recording() || re.island() != recHeldPill || c.Title != "Recording paused" || !slices.Equal(buttons(c), []string{"resume", "stop", "copy"}) {
+	want[0] = "resume"
+	if r.rec.recording() || re.island() != recHeldPill || c.Title != "Recording paused" || !slices.Equal(buttons(c), want) {
 		t.Fatalf("paused: pill %+v, controls %+v", re.island(), c)
 	}
 	r.rec.mu.Lock()
