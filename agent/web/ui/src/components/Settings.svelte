@@ -142,16 +142,12 @@
     } catch (e) { shell = before; toast((e as Error).message, { error: true }); }
   }
   const setQuick = (v: boolean) => putShell({ launcherOn: v }, () => `Quick search ${v ? 'on' : 'off'}`);
-  const setModule = (k: 'calls' | 'notifications', on: boolean) =>
-    put({ modules: { calls: m.calls, notifications: m.notifications, remote: m.remote, [k]: on } }, `${k === 'calls' ? 'Calls' : 'Notifications'} ${on ? 'on' : 'off'}`);
 
   // ---- sync + media island (docs/SYNC.md 1) ----
   const isl = $derived(islandOf(cfg || live.config));
 
   // Features whose own switch is a row here: on the feature's page that row isn't drawn; the page's top switch is it,
   // with its lines (lib/features.svelte.ts master, FEATURE_UI.master)
-  master('calls', () => ({ on: m.calls, flip: () => setModule('calls', !m.calls), line: callsLine }));
-  master('notifications', () => ({ on: m.notifications, flip: () => setModule('notifications', !m.notifications) }));
   // the island's switch: on again puts it back at its place (and lets the screen's edge open it, unless it hides at rest)
   const flipIsland = () => setIsland(isl.media ? { media: false } : { media: true, pos: null, reveal: !restHidden }, isl.media ? 'Island off' : 'Island on');
   master('island', () => ({ on: isl.media, flip: flipIsland, line: islandLine }));
@@ -573,7 +569,6 @@
   {:else if k === 'screenSharing'}{@render screenSharing()}
   {:else if k === 'PhoneAppSettings'}<PhoneAppSettings />
   {:else if k === 'ShareMouse'}<ShareMouse />
-  {:else if k === 'modules'}{@render modules()}
   {:else if k === 'island'}{@render island()}
   {:else if k === 'Automations'}<Automations />
   {:else if k === 'FilesSettings'}<FilesSettings />
@@ -838,14 +833,7 @@
   {/if}
 {/snippet}
 
-{#snippet callsLine()}{#if host.mac}<small>The audio stays on the phone.</small>{/if}{/snippet}
 
-{#snippet modules()}
-  <div class="group">
-    {#if !onPage('calls')}<div class="row" id="s-m-calls"><Icon name="call" /><span class="grow">Calls<small>{host.mac ? `Answer, decline and make your phone’s calls from ${host.here}. The audio stays on the phone.` : `Answer and make your phone’s calls on ${host.here}.`}</small><small>Reply to texts too.</small></span>{@render sw(m.calls, 'Calls', (v) => setModule('calls', v))}</div>{/if}
-    {#if !onPage('notifications')}<div class="row" id="s-m-notifs"><Icon name="bell" /><span class="grow">Notifications<small>See your phones’ notifications here, and reply to texts.</small></span>{@render sw(m.notifications, 'Notifications', (v) => setModule('notifications', v))}</div>{/if}
-  </div>
-{/snippet}
 
 {#snippet islandLine()}{#if isl.media}{#if !host.mac}<small>Drag it to the top or bottom of any screen. Off and on again puts it back.</small>{/if}{:else}<small>Off: calls still show in their own island; meetings and questions come as notifications.</small>{/if}{/snippet}
 

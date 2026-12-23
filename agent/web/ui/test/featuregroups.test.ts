@@ -216,6 +216,11 @@ describe('the sidebar', () => {
     }
     expect(hasPage('clip-history')).toBe(false);
     expect(hasPage('files')).toBe(true);
+    // Calls and Notifications held only their switch: a plain toggle in Features on every computer
+    for (const os of ['windows', 'darwin']) for (const id of ['calls', 'notifications']) {
+      expect(hasPage(id), id).toBe(false);
+      expect(sidebar(os, new Set()).flatMap((g) => g.features.map((f) => f.id)), `${os} ${id}`).not.toContain(id);
+    }
   });
   test('a feature turned off goes; one partly on stays', () => {
     const before = sidebar('windows', new Set());

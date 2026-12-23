@@ -42,7 +42,6 @@ export const CATS: SettingsCat[] = [
   { id: 'pair', label: 'Add a phone or PC', icon: 'qr', group: 'devices', words: 'add a phone pair device new pc computer code qr' },
   { id: 'paired', label: 'Paired devices', icon: 'link', group: 'devices', words: 'trust unpair' },
   { id: 'screen', label: 'Screen sharing', icon: 'monitor', group: 'more', words: 'screen view control remote desktop phone' },
-  { id: 'modules', label: 'Calls & notifications', icon: 'bell', group: 'more', words: 'modules features phone' },
   { id: 'island', label: 'Island', icon: 'app_window', group: 'more', words: 'media island notch' },
   { id: 'sync', label: 'Sync & automation', icon: 'swap', group: 'more', words: 'rules triggers' },
   { id: 'clips', label: 'Clipboard & screenshots', icon: 'clipboard', group: 'more', words: 'copy paste' },
@@ -130,8 +129,6 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'screen', label: 'How the mouse goes to a device', anchor: 'share-how', words: 'shared mouse cursor pointer move side edge arrow keys ctrl alt jump wayland', feat: 'sharemouse' },
     { cat: 'screen', label: 'Bring the mouse back', anchor: 'share-back', words: `shared mouse cursor pointer keyboard back return ctrl alt esc escape stuck shortcut${h.mac ? ' control option' : ''}`, feat: 'sharemouse' },
     { cat: 'screen', label: 'Where your devices are', anchor: 'share-arrange', words: 'control phone wireless debugging without adb orbit app accessibility how way copy paste brightness sound shared mouse cursor pointer keyboard arrange arrangement place position side drag screen monitor display phone pc move layout desk', feat: 'sharemouse' },
-    { cat: 'modules', label: 'Calls', anchor: 'm-calls', words: 'phone call answer sms text reply', feat: 'calls' },
-    { cat: 'modules', label: 'Notifications', anchor: 'm-notifs', words: 'mirror sms', feat: 'notifications' },
     { cat: 'misc', label: 'Do Not Disturb on every device', anchor: 'dnd', words: 'dnd quiet focus silence mute sync follow phone agents' },
     { cat: 'misc', label: 'Quiet hours', anchor: 'popups-quiet', words: 'do not disturb dnd night sleep schedule silence notifications agents mcp claude' },
     { cat: 'misc', label: 'Pause', anchor: 'popups-pause', words: 'do not disturb dnd focus snooze quiet mute silence hour tomorrow notifications agents' },
@@ -321,6 +318,8 @@ export function sectionPage(cat: string, items: SettingsItem[], here: Set<string
 export const RENAMED: Record<string, string> = {
   focus: 'dnd', 'f-calls': 'dnd', 'f-apps': 'dnd', 'dnd-phone': 'dnd', 'dnd-calls': 'dnd', 'dnd-apps': 'dnd', 'y-dnd': 'dnd',
   'n-quiet': 'popups-quiet', 'n-quiet-priority': 'popups-quiet', 'n-pause': 'popups-pause',
+  // Calls & notifications: Calls and Notifications are only their switches in Features
+  modules: 'features', 'm-calls': 'feature:calls', 'm-notifs': 'feature:notifications',
   'y-media': 'feature:media', 'm-remote': 'feature:screen', 'screen-view': 'feature:screen', 'phone-control': 'share-arrange',
   'share-clip': 'feature:screen', 'share-bright': 'feature:screen', 'share-accept': 'feature:screen',
   'popups-inorbit': 'feature:notifications', popups: 'feature:notifications', 'clip-codes': 'feature:notifications', 'popups-apps': 'feature:notifications', 'i-calls': 'feature:calls',
@@ -407,7 +406,6 @@ export const PARTS: SettingsPart[] = [
   { cat: 'screen', key: 'screenSharing', feats: ['screen'] },
   { cat: 'screen', key: 'PhoneAppSettings', feats: ['phone-screen'] },
   { cat: 'screen', key: 'ShareMouse', feats: ['sharemouse'] },
-  { cat: 'modules', key: 'modules', feats: ['calls', 'notifications'] },
   { cat: 'island', key: 'island', feats: ['island'] },
   { cat: 'sync', key: 'Automations', feats: ['automation', 'calendar'] },
   { cat: 'clips', key: 'FilesSettings', feats: ['files'] },

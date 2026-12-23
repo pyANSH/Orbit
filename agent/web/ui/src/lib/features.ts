@@ -53,8 +53,8 @@ export const FEATURE_ICON: Record<string, string> = {
 export interface FeatureUI { home?: string[]; setup?: string; master?: string }
 
 export const FEATURE_UI: Record<string, FeatureUI> = {
-  calls: { home: ['calls'], master: 'm-calls' },
-  notifications: { master: 'm-notifs' },
+  calls: { home: ['calls'] }, // only a switch in Features (NO_PAGE)
+  notifications: {}, // only a switch in Features (NO_PAGE)
   remote: {}, // with the other ways to see and control, one switch at the top of its page (Screens and control)
   screen: {},
   'phone-screen': {},

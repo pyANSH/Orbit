@@ -634,8 +634,9 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   and *Copy prompt for an AI agent*, which lists every key with its values. Never in it: pairings, permissions, tokens,
   networks, the app lock, update sources and anything that runs a program
   ([PROTOCOL 59](PROTOCOL.md)) [PC]
-- Each feature has its own page: every row of Settings → Features has an arrow (click anywhere on the row but the
-  switch). The page has a way back, the feature's name, its switch with its line, and every setting of that feature,
+- Each feature has its own page: a row of Settings → Features has an arrow (click anywhere on the row but the
+  switch). Features that are only their switch (Clipboard, Find my devices, Media, Calls, Notifications) have a plain
+  toggle there: no arrow, no page and no sidebar entry; links to them open their row in Features. The page has a way back, the feature's name, its switch with its line, and every setting of that feature,
   under the small headings they had; while the feature is off it
   shows only the switch and "Turn it on to see its settings." One switch per page: when the feature's switch is a
   setting that had its own row ("Show the island", Calls, Voice commands, Ask Claude…), the page's switch is that
