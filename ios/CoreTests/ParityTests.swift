@@ -156,6 +156,18 @@ final class ParityTests: XCTestCase {
         XCTAssertNil(b["toggle"], "only the fields set are sent")
     }
 
+    func testHomeProtectedAsksFirst() throws {
+        let json = #"{"id":"p1","name":"Fridge","kind":"plug","protected":true,"state":{"online":true,"on":true}}"#
+        let d = try JSONDecoder().decode(HomeDevice.self, from: Data(json.utf8))
+        XCTAssertTrue(SmartHome.needsConfirm(d, HomeCommand(on: false)))
+        XCTAssertTrue(SmartHome.needsConfirm(d, HomeCommand(toggle: true)))
+        XCTAssertFalse(SmartHome.needsConfirm(d, HomeCommand(on: false, confirm: true)))
+        XCTAssertFalse(SmartHome.needsConfirm(d, HomeCommand(on: true)))
+        var open = d
+        open.protected = nil
+        XCTAssertFalse(SmartHome.needsConfirm(open, HomeCommand(on: false)))
+    }
+
     // MARK: Calendar
 
     func testCalendarBuildsTheSameListAsAndroid() {

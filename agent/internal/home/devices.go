@@ -616,3 +616,47 @@ func (m *Manager) pollSensors(ctx context.Context, cfg Config) {
 		ids = ids[n:]
 	}
 }
+
+// ---- protected devices (PROTOCOL 54.13) ----
+
+// ProtectedError: a command would turn off a protected device and wasn't confirmed. Callers answer 409 with
+// "protected": true, and the client asks the user, then sends the command again with "confirm": true.
+type ProtectedError struct{ ID, Name string }
+
+func (e *ProtectedError) Error() string {
+	return e.Name + " is protected. Turning it off needs the user's confirmation: ask them, then send the command again with \"confirm\": true."
+}
+
+// TurnsOff reports whether c switches a device off, given its last known state: on false, a toggle while it is
+// on, or an on/off data point set to false.
+func TurnsOff(st DeviceState, c Command) bool {
+	if c.On != nil && !*c.On {
+		return true
+	}
+	if c.Toggle && st.On != nil && *st.On {
+		return true
+	}
+	for k, v := range c.Values {
+		if b, ok := v.(bool); ok && !b && (slices.Contains(switchCodes, k) || k == "1") {
+			return true
+		}
+	}
+	return false
+}
+
+// CheckProtected returns a *ProtectedError when c would turn off the protected device id and confirm is false.
+// Unknown devices pass (Control says "no such device").
+func (m *Manager) CheckProtected(id string, c Command, confirm bool) error {
+	if confirm {
+		return nil
+	}
+	d, ok := m.store.Get().Device(id)
+	if !ok || !d.Protected || d.ReadOnly {
+		return nil
+	}
+	st, _ := m.State(id)
+	if !TurnsOff(st, c) {
+		return nil
+	}
+	return &ProtectedError{ID: d.ID, Name: d.Name}
+}

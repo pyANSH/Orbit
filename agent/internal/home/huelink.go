@@ -242,7 +242,7 @@ func (m *Manager) HueSync(ctx context.Context, id string) error {
 				f.Name = "Hue " + f.Ref
 			}
 			if o, ok := old[f.ID]; ok {
-				f.Name, f.Hidden = o.Name, o.Hidden
+				f.Name, f.Hidden, f.Protected = o.Name, o.Hidden, o.Protected
 			}
 			delete(gone, f.ID)
 			next = append(next, f)

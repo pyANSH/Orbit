@@ -63,6 +63,9 @@ internal object DeckHost {
     private val lock = Any()
     private var watchJob: Job? = null
     @Volatile private var watchUntil = 0L
+    /** A protected device the deck warned about, and until when the same tap again turns it off (PROTOCOL 54.13). */
+    @Volatile private var protectedAsk: Pair<String, Long>? = null
+    private const val PROTECTED_AGAIN_MS = 8_000L
     /** Each PC's Home as last fetched while watched (PC id → view). */
     private val homes = MutableStateFlow<List<Pair<String, HomeView>>>(emptyList())
     /** Each online PC's agent limits and work as last fetched while watched (PC id → its answer). */
@@ -278,12 +281,22 @@ internal object DeckHost {
                 if (n.input.locked) return inOrbit
                 val (pc, d) = DeckBuild.homeDevice(a.id, n.input.homes) ?: return no("That device is gone.")
                 if (a.on == null && a.value == null) return no("Nothing to change.")
-                val cmd = HomeCommand(on = a.on, brightness = a.value?.coerceIn(1, 100))
+                // A protected device warns first: the same off tap again within PROTECTED_AGAIN_MS turns it off anyway.
+                val again = protectedAsk?.let { (id, until) -> id == a.id && SystemClock.elapsedRealtime() < until } == true
+                val cmd = HomeCommand(on = a.on, brightness = a.value?.coerceIn(1, 100), confirm = if (again && a.on == false) true else null)
+                val warn = { protectedAsk = a.id to SystemClock.elapsedRealtime() + PROTECTED_AGAIN_MS
+                    no(Deck.clip("${SmartHome.protectedTitle(d)}. Tap again to turn it off anyway.", 120)) }
+                if (SmartHome.needsConfirm(d, cmd)) return warn()
+                protectedAsk = null
                 putHome(pc, d.id) { HomeCalls.optimistic(it, cmd) }
                 when (val r = HomeCalls(repo, pc).control(d.id, cmd)) {
                     null -> no("${d.name}: its PC isn't paired any more.")
                     is ApiResult.Ok -> { putHome(pc, d.id) { it.copy(state = r.value) }; DeckResult(ok = true) }
-                    is ApiResult.Err -> { scope.launch { refreshHomes(ctx) }; no(Deck.clip("${d.name}: ${HomeCalls.explain(r, null)}", 120)) }
+                    is ApiResult.Err -> {
+                        scope.launch { refreshHomes(ctx) }
+                        if (SmartHome.protectedRefusal(r.code, r.message) && cmd.confirm != true) warn()
+                        else no(Deck.clip("${d.name}: ${HomeCalls.explain(r, null)}", 120))
+                    }
                 }
             }
             Deck.HOME_SCENE -> {

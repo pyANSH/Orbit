@@ -7221,7 +7221,7 @@ This PC's dashboard only (`localOnly`):
 | `PUT /api/home/tuya` | `{region, accessId, accessSecret ("" keeps)}`: checked with the cloud first (502 with its message); both empty forgets the project |
 | `POST /api/home/tuya/sync` | 54.2 → the view |
 | `POST /api/home/devices` | by hand `{id (8–40 letters and digits), name, ip?, version?, localKey? (16), category?}` |
-| `PUT` / `DELETE /api/home/devices/{id}` | `{name?, ip?, version?, localKey?, category?, hidden?, armed?}` / removes it, its key and its scene steps |
+| `PUT` / `DELETE /api/home/devices/{id}` | `{name?, ip?, version?, localKey?, category?, hidden?, armed?, protected?}` (54.13) / removes it, its key and its scene steps |
 | `GET /api/home/cameras/discover` | `{cameras: [{host, device, name}]}` |
 | `POST /api/home/cameras` | 54.3 → the view; 502 with the reason (wrong password, no ONVIF, no stream) |
 | `PUT` / `DELETE /api/home/cameras/{id}` | `{name?, armed?, record?, hidden?, password?}` / removes it and its password (its clips stay) |
@@ -7239,7 +7239,7 @@ Also for paired devices with the **`home`** permission (`Ask` by default for PCs
 | route | answer |
 |---|---|
 | `GET /api/home/state` | the view without settings, secrets, camera addresses, data point lists or hidden items; 409 while Home isn't running |
-| `POST /api/home/devices/{id}/control` | a command (54.2) → the device's state; 400 bad values, 404 unknown, 502 unreachable |
+| `POST /api/home/devices/{id}/control` | a command (54.2), plus `confirm?` (54.13) → the device's state; 400 bad values, 404 unknown, 409 protected (54.13), 502 unreachable |
 | `POST /api/home/scenes/{id}/run` | `{ok, done, total, message}` |
 | `POST /api/home/cameras/{id}/arm` | `{on}` → `{ok, armed}` |
 | `GET /api/home/cameras/{id}/live` | 54.3 |
@@ -7392,6 +7392,26 @@ and saturation) in colour mode; with `color`, it is that colour's `v`.
 The dashboard shows a light with both a White / Colour switch (`aria-pressed`), White with brightness and a
 warm-to-cool warmth slider, Colour with the colour and brightness; a white-only light never shows a colour, a
 colour-only one never a warmth. Its line says the mode: "On · 70% · warm white", "On · 45% · colour".
+
+### 54.13 Protected devices
+
+A device can be **protected** (config `devices[].protected`, default false; set with `PUT /api/home/devices/{id}
+{"protected": bool}` from this PC's dashboard, for Tuya, Hue and Home Assistant devices alike, and kept over a
+sync). Every client sees the flag in the device (`GET /api/home`, `/api/home/state`). It is a warning, not a block:
+
+- A `…/control` command that would turn it off — `on: false`, `toggle` while it is on, or an on/off data point
+  (`switch_led`, `switch_1`, `switch`, `switch_fan`, `switch_on`, `1`) set to `false` — without `"confirm": true` is
+  refused with **409** `{"error": "<name> is protected. Turning it off needs the user's confirmation: ask them, then
+  send the command again with \"confirm\": true.", "protected": true, "device": "<id>", "name": "<name>"}`.
+  Nothing is sent to the device. Turning it on and other changes never ask.
+- With `"confirm": true` the command runs as usual, and the agent logs that a protected device was turned off and by
+  which peer (no other details).
+- Clients ask first: the dashboard shows "<name> is protected. Turn it off anyway?" with *Turn off* / *Cancel* in
+  place of the switch; the Android Home screen shows the same as a dialog; the launcher deck says "<name> is
+  protected. Tap again to turn it off anyway." and sends `confirm` on a second tap within 8 s. A client that
+  didn't know (the flag changed meanwhile) gets the 409 and asks then. An agent or script calling the API gets the
+  409 text, which says to ask the user and send `confirm` only once they agree.
+- Routines (54.7) and scenes the user made run without asking: the user chose those steps when setting them up.
 
 ## 55. (removed) Control screen
 
