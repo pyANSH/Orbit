@@ -84,14 +84,9 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   Tap the moment's name for Not now or to change its apps; mark your Wi-Fi as Home, Work or Study place, and turn
   on "Learn from all app use" to count apps opened elsewhere. Everything stays on the phone and is kept 60 days
   at most.
-- **Control screen as an agent monitor.** One line on top says who needs you; a card per AI agent shows its
-  step and plan; the screen's edges glow and a short sound plays per alert level (done, your turn, caution,
-  urgent) until you tap. The clock with seconds fits its column, and tall displays get their own arrangement.
-- **Control screen on a tall display.** Everything is larger, what's playing is one card with its art beside the
-  title, shortcuts sit in even rows with their names whole, and phones go two across. On a narrow display the
-  line on top no longer squeezes into a strip.
-- **Control screen settings.** Its own page in Settings (This PC), with a preview, 13 themes, five clock faces,
-  size, block order for wide and tall displays, and Try it for each alert.
+- **Removed: the control screen, the music screen and the desktop clock.** Their settings and code are gone. If
+  you had the music screen on or the control screen opening at start, it is off now and stays off; the phone's
+  sideways deck keeps its equalizer.
 - **Home on the computer, redesigned.** A glance that says what matters now, devices by kind, four looks
   (Overview, Focus, Console, Rings) and Customise Home.
 - **Lights with white and colour.** Bulbs say whether they have white, colour or both, with a White / Colour switch

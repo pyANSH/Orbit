@@ -649,46 +649,6 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   opens the feature page that took its rows, or the Features list when they went to several. On Linux the features it
   doesn't have (island, voice, dictation, meetings, Ask Claude, Quick search) have no page, and their rows stay where
   they were [PC]
-- Control screen (its own window: Windows): Settings → This PC → Control screen puts Orbit full screen on a display you pick, usually
-  a small second monitor that stays on all day, as a monitor for your AI agents. The line on top says who needs you
-  ("Claude Code in orbit needs you"; a tap opens the question). Each running agent has a card: working with its last
-  step and its plan's "3 of 7", your turn, caution, done or idle, and how long; one large card, two or three side by
-  side, up to six in a steady grid, more with the finished ones folded; on a tall display a row each, and when
-  there isn't room for all, the ones that need you keep their cards. A card that waits opens its question where it
-  can be answered. Four alert levels (done, your turn, caution, urgent) light the display's edges in their colour and
-  rhythm (never more than one pulse a second; calm with reduced motion) and play a short sound (three sets, a volume,
-  each level on or off, Try it in Settings), until you tap the screen; muted agents, quiet hours, pause and Gaming
-  mode keep them quiet, Do Not Disturb and film mode (while something is full screen) let only urgent ones sound.
-  Beside the agents: what's playing, Home's shortcuts, Do Not Disturb, Coding mode, Lock PC and your home's lights
-  and plugs as tiles that fill the display (a "More" tile when they don't all fit), Listen and Record, the volume,
-  phones' batteries with Ring and Find, and the latest notifications (in Privacy mode without their text). It sizes
-  itself to the display, from 800 × 480 up, portrait and a 2560 × 720 strip too, and never cuts or scrolls: what
-  doesn't fit gives way whole, the agents last; a smaller display gets the desk clock. Thirteen themes (Orbit's own colours, Graphite, Midnight, Aurora,
-  Ember, Violet, Forest, Glass, Terminal, Dot matrix, Flip, Night, the light Paper), an accent, five clock faces with
-  or without seconds, three sizes; the blocks and their order for a wide and a tall display; after a while untouched
-  it shows only the clock, with a dot per busy agent. A phone call, an AI agent's question or a new notification
-  takes the whole screen, where it can be answered, and each can be turned off. Everything lives in one layout file:
-  Export, edit, Import; Reset goes back to the default, and the open screen updates by itself. Hold its corner button
-  for a second to close it. On a Mac and Linux (and Windows too) "Show it in this window" turns the Orbit window into
-  it, full screen. Its page shows 21 settings (PROTOCOL 55, 55.2 to 55.5), and on Windows 11 more for the music screen and the desktop clock (58) [PC]
-- Desk clock: the control screen as a clock for a small display, an old tablet or a cheap 3.5" to 7" panel (Settings →
-  Control screen → Desk clock; a display under 800 × 480 has it either way, down to 320 × 240, standing or square).
-  The clock fills the screen edge to edge in the theme and face you picked; around it, only what fits: the date, your
-  next calendar event, what's playing (tap to play or pause), a dot per busy agent, the phones' batteries. It dims to
-  a soft red in its night hours (10 pm to 7 am unless you change them) and rests on the time alone while the PC is
-  idle. A tap brings the controls where they fit, else one row: previous, play, next, volume and close [PC]
-- Music screen (Windows, off by default): while music plays, a large equalizer that moves with the sound, the cover,
-  title and artist, and a theme for the mood: Calm, Melancholy, Upbeat or Energetic, guessed from the tempo, the beat,
-  how loud and bright it is and the title, or picked by you. The mood's colours and lights move with it, from a slow
-  drift to a pulse on every beat. It takes over the control screen while nobody touches it; with more screens one
-  shows what's playing and the others the bars. The sound is looked at, never saved or sent (Settings → Control
-  screen → Music screen; PROTOCOL 58) [PC]
-- Desktop clock (Windows, off by default): for one screen, the clock on the desktop itself, behind every window and
-  above the wallpaper, in a corner or over the whole desktop, on one display or all of them; with the music screen
-  on, what's playing and the bars too. It is the control screen's own page, in a WebView2 window per display, with
-  the control screen's theme, face and music mode; a corner panel shows the desk clock. A tap works on it but never
-  takes the keyboard. Its page stops drawing while windows cover it or a game or film is full screen. It comes back by
-  itself after Explorer restarts or displays change (Settings → Control screen → Desktop clock; PROTOCOL 58.6) [PC]
 - Turn Orbit off: Settings → Privacy mode & pause → "Until I turn it on", the tray or menu bar, or Quick search. Like
   a pause with no end: nothing reaches or leaves the PC, the microphone is free, AI agents' messages wait in the
   inbox. It stays off after a restart. The dashboard and Quick search keep working, with "Orbit is off" and a Turn

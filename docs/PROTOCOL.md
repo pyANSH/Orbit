@@ -722,7 +722,7 @@ now switch Orbit power saver; Coding mode is the only thing that still switches 
     location ×2.
   - Windows: hidden dashboard windows give back their memory (gaming mode's free), a minimised WebView2 is suspended.
   - Island: chip `{id: "saver", icon: "eco", words: "Orbit power saver is on"}`; tray: an "Orbit power saver" check.
-  - Dashboard (and Control screen): no seconds on clocks (one tick a minute), reduced motion forced, no blur, polls 4
+  - Dashboard: no seconds on clocks (one tick a minute), reduced motion forced, no blur, polls 4
     times slower, media visualizer and cover art off.
 - Phones: a PC's `orbitSaver` makes the phone go easy too (refresh 4 times less often, no moving animations). The phone
   has its own Orbit power saver switch (Settings → General), optionally on with Android's Battery Saver. The phone's
@@ -7390,228 +7390,13 @@ The dashboard shows a light with both a White / Colour switch (`aria-pressed`), 
 warm-to-cool warmth slider, Colour with the colour and brightness; a white-only light never shows a colour, a
 colour-only one never a warmth. Its line says the mode: "On · 70% · warm white", "On · 45% · colour".
 
-## 55. Control screen (after v5.2; its own window: Windows)
+## 55. (removed) Control screen
 
-A full-screen page on a display the user picks, usually a small second monitor: a monitor for the AI agents (who
-needs you, what each one does, 55.3) with alerts on the display's edges and in sound (55.4), and the controls one tap
-away, so the Orbit window and the island needn't be touched. Settings → This PC → Control screen (a page of its own;
-old links to `control`, `control-theme`… land on it): the display, Open now / Close, and "Open when Orbit starts" (Windows
-only; config `controlScreen {enabled, monitor, label}`; `monitor` is Windows' device name `\\.\DISPLAYn`,
-`label` its size when picked). Not synced. Agent: `server/controlscreen.go`, `platform/controlscreen_windows.go`;
-page: `web/ui/src/components/control/`.
-
-The window is a WebView2 window like the pop-out (20.6): its own thread, the Orbit window's profile and navigation
-guards. Borderless (`WS_POPUP`) over the display's whole rectangle, topmost, no taskbar button and not in Alt+Tab
-(`WS_EX_TOOLWINDOW`), and never activated (`WS_EX_NOACTIVATE`, `WM_MOUSEACTIVATE` → `MA_NOACTIVATE`): a tap leaves the
-keyboard with the app in front. When its display goes it hides (it never moves onto another display) and comes back
-with it (`WM_DISPLAYCHANGE`, `WM_DPICHANGED`, and a check every 10 s while hidden). macOS and Linux have no window of
-their own (`supported` false): there, and on Windows too, "Show it in this window" turns the Orbit window itself into
-the control page, full screen where the web view allows it (55.5).
-
-The page is the dashboard at `/#launch=<token>&control=1` (`Server.ControlURL`); after the boot the fragment keeps
-`#control=1`. Its session is like the quick launcher's (23.4): at most one, it starts unlocked while the Orbit window
-is unlocked and follows its unlock, its expiry slides with use, and a browser-session cookie. It doesn't watch idle
-(App.svelte). When its session is gone it asks for a fresh launch URL itself after 5 s (`/window` `op: "reset"`).
-Dark unless its layout's theme is a light one (55.2).
-
-```
-GET  /api/app/control (local) → {supported, open, enabled, monitor, label, present, displays:[{id,x,y,w,h,primary}], dictating,
-     layout?, film, agents, try?}   (layout: 55.2; absent while it's the default one. film: something is full screen
-     on this PC, as Gaming mode's auto switch sees it. agents: 55.3. try: 55.4)
-PUT  /api/app/control (local) {enabled?, monitor?, label?, layout?} → the same; enabled true opens it now too (400
-     without a display); a new monitor moves an open one there; layout: a whole layout to keep (400 {error} naming the
-     field, and nothing saved, when it isn't valid), or null for the default one again; left out: unchanged
-POST /api/app/control {op:"open", monitor?, label?} → {ok}; 400 without a display, 501 without WebView2
-POST /api/app/control/window {op:"close"} | {op:"reset"} → {ok}   (no session needed: this PC, the dashboard origin,
-     this OS user; it only closes or reloads this PC's own window). With desk (the desktop clock's page, 58.6):
-     close turns the desktop clock off, reset loads that display's page again
-GET /api/app/control/window → {off}   (same gate): off once the PC has had no input for 5 min (the idle relock's
-     wait). The page goes black over everything, lock screen included; with the app lock on, the control session locks
-     and stays locked, not following the Orbit window's unlock, until its own PIN. A tap wakes it (30 s grace).
-POST /api/app/control {op:"shortcut", id} → {ok}: Home's shortcut as the island runs it (RunHomeShortcut); a screen
-     or an app opens in the Orbit window
-POST /api/app/control {op:"dictate"} → {ok, dictating}: a hands-free dictation (49.18, as the toggle shortcut's first
-     press) typed into the app in front, or the stop of the one being spoken; 409 with the reason it can't start
-POST /api/app/control {op:"try", level} → {ok}: the open screen plays that level's alert once (55.4); level one of
-     done, turn, caution, urgent (400 otherwise)
-```
-
-`open`, `shortcut` and `dictate` need an unlocked session (423 locked, 401 none).
-
-What the page shows, each part only when it has something: Home's shortcuts (in Home's order; hold ones need a hold),
-Listen (dictation) and Record (`POST /api/voice/meeting/toggle {record:true}`; while a meeting is on its time,
-Pause/Resume and Stop), now playing (art, previous / play-pause / next), this PC (Coding mode, Do Not Disturb, Lock PC
-with a hold), Home's switchable devices (feature `home`, one on/off tile each), phones (battery, Ring / Stop, Find) and
-the 4 latest notifications. A clock top left; the corner button top right closes it after a 1 s hold; Esc closes it
-when the page has the keyboard.
-
-### 55.2 Layout
-
-How the control screen looks and what is on it is one JSON object, config `controlScreen.layout` (absent: the
-default below). Settings → Control screen sets each field (a drawing shows the result on a wide and a tall display),
-and exports and imports it as a file (`orbit-control-layout.json`) for everything else. The dashboard checks it
-(`web/ui/src/lib/controllayout.ts` `checkLayout`) and the agent holds it to the same rules
-(`config/controllayout.go` `ControlLayout.Valid`); a stored one that isn't valid is dropped when the config loads.
-The open screen picks a change up on its next poll (within 2 s).
-
-| Field | What it is | Limits |
-|---|---|---|
-| `version` | the layout's version: 2 (55.2.1) | 1 or 2; absent: 1 |
-| `name` | the layout's name, for the user | text, at most 64 characters (UTF-16 units), no control characters |
-| `theme` | a built-in theme; `orbit` follows the Orbit window's own theme and accent; each also brings its type, clock face, background and how tiles are drawn | `orbit`, `graphite`, `midnight`, `aurora`, `ember`, `violet`, `forest`, `glass`, `terminal`, `dots`, `flip`, `night`, `paper` (light) |
-| `colors` | single colours over the theme | keys `bg`, `surface`, `text`, `muted`, `accent`, `accentText`; values `#rrggbb` |
-| `glow` | the page takes the colour of the art that plays | true / false |
-| `density` | how large everything is drawn | `compact`, `comfortable`, `roomy` |
-| `columns` | left to right: `{width, blocks}` | 1 to 4 columns; `width` a number from 1 to 100, the column's share of the display; `blocks` at least one |
-| `portrait` | a display taller than wide: the blocks top to bottom; empty: arranged by itself (the clock, the agents, status, media, voice, shortcuts, home, volume, phones, notifications, of those the columns hold) | blocks, each once at most |
-| `idle.after` | seconds without a touch or the pointer until only the clock shows | whole seconds, 0 (never) to 86400 |
-| `takeover.calls` | a phone call takes the whole screen, where it can be answered | true / false |
-| `takeover.agents` | an AI agent's question takes the whole screen, where it can be answered | true / false |
-| `takeover.notifications` | a new notification takes the whole screen for `takeover.seconds` (a tap puts it away; not in Do Not Disturb or Gaming mode) | true / false |
-| `takeover.seconds` | how long a new notification stays | whole seconds, 3 to 60 |
-| `clock.seconds` | the clock shows seconds | true / false |
-| `clock.hour12` | a 12-hour clock; null as this PC's region has it | true / false / null |
-| `clock.style` | the clock's face; `theme`: the theme's own | `theme`, `digital`, `thin`, `mono`, `dots` (dot matrix), `flip` |
-| `alerts.edge.done` … `.urgent` | the edge light for that level (55.4) | true / false |
-| `alerts.edge.size` | how wide the edge light is | `thin`, `medium`, `wide` |
-| `alerts.sound.done` … `.urgent` | the sound for that level | true / false |
-| `alerts.sound.set` | the sounds | `mallet`, `arcade`, `glass` |
-| `alerts.sound.volume` | their volume | whole number 0 to 100 |
-| `alerts.film` | film mode: only urgent sounds, the edges dimmer; `auto` while something is full screen (`film`) | `auto`, `on`, `off` |
-| `desk.on` | the desk clock (55.5): the clock is the screen, the controls a tap away | true / false |
-| `desk.night.from`, `.to` | the desk clock's night hours (dim red), from up to to, across midnight when from > to; the same hour twice: never | whole hours 0 to 23 |
-
-Blocks, each on the screen once at most: `agents` (the AI agents, 55.3), `clock` (the time and the date), `status` (what is switched on now: Do Not
-Disturb, Coding mode, the next routine), `media` (what is playing, its art and Previous / Play / Next), `volume`
-(this PC's volume), `shortcuts` (Home's shortcuts, Do Not Disturb, Coding mode and Lock PC), `home` (the home's
-lights, plugs and switches), `voice` (Listen and Record), `phones` (the phones' batteries, Ring and Find),
-`notifications` (the latest notifications). `shortcuts` and `home` in one column share one grid of tiles, where the
-first of them stands.
-
-A file may leave a field out (it takes the default) and may hold keys this version doesn't know (ignored; the
-exported file has notes under keys that start with `_`); a field that is there and wrong is refused with its name
-(`columns[1].blocks[2]: one of clock, status, …`). The agent stores what it was sent, so the dashboard sends a
-whole layout (`normLayout`). When the screen rests on the clock (agents that work or wait show as a row of dots under
-it), the pointer moving over it or a tap brings the
-whole layout back; a call, an agent's question or a new notification that `takeover` lets in shows on the whole
-screen, and goes back when it's answered or (a notification) after `takeover.seconds`.
-
-The default:
-
-```json
-{
-  "version": 2, "name": "", "theme": "orbit", "colors": {}, "glow": true, "density": "comfortable",
-  "columns": [
-    {"width": 46, "blocks": ["agents", "media"]},
-    {"width": 34, "blocks": ["shortcuts", "home"]},
-    {"width": 20, "blocks": ["voice", "volume", "phones", "notifications"]}
-  ],
-  "portrait": [],
-  "idle": {"after": 60},
-  "takeover": {"calls": true, "agents": true, "notifications": true, "seconds": 8},
-  "clock": {"seconds": false, "hour12": null, "style": "theme"},
-  "alerts": {
-    "edge": {"done": true, "turn": true, "caution": true, "urgent": true, "size": "medium"},
-    "sound": {"done": true, "turn": true, "caution": true, "urgent": true, "set": "mallet", "volume": 40},
-    "film": "auto"
-  },
-  "desk": {"on": false, "night": {"from": 22, "to": 7}}
-}
-```
-
-`desk` came after version 2 without a new version: a layout without it takes the default, and an older Orbit ignores
-it.
-
-The screen never scrolls and never cuts a block in the middle: what a column (or the tall page) can't hold gives way
-whole, the notifications first (also when they have no room for even one), then the phones, the tiles, the volume, status, voice, media, the clock, the agents
-last (`web/ui/src/lib/controlfit.ts`). Tiles that don't all fit show a page at a time with a "More" tile; the clock
-sizes itself to the room it has, seconds included (`CtlClock.svelte`). `web/ui/test/control/overflow.matrix.mjs`
-checks this over every display size, theme, clock face and 0 to 9 agents on the mock.
-
-#### 55.2.1 Layout versions
-
-Version 1 (5.2, no `version`) had no agents. When a stored or imported layout is version 1: one whose columns are
-exactly version 1's default (`[clock, status, media, volume] 20 / [shortcuts, home] 36 / [voice, phones,
-notifications] 21`) takes today's default columns and keeps everything else (theme, colours, rest, takeover, clock);
-any other gets `agents` at the top of its first column, unless a column has it already. Fields version 1 didn't have
-take their defaults. Both sides migrate the same way (`migrateLayout`, `config.migrateControlLayout`, the shared
-cases in `web/ui/test/controllayout.fixture.json`); what is saved again is version 2.
-
-### 55.3 Agents
-
-`agents` in GET /api/app/control: `{sessions, hush, until?, dnd}`. `sessions` are the agents' sessions as "Running
-now" lists them (53, `GET /api/agent/sessions`), at most 40, each `{id, agent, project, state, detail, source,
-started, updated, since, step?, progress?, muted?, also?}`: `since` when the state began, `step` the last step
-("Bash · npm run build", "You: …"), `progress` `{done, total}` from the agent's own plan (Claude Code's TodoWrite,
-Codex's update_plan, read by the hook: `hook_agents.go` `planProgress`), `muted` the agent or its machine is muted,
-`also` the MCP sessions of the same agent and folder it stands for. Messages from MCP carry `session`
-(`<agent>:<session id>`) so a question lands on its card. `hush` is why agents are quiet now (`off`, `gaming`,
-`game`, `paused`, `quiet`; `until` when that ends), `dnd` whether Do Not Disturb is on.
-
-The block shows one card per session: working (a turning ring, the step, the plan's "3 of 7" bar or a calm sweep),
-your turn, caution, done, idle; one card large, two or three side by side, up to six in a grid that keeps each card
-where it was, more than that with the finished ones folded into "+N more". A card too small for the bar draws the
-plan as a line along its lower edge. On a tall display the cards are rows as wide as the display, and the block asks
-for a row for each of up to six agents before any other block keeps its place (`agentsLeast`); where there still isn't
-room for all, the ones that need you keep their cards and the others are counted. A card that waits for an answer opens the
-question where it can be answered (the takeover's path). No agents: one quiet line. The line on top of the screen
-says who needs you most ("Claude Code in orbit needs you"), and a tap there opens the oldest question.
-
-### 55.4 Alerts
-
-Four levels, each with its colour, icon and rhythm (`web/ui/src/lib/controlalert.ts`):
-
-| Level | From | Edge light | Pulses and sounds at (s after it began) |
-|---|---|---|---|
-| `done` | an agent finished; an alert or report with good news | one slow glow, then a mark on the card | once |
-| `turn` | a question waits for the answer or a permission | glows, then stays lit softly | 0, 60, 180 |
-| `caution` | an agent stopped on an error; a warning alert or report | glows, then stays lit softly | 0, 45, 90, 135, 180 |
-| `urgent` | a phone rings (its sound is the PC's own call chime: no second sound); an agent calls (`call_me`) or sends an urgent question or alert | a slow throb, at most one pulse a second (WCAG 2.3.1) | 0, 30, 90 (each a little louder), then every 60 |
-
-A tap anywhere on the screen acknowledges what shows: the light goes and the sounds stop until something new comes.
-The edge light animates opacity only; with reduced motion it fades in once and stays. Sounds are made on the page
-(Web Audio, no files), under 1.2 s each, peak below full scale; WebView2 starts with
-`--autoplay-policy=no-user-gesture-required` so they play without a click first (`webview_guard_windows.go`). Nothing
-sounds or lights from a muted agent; while agents are quiet (`hush`) only a call Orbit let through does; in Do Not
-Disturb and in film mode only urgent sounds and the edges are dimmer. Settings' "Try it" (POST op `try`) plays a level
-once on the open screen, whatever those say: `try` in the view is `{level, n}`, and the screen plays when `n` changes.
-
-### 55.5 Desk clock
-
-The control screen as a clock for a small display: an old phone or tablet on a stand, or a cheap 3.5" to 7" USB or
-HDMI panel (480 × 320, 800 × 480, 1024 × 600, square 480 × 480 or 720 × 720). It is on when the layout's `desk.on` is,
-and always on a display too small for the controls: under 800 × 480 lying or 480 × 800 standing (a square one is short
-either way) (`web/ui/src/lib/controldesk.ts` `fullFits`). The page: `components/control/CtlDesk.svelte`.
-
-The clock, in the layout's face and theme, takes the screen edge to edge: at least half its height lying, a third
-standing or square (where its width limits it first). Around it, as they fit, and dropped whole in this order when
-they don't (`deskPlan`): the phones' batteries (a low one first), the next calendar event ("Standup in 12 min",
-"Standup at 16:30", "Standup now"; feature `calendar`, `GET /api/calendar` `next` once a minute; within 12 hours;
-"Busy" in Privacy mode), what plays (a tap plays or pauses), a dot per agent with the headline of the line on top
-(dots alone on a row under 560 px), the date. Lying, the chips share one row; standing, each has its own. Quiet text
-is never under 13 px. Nothing is cut and nothing scrolls.
-
-A tap on the clock wakes it. A display that holds the controls shows them for `idle.after` seconds (60 when that is 0),
-then the clock again; a smaller one shows one row for 8 s: Previous / Play / Next while something plays, this PC's
-volume −/+ and the close button (a 1 s hold); a second tap puts the row away. Takeovers and the alerts' edge light and
-sound (55.4) work as on the full screen. In the night hours (`desk.night`, default 22 to 7) it takes the Night theme's
-colours, dimmer, and the art's glow goes. When the PC is idle (`/window` `off`) the desk clock doesn't go black: it
-rests on the time and the date alone in dim red over everything, lock screen included (nothing else shows: the
-session may be locked under it); a tap wakes it as before.
-
-**In the Orbit window.** Settings → Control screen → "Show it in this window" turns the Orbit window into the control
-page (the desk clock where the layout or the window's size says so), full screen through the Fullscreen API where
-the web view allows it (a browser app window on Linux does; on a Mac the window's own full-screen button). This is
-how a Mac or a Linux PC show it, with the dashboard's own session (no control session, no launch URL); Esc or the
-close button comes back to the dashboard. Settings lists the page on every computer; only the display, Open and
-"Open when Orbit starts" rows are Windows only.
-
-**Not yet: another device.** Opening the desk clock on an old phone or tablet over the network is not built. Every
-route it reads (`/api/app/control`, the event stream, media, devices) is `localOnly`: the dashboard is served only to
-this PC's own browser, behind the launch link and the loopback peer check (19.4). A paired device would need a new
-read-only, scoped session (a pairing-issued token limited to the desk clock's view, with its own revocation in Paired
-devices), and the Orbit app a screen that renders it. That is a change to the auth model, left for its own
-proposal.
+Removed in 5.1.8. The control screen (the dashboard's control page full screen on a second display, with its layout,
+agents, alerts and desk clock) is gone with its code: `GET|PUT|POST /api/app/control`, `GET|POST
+/api/app/control/window`, the `#control=1` page and the config's `controlScreen` are no more. An older config's
+`controlScreen` (its `enabled`, which opened it at Orbit's start, included) is ignored and goes with the next save, so
+it never opens again; a settings file's `control.*` keys are skipped as removed.
 
 ## 56. The deck link: Orbit Launcher reads its deck from the Orbit app (after v5.2, Android)
 
@@ -7853,132 +7638,15 @@ inside another string:
 
 Not in this version: the iPhone app, parameters, and a saved command as a step of a routine.
 
-## 58. The music screen and the desktop clock (after v5.2, Windows, off by default)
+## 58. (removed) The music screen and the desktop clock
 
-While this PC plays music: an equalizer that moves with the sound, what's playing, and a theme for the song's mood,
-on the control screen's page (55): the control screen, and the desktop clock that shows that page on the desktop
-itself. Settings → Control screen → Music screen and Desktop clock (`MusicSettings.svelte`). Config `music {enabled,
-mood, control}` and `deskClock {enabled, monitor, place, size}`; not synced. Agent: `server/music.go`,
-`server/deskclock.go`, `internal/music` (analysis and mood; pure Go), `platform/deskclock*.go`; page:
-`components/control/CtlMusic.svelte`, `lib/music.ts`, `lib/music.svelte.ts`.
-
-What it never does: keep or send what it hears. The audio is looked at in 43 ms windows and dropped; nothing goes to
-the log but the player's name when a run starts; nothing leaves the PC.
-
-### 58.1 When it runs
-
-With `music.enabled`, a watcher reads now playing (20) every 2 s. A player in the `playing` state starts a run:
-the system audio (`audio.StartLoopback`, 48 kHz stereo) into the analyser. Paused or stopped for 8 s, the run ends
-and everything it held is dropped. macOS and Linux: `supported` false (the music screen is Windows only).
-
-```
-GET  /api/app/music (local) → {supported, enabled, mood: auto|calm|sad|upbeat|energetic, control: on|off, state}
-PUT  /api/app/music (local) {enabled?, mood?, control?} → the same; 400 with what's wrong (and nothing saved) for a
-     bad value; enabled true off Windows: 400
-GET  /api/app/music/stream (local) → Server-Sent Events, at most 8 streams:
-     event f {b:[16 × 0..255], l, p, beat?}   a visualizer frame, ~30 a second while music plays
-     event s state                            when it changes (and first, on connect)
-```
-
-`state`: `{playing, title?, artist?, app?, art?, mood?, guess?, tempo?, roles?, control?}`: `mood` the one shown
-(the user's pick, else `guess`), `tempo` in BPM, `roles` a role list per screen (58.5), `control` the control
-screen's.
-
-### 58.2 and 58.3 (removed)
-
-The music screen once showed captions (Windows Live Captions, a browser's Live Caption or Orbit's own speech model,
-as featured and plain lines). They are gone; older configs' `music.captions`, `music.speech` and
-`music.startLiveCaptions` are ignored, and `POST /api/app/music` is no more.
-
-### 58.4 Mood
-
-The analyser (`music.Analyzer`): a 2048-sample Hann window every 1600 samples (30 frames a second), a radix-2 FFT,
-16 log-spaced bands from 40 Hz to 16 kHz (each band's loudest bin in dBFS, against a reference that follows the
-loudest band and falls 6 dB a second, over 45 dB; fast up, slower down), loudness (RMS, −60..0 dBFS), and the beat
-(spectral flux above the mean plus 1.5 standard deviations of the last second, at most one every 300 ms). The last
-8 s give the features: tempo (the autocorrelation of the flux over 60 to 180 BPM, a slow peak whose double is nearly
-as strong doubled), how periodic the beat is, mean loudness, how much it moves, brightness (the spectral centroid,
-0..6 kHz), the share below 150 Hz, onsets a second.
-
-Four moods, each a weighted sum of those (`music.Scores`) plus words of the title, artist and app that lean one way
-(+0.35 each, at most +0.7: "remix", "edm", "bass", "club" → energetic; "dance", "party", "funk" → upbeat; "lofi",
-"chill", "piano", "ambient" → calm; "sad", "cry", "lonely", "slowed" → sad):
-
-| Mood | Leans on | Theme (control screen and desktop clock alike) |
-|---|---|---|
-| `calm` | no strong beat, slow, soft, bright | deep teal, mint and ice accents; the lights drift slowly, barely any bounce, light type |
-| `sad` (Melancholy) | slow, quiet, dark (low brightness) | ink blue, periwinkle; the lights drift slowly, light type |
-| `upbeat` | a steady mid-tempo beat (peak at 112 BPM), not bass-heavy | plum, coral and gold; the lights move briskly, bars and cover bounce on the beat, bold |
-| `energetic` | fast, loud, bright, heavy bass, many onsets | near black, magenta and cyan; the lights move fast and swell on every beat, heaviest type |
-
-The first mood comes after 4 s of music; it changes only when another wins three readings in a row (one every 2 s).
-A new track starts over. `music.mood` other than `auto` is used instead (the guess still shows in Settings). Themes
-cross-fade over 1.5 s.
-
-### 58.5 Screens and roles
-
-The screens that show the music: the control page (`control`), when the control screen is open or the desktop clock
-shows (58.6) and `music.control` isn't `off`. The desktop clock's windows show that page, so they share its roles:
-all of them (`music.Roles` of one screen: visualizer and now playing).
-
-The control screen's music mode (`CtlMusic`) takes the whole screen while music plays and the state gives it roles,
-nobody has tapped it for 20 s, and no takeover (55.2) is on. With both roles: now playing across the top (the cover
-large, breathing with the beat; the player, title, artist, and the mood and tempo), and under it a large equalizer
-(a canvas of 32 bars, the bass in the middle, in the mood's colours, each with a cap that falls slowly after a peak,
-reflected faintly below; drawn on the animation frame from the stream's latest frame, so nothing re-renders 30 times a
-second). Now playing alone: the cover and words centered and large; the visualizer alone: the bars fill the screen.
-Behind it all the cover's colours, blurred, and two soft lights in the mood's colours that move as the mood does and
-swell on the beat. A tap gives the controls back for 20 s. Reduced motion or Orbit power saver: the lights and cover
-still, no glow, and the bars a few times a second.
-
-### 58.6 The desktop clock
-
-For a PC without a spare screen: the control screen's page (55, the same one "Show the control screen in this window"
-shows: `#control=1`) on the desktop, behind every window and above the wallpaper, in a borderless WebView2 window.
-Its clock, desk clock (55.5), theme and music mode (58.5) are the control screen's layout and settings; a corner
-panel is smaller than 800 × 480, so it shows the desk clock (55.5) there. Earlier versions drew their own clock and
-music with GDI; that is gone, with its `seconds`, `hour12` and `music` settings.
-
-```
-GET /api/app/deskclock (local) → {supported, enabled, monitor, place, size, displays,
-    status {shown, windows, monitors, layer, hidden, paused?, rebuilds, error?}}
-PUT /api/app/deskclock (local) {enabled?, monitor?, place?, size?} → the same
-    monitor: "" the main display, "all", or a display's device name; place: full, top-left, top-right (default),
-    bottom-left, bottom-right; size: small (18% of the display's width), medium (24%), large (32%), at least 280 px,
-    the panel 0.42 as tall as wide, with rounded corners; supported: Windows with WebView2
-```
-
-The page: each window opens `Server.DeskClockURL(display)`, a launch URL of the control screen's kind (55) with
-`&control=1&desk=<display>` in the fragment, which the page keeps after the boot (`boot.ts deskOf`). Its session is a
-control screen session (it follows the Orbit window's unlock, its expiry slides, it locks with the control screen when
-the PC goes idle) but one per display: a page that loads again replaces only its own display's session, never the
-control screen's or another display's. The windows use the Orbit window's WebView2 profile and environment
-(`DataDir\WebView2`, the same browser arguments), so they share its browser process; the cookie jar is shared too, as
-the control screen's is. `POST /api/app/control/window {op, desk}` (55): `close` with `desk` turns the desktop clock
-off (`deskClock.enabled` false); `reset` with `desk` loads that display's page again at a fresh launch URL.
-
-Where it goes: one top-level window per display (`all`), kept at the bottom of the windows: right above the desktop,
-so above the wallpaper and the icons, as Rainmeter's "On desktop" skins (`layer` "bottom"). Tool windows (no taskbar
-button, not in Alt+Tab), no frame, never activated (`WS_EX_NOACTIVATE`, `WM_MOUSEACTIVATE` → `MA_NOACTIVATE`): a tap
-works on the page but leaves the keyboard with the app in front, and anything that would raise one
-(`WM_WINDOWPOSCHANGING`) puts it back at `HWND_BOTTOM`. While the desktop itself is the foreground window (Win+D, Show
-desktop: a `WorkerW` or Progman in front, heard through `EVENT_SYSTEM_FOREGROUND`) the windows come to the top so they
-show over it, and go back to the bottom with the next window. Nothing of Explorer's is touched: earlier versions sent
-Progman `0x052C` and went inside its desktop layer, where a wallpaper change could bring the wallpaper's `WorkerW` in
-front of the clock, and each `0x052C` made Explorer redraw the wallpaper.
-
-A hidden top-level host window on the same thread hears Explorer restart (`TaskbarCreated`) and display changes
-(`WM_DISPLAYCHANGE`, `WM_DPICHANGED`) and places the windows again 1.5 s later: a display that stays keeps its window
-and page (moved and resized), a new one gets a window, a display no longer named loses its window. Changing `place`,
-`size` or `monitor` does the same, so it never loads a page it already has. Every 2 s it checks the windows still
-exist (else it makes them again: `rebuilds`) and puts them back at the bottom.
-
-Power: the page is the control screen's (its own timers: the clock ticks on the second, on the minute in Orbit power
-saver). Every 2 s the host looks at the windows in front: a window whose clock is covered by a window in front
-(visible, not minimised or cloaked, containing it) or whose display the foreground window fills (`fullscreen`) gets
-its page hidden (`ICoreWebView2Controller.IsVisible` false: it stops drawing, as in a minimised window) until it can
-be seen again; `hidden` counts them, `paused` says why when all are. The desktop coming in front (Win+D) shows them
-at once.
+Removed in 5.1.8. The music screen (a visualizer, what's playing and a mood theme on the control screen while music
+played) and the desktop clock (the control screen's page on the desktop behind the windows) are gone with their code:
+`GET|PUT /api/app/music`, `GET /api/app/music/stream`, `GET|PUT /api/app/deskclock`, the feature id `music` and the
+config's `music` and `deskClock` are no more. An older config's `music` and `deskClock` (their `enabled` included) are
+ignored and go with the next save, and `music` in `featuresOff` is dropped, so both stay off; a settings file's
+`music.*`, `deskClock.*` and `features.music` keys are skipped as removed. The sound analysis that remains feeds only
+the deck's bars (60.1, `GET /api/deck/bands`).
 
 ## 59. The settings file (5.2)
 
@@ -8008,7 +7676,7 @@ A setting without a row in the dashboard keeps its key, its API and its effect; 
 
 ## 60. The deck from a PC, a status line, and the dashboard's last pieces (after v5.2)
 
-Go: `server/deck.go`, `server/deck_codex.go`, `server/music.go`, `cmd/orbit/statusline.go`, `server/filesfolder.go`.
+Go: `server/deck.go`, `server/deck_codex.go`, `server/deckbands.go`, `cmd/orbit/statusline.go`, `server/filesfolder.go`.
 
 ### 60.1 The deck
 
@@ -8044,8 +7712,7 @@ GET /api/deck →
 `: hb` every 8 s. Only these numbers leave the PC, never audio. 404 when the PC can't hear itself (also macOS, which would
 ask for the screen recording permission first), 503 in Orbit power saver, 429 past 4 streams or 2 of one device. The
 stream ends when power saver comes on, Orbit is paused, the device is unpaired or any of its permissions change: connect
-again and see. The loopback is the music screen's (58): one, running while something plays and the music screen is on or
-somebody reads this.
+again and see. One loopback, running while something plays and somebody reads this.
 
 ### 60.2 `orbit statusline`
 
@@ -8090,8 +7757,6 @@ devices send: files, photos and screenshots. `""` (or the default's own path) is
 to the default. A screenshots folder set earlier through 29.3 keeps working until a folder is set here. Not in the
 settings file (59).
 
-### 60.5 The control screen behind the windows
+### 60.5 (removed) The control screen behind the windows
 
-`GET /api/app/control` (55) adds `onTop`, always there; `PUT` takes it. True (the default): in front of every window. False:
-at the bottom of the windows and see-through where the page is transparent, as the desktop clock (58.6), in front only
-while the desktop itself is (Win+D). An open control screen changes at once. In the settings file it is `control.onTop`.
+Removed in 5.1.8 with the control screen (55).

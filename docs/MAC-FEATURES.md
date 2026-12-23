@@ -44,9 +44,6 @@ don't depend on the computer and work the same with a Mac.
 - ❌ Coding mode's CPU boost and CPU cap: macOS has no per-user processor settings (Low Power Mode is what lowers the
   clocks). GPU per program: only `powermetrics`, which needs root every time, so the watchdog's GPU limit isn't used.
   App Nap itself can't be forced on another app (the background policy is the closest)
-- ❌ Control screen and its admin (login window) mode: the control screen isn't on macOS yet; an admin mode would need
-  a privileged helper that captures and drives the login window, which macOS only allows a signed LaunchDaemon with
-  Screen Recording rights. The sudoers rule above is deliberately limited to `pmset`, so it can't do that
 - ✅ Custom commands, Wake-on-LAN sending, wake routing, learned MACs
 - ⚠️ Waking a Mac by Wake-on-LAN: only with "Wake for network access" on, reliable mainly on Ethernet/desktops
 - ✅ Menu bar Lock / Sleep, "Lock all PCs"
