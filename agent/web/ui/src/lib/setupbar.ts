@@ -65,3 +65,6 @@ export function countOf(d: { os?: string; features?: { on?: unknown; off?: unkno
 
 // countLine: "10 of 14 features on".
 export const countLine = (c: Count) => `${c.on} of ${c.of} feature${c.of === 1 ? '' : 's'} on`;
+
+// someOff: the count is worth showing only while a feature is off ("14 of 14 features on" says nothing).
+export const someOff = (c: Count | null) => !!c && c.on < c.of;

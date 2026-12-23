@@ -33,7 +33,7 @@
   import { home } from '../lib/homelook.svelte';
   import { routineLog, watchRoutines } from '../lib/routinelog.svelte';
   import { recentRuns, showCard } from '../lib/routines';
-  import { barShows, barSteps, countHere, countLine, firstOpen } from '../lib/setupbar';
+  import { barShows, barSteps, countHere, countLine, firstOpen, someOff } from '../lib/setupbar';
   import { bar, loadBar, openBar } from '../lib/setupbar.svelte';
   import { host } from '../lib/session.svelte';
   import { allowLan, conn, devices, extra, live, mods, now, selfId } from '../lib/store.svelte';
@@ -127,7 +127,7 @@
   {/if}
   {#if barOn}
     <SetupBar {steps} />
-  {:else if guide.onboarded && bar.loaded && count.of > 0}<!-- not before the bar's state is read: no chip in its place for a moment -->
+  {:else if guide.onboarded && bar.loaded && someOff(count)}<!-- not before the bar's state is read: no chip in its place for a moment; none with every feature on -->
     <p class="fc"><button type="button" class="chip press" onclick={chip} title={firstOpen(steps, bar.state.seen) < steps.length ? 'Set up Orbit' : 'Settings → Features'}><Icon name="toggle" size={14} /><span>{countLine(count)}</span><Icon name="chevron_right" size={14} /></button></p>
   {/if}
   <!-- each card goes with its feature (Settings → Features, lib/features.ts FEATURE_UI) -->
