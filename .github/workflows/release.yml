@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 name: Release builds
 
-# Builds the release files on GitHub's runners: Windows exes (+ the reproducible unsigned Mac zip/dmg that
-# agent/build.sh makes alongside), the Android phone app and Orbit Launcher, the Linux .debs and the snap. On a
-# published release they are attached to it with one SHA256SUMS; a manual run keeps them as workflow artifacts and
-# publishes the snap to `edge`. The signed Mac and iPhone builds come from apple.yml.
+# Publishes Windows, Android and Linux downloads with their SHA256SUMS. A manual run keeps them as workflow
+# artifacts and publishes the snap to `edge`. Only apple.yml publishes Mac and iPhone downloads. The Windows
+# build also produces a cross-built Mac app, which can lack a bundle signature on Linux.
 #
 # Signing turns on by itself per platform when the repository has the secrets listed in docs/BUILDING.md ("Signing
 # in GitHub Actions"); without them (forks) everything builds unsigned and nothing is published to a store. No
@@ -33,7 +32,7 @@ env:
 
 jobs:
   windows:
-    name: Windows (+ unsigned Mac)
+    name: Windows
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,8 +70,6 @@ jobs:
           path: |
             dist/Orbithread.exe
             dist/Orbithread-arm64.exe
-            dist/Orbithread-mac.zip
-            dist/Orbithread.dmg
           if-no-files-found: error
 
   android:
@@ -247,7 +244,7 @@ jobs:
         run: |
           cp LICENSE THIRD_PARTY_NOTICES.md dist/
           cd dist
-          files=$(ls Orbithread*.exe Orbithread-mac.zip Orbithread.dmg Orbithread-phone*.apk Orbithread-launcher*.apk orbit_*.deb orbit_*.snap)
+          files=$(ls Orbithread*.exe Orbithread-phone*.apk Orbithread-launcher*.apk orbit_*.deb orbit_*.snap)
           sha256sum $files >SHA256SUMS
           cat SHA256SUMS
           gh release upload "$TAG" $files SHA256SUMS LICENSE THIRD_PARTY_NOTICES.md --clobber

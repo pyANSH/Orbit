@@ -336,8 +336,8 @@ Found a vulnerability? Report it privately as described in [SECURITY.md](SECURIT
 - **Agent calls ring Android phones.** The iPhone app is experimental and works while it is open; calls that ring a
   closed iPhone are an untested preview that needs a relay and a build signed for push.
 - **The island** is on Windows and macOS. On Linux, agent questions show as desktop notifications.
-- **Desktop downloads aren't code-signed.** Windows shows SmartScreen and macOS asks once before opening (the
-  Microsoft Store build is signed by the Store). Check every download against `SHA256SUMS`, or build it yourself.
+- **Desktop downloads.** Windows may show SmartScreen for the GitHub build. The Microsoft Store signs its build.
+  Check Windows downloads against `SHA256SUMS` and [Mac downloads](docs/MAC.md#downloads) against `SHA256SUMS-mac`.
 - **The Mac app** is untested on a real Mac and has fewer features ([below](#macos-limitations)).
 - **Phone calls stay on the phone.** The PC shows the call and can answer, decline or hang up, but you talk on the
   phone (PC call audio was removed in 4.7.2).
@@ -383,8 +383,8 @@ The Mac app is the same agent as on Windows, but it is limited, and nobody has t
 
 - **No reliable walk-away lock.** Phones rarely stay connected to a Mac over Bluetooth, so leave it off.
 - The **Bluetooth link** to the phone is built but not yet tried on a real Mac.
-- The release build isn't notarized. The first time, right-click Orbithread → **Open** (or *System Settings → Privacy &
-  Security → Open Anyway*).
+- Prefer `Orbithread.dmg` or `Orbithread-mac.zip`. Gatekeeper may block downloads marked `-unnotarized`.
+  See [Mac downloads](docs/MAC.md#downloads) for details.
 - No hibernate and no power saver. Orbithread can't read or switch Focus / Do Not Disturb, and it shows no battery for
   Bluetooth accessories.
 - Media control works with Music and Spotify only. The Wi-Fi name is blank on macOS 14.4+.

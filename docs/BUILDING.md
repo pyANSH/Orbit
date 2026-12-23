@@ -32,7 +32,7 @@ Orbithread app it is installed next to: the deck link between them (PROTOCOL.md 
 git clone https://github.com/pyANSH/Orbit.git
 cd orbit
 
-# Mac app, unsigned — open dist/Orbithread.dmg, drag Orbithread to Applications, right-click → Open the first time
+# Mac app for local use. Open dist/Orbithread.dmg and drag Orbit.app to Applications.
 brew install go            # macOS (Linux: your package manager, plus genisoimage)
 ./build.sh mac
 
@@ -53,8 +53,8 @@ open ios/Orbit.xcodeproj   # Signing & Capabilities → Team: your Apple ID; cha
 Nothing asks for a certificate, password or key. That is deliberate: anyone can build and check Orbithread without an
 Apple account.
 
-- **Mac**: unsigned `Orbit.app` runs after right-click → **Open** (or *System Settings → Privacy & Security → Open
-  Anyway*). macOS only asks once.
+- **Mac**: a local build on macOS signs `Orbit.app` ad hoc. Gatekeeper can block a downloaded copy.
+  See [Mac downloads](MAC.md#downloads) for release filenames and checksums.
 - **iPhone**: an unsigned `.ipa` can't be installed directly. Sideloading tools (AltStore, Sideloadly) sign it with
   your Apple ID when they install it; or run it from Xcode as above.
 
@@ -124,15 +124,14 @@ number once, so a build that uploads gets one from the time, and one in GitHub A
 
 `.github/workflows/apple.yml` builds the iPhone app (tests first) and the Mac app on GitHub's macOS runners on every
 push to `main` that touches `ios/`, `agent/` or `build.sh`, on pull requests, on demand (*Actions → Apple builds → Run
-workflow*), and for every published release, where it attaches `Orbithread-iOS.ipa` and `Orbithread-iOS-simulator.zip`.
+workflow*), and for every published release, where it attaches the Mac and iPhone downloads.
 Download a build from the run's **Artifacts**.
 
 ### Signing in GitHub Actions
 
-Two workflows build releases: `.github/workflows/release.yml` (Windows, Android, Linux .deb, snap, plus the
-reproducible unsigned Mac zip/dmg) and `.github/workflows/apple.yml` (signed Mac app, iPhone app). Both run on a
-published release (`vX.Y.Z`) and by hand (*Actions → Run workflow*). Everything is unsigned until you add these in
-*Settings → Secrets and variables → Actions*; each group switches on by itself, and a fork without them still builds.
+The `release.yml` workflow publishes Windows, Android and Linux builds. The `apple.yml` workflow publishes Mac
+and iPhone builds. Both run on a published release (`vX.Y.Z`) and by hand (*Actions → Run workflow*).
+Add each platform's signing credentials in *Settings → Secrets and variables → Actions*. Forks can build without them.
 Pull requests never get them (no `pull_request` trigger in `release.yml`; `apple.yml` on a pull request gets none).
 
 | Secret | What | Create |
@@ -187,26 +186,29 @@ git tag -a v5.0.0 -m "Orbithread 5.0.0" && git push origin v5.0.0
 gh release create v5.0.0 --title "Orbithread 5.0.0" --notes-file NOTES.md   # NOTES.md: that version's section of CHANGELOG.md
 ```
 
-Publishing the release starts *Release builds*, which attaches `Orbithread.exe`, `Orbithread-arm64.exe`, `Orbithread-mac.zip`,
-`Orbithread.dmg`, `Orbithread-phone.apk`, `Orbithread-launcher.apk`, the `.deb`s and `.snap`s, `SHA256SUMS`, `LICENSE` and
-`THIRD_PARTY_NOTICES.md` (unsigned builds get `-unsigned` APK names), and publishes the snap; and *Apple builds*,
-which attaches the iPhone app and, with Mac signing secrets, a signed `Orbithread-mac-signed.zip` / `Orbithread-signed.dmg`
-beside the reproducible unsigned ones. `./build.sh` still builds the same files locally into `dist/`.
+*Release builds* attaches the Windows executables, Android APKs, Linux packages, `SHA256SUMS`, `LICENSE` and
+`THIRD_PARTY_NOTICES.md`. It also publishes the snap. Unsigned APKs have `-unsigned` in their names.
+
+*Apple builds* attaches the iPhone downloads with `SHA256SUMS-ios` and the [Mac downloads](MAC.md#downloads)
+with `SHA256SUMS-mac`. The Mac job verifies both packaged app bundles. It reserves the standard filenames for
+builds that pass Developer ID signing, notarization and Gatekeeper checks. Without the certificate or notary
+profile it adds `-unnotarized` to both filenames. A failed signing or verification step stops Mac publication.
 
 ## Publishing to Homebrew and winget
 
 Templates for both live in `packaging/`. They point at the GitHub release files, so publish the release first. Each
 one needs `OWNER` replaced with the repository's GitHub owner (as in `ORBIT_URL` in `build.sh`), the version (no
-`v`; the tag is `v<version>`), and the SHA-256 of the file from that release's `SHA256SUMS`:
+`v`; the tag is `v<version>`), and the SHA-256 of the file from that release's checksum list.
 
 ```sh
-grep -E ' (Orbithread\.dmg|Orbithread\.exe|Orbithread-arm64\.exe)$' dist/SHA256SUMS
+grep ' Orbithread\.dmg$' SHA256SUMS-mac
+grep -E ' (Orbithread\.exe|Orbithread-arm64\.exe)$' SHA256SUMS
 ```
 
 **Homebrew** (`packaging/homebrew/orbithread.rb`, a cask for `Orbithread.dmg`; it also links `orbit` for `orbit mcp`): set
 `version` and `sha256`, then copy it to `Casks/orbithread.rb` in a tap repository named `OWNER/homebrew-orbithread`. Users
-run `brew install --cask OWNER/orbit/orbit`. The main `homebrew/cask` repository only accepts apps that pass
-Gatekeeper, so the unsigned DMG stays in your own tap until releases are signed and notarized (`--sign` above).
+run `brew install --cask OWNER/orbithread/orbithread`. Skip the cask update if the release only has an
+unnotarized disk image.
 
 **winget** (`packaging/winget/`, manifest schema 1.6: `OWNER.Orbithread.yaml` (version), `.installer.yaml`,
 `.locale.en-US.yaml`): rename the files and `PackageIdentifier` to your identifier, set `PackageVersion` and both
