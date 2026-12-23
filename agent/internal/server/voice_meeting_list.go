@@ -73,11 +73,11 @@ type meetingView struct {
 	Kept       *keptView  `json:"kept,omitempty"`      // a Read again that stopped part way, kept for the next one
 	// PROTOCOL 66: "meeting" or "test" (a test session); imported from a file; the import's step until it is read
 	// (decoding, frames, failed with its error); its hand-offs to routines
-	Kind     string      `json:"kind"`
-	Imported bool        `json:"imported,omitempty"`
-	Import   *importView `json:"import,omitempty"`
-	Jobs     []meetJobView   `json:"jobs,omitempty"`
-	Routine  *routineRow `json:"routine,omitempty"` // the hand-off that shows on the row (jobLatest)
+	Kind     string        `json:"kind"`
+	Imported bool          `json:"imported,omitempty"`
+	Import   *importView   `json:"import,omitempty"`
+	Jobs     []meetJobView `json:"jobs,omitempty"`
+	Routine  *routineRow   `json:"routine,omitempty"` // the hand-off that shows on the row (jobLatest)
 }
 
 // keptView is how far a stopped Read again got: done of total stretches.
@@ -312,7 +312,7 @@ func (v *voiceState) meetDetail(f meetFound, cur string, reading map[string]catc
 	if len(m.Sound) > 0 && keep >= 0 {
 		if mark, ok := recMarkOf(f.dir); ok && !mark.Start.IsZero() {
 			from := mark.Start
-			if mk, ok := catchMarkOf(f.dir); ok && mk.Added != "" { // imported: kept from when it was added
+			if mk, ok := catchMarkCached(f.dir); ok && mk.Added != "" { // imported: kept from when it was added
 				if t, err := time.Parse(time.RFC3339, mk.Added); err == nil {
 					from = t
 				}
@@ -330,7 +330,7 @@ func (v *voiceState) meetDetail(f meetFound, cur string, reading map[string]catc
 	if m.Reading == nil || m.Reading.Ended {
 		m.Kept = catchKeptOf(f.dir)
 	}
-	if mk, ok := catchMarkOf(f.dir); ok { // PROTOCOL 66
+	if mk, ok := catchMarkCached(f.dir); ok { // PROTOCOL 66
 		m.Kind, m.Imported = mk.Kind, mk.Imported
 	}
 	m.Kind = nonEmpty(m.Kind, meetKindMeeting)
@@ -338,7 +338,7 @@ func (v *voiceState) meetDetail(f meetFound, cur string, reading map[string]catc
 		m.Reading = &catchView{ID: f.id, Again: true, Waiting: true, Words: importWords[m.Import.Step],
 			Ended: m.Import.Step == "failed", Result: m.Import.Error}
 	}
-	for _, j := range jobsIn(f.dir) {
+	for _, j := range jobsInCached(f.dir) {
 		m.Jobs = append(m.Jobs, j.view())
 	}
 	m.Routine = jobLatest(m.Jobs)

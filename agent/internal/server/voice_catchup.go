@@ -175,6 +175,7 @@ func catchMarkOf(dir string) (catchMark, bool) {
 // markWrite writes dir's marker: a hidden file put in place, its time kept at when recording started (at), which is
 // what a meeting read back from its folder times its screenshots by (recLoad).
 func markWrite(dir string, mk catchMark, at time.Time) error {
+	defer meetCacheForget(dir)
 	b, err := json.Marshal(mk)
 	if err != nil {
 		return err

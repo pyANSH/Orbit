@@ -246,6 +246,31 @@ func (v *voiceState) jobsAll() []jobAt {
 	return out
 }
 
+// jobsAllCached is jobsAll from what is remembered of each folder (meet_cache.go), for what is only shown.
+func (v *voiceState) jobsAllCached() []jobAt {
+	var out []jobAt
+	for _, base := range v.recBases() {
+		dirs, _ := dirsCache.get(base, func() ([]string, bool) {
+			ents, err := os.ReadDir(base)
+			if err != nil {
+				return nil, false
+			}
+			var d []string
+			for _, e := range ents {
+				if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
+					d = append(d, filepath.Join(base, e.Name()))
+				}
+			}
+			return d, true
+		})
+		for _, d := range dirs {
+			out = append(out, jobsInCached(d)...)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b jobAt) int { return a.Created.Compare(b.Created) })
+	return out
+}
+
 // jobFind is the job id: its stored id, or "<the meeting's folder now>:<routine id>".
 func (v *voiceState) jobFind(id string) (jobAt, bool) {
 	for _, j := range v.jobsAll() {
@@ -264,6 +289,7 @@ func (v *voiceState) jobSave(j jobAt) error {
 	if j.Issues == nil {
 		j.Issues = []jobIssue{}
 	}
+	defer meetCacheForget(j.dir)
 	b, _ := json.MarshalIndent(j.routineJob, "", "  ")
 	if err := writeFileAtomic(filepath.Join(j.dir, j.file), b); err != nil {
 		return err
@@ -574,7 +600,7 @@ func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 func (s *Server) routinesView() map[string]any {
 	jobs := []meetJobView{}
-	for _, j := range s.voice().jobsAll() {
+	for _, j := range s.voice().jobsAllCached() {
 		jobs = append(jobs, j.view())
 	}
 	slices.Reverse(jobs) // newest first
