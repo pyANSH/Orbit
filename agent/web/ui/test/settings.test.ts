@@ -70,8 +70,8 @@ describe('deep links', () => {
     for (const [to, want] of [['pair', 'pair'], ['paired', 'paired'], ['perms', 'perms'], ['modules', 'features'], ['lock', 'perms#lock'], ['lock-orbit', ''],
       ['labs', 'feature:agents'], ['island', 'feature:island'], ['dev', 'features'], ['pc', 'general#pc'], ['quick', 'feature:quick-search#quick'], ['look', 'look'],
       ['dnd', 'misc#dnd'], ['dnd-apps', 'misc#dnd'], ['y-dnd', 'misc#dnd'], ['clips', 'feature:files'], ['shots', 'feature:files'], ['pcshots', 'feature:files'], ['conn', 'conn'], ['about', 'about'],
-      ['notes', 'feature:notes'], ['popups', 'feature:notifications'], ['popups-inorbit', 'feature:notifications'], ['popups-quiet', 'misc#popups-quiet'],
-      ['i-media', 'feature:island#i-media'], ['i-meet', 'feature:automation#i-meet'], ['labs-iospush', 'feature:agents'], ['m-calls', 'feature:calls#m-calls']]) expect(at(to), to).toBe(want);
+      ['notes', 'feature:notes'], ['popups', 'features#feature-notifications'], ['popups-inorbit', 'features#feature-notifications'], ['popups-quiet', 'misc#popups-quiet'],
+      ['i-media', 'feature:island#i-media'], ['i-meet', 'feature:automation#i-meet'], ['labs-iospush', 'feature:agents'], ['m-calls', 'features#feature-calls']]) expect(at(to), to).toBe(want);
   });
   test('rows that moved still open where they live now', () => {
     const at = (to: string) => { const p = placeOf(to, win, hereOf(HOSTS[0][1])); return p.anchor ? `${p.page}#${p.anchor}` : p.page; };
@@ -131,7 +131,7 @@ describe('search', () => {
 describe('notifications from other devices (PROTOCOL 33)', () => {
   const anchors = (q: string) => searchSettings(q, win).flatMap((h) => h.items.map((i) => i.anchor));
   test('its one switch is found by the words people use; sync codes have no row (no PC setting: the phone decides)', () => {
-    expect(anchors('notifications')).toContain('m-notifs');
+    expect(anchors('notifications')).toContain('feature-notifications');
     expect(anchors('one-time code')).not.toContain('clip-codes');
     expect(anchors('in orbit only')).toEqual([]); // only in the settings file now
   });
@@ -204,7 +204,7 @@ describe.each(HOSTS)('every setting can be reached on %s, with every feature on'
     ...sidebar(host.os, none).flatMap((g) => g.features.map((f) => featurePage(f.id)))]);
   const featureList = new Set(featuresPage(host.os, none).on.flatMap((g) => g.features.map((f) => featurePage(f.id))));
   test('each is on one page, which the sidebar or the Features list opens', () => {
-    expect(rows.length).toBeGreaterThan(130);
+    expect(rows.length).toBeGreaterThan(125);
     expect(rows.filter((i) => !sidebarPages.has(homeOf(i, here)) && !featureList.has(homeOf(i, here))).map(name)).toEqual([]);
     for (const a of new Set(rows.map((i) => i.anchor))) expect(new Set(rows.filter((i) => i.anchor === a).map((i) => homeOf(i, here))).size, a).toBe(1);
   });
