@@ -42,7 +42,22 @@ func init() {
 		setOverlay:      setOverlay,
 		readES:          readES,
 		writeES:         writeES,
+		systemOn:        batterySaverOn,
 	}
+}
+
+var procGetSystemPowerStatus = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetSystemPowerStatus")
+
+// batterySaverOn: SYSTEM_POWER_STATUS.SystemStatusFlag 1 = battery saver (Windows 11: energy saver) is on.
+func batterySaverOn() (bool, error) {
+	var st struct {
+		ACLineStatus, BatteryFlag, BatteryLifePercent, SystemStatusFlag byte
+		BatteryLifeTime, BatteryFullLifeTime                            uint32
+	}
+	if r, _, e := procGetSystemPowerStatus.Call(uintptr(unsafe.Pointer(&st))); r == 0 {
+		return false, fmt.Errorf("GetSystemPowerStatus: %w", e)
+	}
+	return st.SystemStatusFlag&1 != 0, nil
 }
 
 func parseGUID(s string) (windows.GUID, error) {

@@ -39,6 +39,7 @@ func init() {
 		activeScheme:    lpmActive,
 		setActiveScheme: lpmSet,
 		schemeExists:    func(string) bool { _, err := readLowPower(); return err == nil },
+		systemOn:        func() (bool, error) { lp, err := readLowPower(); return err == nil && lp.On(), err },
 	}
 	available = func() bool {
 		lpmAvail.once.Do(func() { _, err := readLowPower(); lpmAvail.ok = err == nil })

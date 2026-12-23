@@ -158,6 +158,7 @@ func createWindow(u string) {
 	cocoa.Send(w, "setContentView:", web)
 	cocoa.Release(web) // the window holds it
 	mac.window, mac.web, mac.waiting = w, web, true
+	dashboardNumber.Store(uint64(max(cocoa.Get[int64](w, "windowNumber"), 0))) // a test session may capture it
 	load(web, u)
 	cocoa.After(firstPaintWait, func() {
 		if mac.window == w && mac.waiting {
@@ -187,6 +188,7 @@ func windowClosed() {
 	cocoa.Send(mac.web, "stopLoading")
 	cocoa.Send(w, "setDelegate:", ID(0))
 	mac.window, mac.web, mac.waiting, mac.normal = 0, 0, false, nil
+	dashboardNumber.Store(0)
 	if len(appMacByID) == 0 && popMac.window == 0 { // phone app windows (appwin_darwin.go) and the pop-out keep Orbit a regular app
 		cocoa.SetPolicy(cocoa.PolicyAccessory)
 	}

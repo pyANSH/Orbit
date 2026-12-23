@@ -96,18 +96,6 @@ var settingGroups = []struct {
 	{"voice", "PUT", "/api/voice", func(s *Server) http.HandlerFunc { return s.putVoice }, nil},
 	{"dictation", "PUT", "/api/voice/dictation", func(s *Server) http.HandlerFunc { return s.putDictation }, nil},
 	{"voicekey", "PUT", "/api/voice/key", func(s *Server) http.HandlerFunc { return s.putVoiceKey }, nil},
-	{"control", "PUT", "/api/app/control", func(s *Server) http.HandlerFunc { return s.putControl }, func(c config.Config, body map[string]any, _ time.Time) {
-		if body["layout"] == nil {
-			return
-		}
-		l := mergeJSON(jsonValue(controlLayoutOf(c)), body["layout"]).(map[string]any)
-		if col, ok := l["colors"].(map[string]any); ok && col["accent"] == "" { // the theme's own
-			delete(col, "accent")
-		}
-		body["layout"] = l
-	}},
-	{"deskclock", "PUT", "/api/app/deskclock", func(s *Server) http.HandlerFunc { return s.putDeskClock }, nil},
-	{"music", "PUT", "/api/app/music", func(s *Server) http.HandlerFunc { return s.putMusic }, nil},
 	{"coding", "PUT", "/api/coding", func(s *Server) http.HandlerFunc { return s.codingPut }, nil},
 	{"wake", "PUT", "/api/meeting-wake", func(s *Server) http.HandlerFunc { return s.wakePut }, nil},
 	{"privacy", "PUT", "/api/privacy", func(s *Server) http.HandlerFunc { return s.putPrivacy }, nil},
@@ -119,13 +107,6 @@ var settingGroups = []struct {
 func quietWhole(q config.Quiet) any {
 	q.From, q.To = cmp.Or(q.From, config.QuietFrom), cmp.Or(q.To, config.QuietTo)
 	return jsonValue(q)
-}
-
-func controlLayoutOf(c config.Config) config.ControlLayout {
-	if l := c.ControlScreen.Layout; l != nil {
-		return *l
-	}
-	return config.DefaultControlLayout()
 }
 
 // jsonValue is v as JSON reads back: what a value in a file is compared with.

@@ -226,6 +226,7 @@ var awake struct {
 
 // SetSystemAwake is Coding mode's system-only keep awake: Windows and Mac only.
 func SetSystemAwake(on bool) error { return ErrUnsupported }
+func SetAwayAwake(on bool) error   { return ErrUnsupported }
 
 // SetKeepAwake keeps the system and display on (on) or lets them sleep again (PROTOCOL 16): a logind
 // "sleep:idle" inhibitor plus the desktop's idle inhibitor (GNOME and KDE blank the screen on their own timers).

@@ -62,7 +62,7 @@ In addition the agent publishes:
   media; `remote` needs `modules.remote` **and** `labs.screen`, since trackpad + keyboard ride the screen session
   (PROTOCOL 19.6: input needs an open stream) — until that changes, Remote is effectively a lab too; `calls` and
   `notify` need their module on. Another agent's `screen`/`remote` also need *its* labs.screen (its `screen` action).
-- `trust: "full" | "control" | "ask" | "custom"` — the paired device's trust level (only on paired devices, local
+- `trust: "everything" | "full" | "control" | "ask" | "custom"` — the paired device's trust level (only on paired devices, local
   session).
 - `dnd: bool`, `dndSettable?: true`, `dndFollowing?: string` — Do Not Disturb (docs/SYNC.md 4). Caps `dnd` = Orbithread can switch it there
   (`POST /api/devices/{id}/dnd {"on":bool}`, local session; phones get a `dnd_set` message). Windows PCs: read-only.
@@ -141,8 +141,11 @@ controls it.
 
 ## 6. Trust levels
 
-`PATCH /api/paired/{id} {"trust":"full"|"control"|"ask"}` maps onto the v2 per-permission table:
+`PATCH /api/paired/{id} {"trust":"everything"|"full"|"control"|"ask"}` maps onto the v2 per-permission table:
 
+- `everything`: every permission allowed, nothing asks — screen view/control, commands, mic, listen, approve, home
+  and run_saved included (relay stays denied for phones, where it means nothing). A table reads as `everything`
+  only when every permission is allow, run_saved too; permissions added in later versions join it as allow.
 - `full`: everything allowed except screen view/control, which still ask (unless "always allow" was given).
 - `control`: power, media, ring, wake, scenes/shortcuts, relay allowed; clipboard, files, notify, telephony,
   location denied; screen asks.
@@ -152,7 +155,7 @@ A v2 table that doesn't match one level shows as `custom` (read-only label; pick
 
 As built: `relay` follows the device kind in `full` and `control` (PCs allow, phones deny — it means nothing for a
 phone), so a default phone reads `full`. Screen view/control at `allow` ("Always allow") keep `full`/`control`.
-`GET /api/paired` adds `trust` per device and `"trust":["full","control","ask"]`; `PATCH` takes `trust` and `perms`
+`GET /api/paired` adds `trust` per device and `"trust":["everything","full","control","ask"]`; `PATCH` takes `trust` and `perms`
 together (perms applied after the level). Go: `auth.TrustPerms(level, kind)`, `auth.TrustOf(perms, kind)`.
 
 ## 7. Shortcuts

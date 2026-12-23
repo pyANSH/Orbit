@@ -24,7 +24,7 @@ describe('clipboard history', () => {
     const r = normClips({ on: true, stored: true, items: [{ id: 'a', text: 'hello', fromName: 'Pixel', time: '2026-11-05T10:00:00Z', pinned: true, size: 5 },
       { id: 'a', text: 'dup' }, { id: '', text: 'x' }, { id: 'b', text: 42 }, null, 'junk', { id: 'c', text: 'x'.repeat(100), truncated: true, self: true }] });
     expect(r.items.map((c) => c.id)).toEqual(['a', 'c']);
-    expect(r).toMatchObject({ on: true, otpIsland: true, stored: true, max: 50, pinMax: 10 });
+    expect(r).toMatchObject({ on: true, stored: true, max: 50, pinMax: 10 });
     expect(r.items[0].pinned).toBe(true);
     expect(normClips(null)).toMatchObject({ on: true, items: [] });
     expect(normClips({ on: false }).on).toBe(false);

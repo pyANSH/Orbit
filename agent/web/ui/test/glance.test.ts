@@ -34,16 +34,19 @@ describe('who is online', () => {
   });
   test('all online, one device or many', () => {
     expect(statusItem(input([self, phone('p', 'Pixel')]))).toMatchObject({ tone: 'good', lead: 'Pixel', rest: 'is online' });
-    expect(statusItem(input([self, phone('p', 'Pixel'), pc('l', 'Laptop')]))).toMatchObject({ lead: 'All 2 devices', rest: 'are online' });
+    expect(statusItem(input([self, phone('p', 'Pixel'), pc('l', 'Laptop')]))).toMatchObject({ lead: 'All your devices', rest: 'are online' });
   });
   test('accessories, Tailscale peers and this computer do not count', () => {
     const list = [self, phone('p', 'Pixel'), acc('b', 'Buds', 'p'), { id: 't', name: 'nas', source: 'tailscale', online: false } as Device];
     expect(others(list, 'me').map((d) => d.id)).toEqual(['p']);
   });
-  test('some offline: how many are on, who is not', () => {
+  test('some offline: who is not, without the "n of m" count (At a glance has it)', () => {
     const s = statusItem(input([self, phone('p', 'Pixel'), pc('l', 'Laptop', { online: false, lastSeen: iso(30 * min) })]));
-    expect(s).toMatchObject({ lead: '1 of 2 devices', rest: 'are online' });
-    expect(s.detail).toMatch(/^Laptop was seen /);
+    expect(s).toMatchObject({ lead: 'Laptop', rest: 'is offline', device: 'l' });
+    expect(s.detail).toMatch(/^Seen .*; the rest are online$/);
+    const two = statusItem(input([self, phone('p', 'Pixel'), pc('l', 'Laptop', { online: false }), pc('m', 'Mini', { online: false })]));
+    expect(two).toMatchObject({ lead: 'Laptop and Mini', rest: 'are offline', detail: 'Pixel is online' });
+    for (const x of [s, two]) expect(`${x.lead} ${x.rest} ${x.detail}`).not.toMatch(/\d+ of \d+/);
   });
   test('everything offline: a warning, with Wake when a computer can be woken', () => {
     const wakeable = pc('l', 'Laptop', { online: false, actions: ['wake'], wake: { mac: 'AA:BB:CC:DD:EE:FF', broadcast: '' } } as Partial<Device>);

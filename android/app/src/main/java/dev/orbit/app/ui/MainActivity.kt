@@ -129,6 +129,7 @@ class MainActivity : FragmentActivity() {
             i.removeExtra(EXTRA_COMMAND)
         }
         if (i.getStringExtra(EXTRA_TAB) == "Settings") vm.openDevice.value = ROUTE_SETTINGS
+        if (i.getStringExtra(EXTRA_TAB) == TAB_MEETINGS) vm.openDevice.value = ROUTE_MEETINGS
         if (i.getStringExtra(EXTRA_TAB) == TAB_CONTROL) vm.openDevice.value = ROUTE_CONTROL
     }
 
@@ -140,6 +141,9 @@ class MainActivity : FragmentActivity() {
         /** "Control from your PC" (CTRL-CONTRACT 6): the Permissions page at its row. */
         const val TAB_CONTROL = "Control"
         internal const val ROUTE_CONTROL = "\u0000control"
+        /** Meetings (a phone recording's notification: recording, sending, notes ready). */
+        const val TAB_MEETINGS = "Meetings"
+        internal const val ROUTE_MEETINGS = "\u0000meetings"
         /** The agent inbox, on message `pcId/msgId` when one follows ("" = the list). */
         const val EXTRA_AGENT = "agentMsg"
         /** With [EXTRA_AGENT]: the PC whose Morning card was tapped. */
@@ -225,6 +229,7 @@ private fun OrbitRoot(vm: MainViewModel) {
         route = when {
             id == MainActivity.ROUTE_SETTINGS -> SETTINGS
             id == MainActivity.ROUTE_CONTROL -> { permsFromSettings = false; permsFocus = "control"; PERMISSIONS }
+            id == MainActivity.ROUTE_MEETINGS -> MEETINGS
             id.startsWith(MainActivity.ROUTE_AGENT) -> AGENTS + id.removePrefix(MainActivity.ROUTE_AGENT)
             id.startsWith(MainActivity.ROUTE_NOTE) -> HOME_NOTE + id.removePrefix(MainActivity.ROUTE_NOTE)
             else -> DEVICE + id

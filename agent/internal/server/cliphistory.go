@@ -585,7 +585,7 @@ func (s *Server) viewClip(it ClipItem) clipView {
 	return v
 }
 
-// getClips: GET /api/clips?q= → {"on","otpIsland","stored","max","pinMax","items":[…]}.
+// getClips: GET /api/clips?q= → {"on","stored","max","pinMax","items":[…]}.
 func (s *Server) getClips(w http.ResponseWriter, r *http.Request) {
 	cfg := s.cfg.Get()
 	h := s.clips()
@@ -598,7 +598,7 @@ func (s *Server) getClips(w http.ResponseWriter, r *http.Request) {
 	for i, it := range found {
 		items[i] = s.viewClip(it)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"on": !cfg.ClipHistoryOff, "otpIsland": !cfg.OtpIslandOff, "stored": stored,
+	writeJSON(w, http.StatusOK, map[string]any{"on": !cfg.ClipHistoryOff, "stored": stored,
 		"max": clipHistMax, "pinMax": clipPinMax, "images": !cfg.ClipImagesOff, "imageMax": clipImageKeep, "items": items})
 }
 
@@ -735,14 +735,13 @@ func (s *Server) clearClips(w http.ResponseWriter, r *http.Request) {
 	ok(w)
 }
 
-// putClipSettings: PUT /api/clips/settings {"history":bool,"otpIsland":bool} (absent = unchanged). History off
+// putClipSettings: PUT /api/clips/settings {"history":bool,"images":bool} (absent = unchanged). History off
 // forgets every clip at once and stops the clipboard listener unless clipboard sync needs it.
 func (s *Server) putClipSettings(w http.ResponseWriter, r *http.Request) {
 	st := s.cfgFor(r)
 	var in struct {
-		History   *bool `json:"history"`
-		OtpIsland *bool `json:"otpIsland"`
-		Images    *bool `json:"images"` // PROTOCOL 41
+		History *bool `json:"history"`
+		Images  *bool `json:"images"` // PROTOCOL 41
 	}
 	if !decode(w, r, &in) {
 		return
@@ -750,9 +749,6 @@ func (s *Server) putClipSettings(w http.ResponseWriter, r *http.Request) {
 	cfg, err := st.Update(func(c *config.Config) error {
 		if in.History != nil {
 			c.ClipHistoryOff = !*in.History
-		}
-		if in.OtpIsland != nil {
-			c.OtpIslandOff = !*in.OtpIsland
 		}
 		if in.Images != nil {
 			c.ClipImagesOff = !*in.Images
@@ -776,7 +772,7 @@ func (s *Server) putClipSettings(w http.ResponseWriter, r *http.Request) {
 	if in.Images != nil && !*in.Images {
 		s.forgetClipImages()
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "on": !cfg.ClipHistoryOff, "otpIsland": !cfg.OtpIslandOff, "images": !cfg.ClipImagesOff})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "on": !cfg.ClipHistoryOff, "images": !cfg.ClipImagesOff})
 }
 
 // clipImageOf reads an image clip's PNG back (404 when it is gone).

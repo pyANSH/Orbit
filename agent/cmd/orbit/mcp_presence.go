@@ -38,14 +38,15 @@ var mcpPresenceTools = []map[string]any{
 		"need the user's input, a decision or approval, or to tell them a substantial task finished or failed. With a question it " +
 		"waits for the answer like ask. Orbithread limits calls; when nothing rings it still delivers the message or question as a " +
 		"notification and the answer says when a call is possible again: that's not an error, wait with get_answer. In the user's " +
-		"quiet hours, during a pause, in gaming mode or when they muted you, Orbithread only keeps the message and the answer says so: don't try another tool to get through.",
+		"quiet hours, during a pause, in gaming mode or when they muted you, Orbithread only keeps the message and the answer says so: don't try another tool to get through. " + formText,
 		"inputSchema": schema(map[string]any{
-			"message":  str("What happened or what you need, one or two short sentences. Required without question. When the user is away it becomes the call's title, so lead with the point."),
-			"question": str("A question that needs an answer (optional): one short line under 80 characters, shown in bold. With it, reach_me waits for the answer."),
-			"details":  str("Context for the question, Markdown: everything that doesn't fit the short question."),
-			"options":  map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "maxItems": 6, "description": "Answer buttons."},
-			"reason":   str("Why it needs the user now, one line under 100 characters (shown on the call screen when they're away)."),
-			"title":    str("Optional heading; defaults to the agent's name."),
+			"message":   str("What happened or what you need, one or two short sentences. Required without question. When the user is away it becomes the call's title, so lead with the point."),
+			"question":  str("A question that needs an answer (optional): one short line under 80 characters, shown in bold. With it, reach_me waits for the answer."),
+			"details":   str("Context for the question, Markdown: everything that doesn't fit the short question."),
+			"options":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "maxItems": 6, "description": "Answer buttons."},
+			"reason":    str("Why it needs the user now, one line under 100 characters (shown on the call screen when they're away)."),
+			"title":     str("Optional heading; defaults to the agent's name."),
+			"questions": questionsSchema,
 		})},
 }
 
@@ -110,13 +111,21 @@ func (s *mcpServer) reachMe(ctx context.Context, raw json.RawMessage) (string, e
 	var a struct {
 		Message, Question, Details, Reason, Title string
 		Options                                   []string
+		Questions                                 []formQ
 	}
 	if err := args(raw, &a); err != nil {
 		return "", err
 	}
 	a.Message, a.Question = strings.TrimSpace(a.Message), strings.TrimSpace(a.Question)
+	if len(a.Questions) > 0 && a.Question == "" {
+		return "", errors.New("question (the form's title) is required with questions")
+	}
 	if a.Message == "" && a.Question == "" {
 		return "", errors.New("message or question is required")
+	}
+	form, err := formBody(a.Questions)
+	if err != nil {
+		return "", err
 	}
 	p, err := s.presenceNow(ctx, "reach_me")
 	if err != nil { // can't tell: a notification everywhere still reaches them
@@ -131,7 +140,8 @@ func (s *mcpServer) reachMe(ctx context.Context, raw json.RawMessage) (string, e
 	// is, never worked around through another channel.
 	if p.AtPC {
 		if a.Question != "" {
-			body, _ := json.Marshal(map[string]any{"question": a.Question, "details": joinNonEmpty(a.Message, a.Details), "options": a.Options})
+			body, _ := json.Marshal(map[string]any{"question": a.Question, "details": joinNonEmpty(a.Message, a.Details), "options": a.Options,
+				"questions": a.Questions})
 			ans, shown, err := s.ask(ctx, body)
 			if err == nil && !shown {
 				return ans, nil
@@ -164,7 +174,7 @@ func (s *mcpServer) reachMe(ctx context.Context, raw json.RawMessage) (string, e
 	if a.Question != "" {
 		details = joinNonEmpty(a.Message, a.Details)
 	}
-	ans, called, err := s.call(ctx, callArgs{Question: q, Details: details, Options: opts, Reason: reason}, news)
+	ans, called, err := s.call(ctx, callArgs{Question: q, Details: details, Options: opts, Reason: reason, form: form}, news)
 	if err != nil {
 		return "", err
 	}

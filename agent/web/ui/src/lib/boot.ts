@@ -46,17 +46,6 @@ export function popoutOf(hash: string): Popout | null {
 export const LAUNCHER_HASH = '#launcher=1';
 export const launcherOf = (hash: string) => new URLSearchParams((hash || '').replace(/^#/, '')).get('launcher') === '1';
 
-// The control screen (PROTOCOL 55, Server.ControlURL): the agent opens its window at /#launch=<token>&control=1 on the
-// display picked in Settings, and the page shows only the control page (components/control/ControlScreen.svelte).
-// Like the launcher's, the fragment keeps CONTROL_HASH after the boot, so a reload still knows what it is.
-export const CONTROL_HASH = '#control=1';
-export const controlOf = (hash: string) => new URLSearchParams((hash || '').replace(/^#/, '')).get('control') === '1';
-// The desktop clock (PROTOCOL 58.6, Server.DeskClockURL): the same page in a window on the desktop, one per display,
-// at /#launch=<token>&control=1&desk=<display>. deskOf is that display ('' for the control screen); deskHash keeps
-// it in the fragment after the boot.
-export const deskOf = (hash: string) => (new URLSearchParams((hash || '').replace(/^#/, '')).get('desk') || '').slice(0, 256);
-export const deskHash = (desk: string) => `${CONTROL_HASH}&desk=${encodeURIComponent(desk)}`;
-
 // Idle relock across windows: the Orbit window and a pop-out share the profile (localStorage), and /api/app/relock
 // locks every session, so each window counts input in the other too. LAST_INPUT holds the latest input time (ms);
 // lastInput is the later of this window's and that one (a time ahead of now is ignored).

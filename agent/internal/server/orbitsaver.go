@@ -132,6 +132,7 @@ func (s *Server) saverChanged(st orbitsaver.State) {
 	}
 	s.devicesChanged()
 	s.saverTrayPush()
+	s.saverLinkKick() // the system's battery saver follows (saverlink.go)
 }
 
 // OnSaverTray wires the tray's "Orbit power saver" check.

@@ -125,6 +125,23 @@ class AgentInbox private constructor(private val app: Context) {
         }
     }
 
+    /** Answers a form on its PC (PROTOCOL 67): every answer together. Null = sent, else what to tell the user. */
+    suspend fun answerForm(item: AgentItem, answers: List<String>): String? {
+        AgentMsgs.formProblem(item.msg, answers)?.let { return it }
+        val clean = answers.map { it.trim() }
+        if (dev.orbit.app.BuildConfig.DEBUG && repo.demo != null) {
+            put(item.pcId, item.msg.copy(state = AgentMsg.ANSWERED, answers = clean, answeredBy = "this phone"))
+            return null
+        }
+        return when (val r = repo.callAgentById(item.pcId, TIMEOUT) { agentAnswers(item.msg.id, clean) }) {
+            is ApiResult.Ok -> { put(item.pcId, r.value); cancelNotification(item); null }
+            is ApiResult.Err -> {
+                if (r.code == 409 || r.code == 404) runCatching { refresh(item.pcId) }
+                AgentMsgs.errorText(r.code, r.message, item.pcName)
+            }
+        }
+    }
+
     /** Dismisses a message on its PC (an open question ends unanswered; an urgent one stops ringing everywhere). */
     suspend fun dismiss(item: AgentItem): String? = when (val r = repo.callAgentById(item.pcId, TIMEOUT) { agentDismiss(item.msg.id) }) {
         is ApiResult.Ok -> { put(item.pcId, r.value); cancelNotification(item); null }

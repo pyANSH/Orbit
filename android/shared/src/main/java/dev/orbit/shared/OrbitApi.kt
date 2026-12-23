@@ -630,6 +630,11 @@ class OrbitApi(
         exchange("POST", "/api/agent/messages/${queryEscape(id)}/answer", readTimeoutMs = 15_000, idempotent = false,
             write = jsonBody(encodeJson(AgentAnswerRequest(answer)))) { conn -> decodeVault<AgentMsg>(conn) }
 
+    /** Answers an open form (PROTOCOL 67), one answer per question, all together. Not replayed, like [agentAnswer]. */
+    suspend fun agentAnswers(id: String, answers: List<String>): ApiResult<AgentMsg> =
+        exchange("POST", "/api/agent/messages/${queryEscape(id)}/answer", readTimeoutMs = 15_000, idempotent = false,
+            write = jsonBody(encodeJson(AgentFormAnswerRequest(answers)))) { conn -> decodeVault<AgentMsg>(conn) }
+
     /**
      * Has the PC write down a spoken answer to open question [id]: [pcm] is 16 kHz mono 16-bit PCM, at most
      * [AgentSpeech.MAX_BYTES]. → the text and the answer it named, if any (never sent as the answer). 503 = no speech model on that PC; 422 nothing
@@ -760,6 +765,23 @@ class OrbitApi(
         exchange("PUT", "/api/rules", readTimeoutMs = 15_000, idempotent = true, write = jsonBody(body)) { conn ->
             readCapped(conn.inputStream, MAX_VAULT)
         }
+
+    // --- Phone meetings (PhoneMeetings): the phone records, the PC it chose reads and writes the notes ---
+
+    /** GET /api/meeting/phone/routines: the meeting routines that are on, for the Record picker. 404 = an older PC. */
+    suspend fun phoneMeetingRoutines(): ApiResult<PhoneMeetings.Routines> = call("GET", PhoneMeetings.ROUTINES_PATH)
+
+    /**
+     * POST /api/meeting/phone with [body] ([PhoneMeetings.submitBody]) → 202 with the meeting's id. Safe to send again:
+     * the PC answers the same id for the same `client`.
+     */
+    suspend fun phoneMeetingSubmit(body: String): ApiResult<PhoneMeetings.Submitted> =
+        exchange("POST", PhoneMeetings.SUBMIT_PATH, readTimeoutMs = 90_000, idempotent = true, write = jsonBody(body)) { conn ->
+            OrbitJson.decodeFromString(PhoneMeetings.Submitted.serializer(), readCapped(conn.inputStream, MAX_BODY))
+        }
+
+    /** GET /api/meeting/phone/{id}: reading, writing, done or failed. */
+    suspend fun phoneMeetingStatus(id: String): ApiResult<PhoneMeetings.Status> = call("GET", PhoneMeetings.statusPath(id))
 
     private suspend inline fun <reified T> vaultGet(path: String): ApiResult<T> =
         exchange("GET", path, readTimeoutMs = 20_000, write = null) { conn -> decodeVault<T>(conn) }

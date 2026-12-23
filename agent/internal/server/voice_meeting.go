@@ -111,6 +111,7 @@ type meetRun struct {
 	lean bool
 	hold meetHold // paused from the island (voice_pause.go)
 	ask  meetAsk  // whether it is over (voice_meet_watch.go)
+	test *testRun // a test session (meet_test_session.go); nil: a meeting
 
 	// the microphone: fed on the listener's goroutine (meetMic)
 	micMu  sync.Mutex
@@ -157,6 +158,12 @@ func (v *voiceState) meetBegin(call string) error { return v.meetBeginRec(call, 
 // meetBeginRec is meetBegin; record: the meeting is recorded even with Record meetings off (the record shortcut,
 // meeting_keys.go), with the same consent card.
 func (v *voiceState) meetBeginRec(call string, record bool) error {
+	return v.meetBeginWith(call, record, nil)
+}
+
+// meetBeginWith is meetBeginRec; test: a test session (meet_test_session.go): recorded at once with no consent card
+// (only the owner's own microphone and screen), the PC's sound only when asked for.
+func (v *voiceState) meetBeginWith(call string, record bool, test *testRun) error {
 	c := v.s.cfg.Get()
 	switch {
 	case !meetSupported():
@@ -174,6 +181,9 @@ func (v *voiceState) meetBeginRec(call string, record bool) error {
 	m.mu.Lock()
 	if m.run != nil || m.busy {
 		m.mu.Unlock()
+		if test != nil {
+			return errors.New("A meeting is on: end it first")
+		}
 		return nil
 	}
 	if v.s.gameOn() { // gaming.go
@@ -181,6 +191,10 @@ func (v *voiceState) meetBeginRec(call string, record bool) error {
 		return errGaming
 	}
 	lean := v.s.saverOn() // Orbit power saver: the sound is recorded, nothing is read (orbitsaver.go)
+	if lean && test != nil {
+		m.mu.Unlock()
+		return errors.New("Orbithread power saver is on: a test session needs it off")
+	}
 	if lean && !c.Voice.Meeting.Record && !record {
 		m.mu.Unlock()
 		return errSaverMeet
@@ -197,8 +211,8 @@ func (v *voiceState) meetBeginRec(call string, record bool) error {
 	m.mu.Lock()
 	m.busy = false
 	if err == nil {
-		r.call, r.ask.call = call, call
-		if c.Voice.Meeting.Record || record { // PROTOCOL 49.9: asked for (or started) below
+		r.call, r.ask.call, r.test = call, call, test
+		if c.Voice.Meeting.Record || record || test != nil { // PROTOCOL 49.9: asked for (or started) below
 			r.rec = &meetRec{}
 			r.wait.Keep = c.Voice.Meeting.CatchOn() // what the reader skips is read after it (voice_catchup.go)
 		}
@@ -232,7 +246,15 @@ func (v *voiceState) meetBeginRec(call string, record bool) error {
 	if r.lean {
 		logf("voice: Orbithread power saver: the meeting's sound only, read after the mode ends")
 	}
-	v.recOffer(r)
+	if test != nil { // started by the owner for their own screen and voice: no consent card
+		if err := v.recStart(r); err != nil {
+			v.meetStop("couldn't record the test session")
+			return errors.New("Couldn't record: " + err.Error())
+		}
+		logf("voice: test session started")
+	} else {
+		v.recOffer(r)
+	}
 	if !r.lean {
 		v.meetSessBegin(r) // its Claude session (meet_session.go)
 	}
@@ -450,7 +472,7 @@ func (r *meetRun) clock(ctx context.Context) {
 	}
 	start := func() {
 		tried = time.Now()
-		if !meetHasOutput() {
+		if r.test != nil && !r.test.sound || !meetHasOutput() { // a test session hears the microphone alone unless asked
 			return
 		}
 		if them == nil {
@@ -627,8 +649,15 @@ func (r *meetRun) work(ctx context.Context) {
 				continue
 			}
 			r.mu.Lock()
-			r.t.Add(s.Who, s.From, s.To, text)
+			added := r.t.Add(s.Who, s.From, s.To, text)
+			var line, prev voice.Line
+			if added && r.test != nil {
+				line, prev = testLineOf(r.t.Lines(), s)
+			}
 			r.mu.Unlock()
+			if added && r.test != nil { // an issue said while testing (meet_test_session.go)
+				r.test.heard(r.v, r, line, prev)
+			}
 		}
 	}
 }

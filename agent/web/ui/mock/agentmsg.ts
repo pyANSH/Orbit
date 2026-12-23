@@ -5,7 +5,7 @@
 import type { ServerResponse } from 'node:http';
 
 type Msg = {
-  session?: string; // the live session it came from (the control screen's card)
+  session?: string; // the live session it came from
   id: string; kind: 'alert' | 'question' | 'report'; agent: string; title: string; body?: string; level?: string; options?: string[]; allowText?: boolean; urgent?: boolean; call?: string; callReason?: string;
   state: string; answer?: string; answeredBy?: string; answeredAt?: string; expires?: string; note?: string; device: string; created: string; read: boolean;
 };
@@ -61,9 +61,9 @@ export function agentMock(publish: (type: string, data?: unknown) => void) {
     const m: Msg = kind === 'urgent' ? { ...base, kind: 'question', agent: 'Claude Code', title: 'I need you: the migration is half done', body: 'The schema migration stopped at step **4 of 9** and the app is in maintenance mode.\n\nShould I roll back or keep going?', level: 'error', urgent: true, options: ['Roll back', 'Keep going'], allowText: true, state: 'open', expires: new Date(Date.now() + 10 * 60000).toISOString() }
       : kind === 'alert' ? { ...base, kind: 'alert', agent: 'Codex', title: 'Tests are green again', body: 'All **330** tests pass on `notes-vault`.', level: 'success', state: 'done' }
       : kind === 'report' ? { ...base, kind: 'report', agent: 'Claude Code', title: 'Refactor finished', body: REPORT, level: 'success', state: 'done', note: 'Projects/Reading.md' }
-      // four answers, and one that only takes typed text (the control screen's takeover shows both)
+      // four answers, and one that only takes typed text
       : kind === 'four' ? { ...base, kind: 'question', agent: 'Claude Code', title: 'Which release channel should 4.2 go to first?', body: 'The build is signed and every check passed. **Beta** reaches about 40 people; **Stable** everyone.', options: ['Beta', 'Stable', 'Internal only', 'Hold it'], state: 'open', expires: new Date(Date.now() + 9 * 60000).toISOString() }
-      : kind === 'text' ? { ...base, kind: 'question', agent: 'Codex', title: 'What should the new settings page be called?', body: 'It holds the control screen, the island and the hotkeys.', options: [], allowText: true, state: 'open', expires: new Date(Date.now() + 5 * 60000).toISOString() }
+      : kind === 'text' ? { ...base, kind: 'question', agent: 'Codex', title: 'What should the new settings page be called?', body: 'It holds the island and the hotkeys.', options: [], allowText: true, state: 'open', expires: new Date(Date.now() + 5 * 60000).toISOString() }
       : { ...base, kind: 'question', agent: 'Claude Code', title: 'Should I also update the Android app?', body: 'The vault API gained `/import`. The phone could offer **Import** too — about an hour of work.', options: ['Yes, do it', 'Not now'], allowText: true, state: 'open', expires: new Date(Date.now() + 75000).toISOString() };
     list.push(m);
     publish('agentmsg', m);

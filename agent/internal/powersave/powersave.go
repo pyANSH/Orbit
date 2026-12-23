@@ -48,6 +48,7 @@ type api struct {
 	setOverlay      func(overlay string) error
 	readES          func(scheme string, ac bool) (uint32, error) // energy saver threshold (ESBattThreshold)
 	writeES         func(scheme string, ac bool, value uint32) error
+	systemOn        func() (bool, error) // the OS's own battery saver is on now (by whoever turned it on)
 }
 
 // sys is set by powersave_windows.go (and powersave_linux.go: power-profiles-daemon, where only the plan exists:
@@ -90,6 +91,19 @@ func (s *Saver) Active() bool {
 	defer s.mu.Unlock()
 	_, err := os.Stat(s.path())
 	return err == nil
+}
+
+// SystemOn reports whether the system's battery saver is on now: this power saver's (Active), or the OS's own one
+// turned on elsewhere (Windows battery / energy saver, macOS Low Power Mode, Linux's power-saver profile).
+// platform.ErrUnsupported where it can't be read.
+func (s *Saver) SystemOn() (bool, error) {
+	if s.Active() {
+		return true, nil
+	}
+	if sys.systemOn == nil {
+		return false, platform.ErrUnsupported
+	}
+	return sys.systemOn()
 }
 
 // load reads the state file; found is false when there is none.

@@ -89,6 +89,7 @@ type Options struct {
 	VerifyUser     func(message string) (bool, error)                     // Windows Hello; default platform.VerifyUser
 	Volume         VolumeControl                                          // default playback device (default: audio package)
 	KeepAwake      func(on bool) error                                    // default platform.SetKeepAwake
+	AwayAwake      func(on bool) error                                    // the away rule's hold (awaypower.go); default platform.SetAwayAwake, none in tests
 	PowerSaver     PowerSaver                                             // the system's power saver, Coding mode's (default: powersave, ConfigDir)
 	Saver          *orbitsaver.Store                                      // Orbit power saver (default: ConfigDir\orbit-saver.json; in memory in tests and demo)
 	SaverQueue     *orbitsaver.Queue                                      // its deferral queue (default: DataDir\orbit-saver-queue.json; in memory in tests and demo)
@@ -160,7 +161,6 @@ type Server struct {
 	digestDay    atomic.Value // the local date (2006-01-02) today's digest was handled on (digest.go)
 	digestTried  atomic.Value // time.Time: when Orbit last looked for reports to digest (digest.go)
 	callsWaiting atomic.Bool  // an agent's call may be waiting behind another's (agentbatch.go)
-	ctlTry       controlTry   // the control screen's alert tries (controlagents.go)
 	ipush        iosPush      // iPhone push through a relay, a preview (iospush.go)
 	replay       actionReplay // retried actions run once (v3_dedupe.go)
 	devFeed      devicesFeed  // "devices" events (v3_devices.go)
@@ -255,6 +255,9 @@ func New(opt Options) *Server {
 	}
 	if opt.KeepAwake == nil {
 		opt.KeepAwake = platform.SetKeepAwake
+	}
+	if opt.AwayAwake == nil && !opt.Demo && !testing.Testing() {
+		opt.AwayAwake = platform.SetAwayAwake
 	}
 	if opt.PowerSaver == nil {
 		opt.PowerSaver = &powersave.Saver{}
@@ -535,6 +538,8 @@ func (s *Server) Handler() http.Handler {
 		switch {
 		case r.URL.Path == "/api/msg":
 			limit = maxMsg
+		case r.URL.Path == "/api/voice/meeting/import" && r.Method == http.MethodPost:
+			limit = importMax // a recording to import (meet_import.go)
 		case r.URL.Path == "/api/files" && r.Method == http.MethodPost,
 			strings.HasPrefix(r.URL.Path, "/api/uploads/") && r.Method == http.MethodPut: // PROTOCOL 43.1
 			limit = maxFile
@@ -636,6 +641,8 @@ func (s *Server) Start(addr string) error {
 		go s.watch(ctx)
 		go s.watchSync(ctx)       // docs/SYNC.md 3 (sync.go)
 		go s.watchRules(ctx)      // smart triggers, PROTOCOL 26 (rules.go)
+		go s.watchAwayPower(ctx)  // the PC stays awake unless you're away and nothing runs (awaypower.go)
+		go s.watchSaverLink(ctx)  // Orbit power saver and the system's battery saver together (saverlink.go)
 		go s.watchPrivacy(ctx)    // privacy mode and the pause, PROTOCOL 48 (privacy.go)
 		go s.watchShareMouse(ctx) // shared mouse and keyboard, PROTOCOL 51 (sharemouse.go)
 		go s.watchPCSound(ctx)    // another PC's sound played here (pcsound.go)

@@ -26,6 +26,21 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 - **See and change what a recording pictures.** The island shows the window's name and a small preview, with *Change*.
 - **Only a small icon on the island while you share your screen**, where the share could show it.
 - **Claude's answers are suitable for all ages.** What you dictate and what people say in a meeting stays as it was said.
+- **An agent's questions in one form.** When an agent has several open questions, Orbithread shows them together:
+  each question with its own answer buttons (and a box to type your own), sent with one **Send**. The dashboard and
+  the Android app show the whole form; the island's card opens it. Older apps and the iPhone show the first question
+  and say where to answer the rest.
+- **Meetings that turn into work.** On the Meetings page, **Add a recording** turns an audio or video file into a
+  meeting with its transcript and notes. **Start a test session** (or "Orbit, start testing") records you while you
+  try an app: say "this is broken", "why is this…", "galat hai", "kaam nahi kar raha" or "issue: …" (but not "no
+  issues"), or press the Orbithread shortcut, and the screen from just before is kept with that issue. Afterwards Claude
+  writes a test report with user stories, issues and tasks, and adds the problems you described in other words, each
+  with its time and the screenshots of that moment. Pick the **App to test** when you start, and only its window is
+  captured, even behind your coding tool (Orbithread's own window can be picked too); otherwise the window in front is, skipping T3 Code, terminals, the Claude
+  app, VS Code and Cursor. **Routines** hand
+  a meeting to a coding agent: a scheduled task in T3 Code or Claude Code picks it up through Orbithread's MCP tools
+  (`meeting_job_take`), fixes what was found in the project's folder, opens a pull request and reports back, issue by
+  issue. `orbit routine prompt` prints that task's prompt.
 - **Back to your agent's chat.** A message, question or report from an agent running in T3 Code has an
   **Open in T3 Code** button on the island, the toast and in the Agent inbox: your PC wakes its screen and opens
   that very chat (after you sign in, if it was locked).
@@ -123,14 +138,9 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   Tap the moment's name for Not now or to change its apps; mark your Wi-Fi as Home, Work or Study place, and turn
   on "Learn from all app use" to count apps opened elsewhere. Everything stays on the phone and is kept 60 days
   at most.
-- **Control screen as an agent monitor.** One line on top says who needs you; a card per AI agent shows its
-  step and plan; the screen's edges glow and a short sound plays per alert level (done, your turn, caution,
-  urgent) until you tap. The clock with seconds fits its column, and tall displays get their own arrangement.
-- **Control screen on a tall display.** Everything is larger, what's playing is one card with its art beside the
-  title, shortcuts sit in even rows with their names whole, and phones go two across. On a narrow display the
-  line on top no longer squeezes into a strip.
-- **Control screen settings.** Its own page in Settings (This PC), with a preview, 13 themes, five clock faces,
-  size, block order for wide and tall displays, and Try it for each alert.
+- **Removed: the control screen, the music screen and the desktop clock.** Their settings and code are gone. If
+  you had the music screen on or the control screen opening at start, it is off now and stays off; the phone's
+  sideways deck keeps its equalizer.
 - **Home on the computer, redesigned.** A glance that says what matters now, devices by kind, four looks
   (Overview, Focus, Console, Rings) and Customise Home.
 - **Lights with white and colour.** Bulbs say whether they have white, colour or both, with a White / Colour switch

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -19,8 +20,8 @@ import (
 	"orbit/internal/audio"
 	"orbit/internal/auth"
 	"orbit/internal/codingmode"
-	"orbit/internal/config"
 	"orbit/internal/orbitsaver"
+	"orbit/internal/platform"
 )
 
 const deckIP, deckPhone = "100.64.5.5", "100.64.5.5:40000"
@@ -339,6 +340,51 @@ type countedStream struct {
 
 func (c countedStream) Stop() { c.stop(); c.Stream.Stop() }
 
+type fakeSoundStream struct {
+	once sync.Once
+	done chan struct{}
+}
+
+func (f *fakeSoundStream) Stop()                 { f.once.Do(func() { close(f.done) }) }
+func (f *fakeSoundStream) Done() <-chan struct{} { return f.done }
+
+// withFakeSound stands in for the loopback (a 128 BPM kick, fed as fast as it's taken) and a player that plays.
+func withFakeSound(t *testing.T) {
+	t.Helper()
+	lb, we, mn := soundLoopback, soundWatchEvery, mediaNow
+	t.Cleanup(func() { soundLoopback, soundWatchEvery, mediaNow = lb, we, mn })
+	soundLoopback = func(on func([]byte)) (audio.Stream, error) {
+		st := &fakeSoundStream{done: make(chan struct{})}
+		go func() {
+			const n = 960 // 20 ms of 48 kHz stereo
+			pos := 0
+			for {
+				select {
+				case <-st.done:
+					return
+				default:
+				}
+				b := make([]byte, n*4)
+				for i := 0; i < n; i++ {
+					tt := float64(pos) / 48000
+					ph := math.Mod(tt, 60.0/128)
+					v := 0.8*math.Exp(-ph*25)*math.Sin(2*math.Pi*55*ph) + 0.1*math.Sin(2*math.Pi*110*tt)
+					x := int16(v * 32767)
+					b[i*4], b[i*4+1], b[i*4+2], b[i*4+3] = byte(x), byte(x>>8), byte(x), byte(x>>8)
+					pos++
+				}
+				on(b)
+				time.Sleep(2 * time.Millisecond)
+			}
+		}()
+		return st, nil
+	}
+	soundWatchEvery = 20 * time.Millisecond
+	mediaNow = func(string) (*platform.MediaInfo, error) {
+		return &platform.MediaInfo{App: "Spotify", Title: "Strobe", Artist: "deadmau5", State: "playing"}, nil
+	}
+}
+
 func waitTrue(t *testing.T, what string, f func() bool) {
 	t.Helper()
 	for end := time.Now().Add(10 * time.Second); !f(); time.Sleep(10 * time.Millisecond) {
@@ -349,19 +395,18 @@ func waitTrue(t *testing.T, what string, f func() bool) {
 }
 
 func TestDeckBands(t *testing.T) {
-	withFakeControl(t)
-	withFakeMusic(t)
+	withFakeSound(t)
 	withFakeDeck(t)
 	deckCheck = 20 * time.Millisecond
-	inner := musicLoopback
+	inner := soundLoopback
 	var starts, stops atomic.Int32
-	musicLoopback = func(on func([]byte)) (audio.Stream, error) {
+	soundLoopback = func(on func([]byte)) (audio.Stream, error) {
 		st, err := inner(on)
 		starts.Add(1)
 		return countedStream{st, sync.OnceFunc(func() { stops.Add(1) })}, err
 	}
 	e := vaultEnv(t, nil)
-	t.Cleanup(e.srv.musicStopped)
+	t.Cleanup(e.srv.soundStopped)
 	tok := e.pair(t, "android-1", "phone", deckIP)
 	time.Sleep(60 * time.Millisecond)
 	if starts.Load() != 0 {
@@ -394,19 +439,9 @@ func TestDeckBands(t *testing.T) {
 		t.Errorf("%d frames in %v", got, time.Since(at))
 	}
 
-	// the music screen comes in and the readers go: the same loopback; off: it ends
-	setMusic := func(on bool) {
-		e.cfg.Update(func(c *config.Config) error { c.Music.Enabled = on; return nil })
-		e.srv.StartMusic()
-	}
-	setMusic(true)
+	// the readers go: the loopback ends
 	stopA()
 	stopB()
-	time.Sleep(60 * time.Millisecond)
-	if starts.Load() != 1 || stops.Load() != 0 {
-		t.Fatalf("the music screen alone: %d starts, %d stops", starts.Load(), stops.Load())
-	}
-	setMusic(false)
 	waitTrue(t, "the loopback to stop", func() bool { return stops.Load() == 1 })
 
 	// a reader again: again; the permission taken away ends its stream, and the loopback
@@ -425,17 +460,16 @@ func TestDeckBands(t *testing.T) {
 }
 
 func TestDeckBandsQuietAndRefused(t *testing.T) {
-	withFakeControl(t)
-	withFakeMusic(t)
+	withFakeSound(t)
 	withFakeDeck(t)
 	var starts atomic.Int32
-	musicLoopback = func(func([]byte)) (audio.Stream, error) { // plays, but not a sound
+	soundLoopback = func(func([]byte)) (audio.Stream, error) { // plays, but not a sound
 		starts.Add(1)
-		return countedStream{&musicFakeStream{done: make(chan struct{})}, func() {}}, nil
+		return countedStream{&fakeSoundStream{done: make(chan struct{})}, func() {}}, nil
 	}
 	deckHeartbeat = 20 * time.Millisecond
 	e := vaultEnv(t, nil)
-	t.Cleanup(e.srv.musicStopped)
+	t.Cleanup(e.srv.soundStopped)
 	tok := e.pair(t, "android-1", "phone", deckIP)
 	a, stop, _ := openBands(e, tok)
 	waitTrue(t, "heartbeats", func() bool { return strings.Count(a.text(), ": hb\n\n") >= 3 })
@@ -443,7 +477,7 @@ func TestDeckBandsQuietAndRefused(t *testing.T) {
 	if strings.Contains(a.text(), "data:") {
 		t.Errorf("frames of silence: %s", a.text())
 	}
-	e.srv.musicStopped()
+	e.srv.soundStopped()
 	n := starts.Load()
 	if _, err := e.srv.setOrbitSaver(true, orbitsaver.WhyHand); err != nil {
 		t.Fatal(err)

@@ -33,19 +33,10 @@ type session struct {
 	// launcher: the quick launcher's session (PROTOCOL 23.4). At most one exists; it follows the Orbit window's
 	// unlock (mainUnlockedLocked) and its expiry slides with use (a warm launcher page never goes stale).
 	launcher bool
-	// control: the control screen's session (PROTOCOL 55, controlscreen.go): like the launcher's — one at most, it follows
-	// the Orbit window's unlock and its expiry slides — since that page stays open for days.
-	control bool
-	// desk: the desktop clock's page on this display (control is set too, PROTOCOL 58.6): one control session per
-	// display, so the desktop clock's pages and the control screen never replace each other's.
-	desk string
-	// held: the control screen was locked because the PC went idle (controlIdle): it stays locked, not following the
-	// Orbit window's unlock, until the PIN is given on it.
-	held bool
 }
 
-// follows: a session that takes the Orbit window's unlock over and whose expiry slides (launcher, control screen).
-func (ss *session) follows() bool { return ss.launcher || ss.control }
+// follows: a session that takes the Orbit window's unlock over and whose expiry slides (the launcher's).
+func (ss *session) follows() bool { return ss.launcher }
 
 type sessionState int
 
@@ -60,9 +51,7 @@ const (
 type launch struct {
 	exp      time.Time
 	unlocked bool
-	launcher bool   // opens the quick launcher's session (LauncherURL)
-	control  bool   // opens the control screen's session (ControlURL, PROTOCOL 55)
-	desk     string // … for the desktop clock's page on this display (DeskClockURL, PROTOCOL 58.6)
+	launcher bool // opens the quick launcher's session (LauncherURL)
 }
 
 // LaunchURL is the dashboard URL with a fresh one-time launch token in the fragment (never sent to servers,
@@ -160,19 +149,19 @@ func (s *Server) postSession(w http.ResponseWriter, r *http.Request) {
 	if s.sessions == nil {
 		s.sessions = map[string]*session{}
 	}
-	if l.launcher || l.control { // one launcher (control screen) window, one session: a reloaded page replaces the last one
+	if l.launcher { // one launcher window, one session: a reloaded page replaces the last one
 		for h, ss := range s.sessions {
-			if ss.launcher && l.launcher || ss.control && l.control && ss.desk == l.desk {
+			if ss.launcher {
 				delete(s.sessions, h)
 			}
 		}
 		locked = locked && !s.mainUnlockedLocked(now)
 	}
 	s.pruneSessionsLocked(now)
-	s.sessions[auth.HashToken(tok)] = &session{exp: now.Add(sessionTTL), used: now, unlocked: !locked, launcher: l.launcher, control: l.control, desk: l.desk}
+	s.sessions[auth.HashToken(tok)] = &session{exp: now.Add(sessionTTL), used: now, unlocked: !locked, launcher: l.launcher}
 	s.authMu.Unlock()
 	maxAge := int(sessionTTL.Seconds())
-	if l.launcher || l.control {
+	if l.launcher {
 		maxAge = 0 // a browser-session cookie: its server expiry slides (checkSession), the web view's life bounds it
 	}
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: tok, Path: "/", MaxAge: maxAge,
@@ -266,8 +255,8 @@ func (s *Server) checkSession(r *http.Request) sessionState {
 	} else if now.Sub(ss.used) > idleRelock {
 		ss.unlocked = false
 	}
-	if ss.follows() { // PROTOCOL 23.4 (and 55): unlocked while the Orbit window is; relocks with it (LockSessions, idle)
-		if locked && !ss.unlocked && !ss.held && s.mainUnlockedLocked(now) {
+	if ss.follows() { // PROTOCOL 23.4: unlocked while the Orbit window is; relocks with it (LockSessions, idle)
+		if locked && !ss.unlocked && s.mainUnlockedLocked(now) {
 			ss.unlocked = true
 		}
 		ss.exp = now.Add(sessionTTL)
@@ -289,7 +278,7 @@ func (s *Server) SessionUnlock(r *http.Request) bool {
 	defer s.authMu.Unlock()
 	ss, ok := s.sessions[auth.HashToken(c.Value)]
 	if ok {
-		ss.unlocked, ss.held, ss.used = true, false, s.opt.Now()
+		ss.unlocked, ss.used = true, s.opt.Now()
 	}
 	return ok
 }

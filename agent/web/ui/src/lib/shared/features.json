@@ -88,8 +88,6 @@
       "on": ["win", "mac", "linux", "android", "ios"],
       "android": { "line": "Your smart devices and cameras at home, through your PC, from anywhere." },
       "ios": { "name": "Home", "line": "Your smart devices and cameras at home, through your PC, from anywhere." } },
-    { "id": "music", "name": "Music screen", "line": "An equalizer, the cover and the mood’s colours on the control screen while music plays.",
-      "on": ["win"] },
     { "id": "commands", "name": "Commands", "line": "Save commands on this computer and run them from your phone.",
       "on": ["win", "mac", "linux", "ios"],
       "ios": { "name": "Commands", "line": "Run the commands you saved on your PCs from this iPhone." } },
@@ -141,8 +139,7 @@
     { "id": "coding", "name": "Coding and power", "line": "Save power while AI agents work, on battery, or whenever you ask.",
       "parts": ["coding"], "main": ["coding"] },
     { "id": "home", "parts": ["home"], "main": ["home"] },
-    { "id": "commands", "parts": ["commands"], "main": [] },
-    { "id": "music", "parts": ["music"], "main": ["music"] }
+    { "id": "commands", "parts": ["commands"], "main": [] }
   ],
   "featureGroups": [
     { "id": "everyday", "name": "Everyday", "line": "Copy on one device and paste on another, send files, find a lost phone.",
@@ -152,7 +149,7 @@
     { "id": "screens", "name": "Screens", "line": "See and control your phone and other computers, and move your mouse onto them.",
       "features": ["screen"] },
     { "id": "desk", "name": "Desk tools", "line": "The island, quick search and things that happen by themselves.",
-      "features": ["island", "quick-search", "automation", "music"], "android": { "name": "Your day" } },
+      "features": ["island", "quick-search", "automation"], "android": { "name": "Your day" } },
     { "id": "notes", "name": "Notes", "line": "Your notes, files and lists, the same on all your devices.", "features": ["notes"] },
     { "id": "voice", "name": "Voice and meetings", "line": "Talk to Orbithread, type by speaking, and get help in meetings.",
       "features": ["voice", "meetings"], "android": { "name": "Meetings" } },

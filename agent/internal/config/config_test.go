@@ -678,15 +678,27 @@ func TestKeepChecklists(t *testing.T) {
 	}
 }
 
-// The music screen once had captions: a config from then still loads, its captions keys ignored.
-func TestMusicOldCaptionKeys(t *testing.T) {
+// The music screen, the control screen and the desktop clock were removed in 5.1.8: a config from before still
+// loads, their keys and the "music" feature id go with the next save.
+func TestRemovedScreensDropped(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "config.json")
-	os.WriteFile(p, []byte(`{"id":"0123456789abcdef","name":"Desk","music":{"enabled":true,"captions":"windows","speech":"off","startLiveCaptions":true,"mood":"sad"}}`), 0o600)
+	os.WriteFile(p, []byte(`{"id":"0123456789abcdef","name":"Desk","featuresOff":["music","calls"],`+
+		`"music":{"enabled":true,"captions":"windows","mood":"sad"},"controlScreen":{"enabled":true,"monitor":"all"},`+
+		`"deskClock":{"enabled":true}}`), 0o600)
 	s, _, err := Load(p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m := s.Get().Music; !m.Enabled || m.Mood != "sad" {
-		t.Fatalf("music %+v", m)
+	if off := s.Get().FeaturesOff; len(off) != 1 || off[0] != "calls" {
+		t.Errorf("featuresOff %v", off)
+	}
+	if _, err := s.Update(func(*Config) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(p)
+	for _, k := range []string{`"music"`, `"controlScreen"`, `"deskClock"`} {
+		if strings.Contains(string(b), k) {
+			t.Errorf("%s still saved: %s", k, b)
+		}
 	}
 }

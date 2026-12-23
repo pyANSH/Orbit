@@ -9,7 +9,6 @@ import (
 
 	"orbit/internal/codingmode"
 	"orbit/internal/config"
-	"orbit/internal/music"
 	"orbit/internal/platform"
 	"orbit/internal/voice"
 )
@@ -26,7 +25,9 @@ var settingForbid = []struct{ prefix, why string }{
 	{"voice.claude.mcp", whyRuns}, {"voice.claude.where", whyPath}, {"voice.claude.distro", whyPath}, {"voice.claude.wslDir", whyPath},
 	{"voice.claude.dir", whyPath}, {"coding.profile.elevate", whyRuns}, {"coding.meter.tuya", whySecret}, {"rules", whyRuns}, {"scenes", whyRuns},
 	{"adb", whyPath}, {"phoneVia", whyPath}, {"vault.dir", whyPath}, {"screenshots.folder", whyPath}, {"filesFolder", whyPath}, {"files.folder", whyPath}, {"home", whySecret},
-	{"voice.work", whyAccess}, {"voice.mic", whyThisPC}, {"control.monitor", whyThisPC}, {"deskClock.monitor", whyThisPC}, {"island.pos", whyThisPC},
+	{"voice.work", whyAccess}, {"voice.mic", whyThisPC}, {"island.pos", whyThisPC},
+	// removed in 5.1.8
+	{"control", whyGone}, {"deskClock", whyGone}, {"music", whyGone}, {"features.music", whyGone},
 	// what lets another device see or control this PC
 	{"shareMouse.accept", whyControl}, {"features.screen", whyControl}, {"features.remote", whyControl}, {"features.sharemouse", whyControl},
 	{"shareMouse.places", whyThisPC}, {"shareMouse.spots", whyThisPC}, {"shareMouse.sound", whyThisPC},
@@ -38,6 +39,7 @@ const (
 	whyAccess  = "who may use this PC is set in Orbithread only, never from a file"
 	whyControl = "what lets another device see or control this PC is turned on in Orbithread only, never from a file"
 	whyRuns    = "nothing that runs programs is taken from a file"
+	whyGone    = "the control screen, the desktop clock and the music screen were removed"
 	whyPath    = "programs and folders are set in Orbithread only"
 	whyThisPC  = "it belongs to one computer: set it in Orbithread"
 	whyWhat    = "Orbithread has no setting with that name"
@@ -161,24 +163,6 @@ func dictModel(s *Server, c config.Config, v any) string {
 	return ""
 }
 
-func needsMusic(_ *Server, _ config.Config, _ any) string {
-	if !musicSupported() {
-		return "this PC has no music screen"
-	}
-	return ""
-}
-
-func needsDesk(_ *Server, _ config.Config, _ any) string {
-	if !deskSupport() {
-		return "this PC has no desktop clock"
-	}
-	return ""
-}
-
-func lay(get func(l config.ControlLayout) any) settingGet {
-	return func(c config.Config) any { return get(controlLayoutOf(c)) }
-}
-
 func withEmpty(vals []string) []string { return append([]string{""}, vals...) }
 
 const (
@@ -216,7 +200,6 @@ var settingKeys = slices.Concat([]settingKey{
 	setBoolKey("clipboard.sync", "config", "clipboardSync", "What I copy on one device can be pasted on the others.", func(c config.Config) bool { return c.ClipboardSync }),
 	setBoolKey("clipboard.images", "clips", "images", "Pictures too.", func(c config.Config) bool { return !c.ClipImagesOff }),
 	setBoolKey("clipboard.history", "clips", "history", "Orbithread keeps what I copied lately. Off also forgets it.", func(c config.Config) bool { return !c.ClipHistoryOff }),
-	setBoolKey("clipboard.codes", "clips", "otpIsland", "Sign-in codes from my phone show on the island, ready to copy.", func(c config.Config) bool { return !c.OtpIslandOff }),
 	setBoolKey("screenshots.fromPC", "pcshots", "on", "A screenshot taken here goes to my other devices' clipboards.", func(c config.Config) bool { return c.PCShots.On }),
 	setBoolKey("screenshots.fromPhone", "screenshots", "on", "Screenshots taken on my phone come to this PC.", func(c config.Config) bool { return !c.Screenshots.Off }),
 	setBoolKey("screenshots.copy", "screenshots", "clipboard", "They go on this PC's clipboard.", func(c config.Config) bool { return !c.Screenshots.NoClipboard }),
@@ -373,48 +356,6 @@ var settingKeys = slices.Concat([]settingKey{
 	setListKey("meetingWake.workWords", "wake", "workWords", "Words in a meeting's title that make it work.", nil, func(c config.Config) []string { return c.Wake().WorkWords }),
 	setBoolKey("meetingWake.off", "wake", "off", "true turns waking me before meetings off.", func(c config.Config) bool { return c.Wake().Off }),
 
-	// The control screen, the desktop clock, the music screen
-	setBoolKey("control.onTop", "control", "onTop", "The control screen is in front of every window, on black; false: behind them all, see-through.", func(c config.Config) bool { return !c.ControlScreen.Behind }),
-	setBoolKey("control.enabled", "control", "enabled", "The control screen, a page of controls on a second display, opens when Orbithread starts.", func(c config.Config) bool { return c.ControlScreen.Enabled },
-		has(func(_ *Server, c config.Config, v any) string {
-			if v == true && c.ControlScreen.Monitor == "" {
-				return "choose its display in Orbithread first"
-			}
-			return ""
-		})),
-	layoutKey("control.theme", "theme", "text", "Its colours; orbit is the same as Orbithread.", config.ControlThemes, func(l config.ControlLayout) any { return l.Theme }),
-	layoutKey("control.accent", "colors.accent", "text", `Its accent colour, like "#4f8cff"; "" is the theme's own.`, nil, func(l config.ControlLayout) any { return l.Colors["accent"] }),
-	layoutKey("control.glow", "glow", "bool", "It takes the colour of the music's cover.", nil, func(l config.ControlLayout) any { return l.Glow }),
-	layoutKey("control.density", "density", "text", "How large things are on it.", config.ControlDensities, func(l config.ControlLayout) any { return l.Density }),
-	layoutKey("control.idleAfter", "idle.after", "int", "Seconds without a touch until it shows the clock: 0 to 86400, 0 is never.", nil, func(l config.ControlLayout) any { return l.Idle.After }),
-	layoutKey("control.clock.style", "clock.style", "text", "Its clock.", config.ControlClockStyles, func(l config.ControlLayout) any { return l.Clock.Style }),
-	layoutKey("control.clock.seconds", "clock.seconds", "bool", "… with seconds.", nil, func(l config.ControlLayout) any { return l.Clock.Seconds }),
-	layoutKey("control.clockOnly", "desk.on", "bool", "The clock fills it, with a few quiet lines around it.", nil, func(l config.ControlLayout) any { return l.Desk.On }),
-	layoutKey("control.night.from", "desk.night.from", "int", "The hour it gets dark for the night: 0 to 23.", nil, func(l config.ControlLayout) any { return l.Desk.Night.From }),
-	layoutKey("control.night.to", "desk.night.to", "int", "The hour that ends; the same hour twice is never.", nil, func(l config.ControlLayout) any { return l.Desk.Night.To }),
-	layoutKey("control.takeover.calls", "takeover.calls", "bool", "A call fills it.", nil, func(l config.ControlLayout) any { return l.Takeover.Calls }),
-	layoutKey("control.takeover.agents", "takeover.agents", "bool", "An AI agent's question fills it.", nil, func(l config.ControlLayout) any { return l.Takeover.Agents }),
-	layoutKey("control.takeover.notifications", "takeover.notifications", "bool", "A notification fills it.", nil, func(l config.ControlLayout) any { return l.Takeover.Notifications }),
-	layoutKey("control.takeover.seconds", "takeover.seconds", "int", "… for this many seconds: 3 to 60.", nil, func(l config.ControlLayout) any { return l.Takeover.Seconds }),
-	layoutKey("control.edge.done", "alerts.edge.done", "bool", "Its edge lights when an agent is done.", nil, func(l config.ControlLayout) any { return l.Alerts.Edge.Done }),
-	layoutKey("control.edge.turn", "alerts.edge.turn", "bool", "… when it is my turn.", nil, func(l config.ControlLayout) any { return l.Alerts.Edge.Turn }),
-	layoutKey("control.edge.caution", "alerts.edge.caution", "bool", "… on a warning.", nil, func(l config.ControlLayout) any { return l.Alerts.Edge.Caution }),
-	layoutKey("control.edge.urgent", "alerts.edge.urgent", "bool", "… when it is urgent.", nil, func(l config.ControlLayout) any { return l.Alerts.Edge.Urgent }),
-	layoutKey("control.edge.size", "alerts.edge.size", "text", "How wide that light is.", config.ControlEdgeSizes, func(l config.ControlLayout) any { return l.Alerts.Edge.Size }),
-	layoutKey("control.sound.done", "alerts.sound.done", "bool", "A sound when an agent is done.", nil, func(l config.ControlLayout) any { return l.Alerts.Sound.Done }),
-	layoutKey("control.sound.turn", "alerts.sound.turn", "bool", "… when it is my turn.", nil, func(l config.ControlLayout) any { return l.Alerts.Sound.Turn }),
-	layoutKey("control.sound.caution", "alerts.sound.caution", "bool", "… on a warning.", nil, func(l config.ControlLayout) any { return l.Alerts.Sound.Caution }),
-	layoutKey("control.sound.urgent", "alerts.sound.urgent", "bool", "… when it is urgent.", nil, func(l config.ControlLayout) any { return l.Alerts.Sound.Urgent }),
-	layoutKey("control.sound.set", "alerts.sound.set", "text", "Which sounds.", config.ControlSoundSets, func(l config.ControlLayout) any { return l.Alerts.Sound.Set }),
-	layoutKey("control.sound.volume", "alerts.sound.volume", "int", "How loud: 0 to 100.", nil, func(l config.ControlLayout) any { return l.Alerts.Sound.Volume }),
-	layoutKey("control.film", "alerts.film", "text", "A short film with them.", config.ControlFilmModes, func(l config.ControlLayout) any { return l.Alerts.Film }),
-	setBoolKey("deskClock.enabled", "deskclock", "enabled", "A clock on the desktop, behind the windows.", func(c config.Config) bool { return c.DeskClock.Enabled }, has(needsDesk)),
-	setTextKey("deskClock.place", "deskclock", "place", "Where on the display.", config.DeskPlaces, func(c config.Config) string { return cmp.Or(c.DeskClock.Place, config.DeskPlaces[0]) }, has(needsDesk)),
-	setTextKey("deskClock.size", "deskclock", "size", "How large.", config.DeskSizes, func(c config.Config) string { return cmp.Or(c.DeskClock.Size, "medium") }, has(needsDesk)),
-	setBoolKey("music.enabled", "music", "enabled", "The control screen follows the music that plays on this PC.", func(c config.Config) bool { return c.Music.Enabled }, has(needsMusic)),
-	setTextKey("music.mood", "music", "mood", "The mood it shows; auto follows the music.", append([]string{"auto"}, music.Moods...), func(c config.Config) string { return cmp.Or(c.Music.Mood, "auto") }, has(needsMusic)),
-	setTextKey("music.control", "music", "control", "The control screen turns into the player while music plays.", []string{"on", "off"}, func(c config.Config) string { return cmp.Or(c.Music.Control, "on") }, has(needsMusic)),
-
 	// Coding mode
 	setTextKey("coding.schedule.mode", "coding", "schedule.mode", "Coding mode (the PC saves power while agents work) turns on by itself, only by hand, or never.", []string{codingmode.ModeAuto, codingmode.ModeManual, codingmode.ModeOff}, func(c config.Config) string { return c.CodingMode.Schedule.Mode }),
 	setKey("coding.schedule.cheapWindows", "coding", "schedule.cheapWindows", "json", `When power is cheap (auto stays off then): [{"name": "Day", "start": "09:00", "end": "17:00", "days": ["mon", "tue"]}].`, func(c config.Config) any { return c.CodingMode.Schedule.CheapWindows }),
@@ -493,12 +434,6 @@ var settingKeys = slices.Concat([]settingKey{
 
 func claudeShortcut(key, path, action, doc string) settingKey {
 	return shellKey(key, path, "text", doc+`; "" is none.`, func(st ShellState) any { return st.Claude[action].Key }, actionKeys(action))
-}
-
-func layoutKey(key, path, kind, doc string, vals []string, get func(l config.ControlLayout) any) settingKey {
-	k := setKey(key, "control", "layout."+path, kind, doc, lay(get))
-	k.vals = vals
-	return k
 }
 
 // featureKeys are the switches in idDoc (an id, what it is, …).

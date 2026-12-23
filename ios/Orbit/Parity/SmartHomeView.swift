@@ -9,6 +9,8 @@ struct SmartHomeView: View {
     @State private var view: HomeState?
     @State private var error: String?
     @State private var busy: Set<String> = []
+    /// A protected device being turned off, and the command: the warning shows until answered (PROTOCOL 54.13).
+    @State private var askOff: ProtectedAsk?
 
     var body: some View {
         List {
@@ -40,6 +42,15 @@ struct SmartHomeView: View {
                 }
             }
         }
+        .alert("\(askOff?.device.title ?? "This device") is protected", isPresented: Binding(get: { askOff != nil }, set: { if !$0 { askOff = nil } }),
+               presenting: askOff) { a in
+            Button("Turn off", role: .destructive) {
+                var c = a.command
+                c.confirm = true
+                Task { await control(a.device, c) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in Text("Turn it off anyway?") }
         .navigationTitle("Home")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
@@ -65,6 +76,7 @@ struct SmartHomeView: View {
 
     private func control(_ d: HomeDevice, _ c: HomeCommand) async {
         guard let client else { return }
+        if SmartHome.needsConfirm(d, c) { askOff = ProtectedAsk(device: d, command: c); return }
         busy.insert(d.id)
         defer { busy.remove(d.id) }
         do {
@@ -96,6 +108,12 @@ struct SmartHomeView: View {
         do { try await client.homeArm(c.id, on: on) } catch { store.toast = SmartHome.explain(error, pc: device.name) }
         await load()
     }
+}
+
+/// A protected device's turn-off waiting for the user's answer.
+private struct ProtectedAsk {
+    let device: HomeDevice
+    let command: HomeCommand
 }
 
 /// One device: its name and state line, and what it can do (a switch, brightness, open / close, lock, a target).

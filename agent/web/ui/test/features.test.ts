@@ -3,8 +3,8 @@
 // agent's tests and the phones), the dashboard's table of what each feature hides, and the lookups Quick search, Home
 // shortcuts use. The agent's half is server/features_test.go.
 import { describe, expect, test } from 'vitest';
-import { ALWAYS_ON, partsOf, shownOf } from '../src/lib/featuregroups';
-import { FEATURES, FEATURE_UI, featuresHere, offOf, palFeature, platformOf, shortcutFeature } from '../src/lib/features';
+import { ALWAYS_ON, hasPage, partsOf, shownOf } from '../src/lib/featuregroups';
+import { FEATURES, FEATURE_UI, RETIRED, featuresHere, offOf, palFeature, platformOf, shortcutFeature } from '../src/lib/features';
 import { settingsItems } from '../src/lib/settings';
 import { BUILTIN, normShortcuts } from '../src/lib/prefs';
 
@@ -40,7 +40,8 @@ describe('the shared list', () => {
     expect(platformOf('darwin')).toBe('mac');
     expect(platformOf('linux')).toBe('linux');
     expect(platformOf('windows')).toBe('win');
-    expect(featuresHere('windows').length).toBe(FEATURES.filter((f) => f.on.includes('win')).length);
+    expect(featuresHere('windows').length).toBe(FEATURES.filter((f) => f.on.includes('win') && !RETIRED.has(f.id)).length);
+    for (const os of ['windows', 'darwin', 'linux']) expect(featuresHere(os).map((f) => f.id), os).not.toContain('music'); // the music screen, a demo: no longer offered
     expect(featuresHere('linux').map((f) => f.id)).not.toContain('island');
     expect(featuresHere('linux').map((f) => f.id)).not.toContain('coding');
     for (const os of ['windows', 'darwin', 'linux']) // voice, dictation, meetings, Ask Claude and Quick search on every desktop
@@ -66,7 +67,7 @@ describe('the shared list', () => {
 
 describe('the dashboard table', () => {
   test('one entry per feature a computer has, and nothing else', () => {
-    const pcIds = FEATURES.filter((f) => f.on.some((p) => (PC as readonly string[]).includes(p))).map((f) => f.id);
+    const pcIds = FEATURES.filter((f) => f.on.some((p) => (PC as readonly string[]).includes(p)) && !RETIRED.has(f.id)).map((f) => f.id);
     expect(Object.keys(FEATURE_UI).sort()).toEqual([...pcIds].sort());
   });
   test('Home cards and setup rows are real', () => {
@@ -79,8 +80,9 @@ describe('the dashboard table', () => {
     const feats = new Set(win.map((i) => i.feat).filter(Boolean));
     for (const f of feats) expect(Object.keys(FEATURE_UI), f).toContain(f);
     // every feature a PC has hides something here (Settings rows or Home cards), so turning one off shows
-    // (a part of a merged page may have no row of its own: one switch is all of it; "downloads" is always on; Media is one switch and nothing else)
-    for (const id of Object.keys(FEATURE_UI)) if (!ALWAYS_ON.includes(id) && id !== 'sync') expect(partsOf(shownOf(id)).some((p) => feats.has(p) || !!FEATURE_UI[p]?.home?.length), id).toBe(true);
+    // (a part of a merged page may have no row of its own: one switch is all of it; "downloads" is always on; Media is one switch and nothing else;
+    // a feature that is only a switch, lib/featuregroups.ts NO_PAGE, has none)
+    for (const id of Object.keys(FEATURE_UI)) if (!ALWAYS_ON.includes(id) && id !== 'sync' && hasPage(id)) expect(partsOf(shownOf(id)).some((p) => feats.has(p) || !!FEATURE_UI[p]?.home?.length), id).toBe(true);
   });
 });
 

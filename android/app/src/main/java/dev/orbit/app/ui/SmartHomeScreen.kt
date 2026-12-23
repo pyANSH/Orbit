@@ -68,6 +68,8 @@ internal class SmartHomeModel(private val repo: OrbitRepository, val pcId: Strin
     /** A failed control or scene, shown under the header until the next success. */
     var note by mutableStateOf<String?>(null)
     var loading by mutableStateOf(true); private set
+    /** A protected device the user is turning off, and the command: the warning shows until they answer (PROTOCOL 54.13). */
+    var askOff by mutableStateOf<Pair<HomeDevice, HomeCommand>?>(null)
     private var fetching: Job? = null
 
     private val calls = dev.orbit.app.data.HomeCalls(repo, pcId)
@@ -86,6 +88,7 @@ internal class SmartHomeModel(private val repo: OrbitRepository, val pcId: Strin
     }
 
     fun control(d: HomeDevice, cmd: HomeCommand) {
+        if (SmartHome.needsConfirm(d, cmd)) { askOff = d to cmd; return } // the warning first; Turn off sends confirm
         // Shown at once; the PC's answer (or the next refresh) puts the real state back.
         view = view?.let { v -> v.copy(devices = v.devices.map { if (it.id == d.id) dev.orbit.app.data.HomeCalls.optimistic(it, cmd) else it }) }
         scope.launch {
@@ -95,7 +98,12 @@ internal class SmartHomeModel(private val repo: OrbitRepository, val pcId: Strin
                     note = null
                     view = view?.let { v -> v.copy(devices = v.devices.map { if (it.id == d.id) it.copy(state = r.value) else it }) }
                 }
-                is ApiResult.Err -> { note = "${d.name}: ${r.message}"; refresh(withClips = false) }
+                is ApiResult.Err -> {
+                    // protected on the PC since this screen last looked: ask now
+                    if (SmartHome.protectedRefusal(r.code, r.message) && cmd.confirm != true) askOff = d.copy(protected = true) to cmd
+                    else note = "${d.name}: ${r.message}"
+                    refresh(withClips = false)
+                }
             }
         }
     }
@@ -214,6 +222,10 @@ internal fun SmartHomeScreen(pcId: String, openCamera: String?, onBack: () -> Un
     live?.let { cam -> CameraLiveView(pcId, m.view?.cameras?.firstOrNull { it.id == cam.id } ?: cam) { live = null } }
     playing?.let { clip ->
         ClipPlayer(pcId, pcName, clip, "${m.cameraName(clip.camera)} · ${clipTime(clip.start)}") { playing = null }
+    }
+    m.askOff?.let { (d, cmd) ->
+        ConfirmDialog(SmartHome.protectedTitle(d), "Turn off", { m.askOff = null; m.control(d, cmd.copy(confirm = true)) }, { m.askOff = null },
+            text = SmartHome.PROTECTED_TEXT)
     }
     deleting?.let { clip ->
         ConfirmDialog("Delete this clip?", "Delete", { m.delete(clip); deleting = null }, { deleting = null },

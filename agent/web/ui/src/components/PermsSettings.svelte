@@ -11,7 +11,7 @@
   import { slide } from 'svelte/transition';
   import Icon from './Icon.svelte';
   import { api, enc, post } from '../lib/api';
-  import { KIND_ICON, KIND_LABEL, TRUST_TEXT, trustHint } from '../lib/devices';
+  import { KIND_ICON, KIND_LABEL, TRUST_LEVELS, TRUST_TEXT, trustHint } from '../lib/devices';
   import { levelOf, pairedState, setPerm, setTrust } from '../lib/paired.svelte';
   import { DECISIONS, DECISION_TEXT, normOSPerms, permNames, permRows, permSummary, type OSPerm } from '../lib/perms';
   import { host } from '../lib/session.svelte';
@@ -40,7 +40,7 @@
   const done = () => markDone('perms');
   // every paired device to one trust level at once
   let allBusy = $state(false);
-  async function setEvery(l: 'full' | 'control' | 'ask') {
+  async function setEvery(l: (typeof TRUST_LEVELS)[number]) {
     const list = pairedState.list || [];
     allBusy = true;
     try { for (const p of list) if (levelOf(p) !== l) await setTrust(p, l); done(); }
@@ -81,7 +81,7 @@
     <div class="row every">
       <span class="grow"><b>All devices</b><small>{everyLevel ? trustHint(everyLevel, host.here) : 'Your devices have different levels. Pick one to use it on all of them.'}</small></span>
       <div class="seg" role="group" aria-label="Set every permission of every device">
-        {#each ['full', 'control', 'ask'] as const as l (l)}
+        {#each TRUST_LEVELS as l (l)}
           <button type="button" aria-pressed={everyLevel === l} disabled={allBusy} onclick={() => setEvery(l)}>{TRUST_TEXT[l][0]}</button>
         {/each}
       </div>
@@ -102,7 +102,7 @@
           <div class="all">
             <span class="lbl">Set all</span>
             <div class="seg" role="group" aria-label={`Set every permission of ${p.name}`}>
-              {#each ['full', 'control', 'ask'] as const as l (l)}
+              {#each TRUST_LEVELS as l (l)}
                 <button type="button" aria-pressed={lv === l} onclick={() => { setTrust(p, l); done(); }}>{TRUST_TEXT[l][0]}</button>
               {/each}
             </div>

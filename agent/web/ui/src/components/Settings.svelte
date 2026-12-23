@@ -17,15 +17,12 @@
   import Sheet from './Sheet.svelte';
   import Automations from './Automations.svelte'; // your triggers and the built-in ones (PROTOCOL 26)
   import CodingSettings from './CodingSettings.svelte'; // Coding mode (PROTOCOL 53)
-  import ControlScreenSettings from './ControlScreenSettings.svelte'; // the control screen (PROTOCOL 55)
   import SaverSettings from './SaverSettings.svelte'; // Orbit power saver (PROTOCOL 18)
   import { saver as saverState } from '../lib/saver.svelte';
   import HomeSettings from './HomeSettings.svelte'; // Home: smart devices and cameras (PROTOCOL 54)
   import CommandsSettings from './CommandsSettings.svelte'; // Commands: saved commands a phone can run (PROTOCOL 57)
   import VoiceSettings from './VoiceSettings.svelte'; // voice commands (PROTOCOL 49)
   import MeetingSettings from './MeetingSettings.svelte';
-  import CodesRow from './CodesRow.svelte'; // codes from phones' messages
-  import ClipSettings from './ClipSettings.svelte'; // PROTOCOL 27
   import FilesSettings from './FilesSettings.svelte'; // where files are saved
   import KeySettings from './KeySettings.svelte'; // every keyboard shortcut
   import MiscSettings from './MiscSettings.svelte'; // Do Not Disturb, quiet hours
@@ -61,7 +58,7 @@
   import FeaturePage from './FeaturePage.svelte'; // a feature's own page, with all of its settings
   import { feats, flipFeature, master, masters, onPage, offNow, setFeature, switchShown, turnRest } from '../lib/features.svelte';
   import { FEATURE_ICON, FEATURE_UI, offOf } from '../lib/features';
-  import { FEATURE_GROUPS, WHOLE, groupOf, isOn, missingOf, partWords, setsUp, shownHere, sidebar } from '../lib/featuregroups'; // feature pages, their groups, the sidebar
+  import { FEATURE_GROUPS, WHOLE, groupOf, hasPage, isOn, missingOf, partWords, setsUp, shownHere, sidebar } from '../lib/featuregroups'; // feature pages, their groups, the sidebar
 
   let cfg = $state<Config | null>(null), cfgErr = $state('');
   let conn = $state<any>(null), hidden = $state<Device[] | null>(null), shell = $state<any>(null);
@@ -145,16 +142,12 @@
     } catch (e) { shell = before; toast((e as Error).message, { error: true }); }
   }
   const setQuick = (v: boolean) => putShell({ launcherOn: v }, () => `Quick search ${v ? 'on' : 'off'}`);
-  const setModule = (k: 'calls' | 'notifications', on: boolean) =>
-    put({ modules: { calls: m.calls, notifications: m.notifications, remote: m.remote, [k]: on } }, `${k === 'calls' ? 'Calls' : 'Notifications'} ${on ? 'on' : 'off'}`);
 
   // ---- sync + media island (docs/SYNC.md 1) ----
   const isl = $derived(islandOf(cfg || live.config));
 
   // Features whose own switch is a row here: on the feature's page that row isn't drawn; the page's top switch is it,
   // with its lines (lib/features.svelte.ts master, FEATURE_UI.master)
-  master('calls', () => ({ on: m.calls, flip: () => setModule('calls', !m.calls), line: callsLine }));
-  master('notifications', () => ({ on: m.notifications, flip: () => setModule('notifications', !m.notifications) }));
   // the island's switch: on again puts it back at its place (and lets the screen's edge open it, unless it hides at rest)
   const flipIsland = () => setIsland(isl.media ? { media: false } : { media: true, pos: null, reveal: !restHidden }, isl.media ? 'Island off' : 'Island on');
   master('island', () => ({ on: isl.media, flip: flipIsland, line: islandLine }));
@@ -372,7 +365,7 @@
   // open: a search result, on the page it's on now; a feature's row on the Features page opens the feature's page
   function open(it: SettingsItem) {
     const f = it.cat === 'features' && it.anchor?.startsWith('feature-') ? it.anchor.slice(8) : '';
-    if (f && shownList.some((x) => x.id === f)) go(featurePage(f));
+    if (f && shownList.some((x) => x.id === f) && hasPage(f)) go(featurePage(f));
     else go(homeOf(it, here), it.anchor || '');
   }
   // back from a feature's page: the Features page, at that feature's row
@@ -405,7 +398,7 @@
   }
   function navVal(id: string) { // the narrow list shows a few current values, like a phone's settings
     if (id === 'paired') return !pairedState.list ? '' : pairedState.list.length ? String(pairedState.list.length) : 'None';
-    if (id === 'privacy') return !priv.v ? '' : priv.v.off ? 'Orbithread is off' : priv.v.paused ? 'Paused' : priv.v.on ? 'On' : 'Off';
+    if (id === 'privacy') return !priv.v ? '' : priv.v.on ? 'On' : 'Off';
     if (id === 'saver') return saverState.on ? 'On' : 'Off';
     if (id === 'look') return th.mode === 'system' ? 'System' : th.mode === 'dark' ? 'Dark' : 'Light';
     if (id === 'about') return session.boot?.version || '';
@@ -477,6 +470,7 @@
 
 <Sheet title={!wide && cur ? (fid ? 'Features' : cur.label) : 'Settings'} onback={!wide && cur ? () => (fid ? backToFeatures() : go('')) : undefined} wide={wide}>
   <div class="st" class:wide bind:this={root}>
+    {@render pauseBar()}
     {#if wide || !cur}
       <nav class="nav" aria-label="Settings">
         <div class="sq">
@@ -565,7 +559,6 @@
 {#snippet part(k: string)}
   {#if k === 'general'}{@render general()}
   {:else if k === 'quickSearch'}{@render quickSearch()}
-  {:else if k === 'ControlScreenSettings'}<ControlScreenSettings /><!-- the control screen (PROTOCOL 55) -->
   {:else if k === 'look'}{@render look()}
   {:else if k === 'privacy'}{@render privacy()}
   {:else if k === 'SaverSettings'}<SaverSettings /><!-- Orbit power saver (PROTOCOL 18) -->
@@ -576,10 +569,8 @@
   {:else if k === 'screenSharing'}{@render screenSharing()}
   {:else if k === 'PhoneAppSettings'}<PhoneAppSettings />
   {:else if k === 'ShareMouse'}<ShareMouse />
-  {:else if k === 'modules'}{@render modules()}
   {:else if k === 'island'}{@render island()}
   {:else if k === 'Automations'}<Automations />
-  {:else if k === 'clipboard'}{@render clipboard()}
   {:else if k === 'FilesSettings'}<FilesSettings />
   {:else if k === 'OwnCommands'}<OwnCommands />
   {:else if k === 'MiscSettings'}<MiscSettings />
@@ -690,11 +681,42 @@
   <HomeLook />
 {/snippet}
 
-<!-- Privacy mode, Pause Orbit (lib/privacy.svelte.ts) and the island in screen shares -->
+<!-- Privacy mode (lib/privacy.svelte.ts) and the island in screen shares -->
 {#snippet islandShare()}
   {#if cfg && allItems.some((i) => i.anchor === 'i-share')}
       <div class="row" id="s-i-share"><Icon name="monitor" /><span class="grow">Show the island in screen shares<small>Off: only you see the island and the call card. Screen shares, recordings and screenshots don’t.</small><small>With privacy mode on, it shows nothing private either way.</small></span>
         {@render sw(isl.inShare, 'Show the island in screen shares', (v) => setIsland({ inShare: v }, v ? 'The island shows in screen shares' : 'Screen shares don’t show the island'))}</div>
+  {/if}
+{/snippet}
+
+<!-- Pause Orbithread (lib/privacy.svelte.ts): at the top of Settings, whatever page is open. A pause for a few hours, or
+  until it's turned back on (config.privacy.off, which lasts over a restart). -->
+{#snippet pauseBar()}
+  {#if priv.v}
+    {@const v = priv.v}
+    <div class="group top" role="region" aria-label="Pause Orbithread">
+      <div class="row pz" id="s-pause"><Icon name={v.off ? 'power' : 'pause'} /><span class="grow">{v.paused ? pausedText(v) : 'Pause Orbithread'}
+        {#if v.off}<small>Nothing reaches or leaves {host.here}, and the microphone is free. This dashboard and Quick search still work.</small>
+        <small>Stays off after a restart, until you turn it back on.</small>
+        {:else if v.paused}<small>Paired devices can’t reach or control {host.here} until it’s back.</small>
+        {:else}<small>No notifications, calls or sync for a while, or until you turn it back on.</small>{/if}</span>
+        {#if v.off}
+          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={turnOn}>Turn Orbithread on</button>
+        {:else if v.paused}
+          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={resume}>Resume</button>
+        {:else}
+          <div class="seg" role="group" aria-label="Pause Orbithread for">
+            {#each PAUSE_HOURS as h (h)}<button type="button" disabled={priv.busy} onclick={() => pause(h)}>{hoursLabel(h)}</button>{/each}
+            <button type="button" disabled={priv.busy} onclick={() => turnOff()}>Until I turn it back on</button>
+          </div>
+        {/if}
+      </div>
+      {#if priv.ask}
+        <div class="row" role="alertdialog" aria-label="Turn Orbithread off"><Icon name="alert" /><span class="grow">{priv.ask}</span>
+          <button type="button" class="btn sm press" disabled={priv.busy} onclick={() => (priv.ask = '')}>Cancel</button>
+          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={() => turnOff(true)}>Stop it and turn Orbithread off</button></div>
+      {/if}
+    </div>
   {/if}
 {/snippet}
 
@@ -712,32 +734,8 @@
         {@render sw(v.auto, 'Turn on while I share my screen', (on) => setPrivacyAuto(on), priv.busy)}</div>
       {@render islandShare()}
     </div>
-    <h3 class="label">Pause</h3>
-    <div class="group">
-      <div class="row pz" id="s-pause"><Icon name={v.off ? 'power' : 'pause'} /><span class="grow">{v.paused ? pausedText(v) : 'Pause Orbithread'}
-        {#if v.off}<small>Nothing reaches or leaves {host.here}, and the microphone is free. This dashboard and Quick search still work.</small>
-        <small>Stays off after a restart, until you turn it on.</small>
-        {:else}<small>Turns Orbithread off for a while: no notifications, calls or sync.</small>
-        <small>Paired devices can’t reach or control {host.here} until it’s back.</small>{/if}</span>
-        {#if v.off}
-          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={turnOn}>Turn Orbithread on</button>
-        {:else if v.paused}
-          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={resume}>Resume</button>
-        {:else}
-          <div class="seg" role="group" aria-label="Pause Orbithread for">
-            {#each PAUSE_HOURS as h (h)}<button type="button" disabled={priv.busy} onclick={() => pause(h)}>{hoursLabel(h)}</button>{/each}
-            <button type="button" disabled={priv.busy} onclick={() => turnOff()}>Until I turn it on</button>
-          </div>
-        {/if}
-      </div>
-      {#if priv.ask}
-        <div class="row" role="alertdialog" aria-label="Turn Orbithread off"><Icon name="alert" /><span class="grow">{priv.ask}</span>
-          <button type="button" class="btn sm press" disabled={priv.busy} onclick={() => (priv.ask = '')}>Cancel</button>
-          <button type="button" class="btn sm primary press" disabled={priv.busy} onclick={() => turnOff(true)}>Stop it and turn Orbithread off</button></div>
-      {/if}
-    </div>
   {:else if privTried}
-    <p class="hint lead">Privacy mode and Pause didn’t load. Close Settings and open it again to retry.</p>
+    <p class="hint lead">Privacy mode didn’t load. Close Settings and open it again to retry.</p>
   {/if}
   {#if !priv.v && cfg && hereOf(host).has('island')}<div class="group">{@render islandShare()}</div>{/if}
 {/snippet}
@@ -835,16 +833,7 @@
   {/if}
 {/snippet}
 
-{#snippet callsLine()}{#if host.mac}<small>The audio stays on the phone.</small>{/if}{/snippet}
 
-{#snippet modules()}
-  <div class="group">
-    {#if !onPage('calls')}<div class="row" id="s-m-calls"><Icon name="call" /><span class="grow">Calls<small>{host.mac ? `Answer, decline and make your phone’s calls from ${host.here}. The audio stays on the phone.` : `Answer and make your phone’s calls on ${host.here}.`}</small><small>Reply to texts too.</small></span>{@render sw(m.calls, 'Calls', (v) => setModule('calls', v))}</div>{/if}
-    {#if !onPage('notifications')}<div class="row" id="s-m-notifs"><Icon name="bell" /><span class="grow">Notifications<small>See your phones’ notifications here, and reply to texts.</small></span>{@render sw(m.notifications, 'Notifications', (v) => setModule('notifications', v))}</div>{/if}
-    <!-- one-time codes from phones: part of notifications, kept where the clipboard is (GET|PUT /api/clipboard/settings) -->
-    <CodesRow />
-  </div>
-{/snippet}
 
 {#snippet islandLine()}{#if isl.media}{#if !host.mac}<small>Drag it to the top or bottom of any screen. Off and on again puts it back.</small>{/if}{:else}<small>Off: calls still show in their own island; meetings and questions come as notifications.</small>{/if}{/snippet}
 
@@ -909,12 +898,6 @@
   </div>
 {/snippet}
 
-<!-- clipboard history, copied images and codes on the island (PROTOCOL 27) -->
-{#snippet clipboard()}
-  <h3 class="label first" id="s-clips">Clipboard</h3>
-  <ClipSettings />
-{/snippet}
-
 {#snippet lock()}
   <div class="group">
     <div class="row" id="s-lock"><span class="grow">Lock Orbithread<small>Asks for a PIN{host.hello ? ` or ${host.hello}` : ''} when this window opens, and after 5 minutes idle or hidden.</small></span>
@@ -964,6 +947,7 @@
   .row small.on { color: var(--live); }
   .st { display: grid; gap: 8px; }
   .st.wide { grid-template-columns: 216px minmax(0, 1fr); gap: 32px; align-items: start; }
+  .st > .top { grid-column: 1 / -1; }
 
   /* the category list: a sidebar when wide, grouped rows like a phone's settings when narrow */
   .nav { display: grid; gap: 14px; align-content: start; }

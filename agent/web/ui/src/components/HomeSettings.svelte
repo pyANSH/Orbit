@@ -14,7 +14,7 @@
   import {
     CATEGORIES, DRIVE_DAYS, REC_KEYS, REC_LIMITS, SCREEN_MIN, addCamera, addDevice, armCamera, bytesText, cleanCommand, clipUrl, clipWhen, commandText,
     controlDevice, deleteCamera, deleteClip, deleteDevice, deviceLine, discoverCameras, driveLine, driveSignin, driveSignout, getClips, getHome, groupDevices,
-    isHevc, kindIcon, motionText, numIn, putCamera, putDevice, putHomeSettings, putScenes, putTuya, regionLabel, runScene, sceneProblem,
+    isHevc, kindIcon, protectedRefusal, motionText, numIn, putCamera, putDevice, putHomeSettings, putScenes, putTuya, regionLabel, runScene, sceneProblem,
     secsText, sortClips, stepText, streamText, syncTuya, validLocalKey, switchable, inverterLines, haWords,
     discoverHue, linkHue, syncHue, forgetHue, putHA, syncHA,
     type Clip, type Command, type FoundBridge, type FoundCamera, type HomeDevice, type HomeScene, type HomeView, type Recording,
@@ -61,10 +61,10 @@
     try {
       const s = await controlDevice(d.id, c);
       if (view) { const x = view.devices.find((y) => y.id === d.id); if (x) x.state = s; }
-    } catch (e) { toast((e as Error).message, { error: true }); load(); }
+    } catch (e) { toast(protectedRefusal(e) ? `${d.name} is protected now: turn it off again to confirm` : (e as Error).message, { error: true }); load(); }
   }
-  let editDev = $state<{ id: string; name: string; ip: string; version: string; localKey: string; hidden: boolean } | null>(null);
-  const openDev = (d: HomeDevice) => { editDev = { id: d.id, name: d.name, ip: d.ip || '', version: d.version || '', localKey: '', hidden: !!d.hidden }; delDev = ''; };
+  let editDev = $state<{ id: string; name: string; ip: string; version: string; localKey: string; hidden: boolean; protected: boolean } | null>(null);
+  const openDev = (d: HomeDevice) => { editDev = { id: d.id, name: d.name, ip: d.ip || '', version: d.version || '', localKey: '', hidden: !!d.hidden, protected: !!d.protected }; delDev = ''; };
   async function saveDev() {
     const e = editDev;
     if (!e) return;
@@ -72,6 +72,7 @@
     if (key && !validLocalKey(key)) { toast('The local key is 16 characters', { error: true }); return; }
     const d = view?.devices.find((x) => x.id === e.id);
     const body: Record<string, unknown> = d?.source ? { name: e.name.trim(), hidden: e.hidden } : { name: e.name.trim(), ip: e.ip.trim(), version: e.version.trim(), hidden: e.hidden };
+    body.protected = e.protected; // PROTOCOL 54.13
     if (key) body.localKey = key;
     if (await run(() => putDevice(e.id, body), 'Device saved')) editDev = null;
   }
@@ -266,7 +267,7 @@
       {#each g.devices as d (d.id)}
         {@const s = d.state}
         <div class="row col" class:off={!!d.hidden || (s && !s.online)}>
-          <Icon name={kindIcon(d.kind)} /><span class="grow">{d.name}{#if d.hidden}<small class="badge">Hidden</small>{/if}<small>{deviceLine(d)}</small></span>
+          <Icon name={kindIcon(d.kind)} /><span class="grow">{d.name}{#if d.hidden}<small class="badge">Hidden</small>{/if}{#if d.protected}<small class="badge">Protected</small>{/if}<small>{deviceLine(d)}</small></span>
           {#if d.kind === 'sensor' && !d.readOnly}
             <label class="inl"><small>Armed</small><button type="button" class="switch" role="switch" aria-checked={d.armed !== false} aria-label={`${d.name} armed`} disabled={busy}
               onclick={() => run(() => putDevice(d.id, { armed: d.armed === false }), d.armed === false ? `${d.name} armed` : `${d.name} not armed`)}></button></label>
@@ -304,6 +305,9 @@
               <small>{d.source === 'hue' ? 'From your Hue bridge' : `From Home Assistant: ${d.ref}`}. Removing it here only lasts until the next sync: hide it instead.</small>
               {/if}
               <label>Hide from the phones<button type="button" class="switch" role="switch" aria-checked={e.hidden} aria-label="Hidden" onclick={() => (e.hidden = !e.hidden)}></button></label>
+              {#if !d.readOnly && d.kind !== 'sensor' && d.kind !== 'scene'}
+              <label title="Turning it off here, on a phone or by an agent asks first">Protected: ask before turning it off<button type="button" class="switch" role="switch" aria-checked={e.protected} aria-label="Protected" onclick={() => (e.protected = !e.protected)}></button></label>
+              {/if}
               <div class="fb">
                 {#if delDev === d.id}
                   <button type="button" class="btn sm press" onclick={() => (delDev = '')}>Keep</button>

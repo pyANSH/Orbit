@@ -35,6 +35,7 @@ func init() {
 		activeScheme:    ppdActive,
 		setActiveScheme: ppdSet,
 		schemeExists:    ppdHas,
+		systemOn:        func() (bool, error) { p, err := ppdActive(); return p == ppdSaver, err },
 	}
 	available = func() bool { _, err := ppdActive(); return err == nil }
 }

@@ -39,6 +39,8 @@ type fakeOrbit struct {
 	vault     map[string][]byte // Orbit Notes, by path
 	agentMsgs []map[string]any  // posted agent messages
 	answer2   string            // the answer a question gets on its first poll
+	form      []any             // the last form posted (questions), echoed back like Orbit stores it
+	answers2  []string          // … and its answers on the first poll
 	callBody  map[string]any    // the last /call request
 	atPC      *bool             // GET /api/x/v1/presence answers this (nil: 404, an older Orbit)
 	quiet     map[string]any    // added to what notify, island and a posted agent message answer (quiet hours, muted)
@@ -252,7 +254,7 @@ func TestMCPInitializeAndList(t *testing.T) {
 			t.Errorf("%v: schema", tm["name"])
 		}
 	}
-	if strings.Join(names, ",") != "notify,island,alert,ask,get_answer,report,call_me,coding_mode,power_hogs,kill_process,pc_jobs,pc_job_run,pc_job_check,notes_search,notes_read,notes_write,notes_list,notes_move,notes_delete,"+
+	if strings.Join(names, ",") != "notify,island,alert,ask,get_answer,report,call_me,coding_mode,power_hogs,kill_process,pc_jobs,pc_job_run,pc_job_check,meeting_jobs,meeting_job_take,meeting_job_update,notes_search,notes_read,notes_write,notes_list,notes_move,notes_delete,"+
 		"notes_update_props,db_list,db_create,db_query,db_add_row,db_update_row,base_list,base_create,files_put,notes_import,files_get,checklist,notifications,presence,calibrate_presence,reach_me,usage" {
 		t.Errorf("tools %v", names)
 	}

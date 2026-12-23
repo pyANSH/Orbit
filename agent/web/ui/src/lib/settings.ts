@@ -5,7 +5,7 @@
 // feature is on that feature's page: "feature pages" below).
 
 import { FEATURE_UI, featureIds, featuresHere } from './features';
-import { ALWAYS_ON, WHOLE, partWords, partsOf, shownHere, shownOf } from './featuregroups';
+import { ALWAYS_ON, WHOLE, hasPage, partWords, partsOf, shownHere, shownOf } from './featuregroups';
 
 export interface SettingsHost { mac: boolean; Here: string; login: string; hello: string; osName?: string; os?: string }
 
@@ -28,10 +28,8 @@ export const GROUPS: { id: string; label: string }[] = [
 export const CATS: SettingsCat[] = [
   { id: 'features', label: 'Features', icon: 'toggle', group: '', words: 'features turn on off enable disable switch use what orbit can do add' }, // lib/features.ts
   { id: 'general', label: 'General', icon: 'settings', group: 'pc', words: 'this pc this mac computer' },
-  // the control screen (PROTOCOL 55, ControlScreenSettings.svelte): a page of its own (it was the end of General)
-  { id: 'control', label: 'Control screen', icon: 'monitor', group: 'pc', words: 'control screen second monitor display small screen side screen agent monitor agents dashboard panel kiosk macro pad control deck edge light alerts' },
   { id: 'look', label: 'Appearance', icon: 'sun', group: 'pc', words: 'look theme colour color customise customize home blocks order background wallpaper' },
-  { id: 'privacy', label: 'Privacy mode & pause', icon: 'hide', group: 'pc', words: 'private screen share sharing presenting meeting pause break' },
+  { id: 'privacy', label: 'Privacy mode', icon: 'hide', group: 'pc', words: 'private screen share sharing presenting meeting' },
   // Orbit power saver (PROTOCOL 18, SaverSettings.svelte): part of Coding and power's page; a section only where this
   // computer has no coding mode (Linux)
   { id: 'saver', label: 'Power saver', icon: 'eco', group: 'pc', words: 'power saver eco save power battery saver energy low power' },
@@ -44,7 +42,6 @@ export const CATS: SettingsCat[] = [
   { id: 'pair', label: 'Add a phone or PC', icon: 'qr', group: 'devices', words: 'add a phone pair device new pc computer code qr' },
   { id: 'paired', label: 'Paired devices', icon: 'link', group: 'devices', words: 'trust unpair' },
   { id: 'screen', label: 'Screen sharing', icon: 'monitor', group: 'more', words: 'screen view control remote desktop phone' },
-  { id: 'modules', label: 'Calls & notifications', icon: 'bell', group: 'more', words: 'modules features phone' },
   { id: 'island', label: 'Island', icon: 'app_window', group: 'more', words: 'media island notch' },
   { id: 'sync', label: 'Sync & automation', icon: 'swap', group: 'more', words: 'rules triggers' },
   { id: 'clips', label: 'Clipboard & screenshots', icon: 'clipboard', group: 'more', words: 'copy paste' },
@@ -64,7 +61,11 @@ export const groupLabel = (id: string, h: { Here: string }) => (id === 'pc' ? h.
 // Settings only Windows has: their rows are drawn only there (the agent supports them on Windows only, or the markup
 // says host.win), so a Mac's and Linux's index leave them out and search doesn't offer them. Nothing else is left out of
 // any computer's index (test/settings.test.ts pins this list; test/pagerows.test.ts checks the markup's Windows-only rows).
-export const WIN_ONLY = new Set(['control-display', 'control-open', 'control-startup', 'control-window', 'music', 'music-on', 'music-mood', 'music-control', 'deskclock', 'deskclock-on', 'deskclock-place', 'deskclock-size', 'deskclock-display', 'n-gaming-auto', 'i-status', 'screen-admin', 'voice-claude-where', 'voice-claude-distro',
+// TOP: rows Settings draws above every page, whatever page is open (Settings.svelte pauseBar), so they belong to no
+// page's parts. Their index items name the page Settings opens on (features), where a link to them lands.
+export const TOP = new Set(['pause']);
+
+export const WIN_ONLY = new Set(['n-gaming-auto', 'i-status', 'screen-admin', 'voice-claude-where', 'voice-claude-distro',
   'voice-claude-wsldir', 'voice-record-shots']);
 
 export function settingsItems(h: SettingsHost): SettingsItem[] {
@@ -85,6 +86,9 @@ function allItems(h: SettingsHost): SettingsItem[] {
   const names = new Map(featuresHere(sys).map((f) => [f.id, f.name]));
   return [
     { cat: 'features', label: 'Turn features on or off', words: 'features enable disable switch' },
+    // Pause Orbithread sits at the top of Settings, above every page (Settings.svelte pauseBar): its link opens the
+    // page Settings opens on, at it
+    { cat: 'features', label: 'Pause Orbithread', anchor: 'pause', words: 'pause orbit break off stop resume hours permanently forever until turn back on' },
     // each shown feature's row on the page (FeaturesSettings.svelte, id "s-feature-<id>"): never hidden, it's how a
     // feature comes back. Its parts' names are its words: "clipboard history" and "dictation" find Clipboard and Voice.
     ...shownHere(sys).map((f) => ({ cat: 'features', label: f.name, anchor: `feature-${f.id}`,
@@ -97,40 +101,11 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'general', label: 'Run setup again', anchor: 'setup', words: 'onboarding firewall check' },
     // what a phrase does, said or typed (OwnCommands.svelte): only where Orbit has voice, whose agent keeps the list
     ...(names.has('voice') ? [{ cat: 'general', label: 'Your own commands', anchor: 'voice-own', words: 'own commands phrase phrases custom add remember voice say type', feat: 'quick-search' }] : []),
-    // the control screen (PROTOCOL 55, ControlScreenSettings.svelte): its own page. Its own window on a display you pick is
-    // Windows only (WIN_ONLY); every computer shows it in its Orbit window and as the desk clock (55.5)
-    { cat: 'control', label: 'Control screen', anchor: 'control', words: 'control screen second monitor display small screen side screen dashboard panel kiosk macro pad control deck agent monitor' },
-    { cat: 'control', label: 'Control screen display', anchor: 'control-display', words: 'control screen monitor display pick second small side' },
-    { cat: 'control', label: 'Keep the control screen on top', anchor: 'control-window', words: 'control screen always on top window black see-through transparent behind back desktop look' },
-    { cat: 'control', label: 'Open the control screen', anchor: 'control-open', words: 'control screen open now close' },
-    { cat: 'control', label: 'Open the control screen when Orbithread starts', anchor: 'control-startup', words: 'control screen startup start boot login always' },
-    { cat: 'control', label: 'Show the control screen in this window', anchor: 'control-here', words: 'control screen desk clock this window full screen here mac linux laptop old tablet' },
-    { cat: 'control', label: 'Control screen preview', anchor: 'control-preview', words: 'control screen preview look layout picture' },
-    { cat: 'control', label: 'Desk clock', anchor: 'control-desk', words: 'desk clock bedside alarm clock small screen display panel big time clock only old tablet phone 3.5 5 7 inch' },
-    // the music screen and the desktop clock (PROTOCOL 58, MusicSettings.svelte): Windows only
-    { cat: 'control', label: 'Music screen', anchor: 'music', words: 'music screen songs visualizer bars spectrum equalizer now playing cover art mood theme party', feat: 'music' },
-    { cat: 'control', label: 'Music screen on or off', anchor: 'music-on', words: 'music screen on off songs visualizer equalizer bars now playing mood colours', feat: 'music' },
-    { cat: 'control', label: 'Music mood theme', anchor: 'music-mood', words: 'mood theme calm sad melancholy upbeat pop energetic edm party colours', feat: 'music' },
-    { cat: 'control', label: 'Music takes over the control screen', anchor: 'music-control', words: 'music take over control screen roles screens equalizer bars now playing', feat: 'music' },
-    { cat: 'control', label: 'Desktop clock', anchor: 'deskclock', words: 'desktop clock widget wallpaper desktop behind windows single screen one monitor control screen' },
-    { cat: 'control', label: 'Show the clock on the desktop', anchor: 'deskclock-on', words: 'desktop clock widget wallpaper show on desktop behind windows control screen' },
-    { cat: 'control', label: 'Desktop clock place', anchor: 'deskclock-place', words: 'desktop clock corner top left right bottom whole desktop full' },
-    { cat: 'control', label: 'Desktop clock size', anchor: 'deskclock-size', words: 'desktop clock size small medium large' },
-    { cat: 'control', label: 'Desktop clock display', anchor: 'deskclock-display', words: 'desktop clock display monitor every all main' },
-    { cat: 'control', label: 'Control screen clock', anchor: 'control-clock', words: 'control screen clock style seconds 12 24 hour digital thin mono dot matrix flip time' },
-    { cat: 'control', label: 'Control screen blocks and their order', anchor: 'control-blocks', words: 'control screen blocks order columns arrange move show hide agents media shortcuts home phones notifications landscape' },
-    { cat: 'control', label: 'Control screen on a display taller than wide', anchor: 'control-portrait', words: 'control screen portrait vertical tall rotated order blocks' },
-    { cat: 'control', label: 'Control screen clock only when not used', anchor: 'control-idle', words: 'control screen clock idle rest sleep screensaver only clock time untouched' },
-    { cat: 'control', label: 'What takes the whole control screen', anchor: 'control-takeover', words: 'control screen takeover full screen calls questions notifications' },
-    { cat: 'control', label: 'Agent alerts on the control screen', anchor: 'control-alerts', words: 'control screen agent alerts edge light glow flash sound done your turn caution urgent level' },
-    { cat: 'control', label: 'Control screen film mode', anchor: 'control-film', words: 'control screen film mode movie video full screen quiet dim' },
-    { cat: 'control', label: 'Control screen layout file', anchor: 'control-layout', words: 'control screen layout file import export reset json columns blocks customise customize edit' },
     { cat: 'look', label: 'Theme', anchor: 'theme', words: 'dark light system mode' },
     { cat: 'look', label: 'Colour', anchor: 'colour', words: 'color accent palette' },
     { cat: 'look', label: 'Home page', anchor: 'home-look', words: 'customise customize home background wallpaper blocks order cards bubble tiles size' },
     { cat: 'privacy', label: 'Privacy mode', anchor: 'privacy-mode', words: 'private hide notifications texts sms codes clipboard previews island presenting' },
     { cat: 'privacy', label: 'Turn on while I share my screen', anchor: 'privacy-auto', words: 'automatic auto screen share sharing zoom teams meet presenting' },
-    { cat: 'privacy', label: 'Pause Orbithread', anchor: 'pause', words: 'pause break off stop resume hours' },
     ...(names.has('island') ? [{ cat: 'privacy', label: 'Show the island in screen shares', anchor: 'i-share', words: 'hide island screen share sharing screenshots' }] : []),
     { cat: 'saver', label: 'Orbithread power saver', anchor: 'saver', words: 'power saver eco save power battery saver energy low power quiet voice', feat: 'coding', always: true },
     { cat: 'saver', label: 'Turn on by itself on battery', anchor: 'saver-auto', words: 'power saver automatic auto battery low charger percent', feat: 'coding', always: true },
@@ -154,8 +129,6 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'screen', label: 'How the mouse goes to a device', anchor: 'share-how', words: 'shared mouse cursor pointer move side edge arrow keys ctrl alt jump wayland', feat: 'sharemouse' },
     { cat: 'screen', label: 'Bring the mouse back', anchor: 'share-back', words: `shared mouse cursor pointer keyboard back return ctrl alt esc escape stuck shortcut${h.mac ? ' control option' : ''}`, feat: 'sharemouse' },
     { cat: 'screen', label: 'Where your devices are', anchor: 'share-arrange', words: 'control phone wireless debugging without adb orbit app accessibility how way copy paste brightness sound shared mouse cursor pointer keyboard arrange arrangement place position side drag screen monitor display phone pc move layout desk', feat: 'sharemouse' },
-    { cat: 'modules', label: 'Calls', anchor: 'm-calls', words: 'phone call answer sms text reply', feat: 'calls' },
-    { cat: 'modules', label: 'Notifications', anchor: 'm-notifs', words: 'mirror sms', feat: 'notifications' },
     { cat: 'misc', label: 'Do Not Disturb on every device', anchor: 'dnd', words: 'dnd quiet focus silence mute sync follow phone agents' },
     { cat: 'misc', label: 'Quiet hours', anchor: 'popups-quiet', words: 'do not disturb dnd night sleep schedule silence notifications agents mcp claude' },
     { cat: 'misc', label: 'Pause', anchor: 'popups-pause', words: 'do not disturb dnd focus snooze quiet mute silence hour tomorrow notifications agents' },
@@ -173,8 +146,6 @@ function allItems(h: SettingsHost): SettingsItem[] {
       { cat: 'sync', label: 'Meeting wake-up', anchor: 'i-wake', words: 'calendar meeting call ready idle work wake me before built in', feat: 'calendar' }] : []),
     { cat: 'sync', label: 'Phone left home', anchor: 'c-left', words: 'left behind wifi away notice device leaves home tell me built in', feat: 'automation' },
     { cat: 'sync', label: 'Left behind and low battery', anchor: 'b-left', words: 'left behind battery alerts low alert forget phone built in', feat: 'automation' },
-    { cat: 'clips', label: 'Clipboard history', anchor: 'clip-history', words: 'clips copy paste', feat: 'clip-history' },
-    { cat: 'modules', label: 'Sync codes', anchor: 'clip-codes', words: 'otp one-time code sms 2fa island copy', feat: 'notifications' },
     { cat: 'clips', label: 'Save files to', anchor: 'files-folder', words: 'folder downloads save where received photos screenshots taildrop drive change', feat: 'files' },
     { cat: 'notes', label: 'Vault folder', anchor: 'n-dir', words: 'notes folder location obsidian documents google drive backup cloud', feat: 'notes' },
     { cat: 'notes', label: 'Notes on my PCs', anchor: 'n-sync', words: 'notes vault sync files share', feat: 'notes' },
@@ -290,7 +261,7 @@ export function catOf(anchor: string, items: SettingsItem[] = []): string {
 
 // ---- feature pages (Settings → Features → a feature) ----
 // Every setting whose index item names a feature (feat, one of the agent's switches: a part) lives on the page of the
-// feature shown for it (lib/featuregroups.ts shownOf: Clipboard history's rows are on Clipboard's page), and nowhere
+// feature shown for it (lib/featuregroups.ts shownOf: Dictation's rows are on Voice's page), and nowhere
 // else; the rest stay in their sections. A section left with nothing isn't listed, and its id still opens where its
 // rows went. Pages are ids too: a section's id, or "feature:<id>" for a shown feature's page; an old part's page id
 // opens its feature's page at that part. A part this computer doesn't have (featuresHere: Linux has no island,
@@ -333,11 +304,8 @@ export const movedAnchors = (items: SettingsItem[], here: Set<string>) =>
 // sectionGone: every setting of the section moved to a feature page, so it isn't listed (Features never goes).
 export function sectionGone(cat: string, items: SettingsItem[], here: Set<string>): boolean {
   const its = items.filter((i) => i.cat === cat);
-  if (ROWS_ONLY.has(cat) && !its.length) return true;
   return cat !== 'features' && its.length > 0 && its.every((i) => homeOf(i, here) !== cat);
 }
-// ROWS_ONLY: sections that are there only through their rows: a computer without any doesn't list them.
-export const ROWS_ONLY = new Set(['control']);
 // heirs: the feature pages a section's settings went to (shown features' ids), in index order.
 export const heirs = (cat: string, items: SettingsItem[], here: Set<string>) =>
   [...new Set(items.filter((i) => i.cat === cat && i.feat && here.has(i.feat)).map((i) => shownOf(i.feat!)))];
@@ -355,13 +323,14 @@ export function sectionPage(cat: string, items: SettingsItem[], here: Set<string
 export const RENAMED: Record<string, string> = {
   focus: 'dnd', 'f-calls': 'dnd', 'f-apps': 'dnd', 'dnd-phone': 'dnd', 'dnd-calls': 'dnd', 'dnd-apps': 'dnd', 'y-dnd': 'dnd',
   'n-quiet': 'popups-quiet', 'n-quiet-priority': 'popups-quiet', 'n-pause': 'popups-pause',
+  // Calls & notifications: Calls and Notifications are only their switches in Features
+  modules: 'features', 'm-calls': 'feature:calls', 'm-notifs': 'feature:notifications',
   'y-media': 'feature:media', 'm-remote': 'feature:screen', 'screen-view': 'feature:screen', 'phone-control': 'share-arrange',
   'share-clip': 'feature:screen', 'share-bright': 'feature:screen', 'share-accept': 'feature:screen',
-  'popups-inorbit': 'feature:notifications', popups: 'feature:notifications', 'popups-apps': 'feature:notifications', 'i-calls': 'feature:calls',
+  'popups-inorbit': 'feature:notifications', popups: 'feature:notifications', 'clip-codes': 'feature:notifications', 'popups-apps': 'feature:notifications', 'i-calls': 'feature:calls',
   'i-hide': 'feature:island', 'i-snooze': 'feature:island', 'i-look': 'feature:island', 'i-player': 'feature:island', 'i-width': 'feature:island',
   'i-shortcuts': 'feature:island', 'i-batt': 'feature:island', 'i-colour': 'feature:island', 'i-place': 'feature:island', 'i-listen': 'feature:island',
   'clip-images': 'feature:clipboard', pcshots: 'feature:files', shots: 'feature:files',
-  'control-theme': 'control', 'control-accent': 'control', 'control-night': 'control-desk', 'control-density': 'control', 'control-sound': 'control-alerts', 'control-edge': 'control-alerts',
   'c-full': 'c-lan', 'hm-screenoff': 'feature:home', 'labs-iospush': 'feature:agents', labs: 'feature:agents',
   'part-alerts': 'b-left', 'part-find': 'feature:find', 'part-automation': 'feature:automation', 'part-calendar': 'feature:automation',
   'voice-listen': 'voice', 'voice-model': 'voice', 'voice-mid': 'voice', 'voice-train': 'voice', 'voice-fallback': 'feature:voice', 'voice-fallback-model': 'feature:voice', 'voice-fallback-on': 'feature:voice',
@@ -390,7 +359,7 @@ export function placeOf(to: string, items: SettingsItem[], here: Set<string>): {
   to = RENAMED[to] || to;
   const part = pageFeature(to) || (to.startsWith('feature-') && !items.some((i) => i.anchor === to) ? to.slice(8) : '');
   if (part) {
-    if (!shownIn(part, here)) return { page: 'features', anchor: `feature-${shownOf(part)}` };
+    if (!shownIn(part, here) || !hasPage(part)) return { page: 'features', anchor: `feature-${shownOf(part)}` };
     const own = shownOf(part);
     return { page: featurePage(own), anchor: part === own ? '' : partAnchor(part, here) };
   }
@@ -429,7 +398,6 @@ export const PARTS: SettingsPart[] = [
   { cat: 'general', key: 'general', feats: [''] },
   { cat: 'general', key: 'quickSearch', feats: ['quick-search'] },
   { cat: 'general', key: 'OwnCommands', feats: ['quick-search'] },
-  { cat: 'control', key: 'ControlScreenSettings', feats: ['', 'music'] }, // the music screen's rows are MusicSettings', in it
   { cat: 'look', key: 'look', feats: [''] },
   { cat: 'privacy', key: 'privacy', feats: [''] },
   { cat: 'saver', key: 'SaverSettings', feats: ['coding'], always: true },
@@ -443,10 +411,8 @@ export const PARTS: SettingsPart[] = [
   { cat: 'screen', key: 'screenSharing', feats: ['screen'] },
   { cat: 'screen', key: 'PhoneAppSettings', feats: ['phone-screen'] },
   { cat: 'screen', key: 'ShareMouse', feats: ['sharemouse'] },
-  { cat: 'modules', key: 'modules', feats: ['calls', 'notifications'] },
   { cat: 'island', key: 'island', feats: ['island'] },
   { cat: 'sync', key: 'Automations', feats: ['automation', 'calendar'] },
-  { cat: 'clips', key: 'clipboard', feats: ['clip-history'] },
   { cat: 'clips', key: 'FilesSettings', feats: ['files'] },
   { cat: 'notes', key: 'NotesSettings', feats: ['notes'] },
   { cat: 'ai', key: 'AgentSettings', feats: ['agents'] },
@@ -503,7 +469,7 @@ export function searchPages(query: string, items: SettingsItem[], here: Set<stri
     if (!h.items.length) at(sectionPage(h.cat.id, items, here));
     for (const i of h.items) at(homeOf(i, here)).items.push(i);
   }
-  // a page whose own name is what was typed ("control screen") before one that only holds a setting like it
+  // a page whose own name is what was typed ("shared mouse") before one that only holds a setting like it
   const q = words(query), named = (p: string) => { const c = CATS.find((x) => x.id === p); return !!c && hits(q, c.label) ? 0 : 1; };
   return [...out.values()].sort((a, b) => named(a.page) - named(b.page));
 }

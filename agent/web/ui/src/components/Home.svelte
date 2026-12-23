@@ -20,7 +20,6 @@
   import DeviceTable from './homepage/DeviceTable.svelte';
   import Glance from './homepage/Glance.svelte';
   import Needs from './homepage/Needs.svelte';
-  import OtherDevices from './homepage/OtherDevices.svelte';
   import SetupBar from './homepage/SetupBar.svelte';
   import Stats from './homepage/Stats.svelte';
   import { agents, waiting } from '../lib/agentmsg.svelte';
@@ -33,7 +32,7 @@
   import { home } from '../lib/homelook.svelte';
   import { routineLog, watchRoutines } from '../lib/routinelog.svelte';
   import { recentRuns, showCard } from '../lib/routines';
-  import { barShows, barSteps, countHere, countLine, firstOpen } from '../lib/setupbar';
+  import { barShows, barSteps, countHere, countLine, firstOpen, someOff } from '../lib/setupbar';
   import { bar, loadBar, openBar } from '../lib/setupbar.svelte';
   import { host } from '../lib/session.svelte';
   import { allowLan, conn, devices, extra, live, mods, now, selfId } from '../lib/store.svelte';
@@ -108,7 +107,6 @@
         {:else if devStyle === 'rings'}<DeviceRings g={groups} />
         {:else if devStyle === 'line'}<DeviceLine g={groups} />
         {:else}<DeviceGroups g={groups} />{/if}
-        <OtherDevices list={groups.other} />
       {/if}
     </section>
   {/if}
@@ -127,7 +125,7 @@
   {/if}
   {#if barOn}
     <SetupBar {steps} />
-  {:else if guide.onboarded && bar.loaded && count.of > 0}<!-- not before the bar's state is read: no chip in its place for a moment -->
+  {:else if guide.onboarded && bar.loaded && someOff(count)}<!-- not before the bar's state is read: no chip in its place for a moment; none with every feature on -->
     <p class="fc"><button type="button" class="chip press" onclick={chip} title={firstOpen(steps, bar.state.seen) < steps.length ? 'Set up Orbithread' : 'Settings → Features'}><Icon name="toggle" size={14} /><span>{countLine(count)}</span><Icon name="chevron_right" size={14} /></button></p>
   {/if}
   <!-- each card goes with its feature (Settings → Features, lib/features.ts FEATURE_UI) -->
@@ -166,8 +164,8 @@
   .col { display: grid; gap: var(--hp-gap, 18px); min-width: 0; align-content: start; }
   .blk { min-width: 0; }
   .blk:empty { display: none; }
-  /* a rail beside the page (Overview: what needs you, what ran) */
-  .two .cols { grid-template-columns: minmax(0, 1fr) minmax(260px, 30%); }
+  /* a rail beside the page (Overview, Console: what needs you, shortcuts, what ran): wide enough that both columns carry the page */
+  .two .cols { grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); }
   /* a stage: the second column is the big one (Rings: the map) */
   .two.stage .cols { grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr); }
   .two.stage .rail { position: sticky; top: 12px; }

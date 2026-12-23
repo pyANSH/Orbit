@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unsafe"
 
@@ -157,6 +158,11 @@ func (w macWin) shareable() bool {
 		int(w.pid) != os.Getpid() && (w.title != "" || w.owner != "")
 }
 
+// own: one of Orbit's own windows that would be shareable but for that.
+func (w macWin) own() bool {
+	return w.id != 0 && w.layer == 0 && w.alpha > 0 && w.b.W >= winMinSide && w.b.H >= winMinSide && int(w.pid) == os.Getpid()
+}
+
 func (w macWin) name() string {
 	if w.title != "" {
 		return w.title
@@ -190,7 +196,16 @@ func currentLayout() (macLayout, bool) {
 }
 
 // ListWindows lists the apps' windows on screen, front to back, not Orbit's own.
-func ListWindows() ([]WindowInfo, error) {
+func ListWindows() ([]WindowInfo, error) { return listWindows(false) }
+
+// ListTestWindows is ListWindows with Orbit's own dashboard window (not the menu bar popover) where it is in the order:
+// a test session (PROTOCOL 66.2) may be testing Orbit itself.
+func ListTestWindows() ([]WindowInfo, error) { return listWindows(true) }
+
+// dashboardNumber is the dashboard window's window number (its CGWindowID; 0: closed), set on the main thread.
+var dashboardNumber atomic.Uint64
+
+func listWindows(withDashboard bool) ([]WindowInfo, error) {
 	if cgWinList() == nil {
 		return nil, ErrUnsupported
 	}
@@ -201,7 +216,7 @@ func ListWindows() ([]WindowInfo, error) {
 	var out []WindowInfo
 	icons := map[int32][]byte{}
 	for _, w := range cgWindows(winOnScreen|winNoDesktop, 0) {
-		if !w.shareable() {
+		if !w.shareable() && !(w.own() && ownWindowListed(uint64(w.id), dashboardNumber.Load(), withDashboard)) {
 			continue
 		}
 		icon, ok := icons[w.pid]

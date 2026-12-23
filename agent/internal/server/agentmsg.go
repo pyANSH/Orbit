@@ -93,10 +93,16 @@ type AgentMsg struct {
 	// get_answer tells it to go ahead with it; a permission question's hook denies with it.
 	Fallback string `json:"fallback,omitempty"`
 	// Open: the app's chat to go back to ("Open in T3 Code", agentopen.go): ids only, the link is built here
-	Open      *AgentOpen `json:"open,omitempty"`
-	pid       int        // questions from this PC's Orbit mcp: the agent's process (its parent), to wake it (agentwake.go)
-	delivered bool       // the agent read the answer (get_answer, or a wake)
-	askedCall bool       // a call was asked for (the escalation ladder: urgent), even if it didn't ring
+	Open *AgentOpen `json:"open,omitempty"`
+	// A form (agentform.go, PROTOCOL 67): its questions, and once answered one answer per question ("" = not
+	// answered: the answer came from an app without forms). Details is the agent's own text; Body, Options and
+	// AllowText are the first question's, for apps without forms.
+	Questions []AgentQuestion `json:"questions,omitempty"`
+	Answers   []string        `json:"answers,omitempty"`
+	Details   string          `json:"details,omitempty"`
+	pid       int             // questions from this PC's Orbit mcp: the agent's process (its parent), to wake it (agentwake.go)
+	delivered bool            // the agent read the answer (get_answer, or a wake)
+	askedCall bool            // a call was asked for (the escalation ladder: urgent), even if it didn't ring
 }
 
 type agentMsgs struct {
@@ -253,6 +259,8 @@ func (s *Server) linkAgentPost(w http.ResponseWriter, r *http.Request) {
 		App       string     `json:"app"`
 		PID       int        `json:"pid"`  // questions from this PC: the agent's process (Orbit mcp's parent), to wake it
 		Open      *AgentOpen `json:"open"` // any kind: the app's chat to go back to (agentopen.go), ids only
+
+		Questions []agentQuestionIn `json:"questions"` // questions: a form of several (agentform.go)
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 2*agentMaxBody)
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
@@ -279,14 +287,18 @@ func (s *Server) linkAgentPost(w http.ResponseWriter, r *http.Request) {
 		m.Body = cleanText(in.Body, agentMaxBody)
 	case "question":
 		m.Body = cleanText(in.Body, agentMaxText)
-		for _, o := range in.Options {
-			if o = cleanText(o, 60); o != "" && !slices.Contains(m.Options, o) && len(m.Options) < agentMaxOptions {
-				m.Options = append(m.Options, o)
-			}
-		}
+		m.Options = cleanOptions(in.Options)
 		// A typed answer is on unless the agent turns it off (allowText false with options): the call screen and the
 		// island always offer "Type an answer" next to the buttons.
 		m.AllowText = len(m.Options) == 0 || in.AllowText == nil || *in.AllowText
+		form, err := agentFormOf(in.Questions)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if m.Questions = form; form != nil {
+			agentFormFallback(m, s.cfg.Get().Name)
+		}
 		wait := agentDefaultWait
 		if in.Timeout > 0 {
 			wait = min(time.Duration(in.Timeout)*time.Second, agentMaxWait)
@@ -313,6 +325,10 @@ func (s *Server) linkAgentPost(w http.ResponseWriter, r *http.Request) {
 	call := in.Call || in.Urgent
 	if call && m.Kind != "question" {
 		writeErr(w, http.StatusBadRequest, "only a question can be a call")
+		return
+	}
+	if in.News && m.Questions != nil {
+		writeErr(w, http.StatusBadRequest, "news has no questions")
 		return
 	}
 	if in.News && !call {
@@ -489,7 +505,18 @@ func (s *Server) agentCard(m *AgentMsg) {
 			card.Title += " · " + w
 		}
 		card.Until = time.Now().Add(m.Expires.Sub(s.now())) // on the island's clock
+		if m.Questions != nil {
+			// A form needs every answer and a typed one may be wanted: the island has no room for that, so its
+			// card says how many questions and Answer opens the whole form on the page.
+			card.Text = fmt.Sprintf("asks %d questions: %s", len(m.Questions), m.Title)
+			if len(m.Questions) == 1 {
+				card.Text = "asks: " + m.Questions[0].Question
+			}
+		}
 		for i, o := range m.Options {
+			if m.Questions != nil {
+				break
+			}
 			if i == 4 { // the island wraps them in rows; more are on the full page (Open)
 				break
 			}
@@ -499,7 +526,11 @@ func (s *Server) agentCard(m *AgentMsg) {
 	if m.Open != nil && len(card.Buttons) <= 1 { // the island shows 3 buttons: Open in T3 Code only where it fits
 		card.Buttons = append(card.Buttons, platform.IslandButton{ID: "app", Label: m.Open.Label})
 	}
-	card.Buttons = append(card.Buttons, platform.IslandButton{ID: "open", Label: "Open", Primary: true})
+	open := platform.IslandButton{ID: "open", Label: "Open", Primary: true}
+	if m.Questions != nil {
+		open.Label = "Answer"
+	}
+	card.Buttons = append(card.Buttons, open)
 	id, opts := m.ID, slices.Clone(m.Options)
 	s.ShowCard(card, func(b string) {
 		switch b {
@@ -541,8 +572,13 @@ func (s *Server) agentToast(rest string) bool {
 
 var errAgentGone = errors.New("no such message")
 
-// agentSetAnswer answers an open question.
+// agentSetAnswer answers an open question (a form: its first question, as an app without forms does).
 func (s *Server) agentSetAnswer(id, answer, by string) (AgentMsg, error) {
+	return s.agentSetAnswers(id, answer, nil, by)
+}
+
+// agentSetAnswers answers an open question: a form with answers, one per question, or (nil) with answer alone.
+func (s *Server) agentSetAnswers(id, answer string, answers []string, by string) (AgentMsg, error) {
 	s.amsg.mu.Lock()
 	s.agentLocked()
 	m := s.agentFind(id)
@@ -558,7 +594,17 @@ func (s *Server) agentSetAnswer(id, answer, by string) (AgentMsg, error) {
 		return AgentMsg{}, fmt.Errorf("this question is %s", m.State)
 	}
 	answer = cleanText(answer, agentMaxText)
-	if answer == "" || !m.AllowText && !slices.Contains(m.Options, answer) {
+	switch {
+	case m.Questions != nil:
+		if err := agentFormAnswers(m, answers, answer); err != nil {
+			s.amsg.mu.Unlock()
+			return AgentMsg{}, err
+		}
+		answer = m.Answer
+	case answers != nil:
+		s.amsg.mu.Unlock()
+		return AgentMsg{}, errors.New("this question isn't a form: send one answer")
+	case answer == "" || !m.AllowText && !slices.Contains(m.Options, answer):
 		s.amsg.mu.Unlock()
 		return AgentMsg{}, errors.New("choose one of the answers")
 	}
@@ -655,7 +701,8 @@ func (s *Server) agentList(w http.ResponseWriter, r *http.Request) {
 	unread := 0
 	for i := len(a.list) - 1; i >= 0; i-- {
 		m := a.list[i]
-		out = append(out, agentMsgView{AgentMsg: *m, Speech: speech && m.Kind == "question" && m.State == "open"})
+		// a form is answered on its page, question by question: one spoken answer can't fill it
+		out = append(out, agentMsgView{AgentMsg: *m, Speech: speech && m.Kind == "question" && m.State == "open" && m.Questions == nil})
 		if !m.Read {
 			unread++
 		}
@@ -673,7 +720,8 @@ func peerName(r *http.Request) string {
 
 func (s *Server) agentAnswer(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Answer string `json:"answer"`
+		Answer  string   `json:"answer"`
+		Answers []string `json:"answers"` // a form: one per question, in order (PROTOCOL 67)
 	}
 	if !decode(w, r, &in) {
 		return
@@ -694,7 +742,7 @@ func (s *Server) agentAnswer(w http.ResponseWriter, r *http.Request) {
 	if p := peerOf(r); !p.Local && s.codingQuestion(r.PathValue("id")) && !s.permit(w, r, auth.PermCommands, cleanText(title, agentTitleMax)) {
 		return
 	}
-	m, err := s.agentSetAnswer(r.PathValue("id"), in.Answer, peerName(r))
+	m, err := s.agentSetAnswers(r.PathValue("id"), in.Answer, in.Answers, peerName(r))
 	switch {
 	case errors.Is(err, errAgentGone):
 		writeErr(w, http.StatusNotFound, err.Error())
@@ -964,10 +1012,11 @@ func (s *Server) agentRing(m AgentMsg) {
 	cfg := s.cfg.Get()
 	body := map[string]any{"id": m.ID, "pc": cfg.ID, "pcName": cfg.Name, "agent": m.Agent, "title": m.Title, "body": m.Body,
 		"reason": m.CallReason, "options": m.Options, "allowText": m.AllowText, "priority": m.Call == "priority", "alarm": m.Alarm,
-		"ring": max(m.Rings, 1), "expires": m.Expires, "speech": s.agentSpeechReady(), "news": m.News,
+		"ring": max(m.Rings, 1), "expires": m.Expires, "speech": s.agentSpeechReady() && m.Questions == nil, "news": m.News,
 		"waiting": s.agentWaiting(), // calls from other agents that ring after this one (agentbatch.go)
 		"project": m.Project, "branch": m.Branch, "app": m.App, "summary": m.Summary, "command": m.Command, "fallback": m.Fallback,
-		"approve": m.Tool != "" || s.codingQuestion(m.ID)} // the answer lets something run: a phone sends it only by a tap
+		"approve":   m.Tool != "" || s.codingQuestion(m.ID), // the answer lets something run: a phone sends it only by a tap
+		"questions": m.Questions}                            // a form (PROTOCOL 67): a phone that knows forms shows it; others the first question
 	for _, d := range s.phones() {
 		s.sendFor(s.newMsg(model.MsgAgentCall, d.ID, body), 30*time.Minute)
 	}

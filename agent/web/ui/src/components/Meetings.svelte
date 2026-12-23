@@ -5,12 +5,18 @@
   // one meeting opened beside the list (wide) or in its place (narrow): its notes, transcript, pictures and sound, and
   // what can be done to it. The meetings stay in Orbit Notes (Meetings/ and its database); Open in Notes edits them
   // there. The gear opens Meetings' settings. Live: the list again every few seconds while something happens to a
-  // meeting (a meeting on, a reading, notes being written), else now and then and on each vault change.
+  // meeting (a meeting on, a reading, notes being written), else now and then and on each vault change. Meeting
+  // routines (PROTOCOL 66, lib/meetroutines.ts): Add a recording, Start a test session, the Routines panel, each row's
+  // kind and hand-off, and Hand to routine in a meeting's menu; all hidden while Orbit has no routines (an older one).
   import '../lib/md.css';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import Ask from '../notes/Ask.svelte';
+  import GatedButton from './GatedButton.svelte'; // needs this computer's microphone permission (lib/gate.ts)
+  import { osNeed } from '../lib/gate.svelte';
   import Icon from './Icon.svelte';
   import Menu, { type Item } from './Menu.svelte';
+  import MeetingAdd from './MeetingAdd.svelte';
+  import MeetingRoutines from './MeetingRoutines.svelte';
   import Sheet from './Sheet.svelte';
   import { ApiError } from '../lib/api';
   import { esc, renderMarkdown } from '../lib/markdown';
@@ -18,6 +24,7 @@
   import { byDay, clock, firstLine, getMeeting, getMeetings, lengthWords, longDate, matches, nowWords, rowState, setLine, soundDate,
     whichMeeting, withWords, type Meeting, type RowState } from '../lib/meetings';
   import { toggleMeet } from '../lib/meetkeys';
+  import { cancelJob, cancellable, getRoutines, handTo, kindBadges, linkLabel, routineChip, type Routine } from '../lib/meetroutines';
   import { hereWay, markBroken, paperHtml, savePdf } from '../lib/notepdf';
   import { nextSpeed, soundPlayer, speedLabel } from '../lib/fileview';
   import { fileUrl, parentOf, shownProps, vault, vaultLive, type Note } from '../lib/notes.svelte';
@@ -37,6 +44,7 @@
   let listEl = $state<HTMLElement>(), searchEl = $state<HTMLInputElement>(), limit = 300;
   let timer: ReturnType<typeof setTimeout> | undefined, gone = false, armed = !!untrack(() => arg);
   const way = hereWay();
+  let routines = $state<Routine[]>([]), routinesOn = $state(false), adding = $state<'import' | 'test' | null>(null), routinesOpen = $state(false);
 
   const shown = $derived(list.filter((m) => matches(m, q)));
   const days = $derived(byDay(shown, new Date(now)));
@@ -74,6 +82,11 @@
     const lively = !!voice?.meeting.on || list.some((m) => m.recording || m.writing || (m.reading && !m.reading.ended));
     if (!gone) timer = setTimeout(load, lively ? 3000 : 20000);
   }
+  // the routines: for Hand to routine and the dialogs; none (and no routine buttons) from an Orbit without them
+  async function loadRoutines() {
+    try { routines = (await getRoutines()).routines; routinesOn = true; } catch (e) { if ((e as ApiError).status === 404) routinesOn = false; }
+  }
+  onMount(() => { loadRoutines(); });
   onMount(() => { load(); const vis = () => { if (!document.hidden) load(); }; document.addEventListener('visibilitychange', vis); return () => document.removeEventListener('visibilitychange', vis); });
   onDestroy(() => { gone = true; clearTimeout(timer); });
   // a vault change (notes written, a meeting renamed, deleted elsewhere): the list and the meeting open again
@@ -179,8 +192,13 @@
     else if (s.act === 'stop' || s.act === 'now') stop(m);
   };
   const actLabel: Record<NonNullable<RowState['act']>, string> = { notes: 'Write notes', continue: 'Continue', stop: 'Stop', now: 'Write notes now', again: 'Read again' };
+  const hand = (m: Meeting, r: Routine) => act(`hand:${m.id}`, () => handTo(m.id, r.id), `Handed to ‘${r.name}’`);
+  const cancelHand = (m: Meeting) => m.routine && act(`hand:${m.id}`, () => cancelJob(m.routine!.id), 'Hand-off cancelled');
+  const handable = $derived(cur && routinesOn && !cur.recording && cur.notes ? routines.filter((r) => r.on) : []);
   const menuItems = $derived<Item[]>(cur ? [
-    ...(cur.sound.length && !cur.recording ? [{ label: 'Delete the sound', icon: 'mic_off', run: () => dropSound(cur!) }] : []),
+    ...handable.map((r, i) => ({ label: r.name || 'Untitled routine', icon: 'send', head: i === 0 ? 'Hand to routine' : undefined, run: () => hand(cur!, r) })),
+    ...(cur.routine && cancellable(cur.routine.state) ? [{ label: 'Cancel the hand-off', icon: 'close', sep: handable.length > 0, run: () => cancelHand(cur!) }] : []),
+    ...(cur.sound.length && !cur.recording ? [{ label: 'Delete the sound', icon: 'mic_off', sep: handable.length > 0 || !!cur.routine, run: () => dropSound(cur!) }] : []),
     ...(!cur.recording ? [{ label: 'Delete the meeting', icon: 'trash', danger: true, sep: cur.sound.length > 0, run: () => drop(cur!) }] : []),
   ] : []);
 
@@ -210,7 +228,7 @@
   }
   // Esc: a picture shown large first, then the meeting open, then the search typed; else the page closes (App)
   function escKey(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || asking || menu || e.defaultPrevented) return;
+    if (e.key !== 'Escape' || asking || menu || adding || routinesOpen || e.defaultPrevented) return;
     if (big >= 0) { big = -1; }
     else if (selId) back();
     else if (q && document.activeElement === searchEl) q = '';
@@ -233,6 +251,7 @@
 
 <Sheet title="Meetings" full onback={narrowOne ? back : undefined}>
   {#snippet tools()}
+    {#if routinesOn}<button type="button" class="ib press" onclick={() => (routinesOpen = true)} aria-label="Routines" title="Routines: hand meetings to a coding agent"><Icon name="list_checks" /></button>{/if}
     <button type="button" class="ib press" onclick={() => openSheet('settings', 'voice-meeting')} aria-label="Meetings settings" title="Meetings settings"><Icon name="settings" /></button>
   {/snippet}
   <div class="mp" class:split={ui.wide && list.length > 0}>
@@ -244,14 +263,21 @@
               <span class="dot" class:rec={voice.meeting.recording === 'on' && !voice.meeting.paused} class:held={voice.meeting.paused} aria-hidden="true"></span>
               <span class="grow"><strong>{meet.title}</strong><small>{meet.line}</small></span>
               <span class="nb">
-                {#if voice.meeting.recording === 'asking'}<button type="button" class="btn sm primary press" disabled={!!busy} onclick={() => nowAct(() => recordMeeting(true), 'rec')}>Start recording</button>{/if}
+                {#if voice.meeting.recording === 'asking'}<GatedButton gate={osNeed('mic')} class="btn sm primary press" disabled={!!busy} onclick={() => nowAct(() => recordMeeting(true), 'rec')}>Start recording</GatedButton>{/if}
                 <button type="button" class="btn sm press" disabled={!!busy} onclick={() => nowAct(() => pauseMeeting(!voice!.meeting.paused), 'hold')}><Icon name={voice.meeting.paused ? 'play' : 'pause'} size={15} />{voice.meeting.paused ? 'Resume' : 'Pause'}</button>
                 <button type="button" class="btn sm press" disabled={!!busy} onclick={() => nowAct(() => setMeeting(false), 'end')}><Icon name="stop" size={15} />End</button>
               </span>
             {:else}
-              <button type="button" class="btn primary press" disabled={!!busy} onclick={start}><Icon name="mic" size={16} />Start a meeting</button>
+              <GatedButton gate={osNeed('mic')} class="btn primary press" disabled={!!busy} onclick={start}><Icon name="mic" size={16} />Start a meeting</GatedButton>
               {#if set}<small class="set">{set}</small>{/if}
             {/if}
+          </div>
+        {/if}
+        {#if routinesOn}
+          <div class="adds">
+            <button type="button" class="btn sm press" disabled={!!busy || !!voice?.meeting.on} onclick={() => (adding = 'test')} title="Talk while you test an app: issues are noted with screenshots"><Icon name="monitor" size={15} />Start a test session</button>
+            <button type="button" class="btn sm press" disabled={!!busy} onclick={() => (adding = 'import')} title="A recording of a meeting, or of someone testing"><Icon name="upload" size={15} />Add a recording</button>
+            <button type="button" class="btn sm ghost press" onclick={() => (routinesOpen = true)}><Icon name="list_checks" size={15} />Routines</button>
           </div>
         {/if}
         {#if all}<p class="all" role="status"><Icon name="list_checks" size={14} />{all}</p>{/if}
@@ -272,10 +298,11 @@
                   <button type="button" class="open press" data-id={m.id} aria-current={m.id === selId ? 'true' : undefined} onclick={() => open(m.id)}>
                     <span class="when"><b>{clock(m.start)}</b>{#if m.secs}<small>{lengthWords(m.secs)}</small>{/if}</span>
                     <span class="what">
-                      <strong>{m.title}</strong>
+                      <span class="tl"><strong>{m.title}</strong>{#each kindBadges(m) as b (b)}<span class="badge">{b}</span>{/each}</span>
                       {#if m.with.length}<small class="who">with {withWords(m.with)}</small>{/if}
                       {#if m.summary}<span class="sum">{firstLine(m.summary)}</span>{/if}
                       {#if st}<span class="st {st.tone}">{#if st.tone === 'busy'}<span class="spin" aria-hidden="true"></span>{/if}{st.text}</span>{/if}
+                      {#if m.routine}{@const c = routineChip(m.routine)}<span class="rchip {c.tone}" title={m.routine.routineName}><Icon name="send" size={12} />{c.text}{#if m.routine.routineName}<small>{m.routine.routineName}</small>{/if}</span>{/if}
                     </span>
                   </button>
                   {#if st?.act}<button type="button" class="btn sm press act" disabled={!!busy} onclick={() => rowAct(m, st)}>{actLabel[st.act]}</button>{/if}
@@ -289,7 +316,7 @@
           <div class="empty">
             <Icon name="users" size={34} stroke={1.5} />
             <p>{loadErr || 'No meetings yet. Start one, and its notes land here.'}</p>
-            {#if !voice}<button type="button" class="btn primary press" disabled={!!busy} onclick={start}><Icon name="mic" size={16} />Start a meeting</button>{/if}
+            {#if !voice}<GatedButton gate={osNeed('mic')} class="btn primary press" disabled={!!busy} onclick={start}><Icon name="mic" size={16} />Start a meeting</GatedButton>{/if}
           </div>
         {:else if list.length && !shown.length}
           <p class="none">No meeting matches “{q}”.</p>
@@ -303,7 +330,7 @@
         <header class="oh">
           <div class="grow">
             <h2 tabindex="-1">{cur.title}</h2>
-            <p class="meta">{longDate(cur.start)}{#if cur.secs}{` · ${lengthWords(cur.secs)}`}{/if}{#if cur.with.length}{` · with ${withWords(cur.with)}`}{/if}</p>
+            <p class="meta">{#each kindBadges(cur) as b (b)}<span class="badge">{b}</span>{/each}{longDate(cur.start)}{#if cur.secs}{` · ${lengthWords(cur.secs)}`}{/if}{#if cur.with.length}{` · with ${withWords(cur.with)}`}{/if}</p>
           </div>
           {#if menuItems.length}
             <button type="button" class="ib press" bind:this={menuBtn} onclick={() => (menu = !menu)} aria-label="More" title="More" aria-haspopup="menu" aria-expanded={menu}><Icon name="ellipsis" /></button>
@@ -312,6 +339,16 @@
 
         {#if curSt}<p class="st big {curSt.tone}">{#if curSt.tone === 'busy'}<span class="spin" aria-hidden="true"></span>{/if}<span class="grow">{curSt.text}</span>
           {#if curSt.act && curSt.act !== 'notes'}<button type="button" class="btn sm press" disabled={!!busy} onclick={() => rowAct(cur!, curSt!)}>{actLabel[curSt.act]}</button>{/if}</p>{/if}
+
+        {#if cur.routine}
+          {@const r = cur.routine}{@const c = routineChip(r)}
+          <div class="hand">
+            <p class="hl"><Icon name="send" size={15} /><span class="grow">Handed to <b>{r.routineName || 'a routine'}</b></span><span class="rchip {c.tone}">{c.text}</span>
+              {#if cancellable(r.state)}<button type="button" class="btn sm ghost press" disabled={!!busy} onclick={() => cancelHand(cur!)}>Cancel</button>{/if}</p>
+            {#if r.summary}<p class="hs">{r.summary}</p>{/if}
+            {#if r.links.length}<p class="hk">{#each r.links as l (l)}<a href={l} target="_blank" rel="noopener noreferrer"><Icon name="external" size={13} />{linkLabel(l)}</a>{/each}</p>{/if}
+          </div>
+        {/if}
 
         <div class="acts">
           {#if cur.recorded && cur.transcript && !cur.recording && !(cur.reading && !cur.reading.ended) && !cur.writing}
@@ -372,6 +409,8 @@
   </div>
 </Sheet>
 
+{#if adding}<MeetingAdd mode={adding} {routines} ondone={(said, id) => { adding = null; if (said) { toast(said); load().then(() => { if (id && list.some((m) => m.id === id)) open(id); }); } }} />{/if}
+{#if routinesOpen}<MeetingRoutines onclose={(changed) => { routinesOpen = false; loadRoutines(); if (changed) load(); }} />{/if}
 {#if menu && menuBtn}<Menu anchor={menuBtn} items={menuItems} onclose={() => (menu = false)} />{/if}
 {#if asking}<Ask title={asking.title} text={asking.text} ok={asking.ok} danger field={false} onanswer={asking.done} />{/if}
 {#if big >= 0 && pics[big]}
@@ -392,7 +431,7 @@
   .side { display: grid; gap: 10px; align-content: start; padding-top: 4px; }
 
   .now { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; padding: 14px; border-radius: var(--r-card); background: var(--surface); }
-  .now > .btn.primary { min-height: 40px; }
+  .now > :global(.btn.primary), .now > :global(.gated) > :global(.btn) { min-height: 40px; }
   .now .set { flex-basis: 100%; color: var(--muted); font-size: var(--fs-meta); }
   .now.on { background: color-mix(in srgb, var(--live) 9%, var(--surface)); }
   .now .grow { flex: 1; min-width: 140px; display: grid; gap: 2px; }
@@ -422,6 +461,24 @@
   .when small { color: var(--faint); font-size: 12px; }
   .what { display: grid; gap: 3px; min-width: 0; }
   .what strong { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tl { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .badge { flex: none; font-size: 11px; font-weight: 500; line-height: 1; padding: 3px 6px; border-radius: 6px; color: var(--muted); background: var(--raised); }
+  .meta .badge { margin-right: 6px; vertical-align: 1px; }
+  .rchip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); justify-self: start; }
+  .rchip small { color: var(--faint); font-size: 12px; }
+  .rchip small::before { content: '· '; }
+  .rchip.busy { color: var(--text); }
+  .rchip.warn { color: var(--warn); }
+  .rchip.ok { color: var(--ok); }
+  .adds { display: flex; flex-wrap: wrap; gap: 6px; }
+  .hand { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--surface); font-size: 13px; }
+  .hl { display: flex; align-items: center; gap: 8px; }
+  .hl .grow { flex: 1; min-width: 0; }
+  .hl b { font-weight: 600; }
+  .hs { color: var(--muted); line-height: 1.45; white-space: pre-line; }
+  .hk { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+  .hk a { display: inline-flex; align-items: center; gap: 5px; color: var(--live); text-decoration: none; }
+  .hk a:hover { text-decoration: underline; }
   .who { color: var(--muted); font-size: 12px; }
   .sum { color: var(--muted); font-size: 13px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .st { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }

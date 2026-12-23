@@ -36,8 +36,8 @@ const b = (id: BlockId, style: string, on = true): BlockSetting => ({ id, on, st
 /**
  * A look: the order, switches and styles it starts from (every section listed), and how the page is drawn.
  * surface: filled panels, or flat on the page with hairlines. side: the sections that move into a second column
- * beside the others once the page is at least sideMin px wide; stage: that column is the big one (Rings: the map),
- * else it is a narrow rail. span: Right now (with At a glance right after it) runs across both columns.
+ * beside the others once the page is at least sideMin px wide (Shortcuts go there too, so the page is filled across, not
+ * one full column beside an empty one); stage: that column is the big one (Rings: the map), else it is a rail. span: Right now (with At a glance right after it) runs across both columns.
  */
 export interface Look {
   id: string; label: string; about: string; surface: 'filled' | 'flat'; side: readonly BlockId[]; stage: boolean; sideMin: number; span: boolean;
@@ -46,7 +46,7 @@ export interface Look {
 
 export const LOOKS: readonly Look[] = [
   {
-    id: 'overview', label: 'Overview', about: 'Status, actions, every device', surface: 'filled', side: ['needs', 'routines'], stage: false, sideMin: 900, span: true,
+    id: 'overview', label: 'Overview', about: 'Status, actions, every device', surface: 'filled', side: ['needs', 'shortcuts', 'routines'], stage: false, sideMin: 900, span: true,
     blocks: [b('header', 'title'), b('summary', 'tiles'), b('needs', 'cards'), b('shortcuts', 'grid'), b('devices', 'groups'), b('routines', 'card')],
   },
   {
@@ -54,7 +54,7 @@ export const LOOKS: readonly Look[] = [
     blocks: [b('header', 'greeting'), b('needs', 'cards'), b('shortcuts', 'chips'), b('devices', 'line'), b('routines', 'card', false), b('summary', 'row', false)],
   },
   {
-    id: 'console', label: 'Console', about: 'Dense lists, exact numbers', surface: 'flat', side: [], stage: false, sideMin: 0, span: true,
+    id: 'console', label: 'Console', about: 'Dense lists, exact numbers', surface: 'flat', side: ['needs', 'shortcuts', 'routines'], stage: false, sideMin: 1000, span: true,
     blocks: [b('header', 'compact'), b('summary', 'row'), b('needs', 'cards'), b('devices', 'table'), b('shortcuts', 'chips'), b('routines', 'card')],
   },
   {

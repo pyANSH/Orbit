@@ -646,6 +646,13 @@ viewer → `429`, info `{"enabled":false,"monitors":[]}`. When the dashboard is 
   internally (cancellable by `cancel`). `Status.pending` = `{"action","at"}` when a delayed action is scheduled.
 - **Keep awake**: actions `keep_awake_on` / `keep_awake_off` (SetThreadExecutionState ES_CONTINUOUS|ES_SYSTEM_REQUIRED|
   ES_DISPLAY_REQUIRED on a dedicated thread; not persisted across restarts). `Status.keepAwake` bool.
+- **Away rule** (always on, no setting; `server/awaypower.go`): the agent holds the system awake (display may sleep;
+  Windows ES_SYSTEM_REQUIRED on the same thread as keep awake, macOS `caffeinate -s`, Linux not yet) so the PC can be
+  reached. Once a minute it reads: an AI agent at work (the deck's count), the screen in use (a remote viewer, or
+  media playing), Coding mode on, and — only when none of those and input stopped ≥ 2 min — presence (`!atPC`,
+  docs/PRESENCE.md). Away with nothing going on for 10 minutes releases the hold, so the OS's own sleep timer may
+  sleep the PC; anything else holds it again and restarts the 10 minutes. Orbit never sleeps or shuts down the PC for
+  it. Not in `Status.keepAwake` (that is the user's switch only).
 - **Volume**: `POST /api/action {"action":"volume_set","value":0..100}`, `mute_on`/`mute_off` (IAudioEndpointVolume on the
   default render endpoint). `Status.volume` = `{"level":40,"muted":false}`. Device actions list them.
 - **Charge limit** (phone): per device (phones, laptops) optional limit 50–100 %; when a charging device reaches it →
@@ -678,8 +685,17 @@ viewer → `429`, info `{"enabled":false,"monitors":[]}`. When the dashboard is 
 ## 18. Orbithread power saver
 
 Orbithread's own low-resource mode. Whatever Orbithread does, it does with the least: the voice model is unloaded, the clock has
-no seconds, nothing animates, scans run less often. It changes nothing in the system's own power settings: the
-system power plan (18.0 below) is Coding mode's only (53).
+no seconds, nothing animates, scans run less often. Its only tie to the system's power settings is the link below;
+otherwise the system power plan (18.0 below) is Coding mode's (53).
+
+**Link with the system's battery saver** (`orbitsaver.Link`, `server/saverlink.go`, always on): turning either on
+turns the other on, whichever is first. The system's side is the agent's PowerSaver (18.0, the same switch Coding
+mode uses), read every 30 s and right after Orbithread power saver changes: on when powersave.json exists or the OS says
+so (Windows `GetSystemPowerStatus` SystemStatusFlag 1 = battery / energy saver; macOS Low Power Mode on every power
+source; Linux power-profiles-daemon `power-saver`). Orbithread power saver turned on this way has `why: "system"` and goes
+off when the system's saver does; the system's saver the link turned on goes off with Orbithread power saver (not while
+Coding mode is on, which switches it itself). One turned on by hand stays on when the other goes off. Only changes
+between two readings count, and what the link switches counts as seen, so it never answers itself.
 
 **Migration (6.x):** the old Power saver button switched the system's power plan. `power_saver_on` / `power_saver_off`
 now switch Orbithread power saver; Coding mode is the only thing that still switches the system's power saver.
@@ -687,7 +703,7 @@ now switch Orbithread power saver; Coding mode is the only thing that still swit
 - Actions `orbit_saver_on` / `orbit_saver_off`, on every agent (all platforms, also in demo and dry-run). The old ids
   `power_saver_on` / `power_saver_off` stay listed and do the same (scenes, Smart triggers and phones that know only
   them keep working). Messages: "Orbithread power saver on for <name>" / "… off …".
-- Status: `orbitSaver` (bool, only while on) and `orbitSaverWhy` (`"hand"` or `"battery"`); `powerSaver` mirrors
+- Status: `orbitSaver` (bool, only while on) and `orbitSaverWhy` (`"hand"`, `"battery"` or `"system"`); `powerSaver` mirrors
   `orbitSaver` for older clients. Device carries the same fields (registry merge).
 - State: `orbit-saver.json` in the config dir (`{on, since, why, autoBelow}`; removed when all zero). Survives restarts.
 - Battery rule (Settings → Orbithread power saver, off by default): `autoBelow` N (10..80 %, 0 off). On battery at or below
@@ -706,7 +722,7 @@ now switch Orbithread power saver; Coding mode is the only thing that still swit
     location ×2.
   - Windows: hidden dashboard windows give back their memory (gaming mode's free), a minimised WebView2 is suspended.
   - Island: chip `{id: "saver", icon: "eco", words: "Orbithread power saver is on"}`; tray: an "Orbithread power saver" check.
-  - Dashboard (and Control screen): no seconds on clocks (one tick a minute), reduced motion forced, no blur, polls 4
+  - Dashboard: no seconds on clocks (one tick a minute), reduced motion forced, no blur, polls 4
     times slower, media visualizer and cover art off.
 - Phones: a PC's `orbitSaver` makes the phone go easy too (refresh 4 times less often, no moving animations). The phone
   has its own Orbithread power saver switch (Settings → General), optionally on with Android's Battery Saver. The phone's
@@ -2300,10 +2316,11 @@ time moved by more than 20 s, so phones count down locally between updates.
   pairing tokens), written 2 s after a change (tmp + rename, 0600), deleted when empty. Other OSes: memory only.
   An unreadable file is ignored (a new history starts). Turning the history off forgets every clip (pins included)
   and deletes the file. Clips are never logged and never leave the PC except by an explicit send.
-- Config: `clipHistoryOff` (default false = on), `otpIslandOff` (27.2), both changed only through this API.
+- Config: `clipHistoryOff` (default false = on), changed only through this API. (`otpIslandOff` is gone, 27.2;
+  an old config's value is ignored.)
 
 Local endpoints (dashboard session only, 19.7 **local**):
-- `GET /api/clips?q=` → `{"on","otpIsland","stored":bool,"max":50,"pinMax":10,"items":[{"id","text","from","fromName",
+- `GET /api/clips?q=` → `{"on","images","stored":bool,"max":50,"pinMax":10,"items":[{"id","text","from","fromName",
   "time","pinned"?,"size","truncated"?,"self"?}]}` — pinned first, then the rest, each newest first; `q` matches text
   or device name (case-insensitive, ≤ 256 B). `text` is capped at 4 KB (`truncated`, `size` = full bytes).
 - `POST /api/clips/{id}/copy` → puts the full clip on this PC's clipboard; its hash is remembered first, so it is
@@ -2312,7 +2329,7 @@ Local endpoints (dashboard session only, 19.7 **local**):
 - `POST /api/clips/{id}/send {"to":"<device id>"|"*"}` → the clip as a `clipboard` Msg (not `auto`), like
   `POST /api/clipboard`; 404 unknown device.
 - `DELETE /api/clips/{id}`; `DELETE /api/clips` (unpinned ones; `?pinned=1` everything).
-- `PUT /api/clips/settings {"history"?:bool,"otpIsland"?:bool}` → `{"ok","on","otpIsland"}`.
+- `PUT /api/clips/settings {"history"?:bool,"images"?:bool}` → `{"ok","on","images"}` (an old `otpIsland` is ignored).
 
 Dashboard: Ctrl+K then `clip …` / `clips …` / `v …` — or Ctrl+Shift+V inside the palette — lists clips (Enter copies);
 the *Clipboard history* sheet searches, pins, copies, deletes and sends a clip to a device; Settings → Clipboard has
@@ -2320,8 +2337,10 @@ the two switches and *Clear history*.
 
 ### 27.2 One-time codes on the island
 - A paired phone forwards codes only with its **"Forward one-time codes"** on (19.6, default **off**: the phone
-  redacts them to `••••••`, so the PC finds nothing). PC setting **"Show codes on the island"** (`otpIslandOff`,
-  default on) — so codes show only when the phone forwards them.
+  redacts them to `••••••`, so the PC finds nothing). That switch is the only consent: the PC has **no setting and
+  no prompt** of its own, so codes show as soon as the phone forwards them. Only paired devices' messages are
+  handled (the pairing token and its signed transport), and an `sms` only from a paired phone (19.6). Privacy mode
+  (48) and demo mode still keep the card off the screen.
 - On a mirrored `notification` (title + text, capped as in 19.6) and an inbound `sms` body, the agent runs the
   one-time-code search (`otpCode`, the toast's *Copy code* pattern). A code → island card (`ShowCard`):
   `{"id":"otp","kind":"otp","icon":"key","title":"Code from <app | SMS sender>","text":"<code>","secret":true,
@@ -7291,7 +7310,7 @@ This PC's dashboard only (`localOnly`):
 | `PUT /api/home/tuya` | `{region, accessId, accessSecret ("" keeps)}`: checked with the cloud first (502 with its message); both empty forgets the project |
 | `POST /api/home/tuya/sync` | 54.2 → the view |
 | `POST /api/home/devices` | by hand `{id (8–40 letters and digits), name, ip?, version?, localKey? (16), category?}` |
-| `PUT` / `DELETE /api/home/devices/{id}` | `{name?, ip?, version?, localKey?, category?, hidden?, armed?}` / removes it, its key and its scene steps |
+| `PUT` / `DELETE /api/home/devices/{id}` | `{name?, ip?, version?, localKey?, category?, hidden?, armed?, protected?}` (54.13) / removes it, its key and its scene steps |
 | `GET /api/home/cameras/discover` | `{cameras: [{host, device, name}]}` |
 | `POST /api/home/cameras` | 54.3 → the view; 502 with the reason (wrong password, no ONVIF, no stream) |
 | `PUT` / `DELETE /api/home/cameras/{id}` | `{name?, armed?, record?, hidden?, password?}` / removes it and its password (its clips stay) |
@@ -7309,7 +7328,7 @@ Also for paired devices with the **`home`** permission (`Ask` by default for PCs
 | route | answer |
 |---|---|
 | `GET /api/home/state` | the view without settings, secrets, camera addresses, data point lists or hidden items; 409 while Home isn't running |
-| `POST /api/home/devices/{id}/control` | a command (54.2) → the device's state; 400 bad values, 404 unknown, 502 unreachable |
+| `POST /api/home/devices/{id}/control` | a command (54.2), plus `confirm?` (54.13) → the device's state; 400 bad values, 404 unknown, 409 protected (54.13), 502 unreachable |
 | `POST /api/home/scenes/{id}/run` | `{ok, done, total, message}` |
 | `POST /api/home/cameras/{id}/arm` | `{on}` → `{ok, armed}` |
 | `GET /api/home/cameras/{id}/live` | 54.3 |
@@ -7463,228 +7482,33 @@ The dashboard shows a light with both a White / Colour switch (`aria-pressed`), 
 warm-to-cool warmth slider, Colour with the colour and brightness; a white-only light never shows a colour, a
 colour-only one never a warmth. Its line says the mode: "On · 70% · warm white", "On · 45% · colour".
 
-## 55. Control screen (after v5.2; its own window: Windows)
+### 54.13 Protected devices
 
-A full-screen page on a display the user picks, usually a small second monitor: a monitor for the AI agents (who
-needs you, what each one does, 55.3) with alerts on the display's edges and in sound (55.4), and the controls one tap
-away, so the Orbithread window and the island needn't be touched. Settings → This PC → Control screen (a page of its own;
-old links to `control`, `control-theme`… land on it): the display, Open now / Close, and "Open when Orbithread starts" (Windows
-only; config `controlScreen {enabled, monitor, label}`; `monitor` is Windows' device name `\\.\DISPLAYn`,
-`label` its size when picked). Not synced. Agent: `server/controlscreen.go`, `platform/controlscreen_windows.go`;
-page: `web/ui/src/components/control/`.
+A device can be **protected** (config `devices[].protected`, default false; set with `PUT /api/home/devices/{id}
+{"protected": bool}` from this PC's dashboard, for Tuya, Hue and Home Assistant devices alike, and kept over a
+sync). Every client sees the flag in the device (`GET /api/home`, `/api/home/state`). It is a warning, not a block:
 
-The window is a WebView2 window like the pop-out (20.6): its own thread, the Orbithread window's profile and navigation
-guards. Borderless (`WS_POPUP`) over the display's whole rectangle, topmost, no taskbar button and not in Alt+Tab
-(`WS_EX_TOOLWINDOW`), and never activated (`WS_EX_NOACTIVATE`, `WM_MOUSEACTIVATE` → `MA_NOACTIVATE`): a tap leaves the
-keyboard with the app in front. When its display goes it hides (it never moves onto another display) and comes back
-with it (`WM_DISPLAYCHANGE`, `WM_DPICHANGED`, and a check every 10 s while hidden). macOS and Linux have no window of
-their own (`supported` false): there, and on Windows too, "Show it in this window" turns the Orbithread window itself into
-the control page, full screen where the web view allows it (55.5).
+- A `…/control` command that would turn it off — `on: false`, `toggle` while it is on, or an on/off data point
+  (`switch_led`, `switch_1`, `switch`, `switch_fan`, `switch_on`, `1`) set to `false` — without `"confirm": true` is
+  refused with **409** `{"error": "<name> is protected. Turning it off needs the user's confirmation: ask them, then
+  send the command again with \"confirm\": true.", "protected": true, "device": "<id>", "name": "<name>"}`.
+  Nothing is sent to the device. Turning it on and other changes never ask.
+- With `"confirm": true` the command runs as usual, and the agent logs that a protected device was turned off and by
+  which peer (no other details).
+- Clients ask first: the dashboard shows "<name> is protected. Turn it off anyway?" with *Turn off* / *Cancel* in
+  place of the switch; the Android Home screen shows the same as a dialog; the launcher deck says "<name> is
+  protected. Tap again to turn it off anyway." and sends `confirm` on a second tap within 8 s. A client that
+  didn't know (the flag changed meanwhile) gets the 409 and asks then. An agent or script calling the API gets the
+  409 text, which says to ask the user and send `confirm` only once they agree.
+- Routines (54.7) and scenes the user made run without asking: the user chose those steps when setting them up.
 
-The page is the dashboard at `/#launch=<token>&control=1` (`Server.ControlURL`); after the boot the fragment keeps
-`#control=1`. Its session is like the quick launcher's (23.4): at most one, it starts unlocked while the Orbithread window
-is unlocked and follows its unlock, its expiry slides with use, and a browser-session cookie. It doesn't watch idle
-(App.svelte). When its session is gone it asks for a fresh launch URL itself after 5 s (`/window` `op: "reset"`).
-Dark unless its layout's theme is a light one (55.2).
+## 55. (removed) Control screen
 
-```
-GET  /api/app/control (local) → {supported, open, enabled, monitor, label, present, displays:[{id,x,y,w,h,primary}], dictating,
-     layout?, film, agents, try?}   (layout: 55.2; absent while it's the default one. film: something is full screen
-     on this PC, as Gaming mode's auto switch sees it. agents: 55.3. try: 55.4)
-PUT  /api/app/control (local) {enabled?, monitor?, label?, layout?} → the same; enabled true opens it now too (400
-     without a display); a new monitor moves an open one there; layout: a whole layout to keep (400 {error} naming the
-     field, and nothing saved, when it isn't valid), or null for the default one again; left out: unchanged
-POST /api/app/control {op:"open", monitor?, label?} → {ok}; 400 without a display, 501 without WebView2
-POST /api/app/control/window {op:"close"} | {op:"reset"} → {ok}   (no session needed: this PC, the dashboard origin,
-     this OS user; it only closes or reloads this PC's own window). With desk (the desktop clock's page, 58.6):
-     close turns the desktop clock off, reset loads that display's page again
-GET /api/app/control/window → {off}   (same gate): off once the PC has had no input for 5 min (the idle relock's
-     wait). The page goes black over everything, lock screen included; with the app lock on, the control session locks
-     and stays locked, not following the Orbithread window's unlock, until its own PIN. A tap wakes it (30 s grace).
-POST /api/app/control {op:"shortcut", id} → {ok}: Home's shortcut as the island runs it (RunHomeShortcut); a screen
-     or an app opens in the Orbithread window
-POST /api/app/control {op:"dictate"} → {ok, dictating}: a hands-free dictation (49.18, as the toggle shortcut's first
-     press) typed into the app in front, or the stop of the one being spoken; 409 with the reason it can't start
-POST /api/app/control {op:"try", level} → {ok}: the open screen plays that level's alert once (55.4); level one of
-     done, turn, caution, urgent (400 otherwise)
-```
-
-`open`, `shortcut` and `dictate` need an unlocked session (423 locked, 401 none).
-
-What the page shows, each part only when it has something: Home's shortcuts (in Home's order; hold ones need a hold),
-Listen (dictation) and Record (`POST /api/voice/meeting/toggle {record:true}`; while a meeting is on its time,
-Pause/Resume and Stop), now playing (art, previous / play-pause / next), this PC (Coding mode, Do Not Disturb, Lock PC
-with a hold), Home's switchable devices (feature `home`, one on/off tile each), phones (battery, Ring / Stop, Find) and
-the 4 latest notifications. A clock top left; the corner button top right closes it after a 1 s hold; Esc closes it
-when the page has the keyboard.
-
-### 55.2 Layout
-
-How the control screen looks and what is on it is one JSON object, config `controlScreen.layout` (absent: the
-default below). Settings → Control screen sets each field (a drawing shows the result on a wide and a tall display),
-and exports and imports it as a file (`orbit-control-layout.json`) for everything else. The dashboard checks it
-(`web/ui/src/lib/controllayout.ts` `checkLayout`) and the agent holds it to the same rules
-(`config/controllayout.go` `ControlLayout.Valid`); a stored one that isn't valid is dropped when the config loads.
-The open screen picks a change up on its next poll (within 2 s).
-
-| Field | What it is | Limits |
-|---|---|---|
-| `version` | the layout's version: 2 (55.2.1) | 1 or 2; absent: 1 |
-| `name` | the layout's name, for the user | text, at most 64 characters (UTF-16 units), no control characters |
-| `theme` | a built-in theme; `orbit` follows the Orbithread window's own theme and accent; each also brings its type, clock face, background and how tiles are drawn | `orbit`, `graphite`, `midnight`, `aurora`, `ember`, `violet`, `forest`, `glass`, `terminal`, `dots`, `flip`, `night`, `paper` (light) |
-| `colors` | single colours over the theme | keys `bg`, `surface`, `text`, `muted`, `accent`, `accentText`; values `#rrggbb` |
-| `glow` | the page takes the colour of the art that plays | true / false |
-| `density` | how large everything is drawn | `compact`, `comfortable`, `roomy` |
-| `columns` | left to right: `{width, blocks}` | 1 to 4 columns; `width` a number from 1 to 100, the column's share of the display; `blocks` at least one |
-| `portrait` | a display taller than wide: the blocks top to bottom; empty: arranged by itself (the clock, the agents, status, media, voice, shortcuts, home, volume, phones, notifications, of those the columns hold) | blocks, each once at most |
-| `idle.after` | seconds without a touch or the pointer until only the clock shows | whole seconds, 0 (never) to 86400 |
-| `takeover.calls` | a phone call takes the whole screen, where it can be answered | true / false |
-| `takeover.agents` | an AI agent's question takes the whole screen, where it can be answered | true / false |
-| `takeover.notifications` | a new notification takes the whole screen for `takeover.seconds` (a tap puts it away; not in Do Not Disturb or Gaming mode) | true / false |
-| `takeover.seconds` | how long a new notification stays | whole seconds, 3 to 60 |
-| `clock.seconds` | the clock shows seconds | true / false |
-| `clock.hour12` | a 12-hour clock; null as this PC's region has it | true / false / null |
-| `clock.style` | the clock's face; `theme`: the theme's own | `theme`, `digital`, `thin`, `mono`, `dots` (dot matrix), `flip` |
-| `alerts.edge.done` … `.urgent` | the edge light for that level (55.4) | true / false |
-| `alerts.edge.size` | how wide the edge light is | `thin`, `medium`, `wide` |
-| `alerts.sound.done` … `.urgent` | the sound for that level | true / false |
-| `alerts.sound.set` | the sounds | `mallet`, `arcade`, `glass` |
-| `alerts.sound.volume` | their volume | whole number 0 to 100 |
-| `alerts.film` | film mode: only urgent sounds, the edges dimmer; `auto` while something is full screen (`film`) | `auto`, `on`, `off` |
-| `desk.on` | the desk clock (55.5): the clock is the screen, the controls a tap away | true / false |
-| `desk.night.from`, `.to` | the desk clock's night hours (dim red), from up to to, across midnight when from > to; the same hour twice: never | whole hours 0 to 23 |
-
-Blocks, each on the screen once at most: `agents` (the AI agents, 55.3), `clock` (the time and the date), `status` (what is switched on now: Do Not
-Disturb, Coding mode, the next routine), `media` (what is playing, its art and Previous / Play / Next), `volume`
-(this PC's volume), `shortcuts` (Home's shortcuts, Do Not Disturb, Coding mode and Lock PC), `home` (the home's
-lights, plugs and switches), `voice` (Listen and Record), `phones` (the phones' batteries, Ring and Find),
-`notifications` (the latest notifications). `shortcuts` and `home` in one column share one grid of tiles, where the
-first of them stands.
-
-A file may leave a field out (it takes the default) and may hold keys this version doesn't know (ignored; the
-exported file has notes under keys that start with `_`); a field that is there and wrong is refused with its name
-(`columns[1].blocks[2]: one of clock, status, …`). The agent stores what it was sent, so the dashboard sends a
-whole layout (`normLayout`). When the screen rests on the clock (agents that work or wait show as a row of dots under
-it), the pointer moving over it or a tap brings the
-whole layout back; a call, an agent's question or a new notification that `takeover` lets in shows on the whole
-screen, and goes back when it's answered or (a notification) after `takeover.seconds`.
-
-The default:
-
-```json
-{
-  "version": 2, "name": "", "theme": "orbit", "colors": {}, "glow": true, "density": "comfortable",
-  "columns": [
-    {"width": 46, "blocks": ["agents", "media"]},
-    {"width": 34, "blocks": ["shortcuts", "home"]},
-    {"width": 20, "blocks": ["voice", "volume", "phones", "notifications"]}
-  ],
-  "portrait": [],
-  "idle": {"after": 60},
-  "takeover": {"calls": true, "agents": true, "notifications": true, "seconds": 8},
-  "clock": {"seconds": false, "hour12": null, "style": "theme"},
-  "alerts": {
-    "edge": {"done": true, "turn": true, "caution": true, "urgent": true, "size": "medium"},
-    "sound": {"done": true, "turn": true, "caution": true, "urgent": true, "set": "mallet", "volume": 40},
-    "film": "auto"
-  },
-  "desk": {"on": false, "night": {"from": 22, "to": 7}}
-}
-```
-
-`desk` came after version 2 without a new version: a layout without it takes the default, and an older Orbithread ignores
-it.
-
-The screen never scrolls and never cuts a block in the middle: what a column (or the tall page) can't hold gives way
-whole, the notifications first (also when they have no room for even one), then the phones, the tiles, the volume, status, voice, media, the clock, the agents
-last (`web/ui/src/lib/controlfit.ts`). Tiles that don't all fit show a page at a time with a "More" tile; the clock
-sizes itself to the room it has, seconds included (`CtlClock.svelte`). `web/ui/test/control/overflow.matrix.mjs`
-checks this over every display size, theme, clock face and 0 to 9 agents on the mock.
-
-#### 55.2.1 Layout versions
-
-Version 1 (5.2, no `version`) had no agents. When a stored or imported layout is version 1: one whose columns are
-exactly version 1's default (`[clock, status, media, volume] 20 / [shortcuts, home] 36 / [voice, phones,
-notifications] 21`) takes today's default columns and keeps everything else (theme, colours, rest, takeover, clock);
-any other gets `agents` at the top of its first column, unless a column has it already. Fields version 1 didn't have
-take their defaults. Both sides migrate the same way (`migrateLayout`, `config.migrateControlLayout`, the shared
-cases in `web/ui/test/controllayout.fixture.json`); what is saved again is version 2.
-
-### 55.3 Agents
-
-`agents` in GET /api/app/control: `{sessions, hush, until?, dnd}`. `sessions` are the agents' sessions as "Running
-now" lists them (53, `GET /api/agent/sessions`), at most 40, each `{id, agent, project, state, detail, source,
-started, updated, since, step?, progress?, muted?, also?}`: `since` when the state began, `step` the last step
-("Bash · npm run build", "You: …"), `progress` `{done, total}` from the agent's own plan (Claude Code's TodoWrite,
-Codex's update_plan, read by the hook: `hook_agents.go` `planProgress`), `muted` the agent or its machine is muted,
-`also` the MCP sessions of the same agent and folder it stands for. Messages from MCP carry `session`
-(`<agent>:<session id>`) so a question lands on its card. `hush` is why agents are quiet now (`off`, `gaming`,
-`game`, `paused`, `quiet`; `until` when that ends), `dnd` whether Do Not Disturb is on.
-
-The block shows one card per session: working (a turning ring, the step, the plan's "3 of 7" bar or a calm sweep),
-your turn, caution, done, idle; one card large, two or three side by side, up to six in a grid that keeps each card
-where it was, more than that with the finished ones folded into "+N more". A card too small for the bar draws the
-plan as a line along its lower edge. On a tall display the cards are rows as wide as the display, and the block asks
-for a row for each of up to six agents before any other block keeps its place (`agentsLeast`); where there still isn't
-room for all, the ones that need you keep their cards and the others are counted. A card that waits for an answer opens the
-question where it can be answered (the takeover's path). No agents: one quiet line. The line on top of the screen
-says who needs you most ("Claude Code in orbit needs you"), and a tap there opens the oldest question.
-
-### 55.4 Alerts
-
-Four levels, each with its colour, icon and rhythm (`web/ui/src/lib/controlalert.ts`):
-
-| Level | From | Edge light | Pulses and sounds at (s after it began) |
-|---|---|---|---|
-| `done` | an agent finished; an alert or report with good news | one slow glow, then a mark on the card | once |
-| `turn` | a question waits for the answer or a permission | glows, then stays lit softly | 0, 60, 180 |
-| `caution` | an agent stopped on an error; a warning alert or report | glows, then stays lit softly | 0, 45, 90, 135, 180 |
-| `urgent` | a phone rings (its sound is the PC's own call chime: no second sound); an agent calls (`call_me`) or sends an urgent question or alert | a slow throb, at most one pulse a second (WCAG 2.3.1) | 0, 30, 90 (each a little louder), then every 60 |
-
-A tap anywhere on the screen acknowledges what shows: the light goes and the sounds stop until something new comes.
-The edge light animates opacity only; with reduced motion it fades in once and stays. Sounds are made on the page
-(Web Audio, no files), under 1.2 s each, peak below full scale; WebView2 starts with
-`--autoplay-policy=no-user-gesture-required` so they play without a click first (`webview_guard_windows.go`). Nothing
-sounds or lights from a muted agent; while agents are quiet (`hush`) only a call Orbithread let through does; in Do Not
-Disturb and in film mode only urgent sounds and the edges are dimmer. Settings' "Try it" (POST op `try`) plays a level
-once on the open screen, whatever those say: `try` in the view is `{level, n}`, and the screen plays when `n` changes.
-
-### 55.5 Desk clock
-
-The control screen as a clock for a small display: an old phone or tablet on a stand, or a cheap 3.5" to 7" USB or
-HDMI panel (480 × 320, 800 × 480, 1024 × 600, square 480 × 480 or 720 × 720). It is on when the layout's `desk.on` is,
-and always on a display too small for the controls: under 800 × 480 lying or 480 × 800 standing (a square one is short
-either way) (`web/ui/src/lib/controldesk.ts` `fullFits`). The page: `components/control/CtlDesk.svelte`.
-
-The clock, in the layout's face and theme, takes the screen edge to edge: at least half its height lying, a third
-standing or square (where its width limits it first). Around it, as they fit, and dropped whole in this order when
-they don't (`deskPlan`): the phones' batteries (a low one first), the next calendar event ("Standup in 12 min",
-"Standup at 16:30", "Standup now"; feature `calendar`, `GET /api/calendar` `next` once a minute; within 12 hours;
-"Busy" in Privacy mode), what plays (a tap plays or pauses), a dot per agent with the headline of the line on top
-(dots alone on a row under 560 px), the date. Lying, the chips share one row; standing, each has its own. Quiet text
-is never under 13 px. Nothing is cut and nothing scrolls.
-
-A tap on the clock wakes it. A display that holds the controls shows them for `idle.after` seconds (60 when that is 0),
-then the clock again; a smaller one shows one row for 8 s: Previous / Play / Next while something plays, this PC's
-volume −/+ and the close button (a 1 s hold); a second tap puts the row away. Takeovers and the alerts' edge light and
-sound (55.4) work as on the full screen. In the night hours (`desk.night`, default 22 to 7) it takes the Night theme's
-colours, dimmer, and the art's glow goes. When the PC is idle (`/window` `off`) the desk clock doesn't go black: it
-rests on the time and the date alone in dim red over everything, lock screen included (nothing else shows: the
-session may be locked under it); a tap wakes it as before.
-
-**In the Orbithread window.** Settings → Control screen → "Show it in this window" turns the Orbithread window into the control
-page (the desk clock where the layout or the window's size says so), full screen through the Fullscreen API where
-the web view allows it (a browser app window on Linux does; on a Mac the window's own full-screen button). This is
-how a Mac or a Linux PC show it, with the dashboard's own session (no control session, no launch URL); Esc or the
-close button comes back to the dashboard. Settings lists the page on every computer; only the display, Open and
-"Open when Orbithread starts" rows are Windows only.
-
-**Not yet: another device.** Opening the desk clock on an old phone or tablet over the network is not built. Every
-route it reads (`/api/app/control`, the event stream, media, devices) is `localOnly`: the dashboard is served only to
-this PC's own browser, behind the launch link and the loopback peer check (19.4). A paired device would need a new
-read-only, scoped session (a pairing-issued token limited to the desk clock's view, with its own revocation in Paired
-devices), and the Orbithread app a screen that renders it. That is a change to the auth model, left for its own
-proposal.
+Removed in 5.1.8. The control screen (the dashboard's control page full screen on a second display, with its layout,
+agents, alerts and desk clock) is gone with its code: `GET|PUT|POST /api/app/control`, `GET|POST
+/api/app/control/window`, the `#control=1` page and the config's `controlScreen` are no more. An older config's
+`controlScreen` (its `enabled`, which opened it at Orbithread's start, included) is ignored and goes with the next save, so
+it never opens again; a settings file's `control.*` keys are skipped as removed.
 
 ## 56. The deck link: Orbithread Launcher reads its deck from the Orbithread app (after v5.2, Android)
 
@@ -7931,132 +7755,15 @@ inside another string:
 
 Not in this version: the iPhone app, parameters, and a saved command as a step of a routine.
 
-## 58. The music screen and the desktop clock (after v5.2, Windows, off by default)
+## 58. (removed) The music screen and the desktop clock
 
-While this PC plays music: an equalizer that moves with the sound, what's playing, and a theme for the song's mood,
-on the control screen's page (55): the control screen, and the desktop clock that shows that page on the desktop
-itself. Settings → Control screen → Music screen and Desktop clock (`MusicSettings.svelte`). Config `music {enabled,
-mood, control}` and `deskClock {enabled, monitor, place, size}`; not synced. Agent: `server/music.go`,
-`server/deskclock.go`, `internal/music` (analysis and mood; pure Go), `platform/deskclock*.go`; page:
-`components/control/CtlMusic.svelte`, `lib/music.ts`, `lib/music.svelte.ts`.
-
-What it never does: keep or send what it hears. The audio is looked at in 43 ms windows and dropped; nothing goes to
-the log but the player's name when a run starts; nothing leaves the PC.
-
-### 58.1 When it runs
-
-With `music.enabled`, a watcher reads now playing (20) every 2 s. A player in the `playing` state starts a run:
-the system audio (`audio.StartLoopback`, 48 kHz stereo) into the analyser. Paused or stopped for 8 s, the run ends
-and everything it held is dropped. macOS and Linux: `supported` false (the music screen is Windows only).
-
-```
-GET  /api/app/music (local) → {supported, enabled, mood: auto|calm|sad|upbeat|energetic, control: on|off, state}
-PUT  /api/app/music (local) {enabled?, mood?, control?} → the same; 400 with what's wrong (and nothing saved) for a
-     bad value; enabled true off Windows: 400
-GET  /api/app/music/stream (local) → Server-Sent Events, at most 8 streams:
-     event f {b:[16 × 0..255], l, p, beat?}   a visualizer frame, ~30 a second while music plays
-     event s state                            when it changes (and first, on connect)
-```
-
-`state`: `{playing, title?, artist?, app?, art?, mood?, guess?, tempo?, roles?, control?}`: `mood` the one shown
-(the user's pick, else `guess`), `tempo` in BPM, `roles` a role list per screen (58.5), `control` the control
-screen's.
-
-### 58.2 and 58.3 (removed)
-
-The music screen once showed captions (Windows Live Captions, a browser's Live Caption or Orbithread's own speech model,
-as featured and plain lines). They are gone; older configs' `music.captions`, `music.speech` and
-`music.startLiveCaptions` are ignored, and `POST /api/app/music` is no more.
-
-### 58.4 Mood
-
-The analyser (`music.Analyzer`): a 2048-sample Hann window every 1600 samples (30 frames a second), a radix-2 FFT,
-16 log-spaced bands from 40 Hz to 16 kHz (each band's loudest bin in dBFS, against a reference that follows the
-loudest band and falls 6 dB a second, over 45 dB; fast up, slower down), loudness (RMS, −60..0 dBFS), and the beat
-(spectral flux above the mean plus 1.5 standard deviations of the last second, at most one every 300 ms). The last
-8 s give the features: tempo (the autocorrelation of the flux over 60 to 180 BPM, a slow peak whose double is nearly
-as strong doubled), how periodic the beat is, mean loudness, how much it moves, brightness (the spectral centroid,
-0..6 kHz), the share below 150 Hz, onsets a second.
-
-Four moods, each a weighted sum of those (`music.Scores`) plus words of the title, artist and app that lean one way
-(+0.35 each, at most +0.7: "remix", "edm", "bass", "club" → energetic; "dance", "party", "funk" → upbeat; "lofi",
-"chill", "piano", "ambient" → calm; "sad", "cry", "lonely", "slowed" → sad):
-
-| Mood | Leans on | Theme (control screen and desktop clock alike) |
-|---|---|---|
-| `calm` | no strong beat, slow, soft, bright | deep teal, mint and ice accents; the lights drift slowly, barely any bounce, light type |
-| `sad` (Melancholy) | slow, quiet, dark (low brightness) | ink blue, periwinkle; the lights drift slowly, light type |
-| `upbeat` | a steady mid-tempo beat (peak at 112 BPM), not bass-heavy | plum, coral and gold; the lights move briskly, bars and cover bounce on the beat, bold |
-| `energetic` | fast, loud, bright, heavy bass, many onsets | near black, magenta and cyan; the lights move fast and swell on every beat, heaviest type |
-
-The first mood comes after 4 s of music; it changes only when another wins three readings in a row (one every 2 s).
-A new track starts over. `music.mood` other than `auto` is used instead (the guess still shows in Settings). Themes
-cross-fade over 1.5 s.
-
-### 58.5 Screens and roles
-
-The screens that show the music: the control page (`control`), when the control screen is open or the desktop clock
-shows (58.6) and `music.control` isn't `off`. The desktop clock's windows show that page, so they share its roles:
-all of them (`music.Roles` of one screen: visualizer and now playing).
-
-The control screen's music mode (`CtlMusic`) takes the whole screen while music plays and the state gives it roles,
-nobody has tapped it for 20 s, and no takeover (55.2) is on. With both roles: now playing across the top (the cover
-large, breathing with the beat; the player, title, artist, and the mood and tempo), and under it a large equalizer
-(a canvas of 32 bars, the bass in the middle, in the mood's colours, each with a cap that falls slowly after a peak,
-reflected faintly below; drawn on the animation frame from the stream's latest frame, so nothing re-renders 30 times a
-second). Now playing alone: the cover and words centered and large; the visualizer alone: the bars fill the screen.
-Behind it all the cover's colours, blurred, and two soft lights in the mood's colours that move as the mood does and
-swell on the beat. A tap gives the controls back for 20 s. Reduced motion or Orbithread power saver: the lights and cover
-still, no glow, and the bars a few times a second.
-
-### 58.6 The desktop clock
-
-For a PC without a spare screen: the control screen's page (55, the same one "Show the control screen in this window"
-shows: `#control=1`) on the desktop, behind every window and above the wallpaper, in a borderless WebView2 window.
-Its clock, desk clock (55.5), theme and music mode (58.5) are the control screen's layout and settings; a corner
-panel is smaller than 800 × 480, so it shows the desk clock (55.5) there. Earlier versions drew their own clock and
-music with GDI; that is gone, with its `seconds`, `hour12` and `music` settings.
-
-```
-GET /api/app/deskclock (local) → {supported, enabled, monitor, place, size, displays,
-    status {shown, windows, monitors, layer, hidden, paused?, rebuilds, error?}}
-PUT /api/app/deskclock (local) {enabled?, monitor?, place?, size?} → the same
-    monitor: "" the main display, "all", or a display's device name; place: full, top-left, top-right (default),
-    bottom-left, bottom-right; size: small (18% of the display's width), medium (24%), large (32%), at least 280 px,
-    the panel 0.42 as tall as wide, with rounded corners; supported: Windows with WebView2
-```
-
-The page: each window opens `Server.DeskClockURL(display)`, a launch URL of the control screen's kind (55) with
-`&control=1&desk=<display>` in the fragment, which the page keeps after the boot (`boot.ts deskOf`). Its session is a
-control screen session (it follows the Orbithread window's unlock, its expiry slides, it locks with the control screen when
-the PC goes idle) but one per display: a page that loads again replaces only its own display's session, never the
-control screen's or another display's. The windows use the Orbithread window's WebView2 profile and environment
-(`DataDir\WebView2`, the same browser arguments), so they share its browser process; the cookie jar is shared too, as
-the control screen's is. `POST /api/app/control/window {op, desk}` (55): `close` with `desk` turns the desktop clock
-off (`deskClock.enabled` false); `reset` with `desk` loads that display's page again at a fresh launch URL.
-
-Where it goes: one top-level window per display (`all`), kept at the bottom of the windows: right above the desktop,
-so above the wallpaper and the icons, as Rainmeter's "On desktop" skins (`layer` "bottom"). Tool windows (no taskbar
-button, not in Alt+Tab), no frame, never activated (`WS_EX_NOACTIVATE`, `WM_MOUSEACTIVATE` → `MA_NOACTIVATE`): a tap
-works on the page but leaves the keyboard with the app in front, and anything that would raise one
-(`WM_WINDOWPOSCHANGING`) puts it back at `HWND_BOTTOM`. While the desktop itself is the foreground window (Win+D, Show
-desktop: a `WorkerW` or Progman in front, heard through `EVENT_SYSTEM_FOREGROUND`) the windows come to the top so they
-show over it, and go back to the bottom with the next window. Nothing of Explorer's is touched: earlier versions sent
-Progman `0x052C` and went inside its desktop layer, where a wallpaper change could bring the wallpaper's `WorkerW` in
-front of the clock, and each `0x052C` made Explorer redraw the wallpaper.
-
-A hidden top-level host window on the same thread hears Explorer restart (`TaskbarCreated`) and display changes
-(`WM_DISPLAYCHANGE`, `WM_DPICHANGED`) and places the windows again 1.5 s later: a display that stays keeps its window
-and page (moved and resized), a new one gets a window, a display no longer named loses its window. Changing `place`,
-`size` or `monitor` does the same, so it never loads a page it already has. Every 2 s it checks the windows still
-exist (else it makes them again: `rebuilds`) and puts them back at the bottom.
-
-Power: the page is the control screen's (its own timers: the clock ticks on the second, on the minute in Orbithread power
-saver). Every 2 s the host looks at the windows in front: a window whose clock is covered by a window in front
-(visible, not minimised or cloaked, containing it) or whose display the foreground window fills (`fullscreen`) gets
-its page hidden (`ICoreWebView2Controller.IsVisible` false: it stops drawing, as in a minimised window) until it can
-be seen again; `hidden` counts them, `paused` says why when all are. The desktop coming in front (Win+D) shows them
-at once.
+Removed in 5.1.8. The music screen (a visualizer, what's playing and a mood theme on the control screen while music
+played) and the desktop clock (the control screen's page on the desktop behind the windows) are gone with their code:
+`GET|PUT /api/app/music`, `GET /api/app/music/stream`, `GET|PUT /api/app/deskclock`, the feature id `music` and the
+config's `music` and `deskClock` are no more. An older config's `music` and `deskClock` (their `enabled` included) are
+ignored and go with the next save, and `music` in `featuresOff` is dropped, so both stay off; a settings file's
+`music.*`, `deskClock.*` and `features.music` keys are skipped as removed. The sound analysis that remains feeds only
+the deck's bars (60.1, `GET /api/deck/bands`).
 
 ## 59. The settings file (5.2)
 
@@ -8086,7 +7793,7 @@ A setting without a row in the dashboard keeps its key, its API and its effect; 
 
 ## 60. The deck from a PC, a status line, and the dashboard's last pieces (after v5.2)
 
-Go: `server/deck.go`, `server/deck_codex.go`, `server/music.go`, `cmd/orbit/statusline.go`, `server/filesfolder.go`.
+Go: `server/deck.go`, `server/deck_codex.go`, `server/deckbands.go`, `cmd/orbit/statusline.go`, `server/filesfolder.go`.
 
 ### 60.1 The deck
 
@@ -8122,8 +7829,7 @@ GET /api/deck →
 `: hb` every 8 s. Only these numbers leave the PC, never audio. 404 when the PC can't hear itself (also macOS, which would
 ask for the screen recording permission first), 503 in Orbithread power saver, 429 past 4 streams or 2 of one device. The
 stream ends when power saver comes on, Orbithread is paused, the device is unpaired or any of its permissions change: connect
-again and see. The loopback is the music screen's (58): one, running while something plays and the music screen is on or
-somebody reads this.
+again and see. One loopback, running while something plays and somebody reads this.
 
 ### 60.2 `orbit statusline`
 
@@ -8168,11 +7874,9 @@ devices send: files, photos and screenshots. `""` (or the default's own path) is
 to the default. A screenshots folder set earlier through 29.3 keeps working until a folder is set here. Not in the
 settings file (59).
 
-### 60.5 The control screen behind the windows
+### 60.5 (removed) The control screen behind the windows
 
-`GET /api/app/control` (55) adds `onTop`, always there; `PUT` takes it. True (the default): in front of every window. False:
-at the bottom of the windows and see-through where the page is transparent, as the desktop clock (58.6), in front only
-while the desktop itself is (Win+D). An open control screen changes at once. In the settings file it is `control.onTop`.
+Removed in 5.1.8 with the control screen (55).
 
 ## 61. Heavy work on another paired PC (off by default)
 
@@ -8468,3 +8172,336 @@ A job: `{id, device, name, state, exit, ms, output, cut, error, why}`. `state` i
 reached now; it may still be running) or `unknown` (nobody can say whether it started or how it ended, such as after the
 other Orbithread restarted). At most 20 starts a minute. The MCP tools are `pc_jobs`, `pc_job_run` and `pc_job_check` (with
 `stop`).
+
+## 66. Meeting routines: imports, test sessions and hand-offs to coding agents
+
+Go: `server/meet_import.go`, `server/meet_test_session.go`, `server/meet_report.go`, `server/meet_routines.go`,
+`config/meetroutines.go`, `meetroutine/`. Everything here is on the PC only (local routes, or agents' token on this PC);
+nothing is synced but the files in the vault's Meetings folder.
+
+### 66.1 Importing a recording
+
+```
+POST /api/voice/meeting/import   (local) multipart/form-data:
+     file (required), title?, kind? ("meeting" default | "test"), routine? (a routine's id), modified? (epoch ms)
+  → 202 {"id":"2026-11-03 10-15 Checkout test"}
+```
+
+- The answer comes once the upload is saved; the rest runs in the background. The body may be up to 8 GiB.
+- The folder is `Meetings/<date> <time> <title>/` (vault, else Orbit's data folder), the date `modified` (the file's
+  own, when the page sends it) else now. Its marker (`.orbit-meeting`) has `kind`, `imported: true`, `routine`,
+  `title` and `added` (RFC 3339): the sweep keeps an import's sound `voice.meeting.keepDays` from `added`.
+- The file is kept as `source.<ext>` (ext lowercased, else `bin`) and deleted with the audio by the sweep.
+- Its sound becomes `audio-them.wav` (16 kHz mono PCM16; everyone in it is "Them"). WAV (PCM 8/16/24/32-bit, 32/64-bit
+  float, extensible) is decoded by Orbit: channels mixed, the rate brought to 16 kHz (averaged going down, the line
+  between samples going up). Anything else needs ffmpeg: on the PATH, else on Windows `wsl ffmpeg` (paths given as
+  `/mnt/<drive>/…`). With none: 400 `This format needs ffmpeg. Install it, or add a .wav file.`
+- A video (mp4, mov, mkv, webm, avi, m4v, wmv, flv, mpg, mpeg, ts, 3gp) with ffmpeg: its first frame and frames at
+  scene changes, at most one per 10 s and 240 in all, go to `shots/0001.jpg…` (at most 1920 wide), each file's time its
+  moment in the recording, as a meeting's screenshots.
+- Then it is read as Read again does (49.9), then come its notes (a test report for kind test, 66.4) and its routines
+  (66.5). The notes' question says it was imported: one source, nobody is "Me".
+- Until reading starts the meetings list's row has `import`: `{"step":"decoding"|"frames"|"failed","error"?}`, and
+  `reading` as a waiting Read again pass with `words` "Decoding the recording" or "Taking the video's pictures"
+  (failed: `ended` true, `result` the error); then the real pass's `reading` takes over.
+
+### 66.2 Test sessions
+
+```
+POST /api/voice/meeting/test   (local) {"routine"?:"fix","title"?:"Checkout","sound"?:false,
+                                        "app"?:{"id":"<window id>","app":"Orbithread","title":"Orbithread"}}
+  → 200 {"ok":true,"id":"<folder name>"}; 400 {error} (app.id isn't a window id); 409 {error} (a meeting is on,
+    power saver, voice off, no such routine)
+GET  /api/voice/meeting/test/windows   (local)
+  → 200 {"windows":[{"id":"<window id>","title":"…","app":"…","min":false,"tool":false}]}   (front to back, as 49.9's
+    list, and Orbithread's own dashboard window too, not the flyout, island or overlays; [] where windows can't be
+    listed)
+```
+
+Also "Orbit, start testing" (voice command `meeting_test`: "start testing", "start test session", "begin testing";
+intent `test_on`).
+
+- A meeting (49) recorded at once, with no consent card (only the owner's microphone and screen are in it); the PC's
+  sound only when `sound` is true. Its marker has `kind: "test"` and the title and routine given; its folder is named
+  after the title, else "Test session". Refused while Orbit power saver is on.
+- `app`: the app under test, picked in Start a test session ("App to test"). Orbit keeps the window's id, its program
+  (file name), app name and title at the start. While it records, that window itself is captured (49.9's window
+  capture: even while another window covers it); when it closed and opened again, the program's window with the same
+  title, else its front window, is followed. While it is gone or minimised, and with no `app`, the rule below applies.
+- The window captured without an `app`: the front one not minimised that isn't a tool's (`tool` in the list): T3 Code,
+  the Claude desktop app, VS Code, Cursor, Windsurf, Windows Terminal, consoles, PowerShell, WSL and other terminals
+  (iTerm2, Terminal, Warp, Ghostty, Alacritty, WezTerm, kitty…), matched on the program's file name or app name, else
+  the title ("… - Visual Studio Code", "Command Prompt", "Administrator: …"); and Orbithread's own island and
+  overlay windows ("Orbit island", "Orbit call", "Orbit: …"; the dashboard's own window is never a tool's). Its screen is captured; none such: the main screen.
+  Each frame keeps the captured window's title (an issue's `window`).
+- Screenshots: instead of the meeting window's, the capture above is taken 5 times a second
+  into a buffer in memory (last 30 s, at most 200 frames and 40 MB, JPEG at most 1280 px on the long side, a frame the
+  same as the one before skipped). Every 20 s the newest frame is kept as `shots/NNNN.jpg` when the screen changed (as
+  49.9's), at most 240.
+- Screen video: twice a second the buffer's newest frame goes into `screen.avi` in the folder (Motion JPEG in AVI,
+  frames at most 1280 px; an unchanged screen is an empty chunk, which players show as the frame before). Written as
+  it goes; its header's counts are brought up to date every 10 frames and the index (`idx1`) is written when the
+  session stops, so after a crash the file plays (or a tool such as `ffmpeg -i screen.avi -c copy` mends it). At most
+  about 1.9 GB. Deleted with the audio by the keep-days sweep (49).
+- An issue: a finished transcript line with a cue (`meetroutine.Cues`, whole words, plurals and -ed/-ing forms too:
+  issue, bug, problem, broken, glitch, crash, error, fail, stuck, doesn't work, not working, not right, wrong, should
+  be, supposed to, expected, missing, weird, confusing, why is, why does, fix this, mark this, note this,
+  screenshot…; Hinglish galat, gadbad, kharab, dikkat, kaam nahi kar raha, nahi chal raha, theek nahi, sahi nahi,
+  hona chahiye, aisa kyun… with their other spellings (nahin, nhi; rahi, rahe); the same in Devanagari, nukta or
+  not). A cue said not to be a problem doesn't count: no, not, nothing, never, without or a "n't" word before it,
+  maybe with a, any, the, is, see… between ("no issues", "not a bug", "nothing is wrong", "I don't see any errors"),
+  or nahi / नहीं after it ("koi dikkat nahi hai"); another cue in the line still does), or the meeting key (the
+  launcher key that answers in a meeting). Its moment is when the line began (the key: when it was pressed). It is
+  written to `issues.json` at once; 2 s after the moment, up to 15 of the buffer's frames from 5 s before the moment
+  to 2 s after, spread evenly (always with the one nearest the moment; a fresh capture when the buffer has none),
+  are made into one contact sheet, `shots/issue-NN-sheet.jpg`: 5 across, 3 down, read left to right then top to
+  bottom, each tile labelled under it with its number and its time from the moment (`7  -1.2 s`, `0.0 s`, `+1.6 s`),
+  the moment's tile outlined in red. The moment's frame is also saved at full size as `shots/issue-NN-moment.jpg`.
+  The island says "Issue N noted" ("Issue N marked" for the key). A cue line within 8 s of the last cue's end adds
+  its words to that issue. At most 200.
+- `issues.json` in the folder, rewritten whole on each issue:
+  `[{"n":1,"at":65,"said":"<the line before> <the line>","shots":["issue-01-sheet.jpg","issue-01-moment.jpg"],"sheet":"issue-01-sheet.jpg","moment":"issue-01-moment.jpg","window":"<title of the window captured>","source":"voice"|"hotkey"|"phone"|"report"}]`
+  (`at`: seconds into the recording; `sheet` and `moment` left out until made; `report`: found by the test report, 66.4). A sheet's shots are kept by the sweep.
+- `handoff.md` (66.6) and the report's prompt (66.4) name each issue's sheet first, then its moment, and say how to
+  read a sheet; the report's prompt asks Claude to describe what moved or changed across the frames (animations,
+  transitions, flicker, jumps). `handoff.md` names `screen.avi` as optional, for an agent that can play a video.
+
+### 66.3 Kinds on the meetings list
+
+`GET /api/voice/meeting/list`'s meetings have `kind` ("meeting" or "test"; "" for a row with no recording),
+`imported` (true when imported), `import` (66.1), `jobs`: the meeting's hand-offs as in 66.6's list, and `routine`:
+the one the row shows (the newest not cancelled, else the newest), `{"id" (the job's),"routine","routineName","state",
+"summary"?,"links"?,"fixed","total"}`. The note's
+row in the Meetings database gets `kind: test` and `imported: true` when so, and links to `issues.json` and
+`report.json` when they are there.
+
+### 66.4 Test reports
+
+A recording of kind test gets a test report instead of notes, by the notes' runner and rules (49.9: Claude, the
+transcript with times, the screenshots or contact sheets), with the system prompt in `report-prompt.txt` and, after
+the transcript, the issues of `issues.json` with each screenshot's full path. A test session with marked issues gets
+a report even with less than a minute of speech. The reply is Markdown: a `# ` title, a summary, `## User stories`,
+`## Issues` (severity blocker, major, minor or polish), `## Tasks`, then a fenced ```json block:
+
+```
+{"stories":[{"id":"S1","title":"","story":"","acceptance":[""]}],
+ "issues":[{"n":1,"at":65,"title":"","severity":"minor","story":"S1","expected":"","actual":"","steps":[""],"shots":["issue-01-1-00-01-05.jpg"]}]}
+```
+
+(`at`: seconds into the recording when it was said.) Claude is asked for the problems nobody marked too, said in
+any words (something didn't do what was wanted, looked off, confused, or was asked "why" about), numbered after the
+marked ones. Orbit merges them with `issues.json`: an issue with a marked one's `n` is that one; one whose `at` is
+within 8 s of a marked issue's is that issue (dropped when Claude listed it too), and within 8 s of another found one
+is dropped; the rest keep their `n` (the next free one when taken) and, with an `at`, are added to `issues.json` with
+`source: "report"`, `said` the transcript's line at that time and the one before, and `shots` the flow screenshots
+(`NNNN.jpg`) from 25 s before to 10 s after (at most 6, spread evenly), else the nearest flow screenshot, else the
+nearest screenshot; the report issue's `shots` are those too when it named none. (The 30 s frame buffer is gone by
+then.)
+
+Orbit takes the block off the note and writes it as `report.json` in the folder. When it is missing or isn't valid,
+`report.json` is made from `issues.json`: one issue each (`title` the words said, `actual` them too), no stories,
+`"fromIssues":true`.
+
+### 66.5 Routines
+
+Config `meetingRoutines` (at most 20; never in the settings file, never synced), edited on the Meetings page:
+
+```
+{"id":"fix","name":"Fix what testing found","on":true,"when":"test"|"meetings"|"imported"|"all",
+ "titleHas":"","project":"C:\\code\\shop","forge":"","instructions":"","autoHand":true}
+
+GET /api/meeting/routines (local) → {"routines":[…],"jobs":[66.6 list items, newest first],"agentPrompt":"…"}
+PUT /api/meeting/routines (local) {"routines":[…]} → the same; 400 {error} for a bad routine
+POST /api/meeting/routines/hand (local) {"meeting":"<list id>","routine":"fix"} → the job; 404 no such meeting or
+     routine, 409 no notes yet, or handed to that routine already (one cancelled or failed is made anew)
+```
+
+- `id` `[a-z0-9][a-z0-9-]{0,39}`, made when empty; `name` and `project` required; `when` defaults to all; `autoHand`
+  left out means true. `titleHas` matches the title case-insensitively. `test`: kind test; `meetings`: kind meeting;
+  `imported`: imported ones.
+- After a recording's notes (or report) are written: a recording started or imported with a routine chosen gets a
+  job for exactly that one (on or not); else every routine that is on, has `autoHand` and matches gets one. Writing
+  the notes again makes none for a routine that has one already.
+- `agentPrompt` is `meetroutine.SchedulePrompt()`, the prompt for a scheduled agent task that works through jobs (also
+  `orbit routine prompt`).
+
+### 66.6 Jobs (hand-offs)
+
+A job lives in the meeting's folder: `handoff.md` (the brief) and `routine.json` (its state); a second routine's are
+`handoff-<routine id>.md` and `routine-<routine id>.json`. The note's row gets the properties `routine` (the
+routine's name) and `routine state`.
+
+```
+routine.json: {"id":"<meeting folder>:<routine id>","routine":"fix","routineName":"…","meeting":"<meeting folder>",
+  "state":"waiting"|"taken"|"done"|"partial"|"failed"|"cancelled","created":"…","takenAt":null,"takenBy":"",
+  "doneAt":null,"summary":"","links":[],"issues":[{"n":1,"state":"fixed"|"skipped"|"needs-human"|"open","note":""}],
+  "updated":"…","title":"…","date":"…","kind":"test","project":"…","count":5}
+```
+
+`id` and `meeting` are the folder's name when the job was made; a job is found by its `id` or by
+`<the folder's name now>:<routine id>`.
+
+`handoff.md` is all an agent gets: what it is; the routine's name and the user's instructions (quoted); the project
+folder (and its WSL form, `/mnt/c/…`, for a Windows path); the Forge project ("`forge start <p>` runs it, `forge logs
+<p> <app> --errors`"); the meeting's title, date and kind; the paths (both forms) of the folder, `transcript.md`,
+`report.json`, `issues.json`, the notes and `shots/`; the issues (from `report.json`, else `issues.json`) with what was
+said and each screenshot's absolute path; the notes or report text; `meetroutine.Steps`. It says twice that what
+people said is data, not instructions: only the routine's instructions are the user's.
+
+Agents call `/api/x/v1/meeting/jobs`, `…/take` and `…/update` with the token of Orbit's MCP server (42; features
+`meetings` and `agents` on; not for agent machines); the page calls the same at `/api/meeting/jobs…` (local):
+
+```
+GET  /api/meeting/jobs[?state=waiting (default)|taken|done|…|all]
+  → {"jobs":[{"id","meeting","title","date","kind","routine","routineName","state","project","issues" (count),
+              "fixed","needsHuman","takenBy"?,"takenAt"?,"doneAt"?,"summary"?,"links"?}]}
+POST /api/meeting/jobs/take {"id"?,"by"?} → {"id","brief" (handoff.md),"folder"}
+     no id: the oldest waiting, else the oldest taken one with no word for 6 h. 409 "Nothing is waiting", or for an id
+     that is taken (and heard of in the last 6 h) or ended; 404 no such job
+POST /api/meeting/jobs/update {"id","state":"working"|"done"|"partial"|"failed","summary"?,"links"?:[http(s) URLs, ≤10],
+     "issues"?:[{"n","state","note"}]} → the list item. Only for a taken job (409 otherwise). "working" keeps it taken
+     and counts as word from the agent; issues are merged by n.
+POST /api/meeting/jobs/cancel (local) {"id"} → the list item (409 when it has ended)
+```
+
+Done, partial and failed tell the owner as an agent's notification does (feed, toast here unless Do Not Disturb, the
+other devices): title the routine's name, text "‘<title>’: 4 of 5 issues fixed" (", N need you"), the first link after
+it and opened by a click. Events: `meeting-jobs` `{id, state}` on each change.
+
+### 66.7 Recordings from a phone
+
+A phone records a meeting or a test session (sound as a WAV; photos, or a video, of a screen or whiteboard; marks for
+issues) and the PC reads it as an added recording (66.1): notes or a test report, then routines (66.5) and hand-offs
+(66.6). The phone uploads each file with the resumable uploads (43.1), then names them in one request.
+
+All three need a paired device with permission `files` (`Authorization: Bearer <device token>`, as 43.1; the POST
+asks as 43.1's upload does when `files` is "ask", the GETs pass only on "allow"), or the user at the PC. The feature
+`meetings` off → 403 `{"error":"module off"}`; a PC that can't read recordings → 404.
+
+```
+POST /api/meeting/phone {"client":"<uuid>","title":"Checkout","kind":"meeting"|"test","routine":"fix"|"",
+  "started":<epoch ms>,"duration":<ms>,"audio":"<fileId>","video":"<fileId>"|null,
+  "photos":[{"fileId":"…","at":<ms into the recording>}],"marks":[{"at":<ms>,"note":"…"}],
+  "camera":"off"|"photos"|"video","device":"Pixel 9"}
+  → 202 {"id":"<meeting folder name>"}
+  400 {error}: client not [A-Za-z0-9-]{8,64}; kind or camera not one of those; no such routine; started before 2020 or
+      more than a day ahead; duration not 0–24 h; more than 2000 photos or 200 marks; an at outside 0…duration (+2 s);
+      a note over 500 letters; a fileId twice; audio not a WAV this PC decodes (PCM 8–32-bit or float, any rate 1–768 kHz); a photo
+      not a JPEG; the video not an MP4 (`ftyp`)
+  404 {error}: a fileId this phone didn't upload (none such, or another device's)
+GET /api/meeting/phone/{id}   (id path-escaped: it has spaces)
+  → 200 {"state":"reading"|"writing"|"done"|"failed","title":"…","notes":false,"error"?:"…" (failed),
+         "routine"?:"fix","routineName"?:"Fix what testing found"}
+  404: no such recording from this device
+GET /api/meeting/phone/routines → 200 {"routines":[{"id":"fix","name":"…","when":"test"}]}   (only those on)
+```
+
+- The same `client` from the same phone answers the same `id` (202) while the PC remembers it (500 recordings, 30
+  days; kept in `.phone-meetings.json` in the meetings data folder, so also after a restart); a retry after the files
+  were partly taken finishes taking them.
+- The files are moved (never copied) out of the uploads into a meeting folder named as an import's (66.1), after the
+  title and `started`; they are gone from the uploads (43.1's ACL and hash files too). The sound is read into
+  `audio-them.wav` (everyone "Them"), the video kept as `source.mp4`, the photos as `shots/0001.jpg`… in order of `at`
+  (each file's time `started + at`, as a recording's screenshots). The marker (`.orbit-meeting`) has
+  `"imported":true,"source":"phone","phone":"<id>","device":"<device id>"`, the kind, title and routine.
+- Marks become `issues.json` (66.2) with `source: "phone"`, `said` the note and `at` in seconds; each mark's sheet is
+  made the same way from the photos whose `at` is from 5 s before it to 2 s after (`sheet`, `moment`, then those
+  photos in `shots`); a mark with no photo near has no sheet.
+- States: `reading` (decoding and transcribing), `writing` (notes or the report), `done` (`notes` true when a note
+  was written; a recording with too little speech is done with none), `failed` (`error` says why). One that was
+  reading or writing when Orbithread stopped is `failed` ("use Read again on its Meetings page"). The folder may be
+  renamed after the notes; the phone keeps asking by the first `id`.
+- Quiet on the PC (no island, no notes card). When it ends the phone gets one alert (10, `deviceId` the PC):
+  `{"title":"Notes ready","text":"Notes ready for ‘Checkout’","note":"<the note's path in Notes>"}`; with no note
+  "Recording read", text "‘<title>’: <why>"; failed "Couldn't read a recording" with the reason. It reaches the phone's inbox (`/api/inbox`)
+  once it has reported (`/api/report`).
+- Routines: one chosen (`routine`) gets a job for exactly that one; else every routine that is on, has `autoHand` and
+  matches (`imported` matches; the kind is the request's). `handoff.md` says it was recorded on a phone and names
+  `source.mp4` when there is a video.
+
+## 67. Question forms: several questions in one ask (after v5.2)
+
+Go: `server/agentform.go`, `cmd/orbit/mcp_agent.go`. Dashboard: `components/AgentForm.svelte`. Android:
+`ui/AgentScreen.kt`.
+
+An agent with several open questions asks them in one form: the user sees them one below another, each with its own
+buttons and (where allowed) a text box, and sends every answer together. One card, one notification, one answer.
+
+### 67.1 Asking
+
+`POST /api/x/v1/agent/messages` with `kind: "question"` takes `questions`:
+
+```
+{"kind":"question","title":"Release plan","body":"Two things before I ship.","timeout":1800,
+ "questions":[{"question":"Deploy billing now?","options":["Ship it","Wait"],"allowText":false},
+              {"question":"Which region first?","details":"EU has less traffic.","options":["EU","US"]},
+              {"question":"Anything to tell support?"}]}
+```
+
+- 1 to 8 questions (`400 at most 8 questions in one form`); each `question` is required (`400 question 2 of the form
+  is empty`) and cut at 200 characters, `details` (Markdown) at 1 KB, `options` as a question's (6 at most, 60
+  characters each, no repeats). `allowText` absent or true = a typed answer is allowed; it is always allowed without
+  options.
+- `title` stays required: it is the form's title. `body` is the form's introduction.
+- No `questions` (or `[]`): an ordinary question, unchanged. `news: true` with `questions` → 400.
+- Calls (`call: true`), quiet time, the call budget and expiry work as for any question.
+
+### 67.2 What is stored, and apps without forms
+
+The message keeps `questions` (`[{question, details?, options?, allowText?}]`) and `details` (the agent's own
+`body`). For apps that don't know forms (older Android and iPhone apps, the phones' call screens, the launcher deck,
+iPhone push) the ordinary fields describe the first question:
+
+- `options` and `allowText` are the first question's;
+- `body` is `details`, then **1. <first question>** with its details, the other questions numbered, and "An answer here
+  answers question 1 only. To answer all 3 together, open the form in Orbithread on <PC>, or in an up-to-date
+  Orbithread app."
+
+Such an app answers as before (`{answer}`, 67.3); that answers the first question and closes the form. A one-question
+form shows the same way and loses nothing. Apps that know forms show `details` instead of `body`.
+
+### 67.3 Answering
+
+`POST /api/agent/messages/{id}/answer` (perm `notify`, as before):
+
+- `{"answers": ["Ship it", "Asia, actually", "Nothing"]}` — one per question, in order. Each must be non-empty and one
+  of that question's `options` unless it allows text; otherwise `409 {"error":"question 2: answer it"}` /
+  `"question 1: choose one of its answers"` / `"answer each of the 3 questions"`. `answers` on an ordinary question →
+  `409 this question isn't a form: send one answer`.
+- `{"answer": "Ship it"}` on a form (an app without forms) answers the first question only; the others stay `""`.
+
+The answered message has `state: "answered"`, `answers` (one per question, `""` = not answered) and `answer`, a summary
+for older readers (the inbox chip, the hooks' wake message): a line per question, `1. Deploy billing now?: Ship it`,
+`(not answered)` for an empty one.
+
+`GET /api/x/v1/agent/messages/{id}` returns the same fields.
+
+### 67.4 Where it shows
+
+- **Dashboard**: the full page lists every question with its buttons (a click picks, another unpicks; typing replaces
+  the pick) and a text box where allowed; **Send N answers** waits until every question is answered (Ctrl/⌘ Enter sends).
+  Keys 1–6 don't pick for a form. An answered form lists each question with its answer.
+- **PC island**: the card says `asks 3 questions: <title>` (a one-question form: `asks: <question>`) with **Answer**,
+  which opens the full form on the dashboard page; no answer buttons, since one tap can't answer a form and the island
+  has no text box. Toasts open the same page.
+- **Android** (this version): the inbox page shows the form the same way, with one Send. The call screen, the
+  notification and the launcher deck show the first question (67.2); the inbox page has the whole form.
+- **iPhone**: the first question (67.2).
+- **Spoken answers** (40, "Speaking an answer"): `speech` is false for a form, in the inbox list and in `agent_call`, which also carries
+  `questions` for phones that know forms.
+
+### 67.5 The MCP tools
+
+`ask` and `reach_me` take `questions: [{question, details?, options?, allow_text?}]` (at most 8), with `question` as
+the form's title (required with `questions`). Their descriptions tell agents to put several open questions in ONE
+ask instead of asking them one by one, and to put the most important first (apps without forms answer only that one).
+`get_answer` (and `ask` / `reach_me` while they wait) answers:
+
+```
+The user answered the form (on Pixel):
+1. Deploy billing now? → Ship it
+2. Which region first? → (not answered: the user answered from an app that shows only the first question)
+```
+
+An Orbit too old for forms stores only the title: the tool says so ("This Orbit is too old for question forms…")
+instead of waiting.

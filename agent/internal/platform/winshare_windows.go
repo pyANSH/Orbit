@@ -83,18 +83,37 @@ func topWindows() ([]uintptr, error) {
 
 // ListWindows returns the windows Alt+Tab shows, front to back, without Orbit's own. Asks every window for its
 // icon (at most 2 × 50 ms each for a busy one, nothing for a hung one); app names and icons are cached.
-func ListWindows() ([]WindowInfo, error) {
+func ListWindows() ([]WindowInfo, error) { return listWindows(false) }
+
+// ListTestWindows is ListWindows with Orbit's own dashboard window (not the flyout) where it is in the order: a test
+// session (PROTOCOL 66.2) may be testing Orbit itself.
+func ListTestWindows() ([]WindowInfo, error) { return listWindows(true) }
+
+// dashboardHWND is the dashboard's main window (0: closed, or the tray flyout).
+func dashboardHWND() uint64 {
+	win.Lock()
+	defer win.Unlock()
+	if win.flyMode {
+		return 0
+	}
+	return uint64(win.hwnd)
+}
+
+func listWindows(withDashboard bool) ([]WindowInfo, error) {
 	hwnds, err := topWindows()
 	if err != nil {
 		return nil, err
 	}
-	self := windows.GetCurrentProcessId()
+	self, dash := windows.GetCurrentProcessId(), uint64(0)
+	if withDashboard {
+		dash = dashboardHWND()
+	}
 	out := []WindowInfo{}
 	for _, h := range hwnds {
 		if len(out) == maxShareWindows {
 			break
 		}
-		if !altTabWindow(h) || windowPID(h) == self {
+		if !altTabWindow(h) || windowPID(h) == self && !ownWindowListed(uint64(h), dash, withDashboard) {
 			continue
 		}
 		title := WindowTitle(uint64(h))

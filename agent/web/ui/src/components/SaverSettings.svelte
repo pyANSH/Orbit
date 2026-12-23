@@ -22,8 +22,8 @@
   <h3 class="label">Orbithread itself</h3>
   <div class="group">
     <div class="row" id="s-saver"><Icon name="eco" /><span class="grow">Orbithread power saver
-      <small>Orbithread uses as little as it can: voice, meetings and animations pause, and it looks around less often. Your apps stay as they are.</small>
-      {#if v.on}<small class="on">On{v.since ? ` since ${since(v.since)}` : ''}{v.why === 'battery' ? ', for the low battery' : ''}.</small>{/if}
+      <small>Orbithread uses as little as it can: voice, meetings and animations pause, and it looks around less often. It turns on with the system's battery saver, and turns that on too.</small>
+      {#if v.on}<small class="on">On{v.since ? ` since ${since(v.since)}` : ''}{v.why === 'battery' ? ', for the low battery' : v.why === 'system' ? ", with the system's battery saver" : ''}.</small>{/if}
       {#if v.waiting.length}<small>{v.waiting.length} recorded {v.waiting.length === 1 ? 'meeting waits' : 'meetings wait'} for it to end, to be written up.</small>{/if}</span>
       <button type="button" class="switch" role="switch" aria-checked={v.on} aria-label="Orbithread power saver" disabled={saver.busy}
         onclick={() => set({ on: !v.on }, v.on ? 'Orbithread power saver off' : 'Orbithread power saver on')}></button></div>

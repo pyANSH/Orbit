@@ -7,16 +7,19 @@ import { api } from './api';
 import { featureIds } from './features';
 import { leftWords, readingOne, type Reading } from './meetnotes';
 import { meetAuto } from './meetauto';
+import { meetingRoutineOf, type MeetingRoutine } from './meetroutines';
 import type { VoiceMeeting } from './voice';
 
 // Meeting is one of the list's meetings (see server/voice_meeting_list.go): id is what the meeting routes take;
 // note and folder are vault paths ('' none, or not in the vault); recorded: Orbit recorded it (false: a row of the
 // Meetings database alone, as an import leaves it); secs: its length (0 unknown); sound: its audio files' names, kept
-// until soundUntil ('' kept); kept: a Read again that stopped part way.
+// until soundUntil ('' kept); kept: a Read again that stopped part way. kind: a meeting or a test session; imported: an
+// added recording; routine: its hand-off to a meeting routine (lib/meetroutines.ts), null none.
 export interface Meeting {
   id: string; recorded: boolean; note: string; folder: string; start: string; secs: number; title: string; call: string;
   with: string[]; summary: string; notes: boolean; transcript: boolean; shots: number; pictures: string[]; sound: string[];
   soundUntil: string; recording: boolean; writing: boolean; failed: string; reading: Reading | null; kept: { done: number; total: number } | null;
+  kind: 'meeting' | 'test'; imported: boolean; routine: MeetingRoutine | null;
 }
 export interface MeetingList { meetings: Meeting[]; total: number; more: boolean; model: { id: string; name: string } }
 
@@ -36,6 +39,7 @@ export function meetingOne(raw: unknown): Meeting | null {
     transcript: o.transcript === true, shots: num(o.shots), pictures: strs(o.pictures), sound: strs(o.sound), soundUntil: str(o.soundUntil),
     recording: o.recording === true, writing: o.writing === true, failed: str(o.failed), reading: readingOne(o.reading),
     kept: k && num(k.total) ? { done: num(k.done), total: num(k.total) } : null,
+    kind: o.kind === 'test' ? 'test' : 'meeting', imported: o.imported === true, routine: meetingRoutineOf(o.routine),
   };
 }
 
@@ -111,11 +115,12 @@ export function withWords(names: string[]): string {
   return `${names.slice(0, 2).join(', ')} and ${names.length - 2} others`;
 }
 
-// matches: the meeting has every word of q in its title, who it was with, its call or its summary.
+// matches: the meeting has every word of q in its title, who it was with, its call, its summary, its kind or its routine.
 export function matches(m: Meeting, q: string): boolean {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const hay = [m.title, m.call, m.summary, ...m.with, m.id].join('\n').toLowerCase();
+  const hay = [m.title, m.call, m.summary, ...m.with, m.id, m.kind === 'test' ? 'test session' : '', m.imported ? 'imported recording' : '',
+    m.routine?.routineName ?? ''].join('\n').toLowerCase();
   return words.every((w) => hay.includes(w));
 }
 

@@ -36,8 +36,16 @@ data class AgentMsg(
     val speech: Boolean = false,
     /** Where the agent's chat is (PROTOCOL 42.6), as the PC sent it; use [openApp]. */
     val open: AgentOpen? = null,
+    /**
+     * A form (PROTOCOL 67): several questions answered together. [details] is the agent's own text ([body] is written
+     * for apps without forms); [answers] one per question once answered ("" = not answered, from an app without forms).
+     */
+    val questions: List<AgentQuestion> = emptyList(),
+    val details: String = "",
+    val answers: List<String> = emptyList(),
 ) {
     val isQuestion: Boolean get() = kind == QUESTION
+    val isForm: Boolean get() = isQuestion && questions.isNotEmpty()
     /** The agent's app to go back to, when its kind is one this app knows ([AgentOpen.usable]); null = no button. */
     val openApp: AgentOpen? get() = open?.usable()
     val createdAt: Instant? get() = Times.parse(created)
@@ -83,12 +91,26 @@ data class AgentOpen(
     }
 }
 
+/** One question of a form (PROTOCOL 67): its own buttons and, when [allowText], a typed answer. */
+@Serializable
+data class AgentQuestion(
+    val question: String = "",
+    /** Markdown. */
+    val details: String = "",
+    val options: List<String> = emptyList(),
+    val allowText: Boolean = false,
+) {
+    /** Takes a typed answer: the PC allows it, or there is no button to pick. */
+    val takesText: Boolean get() = allowText || options.isEmpty()
+}
+
 /** `POST /api/agent/messages/{id}/open`'s answer: [locked] = the PC is locked, it opens after sign-in. */
 @Serializable data class AgentOpenResult(val ok: Boolean = false, val locked: Boolean = false, val text: String = "")
 
 @Serializable data class AgentMsgList(val messages: List<AgentMsg> = emptyList(), val unread: Int = 0)
 
 @Serializable internal data class AgentAnswerRequest(val answer: String)
+@Serializable internal data class AgentFormAnswerRequest(val answers: List<String>)
 @Serializable internal data class AgentReadRequest(val ids: List<String> = emptyList())
 
 /** A message with the paired PC it came from (ids are only unique per PC). */
@@ -151,6 +173,7 @@ object AgentMsgs {
             else -> if (m.kind == AgentMsg.REPORT) "Report" else "Alert"
         }
         isOpen(m, now) -> "Waiting for your answer" + (countdown(m.expiresAt, now)?.let { " · $it" } ?: "")
+        m.state == AgentMsg.ANSWERED && m.isForm -> "Answered ${m.questions.size} questions" + if (m.answeredBy.isNotBlank()) " on ${m.answeredBy}" else ""
         m.state == AgentMsg.ANSWERED -> "Answered “${m.answer.lineSequence().firstOrNull().orEmpty().take(60)}”" + if (m.answeredBy.isNotBlank()) " on ${m.answeredBy}" else ""
         m.state == AgentMsg.DISMISSED -> "Dismissed" + if (m.answeredBy.isNotBlank()) " on ${m.answeredBy}" else ""
         else -> "Expired without an answer"
@@ -205,6 +228,21 @@ object AgentMsgs {
         answer.isBlank() -> "Write an answer first"
         !m.allowText && answer.trim() !in m.options -> "Choose one of the answers"
         else -> null
+    }
+
+    /**
+     * What a form's answers may be: one per question, each one of its buttons or, where it takes text, anything
+     * typed. Null = fine, else why not (the first question that isn't answered yet).
+     */
+    fun formProblem(m: AgentMsg, answers: List<String>, now: Instant = Instant.now()): String? {
+        if (!isOpen(m, now)) return "This question is closed"
+        if (answers.size != m.questions.size) return "Answer every question"
+        m.questions.forEachIndexed { i, q ->
+            val a = answers[i].trim()
+            if (a.isEmpty()) return "Answer question ${i + 1} first"
+            if (!q.takesText && a !in q.options) return "Question ${i + 1}: choose one of its answers"
+        }
+        return null
     }
 
     /** What to tell the user after asking the PC to open the agent's app: its own words, else a plain one. */

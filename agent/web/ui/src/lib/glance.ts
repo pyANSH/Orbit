@@ -100,11 +100,10 @@ export function statusItem(i: Pick<GlanceInput, 'loaded' | 'devices' | 'selfId' 
   }
   const off = list.filter((d) => d.online !== true), on = list.length - off.length;
   const wake = off.find((d) => can(d, 'wake', i.selfId));
-  const seen = (d: Device) => (d.off === true ? `${nameOf(d)} is off` : d.lastSeen ? `${nameOf(d)} was seen ${ago(d.lastSeen, i.now)}` : `${nameOf(d)} is offline`);
   if (!off.length) {
     return list.length === 1
       ? { ...base, tone: 'good', label: 'All good', lead: nameOf(list[0]), rest: 'is online' }
-      : { ...base, tone: 'good', label: 'All good', lead: `All ${list.length} devices`, rest: 'are online' };
+      : { ...base, tone: 'good', label: 'All good', lead: 'All your devices', rest: 'are online' };
   }
   const acts = wake ? [act('wake', `Wake ${nameOf(wake)}`, 'wake', wake.id)] : [];
   if (!on) {
@@ -112,10 +111,13 @@ export function statusItem(i: Pick<GlanceInput, 'loaded' | 'devices' | 'selfId' 
       ? { ...base, tone: 'warn', icon: 'wifi_off', label: 'Offline', lead: nameOf(list[0]), rest: list[0].off === true ? 'is off' : 'is offline', detail: list[0].lastSeen ? `Seen ${ago(list[0].lastSeen, i.now)}` : '', acts, device: list[0].id }
       : { ...base, tone: 'warn', icon: 'wifi_off', label: 'Offline', lead: 'None of your devices', rest: 'answer', detail: `Only ${self ? nameOf(self) : 'this computer'} is online`, acts };
   }
-  return {
-    ...base, tone: 'good', label: 'Online', lead: `${on} of ${list.length} devices`, rest: 'are online',
-    detail: off.length === 1 ? seen(off[0]) : `${names(off)} are offline`, acts,
-  };
+  // who is not here, by name: the "n of m online" count is At a glance's alone (one place on Home)
+  if (off.length === 1) {
+    const d = off[0];
+    return { ...base, tone: 'good', label: 'Online', lead: nameOf(d), rest: d.off === true ? 'is off' : 'is offline',
+      detail: d.lastSeen ? `Seen ${ago(d.lastSeen, i.now)}; the rest are online` : 'The rest are online', acts, device: d.id };
+  }
+  return { ...base, tone: 'good', label: 'Online', lead: names(off), rest: 'are offline', detail: on === 1 ? `${nameOf(list.find(here) || list[0])} is online` : 'The rest are online', acts };
 }
 
 /** Everything the glance could say, in order: what needs you first (`needs`), then what is worth knowing (`notes`). */
@@ -236,7 +238,7 @@ export function glance(i: GlanceInput): Glance {
 
 // ---- "At a glance": four numbers, each leading to what it counts ----
 export interface Stats {
-  online: { on: number; all: number; dots: boolean[] }; // this computer included, like the header's "4 of 6 online"
+  online: { on: number; all: number; dots: boolean[] }; // this computer included; Home shows "n of m online" here only
   low: { id: string; name: string; level: number; tone: 'bad' | 'warn' | '' } | null;
   needs: number;
   next: { kind: 'next' | 'playing' | 'none'; value: string; label: string; arg: string };

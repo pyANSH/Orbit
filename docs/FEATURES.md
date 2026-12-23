@@ -194,6 +194,30 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   time (24 hours of reading at most), never the waiting; stopped before the end, what it read is kept, and the next Read
   again with the same model goes on from there ("Continuing: 118 of 341 already read"). A meeting that isn't recorded
   keeps nothing.
+  **Recordings, test sessions and routines** (the Meetings page; PROTOCOL 66): **Add a recording** takes an audio or
+  video file (wav, mp3, m4a, aac, ogg, opus, flac, webm, mp4, mov, mkv; all but wav need ffmpeg), a meeting or a screen
+  recording of someone testing, and reads it like a recorded meeting, with frames of a video as its pictures; the row
+  shows how far it got. **Start a test session** records only your microphone while you use an app: say what's wrong
+  ("this button is broken", "the total is wrong", "should be bigger") or press the Orbit shortcut, and the issue is
+  noted with screenshots of the screen from just before. Instead of notes, a test session gets a test report: user
+  stories with acceptance criteria, then each issue with what was said, its screenshots, steps, expected and actual,
+  and how bad it is. A *routine* (the **Routines** panel; two templates: *Fix what testing found* and *Do what the
+  meeting agreed*) hands meetings like these to a coding agent: a project folder, your instructions, and on its own or
+  only with **Hand to routine**. Orbit only prepares the hand-off and keeps track; a scheduled task in T3 Code or Claude
+  Code picks it up through Orbit's MCP tools (`meeting_jobs`, `meeting_job_take`, `meeting_job_update`), fixes what
+  was found on a new branch, opens a pull request and reports back. Each row shows Waiting, With agent, Done 4 of 5 or
+  Needs you, with the pull request's link. **Copy agent prompt**, or `orbit routine prompt`, gives the scheduled task's
+  prompt.
+  **Phone meetings** (Android; the Meetings screen's **Record**): the phone records a meeting or a test session and a
+  paired Windows PC or Mac you choose (*Process on*, remembered) reads it and writes the notes or test report, with an
+  optional routine from that PC. The phone records with the screen off or Orbit in the background until **Stop** (a
+  notification with the time, **Pause** / **Resume**, **Stop** and, for a test session, **Issue**; the screen also
+  has a mark with an optional note); paused time is left out. Sound is 16 kHz WAV; the camera is off, a photo every
+  5–60 s (ones that look the same are skipped), or a 720p video, from which the phone takes a picture every 10 s and
+  15 around each mark. The phone can't record the other side of a phone call: use the speaker. After Stop the
+  recording is sent (resumable, retried; "Sending 40%", "Waiting for Desk PC to come online"), deleted from the phone
+  once the PC has it, and "Notes ready" follows; one never sent is kept 7 days with **Retry** and **Delete**. An older
+  PC says "Update Orbithread on <PC> to process recordings" [Phone]
 - **Dictation (Windows and Mac, off by default; Settings → Voice → Dictation).** Hold a shortcut, speak, and let go: the words
   are typed into the app you're in, as Wispr Flow does, offline and free. Or press the hands-free shortcut once to start
   and again to stop. The island stays as it is: a microphone beside it says you're dictating (a pencil while it
@@ -670,8 +694,9 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   and *Copy prompt for an AI agent*, which lists every key with its values. Never in it: pairings, permissions, tokens,
   networks, the app lock, update sources and anything that runs a program
   ([PROTOCOL 59](PROTOCOL.md)) [PC]
-- Each feature has its own page: every row of Settings → Features has an arrow (click anywhere on the row but the
-  switch). The page has a way back, the feature's name, its switch with its line, and every setting of that feature,
+- Each feature has its own page: a row of Settings → Features has an arrow (click anywhere on the row but the
+  switch). Features that are only their switch (Clipboard, Find my devices, Media, Calls, Notifications) have a plain
+  toggle there: no arrow, no page and no sidebar entry; links to them open their row in Features. The page has a way back, the feature's name, its switch with its line, and every setting of that feature,
   under the small headings they had; while the feature is off it
   shows only the switch and "Turn it on to see its settings." One switch per page: when the feature's switch is a
   setting that had its own row ("Show the island", Calls, Voice commands, Ask Claude…), the page's switch is that
@@ -679,58 +704,25 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   name isn't shown. A setting is on a feature's page when its item in the
   settings index names that feature (`feat`), and nowhere else. The sections left with nothing (Screen sharing, Calls
   & notifications, Island, Sync & automation, Clipboard & screenshots, Notes, AI agents,
-  Integrations, Labs) are gone from the sidebar; General, Appearance, Privacy mode & pause, Lock Orbithread,
+  Integrations, Labs) are gone from the sidebar; General, Appearance, Privacy mode, Lock Orbithread,
   Permissions, Add a phone or PC, Paired devices, Connections and About stay. Search, links from the island,
   notifications, Quick search and the tour open each setting on its feature's page; an old section's id
   opens the feature page that took its rows, or the Features list when they went to several. On Linux the features it
   doesn't have (island, voice, dictation, meetings, Ask Claude, Quick search) have no page, and their rows stay where
   they were [PC]
-- Control screen (its own window: Windows): Settings → This PC → Control screen puts Orbithread full screen on a display you pick, usually
-  a small second monitor that stays on all day, as a monitor for your AI agents. The line on top says who needs you
-  ("Claude Code in orbit needs you"; a tap opens the question). Each running agent has a card: working with its last
-  step and its plan's "3 of 7", your turn, caution, done or idle, and how long; one large card, two or three side by
-  side, up to six in a steady grid, more with the finished ones folded; on a tall display a row each, and when
-  there isn't room for all, the ones that need you keep their cards. A card that waits opens its question where it
-  can be answered. Four alert levels (done, your turn, caution, urgent) light the display's edges in their colour and
-  rhythm (never more than one pulse a second; calm with reduced motion) and play a short sound (three sets, a volume,
-  each level on or off, Try it in Settings), until you tap the screen; muted agents, quiet hours, pause and Gaming
-  mode keep them quiet, Do Not Disturb and film mode (while something is full screen) let only urgent ones sound.
-  Beside the agents: what's playing, Home's shortcuts, Do Not Disturb, Coding mode, Lock PC and your home's lights
-  and plugs as tiles that fill the display (a "More" tile when they don't all fit), Listen and Record, the volume,
-  phones' batteries with Ring and Find, and the latest notifications (in Privacy mode without their text). It sizes
-  itself to the display, from 800 × 480 up, portrait and a 2560 × 720 strip too, and never cuts or scrolls: what
-  doesn't fit gives way whole, the agents last; a smaller display gets the desk clock. Thirteen themes (Orbithread's own colours, Graphite, Midnight, Aurora,
-  Ember, Violet, Forest, Glass, Terminal, Dot matrix, Flip, Night, the light Paper), an accent, five clock faces with
-  or without seconds, three sizes; the blocks and their order for a wide and a tall display; after a while untouched
-  it shows only the clock, with a dot per busy agent. A phone call, an AI agent's question or a new notification
-  takes the whole screen, where it can be answered, and each can be turned off. Everything lives in one layout file:
-  Export, edit, Import; Reset goes back to the default, and the open screen updates by itself. Hold its corner button
-  for a second to close it. On a Mac and Linux (and Windows too) "Show it in this window" turns the Orbithread window into
-  it, full screen. Its page shows 21 settings (PROTOCOL 55, 55.2 to 55.5), and on Windows 11 more for the music screen and the desktop clock (58) [PC]
-- Desk clock: the control screen as a clock for a small display, an old tablet or a cheap 3.5" to 7" panel (Settings →
-  Control screen → Desk clock; a display under 800 × 480 has it either way, down to 320 × 240, standing or square).
-  The clock fills the screen edge to edge in the theme and face you picked; around it, only what fits: the date, your
-  next calendar event, what's playing (tap to play or pause), a dot per busy agent, the phones' batteries. It dims to
-  a soft red in its night hours (10 pm to 7 am unless you change them) and rests on the time alone while the PC is
-  idle. A tap brings the controls where they fit, else one row: previous, play, next, volume and close [PC]
-- Music screen (Windows, off by default): while music plays, a large equalizer that moves with the sound, the cover,
-  title and artist, and a theme for the mood: Calm, Melancholy, Upbeat or Energetic, guessed from the tempo, the beat,
-  how loud and bright it is and the title, or picked by you. The mood's colours and lights move with it, from a slow
-  drift to a pulse on every beat. It takes over the control screen while nobody touches it; with more screens one
-  shows what's playing and the others the bars. The sound is looked at, never saved or sent (Settings → Control
-  screen → Music screen; PROTOCOL 58) [PC]
-- Desktop clock (Windows, off by default): for one screen, the clock on the desktop itself, behind every window and
-  above the wallpaper, in a corner or over the whole desktop, on one display or all of them; with the music screen
-  on, what's playing and the bars too. It is the control screen's own page, in a WebView2 window per display, with
-  the control screen's theme, face and music mode; a corner panel shows the desk clock. A tap works on it but never
-  takes the keyboard. Its page stops drawing while windows cover it or a game or film is full screen. It comes back by
-  itself after Explorer restarts or displays change (Settings → Control screen → Desktop clock; PROTOCOL 58.6) [PC]
-- Turn Orbithread off: Settings → Privacy mode & pause → "Until I turn it on", the tray or menu bar, or Quick search. Like
+- Pause Orbithread sits at the top of Settings, above every page: 1, 6 or 8 hours, or "Until I turn it
+  back on" (Turn Orbithread off). Search and links to the pause land there.
+- Turn Orbithread off: the top of Settings → "Until I turn it back on", the tray or menu bar, or Quick search. Like
   a pause with no end: nothing reaches or leaves the PC, the microphone is free, AI agents' messages wait in the
   inbox. It stays off after a restart. The dashboard and Quick search keep working, with "Orbithread is off" and a Turn
   Orbithread on button on Home. During a recorded or followed meeting it asks first (PROTOCOL 48.2) [PC]
 - Settings shows every setting of a section or feature page, always: no Simple / Advanced views and no "How to".
   Each setting's own line under its name is the help; the tour and Quick start (Settings → About) show the rest [PC]
+- A button whose permission isn't granted is disabled, and its tooltip (on hover and focus; a tap shows it as a
+  toast) gives the reason and where to turn it on: this computer's OS permission (Start a meeting and Start recording
+  need the microphone: Settings → Permissions → Windows permissions → …), or a permission another device refused this
+  computer (its device actions, Ring, Wake, the volume: "on <device>, open Settings → Permissions → What each device may
+  do → <this PC> → …"; for 10 minutes, or until another action works there). lib/gate.ts, GatedButton.svelte [PC]
 - Android: every permission on first run's first page (and Settings → Permissions) with Allow all, each optional, under the privacy line (what leaves the phone: docs/TRANSPARENCY.md); no tab asks by itself later [Phone]
 - Theme System / Dark / Light and an accent colour; reduced motion [All]
 - App lock: PIN, Windows Hello or Touch ID on PCs; fingerprint / face / PIN on the phone [PC/Phone]
@@ -790,7 +782,7 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   title, the summary's first line, and "No notes yet" or "Notes are being written" when it has none; search finds
   titles, people and summaries. A meeting opens on its Notes, Transcript and Pictures, shown by the phone's own note
   reader (pictures in place, sound playing under the notes on Android); "Open in Notes" opens the same note in Notes
-  to edit it. Read-only: starting, stopping, writing notes and Read again stay on the PC. It reads the vault Notes
+  to edit it. Writing notes and Read again stay on the PC; Android also records (Phone meetings, above). It reads the vault Notes
   reads (Android: the phone's own copy, also offline; iPhone: a paired PC), and is offered only with the phone's
   Meetings switch and Orbithread Notes on and a meeting to show or a paired Windows PC or Mac; off, there is no entry, no
   screen and a link into it lands on Home [Phone]

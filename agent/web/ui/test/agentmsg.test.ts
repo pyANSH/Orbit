@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { callLine, callOf, countdown, filterMsgs, hurry, kindIcon, needsCount, normLink, normMorning, normList, normMsg, normSession, keepSteps, normSessions, normSettings, normSteps, sessionLabel, stepLine, optionKey, pageOrder, stateLabel, stateOf, unreadCount, upsert, waiting, waitingCount, wantsPage, when, type AgentMsg } from '../src/lib/agentmsg.svelte';
+import { callLine, callOf, countdown, filterMsgs, formReady, normQuestions, hurry, kindIcon, needsCount, normLink, normMorning, normList, normMsg, normSession, keepSteps, normSessions, normSettings, normSteps, sessionLabel, stepLine, optionKey, pageOrder, stateLabel, stateOf, unreadCount, upsert, waiting, waitingCount, wantsPage, when, type AgentMsg } from '../src/lib/agentmsg.svelte';
 
 const now = Date.parse('2026-11-14T12:00:00Z');
 const at = (s: number) => new Date(now + s * 1000).toISOString();
@@ -24,6 +24,25 @@ describe('agent messages: what the agent sends', () => {
     expect(l2.map((m) => `${m.id}:${m.title}`)).toEqual(['new:b', 'old:changed']);
     expect(upsert(l2, msg({ id: 'newest', created: at(0) }))[0].id).toBe('newest');
     expect(normList('nope')).toEqual([]);
+  });
+});
+
+describe('agent messages: forms', () => {
+  it('reads a form’s questions and answers, and leaves ordinary questions alone', () => {
+    const m = normMsg({ id: 'f', kind: 'question', title: 'Release plan', body: 'for old apps', details: 'Two things.', state: 'answered', options: ['Ship it'],
+      questions: [{ question: 'Deploy?', options: ['Ship it', '', 'Wait'] }, { question: '  ' }, { question: 'Region?', details: 'EU is quieter.', allowText: false }], answers: ['Ship it', 7] })!;
+    expect(m.questions).toEqual([{ question: 'Deploy?', options: ['Ship it', 'Wait'], allowText: false }, { question: 'Region?', details: 'EU is quieter.', options: [], allowText: true }]);
+    expect([m.details, m.answers]).toEqual(['Two things.', ['Ship it', '']]);
+    expect(normMsg({ id: 'q', kind: 'question', title: 'x', questions: [] })!.questions).toBeUndefined();
+    expect(normMsg({ id: 'r', kind: 'report', title: 'x', questions: [{ question: 'a' }] })!.questions).toBeUndefined();
+    expect(normQuestions(Array.from({ length: 12 }, (_, i) => ({ question: `Q${i}` })))).toHaveLength(8);
+  });
+  it('sends only when every question has an answer it allows', () => {
+    const qs = normQuestions([{ question: 'Deploy?', options: ['Yes', 'No'], allowText: false }, { question: 'Why?' }])!;
+    expect(formReady(qs, ['Yes', 'because'])).toBe(true);
+    expect(formReady(qs, ['Yes', '  '])).toBe(false);
+    expect(formReady(qs, ['Maybe', 'because'])).toBe(false); // typed where only the buttons count
+    expect(formReady([], [])).toBe(false);
   });
 });
 

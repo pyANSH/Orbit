@@ -32,6 +32,7 @@ const (
 	MeetingOn     = "meeting_on"
 	MeetingOff    = "meeting_off"
 	MeetingAnswer = "meeting_answer"
+	MeetingTest   = "meeting_test" // a test session (PROTOCOL 66)
 )
 
 // Command is one thing that can be said after the wake word.
@@ -61,6 +62,7 @@ var Commands = []Command{
 	{MeetingOn, "Start listening to a meeting", []string{"start meeting", "start the meeting", "meeting mode on"}},
 	{MeetingOff, "Stop listening to the meeting", []string{"stop meeting", "end meeting", "meeting mode off", "stop the meeting", "end the meeting"}},
 	{MeetingAnswer, "Suggest an answer in a meeting", []string{"answer that", "answer this", "what should i say", "help me answer"}},
+	{MeetingTest, "Start a test session", []string{"start testing", "start test session", "begin testing"}},
 }
 
 // Wake is the wake word; Lead are words that may come before it ("hey Orbit").

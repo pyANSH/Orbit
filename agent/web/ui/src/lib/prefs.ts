@@ -9,8 +9,9 @@ export const K = {
 };
 
 // Guide (Tour / Quick start / What's new, lib/guide.ts): the corner launcher dismissed, the last version whose
-// notes were seen, quick-start steps tried (palette opened, phone rung, a screen opened).
-export const KG = { pillOff: 'orbit.guide.pillOff', seenVersion: 'orbit.guide.seenVersion', marks: 'orbit.guide.marks' };
+// notes were seen, quick-start steps tried (palette opened, phone rung, a screen opened), when Home first showed the
+// introduction (ms; it leaves Home a week later, lib/guide.ts introShown).
+export const KG = { pillOff: 'orbit.guide.pillOff', seenVersion: 'orbit.guide.seenVersion', marks: 'orbit.guide.marks', introSince: 'orbit.guide.introSince' };
 
 export function load<T>(k: string, def: T): T {
   try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return (v ?? def) as T; } catch { return def; }
