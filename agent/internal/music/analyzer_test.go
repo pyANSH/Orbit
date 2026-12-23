@@ -166,21 +166,3 @@ func TestBeatsMarked(t *testing.T) {
 		t.Fatalf("%d beats in 6 s at 120 BPM", beats)
 	}
 }
-
-func TestSyntheticMoods(t *testing.T) {
-	cases := []struct {
-		name string
-		tr   track
-		want string
-	}{
-		{"edm", track{bpm: 128, kick: 0.9, kickHz: 55, hat: 0.35, pad: 0.15, padHz: 110}, Energetic},
-		{"ballad", track{pad: 0.06, padHz: 196}, Sad},
-	}
-	for _, c := range cases {
-		a, _ := feed(8, c.tr.gen())
-		f := a.Features()
-		if got := Classify(f, ""); got != c.want {
-			t.Errorf("%s: %s, want %s (%+v, scores %v)", c.name, got, c.want, f, Scores(f, ""))
-		}
-	}
-}

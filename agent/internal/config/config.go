@@ -116,13 +116,8 @@ type Config struct {
 	// HomeOn: the feature "home" (Settings → Features, PROTOCOL 54), off until turned on. Its settings, devices and
 	// cameras live in <DataDir>/Home (internal/home), its secrets sealed beside them, not here.
 	HomeOn bool `json:"homeOn,omitempty"`
-	// ControlScreen: a full-screen page of controls on a second (small) display (PROTOCOL 55, controlscreen.go).
-	// Never synced.
-	ControlScreen ControlScreen `json:"controlScreen,omitzero"`
-	// Music: a visualizer, what's playing and mood themes while music plays (PROTOCOL 58, music.go). Never synced.
-	Music Music `json:"music,omitzero"`
-	// DeskClock: the control screen's page on the desktop behind the windows (PROTOCOL 58.6, deskclock.go). Never synced.
-	DeskClock DeskClock `json:"deskClock,omitzero"`
+	// The control screen (PROTOCOL 55), the music screen (PROTOCOL 58) and the desktop clock (PROTOCOL 58.6) were
+	// removed in 5.1.8: an older config's controlScreen, music and deskClock keys are ignored and go with the next save.
 	// RunCommands: commands saved on this PC that an allowed phone can start by id (PROTOCOL 57, runcommands.go).
 	// Written only by this PC's own dashboard. Never synced.
 	RunCommands RunCommands `json:"runCommands,omitzero"`
@@ -1120,10 +1115,7 @@ func (c *Config) fillDefaults(created bool) (changed bool) {
 	set(c.dropRetired(), func() {})     // features removed in 5.1
 	set(c.Agents.Questions != "" && c.Agents.Questions != QuestionsOrbit, func() { c.Agents.Questions = "" })
 	set(c.fixCoding(), func() {})
-	set(c.ControlScreen.fix(), func() {}) // PROTOCOL 55
-	set(c.Music.fix(), func() {})         // PROTOCOL 58
-	set(c.DeskClock.fix(), func() {})     // PROTOCOL 58.6
-	set(c.RunCommands.fix(), func() {})   // PROTOCOL 57
+	set(c.RunCommands.fix(), func() {}) // PROTOCOL 57
 	set(c.AdbPath != "" && !adb.ValidConfigPath(c.AdbPath, runtime.GOOS), func() { c.AdbPath = "" })
 	for id, ep := range c.Adb {
 		set(id == "" || len(id) > maxDeviceIDLen || !adb.ValidSerial(ep), func() { delete(c.Adb, id) })
@@ -1279,8 +1271,7 @@ func (c Config) clone() Config {
 		l := *c.AgentLink
 		out.AgentLink = &l
 	}
-	out.RemoteAgents = slices.Clone(c.RemoteAgents)           // PROTOCOL 46
-	out.ControlScreen.Layout = c.ControlScreen.Layout.clone() // PROTOCOL 55.2
+	out.RemoteAgents = slices.Clone(c.RemoteAgents) // PROTOCOL 46
 	out.Island.TimerPill = cloneBool(c.Island.TimerPill)
 	out.Island.BatteryRing, out.Island.FloatShortcuts = cloneBool(c.Island.BatteryRing), cloneBool(c.Island.FloatShortcuts)
 	out.Island.ListenButtons = cloneBool(c.Island.ListenButtons)

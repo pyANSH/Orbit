@@ -23,8 +23,6 @@ var openRoutes = map[string]bool{
 	"GET /api/x/v1/agent/config":      true, // loopback, never a web page; says nothing private
 	"POST /api/x/v1/remote/pair":      true, // Tailscale only, a one-time code (remoteagents.go)
 	"POST /api/app/launcher":          true, // this OS user without a session (launcher.go)
-	"GET /api/app/control/window":     true, // off while the PC is idle: a locked page still goes dark (controlscreen.go)
-	"POST /api/app/control/window":    true, // close / reload the control screen: this OS user without a session (controlscreen.go)
 	"GET /{$}":                        true, // the dashboard page: this PC only, boot JSON for the dashboard host only
 	"GET /":                           true, // the dashboard's files: this PC only
 	"GET /api/demo/ring":              true, // demo builds only

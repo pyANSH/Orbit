@@ -161,7 +161,6 @@ type Server struct {
 	digestDay    atomic.Value // the local date (2006-01-02) today's digest was handled on (digest.go)
 	digestTried  atomic.Value // time.Time: when Orbit last looked for reports to digest (digest.go)
 	callsWaiting atomic.Bool  // an agent's call may be waiting behind another's (agentbatch.go)
-	ctlTry       controlTry   // the control screen's alert tries (controlagents.go)
 	ipush        iosPush      // iPhone push through a relay, a preview (iospush.go)
 	replay       actionReplay // retried actions run once (v3_dedupe.go)
 	devFeed      devicesFeed  // "devices" events (v3_devices.go)

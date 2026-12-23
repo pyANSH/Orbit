@@ -264,8 +264,8 @@ type deckReader struct {
 	device string
 }
 
-// deckBands streams the levels of what this PC plays: numbers only, the audio never leaves musicAnalyse. The loopback
-// is the music screen's (music.go) and runs while either wants it.
+// deckBands streams the levels of what this PC plays: numbers only, the audio never leaves soundAnalyse
+// (deckbands.go), whose loopback runs while somebody reads.
 func (s *Server) deckBands(w http.ResponseWriter, r *http.Request) {
 	if s.opt.Demo || !deckBandsSupported() {
 		writeErr(w, http.StatusNotFound, "this PC can't hear what it plays")
@@ -280,7 +280,7 @@ func (s *Server) deckBands(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
-	h := s.musicHub()
+	h := s.soundHub()
 	sub := &deckReader{ch: make(chan [music.NumBands]uint8, 1), device: p.DeviceID}
 	h.mu.Lock()
 	mine := 0
@@ -296,12 +296,12 @@ func (s *Server) deckBands(w http.ResponseWriter, r *http.Request) {
 	}
 	h.deck[sub] = struct{}{}
 	h.mu.Unlock()
-	s.syncMusic()
+	s.syncSound()
 	defer func() {
 		h.mu.Lock()
 		delete(h.deck, sub)
 		h.mu.Unlock()
-		s.syncMusic()
+		s.syncSound()
 	}()
 
 	rc := http.NewResponseController(w)

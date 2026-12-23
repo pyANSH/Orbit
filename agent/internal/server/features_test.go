@@ -162,7 +162,7 @@ func TestFeaturesKeepTodaysBehaviour(t *testing.T) {
 	}
 	s := &Server{opt: Options{}}
 	got := s.offFeatures(c)
-	want := []string{"notifications", "screen", "voice", "dictation", "claude", "sharemouse", "coding", "home", "music", "commands"} // sharemouse, coding, home, music, commands: off until turned on (PROTOCOL 51, 53, 54, 58, 57)
+	want := []string{"notifications", "screen", "voice", "dictation", "claude", "sharemouse", "coding", "home", "commands"} // sharemouse, coding, home, commands: off until turned on (PROTOCOL 51, 53, 54, 57)
 	if !slices.Equal(got, want) {
 		t.Errorf("off after loading an old config: %v, want %v", got, want)
 	}

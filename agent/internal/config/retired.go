@@ -7,11 +7,11 @@ import (
 	"strings"
 )
 
-// Features removed in 5.1: Extensions, Focus and timers, Leaving (and order tracking, which had no id). A config of
-// an older version still names them; they load without an error and go with the next save.
+// Features removed in 5.1: Extensions, Focus and timers, Leaving (and order tracking, which had no id); in 5.1.8 the
+// music screen. A config of an older version still names them; they load without an error and go with the next save.
 
 // retiredFeatures are feature ids (PROTOCOL 48.5) that no longer exist: a featuresOff list may still hold them.
-var retiredFeatures = []string{"extensions", "focus", "leave"}
+var retiredFeatures = []string{"extensions", "focus", "leave", "music"}
 
 // retiredShortcut: a Home shortcut id of a removed feature ("leave", "leave:<minutes>"). "focus" stays: it now
 // pauses Do Not Disturb.
