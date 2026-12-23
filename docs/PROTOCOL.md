@@ -646,6 +646,13 @@ viewer → `429`, info `{"enabled":false,"monitors":[]}`. When the dashboard is 
   internally (cancellable by `cancel`). `Status.pending` = `{"action","at"}` when a delayed action is scheduled.
 - **Keep awake**: actions `keep_awake_on` / `keep_awake_off` (SetThreadExecutionState ES_CONTINUOUS|ES_SYSTEM_REQUIRED|
   ES_DISPLAY_REQUIRED on a dedicated thread; not persisted across restarts). `Status.keepAwake` bool.
+- **Away rule** (always on, no setting; `server/awaypower.go`): the agent holds the system awake (display may sleep;
+  Windows ES_SYSTEM_REQUIRED on the same thread as keep awake, macOS `caffeinate -s`, Linux not yet) so the PC can be
+  reached. Once a minute it reads: an AI agent at work (the deck's count), the screen in use (a remote viewer, or
+  media playing), Coding mode on, and — only when none of those and input stopped ≥ 2 min — presence (`!atPC`,
+  docs/PRESENCE.md). Away with nothing going on for 10 minutes releases the hold, so the OS's own sleep timer may
+  sleep the PC; anything else holds it again and restarts the 10 minutes. Orbit never sleeps or shuts down the PC for
+  it. Not in `Status.keepAwake` (that is the user's switch only).
 - **Volume**: `POST /api/action {"action":"volume_set","value":0..100}`, `mute_on`/`mute_off` (IAudioEndpointVolume on the
   default render endpoint). `Status.volume` = `{"level":40,"muted":false}`. Device actions list them.
 - **Charge limit** (phone): per device (phones, laptops) optional limit 50–100 %; when a charging device reaches it →

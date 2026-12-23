@@ -89,6 +89,7 @@ type Options struct {
 	VerifyUser     func(message string) (bool, error)                     // Windows Hello; default platform.VerifyUser
 	Volume         VolumeControl                                          // default playback device (default: audio package)
 	KeepAwake      func(on bool) error                                    // default platform.SetKeepAwake
+	AwayAwake      func(on bool) error                                    // the away rule's hold (awaypower.go); default platform.SetAwayAwake, none in tests
 	PowerSaver     PowerSaver                                             // the system's power saver, Coding mode's (default: powersave, ConfigDir)
 	Saver          *orbitsaver.Store                                      // Orbit power saver (default: ConfigDir\orbit-saver.json; in memory in tests and demo)
 	SaverQueue     *orbitsaver.Queue                                      // its deferral queue (default: DataDir\orbit-saver-queue.json; in memory in tests and demo)
@@ -255,6 +256,9 @@ func New(opt Options) *Server {
 	}
 	if opt.KeepAwake == nil {
 		opt.KeepAwake = platform.SetKeepAwake
+	}
+	if opt.AwayAwake == nil && !opt.Demo && !testing.Testing() {
+		opt.AwayAwake = platform.SetAwayAwake
 	}
 	if opt.PowerSaver == nil {
 		opt.PowerSaver = &powersave.Saver{}
@@ -634,6 +638,7 @@ func (s *Server) Start(addr string) error {
 		go s.watch(ctx)
 		go s.watchSync(ctx)       // docs/SYNC.md 3 (sync.go)
 		go s.watchRules(ctx)      // smart triggers, PROTOCOL 26 (rules.go)
+		go s.watchAwayPower(ctx)  // the PC stays awake unless you're away and nothing runs (awaypower.go)
 		go s.watchPrivacy(ctx)    // privacy mode and the pause, PROTOCOL 48 (privacy.go)
 		go s.watchShareMouse(ctx) // shared mouse and keyboard, PROTOCOL 51 (sharemouse.go)
 		go s.watchPCSound(ctx)    // another PC's sound played here (pcsound.go)
