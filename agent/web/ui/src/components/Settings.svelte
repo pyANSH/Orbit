@@ -17,7 +17,6 @@
   import Sheet from './Sheet.svelte';
   import Automations from './Automations.svelte'; // your triggers and the built-in ones (PROTOCOL 26)
   import CodingSettings from './CodingSettings.svelte'; // Coding mode (PROTOCOL 53)
-  import ControlScreenSettings from './ControlScreenSettings.svelte'; // the control screen (PROTOCOL 55)
   import SaverSettings from './SaverSettings.svelte'; // Orbit power saver (PROTOCOL 18)
   import { saver as saverState } from '../lib/saver.svelte';
   import HomeSettings from './HomeSettings.svelte'; // Home: smart devices and cameras (PROTOCOL 54)
@@ -564,7 +563,6 @@
 {#snippet part(k: string)}
   {#if k === 'general'}{@render general()}
   {:else if k === 'quickSearch'}{@render quickSearch()}
-  {:else if k === 'ControlScreenSettings'}<ControlScreenSettings /><!-- the control screen (PROTOCOL 55) -->
   {:else if k === 'look'}{@render look()}
   {:else if k === 'privacy'}{@render privacy()}
   {:else if k === 'SaverSettings'}<SaverSettings /><!-- Orbit power saver (PROTOCOL 18) -->

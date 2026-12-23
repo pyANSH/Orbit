@@ -28,8 +28,6 @@ export const GROUPS: { id: string; label: string }[] = [
 export const CATS: SettingsCat[] = [
   { id: 'features', label: 'Features', icon: 'toggle', group: '', words: 'features turn on off enable disable switch use what orbit can do add' }, // lib/features.ts
   { id: 'general', label: 'General', icon: 'settings', group: 'pc', words: 'this pc this mac computer' },
-  // the control screen (PROTOCOL 55, ControlScreenSettings.svelte): a page of its own (it was the end of General)
-  { id: 'control', label: 'Control screen', icon: 'monitor', group: 'pc', words: 'control screen second monitor display small screen side screen agent monitor agents dashboard panel kiosk stream deck edge light alerts' },
   { id: 'look', label: 'Appearance', icon: 'sun', group: 'pc', words: 'look theme colour color customise customize home blocks order background wallpaper' },
   { id: 'privacy', label: 'Privacy mode & pause', icon: 'hide', group: 'pc', words: 'private screen share sharing presenting meeting pause break' },
   // Orbit power saver (PROTOCOL 18, SaverSettings.svelte): part of Coding and power's page; a section only where this
@@ -64,7 +62,7 @@ export const groupLabel = (id: string, h: { Here: string }) => (id === 'pc' ? h.
 // Settings only Windows has: their rows are drawn only there (the agent supports them on Windows only, or the markup
 // says host.win), so a Mac's and Linux's index leave them out and search doesn't offer them. Nothing else is left out of
 // any computer's index (test/settings.test.ts pins this list; test/pagerows.test.ts checks the markup's Windows-only rows).
-export const WIN_ONLY = new Set(['control-display', 'control-open', 'control-startup', 'control-window', 'deskclock', 'deskclock-on', 'deskclock-place', 'deskclock-size', 'deskclock-display', 'n-gaming-auto', 'i-status', 'screen-admin', 'voice-claude-where', 'voice-claude-distro',
+export const WIN_ONLY = new Set(['n-gaming-auto', 'i-status', 'screen-admin', 'voice-claude-where', 'voice-claude-distro',
   'voice-claude-wsldir', 'voice-record-shots']);
 
 export function settingsItems(h: SettingsHost): SettingsItem[] {
@@ -97,30 +95,6 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'general', label: 'Run setup again', anchor: 'setup', words: 'onboarding firewall check' },
     // what a phrase does, said or typed (OwnCommands.svelte): only where Orbit has voice, whose agent keeps the list
     ...(names.has('voice') ? [{ cat: 'general', label: 'Your own commands', anchor: 'voice-own', words: 'own commands phrase phrases custom add remember voice say type', feat: 'quick-search' }] : []),
-    // the control screen (PROTOCOL 55, ControlScreenSettings.svelte): its own page. Its own window on a display you pick is
-    // Windows only (WIN_ONLY); every computer shows it in its Orbit window and as the desk clock (55.5)
-    { cat: 'control', label: 'Control screen', anchor: 'control', words: 'control screen second monitor display small screen side screen dashboard panel kiosk stream deck agent monitor' },
-    { cat: 'control', label: 'Control screen display', anchor: 'control-display', words: 'control screen monitor display pick second small side' },
-    { cat: 'control', label: 'Keep the control screen on top', anchor: 'control-window', words: 'control screen always on top window black see-through transparent behind back desktop look' },
-    { cat: 'control', label: 'Open the control screen', anchor: 'control-open', words: 'control screen open now close' },
-    { cat: 'control', label: 'Open the control screen when Orbit starts', anchor: 'control-startup', words: 'control screen startup start boot login always' },
-    { cat: 'control', label: 'Show the control screen in this window', anchor: 'control-here', words: 'control screen desk clock this window full screen here mac linux laptop old tablet' },
-    { cat: 'control', label: 'Control screen preview', anchor: 'control-preview', words: 'control screen preview look layout picture' },
-    { cat: 'control', label: 'Desk clock', anchor: 'control-desk', words: 'desk clock bedside alarm clock small screen display panel big time clock only old tablet phone 3.5 5 7 inch' },
-    // the desktop clock (PROTOCOL 58, MusicSettings.svelte): Windows only
-    { cat: 'control', label: 'Desktop clock', anchor: 'deskclock', words: 'desktop clock widget wallpaper desktop behind windows single screen one monitor control screen' },
-    { cat: 'control', label: 'Show the clock on the desktop', anchor: 'deskclock-on', words: 'desktop clock widget wallpaper show on desktop behind windows control screen' },
-    { cat: 'control', label: 'Desktop clock place', anchor: 'deskclock-place', words: 'desktop clock corner top left right bottom whole desktop full' },
-    { cat: 'control', label: 'Desktop clock size', anchor: 'deskclock-size', words: 'desktop clock size small medium large' },
-    { cat: 'control', label: 'Desktop clock display', anchor: 'deskclock-display', words: 'desktop clock display monitor every all main' },
-    { cat: 'control', label: 'Control screen clock', anchor: 'control-clock', words: 'control screen clock style seconds 12 24 hour digital thin mono dot matrix flip time' },
-    { cat: 'control', label: 'Control screen blocks and their order', anchor: 'control-blocks', words: 'control screen blocks order columns arrange move show hide agents media shortcuts home phones notifications landscape' },
-    { cat: 'control', label: 'Control screen on a display taller than wide', anchor: 'control-portrait', words: 'control screen portrait vertical tall rotated order blocks' },
-    { cat: 'control', label: 'Control screen clock only when not used', anchor: 'control-idle', words: 'control screen clock idle rest sleep screensaver only clock time untouched' },
-    { cat: 'control', label: 'What takes the whole control screen', anchor: 'control-takeover', words: 'control screen takeover full screen calls questions notifications' },
-    { cat: 'control', label: 'Agent alerts on the control screen', anchor: 'control-alerts', words: 'control screen agent alerts edge light glow flash sound done your turn caution urgent level' },
-    { cat: 'control', label: 'Control screen film mode', anchor: 'control-film', words: 'control screen film mode movie video full screen quiet dim' },
-    { cat: 'control', label: 'Control screen layout file', anchor: 'control-layout', words: 'control screen layout file import export reset json columns blocks customise customize edit' },
     { cat: 'look', label: 'Theme', anchor: 'theme', words: 'dark light system mode' },
     { cat: 'look', label: 'Colour', anchor: 'colour', words: 'color accent palette' },
     { cat: 'look', label: 'Home page', anchor: 'home-look', words: 'customise customize home background wallpaper blocks order cards bubble tiles size' },
@@ -323,11 +297,8 @@ export const movedAnchors = (items: SettingsItem[], here: Set<string>) =>
 // sectionGone: every setting of the section moved to a feature page, so it isn't listed (Features never goes).
 export function sectionGone(cat: string, items: SettingsItem[], here: Set<string>): boolean {
   const its = items.filter((i) => i.cat === cat);
-  if (ROWS_ONLY.has(cat) && !its.length) return true;
   return cat !== 'features' && its.length > 0 && its.every((i) => homeOf(i, here) !== cat);
 }
-// ROWS_ONLY: sections that are there only through their rows: a computer without any doesn't list them.
-export const ROWS_ONLY = new Set(['control']);
 // heirs: the feature pages a section's settings went to (shown features' ids), in index order.
 export const heirs = (cat: string, items: SettingsItem[], here: Set<string>) =>
   [...new Set(items.filter((i) => i.cat === cat && i.feat && here.has(i.feat)).map((i) => shownOf(i.feat!)))];
@@ -351,7 +322,6 @@ export const RENAMED: Record<string, string> = {
   'i-hide': 'feature:island', 'i-snooze': 'feature:island', 'i-look': 'feature:island', 'i-player': 'feature:island', 'i-width': 'feature:island',
   'i-shortcuts': 'feature:island', 'i-batt': 'feature:island', 'i-colour': 'feature:island', 'i-place': 'feature:island', 'i-listen': 'feature:island',
   'clip-images': 'feature:clipboard', pcshots: 'feature:files', shots: 'feature:files',
-  'control-theme': 'control', 'control-accent': 'control', 'control-night': 'control-desk', 'control-density': 'control', 'control-sound': 'control-alerts', 'control-edge': 'control-alerts',
   'c-full': 'c-lan', 'hm-screenoff': 'feature:home', 'labs-iospush': 'feature:agents', labs: 'feature:agents',
   'part-alerts': 'b-left', 'part-find': 'feature:find', 'part-automation': 'feature:automation', 'part-calendar': 'feature:automation',
   'voice-listen': 'voice', 'voice-model': 'voice', 'voice-mid': 'voice', 'voice-train': 'voice', 'voice-fallback': 'feature:voice', 'voice-fallback-model': 'feature:voice', 'voice-fallback-on': 'feature:voice',
@@ -419,7 +389,6 @@ export const PARTS: SettingsPart[] = [
   { cat: 'general', key: 'general', feats: [''] },
   { cat: 'general', key: 'quickSearch', feats: ['quick-search'] },
   { cat: 'general', key: 'OwnCommands', feats: ['quick-search'] },
-  { cat: 'control', key: 'ControlScreenSettings', feats: [''] },
   { cat: 'look', key: 'look', feats: [''] },
   { cat: 'privacy', key: 'privacy', feats: [''] },
   { cat: 'saver', key: 'SaverSettings', feats: ['coding'], always: true },

@@ -2,7 +2,6 @@
 // The music screen (PROTOCOL 58): while this PC plays music, a visualizer, what's playing and a mood theme. The agent
 // does the work (server/music.go, internal/music): 16 spectrum bands ~30 times a second, the beat, the tempo and the
 // mood. This file is the pure part the control screen draws with; lib/music.svelte.ts holds the live stream.
-import { api } from './api';
 
 export const MOODS = ['calm', 'sad', 'upbeat', 'energetic'] as const;
 export type Mood = (typeof MOODS)[number];
@@ -19,24 +18,6 @@ export interface MusicState {
   mood?: string; guess?: string; tempo?: number; roles?: Record<string, Role[]>; control?: Role[];
 }
 export interface Frame { b: number[]; l: number; p: number; beat?: boolean }
-
-// the desktop clock (PROTOCOL 58.6): the control page in a window on the desktop, one per display
-export interface DeskStat { shown: boolean; windows: number; monitors: string[]; layer?: string; hidden: number; paused?: string; rebuilds: number; error?: string }
-export interface DeskView {
-  supported: boolean; enabled: boolean; monitor: string; place: string; size: string;
-  displays: { id: string; x: number; y: number; w: number; h: number; primary: boolean }[]; status: DeskStat;
-}
-
-export const getDesk = () => api<DeskView>('/api/app/deskclock');
-export const putDesk = (p: Partial<{ enabled: boolean; monitor: string; place: string; size: string }>) =>
-  api<DeskView>('/api/app/deskclock', { method: 'PUT', body: p });
-
-export const PLACES = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'full'] as const;
-export const PLACE_NAMES: Record<string, string> = {
-  'top-left': 'Top left', 'top-right': 'Top right', 'bottom-left': 'Bottom left', 'bottom-right': 'Bottom right', full: 'The whole desktop',
-};
-export const SIZES = ['small', 'medium', 'large'] as const;
-export const SIZE_NAMES: Record<string, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
 
 // ---- themes: one per mood ----
 

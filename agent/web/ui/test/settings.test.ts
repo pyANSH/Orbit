@@ -35,12 +35,12 @@ describe('the sidebar', () => {
     expect(sidebar(H)).toEqual([
       ['', ['Features']],
       ['Devices', ['Add a phone or PC', 'Paired devices', 'Connections']],
-      ['This PC', ['General', 'Control screen', 'Appearance', 'Privacy mode & pause', 'Permissions', 'Miscellaneous', 'Keyboard shortcuts', 'Settings file']],
+      ['This PC', ['General', 'Appearance', 'Privacy mode & pause', 'Permissions', 'Miscellaneous', 'Keyboard shortcuts', 'Settings file']],
       ['', ['About']],
     ]);
   });
   test('a Mac says This Mac', () => {
-    expect(sidebar(M)[2]).toEqual(['This Mac', ['General', 'Control screen', 'Appearance', 'Privacy mode & pause', 'Permissions', 'Miscellaneous', 'Keyboard shortcuts', 'Settings file']]);
+    expect(sidebar(M)[2]).toEqual(['This Mac', ['General', 'Appearance', 'Privacy mode & pause', 'Permissions', 'Miscellaneous', 'Keyboard shortcuts', 'Settings file']]);
     expect(sidebar(M).map(([g]) => g)).not.toContain('More');
   });
   test('Linux: the island’s section still has rows there, so More holds it', () => {
@@ -251,9 +251,7 @@ describe('no hidden rows', () => {
     expect(Object.keys(settings).filter((k) => /TRIM|LEFT_?OUT|HIDDEN|OMIT/i.test(k))).toEqual([]);
   });
   test('the Windows-only rows, exactly', () => {
-    expect([...WIN_ONLY].sort()).toEqual(['control-display', 'control-open', 'control-startup', 'control-window',
-      'deskclock', 'deskclock-display', 'deskclock-on', 'deskclock-place', 'deskclock-size',
-      'i-status',
+    expect([...WIN_ONLY].sort()).toEqual(['i-status',
       'n-gaming-auto', 'screen-admin', 'voice-claude-distro', 'voice-claude-where', 'voice-claude-wsldir',
       'voice-record-shots']);
   });

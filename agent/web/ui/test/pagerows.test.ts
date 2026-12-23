@@ -499,7 +499,7 @@ describe('one switch per page', () => {
 // (Find my devices 0), all shortcuts went to one page (2 rows), and Voice (41 to 16), Meetings (18 to 7), Coding and
 // power (38 to 13), Notes and AI agents kept the few rows people use.
 const COUNTS = {
-  features: 17, general: 4, control: 21, look: 3, privacy: 4, perms: 3, misc: 3, keys: 2, file: 3, pair: 3, paired: 2, conn: 4, about: 4,
+  features: 17, general: 4, look: 3, privacy: 4, perms: 3, misc: 3, keys: 2, file: 3, pair: 3, paired: 2, conn: 4, about: 4,
   'feature:clipboard': 0, 'feature:files': 1, 'feature:notifications': 2, 'feature:find': 0, 'feature:media': 0,
   'feature:screen': 6, 'feature:voice': 16, 'feature:automation': 5, 'feature:calls': 1, 'feature:island': 3, 'feature:quick-search': 2,
   'feature:notes': 2, 'feature:meetings': 7, 'feature:agents': 16,
@@ -522,7 +522,6 @@ describe('feature pages: what moved (Windows)', () => {
       general: 'name type login setup', look: 'theme colour home-look', privacy: 'privacy-mode privacy-auto pause i-share', perms: 'lock perms-os perms-devices',
       misc: 'dnd popups-quiet popups-pause', keys: 'keys quick-opens', file: 'file-export file-import file-prompt',
       pair: 'pair agents agents-lan', paired: 'paired paired hidden', conn: 'c-lan c-ts c-bt c-trust',
-      control: 'control control-display control-window control-open control-startup control-here control-preview control-desk deskclock deskclock-on deskclock-place deskclock-size deskclock-display control-clock control-blocks control-portrait control-idle control-takeover control-alerts control-film control-layout',
       about: 'version guide licences privacy-page',
     });
   });
@@ -550,7 +549,6 @@ describe('feature pages: what moved (Windows)', () => {
     expect(pageParts('feature:automation', win, here)).toEqual(['Automations']);
     expect(pageParts('conn', win, here)).toEqual(['connections']);
     expect(pageParts('general', win, here)).toEqual(['general']);
-    expect(pageParts('control', win, here)).toEqual(['ControlScreenSettings']);
   });
   test('every feature here has a page with a name and an icon', () => {
     for (const f of shownHere('windows')) expect(f.icon, f.id).not.toBe('other');
