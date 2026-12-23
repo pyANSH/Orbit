@@ -2,8 +2,8 @@
 // Meeting routines (src/lib/meetroutines.ts, PROTOCOL 66): routines and hand-offs made safe, a row's kind and hand-off,
 // the templates and checks, recordings' names.
 import { describe, expect, it } from 'vitest';
-import { cancellable, isWebLink, jobChip, jobOne, kindBadges, linkLabel, meetingRoutineOf, newRoutine, recordingOk, routineChip, routineOne, routineProblem,
-  routinesOf, settleActs, TEMPLATES, testWindowLabel, testWindowsOf, tidy, titleFromFile, whenWords } from '../src/lib/meetroutines';
+import { cancellable, isWebLink, jobChip, jobOne, kindBadges, linkLabel, meetingRoutineOf, newRoutine, recordingOk, routineChip, routineChoices, routineFor, routineOne, routineProblem,
+  routinesOf, settleActs, TEMPLATES, testWindowLabel, testWindowsOf, tidy, titleFromFile, whenWords, type Routine } from '../src/lib/meetroutines';
 import { matches, meetingOne } from '../src/lib/meetings';
 
 describe('routines and hand-offs made safe', () => {
@@ -133,5 +133,28 @@ describe('a hand-off that ended partial or failed', () => {
     expect(settleActs({ state: 'failed', dismissed: true }).map((a) => a.do)).toEqual(['done', 'again']);
     expect(settleActs({ state: 'partial' })[1].label).toBe('Send back to the agent');
     for (const s of ['waiting', 'taken', 'working', 'done', 'cancelled'] as const) expect(settleActs({ state: s })).toEqual([]);
+  });
+});
+
+describe('Hand to, when adding a recording or starting a test session', () => {
+  const r = (id: string, on: boolean, when: Routine['when']) => ({ ...newRoutine('', id), name: id.toUpperCase(), on, when });
+  it('offers every routine, the ones off too, on ones first', () => {
+    expect(routineChoices([r('a', false, 'test'), r('b', true, 'all'), { ...r('c', true, 'meetings'), name: '' }])).toEqual([
+      { id: 'b', label: 'B' }, { id: 'c', label: 'Untitled routine' }, { id: 'a', label: 'A (off)' }]);
+    expect(routineChoices([])).toEqual([]);
+  });
+
+  it('a routine whose earlier hand-off needs you is still offered and picked', () => {
+    // the hand-offs are not part of the choice at all: only the routines are
+    const got = routinesOf({ routines: [{ id: 'fix', name: 'Fix', on: true, when: 'test', project: '/p' }], jobs: [{ id: 'm:fix', state: 'partial', fixed: 4, issues: 20 }] });
+    expect(routineChoices(got.routines).map((c) => c.id)).toEqual(['fix']);
+    expect(routineFor(got.routines, 'test')).toBe('fix');
+  });
+
+  it('picks the first routine on for test sessions, else for everything; none for a meeting', () => {
+    expect(routineFor([r('a', false, 'test'), r('b', true, 'all'), r('c', true, 'test')], 'test')).toBe('c');
+    expect(routineFor([r('a', false, 'test'), r('b', true, 'all')], 'test')).toBe('b');
+    expect(routineFor([r('a', true, 'meetings')], 'test')).toBe('');
+    expect(routineFor([r('c', true, 'test')], 'meeting')).toBe('');
   });
 });

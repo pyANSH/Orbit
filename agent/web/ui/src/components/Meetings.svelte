@@ -24,7 +24,7 @@
   import { byDay, clock, firstLine, getMeeting, getMeetings, lengthWords, longDate, matches, nowWords, rowState, setLine, soundDate,
     whichMeeting, withWords, type Meeting, type RowState } from '../lib/meetings';
   import { toggleMeet } from '../lib/meetkeys';
-  import { cancelJob, cancellable, getRoutines, handTo, kindBadges, linkLabel, routineChip, settleActs, settleJob, settleSaid, type Routine, type Settle } from '../lib/meetroutines';
+  import { cancelJob, cancellable, getRoutines, handTo, kindBadges, linkLabel, routineChip, routineChoices, settleActs, settleJob, settleSaid, type Routine, type Settle } from '../lib/meetroutines';
   import { hereWay, markBroken, paperHtml, savePdf } from '../lib/notepdf';
   import { nextSpeed, soundPlayer, speedLabel } from '../lib/fileview';
   import { fileUrl, parentOf, shownProps, vault, vaultLive, type Note } from '../lib/notes.svelte';
@@ -195,9 +195,10 @@
   const hand = (m: Meeting, r: Routine) => act(`hand:${m.id}`, () => handTo(m.id, r.id), `Handed to ‘${r.name}’`);
   const cancelHand = (m: Meeting) => m.routine && act(`hand:${m.id}`, () => cancelJob(m.routine!.id), 'Hand-off cancelled');
   const settleHand = (m: Meeting, how: Settle) => m.routine && act(`hand:${m.id}`, () => settleJob(m.routine!.id, how), settleSaid[how]);
-  const handable = $derived(cur && routinesOn && !cur.recording && cur.notes ? routines.filter((r) => r.on) : []);
+  // Hand to routine: every routine, those off too (the server hands to any routine chosen by hand)
+  const handable = $derived(cur && routinesOn && !cur.recording && cur.notes ? routineChoices(routines) : []);
   const menuItems = $derived<Item[]>(cur ? [
-    ...handable.map((r, i) => ({ label: r.name || 'Untitled routine', icon: 'send', head: i === 0 ? 'Hand to routine' : undefined, run: () => hand(cur!, r) })),
+    ...handable.map((c, i) => ({ label: c.label, icon: 'send', head: i === 0 ? 'Hand to routine' : undefined, run: () => hand(cur!, routines.find((r) => r.id === c.id)!) })),
     ...(cur.routine && cancellable(cur.routine.state) ? [{ label: 'Cancel the hand-off', icon: 'close', sep: handable.length > 0, run: () => cancelHand(cur!) }] : []),
     ...(cur.sound.length && !cur.recording ? [{ label: 'Delete the sound', icon: 'mic_off', sep: handable.length > 0 || !!cur.routine, run: () => dropSound(cur!) }] : []),
     ...(!cur.recording ? [{ label: 'Delete the meeting', icon: 'trash', danger: true, sep: cur.sound.length > 0, run: () => drop(cur!) }] : []),

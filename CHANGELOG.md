@@ -155,6 +155,11 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 
 ### Fixed
 
+- **Every routine can be picked for a new test session or recording.** **Hand to** listed only the routines that
+  were on, from the list read when the page opened, so a routine turned off (or added since) couldn't be picked, even
+  though Orbithread hands a recording to any routine chosen for it. It now lists them all (those off marked "(off)")
+  and reads them again when it opens; an earlier hand-off's state never matters. **Hand to routine** in a meeting's
+  menu lists them all too.
 - **A hand-off that ended partial no longer stays "needs you" for good.** The agent that does the rest can take it
   again by its id and report on it (`meeting_job_take`, `meeting_job_update`), and you can answer it yourself: the
   hand-off card on the meeting and its entry under Hand-offs in Routines have **Mark done**, **Send back to the

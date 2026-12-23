@@ -7,13 +7,16 @@
   import { onMount } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import Icon from './Icon.svelte';
-  import { getTestWindows, importRecording, RECORDING_ACCEPT, RECORDING_TYPES, recordingOk, startTest, testWindowLabel, titleFromFile, type MeetingKind, type Routine,
-    type TestWindow } from '../lib/meetroutines';
+  import { getRoutines, getTestWindows, importRecording, RECORDING_ACCEPT, RECORDING_TYPES, recordingOk, routineChoices, routineFor, startTest, testWindowLabel, titleFromFile,
+    type MeetingKind, type Routine, type TestWindow } from '../lib/meetroutines';
   import { reduced } from '../lib/ui.svelte';
 
   let { mode, routines, ondone }: { mode: 'import' | 'test'; routines: Routine[]; ondone: (said: string | null, id?: string) => void } = $props();
   const ms = (n: number) => (reduced() ? 0 : n);
-  const on = $derived(routines.filter((r) => r.on));
+  // every routine, the ones off too (the page's list, read again when this opens): a routine chosen here gets the
+  // hand-off on or off, whatever its earlier hand-offs are doing
+  let fresh = $state<Routine[] | null>(null);
+  const choices = $derived(routineChoices(fresh ?? routines));
 
   let box = $state<HTMLElement>(), picker = $state<HTMLInputElement>(), titleEl = $state<HTMLInputElement>();
   let file = $state<File | null>(null), title = $state(''), kind = $state<MeetingKind>('meeting'), routine = $state('');
@@ -28,11 +31,13 @@
     return () => { ctl?.abort(); if (from?.isConnected) from.focus({ preventScroll: true }); };
   });
   // a test session or a test recording goes to the first routine for test sessions, unless one was chosen
+  let chose = false;
   function pickRoutineFor(k: MeetingKind) {
-    if (routine || k !== 'test') return;
-    routine = on.find((x) => x.when === 'test')?.id ?? '';
+    if (chose || routine) return;
+    routine = routineFor(fresh ?? routines, k);
   }
   onMount(() => {
+    getRoutines().then((r) => { fresh = r.routines; if (routine && !r.routines.some((x) => x.id === routine)) routine = ''; pickRoutineFor(mode === 'test' ? 'test' : kind); }, () => {});
     if (mode !== 'test') return;
     pickRoutineFor('test');
     getTestWindows().then((l) => (wins = l), () => {}); // none where windows can't be listed: the picker stays hidden
@@ -100,9 +105,9 @@
         {/if}
       {/if}
       <label class="fl"><span>Hand to</span>
-        <select class="input" bind:value={routine} disabled={busy}>
-          <option value="">{on.length ? 'No routine' : 'No routine (add one in Routines)'}</option>
-          {#each on as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
+        <select class="input" bind:value={routine} disabled={busy} onchange={() => (chose = true)}>
+          <option value="">{choices.length ? 'No routine' : 'No routine (add one in Routines)'}</option>
+          {#each choices as r (r.id)}<option value={r.id}>{r.label}</option>{/each}
         </select></label>
       {#if busy && mode === 'import'}
         <div class="bar" role="progressbar" aria-label="Sending the file" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(part * 100)}><span style:width={`${Math.round(part * 100)}%`}></span></div>

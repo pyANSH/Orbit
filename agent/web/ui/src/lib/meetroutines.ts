@@ -174,6 +174,21 @@ export function routineProblem(r: Routine, all: Routine[] = []): string {
   return '';
 }
 
+// routineChoices are the routines Hand to in Add a recording and Start a test session offers: every one, those that
+// are on first. A routine chosen there gets the hand-off on or off (PROTOCOL 66.5), and whatever its earlier
+// hand-offs are doing: each recording makes its own.
+export function routineChoices(all: Routine[]): { id: string; label: string }[] {
+  return [...all.filter((r) => r.on), ...all.filter((r) => !r.on)].map((r) => ({ id: r.id, label: (r.name || 'Untitled routine') + (r.on ? '' : ' (off)') }));
+}
+
+// routineFor is the routine picked to begin with: for a test, the first one on for test sessions, else the first one
+// on for everything; none for a meeting.
+export function routineFor(all: Routine[], kind: MeetingKind): string {
+  if (kind !== 'test') return '';
+  const on = all.filter((r) => r.on);
+  return (on.find((r) => r.when === 'test') ?? on.find((r) => r.when === 'all'))?.id ?? '';
+}
+
 // tidy trims a routine's text fields before it is saved.
 export const tidy = (r: Routine): Routine => ({ ...r, name: r.name.trim(), titleHas: r.titleHas.trim(), project: r.project.trim(), forge: r.forge.trim(), instructions: r.instructions.trim() });
 
