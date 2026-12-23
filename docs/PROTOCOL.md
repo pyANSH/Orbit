@@ -8079,3 +8079,90 @@ settings file (59).
 `GET /api/app/control` (55) adds `onTop`, always there; `PUT` takes it. True (the default): in front of every window. False:
 at the bottom of the windows and see-through where the page is transparent, as the desktop clock (58.6), in front only
 while the desktop itself is (Win+D). An open control screen changes at once. In the settings file it is `control.onTop`.
+
+## 61. Question forms: several questions in one ask (after v5.2)
+
+Go: `server/agentform.go`, `cmd/orbit/mcp_agent.go`. Dashboard: `components/AgentForm.svelte`. Android:
+`ui/AgentScreen.kt`.
+
+An agent with several open questions asks them in one form: the user sees them one below another, each with its own
+buttons and (where allowed) a text box, and sends every answer together. One card, one notification, one answer.
+
+### 61.1 Asking
+
+`POST /api/x/v1/agent/messages` with `kind: "question"` takes `questions`:
+
+```
+{"kind":"question","title":"Release plan","body":"Two things before I ship.","timeout":1800,
+ "questions":[{"question":"Deploy billing now?","options":["Ship it","Wait"],"allowText":false},
+              {"question":"Which region first?","details":"EU has less traffic.","options":["EU","US"]},
+              {"question":"Anything to tell support?"}]}
+```
+
+- 1 to 8 questions (`400 at most 8 questions in one form`); each `question` is required (`400 question 2 of the form
+  is empty`) and cut at 200 characters, `details` (Markdown) at 1 KB, `options` as a question's (6 at most, 60
+  characters each, no repeats). `allowText` absent or true = a typed answer is allowed; it is always allowed without
+  options.
+- `title` stays required: it is the form's title. `body` is the form's introduction.
+- No `questions` (or `[]`): an ordinary question, unchanged. `news: true` with `questions` → 400.
+- Calls (`call: true`), quiet time, the call budget and expiry work as for any question.
+
+### 61.2 What is stored, and apps without forms
+
+The message keeps `questions` (`[{question, details?, options?, allowText?}]`) and `details` (the agent's own
+`body`). For apps that don't know forms (older Android and iPhone apps, the phones' call screens, the launcher deck,
+iPhone push) the ordinary fields describe the first question:
+
+- `options` and `allowText` are the first question's;
+- `body` is `details`, then **1. <first question>** with its details, the other questions numbered, and "An answer here
+  answers question 1 only. To answer all 3 together, open the form in Orbithread on <PC>, or in an up-to-date
+  Orbithread app."
+
+Such an app answers as before (`{answer}`, 61.3); that answers the first question and closes the form. A one-question
+form shows the same way and loses nothing. Apps that know forms show `details` instead of `body`.
+
+### 61.3 Answering
+
+`POST /api/agent/messages/{id}/answer` (perm `notify`, as before):
+
+- `{"answers": ["Ship it", "Asia, actually", "Nothing"]}` — one per question, in order. Each must be non-empty and one
+  of that question's `options` unless it allows text; otherwise `409 {"error":"question 2: answer it"}` /
+  `"question 1: choose one of its answers"` / `"answer each of the 3 questions"`. `answers` on an ordinary question →
+  `409 this question isn't a form: send one answer`.
+- `{"answer": "Ship it"}` on a form (an app without forms) answers the first question only; the others stay `""`.
+
+The answered message has `state: "answered"`, `answers` (one per question, `""` = not answered) and `answer`, a summary
+for older readers (the inbox chip, the hooks' wake message): a line per question, `1. Deploy billing now?: Ship it`,
+`(not answered)` for an empty one.
+
+`GET /api/x/v1/agent/messages/{id}` returns the same fields.
+
+### 61.4 Where it shows
+
+- **Dashboard**: the full page lists every question with its buttons (a click picks, another unpicks; typing replaces
+  the pick) and a text box where allowed; **Send N answers** waits until every question is answered (Ctrl/⌘ Enter sends).
+  Keys 1–6 don't pick for a form. An answered form lists each question with its answer.
+- **PC island**: the card says `asks 3 questions: <title>` (a one-question form: `asks: <question>`) with **Answer**,
+  which opens the full form on the dashboard page; no answer buttons, since one tap can't answer a form and the island
+  has no text box. Toasts open the same page.
+- **Android** (this version): the inbox page shows the form the same way, with one Send. The call screen, the
+  notification and the launcher deck show the first question (61.2); the inbox page has the whole form.
+- **iPhone**: the first question (61.2).
+- **Spoken answers** (40, "Speaking an answer"): `speech` is false for a form, in the inbox list and in `agent_call`, which also carries
+  `questions` for phones that know forms.
+
+### 61.5 The MCP tools
+
+`ask` and `reach_me` take `questions: [{question, details?, options?, allow_text?}]` (at most 8), with `question` as
+the form's title (required with `questions`). Their descriptions tell agents to put several open questions in ONE
+ask instead of asking them one by one, and to put the most important first (apps without forms answer only that one).
+`get_answer` (and `ask` / `reach_me` while they wait) answers:
+
+```
+The user answered the form (on Pixel):
+1. Deploy billing now? → Ship it
+2. Which region first? → (not answered: the user answered from an app that shows only the first question)
+```
+
+An Orbit too old for forms stores only the title: the tool says so ("This Orbit is too old for question forms…")
+instead of waiting.
