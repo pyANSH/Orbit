@@ -130,9 +130,9 @@ describe('search', () => {
 
 describe('notifications from other devices (PROTOCOL 33)', () => {
   const anchors = (q: string) => searchSettings(q, win).flatMap((h) => h.items.map((i) => i.anchor));
-  test('its one switch, and the sync codes, are found by the words people use', () => {
+  test('its one switch is found by the words people use; sync codes have no row (always on, the settings file has it)', () => {
     expect(anchors('notifications')).toContain('m-notifs');
-    expect(anchors('one-time code')).toContain('clip-codes');
+    expect(anchors('one-time code')).not.toContain('clip-codes');
     expect(anchors('in orbit only')).toEqual([]); // only in the settings file now
   });
 });

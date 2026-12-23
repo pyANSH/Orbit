@@ -23,7 +23,6 @@
   import CommandsSettings from './CommandsSettings.svelte'; // Commands: saved commands a phone can run (PROTOCOL 57)
   import VoiceSettings from './VoiceSettings.svelte'; // voice commands (PROTOCOL 49)
   import MeetingSettings from './MeetingSettings.svelte';
-  import CodesRow from './CodesRow.svelte'; // codes from phones' messages
   import FilesSettings from './FilesSettings.svelte'; // where files are saved
   import KeySettings from './KeySettings.svelte'; // every keyboard shortcut
   import MiscSettings from './MiscSettings.svelte'; // Do Not Disturb, quiet hours
@@ -837,8 +836,6 @@
   <div class="group">
     {#if !onPage('calls')}<div class="row" id="s-m-calls"><Icon name="call" /><span class="grow">Calls<small>{host.mac ? `Answer, decline and make your phone’s calls from ${host.here}. The audio stays on the phone.` : `Answer and make your phone’s calls on ${host.here}.`}</small><small>Reply to texts too.</small></span>{@render sw(m.calls, 'Calls', (v) => setModule('calls', v))}</div>{/if}
     {#if !onPage('notifications')}<div class="row" id="s-m-notifs"><Icon name="bell" /><span class="grow">Notifications<small>See your phones’ notifications here, and reply to texts.</small></span>{@render sw(m.notifications, 'Notifications', (v) => setModule('notifications', v))}</div>{/if}
-    <!-- one-time codes from phones: part of notifications, kept where the clipboard is (GET|PUT /api/clipboard/settings) -->
-    <CodesRow />
   </div>
 {/snippet}
 
