@@ -8128,15 +8128,20 @@ intent `test_on`).
 - Screenshots: instead of the meeting window's, the screen the window in front is on is captured once a second into a
   buffer in memory (last 30 s, at most 40 frames, JPEG, a frame the same as the one before skipped). Every 20 s the
   newest frame is kept as `shots/NNNN.jpg` when the screen changed (as 49.9's), at most 240.
-- An issue: a finished transcript line with a cue (`meetroutine.Cues`: issue, bug, problem, broken, doesn't work,
-  not working, wrong, error, crash, should be, expected, missing, weird, ugly, fix this, mark this, note this,
-  screenshot…, whole words), or the meeting key (the launcher key that answers in a meeting). The buffer's frames from
+- An issue: a finished transcript line with a cue (`meetroutine.Cues`, whole words, plurals and -ed/-ing forms too:
+  issue, bug, problem, broken, glitch, crash, error, fail, stuck, doesn't work, not working, not right, wrong, should
+  be, supposed to, expected, missing, weird, confusing, why is, why does, fix this, mark this, note this,
+  screenshot…; Hinglish galat, gadbad, kharab, dikkat, kaam nahi kar raha, nahi chal raha, theek nahi, sahi nahi,
+  hona chahiye, aisa kyun… with their other spellings (nahin, nhi; rahi, rahe); the same in Devanagari, nukta or
+  not). A cue said not to be a problem doesn't count: no, not, nothing, never, without or a "n't" word before it,
+  maybe with a, any, the, is, see… between ("no issues", "not a bug", "nothing is wrong", "I don't see any errors"),
+  or nahi / नहीं after it ("koi dikkat nahi hai"); another cue in the line still does. Or the meeting key (the launcher key that answers in a meeting). The buffer's frames from
   3 s before the line began until now (the key: the last 5 s), at most 6 spread evenly, and a fresh capture are saved
   as `shots/issue-NN-<seq>-<hh-mm-ss>.jpg` (time in the recording). The island says "Issue N noted" ("Issue N
   marked" for the key). A cue line within 8 s of the last cue's end adds its words to that issue. At most 200.
 - `issues.json` in the folder, rewritten whole on each issue:
-  `[{"n":1,"at":65,"said":"<the line before> <the line>","shots":["issue-01-1-00-01-02.jpg",…],"window":"<title of the window in front>","source":"voice"|"hotkey"}]`
-  (`at`: seconds into the recording).
+  `[{"n":1,"at":65,"said":"<the line before> <the line>","shots":["issue-01-1-00-01-02.jpg",…],"window":"<title of the window in front>","source":"voice"|"hotkey"|"report"}]`
+  (`at`: seconds into the recording; `report`: found by the test report, 66.4).
 
 ### 66.3 Kinds on the meetings list
 
@@ -8157,8 +8162,18 @@ a report even with less than a minute of speech. The reply is Markdown: a `# ` t
 
 ```
 {"stories":[{"id":"S1","title":"","story":"","acceptance":[""]}],
- "issues":[{"n":1,"title":"","severity":"minor","story":"S1","expected":"","actual":"","steps":[""],"shots":["issue-01-1-00-01-05.jpg"]}]}
+ "issues":[{"n":1,"at":65,"title":"","severity":"minor","story":"S1","expected":"","actual":"","steps":[""],"shots":["issue-01-1-00-01-05.jpg"]}]}
 ```
+
+(`at`: seconds into the recording when it was said.) Claude is asked for the problems nobody marked too, said in
+any words (something didn't do what was wanted, looked off, confused, or was asked "why" about), numbered after the
+marked ones. Orbit merges them with `issues.json`: an issue with a marked one's `n` is that one; one whose `at` is
+within 8 s of a marked issue's is that issue (dropped when Claude listed it too), and within 8 s of another found one
+is dropped; the rest keep their `n` (the next free one when taken) and, with an `at`, are added to `issues.json` with
+`source: "report"`, `said` the transcript's line at that time and the one before, and `shots` the flow screenshots
+(`NNNN.jpg`) from 25 s before to 10 s after (at most 6, spread evenly), else the nearest flow screenshot, else the
+nearest screenshot; the report issue's `shots` are those too when it named none. (The 30 s frame buffer is gone by
+then.)
 
 Orbit takes the block off the note and writes it as `report.json` in the folder. When it is missing or isn't valid,
 `report.json` is made from `issues.json`: one issue each (`title` the words said, `actual` them too), no stories,

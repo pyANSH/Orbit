@@ -12,8 +12,10 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 
 - **Meetings that turn into work.** On the Meetings page, **Add a recording** turns an audio or video file into a
   meeting with its transcript and notes. **Start a test session** (or "Orbit, start testing") records you while you
-  try an app: say "this is broken" or "issue: …", or press the Orbit shortcut, and the screen from just before is
-  kept with that issue. Afterwards Claude writes a test report with user stories, issues and tasks. **Routines** hand
+  try an app: say "this is broken", "why is this…", "galat hai", "kaam nahi kar raha" or "issue: …" (but not "no
+  issues"), or press the Orbit shortcut, and the screen from just before is kept with that issue. Afterwards Claude
+  writes a test report with user stories, issues and tasks, and adds the problems you described in other words, each
+  with its time and the screenshots of that moment. **Routines** hand
   a meeting to a coding agent: a scheduled task in T3 Code or Claude Code picks it up through Orbit's MCP tools
   (`meeting_job_take`), fixes what was found in the project's folder, opens a pull request and reports back, issue by
   issue. `orbit routine prompt` prints that task's prompt.

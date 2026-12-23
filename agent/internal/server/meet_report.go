@@ -8,7 +8,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
+	"time"
 )
 
 // A test session's report (PROTOCOL 66.4). A meeting of kind "test" (a test session, live or imported) gets a test
@@ -18,8 +20,17 @@ import (
 // issues, tasks) ending in a fenced JSON block, which Orbit takes out of the note and saves as report.json in the
 // meeting's folder; when that block is missing or isn't valid, report.json is made from issues.json alone (no
 // stories). The note becomes the Meetings database's row as notes do, with the property kind: test.
+//
+// Claude also finds the problems nobody marked, said in any words; each comes with its time ("at"). Those are added
+// to issues.json (source "report", the said words the transcript's there) with the flow screenshots of that moment
+// (reportShotsNear), merged with the marked ones: one within testCueJoin of a marked issue is that issue.
 
-const reportFile = "report.json"
+const (
+	reportFile = "report.json"
+	// the flow screenshots kept for an issue the report found: from this long before it was said to this long after
+	reportShotsBefore = 25
+	reportShotsAfter  = 10
+)
 
 // reportPrompt is appended to Claude Code's system prompt for a test report (notesPrompt's counterpart).
 const reportPrompt = `You write the report of a test session from its transcript: someone used an app and said what ` +
@@ -38,11 +49,14 @@ const reportAskTail = `Use only what was said or shown: never invent features, n
 	`three sentences. Then "## User stories": each as "As a … I want … so that …" with its acceptance criteria as a ` +
 	`list. Then "## Issues": one "### " heading per issue with its number and a title, then what was said and when, ` +
 	`the screenshots that show it by file name, likely steps to reproduce, expected and actual behaviour, a severity ` +
-	`(blocker, major, minor or polish) and the user story it belongs to. Include problems that were said but not ` +
-	`marked, numbered after the marked ones. Then "## Tasks": a checklist ("- [ ] …") of the work to do. Last, a ` +
+	`(blocker, major, minor or polish) and the user story it belongs to. Also find the problems that were said but ` +
+	`not marked, in any words: not only "issue" or "bug", but anything that didn't do what they wanted, looked off, ` +
+	`confused them, or that they asked "why" about; number them after the marked ones, and never list a marked issue ` +
+	`twice. Then "## Tasks": a checklist ("- [ ] …") of the work to do. Last, a ` +
 	"fenced ```json block with exactly this shape: " + `{"stories":[{"id":"S1","title":"","story":"","acceptance":[""]}],` +
-	`"issues":[{"n":1,"title":"","severity":"minor","story":"S1","expected":"","actual":"","steps":[""],"shots":["issue-01-1-00-01-05.jpg"]}]}` +
-	` (shots are file names). Nothing after it.`
+	`"issues":[{"n":1,"at":65,"title":"","severity":"minor","story":"S1","expected":"","actual":"","steps":[""],"shots":["issue-01-1-00-01-05.jpg"]}]}` +
+	` (at: the seconds into the recording when it was said, from its line's time; shots are file names). Nothing ` +
+	`after it.`
 
 // reportAsk is the instruction before the transcript of a test session (as notesAsk for meetings).
 func reportAsk(shots, sheets, unseen bool) string {
@@ -69,7 +83,7 @@ func reportIssues(d recDone, path func(string) string, unseen bool) string {
 		return "\nNo issues were marked while testing.\n"
 	}
 	var b strings.Builder
-	b.WriteString("\nIssues marked while testing (number, time, what was said, the window in front")
+	b.WriteString("\nIssues marked while testing (number, time, how it was marked: voice, hotkey or report (found by an earlier report), what was said, the window in front")
 	if !unseen {
 		b.WriteString(", then each screenshot's file name and full path")
 	}
@@ -115,6 +129,7 @@ type reportStory struct {
 
 type reportIssue struct {
 	N        int      `json:"n"`
+	At       *int     `json:"at,omitempty"` // seconds into the recording (Claude's; nil: not given)
 	Title    string   `json:"title"`
 	Severity string   `json:"severity"`
 	Story    string   `json:"story"`
@@ -158,7 +173,9 @@ func reportFromIssues(list []testIssue) report {
 // reply without its JSON block, for the note.
 func reportSave(d recDone, reply string) string {
 	body, rep, ok := reportSplit(reply)
-	if !ok {
+	if ok {
+		reportMerge(d, &rep)
+	} else {
 		rep = reportFromIssues(issuesRead(d.dir))
 		logf("voice: the test report had no valid JSON: report.json is made from the issues marked")
 	}
@@ -173,6 +190,145 @@ func reportSave(d recDone, reply string) string {
 		logf("voice: couldn't save report.json: %v", recErr(err))
 	}
 	return body
+}
+
+// reportMerge merges the issues Claude found that nobody marked into issues.json, without twins: an issue numbered as a
+// marked one is that one; one said within testCueJoin of a marked issue is that issue too (dropped when Claude listed
+// it as well); the rest get the next free numbers, and those with a time are added to issues.json with what was said
+// then and the screenshots of that moment.
+func reportMerge(d recDone, rep *report) {
+	marked := issuesRead(d.dir)
+	used := map[int]bool{}
+	next := 1
+	for _, m := range marked {
+		used[m.N] = true
+		next = max(next, m.N+1)
+	}
+	listed := map[int]bool{}
+	for _, is := range rep.Issues {
+		if used[is.N] {
+			listed[is.N] = true
+		}
+	}
+	join := int(testCueJoin / time.Second)
+	near := func(at int) (int, bool) {
+		for _, m := range marked {
+			if m.At-join <= at && at <= m.At+join {
+				return m.N, true
+			}
+		}
+		return 0, false
+	}
+	var added []testIssue
+	var keep []reportIssue
+	taken := map[int]bool{}
+	for _, is := range rep.Issues {
+		if used[is.N] && !taken[is.N] {
+			taken[is.N] = true
+			keep = append(keep, is)
+			continue
+		}
+		if is.At != nil {
+			if n, ok := near(max(0, *is.At)); ok {
+				if listed[n] || taken[n] {
+					continue // the marked issue again
+				}
+				is.N, taken[n] = n, true
+				keep = append(keep, is)
+				continue
+			}
+		}
+		if is.N <= 0 || taken[is.N] || used[is.N] {
+			is.N = next
+		}
+		next = max(next, is.N+1)
+		taken[is.N] = true
+		if is.At != nil && len(marked)+len(added) < testIssuesMost {
+			at := max(0, *is.At)
+			shots := reportShotsNear(d, at)
+			if len(is.Shots) == 0 {
+				is.Shots = slices.Clone(shots)
+			}
+			added = append(added, testIssue{N: is.N, At: at, Said: reportSaidAt(d, at), Shots: shots, Source: "report"})
+			marked = append(marked, added[len(added)-1])
+		}
+		keep = append(keep, is)
+	}
+	slices.SortStableFunc(keep, func(a, b reportIssue) int { return a.N - b.N })
+	rep.Issues = keep
+	if len(added) > 0 {
+		list := issuesRead(d.dir)
+		list = append(list, added...)
+		slices.SortStableFunc(list, func(a, b testIssue) int { return a.N - b.N })
+		issuesWrite(d.dir, list)
+		logf("voice: the test report found %d issues nobody marked", len(added))
+	}
+}
+
+// reportSaidAt is the transcript's line said at (seconds into the recording) and the one before it.
+func reportSaidAt(d recDone, at int) string {
+	i := -1
+	for j, l := range d.lines {
+		if d.secs(l.From) <= at+1 {
+			i = j
+		}
+	}
+	if i < 0 {
+		return ""
+	}
+	said := strings.TrimSpace(d.lines[i].Text)
+	if i > 0 && strings.TrimSpace(d.lines[i-1].Text) != "" {
+		said = strings.TrimSpace(d.lines[i-1].Text) + " " + said
+	}
+	return said
+}
+
+// reportShotsNear are the screenshots of the moment at (seconds into the recording), for an issue nobody marked: the
+// flow screenshots from reportShotsBefore before it to reportShotsAfter after it, at most testIssueShots spread
+// evenly; when there are none, the nearest flow screenshot (else the nearest of any). Names in shots/.
+func reportShotsNear(d recDone, at int) []string {
+	type shot struct {
+		name string
+		at   int
+	}
+	var flow, all []shot
+	for _, s := range d.shots {
+		name := strings.TrimPrefix(s.name, recShotsDir+"/")
+		if strings.Contains(name, "/") {
+			continue
+		}
+		sh := shot{name, d.secs(s.at)}
+		all = append(all, sh)
+		if !strings.HasPrefix(name, "issue-") {
+			flow = append(flow, sh)
+		}
+	}
+	var in []string
+	for _, s := range flow {
+		if at-reportShotsBefore <= s.at && s.at <= at+reportShotsAfter {
+			in = append(in, s.name)
+		}
+	}
+	if len(in) > 0 {
+		return spread(in, testIssueShots)
+	}
+	if len(flow) == 0 {
+		flow = all
+	}
+	best, dist := "", -1
+	for _, s := range flow {
+		dd := s.at - at
+		if dd < 0 {
+			dd = -dd
+		}
+		if dist < 0 || dd < dist {
+			best, dist = s.name, dd
+		}
+	}
+	if best == "" {
+		return []string{}
+	}
+	return []string{best}
 }
 
 // writeFileAtomic writes b to p through a hidden file put in place.
