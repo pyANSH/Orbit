@@ -106,7 +106,8 @@ var (
 	// this PC's actions that are a voice command of their own (so its switch in Settings counts)
 	intentActVoice  = map[string]string{model.ActLock: voice.Lock, model.ActScreenOff: voice.ScreenOff, model.ActSleep: voice.Sleep}
 	intentKindVoice = map[string]string{intents.KindDNDOn: voice.DNDOn, intents.KindDNDOff: voice.DNDOff,
-		intents.KindMeetingOn: voice.MeetingOn, intents.KindMeetingOff: voice.MeetingOff, intents.KindMeetingAnswer: voice.MeetingAnswer}
+		intents.KindMeetingOn: voice.MeetingOn, intents.KindMeetingOff: voice.MeetingOff, intents.KindMeetingAnswer: voice.MeetingAnswer,
+		intents.KindTestOn: voice.MeetingTest}
 )
 
 // voiceSentence runs what was said as a sentence (PROTOCOL 49.11) when it is one voice may run: an action later

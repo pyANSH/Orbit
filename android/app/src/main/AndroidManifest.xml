@@ -89,6 +89,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <!-- Phone meetings: sending a recording (a long video can take more than WorkManager's 10 minutes) runs as a
+         dataSync foreground service with its progress in a notification, only while there are files to send. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Optional "Send new screenshots to <PC>" (off by default): notices new images in a Screenshots folder. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
@@ -452,6 +455,20 @@
             android:name=".medialink.CameraLinkService"
             android:exported="false"
             android:foregroundServiceType="camera" />
+
+        <!-- Phone meetings: the phone records a meeting or test session (sound, and photos or a video when the person turns
+             the camera on) until they press Stop, also with the screen off; its notification shows the time with Pause and
+             Stop. The recording then goes to the person's own PC, which writes the notes. -->
+        <service
+            android:name=".meeting.MeetingRecordService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|camera" />
+        <!-- WorkManager's own foreground service, which the phone meetings' send worker (MeetingSendWorker) becomes while
+             it sends a recording to the PC. -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
 
         <!-- CTRL-CONTRACT ("Control from your PC"): a paired PC's mouse, keyboard and Phone screen through Orbit itself,
              without adb. An Accessibility service, because it is the only way an app can act on other apps: it draws the

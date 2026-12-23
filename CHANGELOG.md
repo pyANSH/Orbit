@@ -14,6 +14,13 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   each question with its own answer buttons (and a box to type your own), sent with one **Send**. The dashboard and
   the Android app show the whole form; the island's card opens it. Older apps and the iPhone show the first question
   and say where to answer the rest.
+- **Meetings that turn into work.** On the Meetings page, **Add a recording** turns an audio or video file into a
+  meeting with its transcript and notes. **Start a test session** (or "Orbit, start testing") records you while you
+  try an app: say "this is broken" or "issue: …", or press the Orbit shortcut, and the screen from just before is
+  kept with that issue. Afterwards Claude writes a test report with user stories, issues and tasks. **Routines** hand
+  a meeting to a coding agent: a scheduled task in T3 Code or Claude Code picks it up through Orbit's MCP tools
+  (`meeting_job_take`), fixes what was found in the project's folder, opens a pull request and reports back, issue by
+  issue. `orbit routine prompt` prints that task's prompt.
 - **Back to your agent's chat.** A message, question or report from an agent running in T3 Code has an
   **Open in T3 Code** button on the island, the toast and in the Agent inbox: your PC wakes its screen and opens
   that very chat (after you sign in, if it was locked).

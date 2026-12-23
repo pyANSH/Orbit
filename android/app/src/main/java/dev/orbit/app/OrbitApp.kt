@@ -46,6 +46,8 @@ class OrbitApp : Application() {
         // PROTOCOL 24, shared mouse: the pointer picture's socket, for a PC that shares its mouse through adb
         dev.orbit.app.pointer.PointerListener.start(this)
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            // Phone meetings: a recording cut off when the app was killed is finished from its files and sent
+            if (!dev.orbit.shared.OrbitOff.off) runCatching { dev.orbit.app.meeting.MeetingQueue.get(this@OrbitApp).load() }
             // Security v2: the shared network key is gone; agents paired with it must be paired again.
             runCatching { OrbitSettings.get(this@OrbitApp).migrateV2() }
             // v3: modules the user had set up in v2 stay on; a fresh install starts with calls/notifications off.
