@@ -15,6 +15,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -261,7 +262,8 @@ private fun MessageRow(item: AgentItem, now: Instant, opening: String?, onOpenOn
 /**
  * One message, full screen: who asks and from which PC, the title, the details (Markdown, shown as plain styled text:
  * nothing of it is ever run) and, for an open question, the answers: its buttons, a text box when it takes free
- * text, Speak ([SpeakAnswer]), the time left, Dismiss. Answers go to the PC that owns the message.
+ * text, Speak ([SpeakAnswer]), the time left, Dismiss. A form (PROTOCOL 61) lists its questions one below another,
+ * each with its own buttons and text box, and one Send sends them all. Answers go to the PC that owns the message.
  */
 @Composable
 private fun MessagePage(inbox: AgentInbox, item: AgentItem, now: Instant, opening: Boolean, onOpenOnPc: () -> Unit, onDone: () -> Unit, onNote: (String) -> Unit) {
@@ -275,8 +277,14 @@ private fun MessagePage(inbox: AgentInbox, item: AgentItem, now: Instant, openin
     var problem by remember(item.key) { mutableStateOf<String?>(null) }
     var text by rememberSaveable(item.key) { mutableStateOf("") }
     var pick by remember(item.key) { mutableStateOf<String?>(null) } // the answer Speak heard: highlighted until sent
+    // a form: the button picked and the text typed per question (typing replaces the pick)
+    var picked by rememberSaveable(item.key) { mutableStateOf(List(m.questions.size) { "" }) }
+    var typed by rememberSaveable(item.key) { mutableStateOf(List(m.questions.size) { "" }) }
+    val formAnswers = m.questions.indices.map { i -> typed.getOrElse(i) { "" }.trim().ifEmpty { picked.getOrElse(i) { "" } } }
     LaunchedEffect(item.key) { inbox.markRead(listOf(item)) }
-    val blocks by produceState<List<MdBlock>>(emptyList(), m.body) { value = withContext(Dispatchers.Default) { Markdown.parse(m.body) } }
+    // a form's body is written for apps without forms: this page shows the agent's own text and the questions
+    val text0 = if (m.isForm) m.details else m.body
+    val blocks by produceState<List<MdBlock>>(emptyList(), text0) { value = withContext(Dispatchers.Default) { Markdown.parse(text0) } }
 
     fun send(answer: String) {
         if (sending != null) return
@@ -284,6 +292,17 @@ private fun MessagePage(inbox: AgentInbox, item: AgentItem, now: Instant, openin
         problem = null
         scope.launch {
             val why = inbox.answer(item, answer)
+            sending = null
+            problem = why
+            if (why == null) haptics.confirm() else haptics.reject()
+        }
+    }
+    fun sendForm() {
+        if (sending != null) return
+        sending = "form"
+        problem = null
+        scope.launch {
+            val why = inbox.answerForm(item, formAnswers)
             sending = null
             problem = why
             if (why == null) haptics.confirm() else haptics.reject()
@@ -313,7 +332,15 @@ private fun MessagePage(inbox: AgentInbox, item: AgentItem, now: Instant, openin
                     modifier = Modifier.padding(top = 6.dp, bottom = 16.dp).semantics { if (!open) liveRegion = LiveRegionMode.Polite },
                 )
             }
-            if (m.isQuestion && m.state == AgentMsg.ANSWERED && m.answer.isNotBlank()) item("answer") {
+            if (m.isForm && m.state == AgentMsg.ANSWERED) item("answers") {
+                Column(Modifier.fillMaxWidth().padding(bottom = 16.dp).clip(CardShape).background(c.surface).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("The answers", style = MaterialTheme.typography.labelMedium, color = c.muted)
+                    m.questions.forEachIndexed { i, q ->
+                        Text("${i + 1}. ${q.question}", style = MaterialTheme.typography.bodyMedium, color = c.muted)
+                        Text(m.answers.getOrElse(i) { "" }.ifBlank { "Not answered" }, style = readingStyle())
+                    }
+                }
+            } else if (m.isQuestion && m.state == AgentMsg.ANSWERED && m.answer.isNotBlank()) item("answer") {
                 Column(Modifier.fillMaxWidth().padding(bottom = 16.dp).clip(CardShape).background(c.surface).padding(14.dp)) {
                     Text("The answer", style = MaterialTheme.typography.labelMedium, color = c.muted)
                     Spacer(Modifier.height(4.dp))
@@ -323,6 +350,34 @@ private fun MessagePage(inbox: AgentInbox, item: AgentItem, now: Instant, openin
             markdownItems(blocks, emptyList()) { t ->
                 if (t is MdTarget.Url) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(t.href))) }
             }
+            if (m.isForm && open) m.questions.forEachIndexed { i, q ->
+                item("q$i") {
+                    val done = formAnswers[i].isNotEmpty()
+                    Column(
+                        Modifier.fillMaxWidth().padding(top = 12.dp).clip(CardShape).background(c.surface).padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("${i + 1}. ${q.question}", style = MaterialTheme.typography.titleMedium, color = c.text, modifier = Modifier.semantics { heading() })
+                        if (q.details.isNotBlank()) Text(q.details, style = MaterialTheme.typography.bodyMedium, color = c.muted)
+                        if (q.options.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            q.options.forEach { o ->
+                                TextChip(o, selected = picked.getOrElse(i) { "" } == o, icon = if (picked.getOrElse(i) { "" } == o) R.drawable.ic_check else null) {
+                                    if (sending == null) {
+                                        picked = picked.toMutableList().also { it[i] = if (it[i] == o) "" else o }
+                                        typed = typed.toMutableList().also { it[i] = "" }
+                                    }
+                                }
+                            }
+                        }
+                        if (q.takesText) NotesInput(
+                            typed.getOrElse(i) { "" },
+                            { v -> typed = typed.toMutableList().also { it[i] = v }; if (v.isNotBlank()) picked = picked.toMutableList().also { it[i] = "" } },
+                            if (q.options.isEmpty()) "Your answer" else "Or write your own answer", R.drawable.ic_edit, single = false, action = ImeAction.Default,
+                        )
+                        if (done) Text("Answered", style = MaterialTheme.typography.labelMedium, color = c.live)
+                    }
+                }
+            }
         }
         // The answers stay in reach under long details; with many options or a large font they scroll by themselves.
         Column(
@@ -331,13 +386,19 @@ private fun MessagePage(inbox: AgentInbox, item: AgentItem, now: Instant, openin
         ) {
             problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.bad, modifier = Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Assertive }) }
             when {
-                open -> {
-                    AgentMsgs.remaining(m, now)?.let { left ->
-                        LinearProgressIndicator(
-                            { left }, Modifier.fillMaxWidth().height(3.dp).semantics { contentDescription = AgentMsgs.countdown(m.expiresAt, now) ?: "" },
-                            color = if (left < 0.15f) c.bad else c.warn, trackColor = c.line, strokeCap = StrokeCap.Round, gapSize = 0.dp, drawStopIndicator = {},
-                        )
+                open && m.isForm -> {
+                    AnswerTime(m, now)
+                    val left = formAnswers.count { it.isEmpty() }
+                    PrimaryButton(
+                        if (left == 0) "Send ${m.questions.size} answers" else "$left of ${m.questions.size} still to answer", ::sendForm, Modifier.fillMaxWidth(),
+                        enabled = sending == null && AgentMsgs.formProblem(m, formAnswers, now) == null, busy = sending == "form", icon = R.drawable.ic_send,
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        TextBtn(if (sending == "") "Dismissing…" else "Dismiss without answering", ::dismiss, c.muted, enabled = sending == null)
                     }
+                }
+                open -> {
+                    AnswerTime(m, now)
                     val primary = pick ?: m.options.firstOrNull()
                     m.options.forEach { o ->
                         if (o == primary) PrimaryButton(o, { send(o) }, Modifier.fillMaxWidth(), enabled = sending == null, busy = sending == o)
@@ -372,6 +433,18 @@ private fun MessagePage(inbox: AgentInbox, item: AgentItem, now: Instant, openin
             }
             m.openApp?.let { o -> OpenAppButtons(o, item.pcName, opening, onOpenOnPc) }
         }
+    }
+}
+
+/** The share of the answer time left, as a thin bar (red near the end). */
+@Composable
+private fun AnswerTime(m: AgentMsg, now: Instant) {
+    val c = Orbit.colors
+    AgentMsgs.remaining(m, now)?.let { left ->
+        LinearProgressIndicator(
+            { left }, Modifier.fillMaxWidth().height(3.dp).semantics { contentDescription = AgentMsgs.countdown(m.expiresAt, now) ?: "" },
+            color = if (left < 0.15f) c.bad else c.warn, trackColor = c.line, strokeCap = StrokeCap.Round, gapSize = 0.dp, drawStopIndicator = {},
+        )
     }
 }
 
