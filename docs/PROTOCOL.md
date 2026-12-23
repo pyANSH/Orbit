@@ -8125,18 +8125,31 @@ intent `test_on`).
 - A meeting (49) recorded at once, with no consent card (only the owner's microphone and screen are in it); the PC's
   sound only when `sound` is true. Its marker has `kind: "test"` and the title and routine given; its folder is named
   after the title, else "Test session". Refused while Orbit power saver is on.
-- Screenshots: instead of the meeting window's, the screen the window in front is on is captured once a second into a
-  buffer in memory (last 30 s, at most 40 frames, JPEG, a frame the same as the one before skipped). Every 20 s the
-  newest frame is kept as `shots/NNNN.jpg` when the screen changed (as 49.9's), at most 240.
+- Screenshots: instead of the meeting window's, the screen the window in front is on is captured 5 times a second
+  into a buffer in memory (last 30 s, at most 200 frames and 40 MB, JPEG at most 1280 px on the long side, a frame the
+  same as the one before skipped). Every 20 s the newest frame is kept as `shots/NNNN.jpg` when the screen changed (as
+  49.9's), at most 240.
+- Screen video: twice a second the buffer's newest frame goes into `screen.avi` in the folder (Motion JPEG in AVI,
+  frames at most 1280 px; an unchanged screen is an empty chunk, which players show as the frame before). Written as
+  it goes; its header's counts are brought up to date every 10 frames and the index (`idx1`) is written when the
+  session stops, so after a crash the file plays (or a tool such as `ffmpeg -i screen.avi -c copy` mends it). At most
+  about 1.9 GB. Deleted with the audio by the keep-days sweep (49).
 - An issue: a finished transcript line with a cue (`meetroutine.Cues`: issue, bug, problem, broken, doesn't work,
   not working, wrong, error, crash, should be, expected, missing, weird, ugly, fix this, mark this, note this,
-  screenshot…, whole words), or the meeting key (the launcher key that answers in a meeting). The buffer's frames from
-  3 s before the line began until now (the key: the last 5 s), at most 6 spread evenly, and a fresh capture are saved
-  as `shots/issue-NN-<seq>-<hh-mm-ss>.jpg` (time in the recording). The island says "Issue N noted" ("Issue N
-  marked" for the key). A cue line within 8 s of the last cue's end adds its words to that issue. At most 200.
+  screenshot…, whole words), or the meeting key (the launcher key that answers in a meeting). Its moment is when the
+  line began (the key: when it was pressed). It is written to `issues.json` at once; 2 s after the moment, up to 15 of
+  the buffer's frames from 5 s before the moment to 2 s after, spread evenly (always with the one nearest the moment;
+  a fresh capture when the buffer has none), are made into one contact sheet, `shots/issue-NN-sheet.jpg`: 5 across,
+  3 down, read left to right then top to bottom, each tile labelled under it with its number and its time from the
+  moment (`7  -1.2 s`, `0.0 s`, `+1.6 s`), the moment's tile outlined in red. The moment's frame is also saved at full
+  size as `shots/issue-NN-moment.jpg`. The island says "Issue N noted" ("Issue N marked" for the key). A cue line
+  within 8 s of the last cue's end adds its words to that issue. At most 200.
 - `issues.json` in the folder, rewritten whole on each issue:
-  `[{"n":1,"at":65,"said":"<the line before> <the line>","shots":["issue-01-1-00-01-02.jpg",…],"window":"<title of the window in front>","source":"voice"|"hotkey"}]`
-  (`at`: seconds into the recording).
+  `[{"n":1,"at":65,"said":"<the line before> <the line>","shots":["issue-01-sheet.jpg","issue-01-moment.jpg"],"sheet":"issue-01-sheet.jpg","moment":"issue-01-moment.jpg","window":"<title of the window in front>","source":"voice"|"hotkey"|"phone"}]`
+  (`at`: seconds into the recording; `sheet` and `moment` left out until made). A sheet's shots are kept by the sweep.
+- `handoff.md` (66.6) and the report's prompt (66.4) name each issue's sheet first, then its moment, and say how to
+  read a sheet; the report's prompt asks Claude to describe what moved or changed across the frames (animations,
+  transitions, flicker, jumps). `handoff.md` names `screen.avi` as optional, for an agent that can play a video.
 
 ### 66.3 Kinds on the meetings list
 
@@ -8229,3 +8242,54 @@ POST /api/meeting/jobs/cancel (local) {"id"} → the list item (409 when it has 
 Done, partial and failed tell the owner as an agent's notification does (feed, toast here unless Do Not Disturb, the
 other devices): title the routine's name, text "‘<title>’: 4 of 5 issues fixed" (", N need you"), the first link after
 it and opened by a click. Events: `meeting-jobs` `{id, state}` on each change.
+
+### 66.7 Recordings from a phone
+
+A phone records a meeting or a test session (sound as a WAV; photos, or a video, of a screen or whiteboard; marks for
+issues) and the PC reads it as an added recording (66.1): notes or a test report, then routines (66.5) and hand-offs
+(66.6). The phone uploads each file with the resumable uploads (43.1), then names them in one request.
+
+All three need a paired device with permission `files` (`Authorization: Bearer <device token>`, as 43.1; the POST
+asks as 43.1's upload does when `files` is "ask", the GETs pass only on "allow"), or the user at the PC. The feature
+`meetings` off → 403 `{"error":"module off"}`; a PC that can't read recordings → 404.
+
+```
+POST /api/meeting/phone {"client":"<uuid>","title":"Checkout","kind":"meeting"|"test","routine":"fix"|"",
+  "started":<epoch ms>,"duration":<ms>,"audio":"<fileId>","video":"<fileId>"|null,
+  "photos":[{"fileId":"…","at":<ms into the recording>}],"marks":[{"at":<ms>,"note":"…"}],
+  "camera":"off"|"photos"|"video","device":"Pixel 9"}
+  → 202 {"id":"<meeting folder name>"}
+  400 {error}: client not [A-Za-z0-9-]{8,64}; kind or camera not one of those; no such routine; started before 2020 or
+      more than a day ahead; duration not 0–24 h; more than 2000 photos or 200 marks; an at outside 0…duration (+2 s);
+      a note over 500 letters; a fileId twice; audio not a WAV this PC decodes (PCM 8–32-bit or float, any rate 1–768 kHz); a photo
+      not a JPEG; the video not an MP4 (`ftyp`)
+  404 {error}: a fileId this phone didn't upload (none such, or another device's)
+GET /api/meeting/phone/{id}   (id path-escaped: it has spaces)
+  → 200 {"state":"reading"|"writing"|"done"|"failed","title":"…","notes":false,"error"?:"…" (failed),
+         "routine"?:"fix","routineName"?:"Fix what testing found"}
+  404: no such recording from this device
+GET /api/meeting/phone/routines → 200 {"routines":[{"id":"fix","name":"…","when":"test"}]}   (only those on)
+```
+
+- The same `client` from the same phone answers the same `id` (202) while the PC remembers it (500 recordings, 30
+  days; kept in `.phone-meetings.json` in the meetings data folder, so also after a restart); a retry after the files
+  were partly taken finishes taking them.
+- The files are moved (never copied) out of the uploads into a meeting folder named as an import's (66.1), after the
+  title and `started`; they are gone from the uploads (43.1's ACL and hash files too). The sound is read into
+  `audio-them.wav` (everyone "Them"), the video kept as `source.mp4`, the photos as `shots/0001.jpg`… in order of `at`
+  (each file's time `started + at`, as a recording's screenshots). The marker (`.orbit-meeting`) has
+  `"imported":true,"source":"phone","phone":"<id>","device":"<device id>"`, the kind, title and routine.
+- Marks become `issues.json` (66.2) with `source: "phone"`, `said` the note and `at` in seconds; each mark's sheet is
+  made the same way from the photos whose `at` is from 5 s before it to 2 s after (`sheet`, `moment`, then those
+  photos in `shots`); a mark with no photo near has no sheet.
+- States: `reading` (decoding and transcribing), `writing` (notes or the report), `done` (`notes` true when a note
+  was written; a recording with too little speech is done with none), `failed` (`error` says why). One that was
+  reading or writing when Orbit stopped is `failed` ("use Read again on its Meetings page"). The folder may be
+  renamed after the notes; the phone keeps asking by the first `id`.
+- Quiet on the PC (no island, no notes card). When it ends the phone gets one alert (10, `deviceId` the PC):
+  `{"title":"Notes ready","text":"Notes ready for ‘Checkout’","note":"<the note's path in Notes>"}`; with no note
+  "Recording read", text "‘<title>’: <why>"; failed "Couldn't read a recording" with the reason. It reaches the phone's inbox (`/api/inbox`)
+  once it has reported (`/api/report`).
+- Routines: one chosen (`routine`) gets a job for exactly that one; else every routine that is on, has `autoHand` and
+  matches (`imported` matches; the kind is the request's). `handoff.md` says it was recorded on a phone and names
+  `source.mp4` when there is a video.
