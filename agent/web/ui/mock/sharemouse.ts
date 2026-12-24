@@ -41,7 +41,7 @@ const NEED_INPUT: ShareNeed = { id: 'linux-input', action: 'copy',
 
 function sceneOf(name: string): Share {
   const base = { can: true, on: true, clipboard: true, accept: true, bright: true, pointer: 0, back: 'Ctrl+Alt+Esc', how: 'edge' as const, needs: [] as ShareNeed[], now: '' };
-  const onMac = { ...base, back: 'Control+Option+Esc' };
+  const onMac = { ...base, back: 'Control+Option+Esc', wifi: 'off' as const };
   const pixel = { id: 'android-3f2a9c71d0e4b5a6', name: 'Pixel 8', kind: 'phone' as const, os: 'android', tile: PHONE };
   const mac = { id: 'mac-studio-7c41', name: 'Studio Mac', kind: 'pc' as const, os: 'mac', tile: MAC };
   switch (name) {
@@ -133,6 +133,12 @@ export function shareMock(publish: (type: string, data: unknown) => void, on: ()
       if (typeof b.scene === 'string') { scene = b.scene; st = sceneOf(b.scene); }
       if (typeof b.now === 'string') st.now = b.now;
       if (!b.quiet) publish('sharemouse', {}); // quiet: no event, so an open page keeps what it had (to see a 400)
+      json(res, 200, out());
+      return true;
+    }
+    if (p === '/api/sharemouse/wifi' && m === 'POST') {
+      if (!st.wifi || typeof b.on !== 'boolean') { json(res, 400, { error: 'this PC has no such setting' }); return true; }
+      st = { ...st, wifi: b.on ? 'on' : 'off' };
       json(res, 200, out());
       return true;
     }

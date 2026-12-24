@@ -34,6 +34,8 @@ describe('what the agent sends', () => {
   });
   test('how and needs (SHAREX-CONTRACT 3): an older agent is "edge" with nothing to allow', () => {
     expect(normShare({ can: true })).toMatchObject({ how: 'edge', needs: [] });
+    expect(normShare({ can: true, wifi: 'on' }).wifi).toBe('on'); // a Mac's switch; missing elsewhere
+    expect('wifi' in normShare({ can: true, wifi: 'maybe' })).toBe(false);
     const s = normShare({ can: true, how: 'keys', back: 'Control+Option+Esc', needs: [
       { id: 'mac-accessibility', text: 'Allow Orbithread in Accessibility.', action: 'open', command: 'ignored' },
       { id: 'linux-input', text: 'Run this once.', action: 'copy', command: 'sudo true' },

@@ -9,6 +9,7 @@ import (
 	"math"
 	"slices"
 	"sync"
+	"time"
 	"unicode/utf16"
 	"unsafe"
 
@@ -446,6 +447,56 @@ var inputState struct {
 	sync.Mutex
 	flags   uint64  // held modifiers
 	buttons [3]bool // left, right, middle
+
+	// What asking macOS again for every pointer move would cost more than the move itself (displays: 0.3 ms).
+	displays   []macDisplay // as read at displaysAt
+	displaysAt time.Time
+	allowedAt  time.Time // Accessibility was last seen granted (a refusal isn't kept: granting works at once)
+}
+
+const (
+	inputDisplaysKeep = 500 * time.Millisecond // the receiving side's own monitor list may be this old too
+	inputAllowedKeep  = time.Second
+)
+
+// inputAllowed is inputAccess, asked again only once the last yes is inputAllowedKeep old (under inputState).
+func inputAllowed() error {
+	if time.Since(inputState.allowedAt) < inputAllowedKeep {
+		return nil
+	}
+	if err := inputAccess(); err != nil {
+		return err
+	}
+	inputState.allowedAt = time.Now()
+	return nil
+}
+
+// inputDisplays is displays, read again once they are older than keep (under inputState).
+func inputDisplays(keep time.Duration) ([]macDisplay, error) {
+	if time.Since(inputState.displaysAt) < keep {
+		return inputState.displays, nil
+	}
+	ds, err := displays()
+	if err != nil {
+		return nil, err
+	}
+	inputState.displays, inputState.displaysAt = ds, time.Now()
+	return ds, nil
+}
+
+// inputDisplayOf is m's display (under inputState). One that isn't among the displays kept may have just come:
+// they are read again before it counts as gone.
+func inputDisplayOf(m Monitor) (macDisplay, error) {
+	for _, keep := range []time.Duration{inputDisplaysKeep, 0} {
+		ds, err := inputDisplays(keep)
+		if err != nil {
+			return macDisplay{}, err
+		}
+		if d, ok := displayOf(m, ds); ok {
+			return d, nil
+		}
+	}
+	return macDisplay{}, errors.New("that display is gone")
 }
 
 var buttonIndex = map[string]int{"left": 0, "right": 1, "middle": 2}
@@ -458,11 +509,11 @@ func SendInputEvents(m Monitor, evs []InputEvent) error {
 	if len(evs) == 0 {
 		return nil
 	}
-	if err := inputAccess(); err != nil {
-		return err
-	}
 	inputState.Lock()
 	defer inputState.Unlock()
+	if err := inputAllowed(); err != nil {
+		return err
+	}
 	var err error
 	cocoa.Pool(func() { err = postEvents(m, evs) })
 	return err
@@ -471,15 +522,6 @@ func SendInputEvents(m Monitor, evs []InputEvent) error {
 var errEvent = errors.New("couldn't create an input event")
 
 func postEvents(m Monitor, evs []InputEvent) error {
-	var ds []macDisplay
-	disp := func() ([]macDisplay, error) {
-		if ds == nil {
-			var err error
-			ds, err = displays()
-			return ds, err
-		}
-		return ds, nil
-	}
 	post := func(ev uintptr) {
 		cg.post(hidTap, ev)
 		cg.cfRelease(ev)
@@ -578,17 +620,13 @@ func postEvents(m Monitor, evs []InputEvent) error {
 		var err error
 		switch e.Kind {
 		case "move":
-			var all []macDisplay
-			if all, err = disp(); err == nil {
-				d, ok := displayOf(m, all)
-				if !ok {
-					return errors.New("that display is gone")
-				}
+			var d macDisplay
+			if d, err = inputDisplayOf(m); err == nil {
 				err = moveTo(macMovePoint(d.bounds, d.pixW, d.pixH, e.X, e.Y), 0, 0)
 			}
 		case "rel":
 			var all []macDisplay
-			if all, err = disp(); err == nil {
+			if all, err = inputDisplays(inputDisplaysKeep); err == nil {
 				p, _ := pointerLocation()
 				rects := make([]macRect, len(all))
 				for i, d := range all {

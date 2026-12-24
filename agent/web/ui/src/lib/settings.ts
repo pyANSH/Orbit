@@ -127,7 +127,7 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'screen', label: 'Allow Orbithread to share the mouse', anchor: 'share-needs', feat: 'sharemouse',
       words: `shared mouse keyboard permission permissions allow ${h.mac ? 'accessibility input monitoring privacy security system settings' : h.os === 'linux' ? 'input devices udev rule terminal command wayland x11 desktop' : ''}` },
     { cat: 'screen', label: 'How the mouse goes to a device', anchor: 'share-how', words: 'shared mouse cursor pointer move side edge arrow keys ctrl alt jump wayland', feat: 'sharemouse' },
-    { cat: 'screen', label: 'Bring the mouse back', anchor: 'share-back', words: `shared mouse cursor pointer keyboard back return ctrl alt esc escape stuck shortcut${h.mac ? ' control option' : ''}`, feat: 'sharemouse' },
+    { cat: 'screen', label: 'Bring the mouse back', anchor: 'share-back', words: `shared mouse cursor pointer keyboard back return ctrl alt esc escape stuck shortcut${h.mac ? ' control option wifi smooth lag stutter airdrop airplay' : ''}`, feat: 'sharemouse' },
     { cat: 'screen', label: 'Where your devices are', anchor: 'share-arrange', words: 'control phone wireless debugging without adb orbit app accessibility how way copy paste brightness sound shared mouse cursor pointer keyboard arrange arrangement place position side drag screen monitor display phone pc move layout desk', feat: 'sharemouse' },
     { cat: 'screen', label: 'Pointer size', anchor: 'share-pointer', words: 'mouse cursor pointer size big bigger large small accessibility every device all devices reset', feat: 'sharemouse' },
     { cat: 'misc', label: 'Do Not Disturb on every device', anchor: 'dnd', words: 'dnd quiet focus silence mute sync follow phone agents' },

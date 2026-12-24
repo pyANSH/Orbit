@@ -85,6 +85,7 @@ type shareLine struct {
 	DSc  float64     `json:"dsc,omitempty"`
 	G    string      `json:"g,omitempty"` // ge: a trackpad gesture by what it means (sharemouse.G*), dx how much
 	TS   int64       `json:"ts,omitempty"`
+	MS   int64       `json:"ms,omitempty"` // pos: when the mouse moved, on the sender's own steady clock (from 1), shareglide.go
 	Off  bool        `json:"off,omitempty"`
 	Why  string      `json:"why,omitempty"`
 	Text *string     `json:"text,omitempty"`
@@ -138,13 +139,15 @@ type pcLink struct {
 	wheels   atomic.Int64           // the same for scrolling
 	refusal  atomic.Pointer[string] // why the device said no to this visit
 	lastPong atomic.Int64
+	made     time.Duration // shareClock when the link was made: positions are stamped from here
+	rtt      shareRTT      // how long this visit's pings took
 	adm      shareAdminOut // the admin password being set up for that PC (shareadmin.go)
 }
 
 func newPCLink(parent context.Context, s *Server, dev model.Device) *pcLink {
 	ctx, cancel := context.WithCancel(parent)
 	l := &pcLink{s: s, dev: dev, ctx: ctx, cancel: cancel, clipFor: map[int]func(string, bool){},
-		wake: make(chan struct{}, 1), again: make(chan struct{}, 1), online: dev.Online, times: shareTimes}
+		wake: make(chan struct{}, 1), again: make(chan struct{}, 1), online: dev.Online, times: shareTimes, made: shareClock()}
 	go l.run()
 	return l
 }
@@ -372,6 +375,7 @@ func (l *pcLink) connect(ctx context.Context) bool {
 		go f("", false)
 	}
 	l.mu.Unlock()
+	l.sayRTT()
 	if ctx.Err() == nil {
 		switch {
 		case quiet.Load():
@@ -415,6 +419,7 @@ func (l *pcLink) handle(m shareLine) {
 	switch m.T {
 	case "pong":
 		l.lastPong.Store(l.s.now().UnixNano())
+		l.rtt.pong(m.N, shareClock())
 	case "size":
 		if m.W >= 16 && m.H >= 16 && m.W <= 65536 && m.H <= 65536 {
 			l.desk.Store(&sharemouse.Size{W: m.W, H: m.H})
@@ -553,7 +558,71 @@ func (l *pcLink) pinger(ctx context.Context) {
 		l.pingN++
 		n := l.pingN
 		l.mu.Unlock()
+		l.rtt.ping(n, shareClock())
 		l.send(shareLine{T: "ping", N: n})
+	}
+}
+
+const (
+	shareRTTFew  = 8                     // fewer answers than this say nothing about a link
+	shareRTTSlow = 50 * time.Millisecond // an answer that took this long: the pointer was seen to stop
+)
+
+// shareRTT is how long the pings of one visit took to be answered, for the log.
+type shareRTT struct {
+	mu   sync.Mutex
+	sent map[int]time.Duration // pings not answered yet (nil: the mouse isn't there)
+	took []time.Duration
+}
+
+func (r *shareRTT) start() {
+	r.mu.Lock()
+	r.sent, r.took = map[int]time.Duration{}, nil
+	r.mu.Unlock()
+}
+
+func (r *shareRTT) ping(n int, now time.Duration) {
+	r.mu.Lock()
+	if r.sent != nil {
+		r.sent[n] = now
+	}
+	r.mu.Unlock()
+}
+
+func (r *shareRTT) pong(n int, now time.Duration) {
+	r.mu.Lock()
+	if at, ok := r.sent[n]; ok {
+		delete(r.sent, n)
+		r.took = append(r.took, now-at)
+	}
+	r.mu.Unlock()
+}
+
+// end ends the visit's measuring and says how it went ("": too few answers, or no visit).
+func (r *shareRTT) end() string {
+	r.mu.Lock()
+	took := r.took
+	r.sent, r.took = nil, nil
+	r.mu.Unlock()
+	if len(took) < shareRTTFew {
+		return ""
+	}
+	slices.Sort(took)
+	slow := 0
+	for _, d := range took {
+		if d > shareRTTSlow {
+			slow++
+		}
+	}
+	ms := func(d time.Duration) int64 { return d.Round(time.Millisecond).Milliseconds() }
+	return fmt.Sprintf("%d ms typical, %d ms at worst, %d of %d answers took over %d ms",
+		ms(took[len(took)/2]), ms(took[len(took)-1]), slow, len(took), ms(shareRTTSlow))
+}
+
+// sayRTT writes how the link did to the log, once a visit.
+func (l *pcLink) sayRTT() {
+	if how := l.rtt.end(); how != "" {
+		logf("sharemouse: the link to %s while the mouse was there: %s", l.dev.Name, how)
 	}
 }
 
@@ -622,6 +691,7 @@ func (l *pcLink) enter(drag bool) bool {
 	l.zooms.Store(0)
 	l.wheels.Store(0)
 	l.lastPong.Store(l.s.now().UnixNano())
+	l.rtt.start()
 	l.entered.Store(true)
 	l.send(shareLine{T: "enter", Drag: drag, V: shareHelloVol})
 	select {
@@ -633,9 +703,10 @@ func (l *pcLink) enter(drag bool) bool {
 
 // Move sends pos (the machine's, in the PC's tile here) as a point of the PC's desktop in its own pixels.
 func (l *pcLink) Move(pos sharemouse.FPoint, buttons uint8) {
+	at := (shareClock() - l.made).Milliseconds() + 1
 	if r := l.remap.Load(); r != nil {
 		p := r.To(pos)
-		l.send(shareLine{T: "pos", X: p.X, Y: p.Y, B: int(buttons)})
+		l.send(shareLine{T: "pos", X: p.X, Y: p.Y, B: int(buttons), MS: at})
 		return
 	}
 	x, y := pos.X, pos.Y
@@ -643,7 +714,7 @@ func (l *pcLink) Move(pos sharemouse.FPoint, buttons uint8) {
 		x = min(max(x*float64(d.W)/float64(t.W), 0), float64(d.W-1))
 		y = min(max(y*float64(d.H)/float64(t.H), 0), float64(d.H-1))
 	}
-	l.send(shareLine{T: "pos", X: int(math.Round(x)), Y: int(math.Round(y)), B: int(buttons)})
+	l.send(shareLine{T: "pos", X: int(math.Round(x)), Y: int(math.Round(y)), B: int(buttons), MS: at})
 }
 
 func (l *pcLink) Wheel(dx, dy float64) {
@@ -687,6 +758,7 @@ func (l *pcLink) Leave(held []sharemouse.Key, buttons uint8) {
 	}
 	l.send(shareLine{T: "leave"})
 	l.entered.Store(false)
+	l.sayRTT()
 	if !l.s.shareClipOn(l.dev, false) && !l.s.shareClipOn(l.dev, true) {
 		return
 	}
@@ -714,6 +786,7 @@ func (l *pcLink) LeaveDrag(held []sharemouse.Key) {
 	l.s.shareDragBackWait(l.dev.ID)
 	l.send(shareLine{T: "leave", Drag: true})
 	l.entered.Store(false)
+	l.sayRTT()
 }
 
 func (l *pcLink) Alive(now time.Time) (bool, string) {
@@ -810,6 +883,8 @@ type shareInSession struct {
 	backV     int          // the "enter" version: shareHelloDragBack and up takes dragged files back
 
 	imu sync.Mutex // injecting pointer input: a drag's own presses and that PC's positions never interleave
+
+	glide shareGlide // positions that came late (shareIn's loop only)
 
 	dmu      sync.Mutex // this PC's desktop as last looked at (every position needs it: not asked for each one)
 	deskAt   time.Time
@@ -966,7 +1041,18 @@ func (s *Server) shareIn(w http.ResponseWriter, r *http.Request) {
 	tick := time.NewTicker(500 * time.Millisecond)
 	defer tick.Stop()
 	lastSize, lastLg, lastDS, sizeAt := size, lg, ds, s.now()
+	steps := time.NewTicker(shareGlideStep) // runs only during a glide
+	defer steps.Stop()
+	steps.Stop()
+	gliding := false
 	for {
+		if gliding != in.glide.on {
+			if gliding = in.glide.on; gliding {
+				steps.Reset(shareGlideStep)
+			} else {
+				steps.Stop()
+			}
+		}
 		select {
 		case <-ctx.Done():
 			why = fmt.Sprintf("the request was ended: %v", context.Cause(ctx))
@@ -982,8 +1068,10 @@ func (s *Server) shareIn(w http.ResponseWriter, r *http.Request) {
 			in.mu.Lock()
 			in.lastHeard = s.now()
 			in.mu.Unlock()
+			late := in.glide.lateness(m, shareClock())
 			// Positions that piled up behind this one (a slow moment here, a burst from the network): only the newest
-			// is worth moving the pointer to, as long as the buttons are the same. Anything else keeps its order.
+			// is worth moving the pointer to, as long as the buttons are the same. Anything else keeps its order. The
+			// newest of a burst may well be on time: how late the ones it stands for were counts.
 			for m.T == "pos" && !in.dragWaits() { // (where a waiting drag's button comes up is worth every position)
 				var next shareLine
 				select {
@@ -995,16 +1083,22 @@ func (s *Server) shareIn(w http.ResponseWriter, r *http.Request) {
 					break
 				}
 				if next.T != "pos" || next.B != m.B {
-					if !in.handle(m) {
+					if !in.apply(m, late) {
 						why = fmt.Sprintf("a %q message ended it", m.T)
 						return
 					}
+					late = 0
 				}
 				m = next
+				late = max(late, in.glide.lateness(m, shareClock()))
 			}
-			if !in.handle(m) {
+			if !in.apply(m, late) {
 				why = fmt.Sprintf("a %q message ended it", m.T)
 				return
+			}
+		case <-steps.C:
+			if in.glide.on {
+				in.handle(in.glide.step(shareClock()))
 			}
 		case <-tick.C:
 			now := s.now()
@@ -1013,6 +1107,7 @@ func (s *Server) shareIn(w http.ResponseWriter, r *http.Request) {
 			in.mu.Unlock()
 			if silent && in.entered.Load() {
 				logf("sharemouse: %s's mouse went quiet: let go", p.Name)
+				in.glide.drop()
 				in.leave(false)
 			}
 			if !s.cfg.Get().ShareMouse.Accept || s.paused() {
@@ -1039,6 +1134,29 @@ func (s *Server) shareIn(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+}
+
+// apply is handle for a message as it comes: a position that is late starts or carries on a glide (shareglide.go)
+// instead, and anything else that acts first puts the pointer where the glide was going, so a click, a key or the
+// mouse leaving finds it there. A ping acts on nothing.
+func (in *shareInSession) apply(m shareLine, late time.Duration) bool {
+	g := &in.glide
+	if m.T == "ping" {
+		return in.handle(m)
+	}
+	if m.T == "pos" && in.entered.Load() && !in.dragWaits() && g.take(m, late, shareClock()) {
+		return true
+	}
+	if g.on {
+		in.handle(g.finish())
+	}
+	switch m.T {
+	case "pos":
+		g.put(m)
+	case "enter", "leave":
+		g.drop()
+	}
+	return in.handle(m)
 }
 
 // handle applies one message from the sharing PC; false ends the session.

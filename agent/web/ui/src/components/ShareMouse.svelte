@@ -28,7 +28,7 @@
   import PhoneControl from './PhoneControl.svelte';
   import { DIFF, stateOf, twoWays } from '../lib/phonecontrol';
   import { pc, watchPhoneControl } from '../lib/phonecontrol.svelte';
-  import { dragDone, fixNeed, loadShare, moveScreen, setAdmin, setDevices, setOption, setPointer, setSound, sm } from '../lib/sharemouse.svelte';
+  import { dragDone, fixNeed, loadShare, moveScreen, setAdmin, setDevices, setOption, setPointer, setSound, setWiFi, sm } from '../lib/sharemouse.svelte';
   import { host } from '../lib/session.svelte';
   import { toast } from '../lib/ui.svelte';
   import {
@@ -47,7 +47,7 @@
   });
   // the agent's "sharemouse" event
   // The admin password of a Windows PC, typed here for its permission prompts (setAdmin): never kept on this page.
-  let adminPw = $state<Record<string, string>>({}), adminErr = $state<Record<string, string>>({}), adminBusy = $state('');
+  let adminPw = $state<Record<string, string>>({}), adminErr = $state<Record<string, string>>({}), adminBusy = $state(''), wifiBusy = $state(false);
   async function saveAdmin(id: string) {
     adminBusy = id;
     adminErr[id] = await setAdmin(id, adminPw[id] ?? '');
@@ -373,6 +373,12 @@
       {/if}</span></div>
     <div class="row" id="s-share-back"><Icon name="keyboard" /><span class="grow">To bring the mouse back to {host.here}, press {#each backKeys(share.back) as k, i (i)}{#if i}+{/if}<kbd>{k}</kbd>{/each}
       <small>It works at any time, wherever the mouse is.</small></span></div>
+    {#if share.wifi}
+      <div class="row"><Icon name="wifi" /><span class="grow">Keep the mouse smooth over Wi-Fi
+        <small>AirDrop and direct AirPlay make the pointer stop twice a second. This turns them off while a mouse is shared and for 5 minutes after. macOS asks for your password once.</small></span>
+        <button type="button" class="switch" role="switch" aria-checked={share.wifi === 'on'} aria-label="Keep the mouse smooth over Wi-Fi" disabled={wifiBusy}
+          onclick={async () => { wifiBusy = true; await setWiFi(share.wifi !== 'on'); wifiBusy = false; }}></button></div>
+    {/if}
   </div>
 
   <h3 class="label" id="s-share-arrange">Where your devices are</h3>

@@ -42,6 +42,7 @@ export interface Share {
   arrange?: boolean; // this PC's own screens can be dragged too (PUT "screens")
   bright: boolean; // brightness keys act on the screen the pointer is on: this PC's own keys, and another PC's whose mouse is here
   pointer: number; // the pointer's size on every connected device, 1..POINTER_MAX; 0: each device's own
+  wifi?: 'on' | 'off'; // a Mac only: AirDrop's direct link goes off while a mouse is shared (POST /api/sharemouse/wifi)
 }
 export interface PlaceOf extends Place { id: string }
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -119,6 +120,7 @@ export function normShare(v: unknown): Share {
     back: typeof o.back === 'string' && o.back ? o.back : BACK_KEY, how: o.how === 'keys' ? 'keys' : 'edge', needs: can ? needs : [],
     screens, devices, now: typeof o.now === 'string' ? o.now : '',
     ...(can && o.arrange === true && screens.length > 1 ? { arrange: true } : {}),
+    ...(can && (o.wifi === 'on' || o.wifi === 'off') ? { wifi: o.wifi } : {}),
   };
 }
 

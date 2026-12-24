@@ -6532,6 +6532,11 @@ why?, place?: {screen, edge, at}}], now}`.
   `--demo` shows what the system it runs on would need (macOS: both permissions; Linux: `linux-input`; Windows:
   none), with `back` as on Windows like the rest of the demo.
 
+`wifi` (`on` | `off`, only on a Mac): whether AirDrop's direct link goes off while a mouse is shared (51.5).
+`POST /api/sharemouse/wifi` `{"on"}` (this PC's dashboard only) switches it and answers with the `GET` body. The first
+`on` shows macOS's administrator prompt and answers when the person did, after at most 3 minutes; 400 and nothing
+saved when they said no, and on a PC that isn't a Mac.
+
 `POST /api/sharemouse/fix` `{"id"}` (this PC's dashboard only, like `PUT`): opens the system settings page for one of
 the current `needs` whose `action` is `open` (`platform.ShareFix`). 200 with the `GET` body; 400 `{"error"}` for an
 id that isn't in `needs` now, a `copy` need, a malformed body, `can` false, or a page that couldn't be opened. The
@@ -6723,7 +6728,7 @@ Sharing PC → receiving PC:
 |---|---|---|
 | `knock` | | ask the person here (the usual `ask` prompt for *screen control*); answered by `consent` |
 | `enter` | | the mouse arrives; answered by `in` or `no {why: ask | refused | busy}` |
-| `pos` | `x, y, b` | pointer at x, y in this desktop's pixels (from its top-left), buttons `b` (1 left, 2 right, 4 middle) |
+| `pos` | `x, y, b, ms` | pointer at x, y in this desktop's pixels (from its top-left), buttons `b` (1 left, 2 right, 4 middle); `ms`: when it moved, in milliseconds of the sender's own steady clock, from 1 (optional) |
 | `wheel` | `dx, dy` | wheel notches (fractions add up) |
 | `key` | `vk, sc, ext, up` | a Windows virtual key (1–254) with its scan code; `up` on release |
 | `leave` | | the mouse goes back; everything held is released |
@@ -6735,6 +6740,30 @@ Sharing PC → receiving PC:
 Receiving PC → sharing PC: `hello {v: 1, w, h, consent: "ok" | "ask"}` first, `size {w, h}` when its desktop
 changes, `in`, `no {why}`, `cant {why: locked | game | error}` (input can't be injected now), `consent {ok}`,
 `pong {n}`, `clip {n, text?}`. Unknown types are ignored both ways.
+
+**Positions that come late** (`server/shareglide.go`): a Mac's Wi-Fi leaves the channel for 75 to 95 ms about twice a
+second, and the positions of that time come in one burst. The receiving PC takes arrival less `ms`, and how far that is
+above the smallest of the last 10 to 20 s is how late the position is; the two clocks need not agree. Less than 20 ms:
+injected at once. More: the pointer glides there from where it is, a step about every 4 ms, and is on the newest
+position 32 ms after the glide began; positions that come meanwhile only move its end. 8 pixels or less are not worth a
+glide. Other buttons, and every other line but `ping`, first put the pointer at the end of the glide and then act.
+Positions without `ms`, and those of a drag that still waits for its files, are injected as they come.
+
+**Wi-Fi on Windows** (`server/sharewifi.go`): while its mouse is away or another PC's is there, a Windows PC asks its
+Wi-Fi driver for the media streaming mode (`WlanSetInterface`), so it doesn't stop to look for other networks. It is
+given back a minute after the last visit.
+
+**Wi-Fi on a Mac** (`platform/sharewifi_darwin.go`, `awdl.go`; off until the person turns it on, `wifi` in 51.2): the
+Mac's radio leaves the network's channel twice a second, 75 to 95 ms each time, for its direct link to other Apple
+devices (AWDL, the interface `awdl0`: AirDrop, AirPlay without a network, Sidecar). While a mouse is shared Orbithread
+switches that link off (`sudo -n /sbin/ifconfig awdl0 down`, checked every 2 s, because macOS may switch it on again) and
+5 minutes after the last visit on again, as also when the switch goes off or Orbithread ends in any way (a small `sh`
+waits for that). A link that is in use, or that something else switched off, is left alone. The commands need root:
+`/etc/sudoers.d/orbit-wifi-<user id>` lets the user run exactly `ifconfig awdl0 down` and `up`; the first `on` installs
+it through macOS's administrator prompt, after `visudo -cf`.
+
+The request's body has no size limit of its own (every line does, 256 KB): the usual 64 KB would end a link after about
+2,200 movements.
 
 Between two Windows PCs the link looks after itself: the receiving PC says `bye {why}` before it ends the request
 (for the sharing PC's log); the sharing PC drops a link whose `hello` doesn't come within 8 s or on which nothing was
