@@ -565,9 +565,10 @@ func (s *Server) Handler() http.Handler {
 		if n := vaultBodyLimit(r); n > 0 { // docs/NOTES.md 3
 			limit = n
 		}
-		pipe := r.URL.Path == "/api/screen/input" && r.URL.Query().Get("pipe") == "1"                                                          // lines are limited one by one
-		screenUp := r.URL.Path == "/api/control/screen" && r.Method == http.MethodPost                                                         // a phone's screen through the Orbit app (control.go)
-		if r.URL.Path != "/api/screen/mic" && r.URL.Path != "/api/pc/camera" && !pipe && !phoneLinkStream(r) && !photoUpload(r) && !screenUp { // open-ended audio / video streams (mic.go, phonelink.go, webcam.go)
+		pipe := r.URL.Path == "/api/screen/input" && r.URL.Query().Get("pipe") == "1"                                                                      // lines are limited one by one
+		screenUp := r.URL.Path == "/api/control/screen" && r.Method == http.MethodPost                                                                     // a phone's screen through the Orbit app (control.go)
+		mouseIn := r.URL.Path == "/api/sharemouse/in" && r.Method == http.MethodPost                                                                       // another PC's mouse, for as long as it is shared: lines are limited one by one (sharemouse_pc.go)
+		if r.URL.Path != "/api/screen/mic" && r.URL.Path != "/api/pc/camera" && !pipe && !phoneLinkStream(r) && !photoUpload(r) && !screenUp && !mouseIn { // open-ended audio / video streams (mic.go, phonelink.go, webcam.go)
 			r.Body = http.MaxBytesReader(baseWriter(w), r.Body, limit)
 		}
 		s.mux.ServeHTTP(w, r)
