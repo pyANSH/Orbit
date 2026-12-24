@@ -33,6 +33,11 @@ don't depend on the computer and work the same with a Mac.
   Mac (input in the last 2 minutes): from a phone or Coding mode's schedule with nobody there it fails and says to
   turn it on once on the Mac. The value per power source (battery, charger, UPS) is saved in `powersave.json` and put
   back exactly, also after a crash or restart. Remove the rule with `sudo rm /etc/sudoers.d/orbit-power`
+- ⚠️ *Keep the mouse smooth over Wi-Fi* (shared mouse; built, the command itself tried on a real Mac, the switch not yet):
+  turns AirDrop's direct link (`awdl0`) off while a mouse is shared and on again 5 minutes after. AirDrop, Sidecar and
+  AirPlay without a network don't find this Mac meanwhile. Turning it on installs `/etc/sudoers.d/orbit-wifi-<user id>`
+  through macOS's administrator prompt, a rule for exactly `/sbin/ifconfig awdl0 down` and `up`. Remove it with
+  `sudo rm /etc/sudoers.d/orbit-wifi-$(id -u)`
 - ⚠️ Coding mode (built, not yet tried on a real Mac): Low Power Mode as its power saver; keep awake
   (`caffeinate -s`) and the screen off after the set minutes; **efficiency mode** = macOS's background policy
   (`setpriority(PRIO_DARWIN_PROCESS, PRIO_DARWIN_BG)`, what `taskpolicy -b -p` sets: background QoS, CPU and disk

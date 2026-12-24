@@ -501,6 +501,12 @@ const (
 	nxSoundDown       = 1
 	nxMute            = 7
 	nxKeyDown         = 0x0A
+	// Where a system-defined event keeps what NSEvent calls its subtype and data1: fields macOS doesn't name. They
+	// are read from the event itself because making an NSEvent of it ends the process here: for Caps Lock AppKit
+	// asks for the keyboard layouts, which it allows on the main thread only, and the tap has a thread of its own.
+	// Data1 is only there for some subtypes (the special keys among them): reading it from others (6, 9) aborts.
+	fieldSysSubtype = 83
+	fieldSysData1   = 149
 )
 
 type macBrightKeys struct {
@@ -592,17 +598,11 @@ func macBrightKeyEvent(proxy, typ, ev, info uintptr) (ret uintptr) {
 	if t != evSystemDefined {
 		return ev
 	}
-	var subtype int16
-	var data1 int
-	cocoa.Pool(func() {
-		if e := cocoa.Send(cocoa.Class("NSEvent"), "eventWithCGEvent:", cocoa.Ptr(ev)); e != 0 {
-			subtype, data1 = cocoa.Get[int16](e, "subtype"), cocoa.Get[int](e, "data1")
-		}
-	})
-	if subtype != sysSubtypeAuxKeys {
+	if ms.getInt(ev, fieldSysSubtype) != sysSubtypeAuxKeys {
 		return ev
 	}
-	key, down := (data1>>16)&0xFFFF, (data1>>8)&0xFF == nxKeyDown
+	data1 := ms.getInt(ev, fieldSysData1)
+	key, down := int(data1>>16)&0xFFFF, (data1>>8)&0xFF == nxKeyDown
 	if key == nxSoundUp || key == nxSoundDown || key == nxMute {
 		return macVolumeKey(ev, key, down)
 	}

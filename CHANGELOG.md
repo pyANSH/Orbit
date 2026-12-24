@@ -32,6 +32,17 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   swapped, and the mouse follows the picture. Devices no longer lie on top of each other, which could also keep the mouse
   from reaching the other PC. A phone that touches both PCs' screens leads to both. “Will ask first” goes away as soon as you allow it on that PC, and the page
   says which PC decides and where to allow it.
+- **Smoother shared mouse over Wi-Fi.** When the Wi-Fi holds the mouse up for a moment, the pointer glides to where your
+  hand is instead of jumping. For that, both computers need this version. A Windows PC keeps its Wi-Fi from looking for
+  other networks while a mouse is shared, and a Mac spends far less time on each movement.
+- **A Mac's mouse without the short stops over Wi-Fi.** AirDrop's direct link takes the Mac's Wi-Fi away twice a second.
+  Settings → Shared mouse and keyboard → *Keep the mouse smooth over Wi-Fi* turns that link off while a mouse is shared
+  and for 5 minutes after. Off until you turn it on; macOS asks for your password once.
+- **The shared mouse stays on the other PC.** It came back by itself after about 20 seconds of moving, because the other
+  PC ended the link once 64 KB had arrived. The PC the mouse goes to needs this version.
+- **Caps Lock no longer ends Orbithread on a Mac.**
+- **Two settings of the shared mouse no longer freeze Orbithread.** Choosing to play another PC's sound here stopped it
+  from answering every time, and changing the pointer size could.
 - **One pointer size on all your devices.** Settings → Shared mouse and keyboard → *Pointer size* makes the mouse pointer
   bigger on this PC, your other Windows PCs and your Android phones at once. A device that disconnects goes back to its
   own size, and *Use own sizes* does that for all of them. Your own Windows setting is never overwritten.

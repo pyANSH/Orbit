@@ -372,8 +372,7 @@ func pcSoundFormat(contentType string) (rate, channels int) {
 }
 
 // pcSoundCheck is the list PUT /api/sharemouse may store: paired PCs only, each once.
-func (s *Server) pcSoundCheck(ids []string) []string {
-	cfg := s.cfg.Get()
+func pcSoundCheck(cfg config.Config, ids []string) []string {
 	out := []string{}
 	for _, id := range ids {
 		if d, ok := cfg.Device(id); ok && auth.IsPC(d.Kind) && d.Agent() && !slices.Contains(out, id) {

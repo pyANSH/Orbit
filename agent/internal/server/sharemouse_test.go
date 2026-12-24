@@ -327,6 +327,40 @@ func (c *inClient) next(t *testing.T) shareLine {
 	return m
 }
 
+// Through the router: a link lives for as long as the mouse is shared, so the 64 KB a request's body may have
+// (about 2,200 movements, 20 seconds of them) must not end it.
+func TestShareInOutlivesTheBodyLimit(t *testing.T) {
+	useShareHost(t, &fakeShareHost{}, nil)
+	e := newEnv(t, nil)
+	e.srv.smState()
+	e.setPerm("peer1", auth.PermScreenControl, auth.Allow)
+	h := e.srv.Handler()
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.RemoteAddr, r.Host = tsPeer, "127.0.0.1:47800"
+		r.Header.Set("Authorization", "Bearer "+testKey)
+		h.ServeHTTP(w, r)
+	}))
+	t.Cleanup(ts.Close)
+	c := dialIn(t, ts.URL+"/api/sharemouse/in")
+	const n = 3 * maxBody / 20 // a ping's line is about 20 bytes
+	go func() {
+		for i := 1; i <= n; i++ {
+			if _, err := c.pw.Write(encodeLine(shareLine{T: "ping", N: i})); err != nil {
+				return
+			}
+		}
+	}()
+	for last := 0; last < n; {
+		m, err := readShareLineErr(c.br)
+		if err != nil {
+			t.Fatalf("the link ended after %d of %d messages: %v", last, n, err)
+		}
+		if m.T == "pong" {
+			last = m.N
+		}
+	}
+}
+
 func newShareFeat(t *testing.T, fs *fakeScreen) *feat {
 	f := newFeat(t, func(o *Options) { o.Screen = fs; o.Now = time.Now })
 	f.srv.smState() // takes the fake host and device list now, on the test's goroutine
