@@ -41,6 +41,8 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 - **The shared mouse stays on the other PC.** It came back by itself after about 20 seconds of moving, because the other
   PC ended the link once 64 KB had arrived. The PC the mouse goes to needs this version.
 - **Caps Lock no longer ends Orbithread on a Mac.**
+- **Two settings of the shared mouse no longer freeze Orbithread.** Choosing to play another PC's sound here stopped it
+  from answering every time, and changing the pointer size could.
 - **One pointer size on all your devices.** Settings → Shared mouse and keyboard → *Pointer size* makes the mouse pointer
   bigger on this PC, your other Windows PCs and your Android phones at once. A device that disconnects goes back to its
   own size, and *Use own sizes* does that for all of them. Your own Windows setting is never overwritten.

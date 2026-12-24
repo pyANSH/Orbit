@@ -245,3 +245,41 @@ func TestPointerSizeOnPhones(t *testing.T) {
 	next("s 0")
 	next("m 0.5000 0.5000")
 }
+
+// Saving a size holds the settings while it waits for the pointer's state; nothing that holds the pointer's state may
+// wait for the settings meanwhile, or Orbithread stops answering for good.
+func TestPointerSizeSavedMeanwhile(t *testing.T) {
+	useShareHost(t, &fakeShareHost{}, nil)
+	useFakePointer(t, time.Second)
+	f := newShareFeat(t, &fakeScreen{})
+	saving, saved := make(chan struct{}), make(chan struct{})
+	save := func() { // comes while sharePointerApply holds the pointer's state
+		go func() {
+			defer close(saved)
+			f.cfg.Update(func(c *config.Config) error {
+				close(saving)
+				f.srv.sharePointerSet(c, 5)
+				return nil
+			})
+		}()
+		<-saving
+	}
+	var once sync.Once
+	resetPointerSize = func() error { once.Do(save); return nil }
+	p := &f.srv.smState().ptr
+	p.mu.Lock()
+	p.cleaned = false
+	p.mu.Unlock()
+	applied := make(chan struct{})
+	go func() { f.srv.sharePointerApply(); close(applied) }()
+	for _, c := range []chan struct{}{applied, saved} {
+		select {
+		case <-c:
+		case <-time.After(5 * time.Second):
+			t.Fatal("stuck")
+		}
+	}
+	if n := f.srv.sharePointerChosen(); n != 5 {
+		t.Fatalf("size %d", n)
+	}
+}

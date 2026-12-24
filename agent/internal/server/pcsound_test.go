@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -142,5 +143,25 @@ func TestPCSoundFormat(t *testing.T) {
 	}
 	if r, c := pcSoundFormat("text/html"); r != 0 || c != 0 {
 		t.Errorf("a page: %d, %d", r, c)
+	}
+}
+
+// Choosing whose sound plays here is checked against the paired devices and saved, and Orbithread goes on answering.
+func TestPCSoundChosen(t *testing.T) {
+	useShareHost(t, &fakeShareHost{}, nil)
+	e := newEnv(t, nil)
+	e.srv.smState()
+	done := make(chan string, 1)
+	go func() {
+		w := e.req("PUT", "/api/sharemouse", local, "s", `{"sound":["peer1","nobody","peer1"]}`)
+		done <- fmt.Sprint(w.Code, e.cfg.Get().ShareMouse.Sound)
+	}()
+	select {
+	case got := <-done:
+		if got != "200 [peer1]" {
+			t.Fatal(got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("stuck")
 	}
 }

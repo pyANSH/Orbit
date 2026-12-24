@@ -682,7 +682,7 @@ func (s *Server) putShareMouse(w http.ResponseWriter, r *http.Request) {
 			s.sharePointerSet(c, *in.Pointer)
 		}
 		if in.Sound != nil {
-			c.ShareMouse.Sound = s.pcSoundCheck(*in.Sound)
+			c.ShareMouse.Sound = pcSoundCheck(*c, *in.Sound)
 		}
 		if in.Places != nil {
 			c.ShareMouse.Places = places
