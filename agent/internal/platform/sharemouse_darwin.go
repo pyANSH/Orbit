@@ -160,6 +160,8 @@ const (
 	fieldScrollContinuous  = 88
 	fieldScrollFixed1      = 93
 	fieldScrollFixed2      = 94
+	fieldScrollPhase       = 99
+	fieldScrollMomentum    = 123
 	// Gesture events (types 29 and 30) carry what the trackpad did in fields macOS doesn't name: the kind of
 	// gesture (8 a pinch, 22 a two-finger double tap, 23 one of the Dock's swipes), its phase (1 began, 2 changed,
 	// 4 ended, 8 cancelled), a pinch's step of magnification, and a Dock swipe's motion and progress.
@@ -571,6 +573,7 @@ func macTapEvent(proxy, typ, ev, info uintptr) (ret uintptr) {
 		fine := ms.getInt(ev, fieldScrollContinuous) != 0
 		if fine { // trackpads, Magic Mouse: fractions of a line
 			wy, wx = ms.getDouble(ev, fieldScrollFixed1), -ms.getDouble(ev, fieldScrollFixed2)
+			fine = macScrollGesture(ms.getInt(ev, fieldScrollPhase), ms.getInt(ev, fieldScrollMomentum))
 		} else {
 			wy, wx = float64(ms.getInt(ev, fieldScroll1)), -float64(ms.getInt(ev, fieldScroll2))
 		}

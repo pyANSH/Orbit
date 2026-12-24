@@ -42,6 +42,7 @@ export interface Share {
   arrange?: boolean; // this PC's own screens can be dragged too (PUT "screens")
   bright: boolean; // brightness keys act on the screen the pointer is on: this PC's own keys, and another PC's whose mouse is here
   pointer: number; // the pointer's size on every connected device, 1..POINTER_MAX; 0: each device's own
+  scroll: number; // how far this PC's mouse scrolls on the other devices, in percent, SCROLL_MIN..SCROLL_MAX
   wifi?: 'on' | 'off'; // a Mac only: AirDrop's direct link goes off while a mouse is shared (POST /api/sharemouse/wifi)
 }
 export interface PlaceOf extends Place { id: string }
@@ -72,6 +73,11 @@ export const POINTER_MAX = 15; // as Windows' own setting counts them; 1 is the 
 export const pointerLine = (n: number): string => n > 0
   ? `Size ${n} of ${POINTER_MAX}, on this PC, your other Windows PCs and your phones while they are connected. A device that disconnects goes back to its own size.`
   : 'Each device uses its own size. Move the slider to use one size on this PC, your other Windows PCs and your phones.';
+
+export const SCROLL_MIN = 25, SCROLL_MAX = 400; // percent, as the agent takes them
+
+// scrollLine: what the page says under "Scroll speed" (here: this PC's name).
+export const scrollLine = (n: number, here: string): string => `${n}% on your other devices. Scrolling on ${here} stays as it is.`;
 
 export const BACK_KEY = 'Ctrl+Alt+Esc'; // fixed in this version (contract 1); GET says it as "back"
 
@@ -117,6 +123,7 @@ export function normShare(v: unknown): Share {
   return {
     can, on: o.on === true, clipboard: o.clipboard !== false, accept: o.accept !== false, bright: o.bright !== false,
     pointer: Math.min(Math.max(Math.round(num(o.pointer)), 0), POINTER_MAX),
+    scroll: Math.min(Math.max(Math.round(num(o.scroll, 100)), SCROLL_MIN), SCROLL_MAX),
     back: typeof o.back === 'string' && o.back ? o.back : BACK_KEY, how: o.how === 'keys' ? 'keys' : 'edge', needs: can ? needs : [],
     screens, devices, now: typeof o.now === 'string' ? o.now : '',
     ...(can && o.arrange === true && screens.length > 1 ? { arrange: true } : {}),

@@ -429,6 +429,19 @@ func TestShareTargetKeys(t *testing.T) {
 	}
 }
 
+// The phases as macOS sends them: a trackpad's fingers and their momentum are smooth scrolling, a wheel that mouse
+// software marks as smooth isn't.
+func TestMacScrollGesture(t *testing.T) {
+	for _, c := range []struct {
+		phase, momentum int64
+		want            bool
+	}{{1, 0, true}, {2, 0, true}, {4, 0, true}, {0, 1, true}, {0, 2, true}, {0, 3, true}, {128, 0, true}, {0, 0, false}} {
+		if got := macScrollGesture(c.phase, c.momentum); got != c.want {
+			t.Errorf("phase %d, momentum %d: %v", c.phase, c.momentum, got)
+		}
+	}
+}
+
 func TestMacDeltas(t *testing.T) {
 	d := macDeltas{scale: 2}
 	if x, y := d.add(1, 0.5); x != 2 || y != 1 {

@@ -41,6 +41,9 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 - **The shared mouse stays on the other PC.** It came back by itself after about 20 seconds of moving, because the other
   PC ended the link once 64 KB had arrived. The PC the mouse goes to needs this version.
 - **Caps Lock no longer ends Orbithread on a Mac.**
+- **A Mac's mouse wheel scrolls at full speed on your other PCs.** With Logi Options+ each step of the wheel counted as
+  a quarter of one, as if it came from a trackpad. Settings → Shared mouse and keyboard → *Scroll speed* makes scrolling
+  on your other devices faster or slower.
 - **Two settings of the shared mouse no longer freeze Orbithread.** Choosing to play another PC's sound here stopped it
   from answering every time, and changing the pointer size could.
 - **One pointer size on all your devices.** Settings → Shared mouse and keyboard → *Pointer size* makes the mouse pointer

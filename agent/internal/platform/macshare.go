@@ -293,6 +293,11 @@ var macKeyExtraCodes = map[uint16]uint16{
 
 // ---- movement --------------------------------------------------------------------------------------------
 
+// macScrollGesture: smooth scrolling comes from fingers on a trackpad or a Magic Mouse, which always say where in the
+// gesture they are, or in its momentum after it. Mouse software (Logi Options+ with an MX Master) marks a wheel's
+// steps as smooth too, but without either: a line of those is a whole notch, as a wheel's is.
+func macScrollGesture(phase, momentum int64) bool { return phase != 0 || momentum != 0 }
+
 // macDeltas turns the pointer deltas of macOS mouse events (points, after macOS's own pointer speed and
 // acceleration) into whole pixels of the pixel desktop at scale (pixels per point of the display the mouse left
 // from), carrying the fractions so slow movement on a scaled display isn't lost.

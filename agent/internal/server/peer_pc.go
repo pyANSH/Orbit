@@ -3,6 +3,8 @@
 package server
 
 import (
+	"sync/atomic"
+
 	"orbit/internal/compat"
 	"orbit/internal/model"
 	"orbit/internal/platform"
@@ -18,7 +20,8 @@ import (
 // A comparable value: the machine finds the current target again by comparing sinks.
 type osSink struct {
 	sharemouse.Sink
-	keys compat.ShareMouse
+	keys   compat.ShareMouse
+	scroll *atomic.Int32 // how far scrolling goes there, in percent (shareState.scroll)
 }
 
 // shareKeys is how this PC's capture sends keys onto dev: its pair's compat.ShareMouse (CtrlForCommand,
@@ -38,13 +41,23 @@ func (o osSink) Gesture(g string, v float64) {
 	}
 }
 
+// scrollBy is how far scrolling goes there (1: as it comes).
+func (o osSink) scrollBy() float64 { return float64(o.scroll.Load()) / 100 }
+
+// Wheel hands the wheel on at the chosen speed; the device adds up parts of a notch.
+func (o osSink) Wheel(dx, dy float64) {
+	k := o.scrollBy()
+	o.Sink.Wheel(dx*k, dy*k)
+}
+
 // WheelFine hands smooth scrolling to a sink that takes it, and as plain wheel movement to one that doesn't.
 func (o osSink) WheelFine(dx, dy float64) {
 	if fw, ok := o.Sink.(sharemouse.FineWheeler); ok {
-		fw.WheelFine(dx, dy)
+		k := o.scrollBy()
+		fw.WheelFine(dx*k, dy*k)
 		return
 	}
-	o.Sink.Wheel(dx, dy)
+	o.Wheel(dx, dy)
 }
 
 // EnterDrag is Enter with files under the held button, for a sink that takes them (sharemouse.DragTaker); any other
