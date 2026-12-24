@@ -297,8 +297,7 @@ func (s *aqStream) watchOutputRoute(diverged *atomic.Bool) {
 		dev, err := defaultOutput()
 		if err != nil {
 			matched = 0
-			route = macOutputRoute{}
-			diverged.Store(false)
+			diverged.Store(route.observe("", ""))
 			continue
 		}
 		if dev == matched && time.Since(verified) < 30*time.Second {

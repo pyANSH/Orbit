@@ -133,23 +133,35 @@ func macGroups(devs []macDev) []Group {
 	return groups
 }
 
-// Require the same mismatch on three successive samples. Unknown readings,
-// route changes and a match all break the sequence.
+// A queue can play normally with a different UID from the default. Use a
+// match or the first stable pair as this queue's baseline. Only a later,
+// persistent mismatch is evidence that the route changed.
 type macOutputRoute struct {
-	want, got string
-	count     int
+	baseWant, baseGot string
+	want, got         string
+	count             int
 }
 
 func (r *macOutputRoute) observe(want, got string) bool {
-	if want == "" || got == "" || want == got {
-		*r = macOutputRoute{}
+	if want == "" || got == "" {
+		r.count = 0
+		return false
+	}
+	if want == got {
+		*r = macOutputRoute{baseWant: want, baseGot: got}
 		return false
 	}
 	if r.want != want || r.got != got {
-		*r = macOutputRoute{want: want, got: got}
+		r.want, r.got, r.count = want, got, 0
 	}
 	r.count++
-	return r.count >= 3
+	if r.count < 3 {
+		return false
+	}
+	if r.baseWant == "" {
+		r.baseWant, r.baseGot = want, got
+	}
+	return want != r.baseWant || got != r.baseGot
 }
 
 // Only a callback returning a buffer successfully counts, including a buffer
