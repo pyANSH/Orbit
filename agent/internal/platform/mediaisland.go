@@ -83,6 +83,8 @@ type MediaIslandHost struct {
 	Card          func(cardID, buttonID string)       // a card's button was clicked; buttonID "" = the card was dismissed (×)
 	CardFor       func(seen IslandCard, act string)   // Shelf: bind a recording action to the displayed card
 	Handoff       func(deviceID string)               // menu: the item's Handoff (Play on this PC / Play on <phone>)
+	// SetSound changes one PC's audio route in the Mac Shelf.
+	SetSound func(deviceID string, on bool) error
 	// SendFiles: files were dropped on a device's circle (Windows, islanddrop_windows.go): send them there (absolute
 	// paths; the agent shows how it went as a card).
 	SendFiles func(deviceID string, paths []string)

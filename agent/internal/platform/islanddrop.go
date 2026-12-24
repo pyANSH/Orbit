@@ -23,6 +23,7 @@ import (
 type IslandDevice struct {
 	ID, Name, Kind string // Kind: model.Device.Kind (phone, laptop, desktop, tablet …)
 	Online         bool
+	Sound          string // Mac Shelf: "" if unavailable, "off" or the requested PC sound state
 }
 
 var islandDevices struct {

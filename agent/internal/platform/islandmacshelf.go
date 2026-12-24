@@ -47,12 +47,13 @@ var mxTools = [...]struct {
 // A tab is navigation only. Capture belongs to the host. Leaving the Send
 // tab keeps a selection until the island closes, but never sends it.
 type mxShelfNav struct {
-	tool   mxTool
-	front  string // first card in Home's order, before Record brings a question forward
-	parked string // card available from the header while the player is showing
-	page   int
-	files  []string
-	picker *mxFilePicker
+	tool        mxTool
+	front       string // first card in Home's order, before Record brings a question forward
+	parked      string // card available from the header while the player is showing
+	page        int
+	files       []string
+	picker      *mxFilePicker
+	soundFailed string // device whose routing change could not be saved
 }
 
 // A pending open panel belongs to the selection that opened it. Revoking
@@ -86,7 +87,7 @@ func (n *mxShelfNav) selectTool(tool mxTool) {
 		n.parked = n.front
 		tool = mxHome
 	}
-	n.tool, n.page = tool, 0
+	n.tool, n.page, n.soundFailed = tool, 0, ""
 }
 
 // Revalidate the recipient at release. A cancelled drag, a stale target
@@ -325,6 +326,19 @@ func mxShelfDevices(devices []IslandDevice, batteries []IslandBattery) []mxShelf
 		}
 	}
 	return out
+}
+
+// A failed or reconnecting route is still enabled. Its button must stop
+// future retries even when nothing is currently audible.
+func (d mxShelfDevice) soundButton(name string) mxBtn {
+	switch d.Sound {
+	case "":
+		return mxBtn{}
+	case "off":
+		return mxBtn{Title: "Off", Symbol: "speaker.slash.fill", Tip: "Route audio from " + name + " to this Mac"}
+	default:
+		return mxBtn{Title: "On", Symbol: "speaker.wave.2.fill", Tip: "Stop routing audio from " + name + " to this Mac", Style: mxOn}
+	}
 }
 
 func (d mxShelfDevice) status() string {

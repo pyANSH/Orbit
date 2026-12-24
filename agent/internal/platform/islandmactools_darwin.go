@@ -5,6 +5,7 @@ package platform
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/ebitengine/purego/objc"
@@ -50,9 +51,12 @@ func (ui *mxShelfUI) devices(box ID, w int32) {
 	if len(list) > 3 {
 		rh = 32
 	}
+	right := w
+	if slices.ContainsFunc(list[start:end], func(d mxShelfDevice) bool { return d.Sound != "" }) {
+		right -= 76 // align the status column and leave the speaker outside the Open button
+	}
 	for i, d := range list[start:end] {
 		y := 3 + int32(i)*rh
-		f := mxFr(17, y, w-34, rh)
 		icon := islandSymbol(deviceIcon(d.Kind))
 		if d.Kind == "accessory" {
 			icon = "headphones"
@@ -62,7 +66,7 @@ func (ui *mxShelfUI) devices(box ID, w int32) {
 		if name == "" {
 			name = "Device"
 		}
-		mxShelfButtonText(box, mxFr(53, y+(rh-18)/2, w-180, 19), name, 14, mxMedium, mxShelfWhite, 0)
+		mxShelfButtonText(box, mxFr(53, y+(rh-18)/2, right-180, 19), name, 14, mxMedium, mxShelfWhite, 0)
 		status := d.status()
 		icon = "wifi"
 		if !d.Online {
@@ -74,14 +78,58 @@ func (ui *mxShelfUI) devices(box ID, w int32) {
 				icon = "battery.100.bolt"
 			}
 		}
-		mxShelfButtonText(box, mxFr(w-122, y+(rh-16)/2, 68, 17), status, 12, mxRegular, mxShelfSub, 1)
-		mxShelfIcon(box, mxFr(w-45, y, 24, rh), icon, 13, mxShelfSub)
-		ui.button(box, f, "Open "+name+", "+status, false, func(host *MediaIslandHost) {
+		ink := uint32(mxShelfSub)
+		if d.Sound != "" && ui.nav.soundFailed == d.ID {
+			status, icon, ink = "Not saved", "exclamationmark.triangle", mxShelfRed
+		}
+		mxShelfButtonText(box, mxFr(right-122, y+(rh-16)/2, 68, 17), status, 12, mxRegular, ink, 1)
+		mxShelfIcon(box, mxFr(right-45, y, 24, rh), icon, 13, ink)
+		ui.button(box, mxFr(17, y, right-34, rh), "Open "+name+", "+status, false, func(host *MediaIslandHost) {
 			if host != nil && host.Open != nil && !islandPlain() {
 				go host.Open(d.ID)
 			}
 		})
+		if d.Sound != "" {
+			ui.sound(box, w-85, y+(rh-28)/2, d, name)
+		}
 	}
+}
+
+func (ui *mxShelfUI) sound(box ID, x, y int32, d mxShelfDevice, name string) {
+	b := d.soundButton(name)
+	on := b.Style == mxOn
+	ink := uint32(mxShelfSub)
+	if on {
+		ink = mxMediaAccent(true)
+		if d.Sound != "playing" {
+			ink = mxShelfAmber
+			b.Tip += ". Audio is unavailable."
+		}
+	}
+	f := mxFr(x, y, 68, 28)
+	mxChip(box, f, 0x252527, 1, 14)
+	mxShelfIcon(box, mxFr(x+9, y, 21, 28), b.Symbol, 13, ink)
+	mxShelfButtonText(box, mxFr(x+32, y+6, 28, 17), b.Title, 12, mxMedium, ink, 2)
+	nav := ui.nav
+	ui.button(box, f, b.Tip, on, func(host *MediaIslandHost) {
+		if host == nil || host.SetSound == nil || islandPlain() || !currentIslandPrefs().On || nav.tool != mxDevices {
+			return
+		}
+		go func() {
+			err := host.SetSound(d.ID, !on)
+			cocoa.Async(func() {
+				if nav.tool != mxDevices {
+					return
+				}
+				if err != nil {
+					nav.soundFailed = d.ID
+				} else if nav.soundFailed == d.ID {
+					nav.soundFailed = ""
+				}
+				mxMediaRefresh()
+			})
+		}()
+	})
 }
 
 func (ui *mxShelfUI) shortcuts(box ID, w int32) {

@@ -175,13 +175,51 @@ func islandBatteries(devs []model.Device) []platform.IslandBattery {
 	return out
 }
 
-// islandDevices are the island's drop targets: SendTargets.
-func islandDevices(ts []SendTarget) []platform.IslandDevice {
+// The Mac Shelf also uses the drop targets for its Devices tab. Keep a
+// requested route on even while the PC is offline or reconnecting.
+func (s *Server) islandDevices(cfg config.Config) []platform.IslandDevice {
+	ts := s.SendTargets()
 	out := make([]platform.IslandDevice, 0, len(ts))
 	for _, t := range ts {
-		out = append(out, platform.IslandDevice{ID: t.ID, Name: t.Name, Kind: t.Kind, Online: t.Online})
+		d := platform.IslandDevice{ID: t.ID, Name: t.Name, Kind: t.Kind, Online: t.Online}
+		if goos == "darwin" && islandSoundPC(cfg, t.ID) {
+			d.Sound = "off"
+			if slices.Contains(cfg.ShareMouse.Sound, t.ID) {
+				d.Sound = nonEmpty(s.pcSoundState(t.ID), soundWaiting)
+			}
+		}
+		out = append(out, d)
 	}
 	return out
+}
+
+func islandSoundPC(cfg config.Config, id string) bool {
+	d, ok := cfg.Device(id)
+	return ok && id != cfg.ID && d.Agent() && d.OutToken != ""
+}
+
+// Apply the displayed choice to just this PC. Settings or another button
+// may have changed the other routes since the Shelf drew the row.
+func (s *Server) setIslandSound(id string, on bool) error {
+	_, err := s.cfg.Update(func(c *config.Config) error {
+		if !islandSoundPC(*c, id) {
+			return errUnknownTarget
+		}
+		if on && c.Privacy.Paused(s.opt.Now()) {
+			return fmt.Errorf("Orbithread is paused")
+		}
+		ids := c.ShareMouse.Sound
+		if on && !slices.Contains(ids, id) {
+			c.ShareMouse.Sound = append(ids, id)
+		} else if !on {
+			c.ShareMouse.Sound = slices.DeleteFunc(ids, func(other string) bool { return other == id })
+		}
+		return nil
+	})
+	if err == nil {
+		s.sharePublish() // pcSoundConfig already woke the listener
+	}
+	return err
 }
 
 const dropCardPrefix = "drop:"

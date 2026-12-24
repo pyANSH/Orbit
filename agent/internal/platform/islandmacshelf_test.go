@@ -258,6 +258,23 @@ func TestMxShelfDevices(t *testing.T) {
 	}
 }
 
+func TestMxShelfDeviceSound(t *testing.T) {
+	d := mxShelfDevice{IslandDevice: IslandDevice{ID: "work", Name: "Work laptop"}}
+	if b := d.soundButton(d.Name); b != (mxBtn{}) {
+		t.Fatalf("unexpected audio control on an unsupported device: %+v", b)
+	}
+	d.Sound = "off"
+	if b := d.soundButton(d.Name); b.Style == mxOn || b.Title != "Off" || b.Tip != "Route audio from Work laptop to this Mac" {
+		t.Fatalf("cannot enable sound: %+v", b)
+	}
+	for _, state := range []string{"playing", "waiting", "refused", "offline", "cant", "update", "nooutput"} {
+		d.Sound = state
+		if b := d.soundButton(d.Name); b.Style != mxOn || b.Title != "On" || b.Tip != "Stop routing audio from Work laptop to this Mac" {
+			t.Errorf("cannot disable %s route: %+v", state, b)
+		}
+	}
+}
+
 func TestMxShelfStagedDelivery(t *testing.T) {
 	targets := []IslandDevice{{ID: "phone", Online: true}}
 	n := mxShelfNav{tool: mxSend, files: []string{"Field notes.pdf"}}

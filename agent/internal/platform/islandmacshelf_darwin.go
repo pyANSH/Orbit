@@ -287,6 +287,7 @@ func mxShelfSig(n mxShelfNav) string {
 	case mxSend:
 		fmt.Fprintf(&b, "|%v %q %v %q", mxw.targets, n.files, n.picker != nil, mxw.prefs.SendBlocked)
 	case mxDevices:
+		fmt.Fprintf(&b, "|%q", n.soundFailed)
 		for _, d := range mxw.devices {
 			fmt.Fprintf(&b, "|%v %v", d.IslandDevice, d.battery)
 		}

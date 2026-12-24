@@ -3,6 +3,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"orbit/internal/config"
@@ -62,6 +64,65 @@ func TestIslandIdle(t *testing.T) {
 	if got := idleBattery([]model.Device{phone}); got != "Pixel 8 82%, charging" {
 		t.Fatalf("charging %q", got)
 	}
+}
+
+// Exercise the real per-PC listener with offline PCs. No hardware or network.
+func TestShelfDeviceSound(t *testing.T) {
+	defer func(g string) { goos = g }(goos)
+	goos = "darwin"
+	useFakeMedia(t, &fakeMedia{})
+	useShareHost(t, &fakeShareHost{}, nil)
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t, nil)
+		s := e.srv
+		if _, err := e.cfg.Update(func(c *config.Config) error {
+			c.Devices[0].OutToken = "paired"
+			c.Devices = append(c.Devices, config.Device{ID: "work", Kind: "laptop", OutToken: "paired"},
+				config.Device{ID: "phone", Kind: "phone"})
+			c.ShareMouse.Sound = []string{"peer1", "work"}
+			c.ShareMouse.SoundVol = map[string]float64{"work": 0.5}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		e.reg.AddReport(model.Report{ID: "phone", Name: "Phone", Kind: "phone"})
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go s.watchPCSound(ctx)
+		check := func(want string) {
+			t.Helper()
+			synctest.Wait()
+			states := map[string]string{}
+			for _, d := range s.islandDevices(e.cfg.Get()) {
+				states[d.ID] = d.Sound
+			}
+			if len(states) != 3 || states["phone"] != "" || states["peer1"] != soundOffline || states["work"] != want {
+				t.Fatalf("expected work route %q, got %v", want, states)
+			}
+			if (s.pcSoundState("work") == "") != (want == "off") {
+				t.Fatal("the listener did not follow the switch")
+			}
+		}
+		check(soundOffline)
+		if err := s.setIslandSound("work", false); err != nil {
+			t.Fatal(err)
+		}
+		check("off")
+		for _, id := range []string{"phone", "self1", "unpaired"} {
+			if err := s.setIslandSound(id, true); err == nil {
+				t.Fatalf("accepted %s as a PC sound source", id)
+			}
+		}
+		for range 2 { // A second click on the same frame must not duplicate the route.
+			if err := s.setIslandSound("work", true); err != nil {
+				t.Fatal(err)
+			}
+		}
+		check(soundOffline)
+		if sm := e.cfg.Get().ShareMouse; !slices.Equal(sm.Sound, []string{"peer1", "work"}) || sm.SoundVol["work"] != 0.5 {
+			t.Fatalf("unexpected routes or volume: %v %v", sm.Sound, sm.SoundVol)
+		}
+	})
 }
 
 func TestShelfSendAvailability(t *testing.T) {
@@ -155,7 +216,7 @@ func TestIslandDropFiles(t *testing.T) {
 	f := newFeat(t, nil)
 	stubDisk(t, 100<<30, new([]string))
 	f.srv.reg.AddReport(model.Report{ID: "phone1", Name: "Pixel", Kind: "phone"})
-	if got := islandDevices(f.srv.SendTargets()); len(got) != 1 || got[0].ID != "phone1" || got[0].Name != "Pixel" || got[0].Kind != "phone" {
+	if got := f.srv.islandDevices(f.cfg.Get()); len(got) != 1 || got[0].ID != "phone1" || got[0].Name != "Pixel" || got[0].Kind != "phone" {
 		t.Fatalf("drop targets %+v", got)
 	}
 	p := filepath.Join(t.TempDir(), "report.pdf")

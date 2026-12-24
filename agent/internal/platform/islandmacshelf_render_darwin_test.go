@@ -56,7 +56,7 @@ func renderShelf(dir string, states []string) {
 	fake := func(MediaIslandItem) error { panic("unexpected media action") }
 	mxm.host = &MediaIslandHost{ToggleShuffle: fake, ToggleRepeat: fake, Seek: func(MediaIslandItem, int64) error { panic("unexpected seek") }}
 	mxw.listen = IslandListen{On: true, CanDictate: true, CanRecord: true}
-	mxw.targets = []IslandDevice{{ID: "p", Name: "Phone", Kind: "phone", Online: true}, {ID: "d", Name: "Studio Mac", Kind: "desktop", Online: true}, {ID: "w", Name: "Work laptop", Kind: "laptop"}}
+	mxw.targets = []IslandDevice{{ID: "p", Name: "Phone", Kind: "phone", Online: true}, {ID: "d", Name: "Studio Mac", Kind: "desktop", Online: true, Sound: "off"}, {ID: "w", Name: "Work laptop", Kind: "laptop", Online: true, Sound: "playing"}}
 	mxw.devices = mxShelfDevices(mxw.targets, []IslandBattery{{ID: "p", Name: "Phone", Kind: "phone", Level: 78}})
 	mxw.scList = []IslandShortcut{{ID: "home", Icon: "monitor", Label: "Dashboard"}, {ID: "share", Icon: "send", Label: "Send clipboard"}, {ID: "focus", Icon: "bell", Label: "Focus"}, {ID: "lock", Icon: "lock", Label: "Lock Mac", Hold: true}}
 	display := func(notch iRect) *mxDisp {
@@ -324,6 +324,20 @@ func shelfTestControls(name string, d *mxDisp) {
 	}
 	keys := mxShelfKeys(d.cur.w(), d.cur.h()-mxShelfFooter)
 	peek := strings.HasSuffix(name, "-peek")
+	if name == "devices" {
+		// Check the real hit targets without posting events or changing a route.
+		check := func(x, y int32, want string) {
+			hit := cocoa.Send(mxw.lay.content, "hitTest:", cocoa.Point{X: float64(x), Y: float64(mxHeaderH(d.tuck) + y)})
+			if !cocoa.Get[bool](hit, "isKindOfClass:", cocoa.Class("OrbitShelfButton")) || cocoa.GoString(cocoa.Send(hit, "accessibilityLabel")) != want {
+				panic("missing device action: " + want)
+			}
+		}
+		check(90, 23, "Open Phone, 78%")
+		check(90, 63, "Open Studio Mac, Online")
+		check(d.cur.w()-51, 63, "Route audio from Studio Mac to this Mac")
+		check(90, 103, "Open Work laptop, Online")
+		check(d.cur.w()-51, 103, "Stop routing audio from Work laptop to this Mac")
+	}
 	if !d.callOn && !mxw.plain && mxw.stack.notice > 0 {
 		l := mxw.lay
 		if mxw.item != nil && (l.track != mxw.item || l.slider == 0 || l.open[3] > float64(l.playerH) || l.progRect[1]+14 > float64(l.playerH)) {

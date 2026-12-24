@@ -204,9 +204,10 @@ func (s *Server) StartMediaIsland() (stop func()) {
 		}
 	}
 	s.cfg.Watch(func(old, new config.Config) {
-		sendChanged := goos == "darwin" && (!timeEq(old.Privacy.PausedUntil, new.Privacy.PausedUntil) ||
+		shelfChanged := goos == "darwin" && (!slices.Equal(old.ShareMouse.Sound, new.ShareMouse.Sound) ||
+			!timeEq(old.Privacy.PausedUntil, new.Privacy.PausedUntil) ||
 			old.Privacy.On != new.Privacy.On || old.Privacy.AutoOff != new.Privacy.AutoOff || !slices.Equal(old.FeaturesOff, new.FeaturesOff))
-		if sendChanged || !reflect.DeepEqual(old.Island, new.Island) || old.Name != new.Name || old.Privacy.Off != new.Privacy.Off {
+		if shelfChanged || !reflect.DeepEqual(old.Island, new.Island) || old.Name != new.Name || old.Privacy.Off != new.Privacy.Off {
 			poke()
 		}
 	})
@@ -227,7 +228,8 @@ func (s *Server) StartMediaIsland() (stop func()) {
 		ToggleRepeat: func(item platform.MediaIslandItem) error {
 			return s.islandPlayerAction(t, item, platform.IslandRepeat, 0)
 		},
-		Open: func(id string) { s.Show(DeviceIntent(id)) },
+		SetSound: s.setIslandSound,
+		Open:     func(id string) { s.Show(DeviceIntent(id)) },
 		Snooze: func(until time.Time) {
 			if _, err := s.cfg.SnoozeIsland(until); err != nil {
 				logf("media island: snooze: %v", err)
@@ -332,7 +334,7 @@ func (s *Server) runMediaIsland(ctx context.Context, t *islandTracker, kick, hea
 		}
 		batts := islandBatteries(all)
 		islandIdleSet(islandIdle(now, s.calEvents(now), all))                                          // what the open island says while nothing plays
-		islandDevicesSet(islandDevices(s.SendTargets()))                                               // drop to send
+		islandDevicesSet(s.islandDevices(cfg))                                                         // drop to send
 		islandBatteriesSet(batts)                                                                      // the battery ring
 		trayBatteriesSet(batts, cfg.Island.BatteryRingPlace() == config.RingTaskbar)                   // … or in the taskbar
 		mediaIslandShow(s.withHandoff(t.pick(devs, cfg.Island, now), devs), islandPos(cfg.Island.Pos)) // PROTOCOL 29.3 (phonelink.go)
