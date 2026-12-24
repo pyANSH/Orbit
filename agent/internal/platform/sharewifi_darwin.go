@@ -41,6 +41,8 @@ var awdl struct {
 	guard *exec.Cmd // running: Orbit switched the link off
 	in    io.WriteCloser
 	again bool // said that macOS switched it on again
+	meter awdlMeter
+	busy  bool // said that the link is in use
 }
 
 func awdlUp() bool {
@@ -72,9 +74,23 @@ func SteadyWiFi(on bool) error {
 	if !slices.ContainsFunc(LANNets(), func(n LANNet) bool { return n.Type == "wifi" }) {
 		return nil
 	}
-	if out, err := tool(3*time.Second, ifconfigIt, awdlIface); err != nil || awdlInUse(out) {
+	out, err := tool(3*time.Second, "/usr/sbin/netstat", "-I", awdlIface, "-b", "-n")
+	if err != nil {
 		return err
 	}
+	bytes, ok := awdlBytes(out)
+	if !ok {
+		return errors.New("netstat doesn't say what goes over AirDrop's direct link")
+	}
+	first := awdl.meter.at.IsZero() || time.Since(awdl.meter.at) > awdlMeterOld
+	if !awdl.meter.idle(bytes, time.Now()) {
+		if !first && !awdl.busy {
+			awdl.busy = true
+			log.Printf("sharemouse: AirDrop's direct link is in use: it stays on until that ends")
+		}
+		return nil // asked again in SteadyWiFiEvery
+	}
+	awdl.busy = false
 	if awdl.guard != nil && !awdl.again {
 		awdl.again = true
 		log.Printf("sharemouse: macOS switched AirDrop's direct link on again: it goes off once more")
@@ -95,6 +111,9 @@ func SteadyWiFi(on bool) error {
 		awdlRestore()
 		return err
 	}
+	if !awdl.again {
+		log.Printf("sharemouse: AirDrop's direct link is off while a mouse is shared")
+	}
 	return nil
 }
 
@@ -110,8 +129,11 @@ func awdlRestore() error {
 	err := c.Wait()
 	late.Stop()
 	if err != nil || !awdlUp() {
-		return awdlSwitch("up")
+		if err := awdlSwitch("up"); err != nil {
+			return err
+		}
 	}
+	log.Printf("sharemouse: AirDrop's direct link is on again")
 	return nil
 }
 

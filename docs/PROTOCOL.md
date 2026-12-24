@@ -6758,7 +6758,8 @@ Mac's radio leaves the network's channel twice a second, 75 to 95 ms each time, 
 devices (AWDL, the interface `awdl0`: AirDrop, AirPlay without a network, Sidecar). While a mouse is shared Orbithread
 switches that link off (`sudo -n /sbin/ifconfig awdl0 down`, checked every 2 s, because macOS may switch it on again) and
 5 minutes after the last visit on again, as also when the switch goes off or Orbithread ends in any way (a small `sh`
-waits for that). A link that is in use, or that something else switched off, is left alone. The commands need root:
+waits for that). A link that is in use (20 KB a second or more went
+over it since the last look; an idle one carries nothing), or that something else switched off, is left alone. The commands need root:
 `/etc/sudoers.d/orbit-wifi-<user id>` lets the user run exactly `ifconfig awdl0 down` and `up`; the first `on` installs
 it through macOS's administrator prompt, after `visudo -cf`.
 

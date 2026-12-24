@@ -5,7 +5,9 @@ package platform
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // A Mac's direct link to other Apple devices (AWDL: AirDrop, AirPlay without a network, Sidecar), the parts that run
@@ -42,5 +44,37 @@ func awdlInstallShell(rule, path string) string {
 		`/bin/mv -f "$T" ` + path + ` || { /bin/rm -f "$T"; exit 1; }`
 }
 
-// awdlInUse reads "ifconfig awdl0": another device is connected over the link (an AirDrop, a Sidecar screen).
-func awdlInUse(ifconfig string) bool { return strings.Contains(ifconfig, "status: active") }
+// awdlBytes reads what went over the link, both ways, from "netstat -I awdl0 -b -n". Counted from the line's end,
+// because an interface without an address has one column less.
+func awdlBytes(netstat string) (int64, bool) {
+	for l := range strings.Lines(netstat) {
+		f := strings.Fields(l)
+		if len(f) < 10 || f[0] != awdlIface || !strings.HasPrefix(f[2], "<Link#") {
+			continue
+		}
+		in, err1 := strconv.ParseInt(f[len(f)-5], 10, 64)
+		out, err2 := strconv.ParseInt(f[len(f)-2], 10, 64)
+		return in + out, err1 == nil && err2 == nil
+	}
+	return 0, false
+}
+
+// awdlMeter tells whether something uses the link (an AirDrop, a Sidecar screen) by what goes over it: nothing at all
+// while it is idle. ifconfig's "status: active" doesn't say it: it is there whenever the link is on.
+type awdlMeter struct {
+	bytes int64
+	at    time.Time
+}
+
+const (
+	awdlBusyRate = 20 << 10         // bytes a second: more than devices finding each other
+	awdlMeterOld = 10 * time.Second // a reading from before this says nothing about now
+)
+
+// idle takes a reading and compares it with the last one; false too when there is none to compare with yet.
+func (m *awdlMeter) idle(bytes int64, now time.Time) bool {
+	last := *m
+	*m = awdlMeter{bytes, now}
+	d := now.Sub(last.at)
+	return d > 0 && d <= awdlMeterOld && float64(bytes-last.bytes) < awdlBusyRate*d.Seconds()
+}

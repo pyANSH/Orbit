@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The rule allows two exact commands and nothing else, for a user name sudoers takes as it is.
@@ -25,9 +26,37 @@ func TestAWDLRule(t *testing.T) {
 	}
 }
 
-func TestAWDLInUse(t *testing.T) {
-	if awdlInUse("awdl0: flags=8943<UP>\n\tstatus: inactive\n") || !awdlInUse("awdl0: flags=8943<UP>\n\tstatus: active\n") {
-		t.Fatal("status")
+// The link's counters as macOS prints them, and what they mean: nothing going over it is idle, whatever ifconfig's
+// "status: active" says; a transfer isn't; one reading alone says nothing.
+func TestAWDLMeter(t *testing.T) {
+	const head = "Name       Mtu   Network       Address            Ipkts Ierrs     Ibytes    Opkts Oerrs     Obytes  Coll\n"
+	for out, want := range map[string]int64{
+		head + "awdl0      1500  <Link#13>   02:00:00:00:00:01    30933     0   12516251     8384     0    2204676     0\n": 14720927,
+		head + "awdl0      1500  <Link#13>                        30933     0   12516251     8384     0    2204676     0\n": 14720927,
+		head: -1, "": -1,
+	} {
+		if n, ok := awdlBytes(out); ok != (want >= 0) || ok && n != want {
+			t.Errorf("%q: %d %v", out, n, ok)
+		}
+	}
+	at := time.Unix(1000, 0)
+	var m awdlMeter
+	for i, c := range []struct {
+		sec   int
+		bytes int64
+		idle  bool
+	}{
+		{0, 14720927, false}, // nothing to compare with
+		{2, 14720927, true},
+		{4, 14722000, true},   // devices finding each other
+		{6, 24722000, false},  // an AirDrop
+		{8, 24722000, true},   // over
+		{60, 24722000, false}, // the last reading is too old
+		{62, 24722000, true},
+	} {
+		if got := m.idle(c.bytes, at.Add(time.Duration(c.sec)*time.Second)); got != c.idle {
+			t.Errorf("%d: idle %v", i, got)
+		}
 	}
 }
 
