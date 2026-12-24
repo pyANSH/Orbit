@@ -280,6 +280,9 @@ type AgentPrefs struct {
 	// FullPage: alerts and calls also open the dashboard over everything. Off (the default), they stay on the island
 	// card and the notification; the page opens from Open.
 	FullPage bool `json:"fullPage,omitempty"`
+	// FinishedOnly: an agent's own hooks show only that it finished. Its permission requests and "needs you" news stay in
+	// the agent's own app (docs/PROTOCOL.md 42); what it sends with Orbit's MCP tools shows as before.
+	FinishedOnly bool `json:"finishedOnly,omitempty"`
 	// QuietPriorityOff: priority calls don't break through the quiet hours, a pause or gaming mode either.
 	QuietPriorityOff bool `json:"quietPriorityOff,omitempty"`
 	// Questions: who asked the user the questions of AI agents while Orbit worked with Forge. Orbit always asks them

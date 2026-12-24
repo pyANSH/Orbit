@@ -1040,6 +1040,7 @@ func (s *Server) agentPutSettings(w http.ResponseWriter, r *http.Request) {
 		Quiet         *config.Quiet             `json:"quiet"`
 		Muted         *[]string                 `json:"muted"`
 		FullPage      *bool                     `json:"fullPage"`
+		FinishedOnly  *bool                     `json:"finishedOnly"` // hooks show only that an agent finished
 		QuietPriority *bool                     `json:"quietPriority"`
 		ReadNotifs    *bool                     `json:"readNotifications"`
 		Ladder        *map[string]config.Ladder `json:"ladder"`       // replaces the whole ladder; {} = today's behaviour
@@ -1139,6 +1140,9 @@ func (s *Server) agentPutSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.FullPage != nil {
 			c.Agents.FullPage = *in.FullPage
+		}
+		if in.FinishedOnly != nil {
+			c.Agents.FinishedOnly = *in.FinishedOnly
 		}
 		if in.QuietPriority != nil {
 			c.Agents.QuietPriorityOff = !*in.QuietPriority

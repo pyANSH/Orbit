@@ -259,6 +259,7 @@ var settingKeys = slices.Concat([]settingKey{
 	setTextKey("agents.quiet.to", "agents", "quiet.to", `They end, like "07:00".`, nil, func(c config.Config) string { return cmp.Or(c.Agents.Quiet.To, config.QuietTo) }),
 	setBoolKey("agents.quietPriority", "agents", "quietPriority", "An important call still gets through them.", func(c config.Config) bool { return !c.Agents.QuietPriorityOff }),
 	setListKey("agents.muted", "agents", "muted", "Agents that only ever write to the inbox, by name.", nil, func(c config.Config) []string { return c.Agents.Muted }),
+	setBoolKey("agents.finishedOnly", "agents", "finishedOnly", "Agents notify me only when they finish. Their permission requests and questions stay in their own app.", func(c config.Config) bool { return c.Agents.FinishedOnly }),
 	setBoolKey("agents.fullPage", "agents", "fullPage", "Their alerts and calls open Orbithread's window over everything.", func(c config.Config) bool { return c.Agents.FullPage }),
 	setKey("agents.ladder", "agents", "ladder", "json", `How far a message may go, by how urgent it is: {"": {"low": "island", "normal": "notify", "urgent": "ring"}}; "" is every agent, a name that one; each step "island", "notify" or "ring". {} is Orbithread's own way.`, func(c config.Config) any {
 		if c.Agents.Ladder == nil {

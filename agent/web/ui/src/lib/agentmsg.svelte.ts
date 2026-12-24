@@ -407,6 +407,7 @@ export interface AgentSettings {
   pace: Pace;
   questions: Questions;
   quiet: Quiet; muted: string[]; fullPage: boolean; // when agents stay quiet, who always does, alerts and calls over everything
+  finishedOnly: boolean; // agents' hooks show only that they finished: permission requests and questions stay in their own app
   quietPriority: boolean; // priority calls still ring in quiet hours, a pause and gaming mode
   readNotifications: boolean; // Orbit's MCP may read phone notifications, cleaned (docs/PROTOCOL.md 40); off by default
   gaming: Gaming; // gaming mode: agents stay quiet, only priority calls ring
@@ -439,13 +440,13 @@ export function normLadder(r: any): Record<string, Ladder> {
 }
 export type Gaming = { auto: boolean; on: boolean; until?: string };
 export type GamingPatch = { auto?: boolean; on?: boolean; hours?: number };
-export type AgentSettingsPatch = Partial<Pick<AgentSettings, 'calls' | 'priority' | 'bypass' | 'pace' | 'questions' | 'quiet' | 'muted' | 'fullPage' | 'quietPriority' | 'readNotifications' | 'talk' | 'content' | 'ladder' | 'presencePush' | 'digestAt' | 'morning'>> & { gaming?: GamingPatch };
+export type AgentSettingsPatch = Partial<Pick<AgentSettings, 'calls' | 'priority' | 'bypass' | 'pace' | 'questions' | 'quiet' | 'muted' | 'fullPage' | 'finishedOnly' | 'quietPriority' | 'readNotifications' | 'talk' | 'content' | 'ladder' | 'presencePush' | 'digestAt' | 'morning'>> & { gaming?: GamingPatch };
 const names = (v: unknown) => (Array.isArray(v) ? v.filter((n): n is string => typeof n === 'string' && !!n.trim()) : []);
 // normSettings: an older Orbit sends only the call members: no quiet time, nobody muted, no gaming mode.
 export const normSettings = (r: any): AgentSettings => ({
   calls: r?.calls === true, priority: r?.priority === true, bypass: r?.bypass === true, questions: r?.questions === 'orbit' ? 'orbit' : 'auto',
   pace: r?.pace === 'rarely' || r?.pace === 'often' ? r.pace : 'normal',
-  quiet: normQuiet(r?.quiet), muted: names(r?.muted), fullPage: r?.fullPage === true, quietPriority: r?.quietPriority !== false,
+  quiet: normQuiet(r?.quiet), muted: names(r?.muted), fullPage: r?.fullPage === true, finishedOnly: r?.finishedOnly === true, quietPriority: r?.quietPriority !== false,
   readNotifications: r?.readNotifications === true, talk: r?.talk === true, content: r?.content === true,
   gaming: { auto: r?.gaming?.auto === true, on: r?.gaming?.on === true, until: time(r?.gaming?.until) || undefined },
   quietNow: r?.quietNow === true, quietUntil: time(r?.quietUntil) || undefined, gamingNow: r?.gamingNow === true, known: names(r?.known),

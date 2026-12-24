@@ -680,6 +680,8 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   island card and the phone's call screen never overflow [All]
 - Quiet hours (set them to your sleep schedule), Pause and muted agents: agents' messages wait in the inbox and
   nothing shows or rings, on any device; one card tells you how many came in when a pause ends [PC]
+- Notify me about agents, Everything or Only when finished: with the second, permission requests and questions stay in
+  the agent's own app, and only a finished turn shows. Settings → AI agents → Quiet [PC]
 - Morning card: once a day, when you are first back after quiet hours, one card says what agents finished, what failed
   and what waits for you; each line opens its item. On the island and as a notification at the PC, or as a quiet
   notification on the Android phone you pick up first, and nowhere else once you saw it. Made on your PC without AI;

@@ -3313,7 +3313,9 @@ Orbithread stores a **question** (docs/NOTES.md 6) from `agent` with `tool`, `se
   `alert`, so the phone's notification has Answer) and stays open **10 min**; `wait` lowers that (at least 15 s);
 - island card: `<agent> · permission`, the tool and summary, **Allow** (or **Review**), **Deny**, **Terminal**
   (answers `Ask in terminal`); × answers `Ask in terminal` too; the toast shows the full page with every option;
-- hushed (quiet time, gaming mode, muted agent): stored with `quiet`, shown nowhere; the hook gives up at once.
+- hushed (quiet time, gaming mode, muted agent) or `agents.finishedOnly` (Settings → AI agents → *Notify me about
+  agents* → *Only when finished*): stored with `quiet`, shown nowhere; the hook gives up at once. With `finishedOnly` a
+  `needs` status isn't shown either; `stop` is.
 
 **Its hook gone.** Orbithread watches the hook's long polls (`GET /api/x/v1/agent/messages/{id}?wait=…` by the caller
 that posted it). When no poll is waiting and none came for 10 s (the hook was stopped, killed by the agent's timeout,

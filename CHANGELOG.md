@@ -72,6 +72,9 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 - **See and change what a recording pictures.** The island shows the window's name and a small preview, with *Change*.
 - **Only a small icon on the island while you share your screen**, where the share could show it.
 - **Claude's answers are suitable for all ages.** What you dictate and what people say in a meeting stays as it was said.
+- **Agents notify you only when they finish, if you want.** Settings → AI agents → *Notify me about agents* → *Only when
+  finished* keeps permission requests and questions in the agent's own app. Messages and calls an agent sends through
+  Orbithread still reach you.
 - **An agent's questions in one form.** When an agent has several open questions, Orbithread shows them together:
   each question with its own answer buttons (and a box to type your own), sent with one **Send**. The dashboard and
   the Android app show the whole form; the island's card opens it. Older apps and the iPhone show the first question
