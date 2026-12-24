@@ -5,6 +5,7 @@
 package audio
 
 import (
+	"errors"
 	"math"
 	"runtime"
 	"unsafe"
@@ -27,6 +28,52 @@ const (
 
 // withEndpointVolume runs f with the default render endpoint's IAudioEndpointVolume.
 func withEndpointVolume(f func(ev unsafe.Pointer) error) error {
+	return ListenOutput("").withVolume(f)
+}
+
+// ListenOutput keeps speaker mute tied to one render device across default
+// changes. Only the ID survives between calls, never a COM pointer.
+type ListenOutput string
+
+func DefaultListenOutput() (string, error) {
+	var id string
+	err := withCOM(func() error {
+		en, err := newEnumerator()
+		if err != nil {
+			return err
+		}
+		defer release(en)
+		id = defaultID(en, eRender, eConsole)
+		if id == "" {
+			return errors.New("no playback device")
+		}
+		return nil
+	})
+	return id, err
+}
+
+// ListenOutputIDs is used only to match a crash marker at startup.
+func ListenOutputIDs() ([]string, error) {
+	var ids []string
+	err := withCOM(func() error {
+		en, err := newEnumerator()
+		if err != nil {
+			return err
+		}
+		defer release(en)
+		eps, err := scan(en, eRender, stateActive, false)
+		if err != nil {
+			return err
+		}
+		for _, ep := range eps {
+			ids = append(ids, ep.id)
+		}
+		return nil
+	})
+	return ids, err
+}
+
+func (id ListenOutput) withVolume(f func(ev unsafe.Pointer) error) error {
 	return withCOM(func() error {
 		en, err := newEnumerator()
 		if err != nil {
@@ -34,8 +81,13 @@ func withEndpointVolume(f func(ev unsafe.Pointer) error) error {
 		}
 		defer release(en)
 		var dev unsafe.Pointer
-		if err := hrErr("GetDefaultAudioEndpoint", comCall(en, slotGetDefaultAudioEndpoint, eRender, eConsole,
-			uintptr(unsafe.Pointer(&dev)))); err != nil {
+		if id != "" {
+			dev, err = getDevice(en, string(id))
+		} else {
+			err = hrErr("GetDefaultAudioEndpoint", comCall(en, slotGetDefaultAudioEndpoint, eRender, eConsole,
+				uintptr(unsafe.Pointer(&dev))))
+		}
+		if err != nil {
 			return err
 		}
 		defer release(dev)
@@ -51,7 +103,11 @@ func withEndpointVolume(f func(ev unsafe.Pointer) error) error {
 
 // Volume reads the default playback device's master level (0..100) and mute state.
 func Volume() (level int, muted bool, err error) {
-	err = withEndpointVolume(func(ev unsafe.Pointer) error {
+	return ListenOutput("").Volume()
+}
+
+func (id ListenOutput) Volume() (level int, muted bool, err error) {
+	err = id.withVolume(func(ev unsafe.Pointer) error {
 		var f float32
 		if err := hrErr("GetMasterVolumeLevelScalar", comCall(ev, slotEVGetMasterVolumeLevelScalar, uintptr(unsafe.Pointer(&f)))); err != nil {
 			return err
@@ -106,12 +162,14 @@ func stepTo(ev unsafe.Pointer, level int) error {
 }
 
 // SetMute mutes or unmutes the default playback device.
-func SetMute(on bool) error {
+func SetMute(on bool) error { return ListenOutput("").SetMute(on) }
+
+func (id ListenOutput) SetMute(on bool) error {
 	b := uintptr(0)
 	if on {
 		b = 1
 	}
-	return withEndpointVolume(func(ev unsafe.Pointer) error {
+	return id.withVolume(func(ev unsafe.Pointer) error {
 		return hrErr("SetMute", comCall(ev, slotEVSetMute, b, 0))
 	})
 }

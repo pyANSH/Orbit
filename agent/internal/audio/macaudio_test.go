@@ -133,3 +133,53 @@ func TestToneBytes(t *testing.T) {
 		}
 	}
 }
+
+func TestMacRenderProgress(t *testing.T) {
+	var progress macRenderProgress
+	progress.enqueued(0)
+	progress.enqueued(-42)
+	progress.enqueued(0)
+	progress.enqueued(-43)
+	if n, st := progress.RenderProgress(); n != 2 || st != -42 {
+		t.Fatalf("successful requeues %d, first error %d", n, st)
+	}
+	if !progress.enter() {
+		t.Fatal("live callback rejected")
+	}
+	progress.retired.Store(true)
+	if progress.enter() || progress.active.Load() != 1 {
+		t.Fatal("retired queue admitted a new callback or lost an active one")
+	}
+	progress.leave()
+	if progress.active.Load() != 0 {
+		t.Fatal("callback did not drain")
+	}
+}
+
+func TestMacPCQueueBusy(t *testing.T) {
+	q := newPCMQueue(8, 4)
+	q.monitored.Store(true)
+	q.push([]byte{1, 2, 3, 4})
+	dst := []byte{5, 5, 5, 5}
+	q.mu.Lock()
+	n := q.pull(dst)
+	q.mu.Unlock()
+	if n != 0 || !bytes.Equal(dst, []byte{0, 0, 0, 0}) {
+		t.Fatal("busy writer must yield silence")
+	}
+	if q.pull(dst) != 4 || !bytes.Equal(dst, []byte{1, 2, 3, 4}) {
+		t.Fatal("lost queued data")
+	}
+}
+
+func TestMacRouteDivergence(t *testing.T) {
+	var r macOutputRoute
+	for _, pair := range [][2]string{{"a", "b"}, {"a", "b"}, {"", "b"}, {"a", "b"}, {"a", "b"}, {"a", "a"}, {"a", "b"}, {"a", "b"}, {"a", "c"}, {"a", "c"}, {"b", "c"}, {"b", "c"}} {
+		if r.observe(pair[0], pair[1]) {
+			t.Fatal("transient or unknown output triggered repair")
+		}
+	}
+	if !r.observe("b", "c") {
+		t.Fatal("stable mismatch missed")
+	}
+}

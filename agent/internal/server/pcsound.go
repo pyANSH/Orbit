@@ -8,6 +8,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"runtime"
 	"slices"
 	"strconv"
 	"sync"
@@ -83,7 +84,6 @@ func (s *Server) pcListenStream(w http.ResponseWriter, r *http.Request) {
 		s.deny(w, p, auth.PermListen)
 		return
 	}
-	defer s.pcMicFollow(r.Context(), p)() // programs here hear that PC's microphone meanwhile (pcmic.go)
 	s.listenServe(w, r, linkPCListen, false, r.URL.Query().Get("mute") == "1")
 }
 
@@ -172,11 +172,11 @@ func (s *Server) pcSoundState(id string) string {
 	return h.state[id]
 }
 
-func (s *Server) pcSoundSet(id, state string) {
+func (s *Server) pcSoundSet(ctx context.Context, id, state string) {
 	h := s.pcSound()
 	h.mu.Lock()
 	_, running := h.run[id]
-	changed := running && h.state[id] != state
+	changed := running && ctx.Err() == nil && h.state[id] != state
 	if changed {
 		h.state[id] = state
 	}
@@ -252,7 +252,7 @@ func (s *Server) pcSoundLoop(ctx context.Context, id string) {
 		if ctx.Err() != nil {
 			return
 		}
-		s.pcSoundSet(id, state)
+		s.pcSoundSet(ctx, id, state)
 		pause := wait
 		switch {
 		case state == soundRefused:
@@ -316,36 +316,48 @@ func (s *Server) pcSoundPlay(ctx context.Context, dev model.Device) (state strin
 	if rate != audio.ListenRate || ch != audio.ListenChannels {
 		return soundUpdate, false
 	}
-	player, err := linkRender("", rate, ch)
-	if err != nil {
-		logf("pc sound: %s: this PC's output didn't open: %v", dev.Name, err)
-		return soundNoOut, false
+	var write func([]byte)
+	if runtime.GOOS == "darwin" {
+		out := &macPCOutput{ctx: rctx, state: func(state string) { s.pcSoundSet(rctx, dev.ID, state) }}
+		defer out.stop()
+		out.start()
+		write = out.write
+	} else {
+		player, err := linkRender("", rate, ch)
+		if err != nil {
+			logf("pc sound: %s: this PC's output didn't open: %v", dev.Name, err)
+			return soundNoOut, false
+		}
+		defer player.Stop()
+		s.pcSoundSet(rctx, dev.ID, soundPlaying)
+		go func() {
+			select {
+			case <-player.Done(): // the output went away
+				cancel()
+			case <-rctx.Done():
+			}
+		}()
+		write = player.Write
 	}
-	defer player.Stop()
-	s.pcSoundSet(dev.ID, soundPlaying)
 	began := time.Now()
 	// Silence is sent too, so a stream that delivers nothing is a dead one: end it and ask again.
 	idle := time.AfterFunc(pcSoundIdle, cancel)
 	defer idle.Stop()
-	go func() {
-		select {
-		case <-player.Done(): // the output went away
-			cancel()
-		case <-rctx.Done():
-		}
-	}()
 	buf := make([]byte, pcSoundReadBytes)
 	var part []byte // a frame split between reads
 	total := 0
 	gain := 1.0 // the last gain applied (sharevolume.go)
 	for {
 		n, err := resp.Body.Read(buf)
+		if err == nil && rctx.Err() != nil {
+			n, err = 0, rctx.Err()
+		}
 		if n > 0 {
 			idle.Reset(pcSoundIdle)
 			b := append(part, buf[:n]...)
 			whole := len(b) / pcSoundFrame * pcSoundFrame
 			volApply(b[:whole], &gain, s.pcVolGain(dev.ID))
-			player.Write(b[:whole])
+			write(b[:whole])
 			part = append([]byte(nil), b[whole:]...)
 			total += whole
 		}

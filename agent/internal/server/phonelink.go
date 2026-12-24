@@ -47,6 +47,7 @@ var readerWait = 2 * time.Second
 var (
 	linkRender     = audio.StartRender
 	linkLoopback   = audio.StartLoopback
+	linkPCLoopback = audio.StartPCLoopback
 	linkLoopbackOK = audio.LoopbackAvailable
 	linkHasOutput  = audio.HasOutput
 )
@@ -65,21 +66,23 @@ type linkGrant struct {
 }
 
 type activeLink struct {
+	key   string
 	seq   uint64
 	since time.Time
 	low   bool
-	muted bool   // listen: holds this PC's speakers muted (listenmute.go; h.mu)
+	muted bool   // listen: holds this PC's speakers muted (listenmute.go; endpointMute.mu)
 	stop  func() // ends it at once; any goroutine, more than once
 }
 
 type linkHub struct {
-	mu      sync.Mutex
-	seq     uint64
-	tickets map[string]linkTicket // ticket hash →
-	grants  map[string]linkGrant  // phone \x00 kind → the latest granted stream (one per phone and kind)
-	active  map[string]*activeLink
-	errs    map[string]string    // phone \x00 kind → why the link last ended or was refused
-	cams    map[string]*camRelay // phone → its running camera stream
+	mu       sync.Mutex
+	seq      uint64
+	tickets  map[string]linkTicket // ticket hash →
+	grants   map[string]linkGrant  // phone \x00 kind → the latest granted stream (one per phone and kind)
+	active   map[string]*activeLink
+	pcStarts map[string]*activeLink // PC listeners still opening capture
+	errs     map[string]string      // phone \x00 kind → why the link last ended or was refused
+	cams     map[string]*camRelay   // phone → its running camera stream
 
 	outAt  time.Time // HasOutput cache (the island asks every few seconds)
 	output bool
@@ -89,7 +92,7 @@ var linkHubs sync.Map // *Server → *linkHub
 
 func (s *Server) plink() *linkHub {
 	v, _ := linkHubs.LoadOrStore(s, &linkHub{tickets: map[string]linkTicket{}, grants: map[string]linkGrant{},
-		active: map[string]*activeLink{}, errs: map[string]string{}, cams: map[string]*camRelay{}})
+		active: map[string]*activeLink{}, pcStarts: map[string]*activeLink{}, errs: map[string]string{}, cams: map[string]*camRelay{}})
 	return v.(*linkHub)
 }
 
@@ -321,16 +324,21 @@ func (h *linkHub) forget(phone, kind string) bool {
 // begin registers a running link, ending the one it replaces.
 func (h *linkHub) begin(phone, kind string, low bool, now time.Time, stop func()) *activeLink {
 	h.mu.Lock()
-	h.seq++
-	l := &activeLink{seq: h.seq, since: now, low: low, stop: stop}
-	old := h.active[linkKey(phone, kind)]
-	h.active[linkKey(phone, kind)] = l
-	delete(h.errs, linkKey(phone, kind))
+	l, old := h.beginLocked(linkKey(phone, kind), low, now, stop)
 	h.mu.Unlock()
 	if old != nil {
 		old.stop()
 	}
 	return l
+}
+
+func (h *linkHub) beginLocked(key string, low bool, now time.Time, stop func()) (*activeLink, *activeLink) {
+	h.seq++
+	l := &activeLink{key: key, seq: h.seq, since: now, low: low, stop: stop}
+	old := h.active[key]
+	h.active[key] = l
+	delete(h.errs, key)
+	return l, old
 }
 
 // end unregisters l (if it is still the running one) and remembers why it ended ("" = on purpose).
@@ -348,18 +356,24 @@ func (h *linkHub) end(phone, kind string, l *activeLink, why string) {
 // stopLink ends the running link of phone and kind, if any, and reports whether there was one.
 func (h *linkHub) stopLink(phone, kind, why string) bool {
 	h.mu.Lock()
-	l := h.active[linkKey(phone, kind)]
+	key := linkKey(phone, kind)
+	pending := h.pcStarts[key]
+	delete(h.pcStarts, key)
+	l := h.active[key]
 	if l != nil {
-		delete(h.active, linkKey(phone, kind))
+		delete(h.active, key)
 		if why != "" {
-			h.errs[linkKey(phone, kind)] = why
+			h.errs[key] = why
 		}
 	}
 	h.mu.Unlock()
+	if pending != nil {
+		pending.stop()
+	}
 	if l != nil {
 		l.stop()
 	}
-	return l != nil
+	return l != nil || pending != nil
 }
 
 func (h *linkHub) running(phone, kind string) (*activeLink, bool) {
@@ -388,6 +402,10 @@ func (s *Server) StopPhoneLinks() {
 	h := s.plink()
 	h.mu.Lock()
 	all := make([]*activeLink, 0, len(h.active))
+	for k, l := range h.pcStarts {
+		all = append(all, l)
+		delete(h.pcStarts, k)
+	}
 	for k, l := range h.active {
 		all = append(all, l)
 		delete(h.active, k)
@@ -731,6 +749,7 @@ type pcmPacer struct {
 	buf    []byte
 	packet int // bytes in one 10 ms packet
 	drops  int
+	padded uint64 // bytes supplied by the pacer, owned by the writer
 }
 
 func (q *pcmPacer) push(b []byte) {
@@ -749,6 +768,7 @@ func (q *pcmPacer) take(n int) []byte {
 	out := make([]byte, n*q.packet)
 	q.mu.Lock()
 	m := copy(out, q.buf)
+	q.padded += uint64(len(out) - m)
 	q.buf = append(q.buf[:0], q.buf[m:]...)
 	q.mu.Unlock()
 	return out
@@ -788,32 +808,85 @@ func (s *Server) listenServe(w http.ResponseWriter, r *http.Request, kind string
 	phone := kind == model.LinkListen
 	rate, ch := linkFormat(model.LinkListen, low)
 	q := &pcmPacer{packet: rate * ch * 2 * int(listenPacket/time.Millisecond) / 1000}
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
 	var dm audio.Downmixer
-	capture, err := linkLoopback(func(b []byte) {
-		if low {
-			b = dm.Downmix(b)
+	openPC := linkPCLoopback
+	open := func() (audio.Stream, error) {
+		if kind == linkPCListen {
+			return openPC(func(b []byte) {
+				if ctx.Err() == nil {
+					q.push(b)
+				}
+			})
 		}
-		q.push(b)
-	})
+		return linkLoopback(func(b []byte) {
+			if low {
+				b = dm.Downmix(b)
+			}
+			q.push(b)
+		})
+	}
+	rc := http.NewResponseController(w)
+	rc.SetReadDeadline(time.Time{})
+	u := &uploadStop{rc: rc, cancel: cancel, writes: true}
+	h := s.plink()
+	var (
+		link    *activeLink
+		capture audio.Stream
+		err     error
+	)
+	if phone {
+		capture, err = open()
+		if err == nil {
+			link = h.begin(p.DeviceID, kind, low, s.opt.Now(), u.stop)
+		}
+	} else {
+		capture, link, err = h.startPCCapture(ctx, p.DeviceID, u, open, s.opt.Now)
+	}
 	if err != nil {
+		if !phone && ctx.Err() != nil {
+			return
+		}
 		logf("phone link: loopback: %v", err)
 		writeErr(w, http.StatusConflict, s.cfg.Name()+" couldn't capture what it plays")
 		return
 	}
-	defer capture.Stop()
-	ctx, cancel := context.WithCancel(r.Context())
-	defer cancel()
-	rc := http.NewResponseController(w)
-	rc.SetReadDeadline(time.Time{})
-	u := &uploadStop{rc: rc, cancel: cancel, writes: true}
+	if !phone {
+		defer s.pcMicFollow(ctx, p)() // only a registered listener owns a microphone
+	}
 	hdr := w.Header()
 	hdr.Set("Content-Type", "audio/L16; rate="+strconv.Itoa(rate)+"; channels="+strconv.Itoa(ch))
 	hdr.Set("Cache-Control", "no-store")
-	h := s.plink()
-	link := h.begin(p.DeviceID, kind, low, s.opt.Now(), u.stop)
 	defer s.listenMute(link, false) // every way out restores this PC's speakers (StopPhoneLinks too)
-	if mute && s.listenMute(link, true) {
-		hdr.Set("X-Orbit-Muted", "1")
+	ended := capture.Done()
+	pc, windowsPC := capture.(pcCapture)
+	if windowsPC && !phone {
+		ended = nil
+		var follow func(pcCapture) bool
+		if mute {
+			follow = func(c pcCapture) bool {
+				return s.holdListenMute(link, c.OutputID(), func() bool { return pcCaptureLive(ctx, c) })
+			}
+			if follow(pc) {
+				hdr.Set("X-Orbit-Muted", "1")
+			}
+		}
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			keepPCCapture(ctx, pc, q, open, follow)
+		}()
+		defer func() {
+			cancel()
+			<-done
+			logf("pc sound: padded_frames=%d", q.padded/4)
+		}()
+	} else {
+		defer capture.Stop()
+		if mute && s.listenMute(link, true) {
+			hdr.Set("X-Orbit-Muted", "1")
+		}
 	}
 	w.WriteHeader(http.StatusOK)
 	rc.Flush()
@@ -828,12 +901,13 @@ func (s *Server) listenServe(w http.ResponseWriter, r *http.Request, kind string
 	tick := time.NewTicker(listenPacket)
 	defer tick.Stop()
 	start, sent := time.Now(), 0
+	nextReport := int(time.Minute / listenPacket)
 loop:
 	for {
 		select {
 		case <-ctx.Done():
 			break loop
-		case <-capture.Done():
+		case <-ended:
 			why = "This PC's sound capture stopped"
 			break loop
 		case <-tick.C:
@@ -865,6 +939,10 @@ loop:
 		}
 		rc.Flush()
 		sent += due
+		if windowsPC && sent >= nextReport {
+			logf("pc sound: padded_frames=%d", q.padded/4)
+			nextReport = sent + int(time.Minute/listenPacket)
+		}
 	}
 	h.end(p.DeviceID, kind, link, why)
 	if phone {
