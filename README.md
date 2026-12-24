@@ -387,7 +387,7 @@ The Mac app is the same agent as on Windows, but it is limited, and nobody has t
   See [Mac downloads](docs/MAC.md#downloads) for details.
 - No hibernate and no power saver. Orbithread can't read or switch Focus / Do Not Disturb, and it shows no battery for
   Bluetooth accessories.
-- Media control works with Music and Spotify only. The Wi-Fi name is blank on macOS 14.4+.
+- Media control works with Music, Spotify and Cider only. The Wi-Fi name is blank on macOS 14.4+.
 - Phone-as-microphone, remote mic and the audio links between the phone and the Mac are built but not yet tried on a
   real Mac; the microphone ones need BlackHole, a free virtual cable you install yourself.
 - Voice commands, Ask Claude, meeting answers and meeting recording are built for the Mac but not yet tried on one.

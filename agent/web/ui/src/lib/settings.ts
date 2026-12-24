@@ -68,9 +68,12 @@ export const TOP = new Set(['pause']);
 export const WIN_ONLY = new Set(['n-gaming-auto', 'i-status', 'screen-admin', 'voice-claude-where', 'voice-claude-distro',
   'voice-claude-wsldir', 'voice-record-shots']);
 
+// Settings only a Mac has: there Orbit asks Cider itself what plays; Windows and Linux tell it for every player.
+export const MAC_ONLY = new Set(['i-cider']);
+
 export function settingsItems(h: SettingsHost): SettingsItem[] {
-  const all = allItems(h);
-  return (h.os || (h.mac ? 'darwin' : 'windows')) === 'windows' ? all : all.filter((i) => !i.anchor || !WIN_ONLY.has(i.anchor));
+  const os = h.os || (h.mac ? 'darwin' : 'windows');
+  return allItems(h).filter((i) => !i.anchor || !((os !== 'windows' && WIN_ONLY.has(i.anchor)) || (os !== 'darwin' && MAC_ONLY.has(i.anchor))));
 }
 
 // partSwitches: on the page of a feature with several parts here, the switch row of each part whose switch isn't one
@@ -142,6 +145,7 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'island', label: 'Show the island', anchor: 'i-media', words: 'media island now playing music song off include this pc pop up new songs', feat: 'island' },
     { cat: 'island', label: 'Hide it at rest', anchor: 'i-rest', words: 'hidden hide line notch tucked away', feat: 'island' },
     { cat: 'island', label: 'Status, listen and record', anchor: 'i-status', words: 'dots bar icons beside dictate dictation record meeting mic', feat: 'island' },
+    { cat: 'island', label: 'Cider', anchor: 'i-cider', words: 'music apple music player now playing song connect allow token', feat: 'island' },
     { cat: 'sync', label: 'Your triggers', anchor: 'triggers', words: 'smart triggers rules automation automate bedtime leave home battery', feat: 'automation' },
     // the built-in ones (BuiltIns.svelte), listed like triggers
     ...(names.has('calendar') ? [{ cat: 'sync', label: 'Meeting reminder', anchor: 'i-meet', words: 'calendar meeting reminders join island built in', feat: 'calendar' },

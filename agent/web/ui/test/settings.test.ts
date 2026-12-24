@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import * as settings from '../src/lib/settings';
-import { CATS, DEFAULT_CAT, GROUPS, RENAMED, WIN_ONLY, catOf, catOff, featurePage, groupLabel, hereOf, homeOf, labelled, lanPCCode, pageMarks, placeOf, reflowText, searchPages, searchSettings, sectionGone,
+import { CATS, DEFAULT_CAT, GROUPS, MAC_ONLY, RENAMED, WIN_ONLY, catOf, catOff, featurePage, groupLabel, hereOf, homeOf, labelled, lanPCCode, pageMarks, placeOf, reflowText, searchPages, searchSettings, sectionGone,
   settingsItems, trustedWith, withoutNetwork, type SettingsHost, type SettingsItem } from '../src/lib/settings';
 import { featuresPage, sidebar } from '../src/lib/featuregroups';
 
@@ -261,7 +261,7 @@ describe('no hidden rows', () => {
     for (const [n, h] of HOSTS.slice(1)) {
       const anchors = settingsItems(h).map((i) => i.anchor).filter(own);
       expect(win.filter((a) => !anchors.includes(a)).sort(), n).toEqual([...WIN_ONLY, ...(n === 'Linux' ? ['i-answers', 'i-share'] : [])].sort()); // no island on Linux, so none of these two on other pages
-      expect(anchors.filter((a) => !win.includes(a)), n).toEqual([]);
+      expect(anchors.filter((a) => !win.includes(a)), n).toEqual(n === 'Linux' ? [] : [...MAC_ONLY]);
     }
   });
 });

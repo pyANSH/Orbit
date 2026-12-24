@@ -18,6 +18,9 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   camera (*Use as PC webcam* in the Android app) or your Windows laptop's camera (*Use this PC's camera on …*, also in the
   toolbar while you control that PC), over your home network or Tailscale. Pick “OBS Virtual Camera” in the call app.
   It needs OBS Studio installed on that PC; OBS doesn't have to run.
+- **Cider on your Mac's island.** Songs played in Cider show with their cover, and pausing, skipping and seeking in
+  Cider shows at once. Press *Connect* in Settings → Island and allow Orbithread in Cider to control it from the
+  island, your phone and your other PCs. It needs Cider 4 or newer.
 - **Heavy work on your strongest PC.** Dictation, meetings and Claude's prompts can run on another of your PCs: one you
   pick, or *Automatic*, which takes the strongest one that is free. Off until you choose it in Settings → Voice → *Heavy
   work runs on* and allow it on the other PC (*Do heavy work for this device*). It goes over your home network or

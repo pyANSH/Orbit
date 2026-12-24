@@ -293,7 +293,7 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   `GET /api/usage` (local), or the log's daily `usage:` line. It stays on this PC (PROTOCOL 49.21).
 
 - Play / pause, next, previous, volume, mute on any PC; now playing with art, progress and seek [All]
-- A PC's media is read from the system (Windows media controls; MPRIS on Linux; Music and Spotify on macOS) [PC]
+- A PC's media is read from the system (Windows media controls; MPRIS on Linux; Music, Spotify and Cider on macOS) [PC]
 - The phone's own media (with notification access) shown and controllable from your PCs [Phone]
 - Pick a PC's playback device; on Windows the audio devices sheet also sets the default microphone [PC]
 - Pause media on every PC during a call (optional) [Phone]

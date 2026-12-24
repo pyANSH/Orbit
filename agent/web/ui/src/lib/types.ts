@@ -6,6 +6,7 @@ import type { CodingStatus } from './coding';
 export interface Battery { level: number; charging?: boolean; plugged?: boolean }
 export interface Network { type?: string; ssid?: string; signal?: number; lanIp?: string; tailscaleIp?: string; latencyMs?: number }
 export interface Location { lat: number; lon: number; accuracyM?: number; time?: string; source?: string }
+export interface Cider { here: boolean; running: boolean; connected: boolean; token: boolean } // the Cider app on this Mac (PROTOCOL 22.5)
 export interface Media {
   app?: string; title?: string; artist?: string; album?: string; state?: 'playing' | 'paused' | 'stopped';
   positionMs?: number; durationMs?: number; at?: string; canPrev?: boolean; canNext?: boolean; canSeek?: boolean;
