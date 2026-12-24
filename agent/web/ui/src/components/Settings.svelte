@@ -16,6 +16,7 @@
   import PairCode from './PairCode.svelte';
   import Sheet from './Sheet.svelte';
   import Automations from './Automations.svelte'; // your triggers and the built-in ones (PROTOCOL 26)
+  import CiderRow from './CiderRow.svelte'; // the Cider music app on a Mac (PROTOCOL 22.5)
   import CodingSettings from './CodingSettings.svelte'; // Coding mode (PROTOCOL 53)
   import SaverSettings from './SaverSettings.svelte'; // Orbit power saver (PROTOCOL 18)
   import { saver as saverState } from '../lib/saver.svelte';
@@ -847,6 +848,7 @@
         <div class="row" id="s-i-status"><Icon name="mic" /><span class="grow">Status, listen and record<small>What’s on, and buttons to listen or record, next to the open island.</small></span>{@render sw(isl.floatStatus || isl.listenButtons, 'Status, listen and record', (v) => setIsland({ floatStatus: v, listenButtons: v }, v ? 'Status, listen and record on' : 'Status, listen and record off'))}</div>
       {/if}
     {/if}
+    {#if host.mac}<CiderRow />{/if}
   </div>
 {/snippet}
 

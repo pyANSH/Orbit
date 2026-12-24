@@ -1600,6 +1600,22 @@ Microsoft Store or Google Play. Agents no longer serve or fetch `/api/update`, a
 - Polling: dashboard refreshes media with its normal device refresh; while a player is visible and playing, position
   is extrapolated locally (no extra requests).
 
+### 22.5 Cider on a Mac
+Windows and Linux report Cider like any other player. On a Mac the agent asks Cider (4 or newer) itself, over the API
+Cider serves on that Mac (`127.0.0.1:10767`), and only while Cider runs:
+- `/ws` (no token) says at once when the song, play / pause or the position changes, a seek included. It doesn't name
+  the song that already plays when the agent connects: without a token that song shows from the next change on.
+- `/api/v2/playback` (header `apptoken`, scope `playback`) gives the current song and runs the controls. Without it
+  `canPrev`, `canNext` and `canSeek` are false and `POST /api/media` answers 502 with what to do.
+- The cover is a 192×192 JPEG from Apple's cover servers (`*.mzstatic.com`), downloaded once per song.
+
+Routes, from the local session only:
+- `GET /api/cider` → `{"here","running","connected","token"}`: Cider runs or a token is kept; it runs; it takes the
+  agent's requests; a token is kept. All false on other systems.
+- `POST /api/cider/connect`: Cider shows its own dialog; the answer comes once the user answered there (at most
+  2 minutes) → as `GET`, or 502 with the reason. The token is kept encrypted in `data/cider.bin`.
+- `DELETE /api/cider`: forgets the token → as `GET`.
+
 ## 23. Windows shell integration (v2.6)
 
 - **AppUserModelID** `Orbit` everywhere: toasts (HKCU `Software\Classes\AppUserModelId\Orbit`), the process

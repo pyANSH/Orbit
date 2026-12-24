@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { ANCHOR_CAT, RENAMED, CATS, PARTS, TOP, WIN_ONLY, catOff, featureAnchors, featurePage, heirs, hereOf, homeOf, itemOff, keyShown, movedAnchors, offAnchors, offPlace, pageFeature, pageMarks, pagePlan, pageParts,
+import { ANCHOR_CAT, RENAMED, CATS, MAC_ONLY, PARTS, TOP, WIN_ONLY, catOff, featureAnchors, featurePage, heirs, hereOf, homeOf, itemOff, keyShown, movedAnchors, offAnchors, offPlace, pageFeature, pageMarks, pagePlan, pageParts,
   partSwitches, placeOf, searchPages, searchSettings, sectionGone, sectionPage, settingsItems, switchAnchors, type SettingsHost, type SettingsItem } from '../src/lib/settings';
 import { ALWAYS_ON, WHOLE, hasPage, partsOf, shownHere, shownOf } from '../src/lib/featuregroups';
 import { FEATURES, FEATURE_ICON, FEATURE_UI, featuresHere } from '../src/lib/features';
@@ -51,7 +51,7 @@ function pageIds(): Map<string, string> {
 
 describe('one index, no second list', () => {
   const ids = pageIds();
-  const anchors = new Set(win.map((i) => i.anchor).filter(Boolean));
+  const anchors = new Set([...win, ...mac].map((i) => i.anchor).filter(Boolean)); // a Mac's own rows (MAC_ONLY) are in its index alone
   test('the page tree is found', () => {
     expect(renderTree().length).toBeGreaterThan(15);
     expect(ids.size).toBeGreaterThan(120);
@@ -63,12 +63,13 @@ describe('one index, no second list', () => {
   test('every anchor in the index is rendered', () => {
     expect([...anchors].filter((a) => !ids.has(a!))).toEqual([]);
   });
-  test('a Mac’s index is Windows’ less what a Mac doesn’t have', () => {
+  test('a Mac’s index is Windows’ less what a Mac doesn’t have, and its own rows', () => {
     // the Features page lists each computer's own features
     const macHas = (a?: string) => !a?.startsWith('feature-') || shownHere('darwin').some((f) => `feature-${f.id}` === a);
-    expect(mac.map((i) => i.anchor)).toEqual(win.filter((i) => (!i.anchor || !WIN_ONLY.has(i.anchor)) && macHas(i.anchor)).map((i) => i.anchor));
+    expect(mac.map((i) => i.anchor).filter((a) => !a || !MAC_ONLY.has(a))).toEqual(win.filter((i) => (!i.anchor || !WIN_ONLY.has(i.anchor)) && macHas(i.anchor)).map((i) => i.anchor));
     expect(mac.filter((i) => i.anchor && WIN_ONLY.has(i.anchor))).toEqual([]);
     expect([...WIN_ONLY].filter((a) => !win.some((i) => i.anchor === a))).toEqual([]);
+    expect([...MAC_ONLY].filter((a) => !mac.some((i) => i.anchor === a) || win.some((i) => i.anchor === a))).toEqual([]);
   });
 });
 
@@ -329,7 +330,7 @@ function partIds(key: string, seen = new Set<string>()): Set<string> {
   return ids;
 }
 const anchorsOf = (items: SettingsItem[]) => [...new Set(items.filter((i) => i.anchor).map((i) => i.anchor!))];
-const featOf = (a: string) => win.find((i) => i.anchor === a)?.feat || '';
+const featOf = (a: string) => [...win, ...mac].find((i) => i.anchor === a)?.feat || '';
 
 describe('feature pages: the parts', () => {
   test('each part holds the features the table says, read from its source', () => {

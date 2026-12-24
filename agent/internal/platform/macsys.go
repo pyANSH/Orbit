@@ -294,12 +294,13 @@ func (n *MediaInfo) positionAt(now time.Time) time.Duration {
 }
 
 // pickMedia is the reading to show and its index in order (bundle ids, in mediaApps order): the first playing one,
-// else the first with a track; nil when none has one.
-func pickMedia(order []string, read map[string]*MediaInfo) (*MediaInfo, int) {
+// else the one of last (the app shown until now: pausing it must not bring up another app's old song), else the first
+// with a track; nil when none has one.
+func pickMedia(order []string, read map[string]*MediaInfo, last string) (*MediaInfo, int) {
 	best, at := (*MediaInfo)(nil), -1
 	for i, b := range order {
 		n := read[b]
-		if n != nil && (best == nil || best.State != model.MediaPlaying && n.State == model.MediaPlaying) {
+		if n != nil && (best == nil || best.State != model.MediaPlaying && (n.State == model.MediaPlaying || b == last)) {
 			best, at = n, i
 		}
 	}

@@ -14,8 +14,9 @@ import (
 	"orbit/internal/model"
 )
 
-// Now playing on a Mac (PROTOCOL 22) for the apps that can be asked over Apple events: Music and Spotify. macOS
-// has no public API for the system-wide "Now Playing" (MediaRemote is private), so other players aren't seen.
+// Now playing on a Mac (PROTOCOL 22) for the apps that can be asked: Music and Spotify over Apple events, and Cider
+// over its own API (media_cider_darwin.go). macOS has no public API for the system-wide "Now Playing" (MediaRemote is
+// private), so other players aren't seen.
 //
 // Orbit only talks to an app that is already running (NSRunningApplication first, and every script re-checks
 // "is running" so it can never launch one). macOS asks the user once per app to let Orbit control it
@@ -132,19 +133,23 @@ end run`},
 // runningMedia lists the supported apps that are running now (in mediaApps order).
 func runningMedia() []mediaApp {
 	var out []mediaApp
+	for _, a := range mediaApps {
+		if bundleRunning(a.bundle) {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// bundleRunning reports whether an app with this bundle id runs.
+func bundleRunning(bundle string) (on bool) {
 	cocoa.Pool(func() {
 		cocoa.Load("AppKit")
-		cls := cocoa.Class("NSRunningApplication")
-		if cls == 0 {
-			return
-		}
-		for _, a := range mediaApps {
-			if cocoa.Get[uint64](cocoa.Send(cls, "runningApplicationsWithBundleIdentifier:", cocoa.String(a.bundle)), "count") > 0 {
-				out = append(out, a)
-			}
+		if cls := cocoa.Class("NSRunningApplication"); cls != 0 {
+			on = cocoa.Get[uint64](cocoa.Send(cls, "runningApplicationsWithBundleIdentifier:", cocoa.String(bundle)), "count") > 0
 		}
 	})
-	return out
+	return on
 }
 
 // ---- in-process reads -----------------------------------------------------------------------------------------
@@ -187,6 +192,13 @@ return ""`
 
 // readPosition reads app's player position. Caller holds macMedia.
 func readPosition(app *mediaApp) (time.Duration, bool) {
+	if app == &ciderApp {
+		n := ciderReading()
+		if n == nil {
+			return 0, false
+		}
+		return n.positionAt(time.Now()), true
+	}
 	t := time.Now()
 	out, err := script(posScript(app.bundle)).Text(scriptWait)
 	itrace("media.pos", app.name, usSince(t), err == nil)
@@ -224,11 +236,17 @@ func mediaErr(app *mediaApp, err error) {
 
 // readArt asks the app for the current track's artwork and makes it a ≤ 96×96 JPEG data URI ("" when none).
 func readArt(app *mediaApp) string {
-	if app == nil || app.art == "" {
+	if app == nil || app.art == "" && app != &ciderApp {
 		return ""
 	}
 	t := time.Now()
-	raw, err := script(app.art).Data(scriptWait)
+	var raw []byte
+	var err error
+	if app == &ciderApp {
+		raw, err = ciderArt()
+	} else {
+		raw, err = script(app.art).Data(scriptWait)
+	}
 	itrace("media.art", app.name, usSince(t), len(raw))
 	if err != nil {
 		log.Printf("media art: %s: %v", app.name, err)
@@ -273,6 +291,8 @@ func current() (*MediaInfo, *mediaApp) {
 			read[a.bundle] = n
 		}
 	}
+	ciderStart()
+	read[ciderApp.bundle] = ciderReading()
 	macMedia.read = read
 	mediaPick()
 	return macMedia.cur, macMedia.app
@@ -280,19 +300,28 @@ func current() (*MediaInfo, *mediaApp) {
 
 // mediaPick chooses the session from the readings, fresh as of now. Caller holds macMedia.
 func mediaPick() {
-	order := make([]string, len(mediaApps))
-	for i, a := range mediaApps {
+	apps := make([]*mediaApp, 0, len(mediaApps)+1)
+	for i := range mediaApps {
+		apps = append(apps, &mediaApps[i])
+	}
+	apps = append(apps, &ciderApp)
+	order := make([]string, len(apps))
+	for i, a := range apps {
 		order[i] = a.bundle
 	}
-	cur, i := pickMedia(order, macMedia.read)
+	last := ""
+	if macMedia.app != nil {
+		last = macMedia.app.bundle
+	}
+	cur, i := pickMedia(order, macMedia.read, last)
 	macMedia.cur, macMedia.app, macMedia.at = cur, nil, time.Now()
 	if cur != nil {
-		macMedia.app = &mediaApps[i]
+		macMedia.app = apps[i]
 	}
 }
 
-// NowPlaying reads Music / Spotify; nil, nil when neither has a track. Art (Music only) is read only when the
-// track's Key differs from artKey.
+// NowPlaying reads Music, Spotify and Cider; nil, nil when none has a track. Art (not Spotify's) is read only when
+// the track's Key differs from artKey.
 func NowPlaying(artKey string) (*MediaInfo, error) {
 	macMedia.Lock()
 	defer macMedia.Unlock()
@@ -305,6 +334,9 @@ func NowPlaying(artKey string) (*MediaInfo, error) {
 		n.ArtRead = true
 		if !macMedia.artOK || macMedia.artK != n.Key() {
 			macMedia.artK, macMedia.art, macMedia.artOK = n.Key(), readArt(app), true
+			if app == &ciderApp && macMedia.art == "" {
+				macMedia.artOK = false // the download failed: the caller asks again (server/media.go artRetries)
+			}
 		}
 		n.Art = macMedia.art
 	}
@@ -333,6 +365,7 @@ func SetMediaChanged(f func()) {
 	mediaHook.Unlock()
 	if f != nil {
 		mediaHook.once.Do(func() { cocoa.Async(mediaListen) })
+		ciderStart()
 	}
 }
 
@@ -456,7 +489,7 @@ func MediaCardShown(item *MediaIslandItem) {
 }
 
 // MediaControl runs a PC media action (model.Media*) on the app NowPlaying shows (else the first running one);
-// ErrNoMedia when neither Music nor Spotify runs.
+// ErrNoMedia when none of them runs.
 func MediaControl(action string, pos time.Duration) error {
 	switch action {
 	case model.MediaPlayPause, model.MediaPlay, model.MediaPause, model.MediaStop, model.MediaNext,
@@ -470,10 +503,17 @@ func MediaControl(action string, pos time.Duration) error {
 	macMedia.Unlock()
 	if app == nil {
 		running := runningMedia()
-		if len(running) == 0 {
+		switch {
+		case len(running) > 0:
+			app = &running[0]
+		case ciderClient.Allowed() && ciderRunning():
+			app = &ciderApp
+		default:
 			return ErrNoMedia
 		}
-		app = &running[0]
+	}
+	if app == &ciderApp {
+		return ciderControl(action, pos)
 	}
 	argv := []string{action}
 	if action == model.MediaSeek {
