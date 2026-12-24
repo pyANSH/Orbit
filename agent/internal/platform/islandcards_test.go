@@ -174,11 +174,11 @@ func TestMxCards(t *testing.T) {
 	if mxCardSecH(plain) != mxCardH || mxCardSecH(btns) != mxCardH+mxCardBtnH {
 		t.Fatal("section heights")
 	}
-	if mxOpenH(nil, true, false) != mxMediaCardH(false) || mxOpenH(nil, true, true) != mxMediaCardH(true) {
-		t.Fatal("without cards the open card is the media card")
+	if mxShelfHeight(false) != mxShelfBody+mxShelfFooter {
+		t.Fatal("the player and tools share a fixed height")
 	}
-	if h := mxOpenH([]IslandCard{btns}, false, true); h != mxCardH+mxCardBtnH+mxMediaRowH {
-		t.Fatalf("a card alone with the row: %d", h)
+	if h := mxCardSecH(btns); h > mxShelfBody {
+		t.Fatalf("card needs %dpt, available %dpt", h, mxShelfBody)
 	}
 	bs := mxCardButtons(btns)
 	if len(bs) != 2 || bs[0].Style != mxOn || bs[1].Style != mxNeutral || bs[0].Title != "Join" {

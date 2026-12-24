@@ -180,11 +180,13 @@ func migrateIslandLook(raw map[string]json.RawMessage, i *Island) {
 	}
 }
 
-// SetShown shows the island or turns it off (island.media). Turned on again it starts over: back in its place, and
-// opened from the screen's edge.
+// SetShown shows the island or turns it off (island.media). On the Mac, edge opening is independent of the bar.
 func (i *Island) SetShown(on bool) {
 	if on && !i.Media {
-		i.Pos, i.Side, i.Reveal = nil, DefaultSide, i.Bar
+		i.Pos, i.Side = nil, DefaultSide
+		if islandOS != "darwin" {
+			i.Reveal = i.Bar
+		}
 	}
 	i.Media = on
 }

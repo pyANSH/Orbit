@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"orbit/internal/config"
 	"orbit/internal/model"
 	"orbit/internal/platform"
 )
@@ -185,11 +186,38 @@ func islandDevices(ts []SendTarget) []platform.IslandDevice {
 
 const dropCardPrefix = "drop:"
 
+// The Shelf calls SendPaths directly, outside the dashboard's feature and privacy checks.
+func (s *Server) shelfSendBlocked(cfg config.Config, now time.Time) string {
+	switch {
+	case cfg.Privacy.Paused(now):
+		return "Orbithread is paused"
+	case !s.featureOnIn(featureByID("files"), cfg):
+		return "Files and sending is off in Settings"
+	case platform.IslandPlain() || s.privacyOn():
+		return "Sending is unavailable in privacy mode"
+	}
+	return ""
+}
+
 // islandDropFiles sends files dropped on a device's circle on the island (platform.MediaIslandHost.SendFiles) and
 // shows how it went as a card: "Sending…" while they are copied, then "Sent to Pixel" or what went wrong.
 func (s *Server) islandDropFiles(id string, paths []string) {
+	t, targetErr := s.sendTarget(id)
+	if goos == "darwin" {
+		// A drop can outlive the pane that accepted it. Check again before showing any names or staging files.
+		why := s.shelfSendBlocked(s.cfg.Get(), s.opt.Now())
+		if why == "" && targetErr != nil {
+			why = "That device is no longer available"
+		}
+		if why != "" {
+			logf("island: files not sent: %s", why)
+			s.ShowCard(platform.IslandCard{ID: dropCardPrefix + id, Kind: "job", Icon: "alert", Accent: "bad",
+				Title: "Files not sent", Text: why, Until: time.Now().Add(8 * time.Second)}, nil)
+			return
+		}
+	}
 	name := id
-	if t, err := s.sendTarget(id); err == nil && t.Name != "" {
+	if targetErr == nil && t.Name != "" {
 		name = t.Name
 	}
 	what := dropWhat(paths)

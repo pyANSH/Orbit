@@ -50,6 +50,45 @@ type Now struct {
 	Position, Duration   time.Duration
 	At                   time.Time // when Position was right
 	ArtURL               string
+	Modes
+}
+
+// Modes belong to the player, not the song. A missing field does not mean off.
+type Modes struct {
+	HasShuffle, Shuffle bool
+	HasRepeat           bool
+	RepeatMode          int // 0 none, 1 one, 2 all
+}
+
+// GET /playback returns a boolean and a name. playerStatus events use numbers.
+func (m *Modes) shuffle(data json.RawMessage) bool {
+	before := *m
+	switch string(data) {
+	case "false", "0":
+		m.Shuffle = false
+	case "true", "1":
+		m.Shuffle = true
+	default:
+		return false
+	}
+	m.HasShuffle = true
+	return *m != before
+}
+
+func (m *Modes) repeat(data json.RawMessage) bool {
+	before := *m
+	switch string(data) {
+	case `"none"`, "0":
+		m.RepeatMode = 0
+	case `"one"`, "1":
+		m.RepeatMode = 1
+	case `"all"`, "2":
+		m.RepeatMode = 2
+	default:
+		return false
+	}
+	m.HasRepeat = true
+	return *m != before
 }
 
 // PositionAt is the position at t: a playing song moved on since At.
@@ -166,7 +205,7 @@ func (n *Now) play(s *song, at time.Time) bool {
 	if next.sameSong(*n) {
 		return false
 	}
-	next.State, next.At = n.State, at
+	next.State, next.At, next.Modes = n.State, at, n.Modes
 	*n = next
 	return true
 }
@@ -199,6 +238,10 @@ func (n *Now) setState(state string, at time.Time) bool {
 // apply is one event of /ws, received at at; true when a listener should show it at once.
 func (n *Now) apply(event string, data json.RawMessage, at time.Time) bool {
 	switch event {
+	case "playerStatus.shuffleModeDidChange":
+		return n.shuffle(data)
+	case "playerStatus.repeatModeDidChange":
+		return n.repeat(data)
 	case "playbackStatus.nowPlayingItemDidChange":
 		var s *song
 		if json.Unmarshal(data, &s) != nil {
@@ -346,8 +389,12 @@ func (c *Client) api(ctx context.Context, method, path string, in, out any) erro
 	}
 	if err == nil || errors.Is(err, ErrToken) {
 		c.mu.Lock()
+		revoked := c.allowed && err != nil
 		c.allowed = err == nil
 		c.mu.Unlock()
+		if revoked && c.Changed != nil {
+			c.Changed()
+		}
 	}
 	return err
 }
@@ -356,19 +403,17 @@ func (c *Client) api(ctx context.Context, method, path string, in, out any) erro
 func (c *Client) Refresh(ctx context.Context) error {
 	var r struct {
 		Data struct {
-			State string `json:"state"`
-			Song  *song  `json:"nowPlaying"`
-			Time  *struct {
+			State   string          `json:"state"`
+			Song    *song           `json:"nowPlaying"`
+			Shuffle json.RawMessage `json:"shuffleMode"`
+			Repeat  json.RawMessage `json:"repeatMode"`
+			Time    *struct {
 				Current float64 `json:"currentTime"`
 			} `json:"time"`
 		} `json:"data"`
 	}
-	was := c.Allowed()
 	err := c.api(ctx, http.MethodGet, "/api/v2/playback", nil, &r)
 	if err != nil {
-		if was != c.Allowed() && c.Changed != nil {
-			c.Changed()
-		}
 		return err
 	}
 	at := time.Now()
@@ -378,10 +423,47 @@ func (c *Client) Refresh(ctx context.Context) error {
 		}
 		n.play(r.Data.Song, at)
 		n.setState(r.Data.State, at)
+		n.Modes = Modes{}
+		n.shuffle(r.Data.Shuffle)
+		n.repeat(r.Data.Repeat)
 		if r.Data.Time != nil {
 			n.moveTo(r.Data.Time.Current, at)
 		}
 		return true
+	})
+	return nil
+}
+
+// SetShuffle and SetRepeat set an explicit state so two quick presses based on
+// the same reading can't undo each other. The API only needs Playback access.
+func (c *Client) SetShuffle(ctx context.Context, on bool) error {
+	if err := c.api(ctx, http.MethodPut, "/api/v2/playback/shuffle", map[string]bool{"enabled": on}, nil); err != nil {
+		return err
+	}
+	c.set(func(n *Now) bool {
+		changed := n.HasShuffle && n.Shuffle != on
+		if changed {
+			n.Shuffle = on
+		}
+		return changed
+	})
+	return nil
+}
+
+func (c *Client) SetRepeat(ctx context.Context, mode int) error {
+	modes := [...]string{"none", "one", "all"}
+	if mode < 0 || mode >= len(modes) {
+		return errors.New("unknown repeat mode")
+	}
+	if err := c.api(ctx, http.MethodPut, "/api/v2/playback/repeat", map[string]string{"mode": modes[mode]}, nil); err != nil {
+		return err
+	}
+	c.set(func(n *Now) bool {
+		changed := n.HasRepeat && n.RepeatMode != mode
+		if changed {
+			n.RepeatMode = mode
+		}
+		return changed
 	})
 	return nil
 }

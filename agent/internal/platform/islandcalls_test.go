@@ -50,28 +50,21 @@ func TestMxCallEverywhere(t *testing.T) {
 	}
 }
 
-// The call is the black card 420 points wide growing out of the notch (or the pill's menu bar strip), its pills as
-// rows under the notch, one under another with a 6-point gap, inset from the card's round bottom corners. Several
-// calls make the card taller.
+// The primary call shares the player's size. Additional calls remain
+// visible, and a full-screen call leaves out the tools.
 func TestMxCallCard(t *testing.T) {
 	m4 := mxTuck{Area: iRect{678, 0, 834, 28}}
-	r, rows := mxCallCard(m4, []int32{64})
-	if r != (iRect{546, 0, 966, 100}) {
-		t.Fatalf("one ringing call: %+v, want 420 × (28 + 64 + 8) out of the notch", r)
+	r, rows := mxCallCard(m4, mxShelfWidth, []int32{64}, true)
+	if r != (iRect{541, 0, 971, 243}) || !slices.Equal(rows, []iRect{{12, 0, 418, 136}}) {
+		t.Fatalf("one call: %+v, rows %+v", r, rows)
 	}
-	if !slices.Equal(rows, []iRect{{12, 0, 408, 64}}) {
-		t.Fatalf("its row: %+v", rows)
-	}
-	r, rows = mxCallCard(m4, []int32{64, 48})
-	if r != (iRect{546, 0, 966, 154}) {
-		t.Fatalf("two calls: %+v, want 28 + 64 + 6 + 48 + 8 tall", r)
-	}
-	if !slices.Equal(rows, []iRect{{12, 0, 408, 64}, {12, 70, 408, 118}}) {
-		t.Fatalf("their rows: %+v", rows)
+	r, rows = mxCallCard(m4, mxShelfWidth, []int32{64, 48}, true)
+	if r != (iRect{541, 0, 971, 297}) || !slices.Equal(rows, []iRect{{12, 0, 418, 136}, {12, 142, 418, 190}}) {
+		t.Fatalf("two calls: %+v, rows %+v", r, rows)
 	}
 	pill := mxTuck{Area: iRect{870, 0, 1050, 24}, Pill: true}
-	if r, _ := mxCallCard(pill, []int32{48}); r != (iRect{750, 0, 1170, 80}) {
-		t.Fatalf("no notch: %+v, want 420 × (24 + 48 + 8) at the top centre", r)
+	if r, _ := mxCallCard(pill, 500, []int32{48}, false); r != (iRect{710, 0, 1210, 179}) {
+		t.Fatalf("no notch, full screen: %+v", r)
 	}
 }
 

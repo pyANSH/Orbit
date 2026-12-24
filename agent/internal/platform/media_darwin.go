@@ -512,6 +512,33 @@ func MediaControl(action string, pos time.Duration) error {
 			return ErrNoMedia
 		}
 	}
+	return controlApp(app, action, pos)
+}
+
+// ControlIslandMedia binds a Shelf click to its original player and track. In
+// particular never fall back to a different running app when the player exits.
+func ControlIslandMedia(seen MediaIslandItem, action string, pos time.Duration) error {
+	macMedia.Lock()
+	n, app := current()
+	ok := seen.Local && app != nil && n != nil && n.App == seen.App && n.Title == seen.Title &&
+		n.Artist == seen.Artist && n.Album == seen.Album && (action != model.MediaSeek || n.CanSeek)
+	if ok {
+		macMedia.at = time.Time{}
+	}
+	macMedia.Unlock()
+	if !ok {
+		return ErrNoMedia
+	}
+	if action == IslandShuffle || action == IslandRepeat {
+		if app != &ciderApp {
+			return ErrUnsupported
+		}
+		return ciderMode(action, seen)
+	}
+	return controlApp(app, action, pos)
+}
+
+func controlApp(app *mediaApp, action string, pos time.Duration) error {
 	if app == &ciderApp {
 		return ciderControl(action, pos)
 	}

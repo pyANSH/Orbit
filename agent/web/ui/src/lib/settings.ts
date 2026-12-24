@@ -143,7 +143,7 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'file', label: 'Import settings', anchor: 'file-import', words: 'settings file json load restore apply' },
     { cat: 'file', label: 'Let an AI agent change settings', anchor: 'file-prompt', words: 'settings file json prompt claude codex copy instructions customise customize' },
     { cat: 'island', label: 'Show the island', anchor: 'i-media', words: 'media island now playing music song off include this pc pop up new songs', feat: 'island' },
-    { cat: 'island', label: 'Hide it at rest', anchor: 'i-rest', words: 'hidden hide line notch tucked away', feat: 'island' },
+    { cat: 'island', label: h.mac ? 'Open from the screen edge' : 'Hide it at rest', anchor: 'i-rest', words: h.mac ? 'at rest hidden hide notch invisible handle reveal hover pointer top' : 'hidden hide line notch tucked away', feat: 'island' },
     { cat: 'island', label: 'Status, listen and record', anchor: 'i-status', words: 'dots bar icons beside dictate dictation record meeting mic', feat: 'island' },
     { cat: 'island', label: 'Cider', anchor: 'i-cider', words: 'music apple music player now playing song connect allow token', feat: 'island' },
     { cat: 'sync', label: 'Your triggers', anchor: 'triggers', words: 'smart triggers rules automation automate bedtime leave home battery', feat: 'automation' },

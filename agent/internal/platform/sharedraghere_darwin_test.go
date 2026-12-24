@@ -22,6 +22,12 @@ import (
 var byHand = os.Getenv("ORBIT_DRAG_BY_HAND") != ""
 
 func TestMain(m *testing.M) {
+	// Only this entry point runs on AppKit's initial thread. The offscreen
+	// fixture never starts the event loop or orders a window on screen.
+	if len(os.Args) >= 3 && os.Args[1] == "--render-shelf" {
+		cocoa.Pool(func() { renderShelf(os.Args[2], os.Args[3:]) })
+		os.Exit(0)
+	}
 	if !byHand {
 		os.Exit(m.Run())
 	}

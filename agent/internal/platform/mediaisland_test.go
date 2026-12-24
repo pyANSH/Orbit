@@ -8,6 +8,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -640,6 +641,38 @@ func TestPendingPressPlayPauseConfirm(t *testing.T) {
 	shows(&m, 1100*time.Millisecond, true, "⏯ twice")
 	m.feed(pressAt(2*time.Second), playing("A", false, 2*time.Second)) // the pause landed, the play hasn't yet
 	shows(&m, 2*time.Second, true, "the pause confirmed, the play still pending")
+}
+
+func TestPendingPressAlbumUpdate(t *testing.T) {
+	var m pressModel
+	item := MediaIslandItem{DeviceID: "device", App: "Player", Title: "Song", Playing: true}
+	m.feed(pressAt(0), &item)
+	first := m.press(pressAt(time.Millisecond), model.MediaPlayPause)
+	item.Album = "Album"
+	m.feed(pressAt(2*time.Millisecond), &item)
+	m.press(pressAt(3*time.Millisecond), model.MediaPlayPause)
+	next := m.done(pressAt(4*time.Millisecond), first[0].id, false)
+	want := model.MediaPlay // Windows still shows the pending pause.
+	if runtime.GOOS == "darwin" {
+		want = model.MediaPause // The Shelf treats a different album as a different track.
+	}
+	if len(next) != 1 || next[0].act != want {
+		t.Fatalf("second press after album update: got %+v, want %s", next, want)
+	}
+}
+
+func TestPendingPressRetainsShownTrack(t *testing.T) {
+	var m pressModel
+	item := MediaIslandItem{DeviceID: "device", App: "Player", Title: "Song", Album: "First", Start: 1, Playing: true}
+	m.feed(pressAt(0), &item)
+	run := m.press(pressAt(0), model.MediaNext)
+	m.press(pressAt(time.Millisecond), model.MediaPlayPause)
+	item.Album, item.Start = "Second", 2
+	m.feed(pressAt(2*time.Millisecond), &item)
+	next := m.done(pressAt(3*time.Millisecond), run[0].id, false)
+	if len(next) != 1 || next[0].seen.Album != "First" || next[0].seen.Start != 1 {
+		t.Fatalf("queued press changed track: %+v", next)
+	}
 }
 
 func TestPendingPressSkips(t *testing.T) {

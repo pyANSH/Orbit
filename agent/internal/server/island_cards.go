@@ -92,13 +92,33 @@ func (s *Server) Cards() []platform.IslandCard {
 // cardClicked runs a card's button (the island's host.Card); a dismissal or a button removes the card unless its
 // handler shows it again, or it's Quiet (controls).
 func (s *Server) cardClicked(id, button string) {
+	s.runCardClick(id, button, nil)
+}
+
+func (s *Server) cardClickedFor(seen platform.IslandCard, button string) {
+	s.runCardClick(seen.ID, button, &seen)
+}
+
+func (s *Server) runCardClick(id, button string, seen *platform.IslandCard) {
 	st := s.cardState()
 	st.mu.Lock()
 	i := slices.IndexFunc(st.list, func(x cardEntry) bool { return x.card.ID == id })
 	var on func(string)
 	if i >= 0 {
+		// A click can queue while another meeting replaces this card or the
+		// picker advances. Each picker step gets a new expiry, even for the
+		// same button IDs. Check it before taking the callback or the card.
+		c := st.list[i].card
+		if seen != nil && (!seen.MeetingSince.IsZero() || !c.MeetingSince.IsZero()) {
+			expired := !c.Until.IsZero() && !time.Now().Before(c.Until.Round(0))
+			if expired || c.MeetingSince != seen.MeetingSince || !c.Until.Equal(seen.Until) ||
+				c.Title != seen.Title || c.Text != seen.Text || !slices.Equal(c.Buttons, seen.Buttons) {
+				st.mu.Unlock()
+				return
+			}
+		}
 		on = st.list[i].on
-		if !st.list[i].card.Quiet { // controls stay: their handler updates them
+		if !c.Quiet { // controls stay: their handler updates them
 			st.list = slices.Delete(st.list, i, i+1)
 		}
 	}

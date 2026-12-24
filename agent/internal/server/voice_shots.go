@@ -400,7 +400,7 @@ func standInWindow(id uint64) (uint64, string) {
 
 // recAskWindow asks once on the island which window is the meeting (two of the candidates, or None).
 func (v *voiceState) recAskWindow(r *meetRun, cands []platform.WindowInfo) {
-	c := platform.IslandCard{ID: recWinCardID, Kind: "info", Icon: "video", Title: "Which window is the meeting?",
+	c := platform.IslandCard{ID: recWinCardID, MeetingSince: r.start, Kind: "info", Icon: "video", Title: "Which window is the meeting?",
 		Text: "For the meeting's screenshots", Sticky: true}
 	ids := map[string]uint64{}
 	for i, w := range cands[:min(2, len(cands))] {

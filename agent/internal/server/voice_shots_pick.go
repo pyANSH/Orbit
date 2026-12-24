@@ -212,6 +212,7 @@ func (v *voiceState) shotAsk(r *meetRun) {
 // shotCard shows a step of the choice; closing it leaves things as they are.
 func (v *voiceState) shotCard(r *meetRun, c platform.IslandCard, on func(string)) {
 	c.ID, c.Kind, c.Icon, c.Sticky, c.Until = recPickCardID, "info", "video", true, time.Now().Add(recPickFor)
+	c.MeetingSince = r.start
 	v.s.ShowCard(c, func(b string) {
 		if v.meetNow() == r && r.rec.now() == recOn {
 			on(b)

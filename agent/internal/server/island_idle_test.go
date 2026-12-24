@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"orbit/internal/config"
 	"orbit/internal/model"
 	"orbit/internal/platform"
 )
@@ -60,6 +61,92 @@ func TestIslandIdle(t *testing.T) {
 	phone.Battery.Charging = true
 	if got := idleBattery([]model.Device{phone}); got != "Pixel 8 82%, charging" {
 		t.Fatalf("charging %q", got)
+	}
+}
+
+func TestShelfSendAvailability(t *testing.T) {
+	f := newFeat(t, nil)
+	until := f.now.Add(time.Hour)
+	cfg := f.cfg.Get()
+	if why := f.srv.shelfSendBlocked(cfg, f.now); why != "" {
+		t.Fatalf("sending should be available by default: %s", why)
+	}
+	cfg.Privacy.PausedUntil = &until
+	if f.srv.shelfSendBlocked(cfg, f.now) == "" || f.srv.shelfSendBlocked(cfg, until) != "" {
+		t.Fatal("a timed pause should block sending only until it expires")
+	}
+	cfg.Privacy.PausedUntil = nil
+	if f.srv.shelfSendBlocked(cfg, f.now) != "" {
+		t.Fatal("manual resume did not restore sending")
+	}
+	cfg.FeaturesOff = []string{"files"}
+	if f.srv.shelfSendBlocked(cfg, f.now) == "" {
+		t.Fatal("disabled Files and sending still allows sends")
+	}
+	cfg.FeaturesOff = nil
+	if f.srv.shelfSendBlocked(cfg, f.now) != "" {
+		t.Fatal("enabling Files and sending did not restore sending")
+	}
+}
+
+// The pane was allowed when drawn. The callback runs later, with a new policy or pairing.
+func TestShelfSendFilesBlocked(t *testing.T) {
+	defer func(g string) { goos = g }(goos)
+	goos = "darwin"
+	stubCards(t)
+	path := filepath.Join(t.TempDir(), "example.txt")
+	if err := os.WriteFile(path, []byte("sample"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, reason := range []string{"timed pause", "off", "files disabled", "privacy", "screen sharing", "unpaired"} {
+		t.Run(reason, func(t *testing.T) {
+			f := newFeat(t, nil)
+			s := f.srv
+			defer s.HideCard(dropCardPrefix + "phone1")
+			s.reg.AddReport(model.Report{ID: "phone1", Name: "Pixel", Kind: "phone"})
+			if _, err := s.sendTarget("phone1"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.cfg.Update(func(c *config.Config) error {
+				switch reason {
+				case "timed pause":
+					until := f.now.Add(time.Hour)
+					c.Privacy.PausedUntil = &until
+				case "off":
+					c.Privacy.Off = true
+				case "files disabled":
+					c.FeaturesOff = []string{"files"}
+				case "privacy":
+					c.Privacy.On = true
+				case "unpaired":
+					c.Devices = nil
+				}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if reason == "screen sharing" {
+				s.priv().sharing = "Meeting"
+			}
+			if reason != "unpaired" && len(s.SendTargets()) != 1 {
+				t.Fatal("a send restriction hid the device")
+			}
+			s.islandDropFiles("phone1", []string{path})
+			if staged, err := os.ReadDir(s.filesDir()); err != nil || len(staged) != 0 {
+				t.Fatalf("blocked send staged files or a queue entry: %d, %v", len(staged), err)
+			}
+			if s.inbox.count("phone1", f.now) != 0 {
+				t.Fatal("blocked send reached the phone inbox")
+			}
+			cards := s.Cards()
+			if s.paused() {
+				if len(cards) != 0 {
+					t.Fatal("a card appeared while paused")
+				}
+			} else if len(cards) != 1 || cards[0].Accent != "bad" || cards[0].Title != "Files not sent" || cards[0].Text == "" {
+				t.Fatal("a blocked send needs a failure reason")
+			}
+		})
 	}
 }
 

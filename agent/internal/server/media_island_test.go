@@ -126,7 +126,7 @@ func TestMediaIslandControl(t *testing.T) {
 		t.Fatalf("this PC: %v %q", err, f.actions)
 	}
 	if err := e.srv.mediaIslandControl("self1", model.MediaSeek); err == nil {
-		t.Fatal("seek is not an island button")
+		t.Fatal("the transport callback accepted a seek without a position")
 	}
 	phoneMedia(t, e, "ph1", &model.Media{App: "Spotify", Title: "Song", State: "playing"})
 	if err := e.srv.mediaIslandControl("ph1", model.MediaPlayPause); err != nil {
@@ -147,6 +147,71 @@ func TestMediaIslandControl(t *testing.T) {
 		if err := e.srv.mediaIslandControl("self1", act); err != nil || f.actions[len(f.actions)-1] != act+"@0s" {
 			t.Fatalf("%s on this PC: %v %q", act, err, f.actions)
 		}
+	}
+}
+
+func TestShelfPlayerActions(t *testing.T) {
+	f := &fakeMedia{info: &platform.MediaInfo{App: "Music", Title: "Song", Artist: "Artist", Album: "Album",
+		State: model.MediaPlaying, Duration: 3 * time.Minute, CanSeek: true}}
+	useFakeMedia(t, f)
+	old := islandMediaDo
+	t.Cleanup(func() { islandMediaDo = old })
+	var sent []string
+	islandMediaDo = func(item platform.MediaIslandItem, act string, pos time.Duration) error {
+		sent = append(sent, item.DeviceID+" "+item.Album+" "+act+" "+pos.String())
+		return nil
+	}
+	e := newEnv(t, nil)
+	var tr islandTracker
+	pick := func() platform.MediaIslandItem {
+		t.Helper()
+		devs := e.reg.Snapshot(false)
+		tr.observe(devs)
+		it := tr.pick(devs, e.cfg.Get().Island, e.srv.now())
+		if it == nil {
+			t.Fatal("no player")
+		}
+		return *it
+	}
+	do := func(it platform.MediaIslandItem, action string, ms int64, ok bool) {
+		t.Helper()
+		if err := e.srv.islandPlayerAction(&tr, it, action, ms); (err == nil) != ok {
+			t.Fatalf("%s %d on %s: %v, want success %v", action, ms, it.DeviceID, err, ok)
+		}
+	}
+	local := pick()
+	if !local.Local || !local.CanSeek || local.Album != "Album" || local.CanRepeat || local.CanShuffle {
+		t.Fatalf("local track: %+v", local)
+	}
+	do(local, model.MediaSeek, 90_500, true)
+	do(local, model.MediaPause, 0, true)
+	do(local, model.MediaSeek, -1, false)
+	do(local, model.MediaSeek, local.DurationMs+1, false)
+	do(local, platform.IslandRepeat, 0, false)
+	do(local, platform.IslandShuffle, 0, false)
+	other := local
+	other.Start++
+	do(other, model.MediaSeek, 0, false)
+	other = local
+	other.Album = "Other album"
+	do(other, model.MediaNext, 0, false)
+	do(other, model.MediaSeek, 500, false)
+	f.info.CanSeek = false
+	e.srv.staleMedia()
+	do(local, model.MediaSeek, 500, false)
+	phoneMedia(t, e, "ph1", &model.Media{App: "Cider", Title: "Song", State: model.MediaPlaying, DurationMs: 20_000, CanSeek: true})
+	remote := pick()
+	if remote.Local || remote.DeviceID != "ph1" || !remote.CanSeek || remote.CanRepeat || remote.CanShuffle {
+		t.Fatalf("remote track: %+v", remote)
+	}
+	do(local, model.MediaPlay, 0, false)
+	do(remote, platform.IslandRepeat, 0, false)
+	do(remote, model.MediaSeek, 10_500, true)
+	if msgs := e.inbox(t, "ph1"); len(msgs) != 1 || msgs[0].Type != model.MsgMediaControl || !strings.Contains(string(msgs[0].Body), `"positionMs":10500`) {
+		t.Fatalf("remote seek: %+v", msgs)
+	}
+	if got := strings.Join(sent, "|"); got != "self1 Album seek 1m30.5s|self1 Album pause 0s" {
+		t.Fatalf("local commands: %q", got)
 	}
 }
 

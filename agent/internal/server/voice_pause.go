@@ -176,8 +176,13 @@ func (v *voiceState) meetHold(on bool) error {
 	if r == nil {
 		return errNoMeeting
 	}
+	v.meetHoldRun(r, on)
+	return nil
+}
+
+func (v *voiceState) meetHoldRun(r *meetRun, on bool) {
 	if !r.holdSet(on, r.pos()) {
-		return nil
+		return
 	}
 	voicePoke(v.changed) // the listener lets the microphone go, or takes it again
 	v.s.pushTimerPill()
@@ -186,7 +191,6 @@ func (v *voiceState) meetHold(on bool) error {
 	} else {
 		logf("voice: meeting resumed")
 	}
-	return nil
 }
 
 // holdSet pauses r at its clock at (on) or resumes it: the recording keeps the pause out of its audio, and on resume
@@ -350,7 +354,7 @@ func (v *voiceState) meetControls(r *meetRun) {
 	held, copied := r.hold.on, time.Since(r.hold.copied) < recCopiedFor
 	r.hold.mu.Unlock()
 	st := r.rec.now()
-	c := platform.IslandCard{ID: meetCtlCardID, Kind: "info", Icon: "mic", Title: "Listening to this meeting",
+	c := platform.IslandCard{ID: meetCtlCardID, MeetingSince: r.start, Kind: "info", Icon: "mic", Title: "Listening to this meeting",
 		Text: "Written down on this PC", Accent: "live", Quiet: true}
 	pause := platform.IslandButton{ID: "pause", Label: "Pause"}
 	if held {

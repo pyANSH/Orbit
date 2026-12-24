@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"image"
 	"math"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -34,12 +35,18 @@ type MediaIslandItem struct {
 	App        string
 	Title      string
 	Artist     string
+	Album      string
 	Playing    bool
 	PositionMs int64 // as of At; extrapolated while Playing
 	DurationMs int64 // 0 = unknown (no progress bar)
 	At         time.Time
 	CanPrev    bool
 	CanNext    bool
+	CanSeek    bool
+	CanShuffle bool
+	Shuffle    bool
+	CanRepeat  bool
+	RepeatMode int    // 0 off, 1 one track, 2 whole queue
 	Art        string // data:image/jpeg|png;base64,… (model.Media.Art); "" = none
 	Start      int64  // changes on every play-start or new track: the island expands for a few seconds
 	Handoff    string // right-click menu item that moves the sound ("Play on this PC", "Play on Pixel"); "" = none (PROTOCOL 29.3)
@@ -55,23 +62,37 @@ type IslandPos struct {
 
 // MediaIslandHost is the agent's side of the media island. Every callback runs on its own goroutine.
 type MediaIslandHost struct {
-	Control  func(deviceID, action string) error // model.MediaPrevious / MediaNext, and MediaPlay / MediaPause (Mac) or MediaPlayPause (Windows)
-	Open     func(deviceID string)               // the title was clicked: that device in the dashboard
-	Snooze   func(until time.Time)               // menu: Snooze 1 h / until tomorrow
-	HideFor  func(deviceID string)               // menu: Don't show for <device>
-	Hide     func()                              // menu: Hide (until the next play-start)
-	Settings func()                              // All settings… (the dashboard)
-	SavePos  func(p IslandPos)                   // the pill was dropped here
-	Prefs    func(p IslandPrefs)                 // the island's own settings changed one (On is ignored)
-	Off      func()                              // settings: Turn off (island.media off)
-	Shortcut func(id string) error               // a shortcut on the island was clicked (runs it; blocks while it runs)
-	Listen   func(act string)                    // the Listen and Record group (islandlisten.go): a Listen* act
-	Card     func(cardID, buttonID string)       // a card's button was clicked; buttonID "" = the card was dismissed (×)
-	Handoff  func(deviceID string)               // menu: the item's Handoff (Play on this PC / Play on <phone>)
+	Control func(deviceID, action string) error // model.MediaPrevious / MediaNext, and MediaPlay / MediaPause (Mac) or MediaPlayPause (Windows)
+	// The Shelf passes the item it displayed on mouse-down. A drag or click must not affect a different track.
+	ControlFor    func(item MediaIslandItem, action string) error
+	Seek          func(item MediaIslandItem, positionMs int64) error
+	ToggleShuffle func(item MediaIslandItem) error
+	ToggleRepeat  func(item MediaIslandItem) error
+	Open          func(deviceID string)               // the title was clicked: that device in the dashboard
+	Snooze        func(until time.Time)               // menu: Snooze 1 h / until tomorrow
+	HideFor       func(deviceID string)               // menu: Don't show for <device>
+	Hide          func()                              // menu: Hide (until the next play-start)
+	Settings      func()                              // All settings… (the dashboard)
+	SavePos       func(p IslandPos)                   // the pill was dropped here
+	Prefs         func(p IslandPrefs)                 // the island's own settings changed one (On is ignored)
+	Off           func()                              // settings: Turn off (island.media off)
+	Shortcut      func(id string) error               // a shortcut on the island was clicked (runs it; blocks while it runs)
+	Listen        func(act string)                    // the Listen and Record group (islandlisten.go): a Listen* act
+	ListenFor     func(seen IslandListen, act string) // act on the session shown in the Shelf
+	ListenSetup   func(act string)                    // open the relevant voice setup in Settings
+	Card          func(cardID, buttonID string)       // a card's button was clicked; buttonID "" = the card was dismissed (×)
+	CardFor       func(seen IslandCard, act string)   // Shelf: bind a recording action to the displayed card
+	Handoff       func(deviceID string)               // menu: the item's Handoff (Play on this PC / Play on <phone>)
 	// SendFiles: files were dropped on a device's circle (Windows, islanddrop_windows.go): send them there (absolute
 	// paths; the agent shows how it went as a card).
 	SendFiles func(deviceID string, paths []string)
 }
+
+// Player modes local to the Shelf, never sent as media_control messages to peers.
+const (
+	IslandShuffle = "shuffle"
+	IslandRepeat  = "repeat"
+)
 
 // IslandPrefs are the island settings both islands follow (config.Island, docs/SYNC.md 2a).
 type IslandPrefs struct {
@@ -92,6 +113,7 @@ type IslandPrefs struct {
 	FloatSc       bool          // the shortcuts float in their own pill left of the open island (island.floatShortcuts)
 	FloatSt       bool          // what is on floats in a status pill right of the island (island.floatStatus; islandstatus.go)
 	Listen        bool          // Listen / Record right of the shortcuts, with them on or off (island.listenButtons)
+	SendBlocked   string        // Mac Shelf only: reason sending is unavailable, independent of the Devices list
 	// Look is the island's look on both platforms (islanddesign.go; docs/SYNC.md 2f): its shape at rest, the
 	// player's layout, the shortcuts' style, background, outline, corners and accent.
 	Look IslandLook
@@ -277,6 +299,8 @@ type IslandCard struct {
 	Thumb string
 	// Shared: it shows even while the island is plain because the screen is shared (islandplain.go).
 	Shared bool
+	// Recording cards reuse their IDs across meetings. Keep the original session identity local.
+	MeetingSince time.Time `json:"-"`
 }
 
 // Card styles (IslandCard.Style).
@@ -561,7 +585,7 @@ func cardsEqual(a, b []IslandCard) bool {
 			x.Accent == y.Accent && x.Until.Equal(y.Until) && x.Ends.Equal(y.Ends) && x.Sticky == y.Sticky &&
 			x.Secret == y.Secret && x.Progress == y.Progress && x.Style == y.Style && x.Step == y.Step && x.Note == y.Note &&
 			x.Tail == y.Tail && x.Quiet == y.Quiet && x.Thumb == y.Thumb && x.Shared == y.Shared &&
-			slices.Equal(x.Steps, y.Steps) && slices.Equal(x.Buttons, y.Buttons)
+			x.MeetingSince == y.MeetingSince && slices.Equal(x.Steps, y.Steps) && slices.Equal(x.Buttons, y.Buttons)
 	})
 }
 
@@ -1994,6 +2018,7 @@ const (
 type pressCmd struct {
 	id       int
 	dev, act string
+	seen     MediaIslandItem // item originally pressed, including for a queued command
 }
 
 type pendingPress struct {
@@ -2015,7 +2040,11 @@ type pressModel struct {
 
 // pressTrack is a reading's track: a different one is a new track.
 func pressTrack(it *MediaIslandItem) string {
-	return it.DeviceID + "\x00" + it.App + "\x00" + it.Title + "\x00" + it.Artist
+	track := it.DeviceID + "\x00" + it.App + "\x00" + it.Title + "\x00" + it.Artist
+	if runtime.GOOS == "darwin" { // Only the Shelf binds presses to the album. Late album metadata must not cancel a Windows press.
+		track += "\x00" + it.Album
+	}
+	return track
 }
 
 func pressSkip(act string) bool { return act == model.MediaPrevious || act == model.MediaNext }
@@ -2078,7 +2107,7 @@ func (m *pressModel) press(now time.Time, button string) []pressCmd {
 	if m.queue == nil {
 		m.queue = map[string][]pressCmd{}
 	}
-	cmd := pressCmd{id: p.id, dev: shown.DeviceID, act: act}
+	cmd := pressCmd{id: p.id, dev: shown.DeviceID, act: act, seen: *shown}
 	q := m.queue[cmd.dev]
 	m.queue[cmd.dev] = append(q, cmd)
 	if len(q) > 0 {

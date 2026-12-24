@@ -4,7 +4,10 @@
 
 package platform
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // SetMediaChanged is the Mac's hook for a player's playback notification (media_darwin.go); elsewhere nothing
 // reports a change by itself, so f never runs.
@@ -15,3 +18,6 @@ func SetMediaChanged(f func()) {}
 func Cider() CiderStatus                     { return CiderStatus{} }
 func ConnectCider(ctx context.Context) error { return ErrUnsupported }
 func DisconnectCider() error                 { return ErrUnsupported }
+
+func ReadIslandModes(*MediaIslandItem)                                {}
+func ControlIslandMedia(MediaIslandItem, string, time.Duration) error { return ErrUnsupported }

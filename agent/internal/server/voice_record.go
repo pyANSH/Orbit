@@ -166,7 +166,7 @@ func (v *voiceState) recOffer(r *meetRun) {
 // recCard is the consent card: the message to copy, the reminder, Copy and Skip, and while asking Start recording.
 func (v *voiceState) recCard(r *meetRun, asking bool) {
 	consent := v.s.cfg.Get().Voice.Meeting.ConsentText()
-	c := platform.IslandCard{ID: recCardID, Kind: "info", Icon: "mic", Title: "Record this meeting?", Style: platform.CardStyleAnswer,
+	c := platform.IslandCard{ID: recCardID, MeetingSince: r.start, Kind: "info", Icon: "mic", Title: "Record this meeting?", Style: platform.CardStyleAnswer,
 		Text: "“" + consent + "” " + recReminder, Accent: "warn", Sticky: true, Shared: true, Until: time.Now().Add(recAskFor),
 		Buttons: []platform.IslandButton{{ID: "copy", Label: "Copy"}, {ID: "skip", Label: "Skip"}}}
 	if asking {
@@ -183,6 +183,7 @@ func (v *voiceState) recCard(r *meetRun, asking bool) {
 		case "copy": // on this PC only (recCopy)
 			v.recCopy(r)
 			if r.rec.now() == recAsking { // a click takes a card away: the question comes back, until its own time
+				c.Buttons = slices.Clone(c.Buttons) // a queued click still holds the previous labels
 				c.Buttons[0].Label = "Copied"
 				v.s.ShowCard(c, on)
 			}

@@ -97,6 +97,7 @@ type fake struct {
 	send  chan string // WebSocket messages; closed = Cider quits
 	auth  string      // the answer to a token request
 	code  int
+	modes string // optional GET /playback fields
 }
 
 func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -124,7 +125,7 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		f.calls = append(f.calls, r.Method+" "+r.URL.Path+" "+string(b))
 		f.mu.Unlock()
-		io.WriteString(w, `{"data":{"state":"paused","nowPlaying":`+itemData+`,"time":{"currentTime":45.2,"duration":157.2}}}`)
+		io.WriteString(w, `{"data":{"state":"paused","nowPlaying":`+itemData+`,"time":{"currentTime":45.2,"duration":157.2}`+f.modes+`}}`)
 	}
 }
 
@@ -198,6 +199,62 @@ func TestDo(t *testing.T) {
 	}
 	if c.Do(context.Background(), "volume", 0) == nil {
 		t.Error("an unknown action ran")
+	}
+}
+
+func TestPlayerModes(t *testing.T) {
+	ctx := context.Background()
+	f, c, _ := start(t, "good")
+	f.modes = `,"shuffleMode":false,"repeatMode":"all"`
+	if err := c.Refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	n, ok := c.Now()
+	if !ok || n.Modes != (Modes{HasShuffle: true, HasRepeat: true, RepeatMode: 2}) {
+		t.Fatalf("playback modes: %+v", n)
+	}
+	if !n.apply("playerStatus.shuffleModeDidChange", json.RawMessage("1"), n.At) ||
+		!n.apply("playerStatus.repeatModeDidChange", json.RawMessage("0"), n.At) ||
+		!n.Shuffle || n.RepeatMode != 0 {
+		t.Fatalf("player events: %+v", n.Modes)
+	}
+	if n.apply("playerStatus.repeatModeDidChange", json.RawMessage("3"), n.At) ||
+		n.apply("playerStatus.shuffleModeDidChange", json.RawMessage("null"), n.At) {
+		t.Fatal("accepted an unknown mode")
+	}
+	if !n.play(&song{Name: "Another track"}, n.At) || !n.Shuffle || !n.HasRepeat || n.RepeatMode != 0 {
+		t.Fatal("changing tracks lost the player's modes")
+	}
+	if err := c.SetShuffle(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetRepeat(ctx, 1); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ = c.Now(); !n.Shuffle || n.RepeatMode != 1 || c.SetRepeat(ctx, 3) == nil {
+		t.Fatalf("set modes: %+v", n.Modes)
+	}
+	want := `PUT /api/v2/playback/shuffle {"enabled":true}|PUT /api/v2/playback/repeat {"mode":"one"}`
+	if got := strings.Join(f.calls[1:], "|"); got != want {
+		t.Fatalf("commands %q, want %q", got, want)
+	}
+	f.modes = ""
+	if err := c.Refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := c.Now(); n.HasRepeat || n.HasShuffle {
+		t.Fatalf("absent capabilities are still shown: %+v", n.Modes)
+	}
+}
+
+func TestModePermissionRevoked(t *testing.T) {
+	_, c, changed := start(t, "good")
+	if err := c.Refresh(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	c.Token = func() string { return "revoked" }
+	if err := c.SetShuffle(context.Background(), true); !errors.Is(err, ErrToken) || c.Allowed() || len(changed) != 2 {
+		t.Fatalf("revocation: err %v, allowed %v, changes %d", err, c.Allowed(), len(changed))
 	}
 }
 

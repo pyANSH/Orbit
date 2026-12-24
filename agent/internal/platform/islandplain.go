@@ -27,6 +27,9 @@ func SetIslandPlain(on bool) {
 
 func islandPlain() bool { return islandPlainOn.Load() }
 
+// IslandPlain includes a browser share held until the meeting ends, even with automatic privacy off.
+func IslandPlain() bool { return islandPlain() }
+
 // plainPrefs are the settings the island draws with: while it is plain nothing beside the icon.
 func plainPrefs(p IslandPrefs) IslandPrefs {
 	if islandPlain() {

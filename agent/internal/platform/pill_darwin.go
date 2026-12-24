@@ -5,6 +5,7 @@ package platform
 import (
 	"math"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -73,6 +74,7 @@ type mxGoal struct {
 	NoShadow bool
 	Passive  bool
 	Flush    bool
+	Shoulder float64 // radius of each small return where the notch meets the screen edge
 	Fills    []mxFill
 	Card     bool // the media island's card (or settings): a motion to or from it moves on the opening style (mxStyleOf)
 }
@@ -249,10 +251,17 @@ func defineIslandClasses() {
 		cocoa.Define("OrbitIslandButton", "NSButton", nil,
 			cocoa.Method{Sel: "acceptsFirstMouse:", Fn: func(self ID, _ cocoa.SEL, ev ID) bool { return true }},
 		)
+		defineShelfClasses()
 		cocoa.Define("OrbitIslandTarget", "NSObject", nil,
 			cocoa.Method{Sel: "press:", Fn: func(self ID, _ cocoa.SEL, sender ID) {
 				defer cocoa.Recover("island button")
 				if p := islandOf.Get(self); p != nil && p.onPress != nil {
+					if cocoa.Get[bool](sender, "isKindOfClass:", cocoa.Class("NSView")) {
+						i := p.boxes.current()
+						if i < 0 || !cocoa.Get[bool](sender, "isDescendantOf:", p.boxes[i].view) {
+							return
+						}
+					}
 					p.onPress(int(cocoa.Get[int64](sender, "tag")))
 				}
 			}},
@@ -327,7 +336,7 @@ func newIslandPanel(title string, key bool) *islandPanel {
 	cocoa.Release(hl) // the view holds it
 	cocoa.Send(host, "setWantsLayer:", true)
 	cocoa.Send(host, "setAutoresizingMask:", uint64(2|16))
-	p.shadow = cocoa.New("CALayer")
+	p.shadow = cocoa.New("CAShapeLayer")
 	cocoa.Send(p.shadow, "setFrame:", cocoa.Rect{W: 100, H: 40})
 	cocoa.Send(p.shadow, "setAutoresizingMask:", uint32(2|16)) // kCALayerWidthSizable | kCALayerHeightSizable
 	cocoa.Send(hl, "addSublayer:", p.shadow)
@@ -782,6 +791,7 @@ func (p *islandPanel) finish() {
 	caBegin(nil)
 	p.model = p.shape
 	p.setModel(p.shape)
+	p.setShadowOn(!p.goal.NoShadow)
 	p.dropLeaving()
 	for _, b := range p.boxes {
 		cocoa.Send(b.view, "setAlphaValue:", b.shownAlpha())
@@ -801,6 +811,7 @@ func (p *islandPanel) finish() {
 func (p *islandPanel) run(g mxGoal, kind mxMotion, hiding bool) {
 	now := caNow()
 	from, vel := p.shape, mxShape{}
+	fromShoulder := p.goal.Shoulder
 	if p.moving {
 		from, vel = p.presented(), p.plan.Velocity(now-p.planAt)
 	}
@@ -881,6 +892,9 @@ func (p *islandPanel) run(g mxGoal, kind mxMotion, hiding bool) {
 	if !deferred || !g.NoShadow { // a close into a shape without one keeps its shadow until it ends
 		p.setShadowOn(!g.NoShadow)
 	}
+	if shadowWas && deferred && g.NoShadow {
+		caFadeLayer(p.shadow, "shadowOpacity", mxShadowAlpha, 0, now+outAt, outFor)
+	}
 	if p.shadOn && !shadowWas { // it comes in with the new content
 		caFadeLayer(p.shadow, "shadowOpacity", 0, mxShadowAlpha, now+inAt, inFor)
 	}
@@ -901,8 +915,8 @@ func (p *islandPanel) run(g mxGoal, kind mxMotion, hiding bool) {
 	for _, t := range geo {
 		caAnimate(cl, t.key, t.from, t.to, t.c, now, deferred)
 	}
-	if p.shadOn {
-		caShadow(p.shadow, pl, float64(p.env.h()), g.Flush, now, deferred)
+	if p.shadOn || fromShoulder > 0 || g.Shoulder > 0 {
+		caShadow(p.shadow, pl, float64(p.env.h()), g.Flush, now, deferred, fromShoulder, g.Shoulder)
 	}
 	for i := range p.boxes { // each element from where the shape on screen has it to where the new one does
 		b := &p.boxes[i]
@@ -966,7 +980,15 @@ func anchor(layer ID) (float64, float64) {
 func (p *islandPanel) setModel(s mxShape) {
 	cocoa.Send(p.clip, "setFrame:", cocoa.Rect{X: s.X, Y: s.Y, W: max(s.W, 0), H: max(s.H, 0)})
 	cocoa.Send(cocoa.Send(p.clip, "layer"), "setCornerRadius:", s.Rad)
-	cocoa.Send(p.shadow, "setShadowPath:", mxShadowPath(s, float64(p.env.h()), p.goal.Flush))
+	// Fill the actual notch outline behind the clipped subviews. The same
+	// path supplies the shadow and the flush top edge, including the upper
+	// corners which CALayer.renderInContext can otherwise round on export.
+	path := mxShadowPath(s, float64(p.env.h()), p.goal.Flush, p.goal.Shoulder)
+	cocoa.Send(p.shadow, "setShadowPath:", path)
+	if p.goal.Shoulder == 0 {
+		path = 0
+	}
+	cocoa.Send(p.shadow, "setPath:", path)
 	for i := range p.boxes {
 		if p.boxes[i].placed {
 			p.boxes[i].place(s.W)
@@ -1100,6 +1122,11 @@ func (p *islandPanel) setTrack(s mxShape) {
 	}
 	pt := cocoa.Get[cocoa.Point](cocoa.Class("NSEvent"), "mouseLocation")
 	x, y := pt.X-float64(p.env.L), p.goal.PrimaryH-pt.Y-float64(p.env.T)
+	// The cursor can already be inside when passive wings open. AppKit
+	// sends no second enter in that case. Make the first click count.
+	if p.over && !p.goal.Passive && cocoa.Get[uint64](cocoa.Class("NSEvent"), "pressedMouseButtons") == 0 {
+		p.setAccept(mxInShape(s, p.goal.Flush, x, y))
+	}
 	if in := x >= s.X && x < s.X+s.W && y >= s.Y && y < s.Y+s.H; in != p.over {
 		cocoa.Async(func() { // not inside the island's own refresh
 			if p.track != 0 && cocoa.Get[cocoa.Rect](p.track, "rect") == r {
@@ -1311,31 +1338,41 @@ func caFadeLayer(layer ID, key string, a, b, begin, d float64) {
 
 // caShadow animates the shadow's path along plan pl (a window h points tall; flush: square top corners): keyframes
 // every 1/120 s from the same curves as the clip, so it follows both sides.
-func caShadow(layer ID, pl mxPlan, h float64, flush bool, t0 float64, hold bool) {
+func caShadow(layer ID, pl mxPlan, h float64, flush bool, t0 float64, hold bool, start, end float64) {
 	d := pl.Dur()
 	n := max(int(math.Ceil(d*120)), 1)
 	vals := make([]ID, n+1)
 	for i := range vals {
-		vals[i] = mxShadowPath(pl.At(d*float64(i)/float64(n)), h, flush)
+		t := d * float64(i) / float64(n)
+		u, _ := pl.H.at(t)
+		vals[i] = mxShadowPath(pl.At(t), h, flush, start+(end-start)*u)
 	}
-	anim := cocoa.Send(cocoa.Class("CAKeyframeAnimation"), "animationWithKeyPath:", cocoa.String("shadowPath"))
-	cocoa.Send(anim, "setValues:", cocoa.Array(vals...))
-	cocoa.Send(anim, "setDuration:", d)
-	caTiming(anim, t0, hold)
-	cocoa.Send(layer, "addAnimation:forKey:", anim, cocoa.String("shadowPath"))
+	paths := cocoa.Array(vals...)
+	for _, key := range []string{"shadowPath", "path"} {
+		anim := cocoa.Send(cocoa.Class("CAKeyframeAnimation"), "animationWithKeyPath:", cocoa.String(key))
+		cocoa.Send(anim, "setValues:", paths)
+		cocoa.Send(anim, "setDuration:", d)
+		caTiming(anim, t0, hold)
+		cocoa.Send(layer, "addAnimation:forKey:", anim, cocoa.String(key))
+	}
 }
 
 // mxShadowPath is shape s as a CGPath in the shadow layer's own y-up space (a window h points tall). flush: only
 // its bottom corners round (the notch layout).
-func mxShadowPath(s mxShape, h float64, flush bool) ID {
+func mxShadowPath(s mxShape, h float64, flush bool, shoulder float64) ID {
 	r := max(min(s.Rad, s.W/2, s.H/2), 0)
 	x0, y0, x1, y1 := s.X, h-s.Y-max(s.H, 0), s.X+max(s.W, 0), h-s.Y // y0 is the bottom (y-up)
 	var path ID
 	if flush {
 		pt := func(x, y float64) cocoa.Point { return cocoa.Point{X: x, Y: y} }
 		path = cocoa.Send(cocoa.Class("NSBezierPath"), "bezierPath")
-		cocoa.Send(path, "moveToPoint:", pt(x0, y1))
-		cocoa.Send(path, "lineToPoint:", pt(x1, y1))
+		// Quarter-circle returns where each side meets the screen edge.
+		q := max(0, min(shoulder, y1-y0-r))
+		k := q * 0.55228475
+		cocoa.Send(path, "moveToPoint:", pt(x0, y1-q))
+		cocoa.Send(path, "curveToPoint:controlPoint1:controlPoint2:", pt(x0-q, y1), pt(x0, y1-q+k), pt(x0-q+k, y1))
+		cocoa.Send(path, "lineToPoint:", pt(x1+q, y1))
+		cocoa.Send(path, "curveToPoint:controlPoint1:controlPoint2:", pt(x1, y1-q), pt(x1+q-k, y1), pt(x1, y1-q+k))
 		cocoa.Send(path, "appendBezierPathWithArcFromPoint:toPoint:radius:", pt(x1, y0), pt(x0, y0), r)
 		cocoa.Send(path, "appendBezierPathWithArcFromPoint:toPoint:radius:", pt(x0, y0), pt(x0, y1), r)
 		cocoa.Send(path, "closePath")
@@ -1780,24 +1817,33 @@ func mxBarShown(fill ID) float64 {
 // caBar runs the bar fill along run on a track w points long and h tall: one linear animation of its width (the
 // width, not a scale, which would stretch the round ends). The model takes the last key at once, so the fill stays
 // there when the animation ends; one key just moves it there.
-func caBar(fill ID, run mxBar, w, h float64) {
-	const key = "bounds.size.width"
+func caBar(fill, thumb ID, run mxBar, w, h float64) {
 	last := run.Keys[len(run.Keys)-1]
 	caBegin(nil)
-	cocoa.Send(fill, "removeAnimationForKey:", cocoa.String(key))
-	cocoa.Send(fill, "setBounds:", cocoa.Rect{W: mxBarWidth(last.F, w, h), H: h})
-	if d := last.T.Seconds(); len(run.Keys) > 1 && d > 0 {
+	defer caCommit()
+	move := func(layer ID, key string, offset float64) {
+		cocoa.Send(layer, "removeAnimationForKey:", cocoa.String(key))
+		d := last.T.Seconds()
+		if len(run.Keys) < 2 || d <= 0 {
+			return
+		}
 		vals, times := make([]ID, len(run.Keys)), make([]ID, len(run.Keys))
 		for i, k := range run.Keys {
-			vals[i], times[i] = caNum(mxBarWidth(k.F, w, h)), caNum(k.T.Seconds()/d)
+			vals[i], times[i] = caNum(mxBarWidth(k.F, w, h)+offset), caNum(k.T.Seconds()/d)
 		}
 		anim := cocoa.Send(cocoa.Class("CAKeyframeAnimation"), "animationWithKeyPath:", cocoa.String(key))
 		cocoa.Send(anim, "setValues:", cocoa.Array(vals...))
 		cocoa.Send(anim, "setKeyTimes:", cocoa.Array(times...))
-		cocoa.Send(anim, "setDuration:", d) // linear between the keys (no timing functions)
-		cocoa.Send(fill, "addAnimation:forKey:", anim, cocoa.String(key))
+		cocoa.Send(anim, "setDuration:", d)
+		cocoa.Send(layer, "addAnimation:forKey:", anim, cocoa.String(key))
 	}
-	caCommit()
+	width := mxBarWidth(last.F, w, h)
+	cocoa.Send(fill, "setBounds:", cocoa.Rect{W: width, H: h})
+	move(fill, "bounds.size.width", 0)
+	if thumb != 0 {
+		cocoa.Send(thumb, "setPosition:", cocoa.Point{X: width - h/2, Y: h / 2})
+		move(thumb, "position.x", -h/2)
+	}
 }
 
 // mxAccent is the system accent colour as 0xRRGGBB (the default blue before macOS 10.14).
@@ -1830,7 +1876,12 @@ func mxLabel(parent ID, frame cocoa.Rect, text string, size, weight float64, col
 	cocoa.Send(v, "setTextColor:", color)
 	cocoa.Send(v, "setLineBreakMode:", uint64(4)) // NSLineBreakByTruncatingTail
 	cocoa.Send(v, "setMaximumNumberOfLines:", int64(1))
-	cocoa.Send(v, "setAlignment:", align) // 0 left, 1 right (NSTextAlignment on macOS: 2 = centre)
+	// Our existing labels use 0 left, 1 right, 2 centre. NSTextAlignment
+	// swaps right and centre on Apple Silicon (TARGET_ABI_USES_IOS_VALUES).
+	if runtime.GOARCH == "arm64" && (align == 1 || align == 2) {
+		align = 3 - align
+	}
+	cocoa.Send(v, "setAlignment:", align)
 	cocoa.Send(v, "setAutoresizingMask:", uint64(0))
 	return mxAdd(parent, v, frame)
 }
@@ -1896,8 +1947,8 @@ func mxTextWidth(text string, size, weight float64) int32 {
 	return int32(math.Ceil(cocoa.Get[cocoa.Size](cocoa.String(text), "sizeWithAttributes:", attrs).W))
 }
 
-// mxPrefChip is a settings chip (tag: what onPress gets): a capsule with b's title, the selected one (Style mxOn)
-// filled with the accent colour (0xRRGGBB) in white text, the others in the buttons' colour.
+// Notification actions use the card accent for the primary button. Light
+// artwork can produce an accent too bright for white button text.
 func (p *islandPanel) mxPrefChip(parent ID, frame cocoa.Rect, b mxBtn, tag int, dark bool, accent uint32) ID {
 	bg, alpha := uint32(0xFFFFFF), 0.14
 	if !dark {
@@ -1906,6 +1957,9 @@ func (p *islandPanel) mxPrefChip(parent ID, frame cocoa.Rect, b mxBtn, tag int, 
 	tint := mxSystemColor("labelColor", cocoa.RGB(0, 0, 0))
 	if b.Style == mxOn {
 		bg, alpha, tint = accent, 1, cocoa.RGB(255, 255, 255)
+		if contrastRatio(0xffffff, accent) < 4.5 {
+			tint = cocoa.RGB(0, 0, 0)
+		}
 	}
 	mxChip(parent, frame, bg, alpha, frame.H/2)
 	font := cocoa.Send(cocoa.Class("NSFont"), "systemFontOfSize:weight:", float64(11), mxMedium)
@@ -1936,12 +1990,12 @@ func (p *islandPanel) mxButton(parent ID, frame cocoa.Rect, b mxBtn, tag int, da
 	tint := mxSystemColor("labelColor", cocoa.RGB(0, 0, 0))
 	switch b.Style {
 	case mxGreen:
-		bg, alpha, tint = 0x30D158, 1, cocoa.RGB(255, 255, 255)
+		bg, alpha, tint = 0x15763E, 1, cocoa.RGB(255, 255, 255)
 		if !dark {
 			bg = 0x28C840
 		}
 	case mxRed:
-		bg, alpha, tint = 0xFF453A, 1, cocoa.RGB(255, 255, 255)
+		bg, alpha, tint = 0xBD3439, 1, cocoa.RGB(255, 255, 255)
 		if !dark {
 			bg = 0xFF3B30
 		}
@@ -1980,6 +2034,7 @@ func (p *islandPanel) mxButton(parent ID, frame cocoa.Rect, b mxBtn, tag int, da
 		if img != 0 {
 			cocoa.Send(btn, "setImage:", img)
 			cocoa.Send(btn, "setImagePosition:", uint64(2)) // NSImageLeft
+			cocoa.Send(btn, "setImageHugsTitle:", true)
 		}
 		// the title in the tint colour (contentTintColor only tints templates on some versions)
 		attrs := cocoa.Send(cocoa.Class("NSDictionary"), "dictionaryWithObjects:forKeys:",

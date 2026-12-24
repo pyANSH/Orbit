@@ -96,6 +96,36 @@ func ciderControl(action string, pos time.Duration) error {
 	return err
 }
 
+// ReadIslandModes only decorates this Mac's Cider track. These details are not
+// part of the shared now-playing protocol or available for another device.
+func ReadIslandModes(item *MediaIslandItem) {
+	if !item.Local || item.App != ciderApp.name || !ciderClient.Allowed() {
+		return
+	}
+	n, ok := ciderClient.Now()
+	if !ok || item.Title != n.Title || item.Artist != n.Artist || item.Album != n.Album {
+		return
+	}
+	item.CanShuffle, item.Shuffle = n.HasShuffle, n.Shuffle
+	item.CanRepeat, item.RepeatMode = n.HasRepeat, n.RepeatMode
+}
+
+func ciderMode(action string, seen MediaIslandItem) error {
+	cur := MediaIslandItem{Local: seen.Local, App: seen.App, Title: seen.Title, Artist: seen.Artist, Album: seen.Album}
+	ReadIslandModes(&cur)
+	switch action {
+	case IslandShuffle:
+		if seen.CanShuffle && cur.CanShuffle && cur.Shuffle == seen.Shuffle {
+			return ciderClient.SetShuffle(context.Background(), !seen.Shuffle)
+		}
+	case IslandRepeat:
+		if seen.CanRepeat && cur.CanRepeat && cur.RepeatMode == seen.RepeatMode {
+			return ciderClient.SetRepeat(context.Background(), (seen.RepeatMode+1)%3)
+		}
+	}
+	return ErrNoMedia
+}
+
 // ---- the user's OK --------------------------------------------------------------------------------------------
 
 // ciderToken is the token Cider gave Orbit, kept protected in DataDir.

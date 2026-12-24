@@ -158,13 +158,71 @@ func (s *Server) islandListen(act string) {
 	islandListenSet(v.listenNow())
 }
 
+// The Shelf has separate controls for starting and stopping. A second click on an
+// old control must never end a new meeting or accept a recording consent prompt.
+func (s *Server) islandListenFor(seen platform.IslandListen, act string) {
+	v := s.voice()
+	v.shelf.Lock()
+	defer v.shelf.Unlock()
+	defer func() { islandListenSet(v.listenNow()) }()
+	var err error
+	switch act {
+	case platform.ListenDictate, platform.DictActCancel:
+		r := v.dict.spoken()
+		if seen.Dict {
+			if r != nil && r.at == seen.DictSince {
+				r.finish(act != platform.DictActCancel)
+			}
+		} else if act == platform.ListenDictate && seen.CanDictate && r == nil && !seen.Meeting && !v.meetOn() {
+			v.keyYield()
+			v.dictStart(dictToggle, dictClock())
+		}
+	case platform.ListenRecord:
+		if seen.CanRecord && !seen.Meeting && !seen.Dict && v.dict.spoken() == nil && !v.meetOn() {
+			err = v.meetBeginRec("", true) // never recToggle: it can consent or end a meeting
+		}
+	case platform.ListenRecordStart, platform.ListenPause, platform.ListenResume, platform.ListenStop:
+		r := v.meetNow()
+		if !seen.Meeting || r == nil || r.start != seen.MeetingSince {
+			return
+		}
+		switch act {
+		case platform.ListenRecordStart:
+			if !seen.Asking || r.rec.now() != recAsking {
+				return
+			}
+			if err = v.recStart(r); err != nil {
+				err = errors.New("Couldn't record: " + err.Error())
+			} else if v.meetNow() == r && r.rec.now() == recOn {
+				v.recCard(r, false)
+			}
+		case platform.ListenStop:
+			v.meetStopSay(r)
+		default:
+			v.meetHoldRun(r, act == platform.ListenPause)
+		}
+	}
+	if err != nil {
+		v.meetCard(err.Error(), "bad")
+	}
+}
+
 // listenNow is what the island's Listen and Record group shows: Listen while voice can listen here (lit while a
 // dictation is spoken), Pause (Resume) and Stop while a meeting is on.
 func (v *voiceState) listenNow() platform.IslandListen {
-	l := platform.IslandListen{On: voiceSupported() && voice.Installed(voiceDir()) && !v.s.paused(),
-		Dict: v.dict.spoken() != nil}
+	l := platform.IslandListen{On: voiceSupported() && voice.Installed(voiceDir()) && !v.s.paused()}
+	if l.On {
+		cfg := v.s.cfg.Get()
+		l.CanDictate = cfg.Voice.Dictation.On && cfg.Voice.Mic != ""
+		l.CanRecord = cfg.Voice.Enabled && meetSupported() && v.s.featureOnIn(featureByID("meetings"), cfg)
+	}
+	if d := v.dict.spoken(); d != nil {
+		l.Dict, l.DictSince = true, d.at
+	}
 	if r := v.meetNow(); r != nil {
-		l.Meeting, l.Rec, l.Paused = true, r.rec.now() == recOn, r.held()
+		rec := r.rec.now()
+		l.Meeting, l.MeetingSince, l.Paused = true, r.start, r.held()
+		l.Rec, l.Asking = rec == recOn, rec == recAsking
 	}
 	return l
 }

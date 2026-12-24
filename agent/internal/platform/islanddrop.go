@@ -4,6 +4,7 @@ package platform
 
 import (
 	"math"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -33,15 +34,28 @@ var islandDevices struct {
 // calls it every few seconds.
 func SetIslandDevices(list []IslandDevice) {
 	islandDevices.Lock()
-	islandDevices.list = slices.Clone(list)
+	changed := !slices.Equal(islandDevices.list, list)
+	if changed {
+		islandDevices.list = slices.Clone(list)
+	}
 	islandDevices.Unlock()
+	if changed && runtime.GOOS == "darwin" {
+		islandCardsChanged() // the open Shelf may be showing targets even without a player
+	}
 }
 
-// currentIslandDevices are the latest drop targets (at most dropMax).
-func currentIslandDevices() []IslandDevice {
+// allIslandDevices is the Shelf's paged list of eligible send targets.
+func allIslandDevices() []IslandDevice {
 	islandDevices.Lock()
 	defer islandDevices.Unlock()
-	return slices.Clone(islandDevices.list[:min(len(islandDevices.list), dropMax)])
+	return slices.Clone(islandDevices.list)
+}
+
+// currentIslandDevices are the drop targets that fit in the Windows panel.
+func currentIslandDevices() []IslandDevice {
+	list := allIslandDevices()
+	n := min(len(list), dropMax)
+	return list[:n:n]
 }
 
 // The drop panel's geometry (logical px).

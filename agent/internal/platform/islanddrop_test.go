@@ -101,11 +101,21 @@ func TestDropLabels(t *testing.T) {
 			t.Errorf("subtitle %+v = %q", c, got)
 		}
 	}
-	SetIslandDevices(make([]IslandDevice, dropMax+3))
+	list := make([]IslandDevice, dropMax+3)
+	list[dropMax].ID = "another"
+	SetIslandDevices(list)
+	defer SetIslandDevices(nil)
 	if n := len(currentIslandDevices()); n != dropMax {
 		t.Fatalf("%d drop targets", n)
 	}
-	SetIslandDevices(nil)
+	all := allIslandDevices()
+	if len(all) != len(list) || all[dropMax].ID != "another" {
+		t.Fatalf("incomplete Shelf targets: %v", all)
+	}
+	all[dropMax].ID = "changed"
+	if allIslandDevices()[dropMax].ID != "another" {
+		t.Fatal("mutating the returned list changed another panel's snapshot")
+	}
 }
 
 // The idle island: the agent's text, else the date and "Nothing playing".
