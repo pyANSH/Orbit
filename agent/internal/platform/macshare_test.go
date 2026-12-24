@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -155,7 +156,7 @@ func show(outs []macKeyOut) string {
 // The Mac's key codes and flags the shortcut tests press.
 const (
 	kCmd, kRCmd, kOpt, kShift, kCtl                  = 0x37, 0x36, 0x3A, 0x38, 0x3B
-	kROpt, kE                                        = 0x3D, 0x0E
+	kROpt, kE, kI                                    = 0x3D, 0x0E, 0x22
 	kC, kV, kQ, kTab, kSpace, kBack, kLeft, kEsc, k4 = 0x08, 0x09, 0x0C, 0x30, 0x31, 0x33, 0x7B, 0x35, 0x15
 	fCmd                                             = macFlagCommand | macDevLCmd
 	fOpt                                             = macFlagOption | macDevLAlt
@@ -192,33 +193,57 @@ func TestMacShortcutsOnWindows(t *testing.T) {
 		{up, kV, fCmd, "-56*"},
 		{fl, kCmd, 0, "-A2*"},
 	})
-	runKeys(t, "Command and Option alone send nothing", win(), true, []keyStep{
-		{fl, kCmd, fCmd, ""}, {fl, kCmd, 0, ""}, {fl, kOpt, fOpt, ""}, {fl, kOpt, 0, ""},
+	runKeys(t, "Option alone taps the matching Windows key on release, Command stays silent", win(), true, []keyStep{
+		{fl, kOpt, fOpt, ""}, {fl, kOpt, 0, "+5B -5B*"},
+		{fl, kROpt, macFlagOption | macDevRAlt, ""}, {fl, kROpt, 0, "+5C -5C*"},
+		{fl, kCmd, fCmd, ""}, {fl, kCmd, 0, ""},
+		{fl, kRCmd, macFlagCommand | macDevRCmd, ""}, {fl, kRCmd, 0, ""},
+	})
+	runKeys(t, "Option never opens Start when another modifier overlaps", win(), true, []keyStep{
+		{fl, kCmd, fCmd, ""}, {fl, kOpt, fCmd | fOpt, ""}, {fl, kOpt, fCmd, ""}, {fl, kCmd, 0, ""},
+		{fl, kOpt, fOpt, ""}, {fl, kCmd, fCmd | fOpt, ""}, {fl, kCmd, fOpt, ""}, {fl, kOpt, 0, ""},
+		{fl, kOpt, fOpt, ""}, {fl, kROpt, fOpt | macDevRAlt, ""},
+		{fl, kOpt, macFlagOption | macDevRAlt, ""}, {fl, kROpt, 0, ""},
+	})
+	runKeys(t, "Option while a letter is down", win(), true, []keyStep{
+		{down, kE, 0, "+45*"}, {fl, kOpt, fOpt, ""}, {fl, kOpt, 0, ""}, {up, kE, 0, "-45*"},
 	})
 	runKeys(t, "Shift goes at once; Control alone sends nothing", win(), true, []keyStep{
 		{fl, kShift, fShift, "+A0*"}, {fl, kShift, 0, "-A0*"}, {fl, kCtl, fCtl, ""}, {fl, kCtl, 0, ""},
 	})
-	runKeys(t, "Control is the Windows key: Control+E is Windows+E", win(), true, []keyStep{
-		{fl, kCtl, fCtl, ""},
-		{down, kE, fCtl, "+5B +45*"},
-		{up, kE, fCtl, "-45*"},
-		{fl, kCtl, 0, "-5B*"},
+	runKeys(t, "Option sends Windows+I and Windows+Tab, including repeats and an early release", win(), true, []keyStep{
+		{fl, kOpt, fOpt, ""},
+		{down, kI, fOpt, "+5B +49*"}, {down, kI, fOpt, "+49*"}, {up, kI, fOpt, "-49*"},
+		{down, kTab, fOpt, "+09*"}, {fl, kOpt, 0, "-5B*"}, {up, kTab, 0, "-09*"},
 	})
-	runKeys(t, "Control+Tab stays the next tab; Control+Option+Esc is Ctrl+Alt+Esc", win(), true, []keyStep{
+	runKeys(t, "Control sends Alt+I, Alt+Tab and Alt+Left", win(), true, []keyStep{
 		{fl, kCtl, fCtl, ""},
-		{down, kTab, fCtl, "+A2 +09*"},
+		{down, kI, fCtl, "+A4 +49*"}, {up, kI, fCtl, "-49*"},
+		{down, kTab, fCtl, "+09*"}, {up, kTab, fCtl, "-09*"},
+		{down, kLeft, fCtl, "+25*"}, {up, kLeft, fCtl, "-25*"},
+		{fl, kCtl, 0, "-A4*"},
+	})
+	runKeys(t, "Control+Option+Esc stays Ctrl+Alt+Esc after switching apps", win(), true, []keyStep{
+		{fl, kCtl, fCtl, ""},
+		{down, kTab, fCtl, "+A4 +09*"},
 		{up, kTab, fCtl, "-09*"},
 		{fl, kOpt, fCtl | fOpt, ""},
-		{down, kEsc, fCtl | fOpt, "+A4 +1B*"},
+		{down, kEsc, fCtl | fOpt, "+A2 +1B*"},
 		{up, kEsc, fCtl | fOpt, "-1B*"},
 		{fl, kOpt, fCtl, "-A2 -A4*"},
 		{fl, kCtl, 0, ""},
 	})
-	runKeys(t, "the right Option key is Alt, never AltGr", win(), true, []keyStep{
-		{fl, kROpt, macFlagOption | macDevRAlt, ""},
-		{down, kE, macFlagOption | macDevRAlt, "+A4 +45*"},
-		{up, kE, macFlagOption | macDevRAlt, "-45*"},
-		{fl, kROpt, 0, "-A4*"},
+	const rightCtrl, rightOpt = macFlagControl | macDevRCtrl, macFlagOption | macDevRAlt
+	runKeys(t, "right Control and Option send Alt and right Win, never AltGr", win(), true, []keyStep{
+		{fl, macCodeRCtrl, rightCtrl, ""}, {fl, kROpt, rightCtrl | rightOpt, ""},
+		{down, kE, rightCtrl | rightOpt, "+A4 +5C +45*"}, {up, kE, rightCtrl | rightOpt, "-45*"},
+		{fl, macCodeRCtrl, rightOpt, "-A4*"}, {fl, kROpt, 0, "-5C*"},
+	})
+	runKeys(t, "Option+I changes to Command+Option+I and back", win(), true, []keyStep{
+		{fl, kOpt, fOpt, ""}, {down, kI, fOpt, "+5B +49*"}, {up, kI, fOpt, "-49*"},
+		{fl, kCmd, fOpt | fCmd, ""}, {down, kI, fOpt | fCmd, "-5B +A0 +A2 +49*"},
+		{up, kI, fOpt | fCmd, "-49*"}, {fl, kCmd, fOpt, "-A0 -A2*"},
+		{down, kI, fOpt, "+5B +49*"}, {up, kI, fOpt, "-49*"}, {fl, kOpt, 0, "-5B*"},
 	})
 	runKeys(t, "Command+Tab: Alt+Tab, held while Command is", win(), true, []keyStep{
 		{fl, kCmd, fCmd, ""},
@@ -242,7 +267,11 @@ func TestMacShortcutsOnWindows(t *testing.T) {
 		{fl, kCmd, fShift, ""},
 		{fl, kShift, 0, "-A0*"},
 	})
-	runKeys(t, "Option+←: a word, Option+Delete: the word before", win(), true, []keyStep{
+	runKeys(t, "Option+Left and Option+Delete keep the Windows key", win(), true, []keyStep{
+		{fl, kOpt, fOpt, ""}, {down, kLeft, fOpt, "+5B +25*"}, {up, kLeft, fOpt, "-25*"},
+		{down, kBack, fOpt, "+08*"}, {up, kBack, fOpt, "-08*"}, {fl, kOpt, 0, "-5B*"},
+	})
+	runKeys(t, "Option+← and Option+Delete still act on words on non-Windows peers", &macKeys{}, true, []keyStep{
 		{fl, kOpt, fOpt, ""},
 		{down, kLeft, fOpt, "+A2 +25*"},
 		{up, kLeft, fOpt, "-25*"},
@@ -312,17 +341,67 @@ func TestMacShortcutsOnWindows(t *testing.T) {
 	// A click with Command held is a click with Ctrl.
 	s := win()
 	runKeys(t, "Command held", s, true, []keyStep{{fl, kCmd, fCmd, ""}})
-	if got := show(s.remap.click()); got != "+A2" {
+	if got := show(s.pointer(sharemouse.EvButton, 0, false)); got != "+A2" {
 		t.Errorf("Command+click: %q", got)
 	}
-	if got := show(s.remap.click()); got != "" {
+	s.pointer(sharemouse.EvButton, 0, true)
+	if got := show(s.pointer(sharemouse.EvButton, 1, false)); got != "" {
 		t.Errorf("a second click: %q", got)
 	}
 	runKeys(t, "Command let go", s, true, []keyStep{{fl, kCmd, 0, "-A2*"}})
+	runKeys(t, "Option pressed during a right drag", s, true, []keyStep{
+		{fl, kOpt, fOpt, ""}, {fl, kOpt, 0, ""},
+	})
+	s.pointer(sharemouse.EvButton, 1, true)
+	runKeys(t, "Option after the drag", s, true, []keyStep{{fl, kOpt, fOpt, ""}, {fl, kOpt, 0, "+5B -5B*"}})
+	for _, c := range []struct {
+		code           uint16
+		flags          uint64
+		press, release string
+	}{{kOpt, fOpt, "+5B", "-5B*"}, {kCtl, fCtl, "+A4", "-A4*"}} {
+		s.event(fl, c.code, c.flags, true)
+		if got := show(s.pointer(sharemouse.EvButton, 0, false)); got != c.press {
+			t.Errorf("modified click sent %q, want %q", got, c.press)
+		}
+		s.pointer(sharemouse.EvButton, 0, true)
+		runKeys(t, "after a click", s, true, []keyStep{{fl, c.code, 0, c.release}})
+		s.event(fl, c.code, c.flags, true)
+		if got := show(s.pointer(sharemouse.EvWheel, 0, false)); got != "" {
+			t.Errorf("scroll sent %q", got)
+		}
+		runKeys(t, "after a scroll", s, true, []keyStep{{fl, c.code, 0, ""}})
+	}
+
+	s.event(fl, kOpt, fOpt, true)
+	s.event(fl, 0x3F, fOpt|macFlagFn, true)
+	s.event(fl, 0x3F, fOpt, true)
+	runKeys(t, "Fn cancels the tap", s, true, []keyStep{{fl, kOpt, 0, ""}})
+	s.event(fl, kOpt, fOpt, true)
+	s.reset()
+	runKeys(t, "capture ended during the tap", s, true, []keyStep{{fl, kOpt, 0, "-A4*"}})
+
+	pc := &shareKeys{ctrlForCmd: true, windows: true}
+	phone := &shareKeys{ctrlForCmd: true}
+	s.setTarget(pc)
+	s.event(fl, kOpt, fOpt, true)
+	s.setTarget(phone)
+	runKeys(t, "pointer crossed to a phone during a tap", s, true, []keyStep{
+		{fl, kOpt, 0, ""}, {fl, kOpt, fOpt, ""}, {fl, kOpt, 0, ""},
+		{fl, kOpt, fOpt, ""}, {down, kTab, fOpt, "+A4 +09*"}, {up, kTab, fOpt, "-09*"},
+	})
+	if got := show(s.setTarget(pc)); got != "-A4" {
+		t.Errorf("leaving the phone released %q, want Alt up", got)
+	}
+	runKeys(t, "back on Windows", s, true, []keyStep{
+		{down, kTab, fOpt, "+5B +09*"}, {up, kTab, fOpt, "-09*"}, {fl, kOpt, 0, "-5B*"},
+	})
 
 	// Not a Windows PC: its own shortcuts aren't sent, the ones every system shares are.
 	other := &macKeys{}
 	runKeys(t, "on Linux or a phone", other, true, []keyStep{
+		{fl, kCmd, fCmd, ""}, {fl, kCmd, 0, ""},
+		{fl, kCtl, fCtl, ""}, {down, kE, fCtl, "+5B +45*"}, {up, kE, fCtl, "-45*"},
+		{down, kTab, fCtl, "-5B +A2 +09*"}, {up, kTab, fCtl, "-09*"}, {fl, kCtl, 0, "-A2*"},
 		{fl, kCmd, fCmd, ""},
 		{fl, kShift, fCmd | fShift, "+A0*"},
 		{down, k4, fCmd | fShift, "+A2 +34*"},
@@ -335,6 +414,8 @@ func TestMacShortcutsOnWindows(t *testing.T) {
 
 	// Another Mac takes every key as it is.
 	runKeys(t, "to another Mac", &macKeys{}, false, []keyStep{
+		{fl, kOpt, fOpt, "+A4*"}, {fl, kOpt, 0, "-A4*"},
+		{fl, kCtl, fCtl, "+A2*"}, {fl, kCtl, 0, "-A2*"},
 		{fl, kCmd, fCmd, "+5B*"},
 		{down, kC, fCmd, "+43*"},
 		{fl, kRCmd, fCmd | macDevRCmd, "+5C*"},
@@ -352,13 +433,114 @@ func TestMacShortcutsOnWindows(t *testing.T) {
 	}
 }
 
+// A thumbnail and its close button both need a normal left click before Alt comes up.
+func TestMacSwitcherClick(t *testing.T) {
+	now := time.Unix(100, 0)
+	f := &sharemouse.HookFilter{Q: sharemouse.NewQueue()}
+	f.Reset(false, false, now)
+	s := macKeys{remap: macRemap{windows: true}}
+	send := func(typ int, code uint16, flags uint64) {
+		out, known := s.event(typ, code, flags, true)
+		if !known || len(out) != 0 && !macFeedKeys(f, out, now) {
+			t.Fatalf("key %x fell through to the Mac", code)
+		}
+	}
+	send(macEvFlagsChanged, kCmd, fCmd)
+	send(macEvKeyDown, kTab, fCmd)
+	send(macEvKeyUp, kTab, fCmd)
+	for _, up := range []bool{false, true} {
+		mods := s.pointer(sharemouse.EvButton, 0, up)
+		if len(mods) != 0 {
+			t.Errorf("the click changed modifiers before the hook filter: %s", show(mods))
+		}
+		macFeedKeys(f, mods, now)
+		if !f.Mouse(sharemouse.Event{Kind: sharemouse.EvButton, B: 1, Up: up}, false, now) {
+			t.Fatal("click fell through to the Mac")
+		}
+	}
+	send(macEvFlagsChanged, kCmd, 0)
+	want := []sharemouse.Event{
+		{Kind: sharemouse.EvKey, K: key(kOpt)},
+		{Kind: sharemouse.EvKey, K: key(kTab)},
+		{Kind: sharemouse.EvKey, K: key(kTab), Up: true},
+		{Kind: sharemouse.EvButton, B: 1},
+		{Kind: sharemouse.EvButton, B: 1, Up: true},
+		{Kind: sharemouse.EvKey, K: key(kOpt), Up: true},
+	}
+	got, over := f.Q.Take(nil, now)
+	if over || !slices.Equal(got, want) {
+		t.Fatalf("expected Alt held through the click, queued %+v", got)
+	}
+	send(macEvFlagsChanged, kCtl, fCtl)
+	send(macEvFlagsChanged, kOpt, fCtl|fOpt)
+	send(macEvKeyDown, kEsc, fCtl|fOpt)
+	if f.ChordAt().IsZero() {
+		t.Fatal("Control+Option+Esc stopped working after the switcher click")
+	}
+}
+
+func TestMacSwitcherClickModifiers(t *testing.T) {
+	const down, up, fl = macEvKeyDown, macEvKeyUp, macEvFlagsChanged
+	click := func(s *macKeys, want string) {
+		t.Helper()
+		if got := show(s.pointer(sharemouse.EvButton, 0, false)); got != want {
+			t.Errorf("left down sent %q, want %q", got, want)
+		}
+		if got := show(s.pointer(sharemouse.EvButton, 0, true)); got != "" {
+			t.Errorf("left up sent %q", got)
+		}
+	}
+	for _, c := range []struct {
+		code           uint16
+		flag           uint64
+		press, release string
+	}{
+		{kCmd, fCmd, "+A4 +09*", "-A4*"},
+		{kCtl, fCtl, "+A4 +09*", "-A4*"},
+		{kOpt, fOpt, "+5B +09*", "-5B*"},
+	} {
+		s := &macKeys{remap: macRemap{windows: true}}
+		runKeys(t, "switch backwards", s, true, []keyStep{
+			{fl, c.code, c.flag, ""}, {fl, kShift, c.flag | fShift, "+A0*"},
+			{down, kTab, c.flag | fShift, c.press}, {up, kTab, c.flag | fShift, "-09*"},
+			{fl, kShift, c.flag, "-A0*"},
+		})
+		click(s, "") // close one thumbnail
+		click(s, "") // close another
+		runKeys(t, "Tab again, repeat, release", s, true, []keyStep{
+			{down, kTab, c.flag, "+09*"}, {down, kTab, c.flag, "+09*"}, {up, kTab, c.flag, "-09*"},
+			{fl, c.code, 0, c.release},
+		})
+	}
+
+	s := &macKeys{}
+	s.setTarget(&shareKeys{windows: true})
+	tab := []keyStep{{fl, kCmd, fCmd, ""}, {down, kTab, fCmd, "+A4 +09*"}, {up, kTab, fCmd, "-09*"}}
+	runKeys(t, "Command+Tab", s, true, tab)
+	click(s, "")
+	runKeys(t, "a new Command shortcut takes over", s, true, []keyStep{
+		{down, kQ, fCmd, "+73*"}, {up, kQ, fCmd, "-73*"},
+	})
+	click(s, "-A4 +A2") // Command+Q also uses Alt, but a click after it is a normal Command+click
+	runKeys(t, "release and press Command again", s, true, []keyStep{{fl, kCmd, 0, "-A2*"}, {fl, kCmd, fCmd, ""}})
+	click(s, "+A2")
+	runKeys(t, "release Command", s, true, []keyStep{{fl, kCmd, 0, "-A2*"}})
+
+	runKeys(t, "Command+Tab before changing device", s, true, tab)
+	if got := show(s.setTarget(&shareKeys{ctrlForCmd: true})); got != "-A4" {
+		t.Errorf("leaving Windows sent %q, want Alt up", got)
+	}
+	click(s, "+A2")
+	runKeys(t, "release on new device", s, true, []keyStep{{fl, kCmd, 0, "-A2*"}})
+}
+
 // The whole key path of the event tap: macOS events through macKeys and the real HookFilter into the queue.
 func TestMacKeysThroughTheFilter(t *testing.T) {
 	q := sharemouse.NewQueue()
 	f := &sharemouse.HookFilter{Q: q}
 	now := time.Unix(100, 0)
 	f.Reset(false, false, now)
-	var s macKeys
+	s := macKeys{remap: macRemap{windows: true}}
 	feed := func(typ int, code uint16, flags uint64) bool {
 		outs, known := s.event(typ, code, flags, true)
 		if !known || len(outs) == 0 {
@@ -374,6 +556,9 @@ func TestMacKeysThroughTheFilter(t *testing.T) {
 		flags   uint64
 		swallow bool
 	}{
+		{macEvFlagsChanged, kOpt, macFlagOption, true}, // keyboard without left/right bits
+		{macEvFlagsChanged, kOpt, 0, true},
+		{macEvFlagsChanged, kOpt, 0, false}, // unmatched release stays local
 		{macEvFlagsChanged, 0x37, cmdOn, true},
 		{macEvKeyDown, 0x08, cmdOn, true},
 		{macEvKeyUp, 0x08, cmdOn, true},
@@ -394,6 +579,8 @@ func TestMacKeysThroughTheFilter(t *testing.T) {
 		t.Fatal("overflow")
 	}
 	want := []sharemouse.Event{
+		{Kind: sharemouse.EvKey, K: sharemouse.Key{VK: 0x5B, Scan: 0x5B, Ext: true}},
+		{Kind: sharemouse.EvKey, K: sharemouse.Key{VK: 0x5B, Scan: 0x5B, Ext: true}, Up: true},
 		{Kind: sharemouse.EvKey, K: key(0x3B)},
 		{Kind: sharemouse.EvKey, K: key(0x08)},
 		{Kind: sharemouse.EvKey, K: key(0x08), Up: true},

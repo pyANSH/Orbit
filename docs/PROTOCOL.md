@@ -6694,10 +6694,17 @@ passes and the mouse comes back (as `chord`), as it does when the tap's port goe
 **Keys.** macOS key codes go as Windows virtual keys + scan codes by key position (`macShareKeys`): Command = the
 Windows key, Option = Alt, Control = Ctrl, left and right apart (the flags-changed event's device bits; keyboards
 without them toggle), Help = Insert, Caps Lock a press per toggle. Not sent: Fn / Globe, keypad Clear, the JIS
-keys. Control+Option+Esc is Ctrl+Alt+Esc. When the mouse is on anything but a Mac (`ShareTargetOS`; unknown counts
-as not a Mac), Command followed by a letter, digit, punctuation or Return goes as Ctrl (Command+C / V / X / A / Z:
-copy, paste, cut, select all, undo; `macCtrlShortcuts`), decided at that key and kept until Command is let go;
-Command with anything else, or alone, stays the Windows key.
+keys. Control+Option+Esc is Ctrl+Alt+Esc. For targets other than a Mac, `macRemap` translates shortcuts when the
+next key or click arrives. Command+C sends Ctrl+C and Command+Tab sends Alt+Tab.
+
+On a Windows PC, either Option key sends the corresponding Windows key. Option+I sends Windows+I and Option+Tab
+sends Windows+Tab. Either Control key sends left Alt, so Control+Tab sends Alt+Tab. The same mapping applies to
+arrows, Delete and clicks. Shortcuts that include Command keep their own translations. Releasing Option alone
+sends a single Windows key press and release to toggle Start. Other keys, clicks, drags, scrolling, gestures
+or a change of target cancel that tap. Command and Control alone send nothing.
+
+On Linux and Android, Option still sends Alt and Control sends the Windows key by default. Control+Tab sends
+Ctrl+Tab. Option alone sends nothing.
 
 **Coming back** restores the pointer first, on every path (`stop`, a capture that fails, the server's
 `SetPointer`): shown, reconnected, warped to the point the machine chose. `ShareHealth`: `locked` as above, `admin`

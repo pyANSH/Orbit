@@ -5,17 +5,16 @@ package platform
 import "orbit/internal/sharemouse"
 
 // A Mac's shortcuts on a PC that isn't a Mac (PROTOCOL 51.3a). The person's hands know the Mac's keys: Command+C,
-// Command+← for the start of the line, Option+← for a word, Command+Tab for the next app, Command+Shift+4 for a
+// Command+← for the start of the line, Command+Tab for the next app, Command+Shift+4 for a
 // picture of part of the screen. Sent key for key, half of those do something else on Windows (Windows key + ←
 // snaps the window, Alt + ← goes a page back). So while the mouse is on such a PC, each shortcut goes over as what
 // does the same thing there.
 //
-// How: the Mac's modifier keys stand for the other system's, the left and the right key of each alike. Command is
-// Ctrl (Command+N is Ctrl+N), Option is Alt, Control is the Windows key (Control+E is Windows+E), Shift is Shift.
+// Command usually sends Ctrl. On Windows, Option sends the Windows key and Control sends Alt.
+// Other remapped targets keep Option as Alt and Control as the Windows key.
 // Shift goes at once (a game holds it). Command, Option and Control wait for the key or the click they are held
 // for, because what they stand for can depend on it: Command is Alt for Command+Tab, the Windows key for
-// Command+Shift+3, nothing for Command+← (Home alone). Pressed and let go alone they send nothing: no Start menu,
-// no menu bar lighting up.
+// Command+Shift+3, nothing for Command+← (Home alone). Only Option alone on Windows opens Start.
 
 // The other system's modifiers a Mac modifier can stand for.
 const (
@@ -35,7 +34,7 @@ const (
 	pCount
 )
 
-// macRemapDefault is what each Mac modifier stands for when no rule says otherwise.
+// macRemapDefault is the mapping for non-Windows targets.
 var macRemapDefault = [pCount]uint8{pShift: wShift, pCtrl: wWin, pOpt: wAlt, pCmd: wCtrl}
 
 // macRule is one shortcut: the Mac modifiers held (exactly these of Command, Option, Control), the key, and what
@@ -115,11 +114,6 @@ var macRules = []macRule{
 	{cmd: true, shift: shiftHeld, vk: '5', act: sharemouse.GScreenClip, win: true},             // the screenshot tools
 	{cmd: true, ctrl: true, shift: shiftHeld, vk: '3', mods: wWin, key: mkPrtSc, win: true},    // the whole screen, to the clipboard
 	{cmd: true, ctrl: true, shift: shiftHeld, vk: '4', act: sharemouse.GScreenClip, win: true}, // a part, to the clipboard
-
-	// Desktops.
-	{ctrl: true, shift: shiftNot, vk: mkLeft, mods: wCtrl | wWin, key: mkLeft, win: true},   // the desktop to the left
-	{ctrl: true, shift: shiftNot, vk: mkRight, mods: wCtrl | wWin, key: mkRight, win: true}, // the desktop to the right
-	{ctrl: true, shift: shiftNot, vk: mkUp, mods: wWin, key: mkTab, win: true},              // every window
 }
 
 // macWinKeys: a Windows virtual key as the key every device takes (its scan code, extended or not).
@@ -170,12 +164,18 @@ type macRemap struct {
 	as      [pCount]uint8          // what each modifier that is down stands for now (0: nothing yet)
 	sent    [wKinds]sharemouse.Key // the modifier keys down over there (VK 0: up)
 	keys    map[uint16]macHeld     // the keys down, by Mac key code
+	tabLast bool                   // Tab was the last non-modifier pressed, even if it has come up
 }
 
 func (r *macRemap) down(kind int) bool { return r.left[kind] || r.right[kind] }
 
 // rule finds the shortcut for the key vk with the modifiers held now.
 func (r *macRemap) rule(vk uint16) *macRule {
+	// Windows takes Option and Control literally as Win and Alt, including Tab, arrows
+	// and Delete. Keep the special Command shortcuts and the Control+Option+Esc exit.
+	if r.windows && !r.down(pCmd) && r.down(pOpt) != r.down(pCtrl) {
+		return nil
+	}
 	for i := range macRules {
 		m := &macRules[i]
 		if m.vk != vk || m.cmd != r.down(pCmd) || m.opt != r.down(pOpt) || m.ctrl != r.down(pCtrl) || m.win && !r.windows {
@@ -191,10 +191,14 @@ func (r *macRemap) rule(vk uint16) *macRule {
 
 // plain: every modifier that is down stands for its usual key.
 func (r *macRemap) plain() {
+	defaults := macRemapDefault
+	if r.windows {
+		defaults[pOpt], defaults[pCtrl] = wWin, wAlt
+	}
 	for kind := range r.as {
 		r.as[kind] = 0
 		if r.down(kind) {
-			r.as[kind] = macRemapDefault[kind]
+			r.as[kind] = defaults[kind]
 		}
 	}
 }
@@ -238,7 +242,7 @@ func (r *macRemap) apply(out []macKeyOut) []macKeyOut {
 	return out
 }
 
-// modifierKey is the key pressed over there for one modifier: the left one, but the right Shift is the right Shift.
+// Preserve the side of Shift and of Option mapped to the Windows key.
 // Never the right Alt: on many Windows layouts that is AltGr, Ctrl and Alt at once.
 func (r *macRemap) modifierKey(w uint8) sharemouse.Key {
 	switch w {
@@ -251,6 +255,10 @@ func (r *macRemap) modifierKey(w uint8) sharemouse.Key {
 		return macWinKeys[mkLCtrl]
 	case wAlt:
 		return macWinKeys[mkLAlt]
+	case wWin:
+		if r.windows && r.as[pOpt]&w != 0 && r.right[pOpt] && !r.left[pOpt] {
+			return macWinKeys[mkRWin]
+		}
 	}
 	return macWinKeys[mkLWin]
 }
@@ -312,6 +320,7 @@ func (r *macRemap) key(code uint16, k sharemouse.Key, up bool) []macKeyOut {
 	if r.keys == nil {
 		r.keys = map[uint16]macHeld{}
 	}
+	r.tabLast = k.VK == mkTab
 	m := r.rule(k.VK)
 	if m == nil {
 		r.plain()
@@ -329,9 +338,13 @@ func (r *macRemap) key(code uint16, k sharemouse.Key, up bool) []macKeyOut {
 	return lastReal(append(out, macKeyOut{K: to}))
 }
 
-// click: a mouse button is about to go down. Command, Option and Control held for it become Ctrl, Alt and the
-// Windows key now (Command+click opens a link in a new tab and picks several files, as Ctrl+click does there).
+// A click uses the same modifier mapping as an ordinary key. Command+click sends Ctrl+click.
 func (r *macRemap) click() []macKeyOut {
+	// The Windows switcher stays open after Tab comes up. Turning Command back into
+	// Ctrl would release Alt and dismiss it before the click reached the thumbnail.
+	if r.windows && r.tabLast && r.as[pCmd] == wAlt {
+		return nil
+	}
 	r.plain()
 	return r.apply(nil)
 }

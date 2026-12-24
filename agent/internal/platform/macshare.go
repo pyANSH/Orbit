@@ -168,12 +168,29 @@ type macKeyOut struct {
 
 // macKeys turns one capture's macOS key events into sharemouse keys. Used on the tap thread only.
 type macKeys struct {
-	held  [128]bool // modifier key codes down (for keyboards without left/right bits)
-	remap macRemap  // the Mac's shortcuts as the other system's (macremap.go), when the mouse is not on a Mac
+	held     [128]bool  // modifier key codes down (for keyboards without left/right bits)
+	remap    macRemap   // the Mac's shortcuts as the other system's (macremap.go), when the mouse is not on a Mac
+	startTap uint16     // Option key waiting for its matching release
+	target   *shareKeys // the device currently receiving input
+	buttons  uint32     // mouse buttons held during capture
 }
 
 // reset forgets every key (the capture lets everything through now).
 func (s *macKeys) reset() { *s = macKeys{remap: macRemap{windows: s.remap.windows}} }
+
+// A hop to a phone and back keeps the same capture. The previous device released its
+// modifiers on departure. Clear them in the filter too, then translate the next chord
+// from the physical keys still down using the new target's mapping.
+func (s *macKeys) setTarget(target *shareKeys) []macKeyOut {
+	if s.target == target {
+		return nil
+	}
+	s.startTap = 0
+	s.target = target
+	s.remap.windows = target != nil && target.windows
+	s.remap.as = [pCount]uint8{}
+	return s.remap.apply(nil)
+}
 
 // Event types (CGEventTypes.h).
 const (
@@ -186,6 +203,11 @@ const (
 // CGEventFlags). remap: the mouse is not on a Mac, so the Mac's shortcuts go over as that system's (macremap.go);
 // to another Mac every key goes as it is. known false: a key that is never sent (it is swallowed while away).
 func (s *macKeys) event(typ int, code uint16, flags uint64, remap bool) (out []macKeyOut, known bool) {
+	// Only an uninterrupted press and release can open Start. Even a key we swallow (Fn, for
+	// example) cancels it. Check flags too, as a modifier can be held before capture starts.
+	tap := s.startTap
+	s.startTap = 0
+	const modifiers = macFlagCommand | macFlagControl | macFlagOption | macFlagShift | macFlagFn
 	up, seen := typ == macEvKeyUp, false
 	if typ == macEvFlagsChanged {
 		if code == macCodeCaps { // Caps Lock: macOS says only that it toggled; the device gets a press
@@ -195,6 +217,11 @@ func (s *macKeys) event(typ int, code uint16, flags uint64, remap bool) (out []m
 		if code < uint16(len(s.held)) {
 			seen = s.held[code]
 			down := macModifierDown(code, flags, seen)
+			if remap && s.remap.windows && (code == macCodeLOpt || code == macCodeROpt) &&
+				down && flags&modifiers == macFlagOption && s.held == [128]bool{} &&
+				len(s.remap.keys) == 0 && s.buttons == 0 {
+				s.startTap = code
+			}
 			s.held[code] = down
 			up = !down
 		}
@@ -207,9 +234,31 @@ func (s *macKeys) event(typ int, code uint16, flags uint64, remap bool) (out []m
 	case !remap:
 		return []macKeyOut{{K: k, Up: up, Real: true}}, true
 	case typ == macEvFlagsChanged:
-		return s.remap.modifier(code, !up, seen), true
+		out = s.remap.modifier(code, !up, seen)
+		if tap != 0 && tap == code && up && seen && flags&modifiers == 0 && len(out) == 0 {
+			k = macWinKeys[mkLWin]
+			if code == macCodeROpt {
+				k = macWinKeys[mkRWin]
+			}
+			return []macKeyOut{{K: k}, {K: k, Up: true, Real: true}}, true
+		}
+		return out, true
 	}
 	return s.remap.key(code, k, up), true
+}
+
+// A click or scroll cancels a standalone tap. Only a button press sends modifiers.
+func (s *macKeys) pointer(kind sharemouse.Kind, number uint32, up bool) []macKeyOut {
+	s.startTap = 0
+	if kind != sharemouse.EvButton {
+		return nil
+	}
+	if up {
+		s.buttons &^= 1 << number
+		return nil
+	}
+	s.buttons |= 1 << number
+	return s.remap.click()
 }
 
 // macFeedKeys hands translated keys to the hook filter in order; the answer (true = swallow the event macOS gave)
@@ -236,8 +285,8 @@ var shareTarget atomic.Pointer[shareKeys]
 type shareKeys struct{ ctrlForCmd, windows bool }
 
 // ShareTargetKeys tells a Mac's capture how its keys go to the device the mouse is on now (the pair's
-// compat.ShareMouse, server/peer_pc.go): ctrlForCmd, Command becomes Ctrl for the macCtrlShortcuts (the device isn't
-// a Mac); windows, the device is a Windows PC (its own shortcuts: the screenshot keys, the desktops). Other systems
+// compat.ShareMouse, server/peer_pc.go): ctrlForCmd enables shortcut translation to a non-Mac target.
+// Windows uses its own Option and Control mapping and screenshot shortcuts. Other systems
 // ignore it.
 func ShareTargetKeys(ctrlForCmd, windows bool) {
 	shareTarget.Store(&shareKeys{ctrlForCmd: ctrlForCmd, windows: windows})
@@ -246,7 +295,7 @@ func ShareTargetKeys(ctrlForCmd, windows bool) {
 // ShareTargetUnknown forgets the device: Command becomes Ctrl, as for most of the owner's devices.
 func ShareTargetUnknown() { shareTarget.Store(nil) }
 
-// shareTargetWindows: the mouse is on a Windows PC (its own shortcuts: the screenshot keys, the desktops).
+// shareTargetWindows: the mouse is on a Windows PC.
 func shareTargetWindows() bool {
 	k := shareTarget.Load()
 	return k != nil && k.windows

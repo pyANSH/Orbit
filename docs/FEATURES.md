@@ -448,8 +448,9 @@ so at the top. Windows, macOS and Linux each share their own mouse and keyboard 
   desktops that allow input capture); on a Wayland desktop that doesn't, **Ctrl+Alt and an arrow key** move it to the
   device on that side, and the page says so instead.
 
-- A Mac's keyboard on a Windows PC: Command is Ctrl, Option is Alt, Control is the Windows key; Command+Shift+4 opens
-  the snipping overlay [Mac → Windows].
+- Tap either Option key to open or close Start on a Windows PC. Option+I sends Windows+I and Option+Tab sends
+  Windows+Tab. Control acts as Alt. Control+Tab and Command+Tab both send Alt+Tab. Command+C copies and
+  Command+Shift+4 opens the snipping overlay [Mac → Windows].
 - UAC prompts and windows run as administrator on a Windows PC, once its admin password was typed on the page (Orbithread
   keeps a key made from it, not the password); without it the mouse comes home while one is open [PC → Windows].
 - **Pointer size**: one slider makes the mouse pointer bigger on this PC, your other Windows PCs and your Android phones
