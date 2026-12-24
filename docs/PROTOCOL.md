@@ -6556,9 +6556,11 @@ goes away.)
   `PointerWake`) | `ask` (that PC asks its person first) | `refused` (that PC said no or has `accept` off).
 - `now`: the id of the device the mouse is on, `""` while it is here.
 
-`GET` also has `pointer`, 51.2a.
+`GET` also has `pointer`, 51.2a, and `scroll`: how far this PC's mouse scrolls on the other devices, in percent (25 …
+400, 100 unless set; `bad` otherwise). It multiplies the notches of every `wheel` this PC sends, to phones too; what
+other PCs send here, and scrolling on this PC, stay as they are.
 
-`PUT` body: any of `{clipboard, accept, places, pointer}`. `places` replaces the whole arrangement (`[]` unplaces all).
+`PUT` body: any of `{clipboard, accept, places, pointer, scroll}`. `places` replaces the whole arrangement (`[]` unplaces all).
 Answer: 200 with the `GET` body, or 400 `{"error": "<sentence>", "code": …}`:
 
 | code | when |
@@ -6664,7 +6666,10 @@ macOS's pointer speed and acceleration) × the pixels per point of the display t
 carried. The pointer is parked (`CGWarpMouseCursorPosition`), disconnected from the mouse
 (`CGAssociateMouseAndMouseCursorPosition(false)`) and hidden (`CGDisplayHideCursor`); should it move anyway it is put
 back on the park point (at most every 30 ms). Buttons 1–3 and the wheel go over (a trackpad's fractional lines
-from the fixed-point deltas; Quartz's horizontal axis is negated into Windows' sign); back / forward buttons and
+from the fixed-point deltas; Quartz's horizontal axis is negated into Windows' sign). An event marked continuous
+counts as smooth scrolling only with a scroll or momentum phase, which a trackpad and a Magic Mouse always give: mouse
+software (Logi Options+) marks a wheel's steps continuous without one, and each of their lines is a whole notch. Programs
+that smooth scrolling on the Mac (Mos) come after this tap and add nothing here. Back / forward buttons and
 trackpad gestures are swallowed and not sent; media keys from Apple keyboards (system-defined events) stay on the
 Mac. Orbithread's own posted events (`kCGEventSourceUnixProcessID` = Orbithread) count as injected. If macOS disables the tap
 (`kCGEventTapDisabledByTimeout` / `ByUserInput`) it is turned on again once; a second time within 10 s everything

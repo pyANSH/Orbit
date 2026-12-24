@@ -31,7 +31,7 @@ var settingForbid = []struct{ prefix, why string }{
 	// what lets another device see or control this PC
 	{"shareMouse.accept", whyControl}, {"features.screen", whyControl}, {"features.remote", whyControl}, {"features.sharemouse", whyControl},
 	{"shareMouse.places", whyThisPC}, {"shareMouse.spots", whyThisPC}, {"shareMouse.layouts", whyThisPC}, {"shareMouse.sound", whyThisPC},
-	{"shareMouse.soundVol", whyThisPC}, {"shareMouse.admin", whySecret}, {"shareMouse.micOff", whyControl}, {"shareMouse.wifi", whyThisPC},
+	{"shareMouse.soundVol", whyThisPC}, {"shareMouse.admin", whySecret}, {"shareMouse.micOff", whyControl}, {"shareMouse.wifi", whyThisPC}, {"shareMouse.scroll", whyThisPC},
 }
 
 const (

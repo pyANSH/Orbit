@@ -455,6 +455,8 @@ so at the top. Windows, macOS and Linux each share their own mouse and keyboard 
 - **Pointer size**: one slider makes the mouse pointer bigger on this PC, your other Windows PCs and your Android phones
   while they are connected. A device that disconnects goes back to its own size within seconds, and **Use own sizes**
   does that for all of them. The size set in Windows itself is never overwritten [Windows, Android].
+- **Scroll speed**: one slider sets how far this PC's mouse scrolls on your other devices. Scrolling here stays as it
+  is [PC, Mac].
 - While the mouse is on a PC whose sound plays here, the volume keys turn only that sound up and down [Mac].
 - A program recording on a PC whose sound plays here, a call or a dictation, hears this PC's microphone while it
   records, up to 15 s after; a notification says so once. `shareMouse.micOff` in config.json turns it off [PC ↔ PC].

@@ -126,6 +126,13 @@ export function setPointer(n: number) {
   put({ pointer: n });
 }
 
+// setScroll: how far this PC's mouse scrolls on the other devices, in percent.
+export function setScroll(n: number) {
+  if (!sm.share) return;
+  sm.share = { ...sm.share, scroll: n };
+  put({ scroll: n });
+}
+
 // setOption: "clipboard", "accept" or "bright".
 export function setOption(k: 'clipboard' | 'accept' | 'bright', v: boolean) {
   if (!sm.share) return;

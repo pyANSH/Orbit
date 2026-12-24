@@ -165,6 +165,7 @@ type shareState struct {
 	tiles   map[string]sharemouse.Size
 	needs   shareNeedsState   // what the person must allow first (sharemouse_needs.go)
 	ptr     sharePointerState // one pointer size on every device (sharepointer.go)
+	scroll  atomic.Int32      // ShareMouse.Scroll: read under the machine's lock, where the settings aren't asked for
 }
 
 func (s *Server) smState() *shareState {
@@ -447,8 +448,20 @@ type smView struct {
 	Bright bool `json:"bright"`
 	// Pointer: the pointer's size on every connected device (sharepointer.go), 1..15; 0: each device's own.
 	Pointer int `json:"pointer"`
+	// Scroll: how far this PC's mouse scrolls on the other devices, in percent (shareScrollMin..shareScrollMax).
+	Scroll int `json:"scroll"`
 	// WiFi: "on" | "off", only on a Mac: AirDrop's direct link goes off while a mouse is shared (sharewifi.go).
 	WiFi string `json:"wifi,omitempty"`
+}
+
+// How far this PC's mouse may scroll on the other devices, in percent of what it does by itself.
+const shareScrollMin, shareScrollMax = 25, 400
+
+func shareScrollPercent(c config.Config) int {
+	if n := c.ShareMouse.Scroll; n != 0 {
+		return min(max(n, shareScrollMin), shareScrollMax)
+	}
+	return 100
 }
 
 func (s *Server) shareCan() bool { return s.opt.Demo || s.smState().host.Supported() }
@@ -462,6 +475,7 @@ func (s *Server) smView() smView {
 		Back: s.shareBackKey(), How: platform.ShareHowEdge, Needs: []platform.ShareNeed{}, Screens: []shareScreenJSON{}, Devices: []shareDeviceJSON{}}
 	v.Bright = !cfg.ShareMouse.BrightOff
 	v.Pointer = s.sharePointerChosen()
+	v.Scroll = shareScrollPercent(cfg)
 	if !v.Can {
 		return v
 	}
@@ -579,6 +593,7 @@ func (s *Server) putShareMouse(w http.ResponseWriter, r *http.Request) {
 		Accept    *bool               `json:"accept"`
 		Bright    *bool               `json:"bright"`
 		Pointer   *int                `json:"pointer"` // 1..15, or 0: each device's own size (sharepointer.go)
+		Scroll    *int                `json:"scroll"`  // percent
 		Places    *[]sharemouse.Place `json:"places"`
 		Spots     *[]shareSpotJSON    `json:"spots"`
 		Screens   *[]sharePointAt     `json:"screens"`
@@ -591,6 +606,10 @@ func (s *Server) putShareMouse(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Pointer != nil && (*in.Pointer < 0 || *in.Pointer > platform.PointerSizeMax) {
 		shareRefuse(w, sharemouse.CodeBad, "That pointer size doesn't exist.")
+		return
+	}
+	if in.Scroll != nil && (*in.Scroll < shareScrollMin || *in.Scroll > shareScrollMax) {
+		shareRefuse(w, sharemouse.CodeBad, "That scroll speed doesn't exist.")
 		return
 	}
 	if in.Screens != nil { // this PC's own screens were dragged: nothing else comes with that
@@ -680,6 +699,9 @@ func (s *Server) putShareMouse(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.Pointer != nil {
 			s.sharePointerSet(c, *in.Pointer)
+		}
+		if in.Scroll != nil {
+			c.ShareMouse.Scroll = *in.Scroll
 		}
 		if in.Sound != nil {
 			c.ShareMouse.Sound = pcSoundCheck(*c, *in.Sound)
@@ -796,6 +818,7 @@ func (s *Server) shareReconcile(ctx context.Context, kicked bool) {
 		s.sharePointerApply()
 	}()
 	cfg := s.cfg.Get()
+	st.scroll.Store(int32(shareScrollPercent(cfg)))
 	why := ""
 	switch {
 	case !cfg.ShareMouse.On || !st.host.Supported() || s.opt.Demo:
@@ -891,7 +914,7 @@ func (s *Server) shareReconcile(ctx context.Context, kicked bool) {
 			continue
 		}
 		toPhone = toPhone || d.phone
-		t := sharemouse.Target{Link: l, Sink: osSink{Sink: sink, keys: shareKeys(d.dev)}, State: state}
+		t := sharemouse.Target{Link: l, Sink: osSink{Sink: sink, keys: shareKeys(d.dev), scroll: &st.scroll}, State: state}
 		if pc, ok := sink.(*pcLink); ok && state == "ask" {
 			t.Knock = pc.knock
 		}

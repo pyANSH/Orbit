@@ -161,6 +161,8 @@ type ShareMouse struct {
 	// BrightOff: the brightness keys only ever dim this PC's built-in screen, as without Orbit. Off (the default):
 	// they act on the screen the pointer is on (server/sharebright.go).
 	BrightOff bool `json:"brightOff,omitempty"`
+	// Scroll: how far this PC's mouse scrolls on the device it is on, in percent (0: 100). Its scrolling here stays.
+	Scroll int `json:"scroll,omitempty"`
 	// WiFi (a Mac only): Orbit switches AirDrop's direct link off while a mouse is shared, so the Wi-Fi doesn't leave its
 	// channel twice a second. Off (the default) until the person allows it once (server/sharewifi.go).
 	WiFi bool `json:"wifi,omitempty"`
@@ -989,7 +991,7 @@ func Memory(c Config) *Store {
 		c.Island.newLook()
 	}
 	if sm := c.ShareMouse; !sm.On && !sm.Clipboard && !sm.Accept && sm.Places == nil && sm.Spots == nil && sm.Layouts == nil && sm.Sound == nil &&
-		!sm.BrightOff && !sm.WiFi && sm.Dim == nil && sm.Admin == nil && sm.SoundVol == nil {
+		!sm.BrightOff && !sm.WiFi && sm.Scroll == 0 && sm.Dim == nil && sm.Admin == nil && sm.SoundVol == nil {
 		c.ShareMouse = defaults().ShareMouse
 	}
 	c.fillDefaults(false)
