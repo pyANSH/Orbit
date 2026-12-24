@@ -35,7 +35,7 @@ func TestInputDisplaysKept(t *testing.T) {
 	}
 	m := mons[len(mons)-1]
 	keep(time.Now())
-	inputState.displays[0].bounds.X = 9999 // displayOf finds a lone display by its place too
+	inputState.displays = nil // not fake: displayOf finds a display by its place alone too, and a lone one is always at 0, 0
 	if d, err := inputDisplayOf(m); err != nil || d.pixW != m.Width || d.pixH != m.Height {
 		t.Errorf("a monitor that came since: got %+v, %v", d, err)
 	}
