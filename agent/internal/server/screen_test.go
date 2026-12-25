@@ -15,6 +15,7 @@ import (
 
 	"orbit/internal/auth"
 	"orbit/internal/config"
+	"orbit/internal/model"
 	"orbit/internal/platform"
 )
 
@@ -392,5 +393,32 @@ func TestRemoteFeatureOffRefusesPhoneInput(t *testing.T) {
 	f.cfg.Update(func(c *config.Config) error { c.Modules.Remote = true; return nil })
 	if w := input(phonePeer, "", `{"events":[{"t":"click"}]}`); w.Code != 200 {
 		t.Fatalf("click with remote on: %d %s", w.Code, w.Body)
+	}
+}
+
+// A display that sleeps is turned on for a viewer that may see it, before anything is asked of it; "wake" sent to
+// this PC itself does the same.
+func TestScreenWakesTheDisplay(t *testing.T) {
+	oAsleep, oWake := displayAsleep, wakeDisplay
+	t.Cleanup(func() { displayAsleep, wakeDisplay = oAsleep, oWake })
+	asleep, woke := true, 0
+	displayAsleep = func() bool { return asleep }
+	wakeDisplay = func() error { asleep = false; woke++; return nil }
+	stubBanner(t)
+	stubConsent(t, true)
+	f := newShareFeat(t, &fakeScreen{})
+
+	if w := as(phonePeer, f.srv.screenInfo, "GET", "/api/screen/info", "", nil); w.Code != 200 || woke != 1 {
+		t.Fatalf("info: %d, woke %d", w.Code, woke)
+	}
+	asleep = true
+	if w := as(phonePeer, f.srv.screenSession, "POST", "/api/screen/session", `{"monitor":0,"control":true}`, nil); w.Code != 200 || woke != 2 {
+		t.Fatalf("session: %d, woke %d", w.Code, woke)
+	}
+	if as(phonePeer, f.srv.screenInfo, "GET", "/api/screen/info", "", nil); woke != 2 {
+		t.Error("a display that is on was woken")
+	}
+	if res, _, aerr := f.srv.runLocal(model.ActionRequest{Action: model.ActWake}); aerr != nil || !res.OK || woke != 3 {
+		t.Errorf("wake: %+v %+v, woke %d", res, aerr, woke)
 	}
 }

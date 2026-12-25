@@ -194,7 +194,7 @@ Unknown action `400`; action not supported here `501`; execution failed `500 {"e
 | `cancel` | `shutdown.exe /a` (abort a delayed shutdown/restart) | no |
 | `mute` `volume_down` `volume_up` `play_pause` `next` `previous` | media virtual keys via `SendInput` | no |
 | `custom:<id>` | user-defined command from config `commands` (never from the network) | no |
-| `wake` | **client-side**: Wake-on-LAN magic packet (see 4.2) | no |
+| `wake` | **client-side**: Wake-on-LAN magic packet (see 4.2). Sent to the PC itself: its screen turns on | no |
 | `coding_on` `coding_off` | Coding mode on or off by hand (53.2); `value` minutes (1–1440) or `until` `"HH:MM"`; Windows and macOS, only while the feature `coding` is on | no |
 
 Clients MUST confirm destructive actions (dialog, "tap again", or hold) before sending.
@@ -590,6 +590,7 @@ when the popup can't be created. The popup is hidden from screen capture, like t
 
 ### Screen control (control a PC from a phone or from another PC's dashboard)
 - Agent config `"screen": true`; when on, agents list action `screen`.
+- On a Mac whose display sleeps, `info`, `session` and `stream` first turn it on (≤ 5 s). A locked Mac stays locked.
 - `GET /api/screen/info` (key) → `{"enabled":true,"monitors":[{"index":0,"width":2560,"height":1440,"primary":true}]}`
 - `GET /api/screen/stream?monitor=0&fps=10&scale=0.5&q=60` (key) → `multipart/x-mixed-replace; boundary=frame`,
   each part `Content-Type: image/jpeg`. fps 1–20, scale 0.2–1, q 30–90. Header `X-Orbit-From: <name>` from the viewer;
@@ -7040,7 +7041,8 @@ dropped.
 | `schedule.exitWhenUserActive` | true | auto mode only |
 | `profile.powerSaver` | true | power saver (18) while on |
 | `profile.keepAwake` | true | the system only; the display may sleep |
-| `profile.screenOffAfterMinutes` | 2 | 0–240; 0 = the screen timeout is left alone |
+| `profile.screenOff` | false | the screen turns off while on; without it the screen timeout is left alone (also for a config from before the field) |
+| `profile.screenOffAfterMinutes` | 2 | 0–240, with `screenOff`; 0 = the screen timeout is left alone |
 | `profile.cpuBoost` | `off` | `off` (PERFBOOSTMODE 0, Disabled) · `efficient` (3, Efficient Enabled) · `on` (2, Aggressive) |
 | `profile.cpuMaxPercent` | 70 | 30–100 (PROCTHROTTLEMAX) |
 | `profile.elevate` | `ask` | `ask` · `never`: admin rights for a CPU setting Windows refused (53.4) |
@@ -7144,7 +7146,7 @@ message?}`; a failed step doesn't stop the others):
    setting's AC and DC values are read, saved, then written, and the plan is applied again
    (`PowerSetActiveScheme`). Settings (per-user powrprof, `PowerWriteACValueIndex` / `DCValueIndex`):
    - VIDEOIDLE: subgroup `7516b95f-f776-4464-8c53-06167f40cc99`, setting `3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e`,
-     `screenOffAfterMinutes` × 60 s (left alone at 0).
+     `screenOffAfterMinutes` × 60 s (left alone without `screenOff`, or at 0).
    - PERFBOOSTMODE: subgroup `54533251-82be-4824-96c1-47b60b740d00`, setting
      `be337238-0d82-4146-a960-4f3749d470c7`, 0 / 3 / 2 (53.1).
    - PROCTHROTTLEMAX: same subgroup, setting `bc5038f7-23e0-4960-96da-33abaf5935ec`, `cpuMaxPercent`.
@@ -7180,8 +7182,8 @@ gone are forgotten); else everything is restored as above. Each run is logged wi
 **Dry run** (`codingmode.Plan`): the same list of steps with `status: planned` or `skipped`, changing nothing.
 
 **macOS** (`codingmode/sys_darwin.go`, `ps.go`): `power-saver` is Low Power Mode (18); keep awake
-(`caffeinate -s`) and the screen off after `screenOffAfterMinutes` without input (`pmset displaysleepnow`, once per
-idle stretch: macOS has no per-user screen timeout to write and restore); `efficiency` is macOS's background policy,
+(`caffeinate -s`) and, with `screenOff`, the screen off after `screenOffAfterMinutes` without input
+(`pmset displaysleepnow`, once per idle stretch, not while Keep awake is on or this screen is shared: macOS has no per-user screen timeout to write and restore); `efficiency` is macOS's background policy,
 `setpriority(PRIO_DARWIN_PROCESS, pid, PRIO_DARWIN_BG)` (what `taskpolicy -b -p` sets: background QoS, CPU and I/O
 throttled, efficiency cores on Apple silicon), saved as `oldPriorityClass` 1 when the process had it already, else 0
 and taken away on leaving; only this user's processes, never one whose program is under `/System`, `/usr/libexec`,

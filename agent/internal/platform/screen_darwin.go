@@ -38,6 +38,7 @@ var cg struct {
 
 	activeList  func(max uint32, ids *uint32, n *uint32) int32
 	mainID      func() uint32
+	asleep      func(id uint32) uint32
 	bounds      func(id uint32) macRect
 	mirrors     func(id uint32) uint32
 	pixWide     func(id uint32) uint64
@@ -84,6 +85,7 @@ func loadCG() error {
 		const g, cf = "CoreGraphics", "CoreFoundation"
 		need(&cg.activeList, g, "CGGetActiveDisplayList")
 		need(&cg.mainID, g, "CGMainDisplayID")
+		need(&cg.asleep, g, "CGDisplayIsAsleep")
 		need(&cg.bounds, g, "CGDisplayBounds")
 		need(&cg.mirrors, g, "CGDisplayMirrorsDisplay")
 		need(&cg.pixWide, g, "CGDisplayPixelsWide")
@@ -179,6 +181,15 @@ func displays() ([]macDisplay, error) {
 		return nil, errors.New("no display found")
 	}
 	return out, nil
+}
+
+// DisplayAsleep: the main display sleeps, or no display can be drawn on (all of them sleep).
+func DisplayAsleep() bool {
+	if loadCG() != nil {
+		return false
+	}
+	_, err := displays()
+	return err != nil || cg.asleep(cg.mainID()) != 0
 }
 
 // layoutOf is the displays as one pixel desktop (macPixelOrigins, macshare.go).

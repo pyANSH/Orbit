@@ -504,7 +504,7 @@ const COUNTS = {
   'feature:clipboard': 0, 'feature:files': 1, 'feature:notifications': 0, 'feature:find': 0, 'feature:media': 0,
   'feature:screen': 8, 'feature:voice': 18, 'feature:automation': 5, 'feature:calls': 0, 'feature:island': 3, 'feature:quick-search': 2,
   'feature:notes': 2, 'feature:meetings': 7, 'feature:agents': 19,
-  'feature:coding': 13, 'feature:home': 12, 'feature:commands': 4,
+  'feature:coding': 14, 'feature:home': 12, 'feature:commands': 4,
 };
 describe('feature pages: what moved (Windows)', () => {
   test('the sections that are gone, and where their ids open', () => {

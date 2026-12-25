@@ -719,7 +719,6 @@ func TestActionValidation(t *testing.T) {
 
 	for body, code := range map[string]int{
 		`{"action":"fly"}`:                      400,
-		`{"action":"wake"}`:                     400,
 		`{"action":"custom:nope"}`:              400,
 		`{"action":"custom:"}`:                  400,
 		`{"action":"shutdown","delaySec":-1}`:   400,

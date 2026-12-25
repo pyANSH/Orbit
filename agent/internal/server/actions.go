@@ -30,7 +30,8 @@ var logf = log.Printf
 // goos is a variable so tests can pretend to be Windows.
 var goos = runtime.GOOS
 
-// Builtins in display order (PROTOCOL 4.1); "wake" is client-side and not listed.
+// Builtins in display order (PROTOCOL 4.1); "wake" is client-side and not listed (sent to this PC
+// itself, it turns the screen on).
 var Builtins = []string{model.ActShutdown, model.ActRestart, model.ActSleep, model.ActHibernate, model.ActLock,
 	model.ActLogoff, model.ActScreenOff, model.ActCancel, model.ActMute, model.ActVolumeDown, model.ActVolumeUp,
 	model.ActPlayPause, model.ActNext, model.ActPrevious, model.ActPauseMedia, model.ActRing, model.ActRingStop,
@@ -130,6 +131,9 @@ func (s *Server) check(req model.ActionRequest) (*config.Command, *apiError) {
 		}
 		return nil, &apiError{http.StatusBadRequest, "unknown action"}
 	}
+	if req.Action == model.ActWake { // this PC runs, so waking it means its screen (runLocal)
+		return nil, nil
+	}
 	if !slices.Contains(Builtins, req.Action) {
 		return nil, &apiError{http.StatusBadRequest, "unknown action"}
 	}
@@ -207,6 +211,13 @@ func (s *Server) runLocal(req model.ActionRequest) (res model.ActionResult, then
 	case s.opt.DryRun:
 		logf("dry-run: %s (delay %ds)", req.Action, delay)
 		res.Message = "dry-run: " + req.Action
+		return res, nil, nil
+	case req.Action == model.ActWake:
+		if err := wakeDisplay(); err != nil {
+			return res, nil, execError(err)
+		}
+		logf("wake: this PC's screen turned on")
+		res.Message = "The screen is on on " + s.cfg.Name()
 		return res, nil, nil
 	case cmd != nil:
 		if err := s.opt.Exec.Run(cmd.Run, cmd.Args); err != nil {
@@ -378,7 +389,7 @@ func (s *Server) routeAction(w http.ResponseWriter, ctx context.Context, id stri
 	switch {
 	case !found:
 		writeErr(w, http.StatusNotFound, "unknown device")
-	case req.Action == model.ActWake && dev.Wake != nil:
+	case req.Action == model.ActWake && dev.Wake != nil && dev.Source != "self":
 		s.wake(w, dev.Wake.MAC, dev.Wake.Broadcast, dev.Name, dev.ID)
 	case dev.Off: // Orbit was turned off there (PROTOCOL 11.1): nothing is kept to run later
 		writeErr(w, http.StatusConflict, "Orbithread is off on "+dev.Name+".")

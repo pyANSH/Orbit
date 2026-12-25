@@ -39,7 +39,7 @@ don't depend on the computer and work the same with a Mac.
   through macOS's administrator prompt, a rule for exactly `/sbin/ifconfig awdl0 down` and `up`. Remove it with
   `sudo rm /etc/sudoers.d/orbit-wifi-$(id -u)`
 - ⚠️ Coding mode (built, not yet tried on a real Mac): Low Power Mode as its power saver; keep awake
-  (`caffeinate -s`) and the screen off after the set minutes; **efficiency mode** = macOS's background policy
+  (`caffeinate -s`) and, only with *Turn the screen off* on, the screen off after the set minutes; **efficiency mode** = macOS's background policy
   (`setpriority(PRIO_DARWIN_PROCESS, PRIO_DARWIN_BG)`, what `taskpolicy -b -p` sets: background QoS, CPU and disk
   throttled, efficiency cores on Apple silicon) for your own browsers, chat and sync apps, taken away again when the
   mode ends; never terminals, shells, editors, runtimes or agents (Mac names are added to the default lists: an

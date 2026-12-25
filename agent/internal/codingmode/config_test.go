@@ -29,7 +29,7 @@ func TestConfigJSONNames(t *testing.T) {
 	b, _ := json.Marshal(Defaults())
 	s := string(b)
 	for _, k := range []string{`"schedule":{"mode":"auto","cheapWindows":[{"name":"MSEDCL daytime discount","start":"09:00","end":"17:00","days":["mon"`,
-		`"autoOnWhen":"outsideCheapWindowsAndIdle"`, `"idleMinutes":10`, `"exitWhenUserActive":true`, `"screenOffAfterMinutes":2`,
+		`"autoOnWhen":"outsideCheapWindowsAndIdle"`, `"idleMinutes":10`, `"exitWhenUserActive":true`, `"screenOff":false`, `"screenOffAfterMinutes":2`,
 		`"cpuBoost":"off"`, `"cpuMaxPercent":70`, `"efficiencyMode":{"enabled":true,"apps":["chrome.exe"`, `"protect":["Orbit.exe"`,
 		`"agents":{"processNames":["claude*","codex*"],"heavyRunPrompt":true}`, `"cpuPercent":25`, `"gpuPercent":25`,
 		`"sustainedMinutes":10`, `"onlyWhenAway":true`, `"notify":["island","phones"]`, `"ignoreList":[]`, `"cpuFullLoadWatts":65`,

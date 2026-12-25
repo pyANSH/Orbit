@@ -35,6 +35,11 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   swapped, and the mouse follows the picture. Devices no longer lie on top of each other, which could also keep the mouse
   from reaching the other PC. A phone that touches both PCs' screens leads to both. “Will ask first” goes away as soon as you allow it on that PC, and the page
   says which PC decides and where to allow it.
+- **Coding mode leaves your screen on.** It used to turn the screen off after 2 minutes without input, which also locked
+  many Macs, and no setting showed it. Now it does that only with *Turn the screen off* on, in Settings → Coding and power.
+  That is off, also if you already use Coding mode.
+- **Watch a Mac whose screen is off.** Opening its screen from another device turns the display on first, and so does
+  *Wake* sent to a PC that is running. A locked Mac stays locked.
 - **Smoother shared mouse over Wi-Fi.** When the Wi-Fi holds the mouse up for a moment, the pointer glides to where your
   hand is instead of jumping. For that, both computers need this version. A Windows PC keeps its Wi-Fi from looking for
   other networks while a mouse is shared, and a Mac spends far less time on each movement.

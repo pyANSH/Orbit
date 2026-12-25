@@ -79,9 +79,37 @@ func (s *Server) screenOn() *apiError {
 	return nil
 }
 
+// displayAsleep is the operating system's part; tests replace it.
+var displayAsleep = platform.DisplayAsleep
+
+const (
+	displayWait = 5 * time.Second        // how long a display that was asleep gets to come on
+	displayLook = 100 * time.Millisecond // how often it is looked at meanwhile
+)
+
+// wakeForViewer turns a sleeping display on for a viewer that may see it: a Mac has nothing to show or to list
+// while its display sleeps. It doesn't unlock anything: a locked PC shows its lock screen.
+func (s *Server) wakeForViewer(p *auth.Peer) {
+	if s.opt.Demo || p == nil || p.Can(auth.PermScreenView) == auth.Deny || !displayAsleep() {
+		return
+	}
+	if err := wakeDisplay(); err != nil {
+		logf("screen: the display is off and couldn't be turned on for a viewer: %v", err)
+		return
+	}
+	for end := time.Now().Add(displayWait); displayAsleep(); time.Sleep(displayLook) {
+		if time.Now().After(end) {
+			logf("screen: the display is still off %v after it was turned on for a viewer", displayWait)
+			return
+		}
+	}
+	logf("screen: the display was off, turned on for a viewer")
+}
+
 func (s *Server) monitor(i int) (platform.Monitor, *apiError) {
 	mons, err := s.opt.Screen.Monitors()
 	if err != nil {
+		logf("screen: can't be shared: %v", err)
 		return platform.Monitor{}, execError(err)
 	}
 	if i < 0 || i >= len(mons) {
@@ -108,8 +136,10 @@ func (s *Server) screenInfo(w http.ResponseWriter, r *http.Request) {
 		Admin    bool          `json:"admin"` // admin mode is on here: control sessions may turn it on with the admin password (PROTOCOL 48.4)
 	}{Monitors: []monitorJSON{}, Pipe: true}
 	if s.screenOn() == nil {
+		s.wakeForViewer(peerOf(r))
 		mons, err := s.opt.Screen.Monitors()
 		if err != nil {
+			logf("screen: can't be shared: %v", err)
 			e := execError(err)
 			writeErr(w, e.code, e.msg)
 			return
@@ -288,6 +318,7 @@ func (s *Server) screenSession(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
+	s.wakeForViewer(p)
 	m, aerr := s.monitor(in.Monitor)
 	if aerr != nil {
 		writeErr(w, aerr.code, aerr.msg)
@@ -630,6 +661,7 @@ func (s *Server) screenStream(w http.ResponseWriter, r *http.Request) {
 	if video && vo.monitor >= 0 { // the monitor the viewer last picked (PROTOCOL 20.6)
 		monitor = vo.monitor
 	}
+	s.wakeForViewer(peerOf(r))
 	m, aerr := s.monitor(monitor)
 	if aerr != nil {
 		s.streamOver(hash, done)
