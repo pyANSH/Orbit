@@ -47,10 +47,11 @@ var (
 )
 
 type privacyState struct {
-	mu      sync.Mutex
-	sharing string      // the app sharing this screen at the last look ("" = none)
-	last    privacyView // the view published last
-	latch   *meetRun    // a browser shared this screen during this meeting: the island stays plain until it ends
+	mu          sync.Mutex
+	siteSharing bool        // includes shares with automatic privacy mode turned off
+	sharing     string      // the app sharing this screen at the last look ("" = none)
+	last        privacyView // the view published last
+	latch       *meetRun    // a browser shared this screen during this meeting: the island stays plain until it ends
 }
 
 var privacyOf sync.Map // *Server → *privacyState
@@ -136,6 +137,9 @@ func (s *Server) publishPrivacy() {
 	if !changed {
 		return
 	}
+	if goos == "darwin" && (v.Paused || v.On || v.Sharing) {
+		s.stopIslandSites()
+	}
 	if v.On != old.On {
 		why := "turned on"
 		if !v.Manual && v.Sharing {
@@ -173,7 +177,8 @@ func (s *Server) shareLook() string {
 	c := s.cfg.Get()
 	seen := islandCaptured(c.Island.InShare)
 	app := ""
-	if seen || !c.Privacy.AutoOff {
+	sites := goos == "darwin" && len(c.IslandSites) != 0
+	if seen || !c.Privacy.AutoOff || sites {
 		app = shareDetect()
 	}
 	st, r := s.priv(), s.voice().meetNow()
@@ -184,9 +189,13 @@ func (s *Server) shareLook() string {
 	case r != nil && (app == "your browser" || slices.Contains(callBrowsers, callApp(app))):
 		st.latch = r
 	}
+	st.siteSharing = sites && (app != "" || st.latch != nil)
 	plain := seen && (app != "" || st.latch != nil)
 	st.mu.Unlock()
 	islandPlainSet(plain)
+	if sites && (app != "" || plain) {
+		s.stopIslandSites()
+	}
 	if c.Privacy.AutoOff {
 		return ""
 	}

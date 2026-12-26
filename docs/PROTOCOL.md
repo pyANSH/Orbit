@@ -8736,3 +8736,45 @@ The user answered the form (on Pixel):
 
 An Orbit too old for forms stores only the title: the tool says so ("This Orbit is too old for question forms…")
 instead of waiting.
+
+## 68. Mac Island site extensions
+
+[Site extensions](ISLAND-EXTENSIONS.md) are local user-approved data files. The initial registry is
+empty. They are separate from the retired process API (36) and from Orbithread MCP (40).
+The following routes require an unlocked local dashboard session (19.4). Paired devices cannot use
+them. No route accepts a request to fetch an installation from the network.
+
+| Method and path | Request | Result |
+| --- | --- | --- |
+| `GET /api/island/extensions` | None | The local installations in ID order. |
+| `POST /api/island/extensions` | One version 1 manifest, at most 16 KiB. | Add with the manual action enabled and reminders off. A duplicate ID returns 409. |
+| `PUT /api/island/extensions/{instance}` | `{"enabled":true,"schedule":{"enabled":false,"start":"09:00","end":"18:00","gapMinutes":90,"limit":3}}` | Replace local settings. The manifest and delivery record are read-only. |
+| `POST /api/island/extensions/{instance}/open` | `{}` | Open the approved destination or resume the current page. Return `{"ok":true}` for an accepted launch. |
+| `DELETE /api/island/extensions/{instance}` | None | Revoke, clear the WebKit profile and forget the installation. Removing an absent installation succeeds. |
+
+Successful operations other than open return `{"extensions":[...]}`. Each object contains the
+manifest fields, `instance`, `installed: true`, `enabled` and `schedule`. Use the opaque `instance` from
+the response for all subsequent actions. Reinstalling the same manifest issues a different value.
+Invalid requests return 400, oversized manifests 413 and unknown installations on update or open 404.
+An unavailable action, change during removal, or write in demo or dry-run mode returns 409.
+A failed save or deletion returns 500. After a failed profile deletion the installation remains
+disabled. Repeating DELETE retries cleanup. Editing a JSON file cannot change a grant.
+
+The private `islandSites` config holds the installation key, manifest, schedule, local window date, slot
+high-water mark, delivery count, last invitation or launch time, snooze and skip state. Exclude
+these records from config broadcasts and diagnostic reports. The host reserves a slot before queueing
+and records delivery when the Mac shows the card or the user acts. Interrupted delivery releases an
+unseen slot. After a crash the reservation prevents replay. A card or shortcut from an older
+installation cannot invoke a new installation with the same ID.
+
+The Mac uses a persistent WebKit store per extension, separate from the dashboard. Only the
+entry host and approved sign-in hosts can open as top-level HTTPS pages. The host supplies no
+script bridge or credentials. Its browser button opens the approved entry URL only. A manual
+start ignores reminder timing and Focus, but still requires an enabled, available Island, app
+access and privacy checks. A priority card, including a screenshot warning, folds an active page.
+A website is never opened by a timer.
+
+To exercise the optional offscreen WebKit fixture on a Mac, run
+`ORBIT_TEST_SITE_WEBKIT=1 go test ./internal/platform -run '^TestIslandSite'` from `agent/`.
+The fixture uses local HTML, synthetic website data and a temporary profile. It requires a GUI
+session and never orders a window on screen.

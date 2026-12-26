@@ -1,6 +1,6 @@
 # Deleting your Orbithread data
 
-*Last updated: 22 December 2026*
+*Last updated: 26 December 2026*
 
 Orbithread has **no account**, so there is no account to delete. The Orbithread project runs no server for your data and
 holds none of it. Everything Orbithread keeps is on your own devices, and you delete it there. This page says how.
@@ -24,6 +24,10 @@ Do these steps on each device that has Orbithread.
   it. If you used the direct download before, also delete `%LOCALAPPDATA%\Orbit`.
 
 ### Mac
+
+Before uninstalling, remove each [Island site extension](ISLAND-EXTENSIONS.md) in
+**Settings → Island → Extensions** to clear its WebKit profile. Delete the original manifest
+file separately if you no longer want it.
 
 Choose **Uninstall** in Orbithread's settings, or drag Orbithread from Applications to the Trash. Then delete
 `~/Library/Application Support/Orbit` if it is still there. Orbithread's key stays in your login Keychain (`dev.orbit.mac`) until you delete
@@ -61,6 +65,7 @@ You don't have to uninstall to delete one kind of data:
 
 | What | How |
 |---|---|
+| Island site extension (Mac) | *Settings → Island → Extensions → Remove* clears the local profile, installation and reminder history. An external browser keeps its own cookies. Contact the site to delete an account there. |
 | A paired device | Unpair it in Orbithread, on the PC or the phone. Its token stops working at once. |
 | Clipboard history (PC) | *Settings → Clipboard → Clear history*, or turn *Clipboard history* off: that deletes the file. |
 | Words Dictation learned (PC) | *Settings → Voice → Dictation → Your words → Delete all*. |

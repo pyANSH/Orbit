@@ -58,7 +58,12 @@ func (s *Server) ShowCard(c platform.IslandCard, on func(buttonID string)) {
 		st.list = append(st.list, e)
 	}
 	if len(st.list) > maxCards {
-		st.list = st.list[:maxCards]
+		// A scheduled invitation must never displace another notification.
+		if i := slices.IndexFunc(st.list, func(x cardEntry) bool { return x.card.Visible != nil }); i >= 0 {
+			st.list = slices.Delete(st.list, i, i+1)
+		} else {
+			st.list = st.list[:maxCards]
+		}
 	}
 	st.mu.Unlock()
 	s.pushCards()

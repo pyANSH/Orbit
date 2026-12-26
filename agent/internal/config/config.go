@@ -63,6 +63,8 @@ type Config struct {
 	DND            DNDExceptions       `json:"dnd,omitzero"`        // what still reaches this PC while Do Not Disturb is on (PROTOCOL 25.3)
 	Popups         Popups              `json:"popups"`              // which phone notifications also pop up as system notifications (PROTOCOL 33)
 	Theme          Theme               `json:"theme"`               // dashboard and island look (PROTOCOL 34)
+	// Private to this Mac. Kept outside Island, which is shared in the config event.
+	IslandSites IslandSites `json:"islandSites,omitempty"`
 	// --- clipboard history (PROTOCOL 27); false = on. Codes on the island have no PC setting (27.2) ---
 	ClipHistoryOff bool `json:"clipHistoryOff,omitempty"` // "Clipboard history" off
 	ClipImagesOff  bool `json:"clipImagesOff,omitempty"`  // images in clipboard sync and history off (PROTOCOL 41)
@@ -976,6 +978,7 @@ func Read(path string) (Config, error) {
 		migrateIslandLook(raw, &c.Island)
 		migratePCShots(raw, &c.PCShots)
 	}
+	c.fixIslandSites()
 	c.PCShots.fix()
 	if c.Port == 0 || c.Port == model.LegacyPort {
 		c.Port = model.DefaultPort
@@ -1136,6 +1139,9 @@ func (c *Config) fillDefaults(created bool) (changed bool) {
 	}
 	set(c.ID == "", func() { c.ID = RandomHex(8) })
 	set(c.Defaults != defaultsVersion, func() { c.Defaults = defaultsVersion })
+	if c.fixIslandSites() {
+		changed = true
+	}
 	set(created, c.Island.newLook) // a new install's island: one look per OS (docs/SYNC.md 2f)
 	set(strings.TrimSpace(c.Name) == "", func() {
 		if c.Name = platform.Hostname(); c.Name == "" {
@@ -1306,6 +1312,7 @@ func (c Config) clone() Config {
 	}
 	out.RunCommands.List = slices.Clone(c.RunCommands.List)
 	out.TrustTags = slices.Clone(c.TrustTags)
+	out.IslandSites = c.IslandSites.clone()
 	out.HomeShortcuts = slices.Clone(c.HomeShortcuts)
 	out.Island.SnoozedDevices = slices.Clone(c.Island.SnoozedDevices)
 	out.PCShots.Targets = slices.Clone(c.PCShots.Targets)

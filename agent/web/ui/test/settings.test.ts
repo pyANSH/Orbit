@@ -231,6 +231,18 @@ describe.each(HOSTS)('every setting can be reached on %s, with every feature on'
 
 // The island's own settings, by the words people use: on its page, shown there and found by search.
 describe('the island’s look and behaviour', () => {
+  test.each(HOSTS)('extension links and search on %s', (_, host) => {
+    const items = settingsItems(host), here = hereOf(host);
+    const link = placeOf('i-extensions', items, here);
+    const hits = searchPages('import manifest', items, here).flatMap((h) => h.items.map((i) => i.anchor));
+    if (host.mac) {
+      expect(link).toEqual({ page: 'feature:island', anchor: 'i-extensions' });
+      expect(hits).toEqual(['i-extensions']);
+    } else {
+      expect(link.page).toBe('');
+      expect(hits).toEqual([]);
+    }
+  });
   test('Mac users who hid the island can find the edge switch by its old name', () => {
     for (const q of ['hide at rest', 'screen edge', 'invisible handle']) {
       expect(searchSettings(q, mac).flatMap((h) => h.items).find((i) => i.anchor === 'i-rest')?.label).toBe('Open from the screen edge');

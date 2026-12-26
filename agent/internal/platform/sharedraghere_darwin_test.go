@@ -28,7 +28,7 @@ func TestMain(m *testing.M) {
 		cocoa.Pool(func() { renderShelf(os.Args[2], os.Args[3:]) })
 		os.Exit(0)
 	}
-	if !byHand {
+	if !byHand && os.Getenv("ORBIT_TEST_SITE_WEBKIT") == "" {
 		os.Exit(m.Run())
 	}
 	go func() { os.Exit(m.Run()) }()
