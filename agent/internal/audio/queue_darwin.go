@@ -12,7 +12,9 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unsafe"
 
@@ -57,31 +59,35 @@ var aq struct {
 	newOutput func(f *asbd, cb, user, runLoop, mode uintptr, flags uint32, out *uintptr) int32
 	newInput  func(f *asbd, cb, user, runLoop, mode uintptr, flags uint32, out *uintptr) int32
 	alloc     func(q uintptr, size uint32, out *uintptr) int32
+	enqueuePC uintptr
 	enqueue   func(q, buf uintptr, nDescs uint32, descs uintptr) int32
 	start     func(q, at uintptr) int32
 	stop      func(q uintptr, immediate bool) int32
 	dispose   func(q uintptr, immediate bool) int32
+	getProp   func(q uintptr, id uint32, data unsafe.Pointer, size *uint32) int32
 	setProp   func(q uintptr, id uint32, data unsafe.Pointer, size uint32) int32
 	outCB     uintptr
 	inCB      uintptr
 
-	mu   sync.Mutex
-	next uintptr
-	live map[uintptr]*aqStream // by the callbacks' user data
+	next atomic.Uintptr
+	live sync.Map // uintptr callback key to *aqStream
 }
 
 // audioQueue binds Audio Queue Services and the two callbacks once.
 func audioQueue() bool {
 	aq.once.Do(func() {
 		const at = "AudioToolbox"
+		aq.enqueuePC = cocoa.Sym(at, "AudioQueueEnqueueBuffer")
 		aq.ok = cocoa.Func(&aq.newOutput, at, "AudioQueueNewOutput") && cocoa.Func(&aq.newInput, at, "AudioQueueNewInput") &&
-			cocoa.Func(&aq.alloc, at, "AudioQueueAllocateBuffer") && cocoa.Func(&aq.enqueue, at, "AudioQueueEnqueueBuffer") &&
+			cocoa.Func(&aq.alloc, at, "AudioQueueAllocateBuffer") && aq.enqueuePC != 0 &&
 			cocoa.Func(&aq.start, at, "AudioQueueStart") && cocoa.Func(&aq.stop, at, "AudioQueueStop") &&
 			cocoa.Func(&aq.dispose, at, "AudioQueueDispose") && cocoa.Func(&aq.setProp, at, "AudioQueueSetProperty")
 		if aq.ok {
+			// Route monitoring is optional and never gates audio startup.
+			cocoa.Func(&aq.getProp, at, "AudioQueueGetProperty")
+			purego.RegisterFunc(&aq.enqueue, aq.enqueuePC)
 			aq.outCB = purego.NewCallback(aqOutput)
 			aq.inCB = purego.NewCallback(aqInput)
-			aq.live = map[uintptr]*aqStream{}
 		}
 	})
 	return aq.ok
@@ -89,6 +95,7 @@ func audioQueue() bool {
 
 // aqStream is one running queue: a player (queue, speech or tone) or a recorder (onPCM).
 type aqStream struct {
+	macRenderProgress
 	key   uintptr
 	q     uintptr
 	uid   string // the device ("" = the default)
@@ -103,20 +110,27 @@ type aqStream struct {
 }
 
 func aqLookup(user uintptr) *aqStream {
-	aq.mu.Lock()
-	defer aq.mu.Unlock()
-	return aq.live[user]
+	v, _ := aq.live.Load(user)
+	s, _ := v.(*aqStream)
+	return s
 }
 
 // aqOutput is AudioQueueOutputCallback: fill the buffer the queue handed back and enqueue it again.
 func aqOutput(user, q, buf uintptr) {
 	defer cocoa.Recover("audio queue")
 	s := aqLookup(user)
-	if s == nil {
-		return // stopping: the buffer stays with the queue, which is disposed
+	if s == nil || !s.enter() {
+		return
 	}
+	defer s.leave()
 	s.fill(buf)
-	aq.enqueue(q, buf, 0, 0)
+	if s.pcm != nil && s.pcm.monitored.Load() {
+		// Four integer arguments. Avoid the reflective wrapper on the PC audio thread.
+		st, _, _ := purego.SyscallN(aq.enqueuePC, q, buf, 0, 0)
+		s.enqueued(int32(st))
+		return
+	}
+	s.enqueued(aq.enqueue(q, buf, 0, 0))
 }
 
 // aqInput is AudioQueueInputCallback: hand the recorded bytes to onPCM (a copy) and enqueue the buffer again.
@@ -155,15 +169,10 @@ func aqStart(s *aqStream, f asbd, input bool, nbuf int, bufBytes uint32) error {
 		return errUnsupported
 	}
 	s.stop, s.done = make(chan struct{}), make(chan struct{})
-	aq.mu.Lock()
-	aq.next++
-	s.key = aq.next
-	aq.live[s.key] = s
-	aq.mu.Unlock()
+	s.key = aq.next.Add(1)
+	aq.live.Store(s.key, s)
 	fail := func(what string, st int32) error {
-		aq.mu.Lock()
-		delete(aq.live, s.key)
-		aq.mu.Unlock()
+		s.retire()
 		if s.q != 0 {
 			aq.dispose(s.q, true)
 		}
@@ -232,13 +241,21 @@ func (s *aqStream) watch() {
 	}
 }
 
+// Only the owner waits. No output callback can re-enqueue a buffer during
+// stop or disposal, even when a callback raced a failed AudioQueueStart.
+func (s *aqStream) retire() {
+	s.retired.Store(true)
+	aq.live.Delete(s.key)
+	for s.active.Load() != 0 {
+		time.Sleep(time.Millisecond)
+	}
+}
+
 // Stop ends the stream and frees the queue (its callbacks find nothing from then on).
 func (s *aqStream) Stop() {
 	s.stopOnce.Do(func() {
 		close(s.stop)
-		aq.mu.Lock()
-		delete(aq.live, s.key)
-		aq.mu.Unlock()
+		s.retire()
 		aq.stop(s.q, true)
 		aq.dispose(s.q, true)
 		close(s.done)
@@ -247,6 +264,73 @@ func (s *aqStream) Stop() {
 }
 
 func (s *aqStream) Done() <-chan struct{} { return s.done }
+
+// WatchRender lets only the PC listener opt in to nonblocking PCM pulls.
+// Progress also includes callbacks during startup, before the first write.
+func (s *aqStream) WatchRender() func() (uint64, int32, bool) {
+	s.pcm.monitored.Store(true)
+	var diverged atomic.Bool
+	if aq.getProp != nil && s.uid == "" {
+		go s.watchOutputRoute(&diverged)
+	}
+	return func() (uint64, int32, bool) {
+		n, st := s.RenderProgress()
+		return n, st, diverged.Load()
+	}
+}
+
+// Probe off the reader and audio threads. Check UIDs on startup and default
+// changes, then periodically in case only the queue moved. Most ticks need
+// just the numeric default. An unknown reading cannot confirm a fault.
+func (s *aqStream) watchOutputRoute(diverged *atomic.Bool) {
+	t := time.NewTicker(time.Second)
+	defer t.Stop()
+	var route macOutputRoute
+	var matched uint32
+	var verified time.Time
+	for {
+		select {
+		case <-s.stop:
+			return
+		case <-t.C:
+		}
+		dev, err := defaultOutput()
+		if err != nil {
+			matched = 0
+			diverged.Store(route.observe("", ""))
+			continue
+		}
+		if dev == matched && time.Since(verified) < 30*time.Second {
+			continue
+		}
+		matched = 0
+		want := getString(dev, propAddr{propUID, scopeGlobal, 0})
+		got := s.outputUID()
+		if want != "" && got == want {
+			matched = dev
+			verified = time.Now()
+		}
+		diverged.Store(route.observe(want, got))
+	}
+}
+
+// Copy the CurrentDevice CFString under the same retirement guard as
+// native callback buffers. Treat the Get result as borrowed.
+func (s *aqStream) outputUID() string {
+	if !s.enter() {
+		return ""
+	}
+	defer s.leave()
+	var cf uintptr
+	size := uint32(unsafe.Sizeof(cf))
+	var uid string
+	cocoa.Pool(func() {
+		if aq.getProp(s.q, propCurrentDevice, unsafe.Pointer(&cf), &size) == 0 && size == uint32(unsafe.Sizeof(cf)) && cf != 0 {
+			uid = cocoa.GoString(cocoa.ID(cf))
+		}
+	})
+	return strings.TrimSpace(uid)
+}
 
 // Write queues PCM for playback; dropped while the player is behind (more than its queue holds).
 func (s *aqStream) Write(pcm []byte) {

@@ -262,7 +262,9 @@ func (s *Server) codingDecideLocked() (cfg codingmode.Config, d codingmode.Decis
 	case d.On && reapply:
 		cs.eng.Reapply(cfg) // newly started helpers of the listed apps: not worth a log line each 30 s
 	}
-	cs.eng.ScreenTick(cfg, idle)
+	if s.ScreenSessions() == 0 { // somebody watches this screen from another device: it stays on
+		cs.eng.ScreenTick(cfg, idle)
+	}
 	cs.mu.Lock()
 	cs.idle = idle
 	idleShow := idle >= time.Minute

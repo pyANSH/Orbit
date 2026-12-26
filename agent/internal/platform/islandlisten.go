@@ -21,20 +21,25 @@ import (
 
 // IslandListen is what the group shows.
 type IslandListen struct {
-	On      bool // the group shows (voice can listen on this PC)
-	Dict    bool // a dictation is being spoken (Listen's button is lit; a click stops it)
-	Meeting bool // a meeting is listened to or recorded: Pause (Resume) and Stop instead of Listen
-	Rec     bool // … and recorded
-	Paused  bool // … and paused
+	On                      bool      // the group shows (voice can listen on this PC)
+	Dict                    bool      // a dictation is being spoken (Listen's button is lit; a click stops it)
+	Meeting                 bool      // a meeting is listened to or recorded: Pause (Resume) and Stop instead of Listen
+	Rec                     bool      // … and recorded
+	Paused                  bool      // … and paused
+	CanDictate              bool      // hands-free dictation has been set up
+	CanRecord               bool      // meeting recording has been set up
+	Asking                  bool      // waiting for the recording consent card
+	DictSince, MeetingSince time.Time // bind controls to the capture shown when pressed
 }
 
 // The group's acts (MediaIslandHost.Listen).
 const (
-	ListenDictate = "dictate" // a click on Listen: start dictation (or stop the one being spoken)
-	ListenRecord  = "record"  // a double click on Listen: record the meeting
-	ListenPause   = "pause"
-	ListenResume  = "resume"
-	ListenStop    = "stop"
+	ListenDictate     = "dictate"      // a click on Listen: start dictation (or stop the one being spoken)
+	ListenRecord      = "record"       // a double click on Listen: record the meeting
+	ListenRecordStart = "record-start" // Shelf: approve the meeting already awaiting consent
+	ListenPause       = "pause"
+	ListenResume      = "resume"
+	ListenStop        = "stop"
 )
 
 var islandListen struct {

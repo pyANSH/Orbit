@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"testing"
+	"time"
 )
 
 func procs() []Proc {
@@ -18,6 +19,13 @@ func procs() []Proc {
 		{PID: 13, Name: "node.exe", Created: 103, Owner: OwnerSelf},
 		{PID: 14, Name: "OneDrive.exe", Created: 104, Owner: OwnerOther}, // another user: never touched
 	}
+}
+
+// screenOffDefaults are the defaults with the screen turning off (after 2 minutes), which the user has to turn on.
+func screenOffDefaults() Config {
+	c := Defaults()
+	c.Profile.ScreenOff = true
+	return c
 }
 
 func stepOf(steps []Step, id string) Step {
@@ -33,7 +41,7 @@ func TestEnterExitRoundTrip(t *testing.T) {
 	p, pr := newFakePower(), newFakeProcs(procs()...)
 	pr.thr[12] = &Throttle{Control: 1, State: 0} // Teams had its own throttling setting
 	e, sv, _, sysAwake := engine(t, p, pr)
-	steps, err := e.Enter(Defaults(), Decision{On: true, Source: ByAuto})
+	steps, err := e.Enter(screenOffDefaults(), Decision{On: true, Source: ByAuto})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,11 +84,11 @@ func TestEnterExitRoundTrip(t *testing.T) {
 	pr.list = append(pr.list, Proc{PID: 20, Name: "msedge.exe", Created: 200, Owner: OwnerSelf})
 	pr.class[20] = 0x8000
 	pr.mu.Unlock()
-	if n := e.Reapply(Defaults()); n != 1 || e.Reapply(Defaults()) != 0 {
+	if n := e.Reapply(screenOffDefaults()); n != 1 || e.Reapply(screenOffDefaults()) != 0 {
 		t.Errorf("reapply %d", n)
 	}
 	// Enter again: nothing new, source updated
-	if s, _ := e.Enter(Defaults(), Decision{On: true, Source: ByManual}); s != nil || e.State().Source != ByManual {
+	if s, _ := e.Enter(screenOffDefaults(), Decision{On: true, Source: ByManual}); s != nil || e.State().Source != ByManual {
 		t.Error("enter twice")
 	}
 
@@ -122,7 +130,7 @@ func TestEnterLeavesUsersOwnSettings(t *testing.T) {
 	p, pr := newFakePower(), newFakeProcs()
 	e, sv, userAwake, sysAwake := engine(t, p, pr)
 	sv.on, p.scheme, *userAwake = true, "saver", true
-	steps, _ := e.Enter(Defaults(), Decision{On: true, Source: ByManual})
+	steps, _ := e.Enter(screenOffDefaults(), Decision{On: true, Source: ByManual})
 	if s := stepOf(steps, StepPowerSaver); s.Status != StatusSkipped || sv.n != 0 {
 		t.Errorf("power saver %+v", s)
 	}
@@ -140,7 +148,7 @@ func TestEnterNeedsAdmin(t *testing.T) {
 	p, pr := newFakePower(), newFakeProcs()
 	p.deny[SetPerfBoostMode], p.deny[SetProcThrottleMx] = true, true
 	e, _, _, _ := engine(t, p, pr)
-	steps, err := e.Enter(Defaults(), Decision{On: true})
+	steps, err := e.Enter(screenOffDefaults(), Decision{On: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +170,7 @@ func TestEnterNeedsAdmin(t *testing.T) {
 func TestPlanChangesNothing(t *testing.T) {
 	p, pr := newFakePower(), newFakeProcs(procs()...)
 	e, sv, _, sysAwake := engine(t, p, pr)
-	c := Defaults()
+	c := screenOffDefaults()
 	c.Profile.ScreenOffAfterMinutes = 0
 	steps := e.Plan(c)
 	if p.writes != 0 || sv.on || *sysAwake || len(pr.eff) != 0 {
@@ -191,14 +199,14 @@ func TestPlanChangesNothing(t *testing.T) {
 func TestRecover(t *testing.T) {
 	p, pr := newFakePower(), newFakeProcs(procs()...)
 	e, sv, _, _ := engine(t, p, pr)
-	e.Enter(Defaults(), Decision{On: true, Source: ByAuto})
+	e.Enter(screenOffDefaults(), Decision{On: true, Source: ByAuto})
 	e.SetManual(&Manual{On: true})
 
 	// a new Orbit after a crash: its keep awake is gone, a throttled process ended meanwhile
 	pr.dead[11] = true
 	e2, _, _, sysAwake2 := engine(t, p, pr)
 	e2.Saver, e2.Path = sv, e.Path
-	steps := e2.Recover(true, Defaults())
+	steps := e2.Recover(true, screenOffDefaults())
 	if !*sysAwake2 || stepOf(steps, StepKeepAwake).Status != StatusOK || !e2.Running() {
 		t.Errorf("keep awake not back: %+v", steps)
 	}
@@ -209,7 +217,7 @@ func TestRecover(t *testing.T) {
 	// another crash; this time the mode should be off
 	e3, _, _, _ := engine(t, p, pr)
 	e3.Saver, e3.Path = sv, e.Path
-	e3.Recover(false, Defaults())
+	e3.Recover(false, screenOffDefaults())
 	if e3.Running() || sv.on || p.get("saver", SetProcThrottleMx, true) != 100 || pr.eff[10] {
 		t.Error("not restored after the crash")
 	}
@@ -218,14 +226,14 @@ func TestRecover(t *testing.T) {
 	}
 	// nothing saved: nothing
 	e4, _, _, _ := engine(t, p, pr)
-	if e4.Recover(false, Defaults()) != nil || e4.Recover(true, Defaults()) != nil {
+	if e4.Recover(false, screenOffDefaults()) != nil || e4.Recover(true, screenOffDefaults()) != nil {
 		t.Error("recover with nothing saved")
 	}
 	// an unreadable file counts as on with nothing to restore: it goes
 	os.WriteFile(e4.Path, []byte("{nope"), 0o600)
 	e5, _, _, _ := engine(t, p, pr)
 	e5.Path = e4.Path
-	e5.Recover(false, Defaults())
+	e5.Recover(false, screenOffDefaults())
 	if _, err := os.Stat(e4.Path); !os.IsNotExist(err) {
 		t.Error("broken state file kept")
 	}
@@ -249,7 +257,7 @@ func TestStateSavedBeforeChanges(t *testing.T) {
 		}
 		return pr2.SetEfficiency(pid, created)
 	}
-	e.Enter(Defaults(), Decision{On: true})
+	e.Enter(screenOffDefaults(), Decision{On: true})
 	for _, st := range seen {
 		if !st.On || !st.PowerSaverSet || st.Scheme == "" || len(st.Settings) == 0 {
 			t.Fatalf("a value was written before it was saved: %+v", st)
@@ -288,17 +296,17 @@ func TestWatchdogThrottleIsRestored(t *testing.T) {
 	p, pr := newFakePower(), newFakeProcs(procs()...)
 	e, _, _, _ := engine(t, p, pr)
 	node := procs()[4]
-	if err := e.Throttle(node, Defaults(), false); err == nil {
+	if err := e.Throttle(node, screenOffDefaults(), false); err == nil {
 		t.Error("a protected process was throttled")
 	}
-	c := Defaults()
+	c := screenOffDefaults()
 	if err := e.Throttle(node, c, true); err != nil || !pr.eff[13] || !e.Throttled(13, 103) {
 		t.Fatalf("forced throttle of a protected process: %v", err)
 	}
 	if err := e.Throttle(procs()[0], c, true); err == nil {
 		t.Error("Orbithread was throttled")
 	}
-	e.Enter(Defaults(), Decision{On: true})
+	e.Enter(screenOffDefaults(), Decision{On: true})
 	e.Exit()
 	if pr.eff[13] {
 		t.Error("watchdog throttle not restored on exit")
@@ -309,10 +317,47 @@ func TestWatchdogThrottleRestoredWhileOff(t *testing.T) {
 	p, pr := newFakePower(), newFakeProcs(procs()...)
 	e, _, _, _ := engine(t, p, pr)
 	node := procs()[4]
-	if err := e.Throttle(node, Defaults(), true); err != nil || !pr.eff[13] {
+	if err := e.Throttle(node, screenOffDefaults(), true); err != nil || !pr.eff[13] {
 		t.Fatalf("throttle: %v", err)
 	}
 	if n := e.RestoreWatchdogThrottles(); n != 1 || pr.eff[13] || e.Throttled(13, 103) {
 		t.Fatalf("restored %d, still throttled %v", n, pr.eff[13])
+	}
+}
+
+// The screen is left alone until the user turns "screenOff" on, also with a config from before the setting, which
+// has the minutes only. Keep awake keeps it on as well.
+func TestScreenOffOnlyWhenTurnedOn(t *testing.T) {
+	off := 0
+	e, _, userAwake, _ := engine(t, newFakePower(), newFakeProcs())
+	e.Power = Power{ScreenOff: func() error { off++; return nil }} // a Mac
+	old := Defaults()
+	if err := json.Unmarshal([]byte(`{"profile":{"screenOffAfterMinutes":2}}`), &old); err != nil {
+		t.Fatal(err)
+	}
+	steps, err := e.Enter(old, Decision{On: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := stepOf(steps, StepScreen); s.Status != StatusSkipped {
+		t.Errorf("screen %+v", s)
+	}
+	if e.ScreenTick(old, time.Hour); off != 0 {
+		t.Fatal("the screen was turned off without the setting")
+	}
+	on := screenOffDefaults()
+	*userAwake = true
+	if e.ScreenTick(on, time.Hour); off != 0 {
+		t.Fatal("the screen was turned off while Keep awake is on")
+	}
+	*userAwake = false
+	e.ScreenTick(on, time.Minute)
+	if off != 0 {
+		t.Fatal("too early")
+	}
+	e.ScreenTick(on, 2*time.Minute)
+	e.ScreenTick(on, 3*time.Minute)
+	if off != 1 {
+		t.Errorf("turned off %d times, not once", off)
 	}
 }

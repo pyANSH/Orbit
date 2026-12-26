@@ -18,7 +18,7 @@ export interface CodingWindow { name: string; start: string; end: string; days: 
 export interface CodingConfig {
   schedule: { mode: string; cheapWindows: CodingWindow[]; autoOnWhen: string; idleMinutes: number; exitWhenUserActive: boolean };
   profile: {
-    powerSaver: boolean; keepAwake: boolean; screenOffAfterMinutes: number; cpuBoost: string; cpuMaxPercent: number; elevate?: string;
+    powerSaver: boolean; keepAwake: boolean; screenOff: boolean; screenOffAfterMinutes: number; cpuBoost: string; cpuMaxPercent: number; elevate?: string;
     efficiencyMode: { enabled: boolean; apps: string[]; protect: string[] };
   };
   agents: { processNames: string[]; heavyRunPrompt: boolean };

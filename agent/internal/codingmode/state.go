@@ -213,8 +213,8 @@ type change struct {
 func settingsFor(cfg Config) []change {
 	p := cfg.Profile
 	var out []change
-	if p.ScreenOffAfterMinutes > 0 {
-		out = append(out, change{StepScreen, "Screen turns off", SubVideo, SetVideoIdle, uint32(p.ScreenOffAfterMinutes * 60)})
+	if n := p.screenMinutes(); n > 0 {
+		out = append(out, change{StepScreen, "Screen turns off", SubVideo, SetVideoIdle, uint32(n * 60)})
 	}
 	return append(out, change{StepBoost, "CPU boost", SubProcessor, SetPerfBoostMode, BoostValue(p.CPUBoost)},
 		change{StepMax, "CPU maximum", SubProcessor, SetProcThrottleMx, uint32(p.CPUMaxPercent)})
@@ -264,7 +264,7 @@ func (e *Engine) Plan(cfg Config) []Step {
 			steps = append(steps, Step{ID: s.step, Name: s.name, Detail: settingDetail(s.step, s.v), Status: StatusPlanned})
 		}
 	}
-	if p.ScreenOffAfterMinutes == 0 {
+	if p.screenMinutes() == 0 {
 		steps = append(steps, Step{ID: StepScreen, Name: "Screen turns off", Detail: "Left as it is", Status: StatusSkipped})
 	}
 	switch {
@@ -436,7 +436,7 @@ func codeOf(err error) string {
 func (e *Engine) writeSettingsLocked(cfg Config) []Step {
 	var steps []Step
 	list := settingsFor(cfg)
-	if cfg.Profile.ScreenOffAfterMinutes == 0 {
+	if cfg.Profile.screenMinutes() == 0 {
 		steps = append(steps, Step{ID: StepScreen, Name: "Screen turns off", Detail: "Left as it is", Status: StatusSkipped})
 	}
 	if e.Power.Write == nil || e.Power.ActiveScheme == nil {
@@ -885,13 +885,14 @@ func (e *Engine) Recover(shouldBeOn bool, cfg Config) []Step {
 }
 
 // ScreenTick turns the display off after screenOffAfterMinutes without input while on, where the plan has no
-// screen timeout to set (Mac). Once per idle stretch.
+// screen timeout to set (Mac). Once per idle stretch, and never while the user's Keep awake is on: that keeps the
+// display on too, but doesn't stop a display that is told to sleep.
 func (e *Engine) ScreenTick(cfg Config, idle time.Duration) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.loadLocked()
-	n := cfg.Profile.ScreenOffAfterMinutes
-	if !e.st.On || n == 0 || e.Power.Write != nil || e.Power.ScreenOff == nil {
+	n := cfg.Profile.screenMinutes()
+	if !e.st.On || n == 0 || e.Power.Write != nil || e.Power.ScreenOff == nil || (e.KeepAwake != nil && e.KeepAwake()) {
 		return
 	}
 	if idle < time.Duration(n)*time.Minute {

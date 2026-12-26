@@ -133,3 +133,102 @@ func TestToneBytes(t *testing.T) {
 		}
 	}
 }
+
+func TestMacRenderProgress(t *testing.T) {
+	var progress macRenderProgress
+	progress.enqueued(0)
+	progress.enqueued(-42)
+	progress.enqueued(0)
+	progress.enqueued(-43)
+	if n, st := progress.RenderProgress(); n != 2 || st != -42 {
+		t.Fatalf("successful requeues %d, first error %d", n, st)
+	}
+	if !progress.enter() {
+		t.Fatal("live callback rejected")
+	}
+	progress.retired.Store(true)
+	if progress.enter() || progress.active.Load() != 1 {
+		t.Fatal("retired queue admitted a new callback or lost an active one")
+	}
+	progress.leave()
+	if progress.active.Load() != 0 {
+		t.Fatal("callback did not drain")
+	}
+}
+
+func TestMacPCQueueBusy(t *testing.T) {
+	q := newPCMQueue(8, 4)
+	q.monitored.Store(true)
+	q.push([]byte{1, 2, 3, 4})
+	dst := []byte{5, 5, 5, 5}
+	q.mu.Lock()
+	n := q.pull(dst)
+	q.mu.Unlock()
+	if n != 0 || !bytes.Equal(dst, []byte{0, 0, 0, 0}) {
+		t.Fatal("busy writer must yield silence")
+	}
+	if q.pull(dst) != 4 || !bytes.Equal(dst, []byte{1, 2, 3, 4}) {
+		t.Fatal("lost queued data")
+	}
+}
+
+func TestMacRouteStartupMismatch(t *testing.T) {
+	var route macOutputRoute
+	var progress macRenderProgress
+	// One route poll per second, with 20 ms buffers returning past the
+	// five seconds needed to reset the listener's retry delay.
+	for second := 1; second <= 10; second++ {
+		for range 50 {
+			progress.enqueued(0)
+		}
+		if route.observe("speakers", "queue") {
+			n, st := progress.RenderProgress()
+			t.Fatalf("repair at %ds with %d buffers returned and status %d", second, n, st)
+		}
+	}
+
+	// The default switched but the old queue stayed put.
+	for poll := 1; poll <= 3; poll++ {
+		if route.observe("headset", "queue") != (poll == 3) {
+			t.Fatalf("expected repair on the third observation of the stale queue, failed at poll %d", poll)
+		}
+	}
+	var replacement macOutputRoute
+	for range 10 {
+		if replacement.observe("headset", "queue") {
+			t.Fatal("replacement inherited the old queue's route change")
+		}
+	}
+}
+
+func TestMacRouteUnknownAndTransient(t *testing.T) {
+	var r macOutputRoute
+	for i, pair := range [][2]string{
+		{"x", "q"}, {"x", "q"}, {"", ""},
+		{"a", "q"}, {"a", "q"}, {"a", "q"},
+		{"b", "q"}, {"b", "q"}, {"a", "q"},
+		{"b", "q"}, {"b", "q"}, {"", "q"},
+		{"b", "q"}, {"b", "q"}, {"b", ""},
+		{"b", "q"}, {"b", "q"}, {"", ""},
+		{"b", "q"}, {"b", "q"},
+	} {
+		if r.observe(pair[0], pair[1]) {
+			t.Fatalf("premature repair on sample %d: %v", i+1, pair)
+		}
+	}
+	if !r.observe("b", "q") {
+		t.Fatal("unknown reading lost the established route")
+	}
+}
+
+func TestMacRouteDivergence(t *testing.T) {
+	var r macOutputRoute
+	for _, pair := range [][2]string{{"a", "b"}, {"a", "b"}, {"", "b"}, {"a", "b"}, {"a", "b"}, {"a", "a"}, {"a", "b"}, {"a", "b"}, {"a", "c"}, {"a", "c"}, {"b", "c"}, {"b", "c"}} {
+		if r.observe(pair[0], pair[1]) {
+			t.Fatal("transient or unknown output triggered repair")
+		}
+	}
+	if !r.observe("b", "c") {
+		t.Fatal("stable mismatch missed")
+	}
+}

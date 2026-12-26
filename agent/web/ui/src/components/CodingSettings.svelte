@@ -45,6 +45,10 @@
     if (v !== cur) set(path, v, `${name}: ${v}`);
   }
 
+  // the screen turns off in Coding mode only with this on; 0 minutes (from the Settings file) leaves it alone too
+  const screenOff = $derived(!!cfg?.profile.screenOff && cfg.profile.screenOffAfterMinutes > 0);
+  const flipScreen = () => cfg && save({ profile: screenOff ? { screenOff: false } : { screenOff: true, screenOffAfterMinutes: cfg.profile.screenOffAfterMinutes || 2 } }, `Turn the screen off: ${screenOff ? 'off' : 'on'}`);
+
   // ---- cheap power hours ----
   let editing = $state(-1), draft = $state<CodingWindow | null>(null);
   const editWin = (i: number, w?: CodingWindow) => { editing = i; draft = w ? { ...w, days: [...w.days] } : newWindow(); };
@@ -184,6 +188,9 @@
       <button type="button" class="switch" role="switch" aria-checked={c.profile.powerSaver} aria-label="System power saver" disabled={busy} onclick={() => flip('profile.powerSaver', c.profile.powerSaver, 'Power saver')}></button></div>
     <div class="row" id="s-cm-awake"><Icon name="coffee" /><span class="grow">Keep the PC awake<small>So agents keep running. The screen can still turn off.</small></span>
       <button type="button" class="switch" role="switch" aria-checked={c.profile.keepAwake} aria-label="Keep the PC awake" disabled={busy} onclick={() => flip('profile.keepAwake', c.profile.keepAwake, 'Keep awake')}></button></div>
+    <div class="row col" id="s-cm-screen"><Icon name="monitor" /><span class="grow">Turn the screen off<small>If your {mac ? 'Mac' : 'PC'} locks when its screen turns off, this locks it too.</small></span>
+      <button type="button" class="switch" role="switch" aria-checked={screenOff} aria-label="Turn the screen off" disabled={busy} onclick={flipScreen}></button>
+      {#if screenOff}<div class="nums"><label>Minutes without input<input class="input n" type="number" min="1" max="240" value={c.profile.screenOffAfterMinutes} disabled={busy} onchange={(e) => num('profile.screenOffAfterMinutes', 'screenOffAfterMinutes', e, 'Screen off after')} /></label></div>{/if}</div>
     {#if !mac}<div class="row" id="s-cm-elevate"><Icon name="shield" /><span class="grow">Ask for elevation when needed<small>Some PCs only allow CPU limits with admin rights. Orbithread asks once each time.</small></span>
       <button type="button" class="switch" role="switch" aria-checked={(c.profile.elevate || 'ask') === 'ask'} aria-label="Ask for elevation when needed" disabled={busy || mac} onclick={() => set('profile.elevate', (c.profile.elevate || 'ask') === 'ask' ? 'never' : 'ask', 'Admin rights')}></button></div>{/if}
   </div>

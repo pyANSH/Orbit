@@ -30,6 +30,8 @@
     try { await api('/api/config', { method: 'PUT', body: { island: { ...before, answerStay: k } } }); toast(`Answers stay: ${l.toLowerCase()}`); }
     catch (e) { applyConfig({ island: before }); toast((e as Error).message, { error: true }); }
   }
+  // which of the agents' hook events notify (agents.finishedOnly)
+  const NOTIFY_ON: [boolean, string][] = [[false, 'Everything'], [true, 'Only when finished']];
   // what agents may do (docs/NOTES.md 6): shown at once, put back if the save fails
   let ag = $state<AgentSettings | null>(null), agBusy = $state(false);
   onMount(() => { agentSettings().then((a) => (ag = a)).catch(() => { /* an older Orbit: no calls */ }); });
@@ -161,6 +163,12 @@
 {#if ag}
   <h3 class="label">Quiet</h3>
   <div class="group">
+    <div class="row wrap" id="s-n-finished"><Icon name="bell" /><span class="grow">Notify me about agents<small>With “Only when finished”, permission requests and questions stay in the agent’s own app. Messages and calls an agent sends through Orbithread still reach you.</small></span>
+      <div class="seg" role="radiogroup" aria-label="Notify me about agents">
+        {#each NOTIFY_ON as [v, l] (l)}
+          <button type="button" role="radio" aria-checked={ag.finishedOnly === v} disabled={agBusy} onclick={() => setAgent({ finishedOnly: v }, `Notify me about agents: ${l.toLowerCase()}`)}>{l}</button>
+        {/each}
+      </div></div>
     <div class="row"><Icon name="moon" /><span class="grow">Do Not Disturb and quiet hours<small>One place for phones, notifications and agents.</small></span>
       <button type="button" class="btn sm press" onclick={() => openSheet('settings', 'misc')}>Open</button></div>
     <div class="row" id="s-n-morning"><Icon name="sun" /><span class="grow">Morning card<small>Once a day, when you’re back after quiet hours: what agents finished, what failed and what waits for you. Made on {host.here}, without AI.</small></span>

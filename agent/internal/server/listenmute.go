@@ -3,6 +3,9 @@
 package server
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -12,123 +15,227 @@ import (
 	"orbit/internal/platform"
 )
 
-// Mute while listening (PROTOCOL 29.2 "mute"): a phone listening to this PC can ask for this PC's speakers to be
-// muted, so the sound isn't heard twice (PC speakers and phone). The default endpoint is muted only when it wasn't
-// already, and unmuted again when the last listening phone lets go (its stream ends any way, it asks for sound
-// back, or Orbit quits). A marker file covers a crash in between: the next start unmutes and removes it.
+// Listening phones and PCs share one mute per output. Only the last
+// listener restores it, and only if Orbit originally muted that output.
 
 // listenMuteMarker is where "Orbit muted this PC" survives a crash ("" = no marker; tests).
 var listenMuteMarker = func() string { return filepath.Join(platform.DataDir(), "listen-muted") }
 
-type endpointMute struct {
-	mu      sync.Mutex
-	holders map[*activeLink]bool
-	did     bool          // Orbit muted the endpoint (it wasn't muted before)
-	vc      VolumeControl // the endpoint Orbit muted
+type muteVolume interface {
+	Volume() (int, bool, error)
+	SetMute(bool) error
 }
 
-var speakerMute = &endpointMute{holders: map[*activeLink]bool{}}
+// Windows can address the exact output after a default change.
+type listenOutputs interface {
+	listenOutput(string) (string, muteVolume, error)
+	listenOutputIDs() ([]string, error)
+}
 
-// hold mutes the endpoint for l (first holder only reads and mutes); false when it couldn't.
-func (m *endpointMute) hold(vc VolumeControl, l *activeLink) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.holders[l] {
-		return true
+type muteHold struct {
+	id string
+	vc muteVolume
+}
+
+type endpointMute struct {
+	mu      sync.Mutex
+	holders map[*activeLink]muteHold
+	owned   map[string]bool // marker keys, including disconnected outputs
+}
+
+var speakerMute = newEndpointMute()
+
+func newEndpointMute() *endpointMute {
+	return &endpointMute{holders: make(map[*activeLink]muteHold), owned: make(map[string]bool)}
+}
+
+func (m *endpointMute) held(id string) bool {
+	for _, h := range m.holders {
+		if h.id == id {
+			return true
+		}
 	}
-	if len(m.holders) == 0 {
-		_, muted, err := vc.Volume()
+	return false
+}
+
+// Acquire the new mute before releasing the old one. A failed move leaves
+// the old hold intact. Reopening the same device respects a manual unmute.
+func (m *endpointMute) hold(vc VolumeControl, l *activeLink, id string, live func() bool) bool {
+	target := muteHold{vc: vc}
+	if outputs, ok := vc.(listenOutputs); ok {
+		var err error
+		target.id, target.vc, err = outputs.listenOutput(id)
 		if err != nil {
 			return false
 		}
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	// Discovery may have outlived the link. Recheck under the same lock
+	// as release so cleanup cannot finish between validation and the hold.
+	if live != nil && !live() {
+		return false
+	}
+	old, exists := m.holders[l]
+	if exists && old.id == target.id {
+		return true
+	}
+	if !m.held(target.id) {
+		_, muted, err := target.vc.Volume()
+		if err != nil || (live != nil && !live()) {
+			return false
+		}
 		if !muted {
-			if err := vc.SetMute(true); err != nil {
+			if err := target.vc.SetMute(true); err != nil {
 				return false
 			}
-			m.did, m.vc = true, vc
-			writeMarker(true)
+			m.owned[muteKey(target.id)] = true
+			m.writeMarker()
 		}
 	}
-	m.holders[l] = true
+	m.holders[l] = target
+	l.muted = true
+	if exists {
+		m.releaseLast(old)
+	}
 	return true
 }
 
-// release lets go of l; the last holder unmutes when Orbit did the muting.
 func (m *endpointMute) release(l *activeLink) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !m.holders[l] {
-		return
-	}
-	delete(m.holders, l)
-	if len(m.holders) == 0 {
-		m.unmuteLocked()
+	if h, ok := m.holders[l]; ok {
+		delete(m.holders, l)
+		l.muted = false
+		m.releaseLast(h)
 	}
 }
 
-// restore drops every holder and unmutes (Orbit quits).
 func (m *endpointMute) restore() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	clear(m.holders)
-	m.unmuteLocked()
+	for l, h := range m.holders {
+		delete(m.holders, l)
+		l.muted = false
+		m.releaseLast(h)
+	}
 }
 
-func (m *endpointMute) unmuteLocked() {
-	if m.did && m.vc != nil {
-		if err := m.vc.SetMute(false); err != nil {
-			logf("phone link: unmute speakers: %v", err)
+func (m *endpointMute) releaseLast(h muteHold) {
+	key := muteKey(h.id)
+	if !m.owned[key] || m.held(h.id) {
+		return
+	}
+	if err := h.vc.SetMute(false); err != nil {
+		logf("listen: could not restore the muted output")
+		return
+	}
+	delete(m.owned, key)
+	m.writeMarker()
+}
+
+// Keep endpoint IDs out of the marker. Other platforms use the original
+// single-output marker.
+func muteKey(id string) string {
+	if id == "" {
+		return "1"
+	}
+	hash := sha256.Sum256([]byte(id))
+	return hex.EncodeToString(hash[:])
+}
+
+func (m *endpointMute) writeMarker() {
+	p := listenMuteMarker()
+	if p == "" {
+		return
+	}
+	if len(m.owned) == 0 {
+		_ = os.Remove(p)
+		return
+	}
+	b := []byte("1")
+	if !m.owned["1"] {
+		b, _ = json.Marshal(m.owned)
+	}
+	_ = os.WriteFile(p, b, 0o600)
+}
+
+func recoverListenMute(vc VolumeControl) { speakerMute.recover(vc) }
+
+// Restore only an output that Orbit actually muted. A disconnected device
+// stays in the marker for the next start or a subsequent listen on that device.
+func (m *endpointMute) recover(vc VolumeControl) {
+	p := listenMuteMarker()
+	if p == "" {
+		return
+	}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	outputs, ok := vc.(listenOutputs)
+	if !ok {
+		if string(b) == "1" {
+			if _, muted, err := vc.Volume(); err == nil && muted {
+				_ = vc.SetMute(false)
+			}
+			_ = os.Remove(p)
+		}
+		return
+	}
+	// A pre-upgrade marker has no output identity. Never guess the current default.
+	if string(b) == "1" {
+		_ = os.Remove(p)
+		return
+	}
+	var owned map[string]bool
+	if json.Unmarshal(b, &owned) != nil || len(owned) == 0 {
+		return
+	}
+	m.owned = owned
+	ids, err := outputs.listenOutputIDs()
+	if err != nil {
+		return
+	}
+	for _, id := range ids {
+		if id == "" || !m.owned[muteKey(id)] {
+			continue
+		}
+		_, out, err := outputs.listenOutput(id)
+		if err != nil {
+			continue
+		}
+		_, muted, err := out.Volume()
+		if err == nil && (!muted || out.SetMute(false) == nil) {
+			delete(m.owned, muteKey(id))
 		}
 	}
-	if m.did {
-		writeMarker(false)
-	}
-	m.did, m.vc = false, nil
+	m.writeMarker()
 }
 
-func writeMarker(on bool) {
-	p := listenMuteMarker()
-	if p == "" {
-		return
-	}
-	if on {
-		_ = os.WriteFile(p, []byte("1"), 0o600)
-	} else {
-		_ = os.Remove(p)
-	}
-}
-
-// recoverListenMute: a previous run muted this PC for a listening phone and didn't get to unmute it (crash).
-func recoverListenMute(vc VolumeControl) {
-	p := listenMuteMarker()
-	if p == "" {
-		return
-	}
-	if _, err := os.Stat(p); err != nil {
-		return
-	}
-	if _, muted, err := vc.Volume(); err == nil && muted {
-		_ = vc.SetMute(false)
-		logf("phone link: unmuted the speakers a previous run muted for a listening phone")
-	}
-	_ = os.Remove(p)
-}
-
-// listenMute holds (on) or releases this PC's speaker mute for the running listen link l; reports whether l holds it.
 func (s *Server) listenMute(l *activeLink, on bool) bool {
-	h := s.plink()
-	if !on || s.opt.Demo || s.opt.Volume == nil {
+	if !on {
 		speakerMute.release(l)
-		h.mu.Lock()
-		l.muted = false
-		h.mu.Unlock()
 		return false
 	}
-	ok := speakerMute.hold(s.opt.Volume, l)
-	h.mu.Lock()
-	l.muted = ok
-	h.mu.Unlock()
-	return ok
+	return s.holdListenMute(l, "", nil)
+}
+
+func (s *Server) holdListenMute(l *activeLink, id string, current func() bool) bool {
+	if s.opt.Demo || s.opt.Volume == nil {
+		return false
+	}
+	h := s.plink()
+	return speakerMute.hold(s.opt.Volume, l, id, func() bool {
+		// Hub operations drop h.mu before stopping a listener or restoring
+		// its mute. Never keep h.mu across a device call.
+		h.mu.Lock()
+		active := h.active[l.key] == l
+		h.mu.Unlock()
+		return active && (current == nil || current())
+	})
 }
 
 // postListenMute: POST /api/phone/link/listen/mute {"on":bool} — the listening phone mutes this PC's speakers or

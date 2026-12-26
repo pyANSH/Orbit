@@ -5,7 +5,7 @@ package compat
 // Windows ↔ Mac: files and folders become the other system's own (crossfs.go). To Windows, characters Windows
 // forbids become full-width twins and a .webloc becomes a .url; to the Mac a .url becomes a .webloc (and the Mac
 // turns the twins back into characters, whoever sent them: crossNameHere). The Mac's shared mouse sends Command
-// shortcuts as Ctrl ones and its screenshot and desktop keys as Windows' (ShareMouse.CtrlForCommand,
+// shortcuts as Ctrl ones, Option as the Windows key and Control as Alt (ShareMouse.CtrlForCommand,
 // WindowsShortcuts); Windows' capture sends keys as they are and the Mac maps them (platform/macshare.go macKeyExtra).
 //
 // The clipboard (text and images) goes across, and with the shared mouse its text and the copied files.

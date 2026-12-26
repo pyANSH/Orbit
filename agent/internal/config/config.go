@@ -161,6 +161,11 @@ type ShareMouse struct {
 	// BrightOff: the brightness keys only ever dim this PC's built-in screen, as without Orbit. Off (the default):
 	// they act on the screen the pointer is on (server/sharebright.go).
 	BrightOff bool `json:"brightOff,omitempty"`
+	// Scroll: how far this PC's mouse scrolls on the device it is on, in percent (0: 100). Its scrolling here stays.
+	Scroll int `json:"scroll,omitempty"`
+	// WiFi (a Mac only): Orbit switches AirDrop's direct link off while a mouse is shared, so the Wi-Fi doesn't leave its
+	// channel twice a second. Off (the default) until the person allows it once (server/sharewifi.go).
+	WiFi bool `json:"wifi,omitempty"`
 	// Dim: the screens whose picture Orbit makes darker because their backlight can't be reached, and how far
 	// (platform.BrightResult.Key → 0..1). Such dimming ends with the process, so it is put back at the start.
 	Dim map[string]float64 `json:"dim,omitempty"`
@@ -275,6 +280,9 @@ type AgentPrefs struct {
 	// FullPage: alerts and calls also open the dashboard over everything. Off (the default), they stay on the island
 	// card and the notification; the page opens from Open.
 	FullPage bool `json:"fullPage,omitempty"`
+	// FinishedOnly: an agent's own hooks show only that it finished. Its permission requests and "needs you" news stay in
+	// the agent's own app (docs/PROTOCOL.md 42); what it sends with Orbit's MCP tools shows as before.
+	FinishedOnly bool `json:"finishedOnly,omitempty"`
 	// QuietPriorityOff: priority calls don't break through the quiet hours, a pause or gaming mode either.
 	QuietPriorityOff bool `json:"quietPriorityOff,omitempty"`
 	// Questions: who asked the user the questions of AI agents while Orbit worked with Forge. Orbit always asks them
@@ -986,7 +994,7 @@ func Memory(c Config) *Store {
 		c.Island.newLook()
 	}
 	if sm := c.ShareMouse; !sm.On && !sm.Clipboard && !sm.Accept && sm.Places == nil && sm.Spots == nil && sm.Layouts == nil && sm.Sound == nil &&
-		!sm.BrightOff && sm.Dim == nil && sm.Admin == nil && sm.SoundVol == nil {
+		!sm.BrightOff && !sm.WiFi && sm.Scroll == 0 && sm.Dim == nil && sm.Admin == nil && sm.SoundVol == nil {
 		c.ShareMouse = defaults().ShareMouse
 	}
 	c.fillDefaults(false)

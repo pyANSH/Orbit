@@ -81,7 +81,7 @@ describe('agent settings', () => {
   test('an older Orbithread: no quiet time, nobody muted, no full page, no gaming mode', () => {
     expect(normSettings({ calls: true, priority: true, bypass: false })).toEqual({
       calls: true, priority: true, bypass: false, questions: 'auto', pace: 'normal',
-      quiet: { hours: false, from: '22:00', to: '07:00' }, muted: [], fullPage: false, quietPriority: true, readNotifications: false, talk: false, content: false,
+      quiet: { hours: false, from: '22:00', to: '07:00' }, muted: [], fullPage: false, finishedOnly: false, quietPriority: true, readNotifications: false, talk: false, content: false,
       gaming: { auto: false, on: false, until: undefined }, quietNow: false, quietUntil: undefined, gamingNow: false, known: [],
       ladder: { '': {} }, presencePush: true, digestAt: '08:00', morning: true,
     });
@@ -101,6 +101,9 @@ describe('agent settings', () => {
     expect(paceLine('rarely')).toBe('At most 1 call in 15 minutes, 2 an hour and 6 a day, from all agents together.');
     expect(paceLine('normal')).toBe('At most 2 calls in 10 minutes, 4 an hour and 15 a day, from all agents together.');
     expect(paceLine('often')).toBe('At most 3 calls in 10 minutes, 8 an hour and 30 a day, from all agents together.');
+  });
+  test('notify only when finished', () => {
+    expect(normSettings({ finishedOnly: true }).finishedOnly).toBe(true);
   });
   test('gaming mode', () => {
     expect(normSettings({ gaming: { auto: true, on: true, until: '2026-11-14T12:00:00Z' }, gamingNow: true, quietPriority: false })).toMatchObject({

@@ -31,7 +31,7 @@ var settingForbid = []struct{ prefix, why string }{
 	// what lets another device see or control this PC
 	{"shareMouse.accept", whyControl}, {"features.screen", whyControl}, {"features.remote", whyControl}, {"features.sharemouse", whyControl},
 	{"shareMouse.places", whyThisPC}, {"shareMouse.spots", whyThisPC}, {"shareMouse.layouts", whyThisPC}, {"shareMouse.sound", whyThisPC},
-	{"shareMouse.soundVol", whyThisPC}, {"shareMouse.admin", whySecret}, {"shareMouse.micOff", whyControl},
+	{"shareMouse.soundVol", whyThisPC}, {"shareMouse.admin", whySecret}, {"shareMouse.micOff", whyControl}, {"shareMouse.wifi", whyThisPC}, {"shareMouse.scroll", whyThisPC},
 }
 
 const (
@@ -259,6 +259,7 @@ var settingKeys = slices.Concat([]settingKey{
 	setTextKey("agents.quiet.to", "agents", "quiet.to", `They end, like "07:00".`, nil, func(c config.Config) string { return cmp.Or(c.Agents.Quiet.To, config.QuietTo) }),
 	setBoolKey("agents.quietPriority", "agents", "quietPriority", "An important call still gets through them.", func(c config.Config) bool { return !c.Agents.QuietPriorityOff }),
 	setListKey("agents.muted", "agents", "muted", "Agents that only ever write to the inbox, by name.", nil, func(c config.Config) []string { return c.Agents.Muted }),
+	setBoolKey("agents.finishedOnly", "agents", "finishedOnly", "Agents notify me only when they finish. Their permission requests and questions stay in their own app.", func(c config.Config) bool { return c.Agents.FinishedOnly }),
 	setBoolKey("agents.fullPage", "agents", "fullPage", "Their alerts and calls open Orbithread's window over everything.", func(c config.Config) bool { return c.Agents.FullPage }),
 	setKey("agents.ladder", "agents", "ladder", "json", `How far a message may go, by how urgent it is: {"": {"low": "island", "normal": "notify", "urgent": "ring"}}; "" is every agent, a name that one; each step "island", "notify" or "ring". {} is Orbithread's own way.`, func(c config.Config) any {
 		if c.Agents.Ladder == nil {
@@ -364,7 +365,8 @@ var settingKeys = slices.Concat([]settingKey{
 	setBoolKey("coding.schedule.exitWhenUserActive", "coding", "schedule.exitWhenUserActive", "Auto ends when I'm back.", func(c config.Config) bool { return c.CodingMode.Schedule.ExitWhenUserActive }),
 	setBoolKey("coding.profile.powerSaver", "coding", "profile.powerSaver", "It turns on the system's power saver.", func(c config.Config) bool { return c.CodingMode.Profile.PowerSaver }),
 	setBoolKey("coding.profile.keepAwake", "coding", "profile.keepAwake", "The PC stays awake in it; the display may sleep.", func(c config.Config) bool { return c.CodingMode.Profile.KeepAwake }),
-	setIntKey("coding.profile.screenOffAfterMinutes", "coding", "profile.screenOffAfterMinutes", "Minutes until the display sleeps in it: 0 to 240, 0 leaves it as it is.", func(c config.Config) int { return c.CodingMode.Profile.ScreenOffAfterMinutes }),
+	setBoolKey("coding.profile.screenOff", "coding", "profile.screenOff", "The display turns off in it, which may lock the PC.", func(c config.Config) bool { return c.CodingMode.Profile.ScreenOff }),
+	setIntKey("coding.profile.screenOffAfterMinutes", "coding", "profile.screenOffAfterMinutes", "… after this many minutes without me: 0 to 240, 0 leaves it as it is.", func(c config.Config) int { return c.CodingMode.Profile.ScreenOffAfterMinutes }),
 	setTextKey("coding.profile.cpuBoost", "coding", "profile.cpuBoost", "The processor's boost in it.", []string{codingmode.BoostOff, codingmode.BoostEfficient, codingmode.BoostOn}, func(c config.Config) string { return c.CodingMode.Profile.CPUBoost }),
 	setIntKey("coding.profile.cpuMaxPercent", "coding", "profile.cpuMaxPercent", "The processor's limit in it: 30 to 100 percent.", func(c config.Config) int { return c.CodingMode.Profile.CPUMaxPercent }),
 	setBoolKey("coding.efficiency.enabled", "coding", "profile.efficiencyMode.enabled", "Programs in the background run slowly in it.", func(c config.Config) bool { return c.CodingMode.Profile.EfficiencyMode.Enabled }),

@@ -208,7 +208,13 @@ func mxCallRefresh() {
 // (mxCallStay): it rings everywhere, else it stays on one. Each display's callOn and call are set from it.
 func mxCallPlan(now time.Time) {
 	var names []string
-	if mxc.up {
+	// While sharing, keep the underlying calls and dial request alive but
+	// release every panel to the media island's icon/consent-only layout.
+	if mxc.up && mxw.plain {
+		mxc.inside = false
+		mxc.fold.pointer(now, false)
+	}
+	if mxc.up && !mxw.plain {
 		mxc.fold.see(now, mxFoldSig(mxc.st.cards, mxc.vis))
 		mxc.folded = mxc.fold.folded(now, callFoldAfter(currentIslandPrefs()), mxCanFold(mxc.st.cards, mxc.vis))
 		all := make([]string, len(mxw.disps))
@@ -226,6 +232,16 @@ func mxCallPlan(now time.Time) {
 			pointer = monitorAt(mxw.mons, x, y).Name
 		}
 		names = mxc.stay.where(every, all, pointer)
+		// A question may unfold its call, but only on a display where the
+		// user can actually see it. Preserve full-screen suppression.
+		if mxc.folded && mxw.recordPrompt != nil {
+			for _, d := range mxw.disps {
+				if slices.Contains(names, d.mon.Name) && d.callNav.showsPrompt(mxw.recordPrompt, d.quiet) {
+					mxc.folded = false
+					break
+				}
+			}
+		}
 	}
 	for _, d := range mxw.disps {
 		on := slices.Contains(names, d.mon.Name)
@@ -255,6 +271,10 @@ func mxCallArrive(d *mxDisp) {
 // mxCallLeave: the call went from d (it ended, or was answered on another display). d closes into its resting shape
 // (the media island's refresh then puts there whatever it shows) and its hover area is the media island's again.
 func mxCallLeave(d *mxDisp) {
+	if d.callNav.tool == mxShortcuts {
+		mxw.sc.disarm()
+	}
+	d.callNav, d.callShelf = mxShelfNav{}, mxShelfUI{}
 	d.callSig, d.callBtns, d.callSubs, d.callOver, d.p.key = "", nil, nil, false, false
 	was := d.zone.on()
 	d.zone.reset()
@@ -271,7 +291,12 @@ func mxCallLeave(d *mxDisp) {
 	if d.p.visible() {
 		r := mxRestShape(d)
 		mxRestBuild(d)
-		d.p.motion(mxGoalOn(d, phaseHidden, r), mxMotionClose)
+		g := mxGoalOn(d, phaseHidden, r)
+		if mxw.plain {
+			d.p.set(g, false)
+		} else {
+			d.p.motion(g, mxMotionClose)
+		}
 		d.cur = r
 	}
 }
@@ -281,6 +306,24 @@ func mxCallLeave(d *mxDisp) {
 // cross-fades with the old one.
 func mxCallDraw(d *mxDisp, now time.Time) {
 	p := d.p
+	if !mxCallTools(d) || d.call != mxCallShowsCard {
+		if d.callNav.tool == mxShortcuts {
+			mxw.sc.disarm()
+		}
+		if d.call != mxCallShowsCard || mxw.recordPrompt == nil {
+			d.callNav = mxShelfNav{}
+		} else {
+			d.callNav = mxShelfNav{page: d.callNav.page}
+		}
+		if d.call != mxCallShowsCard {
+			d.callShelf = mxShelfUI{}
+		}
+	}
+	if c := mxw.recordPrompt; c != nil && !d.quiet {
+		d.callNav.setFront(c.ID)
+	} else {
+		d.callNav.setFront("")
+	}
 	if d.call == mxCallShowsNone {
 		p.hide()
 		d.callSig = ""
@@ -324,12 +367,16 @@ func mxCallDraw(d *mxDisp, now time.Time) {
 	}
 }
 
+func mxCallLayoutOn(d *mxDisp) (iRect, []iRect) {
+	return mxCallCard(d.tuck, mxOpenW(), mxc.heights, mxCallTools(d))
+}
+
 // mxCallRect is the call's shape on d: its wings, or its card.
 func mxCallRect(d *mxDisp) iRect {
 	if d.call == mxCallShowsWings {
 		return mxWingsRect(d.tuck, mxWingsW)
 	}
-	r, _ := mxCallCard(d.tuck, mxc.heights)
+	r, _ := mxCallLayoutOn(d)
 	return r
 }
 
@@ -337,13 +384,13 @@ func mxCallRect(d *mxDisp) iRect {
 // round, in a window that also holds the media card. The card is a card (it moves on the opening style) and takes
 // clicks on its shape; the wings have no shadow, take no click and move on Swell (SPEC 4 and 5).
 func mxCallGoal(d *mxDisp, r iRect) mxGoal {
-	card, _ := mxCallCard(d.tuck, mxc.heights)
+	card, _ := mxCallLayoutOn(d)
 	room := mxGoalOn(d, phaseHidden, r).Room
 	room = iRect{min(room.L, card.L), room.T, max(room.R, card.R), max(room.B, card.B)}
-	g := mxGoal{R: r, Rad: mxNotchCardRad, Flush: true, Mon: d.mon.Bounds, Room: room, PrimaryH: mxw.primaryH, Card: true,
+	g := mxGoal{R: r, Rad: mxNotchCardRad, Flush: true, Shoulder: 12, Mon: d.mon.Bounds, Room: room, PrimaryH: mxw.primaryH, Card: true,
 		Fills: []mxFill{{View: d.black, Alpha: 1, Snap: true}, {View: d.glow}}}
 	if d.call == mxCallShowsWings {
-		g.Rad, g.NoShadow, g.Passive, g.Card = mxWingsRad, true, true, false
+		g.Rad, g.NoShadow, g.Passive, g.Card, g.Shoulder = mxWingsRad, true, true, false, 7
 	}
 	return g
 }
@@ -351,7 +398,13 @@ func mxCallGoal(d *mxDisp, r iRect) mxGoal {
 // mxCallSig is what d's call layout depends on (it is rebuilt when this changes).
 func mxCallSig(d *mxDisp) string {
 	var sig strings.Builder
-	fmt.Fprint(&sig, d.call, mxc.host, d.tuck)
+	fmt.Fprint(&sig, d.call, mxc.host, d.tuck, mxCallTools(d), mxw.plain)
+	if d.call == mxCallShowsCard {
+		sig.WriteString(mxShelfSig(d.callNav))
+		if c := mxw.recordPrompt; c != nil && !d.quiet {
+			fmt.Fprintf(&sig, "|%q %q %q %q %v %v %v", c.ID, c.Title, cardText(*c, false), mxw.promptLines, c.Buttons, c.MeetingSince, c.Until)
+		}
+	}
 	if d.call == mxCallShowsWings {
 		fmt.Fprint(&sig, mxCallRinging())
 		if len(mxc.vis) > 0 {
@@ -417,10 +470,16 @@ func mxCallWingsLayout(d *mxDisp) {
 // strip), one under another (mxCallCard).
 func mxCallCardLayout(d *mxDisp) {
 	p := d.p
-	r, rows := mxCallCard(d.tuck, mxc.heights)
-	nh := d.tuck.Area.h()
-	content := p.newContent(r.w(), r.h())
-	content = mxBox(content, mxFr(0, nh, r.w(), r.h()-nh), 0)
+	r, rows := mxCallLayoutOn(d)
+	nh := mxHeaderH(d.tuck)
+	box := p.newContent(r.w(), r.h())
+	content := mxBox(box, mxFr(0, nh, r.w(), r.h()-nh), 0)
+	ui := initShelf(&d.callShelf, d, &d.callNav)
+	end := r.h() - nh
+	if mxCallTools(d) {
+		end -= mxShelfFooter
+		ui.footer(content, r.w(), end)
+	}
 	dark := p.dark()
 	label := mxSystemColor("labelColor", cocoa.RGB(255, 255, 255))
 	secondary := mxSystemColor("secondaryLabelColor", cocoa.RGB(0xA1, 0xA1, 0xAA))
@@ -431,6 +490,11 @@ func mxCallCardLayout(d *mxDisp) {
 	for i, ci := range mxc.vis {
 		c := &mxc.st.cards[ci]
 		row := rows[i]
+		if i == 0 {
+			title = mxCallA11y(c)
+			ui.call(box, content, r.w(), c, true)
+			continue
+		}
 		pw, ph := row.w(), row.h()
 		box := mxBox(content, mxFr(row.L, row.T, pw, ph), 0)
 		pad := max(ph/6, 6)
@@ -499,9 +563,6 @@ func mxCallCardLayout(d *mxDisp) {
 				}
 			}
 		}
-		if i == 0 {
-			title = mxCallA11y(c)
-		}
 	}
 	cocoa.Send(p.panel, "setTitle:", cocoa.String(title))
 }
@@ -509,7 +570,7 @@ func mxCallCardLayout(d *mxDisp) {
 // mxCallHoverArea keeps d's hover area while the call is on it (Reveal on, no full-screen app there): the wings while
 // folded, else the notch (or the pill's area) at the card's top.
 func mxCallHoverArea(d *mxDisp) {
-	if !mxw.prefs.Reveal || d.quiet || d.call == mxCallShowsNone {
+	if !mxw.prefs.Reveal || d.quiet || d.call == mxCallShowsNone || mxw.plain {
 		mxCallZoneGone(d)
 		return
 	}
@@ -536,7 +597,8 @@ func mxCallZoneOn() bool {
 // mxCallPointer tells the fold whether the pointer is on the call: on its card (folded, only the hover area counts:
 // the wings open after its rest), or in a hover area that counts.
 func mxCallPointer(now time.Time) {
-	mxc.fold.pointer(now, mxc.inside && !mxc.folded || mxCallZoneOn())
+	picking := slices.ContainsFunc(mxw.disps, func(d *mxDisp) bool { return d.callOn && d.callNav.picker != nil })
+	mxc.fold.pointer(now, mxc.inside && !mxc.folded || mxCallZoneOn() || picking)
 }
 
 // mxCallZone: the pointer entered or left d's hover area while the call is there. Folded (and no motion running) it
@@ -612,7 +674,7 @@ func mxCallA11y(c *mxCard) string {
 // mxCallPress runs a button of the card on d: × hides its pill, a few act here, the rest run the agent's action on their own
 // goroutine (the pill shows it pending until it returns, and its error if it fails).
 func mxCallPress(d *mxDisp, tag int) {
-	if tag < 0 || tag >= len(d.callBtns) {
+	if islandPlain() || tag < 0 || tag >= len(d.callBtns) {
 		return
 	}
 	t := d.callBtns[tag]
@@ -689,6 +751,9 @@ func mxHidePill(c *mxCard) {
 
 // mxCallEsc (Escape while the island is key) hides every pill and drops a dial prompt.
 func mxCallEsc() {
+	if islandPlain() {
+		return
+	}
 	for i := range mxc.st.cards {
 		mxHidePill(&mxc.st.cards[i])
 	}
@@ -705,6 +770,9 @@ func mxCallMouse(d *mxDisp, kind int) {
 		return
 	}
 	d.callOver = kind == mxMouseEnter
+	if !d.callOver && d.callNav.tool == mxShortcuts {
+		mxw.sc.disarm()
+	}
 	on := false
 	for _, o := range mxw.disps {
 		on = on || o.callOn && o.callOver
@@ -716,5 +784,110 @@ func mxCallMouse(d *mxDisp, kind int) {
 	mxCallPointer(time.Now())
 	if !on || mxc.folded {
 		mxCallRefresh()
+	}
+}
+
+// A call keeps priority on every display where it rings. The primary call
+// owns the body until a tool is selected, then its actions stay in the HUD.
+// A full-screen app, sharing privacy or a disabled media island never
+// acquires a back door to the other tools through an incoming call.
+func mxCallTools(d *mxDisp) bool { return mxw.prefs.On && !mxw.plain && !d.quiet }
+
+func (ui *mxShelfUI) call(box, content ID, w int32, c *mxCard, primary bool) {
+	d := ui.d
+	h := mxHeaderH(d.tuck)
+	room := mxShelfHeaderRoom(d.tuck, d.mon.Notch, w)
+	prompt := primary && ui.nav.showsPrompt(mxw.recordPrompt, d.quiet)
+	tool := ui.nav.tool != mxHome || prompt
+	source := "In call"
+	switch c.kind {
+	case mxDial:
+		source = "Call"
+	case mxRinging:
+		source = "Incoming"
+	case mxEnded:
+		source = "Call ended"
+	}
+	if tool && c.kind != mxDial {
+		source = mxCallTitle(c)
+	}
+	mxHit(box, mxFr(0, 0, w, h))
+	press := func(b mxBtn, where ID, f cocoa.Rect) {
+		d.callBtns = append(d.callBtns, mxPress{c.key, b})
+		btn := d.p.mxButton(where, f, b, len(d.callBtns)-1, true)
+		if c.busy != "" && b.Style != mxClose && b.Act != "dial_cancel" {
+			cocoa.Send(btn, "setEnabled:", false)
+			if c.busy == b.Act {
+				cocoa.Send(btn, "setAlphaValue:", 0.5)
+			}
+		}
+	}
+	var actions []mxBtn
+	headerButton := func(b mxBtn) {
+		b.Title = ""
+		press(b, box, mxFr(room.button(25, 6), (h-25)/2, 25, 25))
+	}
+	for _, b := range mxCallButtons(c, mxc.host) {
+		if b.Style == mxClose {
+			headerButton(b)
+		} else {
+			actions = append(actions, b)
+		}
+	}
+	if tool {
+		for i := len(actions) - 1; i >= 0; i-- {
+			headerButton(actions[i])
+		}
+	}
+	if width := room.end - room.start; width > 42 {
+		mxShelfIcon(box, mxFr(room.start+20, (h-19)/2, 17, 19), "phone.fill", 13, 0x76df99)
+		mxShelfText(box, mxFr(room.start+42, (h-16)/2, width-42, 18), source, 12, mxMedium, mxShelfSub, 0)
+	}
+	if tool {
+		if prompt {
+			body := mxBox(content, mxFr(0, 0, w, mxShelfBody), 0)
+			if c := mxw.recordPrompt; mxPictureChoice(*c) {
+				ui.picturePicker(body, w, *c)
+			} else {
+				ui.reply(body, w, *c, mxw.promptLines)
+			}
+		} else {
+			ui.tool(mxBox(content, mxFr(0, 0, w, mxShelfBody), 0), w)
+		}
+		return
+	}
+	avatar := mxFr(22, 8, 54, 54)
+	mxChip(content, avatar, 0x58617a, 1, 27)
+	initials := mxInitial(c.Caller)
+	if words := strings.Fields(c.Caller); len(words) > 1 && initials != "" {
+		initials += mxInitial(words[len(words)-1])
+	}
+	if initials == "" {
+		mxShelfIcon(content, avatar, "person.fill", 22, mxShelfWhite)
+	} else {
+		mxShelfText(content, mxFr(22, 22, 54, 28), initials, 20, mxSemibold, mxShelfWhite, 2)
+	}
+	mxShelfText(content, mxFr(88, 11, w-108, 25), mxCallTitle(c), 19, mxSemibold, mxShelfWhite, 0)
+	line, isErr := mxCallSub(c, time.Now())
+	col := uint32(mxShelfSub)
+	if isErr {
+		col = mxShelfRed
+	}
+	link := c.kind == mxDial && c.dial != nil && len(c.dial.phones) > 1 && c.busy == "" && c.err == ""
+	if !link {
+		label := mxLabel(content, mxFr(88, 37, w-108, 21), line, 13, mxRegular, mxColor(col, 1), c.kind == mxOnPhone, 0)
+		d.callSubs = append(d.callSubs, mxSub{label: label, key: c.key})
+	}
+	mxHit(content, mxFr(0, 0, w, mxShelfBody))
+	if link {
+		d.callBtns = append(d.callBtns, mxPress{c.key, mxBtn{Act: "next_phone"}})
+		d.p.mxLink(content, mxFr(88, 36, w-108, 22), line, "Call from another phone", len(d.callBtns)-1)
+	}
+	for i, b := range actions {
+		ww := (w - 40 - int32(len(actions)-1)*8) / int32(len(actions))
+		if b.Act == CallHangup {
+			b.Title = "End call"
+		}
+		press(b, content, mxFr(20+int32(i)*(ww+8), 80, ww, 35))
 	}
 }

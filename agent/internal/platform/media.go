@@ -52,6 +52,14 @@ func (n *MediaInfo) Key() string {
 	return n.AUMID + "\x00" + n.Title + "\x00" + n.Artist + "\x00" + n.Album
 }
 
+// CiderStatus is the Cider app on this Mac (Settings → Island). The zero value: Orbit doesn't talk to it here.
+type CiderStatus struct {
+	Here      bool `json:"here"`      // it runs, or Orbit is connected to it
+	Running   bool `json:"running"`   // it runs now
+	Connected bool `json:"connected"` // it takes Orbit's requests: the current song and the controls work
+	Token     bool `json:"token"`     // Orbit keeps a token from it (Disconnect forgets it)
+}
+
 // ErrNoMedia: no app has a media session to control.
 var ErrNoMedia = errors.New("nothing is playing")
 

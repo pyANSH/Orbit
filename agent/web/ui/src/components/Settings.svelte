@@ -16,6 +16,7 @@
   import PairCode from './PairCode.svelte';
   import Sheet from './Sheet.svelte';
   import Automations from './Automations.svelte'; // your triggers and the built-in ones (PROTOCOL 26)
+  import CiderRow from './CiderRow.svelte'; // the Cider music app on a Mac (PROTOCOL 22.5)
   import CodingSettings from './CodingSettings.svelte'; // Coding mode (PROTOCOL 53)
   import SaverSettings from './SaverSettings.svelte'; // Orbit power saver (PROTOCOL 18)
   import { saver as saverState } from '../lib/saver.svelte';
@@ -148,12 +149,12 @@
 
   // Features whose own switch is a row here: on the feature's page that row isn't drawn; the page's top switch is it,
   // with its lines (lib/features.svelte.ts master, FEATURE_UI.master)
-  // the island's switch: on again puts it back at its place (and lets the screen's edge open it, unless it hides at rest)
-  const flipIsland = () => setIsland(isl.media ? { media: false } : { media: true, pos: null, reveal: !restHidden }, isl.media ? 'Island off' : 'Island on');
+  // On the Mac the edge can open the island even when the display is clear at rest.
+  const flipIsland = () => setIsland(isl.media ? { media: false } : { media: true, pos: null, reveal: host.mac ? isl.reveal : !restHidden }, isl.media ? 'Island off' : 'Island on');
   master('island', () => ({ on: isl.media, flip: flipIsland, line: islandLine }));
   master('quick-search', () => quick && { on: quick.on, flip: () => setQuick(!quick.on), line: quickLine });
   const restHidden = $derived(isl.rest === 'hidden' || !isl.bar);
-  const setIsland = (patch: Record<string, unknown>, msg = '') => put({ island: { ...isl, ...patch } }, msg);
+  const setIsland = (patch: Record<string, unknown>, msg = '') => put({ island: { ...isl, rest: host.mac && !isl.bar ? 'hidden' : isl.rest, ...patch } }, msg);
   // --- appearance (PROTOCOL 34) ---
   const th = $derived(themeOf(cfg || live.config));
   function setTheme(patch: { mode?: ThemeMode; palette?: string }, msg: string) {
@@ -842,11 +843,16 @@
   <div class="group">
     {#if !onPage('island')}<div class="row" id="s-i-media"><Icon name="music" /><span class="grow">Show the island<small>What’s playing on any of your devices, cards and questions, on top of {host.here}.</small>{@render islandLine()}</span>{@render sw(isl.media, 'Show the island', flipIsland)}</div>{/if}
     {#if isl.media}
-      <div class="row" id="s-i-rest"><Icon name="hide" /><span class="grow">Hide it at rest<small>It shows only for songs, questions, calls and meetings.</small></span>{@render sw(restHidden, 'Hide it at rest', (v) => setIsland(v ? { rest: 'hidden', bar: false, reveal: false } : { rest: 'line', bar: true, reveal: true }, v ? 'Island hidden at rest' : 'Island shows at rest'))}</div>
-      {#if host.win}<!-- the Mac's island has neither -->
+      {#if host.mac}
+        <div class="row" id="s-i-rest"><Icon name="mouse" /><span class="grow">Open from the screen edge<small>Move the pointer to the top edge to open the island. Displays without a notch stay clear at rest.</small></span>{@render sw(isl.reveal, 'Open from the screen edge', (v) => setIsland({ reveal: v }, v ? 'Screen edge on' : 'Screen edge off'))}</div>
+      {:else}
+        <div class="row" id="s-i-rest"><Icon name="hide" /><span class="grow">Hide it at rest<small>It shows only for songs, questions, calls and meetings.</small></span>{@render sw(restHidden, 'Hide it at rest', (v) => setIsland(v ? { rest: 'hidden', bar: false, reveal: false } : { rest: 'line', bar: true, reveal: true }, v ? 'Island hidden at rest' : 'Island shows at rest'))}</div>
+      {/if}
+      {#if host.win}
         <div class="row" id="s-i-status"><Icon name="mic" /><span class="grow">Status, listen and record<small>What’s on, and buttons to listen or record, next to the open island.</small></span>{@render sw(isl.floatStatus || isl.listenButtons, 'Status, listen and record', (v) => setIsland({ floatStatus: v, listenButtons: v }, v ? 'Status, listen and record on' : 'Status, listen and record off'))}</div>
       {/if}
     {/if}
+    {#if host.mac}<CiderRow />{/if}
   </div>
 {/snippet}
 

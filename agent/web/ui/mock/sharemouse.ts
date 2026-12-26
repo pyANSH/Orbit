@@ -40,8 +40,8 @@ const NEED_INPUT: ShareNeed = { id: 'linux-input', action: 'copy',
   command: "printf '%s\\n' 'SUBSYSTEM==\"input\", KERNEL==\"event*\", ENV{ID_INPUT_KEYBOARD}==\"1\", TAG+=\"uaccess\"' 'SUBSYSTEM==\"input\", KERNEL==\"event*\", ENV{ID_INPUT_MOUSE}==\"1\", TAG+=\"uaccess\"' 'SUBSYSTEM==\"input\", KERNEL==\"event*\", ENV{ID_INPUT_TOUCHPAD}==\"1\", TAG+=\"uaccess\"' | sudo tee /etc/udev/rules.d/70-orbit-input.rules >/dev/null && sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=input --action=change" };
 
 function sceneOf(name: string): Share {
-  const base = { can: true, on: true, clipboard: true, accept: true, bright: true, pointer: 0, back: 'Ctrl+Alt+Esc', how: 'edge' as const, needs: [] as ShareNeed[], now: '' };
-  const onMac = { ...base, back: 'Control+Option+Esc' };
+  const base = { can: true, on: true, clipboard: true, accept: true, bright: true, pointer: 0, scroll: 100, back: 'Ctrl+Alt+Esc', how: 'edge' as const, needs: [] as ShareNeed[], now: '' };
+  const onMac = { ...base, back: 'Control+Option+Esc', wifi: 'off' as const };
   const pixel = { id: 'android-3f2a9c71d0e4b5a6', name: 'Pixel 8', kind: 'phone' as const, os: 'android', tile: PHONE };
   const mac = { id: 'mac-studio-7c41', name: 'Studio Mac', kind: 'pc' as const, os: 'mac', tile: MAC };
   switch (name) {
@@ -136,6 +136,12 @@ export function shareMock(publish: (type: string, data: unknown) => void, on: ()
       json(res, 200, out());
       return true;
     }
+    if (p === '/api/sharemouse/wifi' && m === 'POST') {
+      if (!st.wifi || typeof b.on !== 'boolean') { json(res, 400, { error: 'this PC has no such setting' }); return true; }
+      st = { ...st, wifi: b.on ? 'on' : 'off' };
+      json(res, 200, out());
+      return true;
+    }
     if (p === '/api/sharemouse/fix' && m === 'POST') {
       const n = st.needs.find((x) => x.id === b.id);
       if (!st.can || !n) { json(res, 400, { error: 'That’s already allowed, or isn’t something this PC needs.' }); return true; }
@@ -151,6 +157,7 @@ export function shareMock(publish: (type: string, data: unknown) => void, on: ()
     const next = { ...st };
     if ('clipboard' in b) { if (typeof b.clipboard !== 'boolean') { json(res, 400, { error: SAY.bad, code: 'bad' }); return true; } next.clipboard = b.clipboard; }
     if ('pointer' in b) { if (!Number.isInteger(b.pointer) || b.pointer < 0 || b.pointer > 15) { json(res, 400, { error: SAY.bad, code: 'bad' }); return true; } next.pointer = b.pointer; }
+    if ('scroll' in b) { if (!Number.isInteger(b.scroll) || b.scroll < 25 || b.scroll > 400) { json(res, 400, { error: SAY.bad, code: 'bad' }); return true; } next.scroll = b.scroll; }
     if ('accept' in b) { if (typeof b.accept !== 'boolean') { json(res, 400, { error: SAY.bad, code: 'bad' }); return true; } next.accept = b.accept; }
     if (Array.isArray(b.spots) && st.devices.some((d) => d.around)) {
       next.devices = st.devices.map((d) => {

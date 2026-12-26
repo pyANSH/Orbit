@@ -9,7 +9,7 @@ const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 export function codingDefaults() {
   return {
     schedule: { mode: 'auto', cheapWindows: [{ name: 'MSEDCL daytime discount', start: '09:00', end: '17:00', days: [...DAYS] }], autoOnWhen: 'outsideCheapWindowsAndIdle', idleMinutes: 10, exitWhenUserActive: true },
-    profile: { powerSaver: true, keepAwake: true, screenOffAfterMinutes: 2, cpuBoost: 'off', cpuMaxPercent: 70,
+    profile: { powerSaver: true, keepAwake: true, screenOff: false, screenOffAfterMinutes: 2, cpuBoost: 'off', cpuMaxPercent: 70,
       efficiencyMode: { enabled: true, apps: ['chrome.exe', 'msedge.exe', 'firefox.exe', 'Teams.exe', 'ms-teams.exe', 'Discord.exe', 'Spotify.exe', 'Slack.exe', 'steam.exe', 'EpicGamesLauncher.exe', 'OneDrive.exe', 'Dropbox.exe'],
         protect: ['Orbit.exe', 'WindowsTerminal.exe', 'pwsh.exe', 'powershell.exe', 'cmd.exe', 'node.exe', 'bun.exe', 'deno.exe', 'python*.exe', 'git.exe', 'claude*', 'codex*', 'Code.exe', 'Cursor.exe', 'docker*', 'com.docker*', 'wsl*', 'vmmem*', 'tailscale*'] } },
     agents: { processNames: ['claude*', 'codex*'], heavyRunPrompt: true },
@@ -49,7 +49,8 @@ export function codingMock(onChange: () => void) {
   const steps = (status: string) => [
     { id: 'power-saver', name: 'Power saver', detail: 'On', status },
     { id: 'keep-awake', name: 'Keep the PC awake', detail: 'The screen may still turn off', status },
-    { id: 'screen-timeout', name: 'Screen off after', detail: `${cfg.profile.screenOffAfterMinutes} min (was 10 min)`, status },
+    cfg.profile.screenOff ? { id: 'screen-timeout', name: 'Screen off after', detail: `${cfg.profile.screenOffAfterMinutes} min (was 10 min)`, status }
+      : { id: 'screen-timeout', name: 'Screen turns off', detail: 'Left as it is', status: 'skipped' },
     { id: 'cpu-boost', name: 'CPU boost', detail: 'Off (was Aggressive)', status: status === 'ok' ? 'failed' : status, ...(status === 'ok' ? { code: 'needs-admin', message: 'Access denied' } : {}) },
     { id: 'cpu-max', name: 'Highest CPU speed', detail: `${cfg.profile.cpuMaxPercent}% (was 100%)`, status: status === 'ok' ? 'skipped' : status, ...(status === 'ok' ? { code: 'needs-admin' } : {}) },
     { id: 'efficiency', name: 'Efficiency mode', detail: 'chrome.exe, Teams.exe, Spotify.exe', status },

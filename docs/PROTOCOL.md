@@ -194,7 +194,7 @@ Unknown action `400`; action not supported here `501`; execution failed `500 {"e
 | `cancel` | `shutdown.exe /a` (abort a delayed shutdown/restart) | no |
 | `mute` `volume_down` `volume_up` `play_pause` `next` `previous` | media virtual keys via `SendInput` | no |
 | `custom:<id>` | user-defined command from config `commands` (never from the network) | no |
-| `wake` | **client-side**: Wake-on-LAN magic packet (see 4.2) | no |
+| `wake` | **client-side**: Wake-on-LAN magic packet (see 4.2). Sent to the PC itself: its screen turns on | no |
 | `coding_on` `coding_off` | Coding mode on or off by hand (53.2); `value` minutes (1–1440) or `until` `"HH:MM"`; Windows and macOS, only while the feature `coding` is on | no |
 
 Clients MUST confirm destructive actions (dialog, "tap again", or hold) before sending.
@@ -590,6 +590,7 @@ when the popup can't be created. The popup is hidden from screen capture, like t
 
 ### Screen control (control a PC from a phone or from another PC's dashboard)
 - Agent config `"screen": true`; when on, agents list action `screen`.
+- On a Mac whose display sleeps, `info`, `session` and `stream` first turn it on (≤ 5 s). A locked Mac stays locked.
 - `GET /api/screen/info` (key) → `{"enabled":true,"monitors":[{"index":0,"width":2560,"height":1440,"primary":true}]}`
 - `GET /api/screen/stream?monitor=0&fps=10&scale=0.5&q=60` (key) → `multipart/x-mixed-replace; boundary=frame`,
   each part `Content-Type: image/jpeg`. fps 1–20, scale 0.2–1, q 30–90. Header `X-Orbit-From: <name>` from the viewer;
@@ -1599,6 +1600,22 @@ Microsoft Store or Google Play. Agents no longer serve or fetch `/api/update`, a
   "Media on PC" (play/pause the last PC that played).
 - Polling: dashboard refreshes media with its normal device refresh; while a player is visible and playing, position
   is extrapolated locally (no extra requests).
+
+### 22.5 Cider on a Mac
+Windows and Linux report Cider like any other player. On a Mac the agent asks Cider (4 or newer) itself, over the API
+Cider serves on that Mac (`127.0.0.1:10767`), and only while Cider runs:
+- `/ws` (no token) says at once when the song, play / pause or the position changes, a seek included. It doesn't name
+  the song that already plays when the agent connects: without a token that song shows from the next change on.
+- `/api/v2/playback` (header `apptoken`, scope `playback`) gives the current song and runs the controls. Without it
+  `canPrev`, `canNext` and `canSeek` are false and `POST /api/media` answers 502 with what to do.
+- The cover is a 192×192 JPEG from Apple's cover servers (`*.mzstatic.com`), downloaded once per song.
+
+Routes, from the local session only:
+- `GET /api/cider` → `{"here","running","connected","token"}`: Cider runs or a token is kept; it runs; it takes the
+  agent's requests; a token is kept. All false on other systems.
+- `POST /api/cider/connect`: Cider shows its own dialog; the answer comes once the user answered there (at most
+  2 minutes) → as `GET`, or 502 with the reason. The token is kept encrypted in `data/cider.bin`.
+- `DELETE /api/cider`: forgets the token → as `GET`.
 
 ## 23. Windows shell integration (v2.6)
 
@@ -3297,7 +3314,9 @@ Orbithread stores a **question** (docs/NOTES.md 6) from `agent` with `tool`, `se
   `alert`, so the phone's notification has Answer) and stays open **10 min**; `wait` lowers that (at least 15 s);
 - island card: `<agent> · permission`, the tool and summary, **Allow** (or **Review**), **Deny**, **Terminal**
   (answers `Ask in terminal`); × answers `Ask in terminal` too; the toast shows the full page with every option;
-- hushed (quiet time, gaming mode, muted agent): stored with `quiet`, shown nowhere; the hook gives up at once.
+- hushed (quiet time, gaming mode, muted agent) or `agents.finishedOnly` (Settings → AI agents → *Notify me about
+  agents* → *Only when finished*): stored with `quiet`, shown nowhere; the hook gives up at once. With `finishedOnly` a
+  `needs` status isn't shown either; `stop` is.
 
 **Its hook gone.** Orbithread watches the hook's long polls (`GET /api/x/v1/agent/messages/{id}?wait=…` by the caller
 that posted it). When no poll is waiting and none came for 10 s (the hook was stopped, killed by the agent's timeout,
@@ -6532,6 +6551,11 @@ why?, place?: {screen, edge, at}}], now}`.
   `--demo` shows what the system it runs on would need (macOS: both permissions; Linux: `linux-input`; Windows:
   none), with `back` as on Windows like the rest of the demo.
 
+`wifi` (`on` | `off`, only on a Mac): whether AirDrop's direct link goes off while a mouse is shared (51.5).
+`POST /api/sharemouse/wifi` `{"on"}` (this PC's dashboard only) switches it and answers with the `GET` body. The first
+`on` shows macOS's administrator prompt and answers when the person did, after at most 3 minutes; 400 and nothing
+saved when they said no, and on a PC that isn't a Mac.
+
 `POST /api/sharemouse/fix` `{"id"}` (this PC's dashboard only, like `PUT`): opens the system settings page for one of
 the current `needs` whose `action` is `open` (`platform.ShareFix`). 200 with the `GET` body; 400 `{"error"}` for an
 id that isn't in `needs` now, a `copy` need, a malformed body, `can` false, or a page that couldn't be opened. The
@@ -6551,9 +6575,11 @@ goes away.)
   `PointerWake`) | `ask` (that PC asks its person first) | `refused` (that PC said no or has `accept` off).
 - `now`: the id of the device the mouse is on, `""` while it is here.
 
-`GET` also has `pointer`, 51.2a.
+`GET` also has `pointer`, 51.2a, and `scroll`: how far this PC's mouse scrolls on the other devices, in percent (25 …
+400, 100 unless set; `bad` otherwise). It multiplies the notches of every `wheel` this PC sends, to phones too; what
+other PCs send here, and scrolling on this PC, stay as they are.
 
-`PUT` body: any of `{clipboard, accept, places, pointer}`. `places` replaces the whole arrangement (`[]` unplaces all).
+`PUT` body: any of `{clipboard, accept, places, pointer, scroll}`. `places` replaces the whole arrangement (`[]` unplaces all).
 Answer: 200 with the `GET` body, or 400 `{"error": "<sentence>", "code": …}`:
 
 | code | when |
@@ -6659,7 +6685,10 @@ macOS's pointer speed and acceleration) × the pixels per point of the display t
 carried. The pointer is parked (`CGWarpMouseCursorPosition`), disconnected from the mouse
 (`CGAssociateMouseAndMouseCursorPosition(false)`) and hidden (`CGDisplayHideCursor`); should it move anyway it is put
 back on the park point (at most every 30 ms). Buttons 1–3 and the wheel go over (a trackpad's fractional lines
-from the fixed-point deltas; Quartz's horizontal axis is negated into Windows' sign); back / forward buttons and
+from the fixed-point deltas; Quartz's horizontal axis is negated into Windows' sign). An event marked continuous
+counts as smooth scrolling only with a scroll or momentum phase, which a trackpad and a Magic Mouse always give: mouse
+software (Logi Options+) marks a wheel's steps continuous without one, and each of their lines is a whole notch. Programs
+that smooth scrolling on the Mac (Mos) come after this tap and add nothing here. Back / forward buttons and
 trackpad gestures are swallowed and not sent; media keys from Apple keyboards (system-defined events) stay on the
 Mac. Orbithread's own posted events (`kCGEventSourceUnixProcessID` = Orbithread) count as injected. If macOS disables the tap
 (`kCGEventTapDisabledByTimeout` / `ByUserInput`) it is turned on again once; a second time within 10 s everything
@@ -6668,10 +6697,17 @@ passes and the mouse comes back (as `chord`), as it does when the tap's port goe
 **Keys.** macOS key codes go as Windows virtual keys + scan codes by key position (`macShareKeys`): Command = the
 Windows key, Option = Alt, Control = Ctrl, left and right apart (the flags-changed event's device bits; keyboards
 without them toggle), Help = Insert, Caps Lock a press per toggle. Not sent: Fn / Globe, keypad Clear, the JIS
-keys. Control+Option+Esc is Ctrl+Alt+Esc. When the mouse is on anything but a Mac (`ShareTargetOS`; unknown counts
-as not a Mac), Command followed by a letter, digit, punctuation or Return goes as Ctrl (Command+C / V / X / A / Z:
-copy, paste, cut, select all, undo; `macCtrlShortcuts`), decided at that key and kept until Command is let go;
-Command with anything else, or alone, stays the Windows key.
+keys. Control+Option+Esc is Ctrl+Alt+Esc. For targets other than a Mac, `macRemap` translates shortcuts when the
+next key or click arrives. Command+C sends Ctrl+C and Command+Tab sends Alt+Tab.
+
+On a Windows PC, either Option key sends the corresponding Windows key. Option+I sends Windows+I and Option+Tab
+sends Windows+Tab. Either Control key sends left Alt, so Control+Tab sends Alt+Tab. The same mapping applies to
+arrows, Delete and clicks. Shortcuts that include Command keep their own translations. Releasing Option alone
+sends a single Windows key press and release to toggle Start. Other keys, clicks, drags, scrolling, gestures
+or a change of target cancel that tap. Command and Control alone send nothing.
+
+On Linux and Android, Option still sends Alt and Control sends the Windows key by default. Control+Tab sends
+Ctrl+Tab. Option alone sends nothing.
 
 **Coming back** restores the pointer first, on every path (`stop`, a capture that fails, the server's
 `SetPointer`): shown, reconnected, warped to the point the machine chose. `ShareHealth`: `locked` as above, `admin`
@@ -6723,7 +6759,7 @@ Sharing PC → receiving PC:
 |---|---|---|
 | `knock` | | ask the person here (the usual `ask` prompt for *screen control*); answered by `consent` |
 | `enter` | | the mouse arrives; answered by `in` or `no {why: ask | refused | busy}` |
-| `pos` | `x, y, b` | pointer at x, y in this desktop's pixels (from its top-left), buttons `b` (1 left, 2 right, 4 middle) |
+| `pos` | `x, y, b, ms` | pointer at x, y in this desktop's pixels (from its top-left), buttons `b` (1 left, 2 right, 4 middle); `ms`: when it moved, in milliseconds of the sender's own steady clock, from 1 (optional) |
 | `wheel` | `dx, dy` | wheel notches (fractions add up) |
 | `key` | `vk, sc, ext, up` | a Windows virtual key (1–254) with its scan code; `up` on release |
 | `leave` | | the mouse goes back; everything held is released |
@@ -6735,6 +6771,31 @@ Sharing PC → receiving PC:
 Receiving PC → sharing PC: `hello {v: 1, w, h, consent: "ok" | "ask"}` first, `size {w, h}` when its desktop
 changes, `in`, `no {why}`, `cant {why: locked | game | error}` (input can't be injected now), `consent {ok}`,
 `pong {n}`, `clip {n, text?}`. Unknown types are ignored both ways.
+
+**Positions that come late** (`server/shareglide.go`): a Mac's Wi-Fi leaves the channel for 75 to 95 ms about twice a
+second, and the positions of that time come in one burst. The receiving PC takes arrival less `ms`, and how far that is
+above the smallest of the last 10 to 20 s is how late the position is; the two clocks need not agree. Less than 20 ms:
+injected at once. More: the pointer glides there from where it is, a step about every 4 ms, and is on the newest
+position 32 ms after the glide began; positions that come meanwhile only move its end. 8 pixels or less are not worth a
+glide. Other buttons, and every other line but `ping`, first put the pointer at the end of the glide and then act.
+Positions without `ms`, and those of a drag that still waits for its files, are injected as they come.
+
+**Wi-Fi on Windows** (`server/sharewifi.go`): while its mouse is away or another PC's is there, a Windows PC asks its
+Wi-Fi driver for the media streaming mode (`WlanSetInterface`), so it doesn't stop to look for other networks. It is
+given back a minute after the last visit.
+
+**Wi-Fi on a Mac** (`platform/sharewifi_darwin.go`, `awdl.go`; off until the person turns it on, `wifi` in 51.2): the
+Mac's radio leaves the network's channel twice a second, 75 to 95 ms each time, for its direct link to other Apple
+devices (AWDL, the interface `awdl0`: AirDrop, AirPlay without a network, Sidecar). While a mouse is shared Orbithread
+switches that link off (`sudo -n /sbin/ifconfig awdl0 down`, checked every 2 s, because macOS may switch it on again) and
+5 minutes after the last visit on again, as also when the switch goes off or Orbithread ends in any way (a small `sh`
+waits for that). A link that is in use (20 KB a second or more went
+over it since the last look; an idle one carries nothing), or that something else switched off, is left alone. The commands need root:
+`/etc/sudoers.d/orbit-wifi-<user id>` lets the user run exactly `ifconfig awdl0 down` and `up`; the first `on` installs
+it through macOS's administrator prompt, after `visudo -cf`.
+
+The request's body has no size limit of its own (every line does, 256 KB): the usual 64 KB would end a link after about
+2,200 movements.
 
 Between two Windows PCs the link looks after itself: the receiving PC says `bye {why}` before it ends the request
 (for the sharing PC's log); the sharing PC drops a link whose `hello` doesn't come within 8 s or on which nothing was
@@ -6980,7 +7041,8 @@ dropped.
 | `schedule.exitWhenUserActive` | true | auto mode only |
 | `profile.powerSaver` | true | power saver (18) while on |
 | `profile.keepAwake` | true | the system only; the display may sleep |
-| `profile.screenOffAfterMinutes` | 2 | 0–240; 0 = the screen timeout is left alone |
+| `profile.screenOff` | false | the screen turns off while on; without it the screen timeout is left alone (also for a config from before the field) |
+| `profile.screenOffAfterMinutes` | 2 | 0–240, with `screenOff`; 0 = the screen timeout is left alone |
 | `profile.cpuBoost` | `off` | `off` (PERFBOOSTMODE 0, Disabled) · `efficient` (3, Efficient Enabled) · `on` (2, Aggressive) |
 | `profile.cpuMaxPercent` | 70 | 30–100 (PROCTHROTTLEMAX) |
 | `profile.elevate` | `ask` | `ask` · `never`: admin rights for a CPU setting Windows refused (53.4) |
@@ -7084,7 +7146,7 @@ message?}`; a failed step doesn't stop the others):
    setting's AC and DC values are read, saved, then written, and the plan is applied again
    (`PowerSetActiveScheme`). Settings (per-user powrprof, `PowerWriteACValueIndex` / `DCValueIndex`):
    - VIDEOIDLE: subgroup `7516b95f-f776-4464-8c53-06167f40cc99`, setting `3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e`,
-     `screenOffAfterMinutes` × 60 s (left alone at 0).
+     `screenOffAfterMinutes` × 60 s (left alone without `screenOff`, or at 0).
    - PERFBOOSTMODE: subgroup `54533251-82be-4824-96c1-47b60b740d00`, setting
      `be337238-0d82-4146-a960-4f3749d470c7`, 0 / 3 / 2 (53.1).
    - PROCTHROTTLEMAX: same subgroup, setting `bc5038f7-23e0-4960-96da-33abaf5935ec`, `cpuMaxPercent`.
@@ -7120,8 +7182,8 @@ gone are forgotten); else everything is restored as above. Each run is logged wi
 **Dry run** (`codingmode.Plan`): the same list of steps with `status: planned` or `skipped`, changing nothing.
 
 **macOS** (`codingmode/sys_darwin.go`, `ps.go`): `power-saver` is Low Power Mode (18); keep awake
-(`caffeinate -s`) and the screen off after `screenOffAfterMinutes` without input (`pmset displaysleepnow`, once per
-idle stretch: macOS has no per-user screen timeout to write and restore); `efficiency` is macOS's background policy,
+(`caffeinate -s`) and, with `screenOff`, the screen off after `screenOffAfterMinutes` without input
+(`pmset displaysleepnow`, once per idle stretch, not while Keep awake is on or this screen is shared: macOS has no per-user screen timeout to write and restore); `efficiency` is macOS's background policy,
 `setpriority(PRIO_DARWIN_PROCESS, pid, PRIO_DARWIN_BG)` (what `taskpolicy -b -p` sets: background QoS, CPU and I/O
 throttled, efficiency cores on Apple silicon), saved as `oldPriorityClass` 1 when the process had it already, else 0
 and taken away on leaving; only this user's processes, never one whose program is under `/System`, `/usr/libexec`,

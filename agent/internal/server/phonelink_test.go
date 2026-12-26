@@ -53,6 +53,7 @@ func newLinkEnv(t *testing.T) *linkEnv {
 	e.tok = e.pair(t, "ph1", "phone", phoneIP)
 	e.reg.AddReport(model.Report{ID: "ph1", Name: "Dev ph1", Kind: "phone"})
 	oldVM, oldPB, oldR, oldL, oldLOK, oldOut := audioVirtualMic, audioPlayback, linkRender, linkLoopback, linkLoopbackOK, linkHasOutput
+	oldPC := linkPCLoopback
 	oldWait := readerWait
 	readerWait = 20 * time.Millisecond // the recorder has no read deadlines
 	audioVirtualMic = func() (string, string) { return "cable-id", "CABLE Input" }
@@ -83,11 +84,13 @@ func newLinkEnv(t *testing.T) *linkEnv {
 		e.playerMu.Unlock()
 		return f, nil
 	}
+	linkPCLoopback = linkLoopback
 	linkLoopbackOK = func() bool { return true }
 	linkHasOutput = func() bool { return true }
 	oldCable := audioCableMic
 	audioCableMic = func(string) func() { return func() {} }
 	t.Cleanup(func() {
+		linkPCLoopback = oldPC
 		audioCableMic = oldCable
 		e.srv.StopPhoneLinks()
 		audioVirtualMic, audioPlayback, linkRender, linkLoopback, linkLoopbackOK, linkHasOutput = oldVM, oldPB, oldR, oldL, oldLOK, oldOut

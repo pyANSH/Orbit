@@ -151,11 +151,12 @@ func (me *meetEnv) lines() []string {
 // meetWait is claudeWait with more time: the PC's sound plays at real speed.
 func meetWait(t *testing.T, what string, ok func() bool) {
 	t.Helper()
-	for end := time.Now().Add(10 * time.Second); !ok() && time.Now().Before(end); {
+	end := time.Now().Add(10 * time.Second)
+	for !ok() {
+		if !time.Now().Before(end) {
+			t.Fatalf("waiting for %s", what)
+		}
 		time.Sleep(5 * time.Millisecond)
-	}
-	if !ok() {
-		t.Fatalf("waiting for %s", what)
 	}
 }
 

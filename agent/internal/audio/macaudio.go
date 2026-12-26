@@ -9,6 +9,7 @@ import (
 	"encoding/binary"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 // A Mac endpoint id is the flow and the Core Audio device's UID: "out:<uid>" (playback) or "in:<uid>" (capture).
@@ -132,6 +133,71 @@ func macGroups(devs []macDev) []Group {
 	return groups
 }
 
+// A queue can play normally with a different UID from the default. Use a
+// match or the first stable pair as this queue's baseline. Only a later,
+// persistent mismatch is evidence that the route changed.
+type macOutputRoute struct {
+	baseWant, baseGot string
+	want, got         string
+	count             int
+}
+
+func (r *macOutputRoute) observe(want, got string) bool {
+	if want == "" || got == "" {
+		r.count = 0
+		return false
+	}
+	if want == got {
+		*r = macOutputRoute{baseWant: want, baseGot: got}
+		return false
+	}
+	if r.want != want || r.got != got {
+		r.want, r.got, r.count = want, got, 0
+	}
+	r.count++
+	if r.count < 3 {
+		return false
+	}
+	if r.baseWant == "" {
+		r.baseWant, r.baseGot = want, got
+	}
+	return want != r.baseWant || got != r.baseGot
+}
+
+// Only a callback returning a buffer successfully counts, including a buffer
+// filled with silence. Priming and network writes tell us nothing about playback.
+type macRenderProgress struct {
+	returned atomic.Uint64
+	status   atomic.Int32
+	retired  atomic.Bool
+	active   atomic.Int32
+}
+
+func (p *macRenderProgress) enqueued(st int32) {
+	if st != 0 {
+		p.status.CompareAndSwap(0, st)
+		return
+	}
+	p.returned.Add(1)
+}
+
+func (p *macRenderProgress) RenderProgress() (uint64, int32) {
+	return p.returned.Load(), p.status.Load()
+}
+
+// A callback can still have the old stream after its key was removed. Count
+// it before checking retirement, before it can touch any native memory.
+func (p *macRenderProgress) enter() bool {
+	p.active.Add(1)
+	if p.retired.Load() {
+		p.leave()
+		return false
+	}
+	return true
+}
+
+func (p *macRenderProgress) leave() { p.active.Add(-1) }
+
 // pcmQueue is a player's queue of PCM bytes between Write (the network) and the audio thread's pull: it holds at
 // most max bytes (a write that would go past it is dropped, like Windows' players when they fall behind) and,
 // after running dry, waits for prime bytes before it plays again, so a late packet doesn't stutter.
@@ -140,6 +206,7 @@ type pcmQueue struct {
 	buf        []byte
 	max, prime int
 	primed     bool
+	monitored  atomic.Bool // only the PC sound listener opts in
 }
 
 func newPCMQueue(max, prime int) *pcmQueue {
@@ -162,7 +229,13 @@ func (q *pcmQueue) push(pcm []byte) bool {
 
 // pull fills dst with queued bytes and the rest with silence; it returns how many were real.
 func (q *pcmQueue) pull(dst []byte) int {
-	q.mu.Lock()
+	// Never wait on a network writer on the Audio Queue thread.
+	if !q.monitored.Load() {
+		q.mu.Lock()
+	} else if !q.mu.TryLock() {
+		clear(dst)
+		return 0
+	}
 	defer q.mu.Unlock()
 	n := 0
 	if q.primed {

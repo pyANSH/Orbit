@@ -72,11 +72,20 @@ type Window struct {
 type Profile struct {
 	PowerSaver            bool       `json:"powerSaver"`
 	KeepAwake             bool       `json:"keepAwake"`             // the system only: the display may still sleep
-	ScreenOffAfterMinutes int        `json:"screenOffAfterMinutes"` // 0 = leave the screen timeout alone
+	ScreenOff             bool       `json:"screenOff"`             // the screen turns off in it: only when the user turned this on
+	ScreenOffAfterMinutes int        `json:"screenOffAfterMinutes"` // … after this long without input; 0 = leave the screen timeout alone
 	CPUBoost              string     `json:"cpuBoost"`              // off | efficient | on
 	CPUMaxPercent         int        `json:"cpuMaxPercent"`         // 30–100
 	EfficiencyMode        Efficiency `json:"efficiencyMode"`
 	Elevate               string     `json:"elevate"` // ask | never: admin rights for a CPU setting Windows refused
+}
+
+// screenMinutes is after how long without input the screen turns off, 0 = Coding mode leaves the screen alone.
+func (p Profile) screenMinutes() int {
+	if !p.ScreenOff {
+		return 0
+	}
+	return p.ScreenOffAfterMinutes
 }
 
 // Efficiency is Windows efficiency mode (EcoQoS + idle priority) for the listed apps, never the protected ones.

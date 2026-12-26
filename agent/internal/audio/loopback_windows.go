@@ -7,6 +7,7 @@ package audio
 import (
 	"errors"
 	"fmt"
+	"log"
 	"time"
 	"unsafe"
 )
@@ -80,12 +81,39 @@ func mixFormat(p unsafe.Pointer) (PCMFormat, error) {
 // slice) on the capture thread; onPCM must not block. Nothing is delivered while nothing plays (the caller fills
 // silence). When the default output changes the capture follows it.
 func StartLoopback(onPCM func([]byte)) (Stream, error) {
+	return startLoopback(onPCM, nil)
+}
+
+// StartPCLoopback adds progress checks only to PC listening. The listener
+// owns retries and keeps the same network clock while a new client opens.
+func StartPCLoopback(onPCM func([]byte)) (Stream, error) {
+	return startLoopback(onPCM, &pcLoopback{})
+}
+
+type pcLoopback struct {
+	*stream
+	output   string
+	changed  bool
+	progress pcProgress
+}
+
+// OutputID is fixed before ready. Read the other fields only after Done.
+func (l *pcLoopback) OutputID() string   { return l.output }
+func (l *pcLoopback) RouteChanged() bool { return l.changed }
+func (l *pcLoopback) Stable() bool       { return l.progress.stable }
+
+func startLoopback(onPCM func([]byte), pc *pcLoopback) (Stream, error) {
 	s := &stream{stop: make(chan struct{}), done: make(chan struct{})}
 	err := s.run("loopback capture", func(p *pipe, ready func(error)) error {
 		for {
-			err := loopbackOnce(s, p, onPCM, ready) // ready reports only the first start
+			err := loopbackOnce(s, p, onPCM, ready, pc) // ready reports only the first start
 			if !errors.Is(err, errDefaultChanged) {
 				return err
+			}
+			if pc != nil {
+				// Let the listener move its speaker mute with the new capture.
+				pc.changed = true
+				return nil
 			}
 			// release this device's objects and open the new default
 			if p.capStarted {
@@ -99,12 +127,19 @@ func StartLoopback(onPCM func([]byte)) (Stream, error) {
 		}
 	})
 	if err != nil {
+		if pc != nil {
+			<-s.done // ready can report failure before the COM objects are released
+		}
 		return nil, err
+	}
+	if pc != nil {
+		pc.stream = s
+		return pc, nil
 	}
 	return s, nil
 }
 
-func loopbackOnce(s *stream, p *pipe, onPCM func([]byte), ready func(error)) error {
+func loopbackOnce(s *stream, p *pipe, onPCM func([]byte), ready func(error), pc *pcLoopback) error {
 	id := defaultID(p.en, eRender, eConsole)
 	if id == "" {
 		err := errors.New("no playback device")
@@ -113,6 +148,9 @@ func loopbackOnce(s *stream, p *pipe, onPCM func([]byte), ready func(error)) err
 	}
 	var err error
 	if p.capDev, err = getDevice(p.en, id); err != nil {
+		if pc != nil {
+			err = errors.New("loopback output unavailable")
+		}
 		ready(err)
 		return err
 	}
@@ -154,10 +192,24 @@ func loopbackOnce(s *stream, p *pipe, onPCM func([]byte), ready func(error)) err
 		return err
 	}
 	p.capStarted = true
+	if pc != nil {
+		pc.output = id
+	}
 	ready(nil)
 	conv := NewConverter(f)
 	fb := f.frameBytes()
 	check := time.Now()
+	lastReport := check
+	var meter unsafe.Pointer
+	if pc != nil {
+		defer pc.report()
+		// Meter activation is optional and stays on this capture's COM thread.
+		if int32(comCall(p.capDev, slotDevActivate, uintptr(unsafe.Pointer(&iidAudioMeterInformation)),
+			clsctxAll, 0, uintptr(unsafe.Pointer(&meter)))) < 0 {
+			meter = nil
+		}
+		defer release(meter)
+	}
 	for {
 		select {
 		case <-s.stop:
@@ -170,7 +222,24 @@ func loopbackOnce(s *stream, p *pipe, onPCM func([]byte), ready func(error)) err
 			if now := defaultID(p.en, eRender, eConsole); now != "" && now != id {
 				return errDefaultChanged
 			}
+			if pc != nil {
+				var pending uint32
+				if err := hrErr("loopback GetCurrentPadding", comCall(ac, slotACGetCurrentPadding, uintptr(unsafe.Pointer(&pending)))); err != nil {
+					return err
+				}
+				var peak float32
+				known := meter != nil && int32(comCall(meter, slotGetPeakValue, uintptr(unsafe.Pointer(&peak)))) >= 0
+				pc.progress.meter(known, peak > 0)
+				if pc.progress.check(pending) {
+					return errors.New("loopback packets waiting without capture progress")
+				}
+				if check.Sub(lastReport) >= time.Minute {
+					pc.report()
+					lastReport = check
+				}
+			}
 		}
+		delivered := false
 		for {
 			var next uint32
 			if err := hrErr("loopback GetNextPacketSize", comCall(p.capSvc, slotGetNextPacketSize, uintptr(unsafe.Pointer(&next)))); err != nil {
@@ -200,10 +269,28 @@ func loopbackOnce(s *stream, p *pipe, onPCM func([]byte), ready func(error)) err
 				return err
 			}
 			if out := conv.Convert(buf); len(out) > 0 {
+				if pc != nil {
+					pc.progress.packet(out)
+				}
+				delivered = true
 				onPCM(out)
 			}
 		}
+		if pc != nil && !delivered {
+			pc.progress.emptyPolls++
+		}
 	}
+}
+
+// IAudioMeterInformation, endpointvolume.h.
+var iidAudioMeterInformation = mustGUID("{C02216F6-8C67-4B5B-9D00-D008E73E0064}")
+
+const slotGetPeakValue = 3
+
+func (l *pcLoopback) report() {
+	p := &l.progress
+	log.Printf("pc sound: capture frames=%d silent_frames=%d empty_polls=%d meter_unknown=%d meter_quiet=%d peak_empty=%d peak_silent=%d peak_signal=%d",
+		p.frames, p.silent, p.emptyPolls, p.unknown, p.quiet, p.peakEmpty, p.peakSilent, p.peakSignal)
 }
 
 // StartRender plays PCM16LE of rate / channels written with Write on the render endpoint id ("" = the default

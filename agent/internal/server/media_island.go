@@ -36,6 +36,7 @@ var (
 	islandShortcutsSet = platform.SetIslandShortcuts
 	islandListenSet    = platform.SetIslandListen
 	mediaChangedSet    = platform.SetMediaChanged
+	islandMediaDo      = platform.ControlIslandMedia
 )
 
 const (
@@ -131,9 +132,13 @@ func (t *islandTracker) pick(devs []model.Device, isl config.Island, now time.Ti
 	if best.Source == "self" {
 		name = "this PC"
 	}
-	return &platform.MediaIslandItem{DeviceID: best.ID, Device: name, App: m.App, Title: m.Title, Artist: m.Artist,
+	item := &platform.MediaIslandItem{DeviceID: best.ID, Device: name, App: m.App, Title: m.Title, Artist: m.Artist, Album: m.Album,
 		Playing: m.State == model.MediaPlaying, PositionMs: m.PositionMs, DurationMs: m.DurationMs, At: m.At,
-		CanPrev: m.CanPrev, CanNext: m.CanNext, Art: m.Art, Start: bestAt, Local: best.Source == "self"}
+		CanPrev: m.CanPrev, CanNext: m.CanNext, CanSeek: m.CanSeek && m.DurationMs > 0, Art: m.Art, Start: bestAt, Local: best.Source == "self"}
+	if item.Local {
+		platform.ReadIslandModes(item)
+	}
+	return item
 }
 
 // islandPos converts the saved position.
@@ -199,13 +204,32 @@ func (s *Server) StartMediaIsland() (stop func()) {
 		}
 	}
 	s.cfg.Watch(func(old, new config.Config) {
-		if !reflect.DeepEqual(old.Island, new.Island) || old.Name != new.Name || old.Privacy.Off != new.Privacy.Off {
+		shelfChanged := goos == "darwin" && (!slices.Equal(old.ShareMouse.Sound, new.ShareMouse.Sound) ||
+			!timeEq(old.Privacy.PausedUntil, new.Privacy.PausedUntil) ||
+			old.Privacy.On != new.Privacy.On || old.Privacy.AutoOff != new.Privacy.AutoOff || !slices.Equal(old.FeaturesOff, new.FeaturesOff))
+		if shelfChanged || !reflect.DeepEqual(old.Island, new.Island) || old.Name != new.Name || old.Privacy.Off != new.Privacy.Off {
 			poke()
 		}
 	})
 	mediaIslandHost(&platform.MediaIslandHost{
 		Control: s.mediaIslandControl,
-		Open:    func(id string) { s.Show(DeviceIntent(id)) },
+		ControlFor: func(item platform.MediaIslandItem, action string) error {
+			if !islandTransport(action) {
+				return errors.New("unknown media action")
+			}
+			return s.islandPlayerAction(t, item, action, 0)
+		},
+		Seek: func(item platform.MediaIslandItem, ms int64) error {
+			return s.islandPlayerAction(t, item, model.MediaSeek, ms)
+		},
+		ToggleShuffle: func(item platform.MediaIslandItem) error {
+			return s.islandPlayerAction(t, item, platform.IslandShuffle, 0)
+		},
+		ToggleRepeat: func(item platform.MediaIslandItem) error {
+			return s.islandPlayerAction(t, item, platform.IslandRepeat, 0)
+		},
+		SetSound: s.setIslandSound,
+		Open:     func(id string) { s.Show(DeviceIntent(id)) },
 		Snooze: func(until time.Time) {
 			if _, err := s.cfg.SnoozeIsland(until); err != nil {
 				logf("media island: snooze: %v", err)
@@ -220,13 +244,16 @@ func (s *Server) StartMediaIsland() (stop func()) {
 			t.hide()
 			poke()
 		},
-		Settings:  s.showIslandSettings,
-		Prefs:     s.setIslandPrefs,
-		Shortcut:  s.RunHomeShortcut,
-		Listen:    s.islandListen, // the Listen and Record group (meeting_keys.go)
-		Card:      s.cardClicked,
-		Handoff:   s.islandHandoff,   // PROTOCOL 29.3 (phonelink.go)
-		SendFiles: s.islandDropFiles, // drop to send (island_idle.go)
+		Settings:    s.showIslandSettings,
+		Prefs:       s.setIslandPrefs,
+		Shortcut:    s.RunHomeShortcut,
+		Listen:      s.islandListen, // the Listen and Record group (meeting_keys.go)
+		ListenFor:   s.islandListenFor,
+		ListenSetup: s.showIslandListenSetup,
+		Card:        s.cardClicked,
+		CardFor:     s.cardClickedFor,
+		Handoff:     s.islandHandoff,   // PROTOCOL 29.3 (phonelink.go)
+		SendFiles:   s.islandDropFiles, // drop to send (island_idle.go)
 		Off: func() {
 			if _, err := s.cfg.Update(func(c *config.Config) error { c.Island.Media = false; return nil }); err != nil {
 				logf("media island: turn off: %v", err)
@@ -294,6 +321,9 @@ func (s *Server) runMediaIsland(ctx context.Context, t *islandTracker, kick, hea
 		}
 		now := s.opt.Now()
 		prefs := islandPrefs(cfg.Island, now)
+		if goos == "darwin" {
+			prefs.SendBlocked = s.shelfSendBlocked(cfg, now)
+		}
 		prefs.Meeting = s.inMeeting(now) // the call island folds sooner during a meeting (PROTOCOL 25.1)
 		islandPrefsSet(prefs)
 		islandShortcutsSet(islandShortcuts(cfg.HomeShortcuts, s.featureOn))
@@ -304,7 +334,7 @@ func (s *Server) runMediaIsland(ctx context.Context, t *islandTracker, kick, hea
 		}
 		batts := islandBatteries(all)
 		islandIdleSet(islandIdle(now, s.calEvents(now), all))                                          // what the open island says while nothing plays
-		islandDevicesSet(islandDevices(s.SendTargets()))                                               // drop to send
+		islandDevicesSet(s.islandDevices(cfg))                                                         // drop to send
 		islandBatteriesSet(batts)                                                                      // the battery ring
 		trayBatteriesSet(batts, cfg.Island.BatteryRingPlace() == config.RingTaskbar)                   // … or in the taskbar
 		mediaIslandShow(s.withHandoff(t.pick(devs, cfg.Island, now), devs), islandPos(cfg.Island.Pos)) // PROTOCOL 29.3 (phonelink.go)
@@ -349,7 +379,7 @@ type pressTTLKey struct{}
 // other PCs (relayed), phones (media_control) and phone-link phones through POST /api/devices/{id}/media as this
 // PC's own session. Both islands send play or pause (what their ⏯ shows); play_pause is still accepted.
 func (s *Server) mediaIslandControl(id, action string) error {
-	if !slices.Contains([]string{model.MediaPrevious, model.MediaPlayPause, model.MediaPlay, model.MediaPause, model.MediaNext}, action) {
+	if !islandTransport(action) {
 		return errors.New("unknown media action")
 	}
 	req := model.MediaRequest{Action: action}
@@ -359,6 +389,59 @@ func (s *Server) mediaIslandControl(id, action string) error {
 		}
 		return nil
 	}
+	return s.sendIslandMedia(id, req)
+}
+
+func islandTransport(action string) bool {
+	return slices.Contains([]string{model.MediaPrevious, model.MediaPlayPause, model.MediaPlay, model.MediaPause, model.MediaNext}, action)
+}
+
+// Recheck the selected player on release, including a command that waited
+// behind a previous press. Don't seek the next song or another device.
+func (s *Server) islandPlayerAction(t *islandTracker, seen platform.MediaIslandItem, action string, ms int64) error {
+	cfg := s.cfg.Get()
+	if cfg.Privacy.Off {
+		return platform.ErrNoMedia
+	}
+	cur := t.pick(s.reg.Snapshot(false), cfg.Island, s.opt.Now())
+	if cur == nil || cur.DeviceID != seen.DeviceID || cur.Local != seen.Local || cur.App != seen.App ||
+		cur.Title != seen.Title || cur.Artist != seen.Artist || cur.Album != seen.Album {
+		return platform.ErrNoMedia
+	}
+	req := model.MediaRequest{Action: action}
+	switch action {
+	case model.MediaSeek:
+		if !seen.CanSeek || !cur.CanSeek || seen.Start != cur.Start || ms < 0 || ms > min(seen.DurationMs, cur.DurationMs, maxSeek.Milliseconds()) {
+			return errors.New("cannot seek to that position")
+		}
+		req.PositionMs = &ms
+	case platform.IslandShuffle, platform.IslandRepeat:
+		if !cur.Local || seen.Start != cur.Start ||
+			action == platform.IslandShuffle && (!seen.CanShuffle || !cur.CanShuffle || seen.Shuffle != cur.Shuffle) ||
+			action == platform.IslandRepeat && (!seen.CanRepeat || !cur.CanRepeat || seen.RepeatMode != cur.RepeatMode) {
+			return platform.ErrUnsupported
+		}
+	default:
+		if !islandTransport(action) {
+			return errors.New("unknown media action")
+		}
+	}
+	if !cur.Local {
+		return s.sendIslandMedia(cur.DeviceID, req)
+	}
+	if s.opt.Demo || s.opt.DryRun {
+		if aerr := s.runMedia(req); aerr != nil {
+			return errors.New(aerr.msg)
+		}
+		return nil
+	}
+	s.markOrbitMedia()
+	err := islandMediaDo(seen, action, time.Duration(ms)*time.Millisecond)
+	s.staleMedia()
+	return err
+}
+
+func (s *Server) sendIslandMedia(id string, req model.MediaRequest) error {
 	body, _ := json.Marshal(req)
 	ctx := auth.WithPeer(context.Background(), s.localPeer())
 	if goos == "darwin" || goos == "windows" {
@@ -411,7 +494,24 @@ const intentIslandSettings = "settings:island"
 
 // showIslandSettings shows the window with the island settings open.
 func (s *Server) showIslandSettings() {
-	s.want(intentIslandSettings)
+	s.showSettingsIntent(intentIslandSettings)
+}
+
+func (s *Server) showIslandListenSetup(act string) {
+	switch act {
+	case platform.ListenDictate:
+		s.showSettingsIntent("settings:voice-dictate")
+	case platform.ListenRecord:
+		if !s.featureOn("meetings") {
+			s.showSettingsIntent("settings:feature-meetings")
+		} else {
+			s.showSettingsIntent("settings:voice")
+		}
+	}
+}
+
+func (s *Server) showSettingsIntent(intent string) {
+	s.want(intent)
 	if s.opt.OnShow != nil {
 		s.opt.OnShow()
 	}

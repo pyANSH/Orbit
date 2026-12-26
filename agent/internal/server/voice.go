@@ -154,6 +154,7 @@ type voiceState struct {
 	own      ownModels   // models loaded for a meeting or Dictation of their own (voice_speech_own.go)
 	setup    setupState  // one-click setup (voice_setup.go)
 	dict     dictState   // Dictation (voice_dictate.go)
+	shelf    sync.Mutex  // Shelf callbacks run independently, but Dictate and Record must not both start
 	words    wordsState  // Dictation's Your words (voice_words.go)
 	key      keyState    // the launcher's shortcut opening voice (voice_key.go)
 }

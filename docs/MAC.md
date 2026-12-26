@@ -5,24 +5,34 @@ cross-built on Linux/WSL with `CGO_ENABLED=0`; the native parts call AppKit, Web
 through `agent/internal/cocoa`, a small pure-Go Objective-C bridge built on purego. macOS 14 Sonoma or newer,
 Apple silicon and Intel (one universal binary).
 
+## Downloads
+
+Use `Orbithread.dmg` or `Orbithread-mac.zip` when available. The Mac release job signs the app with Developer ID,
+notarizes the app and disk image, and checks both with Gatekeeper before publishing under these names.
+
+Without signing or notarization credentials, the downloads are `Orbithread-unnotarized.dmg` and
+`Orbithread-mac-unnotarized.zip`. Gatekeeper can block these before the app starts. You can build locally
+instead or review [Apple's guidance on opening downloaded apps](https://support.apple.com/en-us/102445).
+
+Download `SHA256SUMS-mac` from the same release and compare the entry for your file with the output of
+`shasum -a 256 <filename>`. The checksum verifies the download. It does not establish Apple notarization.
+
 ## Build
 
 ```sh
-VERSION=3.2.0 ./build.sh          # everything, or only the Mac part:
-VERSION=3.2.0 agent/mac/build.sh /tmp/out   # → Orbithread-mac.zip (Orbit.app) and Orbithread.dmg
+./build.sh mac   # dist/Orbithread-mac.zip (Orbit.app) and dist/Orbithread.dmg
 ```
 
-These are **unsigned** (Go's ad-hoc signature only). On your Mac, sign and notarize them with your Developer ID:
+On macOS the local build signs the app bundle ad hoc and keeps the plain filenames in `dist/`.
+To sign and notarize it with your Developer ID, run the following on a Mac.
 
 ```sh
 xcrun notarytool store-credentials orbit-notary   # once: Apple ID + app-specific password + team
 ORBIT_NOTARY_PROFILE=orbit-notary agent/mac/sign.sh dist/Orbithread-mac.zip
 ```
 
-`sign.sh` signs Orbit.app with the hardened runtime (`agent/mac/Orbit.entitlements`: Apple Events only), notarizes
-and staples it, then builds, signs, notarizes and staples a compressed `Orbithread.dmg`. Ship those two files.
-To try an unsigned build anyway, right-click Orbit.app → Open (macOS 15: *System Settings → Privacy & Security →
-Open Anyway*).
+`sign.sh` uses the hardened runtime and [the app's entitlements](../agent/mac/Orbit.entitlements). It staples
+Apple's notarization ticket to Orbit.app before packaging it, then signs, notarizes and staples the disk image.
 
 ## First run
 

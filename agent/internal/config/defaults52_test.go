@@ -86,6 +86,8 @@ func TestIslandLook52(t *testing.T) {
 }
 
 func TestIslandSetShown(t *testing.T) {
+	defer func(o string) { islandOS = o }(islandOS)
+	islandOS = "windows"
 	i := Island{Media: false, Bar: true, Side: "left", Pos: &IslandPos{Monitor: "m", X: 0.2, Y: 0.9}}
 	i.SetShown(false)
 	if i.Pos == nil || i.Side != "left" {
@@ -99,5 +101,14 @@ func TestIslandSetShown(t *testing.T) {
 	i.SetShown(true)
 	if i.Pos == nil {
 		t.Fatal("on while on moved it")
+	}
+	islandOS = "darwin"
+	for _, reveal := range []bool{false, true} {
+		i := Island{Media: true, Bar: !reveal, Reveal: reveal}
+		i.SetShown(false)
+		i.SetShown(true)
+		if !i.Media || i.Reveal != reveal || i.Bar == reveal {
+			t.Fatalf("the Mac's edge choice changed: %+v", i)
+		}
 	}
 }

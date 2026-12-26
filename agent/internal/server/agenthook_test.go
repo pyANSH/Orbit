@@ -59,6 +59,26 @@ func (h hookEnv) card(id string) *platform.IslandCard {
 	return nil
 }
 
+// Only when finished: a permission request is quiet (the hook gives up at once), "needs you" shows nothing, and the
+// finish still shows.
+func TestAgentHookFinishedOnly(t *testing.T) {
+	h := newHookEnv(t, 0)
+	if w := h.req("PUT", "/api/agent/settings", local, testKey, `{"finishedOnly":true}`); w.Code != 200 {
+		t.Fatal(w.Code, w.Body)
+	}
+	a := h.hook(t, `{"event":"permission","agent":"Claude Code","session":"s1","tool":"Bash","summary":"npm test","complete":true}`)
+	if a.Shown != "none" || a.Message == nil || !a.Message.Quiet || h.card("agent:"+a.Message.ID) != nil {
+		t.Fatalf("permission: %+v %+v", a, a.Message)
+	}
+	if a := h.hook(t, `{"event":"needs","kind":"input","agent":"Claude Code","session":"s1","text":"Claude has a question for you"}`); a.Shown != "none" ||
+		a.Session.State != "needs" || h.card("agent-session:orbit-mcp:s1") != nil {
+		t.Fatalf("needs: %+v", a)
+	}
+	if a := h.hook(t, `{"event":"stop","agent":"Claude Code","session":"s1","text":"Done"}`); a.Shown != "island" || h.card("agent-session:orbit-mcp:s1") == nil {
+		t.Fatalf("stop: %+v", a)
+	}
+}
+
 func TestAgentHookSessions(t *testing.T) {
 	h := newHookEnv(t, 0) // typing: at the PC
 	if a := h.hook(t, `{"event":"start","agent":"Claude Code","session":"s1","project":"/home/me/projects/orbit"}`); a.Session.State != "idle" ||

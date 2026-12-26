@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"orbit/internal/config"
 	"orbit/internal/model"
 	"orbit/internal/platform"
 )
@@ -174,22 +175,87 @@ func islandBatteries(devs []model.Device) []platform.IslandBattery {
 	return out
 }
 
-// islandDevices are the island's drop targets: SendTargets.
-func islandDevices(ts []SendTarget) []platform.IslandDevice {
+// The Mac Shelf also uses the drop targets for its Devices tab. Keep a
+// requested route on even while the PC is offline or reconnecting.
+func (s *Server) islandDevices(cfg config.Config) []platform.IslandDevice {
+	ts := s.SendTargets()
 	out := make([]platform.IslandDevice, 0, len(ts))
 	for _, t := range ts {
-		out = append(out, platform.IslandDevice{ID: t.ID, Name: t.Name, Kind: t.Kind, Online: t.Online})
+		d := platform.IslandDevice{ID: t.ID, Name: t.Name, Kind: t.Kind, Online: t.Online}
+		if goos == "darwin" && islandSoundPC(cfg, t.ID) {
+			d.Sound = "off"
+			if slices.Contains(cfg.ShareMouse.Sound, t.ID) {
+				d.Sound = nonEmpty(s.pcSoundState(t.ID), soundWaiting)
+			}
+		}
+		out = append(out, d)
 	}
 	return out
 }
 
+func islandSoundPC(cfg config.Config, id string) bool {
+	d, ok := cfg.Device(id)
+	return ok && id != cfg.ID && d.Agent() && d.OutToken != ""
+}
+
+// Apply the displayed choice to just this PC. Settings or another button
+// may have changed the other routes since the Shelf drew the row.
+func (s *Server) setIslandSound(id string, on bool) error {
+	_, err := s.cfg.Update(func(c *config.Config) error {
+		if !islandSoundPC(*c, id) {
+			return errUnknownTarget
+		}
+		if on && c.Privacy.Paused(s.opt.Now()) {
+			return fmt.Errorf("Orbithread is paused")
+		}
+		ids := c.ShareMouse.Sound
+		if on && !slices.Contains(ids, id) {
+			c.ShareMouse.Sound = append(ids, id)
+		} else if !on {
+			c.ShareMouse.Sound = slices.DeleteFunc(ids, func(other string) bool { return other == id })
+		}
+		return nil
+	})
+	if err == nil {
+		s.sharePublish() // pcSoundConfig already woke the listener
+	}
+	return err
+}
+
 const dropCardPrefix = "drop:"
+
+// The Shelf calls SendPaths directly, outside the dashboard's feature and privacy checks.
+func (s *Server) shelfSendBlocked(cfg config.Config, now time.Time) string {
+	switch {
+	case cfg.Privacy.Paused(now):
+		return "Orbithread is paused"
+	case !s.featureOnIn(featureByID("files"), cfg):
+		return "Files and sending is off in Settings"
+	case platform.IslandPlain() || s.privacyOn():
+		return "Sending is unavailable in privacy mode"
+	}
+	return ""
+}
 
 // islandDropFiles sends files dropped on a device's circle on the island (platform.MediaIslandHost.SendFiles) and
 // shows how it went as a card: "Sending…" while they are copied, then "Sent to Pixel" or what went wrong.
 func (s *Server) islandDropFiles(id string, paths []string) {
+	t, targetErr := s.sendTarget(id)
+	if goos == "darwin" {
+		// A drop can outlive the pane that accepted it. Check again before showing any names or staging files.
+		why := s.shelfSendBlocked(s.cfg.Get(), s.opt.Now())
+		if why == "" && targetErr != nil {
+			why = "That device is no longer available"
+		}
+		if why != "" {
+			logf("island: files not sent: %s", why)
+			s.ShowCard(platform.IslandCard{ID: dropCardPrefix + id, Kind: "job", Icon: "alert", Accent: "bad",
+				Title: "Files not sent", Text: why, Until: time.Now().Add(8 * time.Second)}, nil)
+			return
+		}
+	}
 	name := id
-	if t, err := s.sendTarget(id); err == nil && t.Name != "" {
+	if targetErr == nil && t.Name != "" {
 		name = t.Name
 	}
 	what := dropWhat(paths)

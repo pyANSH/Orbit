@@ -37,6 +37,8 @@ type sharePointerState struct {
 	now    atomic.Int32 // the size that holds now (0: each device's own); what the phones are told
 	phones atomic.Bool  // a phone can be reached with the mouse now
 
+	// Saving a size takes this while the settings are locked (sharePointerSet): whoever holds it must not ask for the
+	// settings, or both wait for good.
 	mu      sync.Mutex
 	heard   map[string]pointerSaid // Windows PC id → what was set there
 	linked  time.Time              // when any device was last connected
@@ -57,10 +59,11 @@ func (p *sharePointerState) choice(cfg config.ShareMouse) (int, int64) {
 
 // sharePointerChosen is the size for the dashboard.
 func (s *Server) sharePointerChosen() int {
+	cfg := s.cfg.Get().ShareMouse
 	p := &s.smState().ptr
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	n, _ := p.choice(s.cfg.Get().ShareMouse)
+	n, _ := p.choice(cfg)
 	return n
 }
 
@@ -144,7 +147,7 @@ func (s *Server) sharePointerApply() {
 		return
 	}
 	links, ins := s.sharePointerLinks()
-	now, cfg := s.now(), s.cfg.Get().ShareMouse
+	now, cfg, paused := s.now(), s.cfg.Get().ShareMouse, s.paused()
 	p := &st.ptr
 	p.mu.Lock()
 	if p.over {
@@ -169,7 +172,7 @@ func (s *Server) sharePointerApply() {
 		p.linked = now
 	}
 	n, _ := p.choice(cfg)
-	if s.paused() || p.linked.IsZero() || now.Sub(p.linked) > sharePointerGrace {
+	if paused || p.linked.IsZero() || now.Sub(p.linked) > sharePointerGrace {
 		n = 0
 	}
 	changed := s.sharePointerShow(p, n)

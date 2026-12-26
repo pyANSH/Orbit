@@ -54,6 +54,7 @@ func init() {
 		s.mux.Handle("PUT /api/sharemouse", s.localOnly(s.putShareMouse))
 		s.mux.Handle("POST /api/sharemouse/admin", s.localOnly(s.shareAdminPost)) // shareadmin.go
 		s.mux.Handle("DELETE /api/sharemouse/admin", s.localOnly(s.shareAdminDelete))
+		s.mux.Handle("POST /api/sharemouse/wifi", s.localOnly(s.shareWiFiPost)) // sharewifi.go
 		// Exactly the gate of POST /api/screen/input: a paired device holding screen control ("ask" is asked by
 		// the handler, on the first arrival), plus this PC's Accept switch (checked inside).
 		s.mux.Handle("POST /api/sharemouse/in", s.devSoft(auth.PermScreenControl, s.shareIn))
@@ -146,6 +147,7 @@ type shareState struct {
 	f     *sharemouse.HookFilter
 	hooks atomic.Pointer[func()] // takes the hooks out (nil while none are in)
 	kick  chan struct{}
+	visit atomic.Int64 // counts the times the mouse left this PC
 
 	mu      sync.Mutex
 	links   map[string]shareSink       // device id → its link (open or opening)
@@ -163,6 +165,7 @@ type shareState struct {
 	tiles   map[string]sharemouse.Size
 	needs   shareNeedsState   // what the person must allow first (sharemouse_needs.go)
 	ptr     sharePointerState // one pointer size on every device (sharepointer.go)
+	scroll  atomic.Int32      // ShareMouse.Scroll: read under the machine's lock, where the settings aren't asked for
 }
 
 func (s *Server) smState() *shareState {
@@ -204,6 +207,7 @@ type shareSource struct {
 func (src *shareSource) Capture(park sharemouse.Point) error {
 	st := src.st
 	now := src.s.now()
+	st.visit.Add(1)
 	ctrl, alt := st.host.Modifiers()
 	st.f.Reset(ctrl, alt, now)
 	st.q.Reset(now)
@@ -444,6 +448,20 @@ type smView struct {
 	Bright bool `json:"bright"`
 	// Pointer: the pointer's size on every connected device (sharepointer.go), 1..15; 0: each device's own.
 	Pointer int `json:"pointer"`
+	// Scroll: how far this PC's mouse scrolls on the other devices, in percent (shareScrollMin..shareScrollMax).
+	Scroll int `json:"scroll"`
+	// WiFi: "on" | "off", only on a Mac: AirDrop's direct link goes off while a mouse is shared (sharewifi.go).
+	WiFi string `json:"wifi,omitempty"`
+}
+
+// How far this PC's mouse may scroll on the other devices, in percent of what it does by itself.
+const shareScrollMin, shareScrollMax = 25, 400
+
+func shareScrollPercent(c config.Config) int {
+	if n := c.ShareMouse.Scroll; n != 0 {
+		return min(max(n, shareScrollMin), shareScrollMax)
+	}
+	return 100
 }
 
 func (s *Server) shareCan() bool { return s.opt.Demo || s.smState().host.Supported() }
@@ -457,8 +475,15 @@ func (s *Server) smView() smView {
 		Back: s.shareBackKey(), How: platform.ShareHowEdge, Needs: []platform.ShareNeed{}, Screens: []shareScreenJSON{}, Devices: []shareDeviceJSON{}}
 	v.Bright = !cfg.ShareMouse.BrightOff
 	v.Pointer = s.sharePointerChosen()
+	v.Scroll = shareScrollPercent(cfg)
 	if !v.Can {
 		return v
+	}
+	if shareWiFiAsks && !s.opt.Demo {
+		v.WiFi = "off"
+		if cfg.ShareMouse.WiFi {
+			v.WiFi = "on"
+		}
 	}
 	v.How, v.Needs = s.shareHow(), s.shareNeedsKnown()
 	screens := s.shareScreens()
@@ -568,6 +593,7 @@ func (s *Server) putShareMouse(w http.ResponseWriter, r *http.Request) {
 		Accept    *bool               `json:"accept"`
 		Bright    *bool               `json:"bright"`
 		Pointer   *int                `json:"pointer"` // 1..15, or 0: each device's own size (sharepointer.go)
+		Scroll    *int                `json:"scroll"`  // percent
 		Places    *[]sharemouse.Place `json:"places"`
 		Spots     *[]shareSpotJSON    `json:"spots"`
 		Screens   *[]sharePointAt     `json:"screens"`
@@ -580,6 +606,10 @@ func (s *Server) putShareMouse(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Pointer != nil && (*in.Pointer < 0 || *in.Pointer > platform.PointerSizeMax) {
 		shareRefuse(w, sharemouse.CodeBad, "That pointer size doesn't exist.")
+		return
+	}
+	if in.Scroll != nil && (*in.Scroll < shareScrollMin || *in.Scroll > shareScrollMax) {
+		shareRefuse(w, sharemouse.CodeBad, "That scroll speed doesn't exist.")
 		return
 	}
 	if in.Screens != nil { // this PC's own screens were dragged: nothing else comes with that
@@ -670,8 +700,11 @@ func (s *Server) putShareMouse(w http.ResponseWriter, r *http.Request) {
 		if in.Pointer != nil {
 			s.sharePointerSet(c, *in.Pointer)
 		}
+		if in.Scroll != nil {
+			c.ShareMouse.Scroll = *in.Scroll
+		}
 		if in.Sound != nil {
-			c.ShareMouse.Sound = s.pcSoundCheck(*in.Sound)
+			c.ShareMouse.Sound = pcSoundCheck(*c, *in.Sound)
 		}
 		if in.Places != nil {
 			c.ShareMouse.Places = places
@@ -737,10 +770,13 @@ func (s *Server) watchShareMouse(ctx context.Context) {
 	t := time.NewTicker(shareTick)
 	defer t.Stop()
 	go s.shareGuard(ctx)
+	wifi := shareWiFi{set: s.shareWiFiSet, every: platform.SteadyWiFiEvery, keep: platform.SteadyWiFiKeep} // (sharewifi.go)
+	defer wifi.end()
 	kicked := true
 	for {
 		s.shareNeedsPoll()
 		s.shareReconcile(ctx, kicked)
+		wifi.tick(s.shareWiFiMay(), s.shareBusy(), time.Now())
 		select {
 		case <-ctx.Done():
 			s.sharePointerEnd()
@@ -782,6 +818,7 @@ func (s *Server) shareReconcile(ctx context.Context, kicked bool) {
 		s.sharePointerApply()
 	}()
 	cfg := s.cfg.Get()
+	st.scroll.Store(int32(shareScrollPercent(cfg)))
 	why := ""
 	switch {
 	case !cfg.ShareMouse.On || !st.host.Supported() || s.opt.Demo:
@@ -877,7 +914,7 @@ func (s *Server) shareReconcile(ctx context.Context, kicked bool) {
 			continue
 		}
 		toPhone = toPhone || d.phone
-		t := sharemouse.Target{Link: l, Sink: osSink{Sink: sink, keys: shareKeys(d.dev)}, State: state}
+		t := sharemouse.Target{Link: l, Sink: osSink{Sink: sink, keys: shareKeys(d.dev), scroll: &st.scroll}, State: state}
 		if pc, ok := sink.(*pcLink); ok && state == "ask" {
 			t.Knock = pc.knock
 		}
@@ -1000,6 +1037,18 @@ func (s *Server) shareWatcher(ctx context.Context) {
 	var buf []sharemouse.Event
 	near := false
 	var drags shareDragWatch
+	// The system is asked how this PC is on a goroutine of its own, one question at a time: an answer takes up to
+	// 30 ms on a Mac, and no captured event would go on meanwhile.
+	type health struct {
+		sharemouse.Health
+		visit int64 // the visit it was asked in
+	}
+	healths := make(chan health, 1)
+	asking := false
+	tick := func(h sharemouse.Health) {
+		h.HookSeen = st.f.Seen()
+		st.m.Tick(h)
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -1009,6 +1058,12 @@ func (s *Server) shareWatcher(ctx context.Context) {
 			st.m.Input(evs, over)
 			buf = evs[:0]
 			continue
+		case h := <-healths:
+			asking = false
+			if h.visit == st.visit.Load() { // (the machine takes no tick while the mouse is home)
+				tick(h.Health)
+			}
+			continue
 		case <-timer.C:
 		}
 		if ph, _ := st.m.Where(); ph == sharemouse.Away {
@@ -1016,9 +1071,12 @@ func (s *Server) shareWatcher(ctx context.Context) {
 				raw.Arm(false)
 				near = false
 			}
-			h := st.host.Health()
-			h.HookSeen = st.f.Seen()
-			st.m.Tick(h)
+			if asking { // still no answer: the device, the link and the time since the last tick are looked at without it
+				tick(sharemouse.Health{})
+			} else {
+				asking = true
+				go func(visit int64) { healths <- health{st.host.Health(), visit} }(st.visit.Load())
+			}
 			for _, id := range st.m.NearNext(shareNear) { // a phone at that PC's screen may be next
 				st.mu.Lock()
 				f := st.warm[id]

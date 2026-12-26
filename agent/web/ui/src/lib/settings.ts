@@ -68,9 +68,12 @@ export const TOP = new Set(['pause']);
 export const WIN_ONLY = new Set(['n-gaming-auto', 'i-status', 'screen-admin', 'voice-claude-where', 'voice-claude-distro',
   'voice-claude-wsldir', 'voice-record-shots']);
 
+// Settings only a Mac has: there Orbit asks Cider itself what plays; Windows and Linux tell it for every player.
+export const MAC_ONLY = new Set(['i-cider']);
+
 export function settingsItems(h: SettingsHost): SettingsItem[] {
-  const all = allItems(h);
-  return (h.os || (h.mac ? 'darwin' : 'windows')) === 'windows' ? all : all.filter((i) => !i.anchor || !WIN_ONLY.has(i.anchor));
+  const os = h.os || (h.mac ? 'darwin' : 'windows');
+  return allItems(h).filter((i) => !i.anchor || !((os !== 'windows' && WIN_ONLY.has(i.anchor)) || (os !== 'darwin' && MAC_ONLY.has(i.anchor))));
 }
 
 // partSwitches: on the page of a feature with several parts here, the switch row of each part whose switch isn't one
@@ -127,9 +130,10 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'screen', label: 'Allow Orbithread to share the mouse', anchor: 'share-needs', feat: 'sharemouse',
       words: `shared mouse keyboard permission permissions allow ${h.mac ? 'accessibility input monitoring privacy security system settings' : h.os === 'linux' ? 'input devices udev rule terminal command wayland x11 desktop' : ''}` },
     { cat: 'screen', label: 'How the mouse goes to a device', anchor: 'share-how', words: 'shared mouse cursor pointer move side edge arrow keys ctrl alt jump wayland', feat: 'sharemouse' },
-    { cat: 'screen', label: 'Bring the mouse back', anchor: 'share-back', words: `shared mouse cursor pointer keyboard back return ctrl alt esc escape stuck shortcut${h.mac ? ' control option' : ''}`, feat: 'sharemouse' },
+    { cat: 'screen', label: 'Bring the mouse back', anchor: 'share-back', words: `shared mouse cursor pointer keyboard back return ctrl alt esc escape stuck shortcut${h.mac ? ' control option wifi smooth lag stutter airdrop airplay' : ''}`, feat: 'sharemouse' },
     { cat: 'screen', label: 'Where your devices are', anchor: 'share-arrange', words: 'control phone wireless debugging without adb orbit app accessibility how way copy paste brightness sound shared mouse cursor pointer keyboard arrange arrangement place position side drag screen monitor display phone pc move layout desk', feat: 'sharemouse' },
     { cat: 'screen', label: 'Pointer size', anchor: 'share-pointer', words: 'mouse cursor pointer size big bigger large small accessibility every device all devices reset', feat: 'sharemouse' },
+    { cat: 'screen', label: 'Scroll speed', anchor: 'share-scroll', words: 'shared mouse wheel scroll scrolling sensitivity fast faster slow slower speed trackpad logitech mos', feat: 'sharemouse' },
     { cat: 'misc', label: 'Do Not Disturb on every device', anchor: 'dnd', words: 'dnd quiet focus silence mute sync follow phone agents' },
     { cat: 'misc', label: 'Quiet hours', anchor: 'popups-quiet', words: 'do not disturb dnd night sleep schedule silence notifications agents mcp claude' },
     { cat: 'misc', label: 'Pause', anchor: 'popups-pause', words: 'do not disturb dnd focus snooze quiet mute silence hour tomorrow notifications agents' },
@@ -139,8 +143,9 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'file', label: 'Import settings', anchor: 'file-import', words: 'settings file json load restore apply' },
     { cat: 'file', label: 'Let an AI agent change settings', anchor: 'file-prompt', words: 'settings file json prompt claude codex copy instructions customise customize' },
     { cat: 'island', label: 'Show the island', anchor: 'i-media', words: 'media island now playing music song off include this pc pop up new songs', feat: 'island' },
-    { cat: 'island', label: 'Hide it at rest', anchor: 'i-rest', words: 'hidden hide line notch tucked away', feat: 'island' },
+    { cat: 'island', label: h.mac ? 'Open from the screen edge' : 'Hide it at rest', anchor: 'i-rest', words: h.mac ? 'at rest hidden hide notch invisible handle reveal hover pointer top' : 'hidden hide line notch tucked away', feat: 'island' },
     { cat: 'island', label: 'Status, listen and record', anchor: 'i-status', words: 'dots bar icons beside dictate dictation record meeting mic', feat: 'island' },
+    { cat: 'island', label: 'Cider', anchor: 'i-cider', words: 'music apple music player now playing song connect allow token', feat: 'island' },
     { cat: 'sync', label: 'Your triggers', anchor: 'triggers', words: 'smart triggers rules automation automate bedtime leave home battery', feat: 'automation' },
     // the built-in ones (BuiltIns.svelte), listed like triggers
     ...(names.has('calendar') ? [{ cat: 'sync', label: 'Meeting reminder', anchor: 'i-meet', words: 'calendar meeting reminders join island built in', feat: 'calendar' },
@@ -167,6 +172,7 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'ai', label: 'Gaming mode', anchor: 'n-gaming', words: 'game gaming play steam full screen silent quiet agents calls mcp meetings voice memory ram', feat: 'agents' },
     { cat: 'ai', label: 'Gaming mode during full-screen games', anchor: 'n-gaming-auto', words: 'game gaming automatic full screen agents', feat: 'agents' },
     { cat: 'ai', label: 'Morning card', anchor: 'n-morning', words: 'morning overnight night summary finished failed waiting agents', feat: 'agents' },
+    { cat: 'ai', label: 'Notify me about agents', anchor: 'n-finished', words: 'notification notifications only when finished done permission requests questions tool calls too many less claude codex', feat: 'agents' },
     { cat: 'ai', label: 'Muted agents', anchor: 'n-muted', words: 'mute silence block quiet agents mcp claude codex', feat: 'agents' },
     { cat: 'ai', label: 'Usage and limits', anchor: 'n-usage', words: 'usage limit limits left remaining week hours spend spent cost price money dollars tokens claude calls wait counted', feat: 'agents' },
     { cat: 'conn', label: 'Home network', anchor: 'c-lan', words: 'lan wifi local trusted home networks rename label remove forget several' },
@@ -205,6 +211,7 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'integrations', label: 'Cheap power hours', anchor: 'cm-windows', words: 'coding mode cheap hours windows tariff discount electricity time of day night rate', feat: 'coding' },
     { cat: 'integrations', label: 'System power saver', anchor: 'cm-saver', words: 'coding mode power saver power plan low power mode energy saver', feat: 'coding' },
     { cat: 'integrations', label: 'Keep the PC awake', anchor: 'cm-awake', words: 'coding mode keep awake sleep agents running', feat: 'coding' },
+    { cat: 'integrations', label: 'Turn the screen off', anchor: 'cm-screen', words: 'coding mode screen display off timeout sleep lock minutes', feat: 'coding' },
     { cat: 'integrations', label: 'Ask for elevation when needed', anchor: 'cm-elevate', words: 'coding mode uac elevation permission cpu limit', feat: 'coding' },
     { cat: 'integrations', label: 'Power hog watchdog', anchor: 'cm-watchdog', words: 'coding mode watchdog hog hogs cpu gpu runaway process busy', feat: 'coding' },
     { cat: 'integrations', label: 'Auto-kill', anchor: 'cm-autokill', words: 'coding mode auto kill close end stop process automatic', feat: 'coding' },
@@ -344,7 +351,7 @@ export const RENAMED: Record<string, string> = {
   'voice-record-catch': 'voice-record', 'voice-record-readers': 'voice-record',
   'n-ladder': 'feature:agents', 'n-presence-push': 'n-presence', 'n-fullpage': 'feature:agents',
   'n-checklists': 'feature:notes', 'n-drive': 'n-dir', 'saver-list': 'saver', 'saver-waiting': 'saver',
-  'cm-autoon': 'cm-schedule', 'cm-idle': 'cm-schedule', 'cm-exit': 'cm-schedule', 'cm-screen': 'feature:coding', 'cm-boost': 'cm-preset', 'cm-cpumax': 'cm-preset', 'cm-eff': 'cm-preset', 'cm-eff-apps': 'cm-preset',
+  'cm-autoon': 'cm-schedule', 'cm-idle': 'cm-schedule', 'cm-exit': 'cm-schedule', 'cm-boost': 'cm-preset', 'cm-cpumax': 'cm-preset', 'cm-eff': 'cm-preset', 'cm-eff-apps': 'cm-preset',
   'cm-protect': 'cm-preset', 'cm-agents': 'feature:coding', 'cm-heavy': 'feature:coding', 'cm-limits': 'cm-watchdog', 'cm-wd-away': 'cm-watchdog', 'cm-notify': 'cm-watchdog', 'cm-watts': 'cm-watchdog', 'cm-ignore': 'cm-watchdog',
   'cm-ak-when': 'cm-autokill', 'cm-ak-times': 'cm-autokill', 'cm-ak-max': 'cm-autokill', 'cm-ak-orphans': 'cm-autokill', 'cm-neverkill': 'cm-autokill', 'cm-sleep': 'feature:coding', 'cm-reset': 'feature:coding',
   advanced: 'file', log: 'about', dev: 'features', 'dev-downloads': 'features', downloads: 'features',

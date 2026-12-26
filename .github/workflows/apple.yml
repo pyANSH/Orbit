@@ -135,22 +135,46 @@ jobs:
       - name: Build
         run: |
           if [ "${MAC_SIGN:-0}" = 1 ]; then ./build.sh mac --sign; else ./build.sh mac; fi
+      - name: Verify packaged apps and prepare Mac downloads
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          # With both credentials, sign.sh must have signed, notarized, stapled and passed Gatekeeper
+          # for the app and DMG. A failed check stops the build. A certificate alone is insufficient.
+          suffix=-unnotarized
+          if [ "${MAC_SIGN:-0}" = 1 ] && [ -n "${ORBIT_NOTARY_PROFILE:-}" ]; then
+            suffix=
+          fi
+
+          # Check what users actually unpack, including ad-hoc builds on pull requests.
+          unpacked="$RUNNER_TEMP/mac-zip"
+          mounted="$RUNNER_TEMP/mac-dmg"
+          mkdir "$unpacked" "$mounted"
+          ditto -x -k Orbithread-mac.zip "$unpacked"
+          hdiutil attach -quiet -readonly -nobrowse -mountpoint "$mounted" Orbithread.dmg
+          trap 'hdiutil detach -quiet "$mounted"' EXIT
+          for app in "$unpacked/Orbit.app" "$mounted/Orbit.app"; do
+            codesign --verify --deep --strict --all-architectures -R='identifier "dev.orbit.mac"' "$app"
+            if [ -z "$suffix" ]; then
+              xcrun stapler validate "$app"
+              spctl -a -vv -t exec "$app"
+            fi
+          done
+
+          mkdir mac-release
+          mv Orbithread-mac.zip "mac-release/Orbithread-mac${suffix}.zip"
+          mv Orbithread.dmg "mac-release/Orbithread${suffix}.dmg"
+          cd mac-release
+          shasum -a 256 *.zip *.dmg > SHA256SUMS-mac
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: orbit-mac
-          path: |
-            dist/Orbithread-mac.zip
-            dist/Orbithread.dmg
-      # The release's own unsigned Mac files come from release.yml (reproducible, in its SHA256SUMS); a signed CI
-      # build is attached next to them under its own names.
-      - name: Attach signed build to release
-        if: github.event_name == 'release' && env.MAC_SIGN == '1'
+          path: dist/mac-release/
+          if-no-files-found: error
+      - name: Attach Mac downloads to release
+        if: github.event_name == 'release'
+        working-directory: dist/mac-release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
-        run: |
-          cd dist
-          cp Orbithread-mac.zip Orbithread-mac-signed.zip
-          cp Orbithread.dmg Orbithread-signed.dmg
-          shasum -a 256 Orbithread-mac-signed.zip Orbithread-signed.dmg > SHA256SUMS-mac-signed
-          gh release upload "$TAG" Orbithread-mac-signed.zip Orbithread-signed.dmg SHA256SUMS-mac-signed --clobber
+        run: gh release upload "$TAG" *.zip *.dmg SHA256SUMS-mac --clobber

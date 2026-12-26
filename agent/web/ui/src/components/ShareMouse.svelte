@@ -28,11 +28,11 @@
   import PhoneControl from './PhoneControl.svelte';
   import { DIFF, stateOf, twoWays } from '../lib/phonecontrol';
   import { pc, watchPhoneControl } from '../lib/phonecontrol.svelte';
-  import { dragDone, fixNeed, loadShare, moveScreen, setAdmin, setDevices, setOption, setPointer, setSound, sm } from '../lib/sharemouse.svelte';
+  import { dragDone, fixNeed, loadShare, moveScreen, setAdmin, setDevices, setOption, setPointer, setScroll, setSound, setWiFi, sm } from '../lib/sharemouse.svelte';
   import { host } from '../lib/session.svelte';
   import { toast } from '../lib/ui.svelte';
   import {
-    POINTER_MAX, pointerLine, EDGES, SIDE_WORD, backKeys, jumpKeys, capRect, deviceLabel, fitCaps, stateWords, firstFree, firstSpot, fromPx, isAround, isPlaced, landing, nudge, nudgeAround, nudgeDisplay, nudgeSpot, ownLayout, placeCaps, capSpots, settleDisplay, surfaceOf, throughWords, tidy, placeAt, screenOf, settle, settleScreen, sides, soundLine, spotOnSide, tileRect, toPx, touchOf, vertical, view, whereOf, withPlace, withSpot,
+    POINTER_MAX, pointerLine, SCROLL_MIN, SCROLL_MAX, scrollLine, EDGES, SIDE_WORD, backKeys, jumpKeys, capRect, deviceLabel, fitCaps, stateWords, firstFree, firstSpot, fromPx, isAround, isPlaced, landing, nudge, nudgeAround, nudgeDisplay, nudgeSpot, ownLayout, placeCaps, capSpots, settleDisplay, surfaceOf, throughWords, tidy, placeAt, screenOf, settle, settleScreen, sides, soundLine, spotOnSide, tileRect, toPx, touchOf, vertical, view, whereOf, withPlace, withSpot,
     type Edge, type Place, type Point, type Rect, type Screen, type ShareDevice, type View,
   } from '../lib/sharemouse';
   import { openAccess, openSheet, reduced } from '../lib/ui.svelte';
@@ -47,7 +47,7 @@
   });
   // the agent's "sharemouse" event
   // The admin password of a Windows PC, typed here for its permission prompts (setAdmin): never kept on this page.
-  let adminPw = $state<Record<string, string>>({}), adminErr = $state<Record<string, string>>({}), adminBusy = $state('');
+  let adminPw = $state<Record<string, string>>({}), adminErr = $state<Record<string, string>>({}), adminBusy = $state(''), wifiBusy = $state(false);
   async function saveAdmin(id: string) {
     adminBusy = id;
     adminErr[id] = await setAdmin(id, adminPw[id] ?? '');
@@ -329,6 +329,7 @@
   // ---- what to allow first ----
   let opening = $state('');
   let ptrDraft = $state(0); // the pointer size while its slider is dragged (0: not dragged)
+  let scrollDraft = $state(0); // the scroll speed, the same
   async function openFix(id: string) {
     opening = id;
     try { await fixNeed(id); } finally { opening = ''; }
@@ -373,6 +374,12 @@
       {/if}</span></div>
     <div class="row" id="s-share-back"><Icon name="keyboard" /><span class="grow">To bring the mouse back to {host.here}, press {#each backKeys(share.back) as k, i (i)}{#if i}+{/if}<kbd>{k}</kbd>{/each}
       <small>It works at any time, wherever the mouse is.</small></span></div>
+    {#if share.wifi}
+      <div class="row"><Icon name="wifi" /><span class="grow">Keep the mouse smooth over Wi-Fi
+        <small>AirDrop and direct AirPlay make the pointer stop twice a second. This turns them off while a mouse is shared and for 5 minutes after. macOS asks for your password once.</small></span>
+        <button type="button" class="switch" role="switch" aria-checked={share.wifi === 'on'} aria-label="Keep the mouse smooth over Wi-Fi" disabled={wifiBusy}
+          onclick={async () => { wifiBusy = true; await setWiFi(share.wifi !== 'on'); wifiBusy = false; }}></button></div>
+    {/if}
   </div>
 
   <h3 class="label" id="s-share-arrange">Where your devices are</h3>
@@ -550,6 +557,14 @@
         oninput={(e) => (ptrDraft = Number(e.currentTarget.value))} onchange={(e) => { ptrDraft = 0; setPointer(Number(e.currentTarget.value)); }} />
       <small>{pointerLine(ptrDraft || share.pointer)}</small></span>
       {#if share.pointer > 0}<button type="button" class="btn sm press" onclick={() => { ptrDraft = 0; setPointer(0); }}>Use own sizes</button>{/if}</div>
+  </div>
+  <h3 class="label" id="s-share-scroll">Scroll speed</h3>
+  <div class="group">
+    <div class="row"><Icon name="mouse" /><span class="grow">
+      <input class="psize" type="range" min={SCROLL_MIN} max={SCROLL_MAX} step="25" value={scrollDraft || share.scroll} aria-label="Scroll speed on your other devices"
+        oninput={(e) => (scrollDraft = Number(e.currentTarget.value))} onchange={(e) => { scrollDraft = 0; setScroll(Number(e.currentTarget.value)); }} />
+      <small>{scrollLine(scrollDraft || share.scroll, host.here)}</small></span>
+      {#if share.scroll !== 100}<button type="button" class="btn sm press" onclick={() => { scrollDraft = 0; setScroll(100); }}>Use 100%</button>{/if}</div>
   </div>
   {@render accept()}
 {/if}

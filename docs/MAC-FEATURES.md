@@ -33,8 +33,13 @@ don't depend on the computer and work the same with a Mac.
   Mac (input in the last 2 minutes): from a phone or Coding mode's schedule with nobody there it fails and says to
   turn it on once on the Mac. The value per power source (battery, charger, UPS) is saved in `powersave.json` and put
   back exactly, also after a crash or restart. Remove the rule with `sudo rm /etc/sudoers.d/orbit-power`
+- ⚠️ *Keep the mouse smooth over Wi-Fi* (shared mouse; built, the command itself tried on a real Mac, the switch not yet):
+  turns AirDrop's direct link (`awdl0`) off while a mouse is shared and on again 5 minutes after. AirDrop, Sidecar and
+  AirPlay without a network don't find this Mac meanwhile. Turning it on installs `/etc/sudoers.d/orbit-wifi-<user id>`
+  through macOS's administrator prompt, a rule for exactly `/sbin/ifconfig awdl0 down` and `up`. Remove it with
+  `sudo rm /etc/sudoers.d/orbit-wifi-$(id -u)`
 - ⚠️ Coding mode (built, not yet tried on a real Mac): Low Power Mode as its power saver; keep awake
-  (`caffeinate -s`) and the screen off after the set minutes; **efficiency mode** = macOS's background policy
+  (`caffeinate -s`) and, only with *Turn the screen off* on, the screen off after the set minutes; **efficiency mode** = macOS's background policy
   (`setpriority(PRIO_DARWIN_PROCESS, PRIO_DARWIN_BG)`, what `taskpolicy -b -p` sets: background QoS, CPU and disk
   throttled, efficiency cores on Apple silicon) for your own browsers, chat and sync apps, taken away again when the
   mode ends; never terminals, shells, editors, runtimes or agents (Mac names are added to the default lists: an
@@ -52,8 +57,8 @@ don't depend on the computer and work the same with a Mac.
 
 ## Media, volume & audio
 - ✅ Volume up/down/set, mute, "Mute this PC" toggle
-- ⚠️ Play/pause/next/previous/seek and Now playing of the Mac: Music and Spotify only (no public API for browsers, YouTube, other apps); album art for Music only; asks once per app
-- ⚠️ Pause media on an incoming call / media sync: Music and Spotify only
+- ⚠️ Play/pause/next/previous/seek and Now playing of the Mac: Music, Spotify and Cider only (no public API for browsers, YouTube, other apps); album art for Music and Cider; asks once per app (Cider: Settings → Island → Connect)
+- ⚠️ Pause media on an incoming call / media sync: Music, Spotify and Cider only
 - ⚠️ Audio devices: choose the Mac's output device ✅; microphones (the default input, `GET /api/audio`, `PUT /api/audio/default`): built, not yet tried on a real Mac
 - ✅ Island: lives in the notch (on a display without one, the look's resting shape at the top centre, or an invisible pill when it rests Hidden) on every display, opens when the pointer rests there or on a new song, auto-hide, swipe up to tuck away, settings inside it, opening style, snooze; play/pause flips on the click; Music and Spotify changes show at once; calls show in the card and fold beside the notch. No dragging on the Mac
 - ⚠️ Island clock ("Show the time", Settings → Island): built, not yet tried on a real Mac. Tucked away, the time

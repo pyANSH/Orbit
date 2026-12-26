@@ -346,9 +346,10 @@ func (s *Server) linkAgentHook(w http.ResponseWriter, r *http.Request) {
 		hushed, _, until = s.agentHush(agent, caller.name, s.opt.Now())
 	}
 	out.Quiet, out.Until = hushed, until.UTC()
+	finishedOnly := s.cfg.Get().Agents.FinishedOnly
 	switch {
-	case in.Event == "permission":
-		m, err := s.hookAsk(r.Context(), key, sess, in, hushed, until)
+	case in.Event == "permission": // finished only: kept in the inbox like a muted agent's, and the agent asks in its own app at once
+		m, err := s.hookAsk(r.Context(), key, sess, in, hushed || finishedOnly, until)
 		if err != nil {
 			writeErr(w, http.StatusConflict, err.Error())
 			return
@@ -357,7 +358,7 @@ func (s *Server) linkAgentHook(w http.ResponseWriter, r *http.Request) {
 		if !m.Quiet {
 			out.Shown = map[bool]string{true: "devices", false: "island"}[m.Expires.Sub(m.Created) > hookWaitHere]
 		}
-	case in.Silent || hushed:
+	case in.Silent || hushed || finishedOnly && in.Event == "needs":
 	case in.Event == "needs" && (in.Kind == "idle" || in.Kind == "permission" && now.Sub(prev.asked) < hookAskedFor):
 		// idle: Claude finished a while ago and the "finished" status already went out; permission: Orbit asked already
 	case in.Event == "needs":

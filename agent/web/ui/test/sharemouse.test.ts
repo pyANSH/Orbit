@@ -3,7 +3,7 @@
 // the first free spot, the keyboard's steps and the drawing's scale.
 import { describe, expect, test } from 'vitest';
 import {
-  backKeys, capRect, clampAt, jumpKeys, deviceLabel, fitCaps, firstFree, fromPx, inner, judge, landing, normShare, nudge, placeAt, placesOf, pointerLine, sides, spots, tileRect, toPx, view,
+  backKeys, capRect, clampAt, jumpKeys, deviceLabel, fitCaps, firstFree, fromPx, inner, judge, landing, normShare, nudge, placeAt, placesOf, pointerLine, scrollLine, sides, spots, tileRect, toPx, view,
   stateWords, whereWords, withPlace, type Share,
 } from '../src/lib/sharemouse';
 
@@ -34,6 +34,8 @@ describe('what the agent sends', () => {
   });
   test('how and needs (SHAREX-CONTRACT 3): an older agent is "edge" with nothing to allow', () => {
     expect(normShare({ can: true })).toMatchObject({ how: 'edge', needs: [] });
+    expect(normShare({ can: true, wifi: 'on' }).wifi).toBe('on'); // a Mac's switch; missing elsewhere
+    expect('wifi' in normShare({ can: true, wifi: 'maybe' })).toBe(false);
     const s = normShare({ can: true, how: 'keys', back: 'Control+Option+Esc', needs: [
       { id: 'mac-accessibility', text: 'Allow Orbithread in Accessibility.', action: 'open', command: 'ignored' },
       { id: 'linux-input', text: 'Run this once.', action: 'copy', command: 'sudo true' },
@@ -247,7 +249,7 @@ describe('Settings search finds the page', () => {
     expect(pageParts('feature:sharemouse', items, here)).toContain('ShareMouse'); // the old page id: Screens and control's
     // a Mac shares its own mouse too (SHAREX-CONTRACT 3): the same rows, and what it must allow first
     const mac = settingsItems({ mac: true, Here: 'This Mac', login: 'Open at Login', hello: 'Touch ID' });
-    expect(mac.filter((i) => i.feat === 'sharemouse').map((i) => i.anchor)).toEqual(['share-needs', 'share-how', 'share-back', 'share-arrange', 'share-pointer']); // the page's one switch is its switch
+    expect(mac.filter((i) => i.feat === 'sharemouse').map((i) => i.anchor)).toEqual(['share-needs', 'share-how', 'share-back', 'share-arrange', 'share-pointer', 'share-scroll']); // the page's one switch is its switch
     for (const q of ['control option esc', 'input monitoring']) expect(searchPages(q, mac, hereOf({ mac: true, Here: 'This Mac', login: 'Open at Login', hello: 'Touch ID' })).map((h) => h.page), q).toContain('feature:screen');
   });
 });
@@ -303,6 +305,15 @@ describe('names beside small devices', () => {
     const a = { id: 'a', r: { x: 0, y: 0, w: 50, h: 14 } }, b = { id: 'b', r: { x: 30, y: 0, w: 50, h: 14 } }, c = { id: 'c', r: { x: 0, y: 40, w: 50, h: 14 } };
     expect([...fitCaps([a, b, c], [])]).toEqual(['a', 'c']);
     expect([...fitCaps([a, b, c], [{ x: 0, y: 38, w: 10, h: 10 }])]).toEqual(['a']);
+  });
+});
+
+describe('scroll speed', () => {
+  test('is 100% until it is set, and stays in range', () => {
+    expect(normShare({ can: true }).scroll).toBe(100);
+    expect(normShare({ can: true, scroll: 250 }).scroll).toBe(250);
+    expect(normShare({ can: true, scroll: 9999 }).scroll).toBe(400);
+    expect(scrollLine(250, 'this Mac')).toBe('250% on your other devices. Scrolling on this Mac stays as it is.');
   });
 });
 

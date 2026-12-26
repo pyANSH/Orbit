@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import * as settings from '../src/lib/settings';
-import { CATS, DEFAULT_CAT, GROUPS, RENAMED, WIN_ONLY, catOf, catOff, featurePage, groupLabel, hereOf, homeOf, labelled, lanPCCode, pageMarks, placeOf, reflowText, searchPages, searchSettings, sectionGone,
+import { CATS, DEFAULT_CAT, GROUPS, MAC_ONLY, RENAMED, WIN_ONLY, catOf, catOff, featurePage, groupLabel, hereOf, homeOf, labelled, lanPCCode, pageMarks, placeOf, reflowText, searchPages, searchSettings, sectionGone,
   settingsItems, trustedWith, withoutNetwork, type SettingsHost, type SettingsItem } from '../src/lib/settings';
 import { featuresPage, sidebar } from '../src/lib/featuregroups';
 
@@ -231,6 +231,12 @@ describe.each(HOSTS)('every setting can be reached on %s, with every feature on'
 
 // The island's own settings, by the words people use: on its page, shown there and found by search.
 describe('the island’s look and behaviour', () => {
+  test('Mac users who hid the island can find the edge switch by its old name', () => {
+    for (const q of ['hide at rest', 'screen edge', 'invisible handle']) {
+      expect(searchSettings(q, mac).flatMap((h) => h.items).find((i) => i.anchor === 'i-rest')?.label).toBe('Open from the screen edge');
+    }
+    expect(win.find((i) => i.anchor === 'i-rest')?.label).toBe('Hide it at rest');
+  });
   const WANT: [string, string][] = [['show the island', 'i-media'], ['at rest', 'i-rest'], ['status', 'i-status'], ['listen and record', 'i-status']];
   test.each(HOSTS.filter(([, h]) => h.os !== 'linux'))('on %s', (_, host) => {
     const items = settingsItems(host), here = hereOf(host), m = pageMarks('feature:island', items, here, new Set(), host.os);
@@ -261,7 +267,7 @@ describe('no hidden rows', () => {
     for (const [n, h] of HOSTS.slice(1)) {
       const anchors = settingsItems(h).map((i) => i.anchor).filter(own);
       expect(win.filter((a) => !anchors.includes(a)).sort(), n).toEqual([...WIN_ONLY, ...(n === 'Linux' ? ['i-answers', 'i-share'] : [])].sort()); // no island on Linux, so none of these two on other pages
-      expect(anchors.filter((a) => !win.includes(a)), n).toEqual([]);
+      expect(anchors.filter((a) => !win.includes(a)), n).toEqual(n === 'Linux' ? [] : [...MAC_ONLY]);
     }
   });
 });

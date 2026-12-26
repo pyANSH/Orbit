@@ -309,19 +309,8 @@ func TestMxSettingsRows(t *testing.T) {
 	}
 }
 
-// The settings card fits its chip rows above the bottom chips; the card grows by the shortcut row only when it
-// shows; the row's buttons show each shortcut's state.
+// Shortcut actions retain their feedback.
 func TestMxShortcutRow(t *testing.T) {
-	if top := int32(44 + 28*len(mxSettingsRows(DefaultIslandPrefs))); top > mxMediaSetH-12-22-4 {
-		t.Fatalf("settings rows end at %d, the bottom chips start at %d", top, mxMediaSetH-12-22)
-	}
-	if mxMediaCardH(false) != mxPlayerH(mxStyle()) || mxMediaCardH(true) != mxPlayerH(mxStyle())+mxMediaRowH {
-		t.Fatal("card height")
-	}
-	xs := islandRowXs(islandRowMax, 10, mxScBtn, mxScGap)
-	if right := xs[len(xs)-1] + mxScBtn; right > mxMediaExpW-150 {
-		t.Fatalf("a full row leaves no room for the caption: ends at %d", right)
-	}
 	lock := IslandShortcut{ID: "a", Label: "Lock", Icon: "lock", Sub: "Office PC", Hold: true}
 	b := mxScButton(lock, scIdle)
 	if b.Act != "sc:a" || mxScID(b.Act) != "a" || b.Symbol != "lock.fill" || b.Style != mxNeutral ||

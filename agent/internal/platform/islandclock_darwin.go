@@ -118,7 +118,7 @@ func mxClockText(now time.Time, pill bool) string {
 // mxClockShows: d's resting shape shows the time (the setting is on, and neither a call nor a full-screen app is
 // there).
 func mxClockShows(d *mxDisp) bool {
-	return mxw.prefs.On && mxw.prefs.ShowTime && !d.callOn && !d.quiet
+	return !d.tuck.Pill && mxw.prefs.On && mxw.prefs.ShowTime && !d.callOn && !d.quiet && !islandPlain()
 }
 
 // mxRestShape is d's resting shape: the clock's while it shows there, else behind the notch (swelling while the
@@ -129,14 +129,7 @@ func mxRestShape(d *mxDisp) iRect {
 		_, dw := mxDateNow(now)
 		return mxClockRect(d.tuck, mxClockStyleNow(now), dw)
 	}
-	return mxRestOf(d, d.zone.resting())
-}
-
-// mxRestOf is d's resting shape without the clock: the notch's, or the look's on a display without one
-// (mxRestLook), swelling while the pointer rests there.
-func mxRestOf(d *mxDisp, swell bool) iRect {
-	r, _, _, _ := mxRestLook(d.tuck, swell, mxStyle(), mxRestShows(mxw.prefs))
-	return r
+	return d.tuck.rest(d.zone.resting())
 }
 
 // mxClockSig is what d's clock is built from ("" = no clock there): its style and shape.

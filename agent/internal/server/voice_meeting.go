@@ -290,8 +290,17 @@ func (v *voiceState) meetOpen(c config.Voice) (*meetRun, error) {
 // voice.MeetQuietStop, MeetLongStop or meetCallStop by itself, or the reason for the log (voice turned off, Orbit
 // paused or stopping). false: there was none.
 func (v *voiceState) meetStop(why string) bool {
+	return v.meetStopIf(nil, why)
+}
+
+// A control that captured a meeting can only stop that same meeting.
+func (v *voiceState) meetStopIf(want *meetRun, why string) bool {
 	v.meet.mu.Lock()
 	r := v.meet.run
+	if want != nil && r != want {
+		v.meet.mu.Unlock()
+		return false
+	}
 	v.meet.run = nil
 	v.meet.mu.Unlock()
 	if r == nil {

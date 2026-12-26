@@ -7,9 +7,139 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"orbit/internal/config"
+	"orbit/internal/platform"
 )
+
+func TestShelfRecordStartForMeeting(t *testing.T) {
+	re := newRecEnv(t)
+	if err := re.v.meetStart(); err != nil {
+		t.Fatal(err)
+	}
+	run := re.v.meetNow()
+	seen := re.v.listenNow()
+	for _, id := range []string{recCardID, meetCtlCardID} {
+		if card, ok := re.card(id); !ok || card.MeetingSince != run.start {
+			t.Fatalf("%s does not identify its meeting", id)
+		}
+	}
+	re.srv.HideCard(recCardID) // the question expired, leaving Start recording on the controls
+	stale := seen
+	stale.MeetingSince = stale.MeetingSince.Add(-time.Second)
+	re.srv.islandListenFor(stale, platform.ListenRecordStart)
+	unasked := seen
+	unasked.Asking = false
+	re.srv.islandListenFor(unasked, platform.ListenRecordStart)
+	if run.rec.now() != recAsking || len(re.meetings(t)) != 0 {
+		t.Fatal("stale controls approved recording")
+	}
+	re.srv.islandListenFor(seen, platform.ListenRecordStart)
+	notice, ok := re.card(recCardID)
+	if !ok || !run.rec.recording() || slices.Contains(buttons(notice), "start") {
+		t.Fatal("the current meeting did not start recording")
+	}
+	re.srv.islandListenFor(seen, platform.ListenRecordStart)
+	if c, ok := re.card(recCardID); !ok || !c.Until.Equal(notice.Until) || !run.rec.recording() {
+		t.Fatal("a delayed second approval changed the recording or its notice")
+	}
+	re.v.recSkip(run)
+	re.srv.islandListenFor(seen, platform.ListenRecordStart)
+	if run.rec.now() != recSkipped || len(re.meetings(t)) != 0 {
+		t.Fatal("a stale approval restarted a skipped recording")
+	}
+}
+
+func TestShelfRecordingSession(t *testing.T) {
+	re := newRecEnv(t)
+	old := islandListenSet
+	t.Cleanup(func() { islandListenSet = old })
+	var live platform.IslandListen
+	islandListenSet = func(l platform.IslandListen) { live = l }
+	idle := platform.IslandListen{CanRecord: true}
+	re.srv.islandListenFor(idle, platform.ListenRecord)
+	r := re.v.meetNow()
+	if r == nil || !live.Meeting || !live.Asking || live.Rec || live.MeetingSince != r.start {
+		t.Fatalf("record did not ask for consent: %+v", live)
+	}
+	re.srv.islandListenFor(idle, platform.ListenRecord)
+	if re.v.meetNow() != r || !live.Asking || re.meetings(t) != nil {
+		t.Fatal("a delayed start ended the meeting or accepted recording")
+	}
+	stale := live
+	stale.MeetingSince = stale.MeetingSince.Add(-time.Second)
+	re.srv.islandListenFor(stale, platform.ListenPause)
+	re.srv.islandListenFor(stale, platform.ListenStop)
+	if r.held() || re.v.meetNow() != r {
+		t.Fatal("an earlier meeting's buttons affected this one")
+	}
+	re.srv.islandListenFor(live, platform.ListenPause)
+	if !live.Paused || !live.Asking {
+		t.Fatalf("paused meeting: %+v", live)
+	}
+	re.srv.islandListenFor(live, platform.ListenResume)
+	if live.Paused || !live.Asking {
+		t.Fatalf("resumed meeting: %+v", live)
+	}
+	re.srv.islandListenFor(live, platform.ListenStop)
+	if live.Meeting || re.v.meetOn() || re.meetings(t) != nil {
+		t.Fatal("ending an unapproved recording left a meeting or saved files")
+	}
+}
+
+func TestShelfDictationSession(t *testing.T) {
+	r := newDictRig(t)
+	old := islandListenSet
+	t.Cleanup(func() { islandListenSet = old })
+	islandListenSet = func(platform.IslandListen) {}
+	idle := r.v.listenNow()
+	if !idle.CanDictate || idle.CanRecord || idle.Dict {
+		t.Fatalf("setup: %+v", idle)
+	}
+	r.e.srv.islandListenFor(idle, platform.ListenDictate)
+	r.opened()
+	live := r.v.listenNow()
+	if !live.Dict || live.DictSince.IsZero() {
+		t.Fatalf("not listening: %+v", live)
+	}
+	r.e.srv.islandListenFor(idle, platform.ListenDictate)
+	stale := live
+	stale.DictSince = stale.DictSince.Add(-time.Second)
+	r.e.srv.islandListenFor(stale, platform.DictActCancel)
+	r.e.srv.islandListenFor(stale, platform.ListenDictate)
+	if !r.v.listenNow().Dict {
+		t.Fatal("an old click stopped the active dictation")
+	}
+	r.speak(1, 1.5)
+	r.e.srv.islandListenFor(live, platform.DictActCancel)
+	r.done()
+	if r.v.listenNow().Dict || r.text() != "" {
+		t.Fatal("cancel left a mic active or typed text")
+	}
+	r.e.srv.islandListenFor(live, platform.ListenDictate)
+	if r.v.listenNow().Dict {
+		t.Fatal("a late finish started another dictation")
+	}
+}
+
+func TestShelfVoiceSetup(t *testing.T) {
+	e := newEnv(t, nil)
+	for _, c := range []struct{ act, want string }{
+		{platform.ListenDictate, "settings:voice-dictate"},
+		{platform.ListenRecord, "settings:voice"},
+	} {
+		e.srv.showIslandListenSetup(c.act)
+		if e.srv.intent.open != c.want {
+			t.Fatalf("setup for %s: %q", c.act, e.srv.intent.open)
+		}
+	}
+	e.cfg.Update(func(c *config.Config) error { c.FeaturesOff = []string{"meetings"}; return nil })
+	e.srv.showIslandListenSetup(platform.ListenRecord)
+	if e.srv.intent.open != "settings:feature-meetings" {
+		t.Fatalf("meetings off: %q", e.srv.intent.open)
+	}
+}
 
 // The meeting shortcut: a press starts listening, the next ends the meeting; each says so on the island; the
 // listening pill is the green mic, never the red record sign.

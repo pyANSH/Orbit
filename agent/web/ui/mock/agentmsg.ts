@@ -70,7 +70,7 @@ export function agentMock(publish: (type: string, data?: unknown) => void) {
   }
 
   const settings = { calls: true, priority: true, bypass: false, pace: 'normal', questions: 'auto', quiet: { hours: false, from: '22:00', to: '07:00' } as { hours?: boolean; from?: string; to?: string; until?: string },
-    muted: ['Backup agent'] as string[], fullPage: true, readNotifications: false, talk: true, content: true, morning: true };
+    muted: ['Backup agent'] as string[], fullPage: true, finishedOnly: false, readNotifications: false, talk: true, content: true, morning: true };
   let morningClosed = false;
   // settingsOut: what GET answers: the stored members, what is quiet now (the pause; the mock keeps no clock for the hours) and who wrote.
   const settingsOut = () => {
@@ -138,6 +138,7 @@ export function agentMock(publish: (type: string, data?: unknown) => void) {
       if (method === 'PUT') { if (typeof b?.calls === 'boolean') settings.calls = b.calls; if (typeof b?.priority === 'boolean') settings.priority = b.priority; if (typeof b?.bypass === 'boolean') settings.bypass = b.bypass; if (b?.pace === 'rarely' || b?.pace === 'normal' || b?.pace === 'often') settings.pace = b.pace; if (b?.questions === 'auto' || b?.questions === 'orbit') settings.questions = b.questions; if (!settings.calls) settings.priority = false;
         if (b?.quiet && typeof b.quiet === 'object') settings.quiet = { hours: b.quiet.hours === true, from: b.quiet.from || '22:00', to: b.quiet.to || '07:00', ...(b.quiet.until ? { until: b.quiet.until } : {}) };
         if (Array.isArray(b?.muted)) settings.muted = b.muted.filter((n: unknown) => typeof n === 'string'); if (typeof b?.fullPage === 'boolean') settings.fullPage = b.fullPage;
+        if (typeof b?.finishedOnly === 'boolean') settings.finishedOnly = b.finishedOnly;
         if (typeof b?.morning === 'boolean') settings.morning = b.morning;
         if (typeof b?.readNotifications === 'boolean') settings.readNotifications = b.readNotifications;
         if (typeof b?.talk === 'boolean') settings.talk = b.talk; if (typeof b?.content === 'boolean') settings.content = b.content; }

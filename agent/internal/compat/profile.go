@@ -53,9 +53,8 @@ type ShareMouse struct {
 	// the peer, since the peer isn't a Mac (server/peer_pc.go shareKeys → platform.ShareTargetKeys →
 	// macshare.go shareCtrlForCmd). Only a Mac host sets it: the Windows and Linux captures send keys as they are.
 	CtrlForCommand bool
-	// WindowsShortcuts: this PC's capture turns the Mac's own shortcuts (the screenshot keys, the desktops) into
-	// Windows' for the peer (platform.ShareTargetKeys → sharemouse_darwin.go keys.remap.windows). Mac host,
-	// Windows peer only.
+	// WindowsShortcuts: a Mac sharing its keyboard with Windows sends Option as the Windows key,
+	// Control as Alt and the Mac's screenshot shortcuts as Windows' (platform.ShareTargetKeys).
 	WindowsShortcuts bool
 
 	// Around: the peer PC's displays can be laid out by the person in this PC's arrangement, phones can sit at them,

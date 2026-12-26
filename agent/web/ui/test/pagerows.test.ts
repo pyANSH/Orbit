@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { ANCHOR_CAT, RENAMED, CATS, PARTS, TOP, WIN_ONLY, catOff, featureAnchors, featurePage, heirs, hereOf, homeOf, itemOff, keyShown, movedAnchors, offAnchors, offPlace, pageFeature, pageMarks, pagePlan, pageParts,
+import { ANCHOR_CAT, RENAMED, CATS, MAC_ONLY, PARTS, TOP, WIN_ONLY, catOff, featureAnchors, featurePage, heirs, hereOf, homeOf, itemOff, keyShown, movedAnchors, offAnchors, offPlace, pageFeature, pageMarks, pagePlan, pageParts,
   partSwitches, placeOf, searchPages, searchSettings, sectionGone, sectionPage, settingsItems, switchAnchors, type SettingsHost, type SettingsItem } from '../src/lib/settings';
 import { ALWAYS_ON, WHOLE, hasPage, partsOf, shownHere, shownOf } from '../src/lib/featuregroups';
 import { FEATURES, FEATURE_ICON, FEATURE_UI, featuresHere } from '../src/lib/features';
@@ -51,7 +51,7 @@ function pageIds(): Map<string, string> {
 
 describe('one index, no second list', () => {
   const ids = pageIds();
-  const anchors = new Set(win.map((i) => i.anchor).filter(Boolean));
+  const anchors = new Set([...win, ...mac].map((i) => i.anchor).filter(Boolean)); // a Mac's own rows (MAC_ONLY) are in its index alone
   test('the page tree is found', () => {
     expect(renderTree().length).toBeGreaterThan(15);
     expect(ids.size).toBeGreaterThan(120);
@@ -63,12 +63,13 @@ describe('one index, no second list', () => {
   test('every anchor in the index is rendered', () => {
     expect([...anchors].filter((a) => !ids.has(a!))).toEqual([]);
   });
-  test('a Mac’s index is Windows’ less what a Mac doesn’t have', () => {
+  test('a Mac’s index is Windows’ less what a Mac doesn’t have, and its own rows', () => {
     // the Features page lists each computer's own features
     const macHas = (a?: string) => !a?.startsWith('feature-') || shownHere('darwin').some((f) => `feature-${f.id}` === a);
-    expect(mac.map((i) => i.anchor)).toEqual(win.filter((i) => (!i.anchor || !WIN_ONLY.has(i.anchor)) && macHas(i.anchor)).map((i) => i.anchor));
+    expect(mac.map((i) => i.anchor).filter((a) => !a || !MAC_ONLY.has(a))).toEqual(win.filter((i) => (!i.anchor || !WIN_ONLY.has(i.anchor)) && macHas(i.anchor)).map((i) => i.anchor));
     expect(mac.filter((i) => i.anchor && WIN_ONLY.has(i.anchor))).toEqual([]);
     expect([...WIN_ONLY].filter((a) => !win.some((i) => i.anchor === a))).toEqual([]);
+    expect([...MAC_ONLY].filter((a) => !mac.some((i) => i.anchor === a) || win.some((i) => i.anchor === a))).toEqual([]);
   });
 });
 
@@ -105,15 +106,15 @@ describe('deep links land', () => {
     return [...out].sort();
   };
   test('the callers are the ones checked here', () => {
-    expect(callers()).toEqual(['conn', 'features', 'hm-devices', 'island', 'keys', 'lock', 'look', 'misc', 'modules', 'n-content', 'n-gaming-auto', 'pair', 'paired', 'pause', 'perms', 'privacy', 'saver', 'screen-view', 'share-arrange', 'voice-meeting', 'voice-record-on']);
+    expect(callers()).toEqual(['conn', 'feature-meetings', 'features', 'hm-devices', 'island', 'keys', 'lock', 'look', 'misc', 'modules', 'n-content', 'n-gaming-auto', 'pair', 'paired', 'pause', 'perms', 'privacy', 'saver', 'screen-view', 'share-arrange', 'voice', 'voice-dictate', 'voice-meeting', 'voice-record-on']);
   });
   // Where each lands now that a feature's settings are on its page (lib/settings.ts placeOf): an old section that's
   // gone opens the feature page that took its rows, or the Features list when they went to several.
   test('each opens where its setting is now', () => {
     const lands = Object.fromEntries(callers().map((to) => [to, placeOf(to, win, here).page]));
     expect(lands).toEqual({
-      conn: 'conn', features: 'features', 'hm-devices': 'feature:home', island: 'feature:island', keys: 'keys', lock: 'perms', look: 'look', misc: 'misc', modules: 'features', 'n-content': 'feature:agents', 'n-gaming-auto': 'feature:agents', pair: 'pair',
-      paired: 'paired', pause: 'features', perms: 'perms', privacy: 'privacy', saver: 'feature:coding', 'screen-view': 'feature:screen', 'share-arrange': 'feature:screen', 'voice-meeting': 'feature:meetings', 'voice-record-on': 'feature:voice',
+      conn: 'conn', 'feature-meetings': 'features', features: 'features', 'hm-devices': 'feature:home', island: 'feature:island', keys: 'keys', lock: 'perms', look: 'look', misc: 'misc', modules: 'features', 'n-content': 'feature:agents', 'n-gaming-auto': 'feature:agents', pair: 'pair',
+      paired: 'paired', pause: 'features', perms: 'perms', privacy: 'privacy', saver: 'feature:coding', 'screen-view': 'feature:screen', 'share-arrange': 'feature:screen', voice: 'feature:voice', 'voice-dictate': 'feature:voice', 'voice-meeting': 'feature:meetings', 'voice-record-on': 'feature:voice',
     });
   });
   // The links no literal names: the rows a feature's setup opens
@@ -329,7 +330,7 @@ function partIds(key: string, seen = new Set<string>()): Set<string> {
   return ids;
 }
 const anchorsOf = (items: SettingsItem[]) => [...new Set(items.filter((i) => i.anchor).map((i) => i.anchor!))];
-const featOf = (a: string) => win.find((i) => i.anchor === a)?.feat || '';
+const featOf = (a: string) => [...win, ...mac].find((i) => i.anchor === a)?.feat || '';
 
 describe('feature pages: the parts', () => {
   test('each part holds the features the table says, read from its source', () => {
@@ -501,9 +502,9 @@ describe('one switch per page', () => {
 const COUNTS = {
   features: 18, general: 4, look: 3, privacy: 3, perms: 3, misc: 3, keys: 2, file: 3, pair: 3, paired: 2, conn: 4, about: 4,
   'feature:clipboard': 0, 'feature:files': 1, 'feature:notifications': 0, 'feature:find': 0, 'feature:media': 0,
-  'feature:screen': 7, 'feature:voice': 18, 'feature:automation': 5, 'feature:calls': 0, 'feature:island': 3, 'feature:quick-search': 2,
-  'feature:notes': 2, 'feature:meetings': 7, 'feature:agents': 19,
-  'feature:coding': 13, 'feature:home': 12, 'feature:commands': 4,
+  'feature:screen': 8, 'feature:voice': 18, 'feature:automation': 5, 'feature:calls': 0, 'feature:island': 3, 'feature:quick-search': 2,
+  'feature:notes': 2, 'feature:meetings': 7, 'feature:agents': 20,
+  'feature:coding': 14, 'feature:home': 12, 'feature:commands': 4,
 };
 describe('feature pages: what moved (Windows)', () => {
   test('the sections that are gone, and where their ids open', () => {

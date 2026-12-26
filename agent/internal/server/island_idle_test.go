@@ -3,6 +3,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -10,8 +11,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
+	"orbit/internal/config"
 	"orbit/internal/model"
 	"orbit/internal/platform"
 )
@@ -63,12 +66,157 @@ func TestIslandIdle(t *testing.T) {
 	}
 }
 
+// Exercise the real per-PC listener with offline PCs. No hardware or network.
+func TestShelfDeviceSound(t *testing.T) {
+	defer func(g string) { goos = g }(goos)
+	goos = "darwin"
+	useFakeMedia(t, &fakeMedia{})
+	useShareHost(t, &fakeShareHost{}, nil)
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t, nil)
+		s := e.srv
+		if _, err := e.cfg.Update(func(c *config.Config) error {
+			c.Devices[0].OutToken = "paired"
+			c.Devices = append(c.Devices, config.Device{ID: "work", Kind: "laptop", OutToken: "paired"},
+				config.Device{ID: "phone", Kind: "phone"})
+			c.ShareMouse.Sound = []string{"peer1", "work"}
+			c.ShareMouse.SoundVol = map[string]float64{"work": 0.5}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		e.reg.AddReport(model.Report{ID: "phone", Name: "Phone", Kind: "phone"})
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go s.watchPCSound(ctx)
+		check := func(want string) {
+			t.Helper()
+			synctest.Wait()
+			states := map[string]string{}
+			for _, d := range s.islandDevices(e.cfg.Get()) {
+				states[d.ID] = d.Sound
+			}
+			if len(states) != 3 || states["phone"] != "" || states["peer1"] != soundOffline || states["work"] != want {
+				t.Fatalf("expected work route %q, got %v", want, states)
+			}
+			if (s.pcSoundState("work") == "") != (want == "off") {
+				t.Fatal("the listener did not follow the switch")
+			}
+		}
+		check(soundOffline)
+		if err := s.setIslandSound("work", false); err != nil {
+			t.Fatal(err)
+		}
+		check("off")
+		for _, id := range []string{"phone", "self1", "unpaired"} {
+			if err := s.setIslandSound(id, true); err == nil {
+				t.Fatalf("accepted %s as a PC sound source", id)
+			}
+		}
+		for range 2 { // A second click on the same frame must not duplicate the route.
+			if err := s.setIslandSound("work", true); err != nil {
+				t.Fatal(err)
+			}
+		}
+		check(soundOffline)
+		if sm := e.cfg.Get().ShareMouse; !slices.Equal(sm.Sound, []string{"peer1", "work"}) || sm.SoundVol["work"] != 0.5 {
+			t.Fatalf("unexpected routes or volume: %v %v", sm.Sound, sm.SoundVol)
+		}
+	})
+}
+
+func TestShelfSendAvailability(t *testing.T) {
+	f := newFeat(t, nil)
+	until := f.now.Add(time.Hour)
+	cfg := f.cfg.Get()
+	if why := f.srv.shelfSendBlocked(cfg, f.now); why != "" {
+		t.Fatalf("sending should be available by default: %s", why)
+	}
+	cfg.Privacy.PausedUntil = &until
+	if f.srv.shelfSendBlocked(cfg, f.now) == "" || f.srv.shelfSendBlocked(cfg, until) != "" {
+		t.Fatal("a timed pause should block sending only until it expires")
+	}
+	cfg.Privacy.PausedUntil = nil
+	if f.srv.shelfSendBlocked(cfg, f.now) != "" {
+		t.Fatal("manual resume did not restore sending")
+	}
+	cfg.FeaturesOff = []string{"files"}
+	if f.srv.shelfSendBlocked(cfg, f.now) == "" {
+		t.Fatal("disabled Files and sending still allows sends")
+	}
+	cfg.FeaturesOff = nil
+	if f.srv.shelfSendBlocked(cfg, f.now) != "" {
+		t.Fatal("enabling Files and sending did not restore sending")
+	}
+}
+
+// The pane was allowed when drawn. The callback runs later, with a new policy or pairing.
+func TestShelfSendFilesBlocked(t *testing.T) {
+	defer func(g string) { goos = g }(goos)
+	goos = "darwin"
+	stubCards(t)
+	path := filepath.Join(t.TempDir(), "example.txt")
+	if err := os.WriteFile(path, []byte("sample"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, reason := range []string{"timed pause", "off", "files disabled", "privacy", "screen sharing", "unpaired"} {
+		t.Run(reason, func(t *testing.T) {
+			f := newFeat(t, nil)
+			s := f.srv
+			defer s.HideCard(dropCardPrefix + "phone1")
+			s.reg.AddReport(model.Report{ID: "phone1", Name: "Pixel", Kind: "phone"})
+			if _, err := s.sendTarget("phone1"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.cfg.Update(func(c *config.Config) error {
+				switch reason {
+				case "timed pause":
+					until := f.now.Add(time.Hour)
+					c.Privacy.PausedUntil = &until
+				case "off":
+					c.Privacy.Off = true
+				case "files disabled":
+					c.FeaturesOff = []string{"files"}
+				case "privacy":
+					c.Privacy.On = true
+				case "unpaired":
+					c.Devices = nil
+				}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if reason == "screen sharing" {
+				s.priv().sharing = "Meeting"
+			}
+			if reason != "unpaired" && len(s.SendTargets()) != 1 {
+				t.Fatal("a send restriction hid the device")
+			}
+			s.islandDropFiles("phone1", []string{path})
+			if staged, err := os.ReadDir(s.filesDir()); err != nil || len(staged) != 0 {
+				t.Fatalf("blocked send staged files or a queue entry: %d, %v", len(staged), err)
+			}
+			if s.inbox.count("phone1", f.now) != 0 {
+				t.Fatal("blocked send reached the phone inbox")
+			}
+			cards := s.Cards()
+			if s.paused() {
+				if len(cards) != 0 {
+					t.Fatal("a card appeared while paused")
+				}
+			} else if len(cards) != 1 || cards[0].Accent != "bad" || cards[0].Title != "Files not sent" || cards[0].Text == "" {
+				t.Fatal("a blocked send needs a failure reason")
+			}
+		})
+	}
+}
+
 // Files dropped on a device's circle go there; a card says how it went.
 func TestIslandDropFiles(t *testing.T) {
 	f := newFeat(t, nil)
 	stubDisk(t, 100<<30, new([]string))
 	f.srv.reg.AddReport(model.Report{ID: "phone1", Name: "Pixel", Kind: "phone"})
-	if got := islandDevices(f.srv.SendTargets()); len(got) != 1 || got[0].ID != "phone1" || got[0].Name != "Pixel" || got[0].Kind != "phone" {
+	if got := f.srv.islandDevices(f.cfg.Get()); len(got) != 1 || got[0].ID != "phone1" || got[0].Name != "Pixel" || got[0].Kind != "phone" {
 		t.Fatalf("drop targets %+v", got)
 	}
 	p := filepath.Join(t.TempDir(), "report.pdf")

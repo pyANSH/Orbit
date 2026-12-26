@@ -160,6 +160,8 @@ const (
 	fieldScrollContinuous  = 88
 	fieldScrollFixed1      = 93
 	fieldScrollFixed2      = 94
+	fieldScrollPhase       = 99
+	fieldScrollMomentum    = 123
 	// Gesture events (types 29 and 30) carry what the trackpad did in fields macOS doesn't name: the kind of
 	// gesture (8 a pinch, 22 a two-finger double tap, 23 one of the Dock's swipes), its phase (1 began, 2 changed,
 	// 4 ended, 8 cancelled), a pinch's step of magnification, and a Dock swipe's motion and progress.
@@ -539,8 +541,19 @@ func macTapEvent(proxy, typ, ev, info uintptr) (ret uintptr) {
 	injected := s.pid != 0 && ms.getInt(ev, fieldSourcePID) == s.pid                               // Orbit's own posted events (Lock, typing)
 	touch := func() bool { return f.Mouse(sharemouse.Event{Kind: sharemouse.EvMove}, false, now) } // "seen"; true = away
 	swallow := false
-	if (t == evLeftDown || t == evRightDown || t == evOtherDown) && !injected && s.ctrlForCmd {
-		macFeedKeys(f, s.keys.remap.click(), now) // Command or Option held for the click: Ctrl or Alt over there, now
+	if !injected && s.ctrlForCmd {
+		if target := shareTarget.Load(); target != s.keys.target {
+			macFeedKeys(f, s.keys.setTarget(target), now)
+		}
+		switch t {
+		case evLeftDown, evRightDown, evOtherDown, evLeftUp, evRightUp, evOtherUp:
+			up := t == evLeftUp || t == evRightUp || t == evOtherUp
+			macFeedKeys(f, s.keys.pointer(sharemouse.EvButton, uint32(ms.getInt(ev, fieldButtonNumber)), up), now)
+		case evScrollWheel:
+			s.keys.pointer(sharemouse.EvWheel, 0, false)
+		case evLeftDrag, evRightDrag, evOtherDrag:
+			s.keys.startTap = 0
+		}
 	}
 	switch t {
 	case evMoved, evLeftDrag, evRightDrag, evOtherDrag:
@@ -571,6 +584,7 @@ func macTapEvent(proxy, typ, ev, info uintptr) (ret uintptr) {
 		fine := ms.getInt(ev, fieldScrollContinuous) != 0
 		if fine { // trackpads, Magic Mouse: fractions of a line
 			wy, wx = ms.getDouble(ev, fieldScrollFixed1), -ms.getDouble(ev, fieldScrollFixed2)
+			fine = macScrollGesture(ms.getInt(ev, fieldScrollPhase), ms.getInt(ev, fieldScrollMomentum))
 		} else {
 			wy, wx = float64(ms.getInt(ev, fieldScroll1)), -float64(ms.getInt(ev, fieldScroll2))
 		}
@@ -600,6 +614,9 @@ func macTapEvent(proxy, typ, ev, info uintptr) (ret uintptr) {
 		}
 		swallow = macFeedKeys(f, outs, now)
 	default:
+		if !injected && macGestureTypes[t] {
+			s.keys.startTap = 0
+		}
 		if g, v, ok := s.gesture(t, ev); ok && !injected {
 			f.Mouse(sharemouse.Event{Kind: sharemouse.EvGesture, G: g, WX: v}, false, now)
 		}
@@ -667,6 +684,7 @@ func (s *macSession) keepParked(ev uintptr, now time.Time) {
 // tapDisabled: macOS turned the tap off (a slow callback, or user input it reserves). The first time it is turned
 // back on; a second time within 10 s the mouse comes back (as with Ctrl+Alt+Esc) and everything passes until then.
 func (s *macSession) tapDisabled(hid bool) {
+	s.keys.startTap = 0
 	now := time.Now()
 	if !s.disabledAt.IsZero() && now.Sub(s.disabledAt) < 10*time.Second {
 		s.f.SetPass(true)
@@ -709,7 +727,14 @@ func ShareCapture(f *sharemouse.HookFilter, park image.Point) (func(), error) {
 	}
 	s := &macSession{f: f, park: parkPt, pid: int64(os.Getpid()), ctrlForCmd: shareCtrlForCmd(),
 		deltas: macDeltas{scale: l.scaleAt(from)}}
-	s.keys.remap.windows = shareTargetWindows()
+	s.keys.setTarget(shareTarget.Load())
+	if s.keys.remap.windows { // the mouse can cross while dragging files
+		for button := uint32(0); button < 3; button++ {
+			if ms.buttonState(hidSystemState, button) {
+				s.keys.buttons |= 1 << button
+			}
+		}
+	}
 	macShare.cur.Store(s)
 	cb := macTapCallback()
 	errc := make(chan error, 1)

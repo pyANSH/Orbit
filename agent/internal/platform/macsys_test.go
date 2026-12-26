@@ -218,9 +218,17 @@ func TestPickMedia(t *testing.T) {
 		{"the first paused one", map[string]*MediaInfo{"com.apple.Music": paused, "com.spotify.client": {State: model.MediaPaused, Title: "c"}}, paused},
 		{"no track", map[string]*MediaInfo{"com.apple.Music": nil, "com.spotify.client": playing}, playing},
 	} {
-		got, i := pickMedia(order, c.read)
+		got, i := pickMedia(order, c.read, "")
 		if got != c.want || (got != nil && c.read[order[i]] != got) {
 			t.Errorf("%s: pickMedia = %+v (%d); want %+v", c.name, got, i, c.want)
 		}
+	}
+	// Both paused: the app shown until now stays, unless another one plays.
+	spotify := &MediaInfo{State: model.MediaPaused, Title: "c"}
+	if got, _ := pickMedia(order, map[string]*MediaInfo{"com.apple.Music": paused, "com.spotify.client": spotify}, "com.spotify.client"); got != spotify {
+		t.Errorf("the last one, paused: %+v", got)
+	}
+	if got, _ := pickMedia(order, map[string]*MediaInfo{"com.apple.Music": playing, "com.spotify.client": spotify}, "com.spotify.client"); got != playing {
+		t.Errorf("another one plays: %+v", got)
 	}
 }

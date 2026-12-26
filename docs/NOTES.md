@@ -419,14 +419,14 @@ id to wait on). The tool texts give agents the ladder: `notify` for news, `ask` 
 
 Settings: `GET/PUT /api/agent/settings` (dashboard) `{calls: bool, priority: bool, bypass: bool, pace: "rarely"|"normal"|"often", questions:
 "auto"|"orbit", quiet: {hours: bool, from: "22:00", to: "07:00", until?: RFC 3339}, muted: [name…], fullPage: bool,
-quietPriority: bool, readNotifications: bool, morning: bool (the Morning card, PROTOCOL 63), gaming: {auto?: bool, on?: bool, hours?: number}}` (PUT `gaming.on: true` = on for `hours`,
+finishedOnly: bool (agents' hooks show only that they finished, PROTOCOL 42), quietPriority: bool, readNotifications: bool, morning: bool (the Morning card, PROTOCOL 63), gaming: {auto?: bool, on?: bool, hours?: number}}` (PUT `gaming.on: true` = on for `hours`,
 default 3, at most 12; `on: false` = off now). PUT:
 absent members stay as they are; `quiet` replaces the hours and the pause together (no `until` = not paused); 400
 for a time that isn't `HH:MM`, equal times with the hours on, a pause more than 7 days ahead, more than 32 muted
 names or one over 64 characters, or another `pace`. GET and the PUT answer add, read-only: `quietNow` (bool), `quietUntil` (RFC 3339,
 while quiet), `gaming` `{auto, on, until?}`, `gamingNow` (by hand or a game running) and `known` (the agents that
 wrote, newest first, at most 20: the names Settings offers to mute). Stored as config `agents` `{quiet, muted,
-gaming: {auto, until}, fullPage, quietPriorityOff, questions, readNotifications}` ("" = auto; `readNotifications`:
+gaming: {auto, until}, fullPage, finishedOnly, quietPriorityOff, questions, readNotifications}` ("" = auto; `readNotifications`:
 AI agents may read phone notifications, off by default, docs/PROTOCOL.md 40).
 
 **One ring at a time (batching).** While one agent's call is ringing (it rang under 90 seconds ago and is still

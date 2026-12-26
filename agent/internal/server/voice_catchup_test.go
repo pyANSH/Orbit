@@ -295,12 +295,27 @@ func TestCatchResume(t *testing.T) {
 // Settings; Write notes now ends it and the notes come from what was read; a pass that runs into its upper bound ends
 // the same way; one that is let go reads to the end.
 func TestCatchWaits(t *testing.T) {
+	// Register first so newMeetEnv joins the readers before the polling interval changes back.
+	oldPoll, oldMost := catchPoll, catchMost
+	t.Cleanup(func() { catchPoll, catchMost = oldPoll, oldMost })
 	re := newRecEnv(t)
 	re.eng.texts = map[int]string{1: "alpha words", 2: "beta words"}
 	re.setSay(answers("# Waited\nWith: unknown\n\nIt waited.\n\n## Decisions\n\nNone."))
-	oldPoll, oldMost := catchPoll, catchMost
-	t.Cleanup(func() { catchPoll, catchMost = oldPoll, oldMost })
 	catchPoll = 10 * time.Millisecond
+	// A new pass can say Waiting before its model even starts loading. Wait for a reader
+	// to take the stretch before checking that live work holds it at the gate.
+	waitForPass := func(n int, what string) {
+		t.Helper()
+		c := &re.v.meet.catch
+		meetWait(t, what, func() bool {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			return len(c.jobs) == n && c.jobs[n-1].claimed > 0
+		})
+		if v := re.v.catchViews(); len(v) != n || !v[n-1].Waiting {
+			t.Fatalf("%s: %+v", what, v)
+		}
+	}
 	lines := []voice.Line{{Who: voice.Them, From: 0, To: 70 * sec, Text: "a long talk"}, {Who: voice.Me, From: 70 * sec, To: 71 * sec, Text: "the end"}}
 	mk := catchMark{Skipped: []voice.Place{{Who: voice.Me, From: 72 * sec, To: 74 * sec}}}
 	if err := re.v.meetStart(); err != nil { // a new meeting (not recorded until Start: nothing on disk)
@@ -308,7 +323,7 @@ func TestCatchWaits(t *testing.T) {
 	}
 	a := catchFolder(t, re, "2026-12-09 10-00 Meeting", mk, 80, []catchSeg{{1, 72, 74}}, nil, lines)
 	re.v.recSweep()
-	meetWait(t, "the pass to wait", func() bool { v := re.v.catchViews(); return len(v) == 1 && v[0].Waiting })
+	waitForPass(1, "the pass to wait")
 	c, ok := re.card(catchCardID)
 	if st := re.v.catchStatus(); !ok || !c.Quiet || len(c.Buttons) != 1 || c.Buttons[0].Label != "Write notes now" || st == nil ||
 		st.Words != "Reading what was skipped: waiting for the meeting to end" || st.Card != catchCardID {
@@ -339,15 +354,19 @@ func TestCatchWaits(t *testing.T) {
 	// Dictation goes first too; let go, the pass reads to the end
 	catchMost = time.Hour
 	re.srv.HideCard(notesCardID)
-	re.v.dict.mu.Lock()
-	re.v.dict.q = []*dictRun{{}}
-	re.v.dict.mu.Unlock()
 	catchFolder(t, re, "2026-12-09 12-00 Meeting", mk, 80, []catchSeg{{2, 72, 74}}, nil, lines)
-	re.v.recSweep()
-	meetWait(t, "the pass to wait for Dictation", func() bool { v := re.v.catchViews(); return len(v) == 3 && v[2].Waiting })
-	re.v.dict.mu.Lock()
-	re.v.dict.q = nil
-	re.v.dict.mu.Unlock()
+	func() {
+		re.v.dict.mu.Lock()
+		re.v.dict.q = []*dictRun{{}}
+		re.v.dict.mu.Unlock()
+		defer func() { // release the reader even if the assertion fails, before cleanup waits for the notes
+			re.v.dict.mu.Lock()
+			re.v.dict.q = nil
+			re.v.dict.mu.Unlock()
+		}()
+		re.v.recSweep()
+		waitForPass(3, "the pass to wait for Dictation")
+	}()
 	re.notesSaved(t)
 	if v := re.v.catchViews(); v[2].Result != "1 skipped parts read, 0 had no speech" {
 		t.Fatalf("after Dictation: %+v", v)

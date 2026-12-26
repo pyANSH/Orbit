@@ -86,18 +86,14 @@ type mxBtn struct {
 // Media island sizes (points), like the Windows island's; the card is as wide as the settings card so the two
 // morph by height only.
 const (
-	mxMediaExpW, mxMediaExpH = 420, 76
+	mxMediaExpW, mxMediaExpH = mxShelfWidth, mxShelfBody
 	mxMediaCmpW, mxMediaCmpH = 248, 40
-	mxMediaSetW, mxMediaSetH = 420, 292 // the settings card
-	mxMediaRowH              = 40       // the shortcut row under the card's content (when it shows)
-	mxScBtn, mxScGap         = 32, 6    // its round buttons and the gap between them
+	mxMediaSetW, mxMediaSetH = mxShelfWidth, mxShelfBody + mxShelfFooter
 )
 
-// mxOpenW is the open island's width (the card and the settings, so the two morph by height only): island.width's
-// (the Mac never takes the players' extra width: its panel never outgrows island.width).
+// The player, tools, settings and calls share one width.
 func mxOpenW() int32 {
-	p := currentIslandPrefs()
-	return composeIsland(p.Look).openW(p.Width, true)
+	return max(mxShelfWidth, islandWidthPx(currentIslandPrefs().Width))
 }
 
 // mxStyle is the island's look now (islanddesign.go), composed from the user's choices.
@@ -105,16 +101,20 @@ func mxStyle() islandStyle { return composeIsland(currentIslandPrefs().Look) }
 
 // mxCardRad is the open island's bottom corners in style st (its Rad; between the resting shape's and the card's
 // old corners).
-func mxCardRad(st islandStyle) float64 { return float64(min(max(st.Rad, mxNotchRad), mxNotchCardRad)) }
+func mxCardRad(st islandStyle) float64 {
+	if st.Corners == CornersRound {
+		return mxShelfCorner
+	}
+	return float64(max(st.Rad, mxNotchRad))
+}
 
-// An island card's section above the media part (docs/SYNC.md 2c), points.
+// Cards share the player and tool area (docs/SYNC.md 2c), in points.
 const (
-	mxCardH      = 58  // icon, title, text (and the countdown at the right)
-	mxCardBtnH   = 34  // … plus its button row
-	mxCardBtnY   = 56  // the buttons' top
-	mxCardBtnTop = 26  // their height
-	mxCardWideX  = 30  // a wide card's step track and names under its text
-	mxMediaWideW = 520 // the open island under a wide card
+	mxCardH      = 58 // icon, title, text (and the countdown at the right)
+	mxCardBtnH   = 34 // … plus its button row
+	mxCardBtnY   = 56 // the buttons' top
+	mxCardBtnTop = 26 // their height
+	mxCardWideX  = 30 // a wide card's step track and names under its text
 )
 
 // mxCardSecH is an island card's section height: taller by its buttons when it has any.
@@ -128,22 +128,6 @@ func mxCardSecH(c IslandCard) int32 {
 	}
 	if len(c.Buttons) > 0 {
 		h += mxCardBtnH
-	}
-	return h
-}
-
-// mxOpenH is the open card's height: the first island card (if any), the media part (media: something plays, or no
-// card to show instead of the idle text) and the shortcut row (row).
-func mxOpenH(cards []IslandCard, media, row bool) int32 {
-	h := int32(0)
-	if len(cards) > 0 {
-		h += mxCardSecH(cards[0])
-	}
-	if media {
-		h += mxPlayerH(mxStyle())
-	}
-	if row {
-		h += mxMediaRowH
 	}
 	return h
 }
@@ -169,14 +153,6 @@ func mxCardAct(act string) (string, bool) {
 		return "", true
 	}
 	return strings.CutPrefix(act, "cardbtn:")
-}
-
-// mxMediaCardH is the open card's height: taller by the shortcut row when it shows.
-func mxMediaCardH(row bool) int32 {
-	if row {
-		return mxPlayerH(mxStyle()) + mxMediaRowH
-	}
-	return mxPlayerH(mxStyle())
 }
 
 // mxScButton is a shortcut's round button in the row as it looks: its icon (armed: red; worked: a green ✓;
@@ -621,19 +597,25 @@ func mxPillSize(c *mxCard) (w, h int32) {
 	return 452, 56 // dial
 }
 
-// mxCallCard is the call's card on a display tucked as t (SPEC 4): the black card mxMediaExpW wide grown out of the
-// notch (or the pill's menu bar strip), holding pills of these heights as rows below it, mxCallGap apart and inset
-// from the card's round bottom corners. rows are the rows' frames in the content box under the notch.
-func mxCallCard(t mxTuck, heights []int32) (r iRect, rows []iRect) {
+// The first call shares the player or tool slot. Further calls keep their
+// compact rows, and the footer never moves when a tool is selected.
+func mxCallCard(t mxTuck, w int32, heights []int32, shelf bool) (r iRect, rows []iRect) {
 	y := int32(0)
 	for i, h := range heights {
-		if i > 0 {
+		if i == 0 {
+			h = mxShelfBody
+		} else {
 			y += mxCallGap
 		}
-		rows = append(rows, iRect{mxCallInset, y, mxMediaExpW - mxCallInset, y + h})
+		rows = append(rows, iRect{mxCallInset, y, w - mxCallInset, y + h})
 		y += h
 	}
-	return t.grown(mxMediaExpW, y+mxCallBottom), rows
+	if shelf {
+		y += mxShelfFooter
+	} else {
+		y += mxCallBottom
+	}
+	return mxShelfRect(t, w, y), rows
 }
 
 // ---- the quiet island (docs/SYNC.md 2a) ---------------------------------------------------------------------
@@ -732,11 +714,11 @@ func mxCallGreen(dark bool) uint32 {
 // resting black shape hides behind it; first contact swells it; the card grows out of it in solid black, flush with
 // the display's top, its content below the notch and only its bottom corners round.
 const (
-	mxNotchIn      = 2  // points: the resting shape is this far in from the notch's sides and bottom
-	mxNotchRad     = 8  // the resting shape's bottom corners
-	mxNotchCardRad = 24 // the call card's bottom corners (and the most a design gives the media card: mxCardRad)
-	mxSwellW       = 16 // points first contact adds to the resting shape's width …
-	mxSwellH       = 4  // … and to its height
+	mxNotchIn      = 2             // points: the resting shape is this far in from the notch's sides and bottom
+	mxNotchRad     = 8             // the resting shape's bottom corners
+	mxNotchCardRad = mxShelfCorner // the call card's bottom corners (and the most a design gives the media card: mxCardRad)
+	mxSwellW       = 16            // points first contact adds to the resting shape's width …
+	mxSwellH       = 4             // … and to its height
 )
 
 // mxNotchAt is the notch of a display with bounds b (top-down points), from NSScreen: the widths of
@@ -876,7 +858,7 @@ func (t mxTuck) rest(swell bool) iRect {
 const (
 	mxWingsW    = 250 // points: a folded call's wings
 	mxWingsSide = 40  // a wider notch still gets at least this much wing either side
-	mxWingsRad  = 10  // their bottom corners
+	mxWingsRad  = 12  // their bottom corners
 	mxWingsPad  = 12  // their content's inset from either end
 	mxWingsArt  = 20  // the compact pill's album art (and the other wings' icon)
 	mxWingsGap  = 20  // on a virtual notch, a wing's content stops this far short of the middle
@@ -926,15 +908,10 @@ func mxInkOn(t mxTuck, st islandStyle, art uint32) uint32 {
 	return st.Ink
 }
 
-// mxDeepInk is a deep shade of colour c: islandTint's dark body, darker still, so white text keeps 7:1 on it.
+// Preserve the chosen music tint on a nearly black, high contrast notch.
 func mxDeepInk(c uint32) uint32 {
 	body, _ := islandTint(c, true)
-	for k := 0.0; k < 1; k += 0.1 {
-		if ink := mix(body, 0x000000, k); contrastRatio(ink, 0xFFFFFF) >= 7 {
-			return ink
-		}
-	}
-	return 0x000000
+	return mix(body, 0x000000, 0.82)
 }
 
 // mxWingsRect is wings w wide on a display tucked as t: its notch widened sideways, centred on it, flush with the

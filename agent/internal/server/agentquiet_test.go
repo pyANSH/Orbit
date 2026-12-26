@@ -227,9 +227,9 @@ func TestAgentPauseAndSettings(t *testing.T) {
 	}
 	// round trip: muted names once whatever their case, full page off, the hours kept; known = who wrote, newest first
 	q.post(`{"kind":"report","agent":"Claude Code","title":"Done","save":false}`)
-	b := q.settings(`{"quiet":{"hours":true,"from":"23:30","to":"06:15"},"muted":[" Codex ","codex","Backup agent",""],"fullPage":true,"quietPriority":false,"gaming":{"auto":true}}`)
+	b := q.settings(`{"quiet":{"hours":true,"from":"23:30","to":"06:15"},"muted":[" Codex ","codex","Backup agent",""],"fullPage":true,"finishedOnly":true,"quietPriority":false,"gaming":{"auto":true}}`)
 	for _, want := range []string{`"quiet":{"hours":true,"from":"23:30","to":"06:15"}`, `"muted":["Codex","Backup agent"]`, `"fullPage":true`,
-		`"quietPriority":false`, `"gaming":{"auto":true,"on":false}`, `"gamingNow":false`,
+		`"finishedOnly":true`, `"quietPriority":false`, `"gaming":{"auto":true,"on":false}`, `"gamingNow":false`,
 		`"known":["Claude Code","Codex"]`, `"calls":false`, `"quietNow":false`} {
 		if !strings.Contains(b, want) {
 			t.Errorf("round trip: no %s in %s", want, b)

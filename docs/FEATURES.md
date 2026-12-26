@@ -55,7 +55,7 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   phone's Shortcuts; on for 3 hours, it shows until when (or that a game turned it on) [All]
 - Custom commands, defined only in the PC's local `config.json`, never sent over the network; they run visibly [PC]
 - Coding mode (off until you turn it on in Settings → Features): low power while AI agents work and nobody is at
-  the PC. Power saver, the PC kept awake with the screen off after 2 min, CPU boost off, the CPU capped at 70 %,
+  the PC. Power saver, the PC kept awake, the screen off after some minutes if you turn that on, CPU boost off, the CPU capped at 70 %,
   efficiency mode for browsers, chat and sync apps (never terminals, editors, runtimes or agents). Every value is
   saved before it changes and comes back exactly when the mode ends, also after a crash or restart; power saver or
   Keep awake that were on before stay on. One admin prompt, only if Windows refuses the CPU settings and you allow
@@ -66,7 +66,7 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
 - Coding mode from anywhere: Home's status chip and shortcut, the island's shortcut, the tray, Quick search ("coding
   2h", "coding off"), scene steps and Smart triggers, `Orbit.exe coding on|off|status|dry-run`; on phones
   a chip on the PC's page, a Quick Settings tile, the PowerPad widget and the PC card's status [All]
-- Settings → Coding mode, the feature's page (33 settings): Test for 5 minutes (then everything comes back),
+- Settings → Coding mode, the feature's page (34 settings): Test for 5 minutes (then everything comes back),
   Preview changes (what turning it on would change, changing nothing), Recent activity, Reset to defaults [PC]
 - Power hog watchdog (Coding mode, Windows and Mac; the Mac watches the CPU only): a program over 25 % CPU or GPU for 10 min while you're away gets a card
   and a question on your phones: Throttle, Kill (asks again), Ignore, Always ignore. Home lists this PC's busiest
@@ -81,7 +81,7 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   fixed watts; watts and today's cost at your cheap and normal rates on the status chip [PC]
 - Power meter savings: a 30-day and 24-hour chart of the units used, the part in Coding mode and the estimated saving,
   with this month's saving and where it's heading; measured against what the PC draws left alone, or watts you set [PC]
-- Coding mode on a Mac: Low Power Mode (power saver), the Mac kept awake with the screen off, macOS's background
+- Coding mode on a Mac: Low Power Mode (power saver), the Mac kept awake (its screen off only if you turn that on), macOS's background
   policy for browsers, chat and sync apps (never terminals, editors, runtimes or agents), the power hog watchdog and
   auto-kill (CPU only), and sleep at night. CPU boost and the CPU cap are Windows only: macOS has no such settings,
   Low Power Mode is what lowers the clocks ([MAC-FEATURES.md](MAC-FEATURES.md)) [PC]
@@ -293,7 +293,7 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   `GET /api/usage` (local), or the log's daily `usage:` line. It stays on this PC (PROTOCOL 49.21).
 
 - Play / pause, next, previous, volume, mute on any PC; now playing with art, progress and seek [All]
-- A PC's media is read from the system (Windows media controls; MPRIS on Linux; Music and Spotify on macOS) [PC]
+- A PC's media is read from the system (Windows media controls; MPRIS on Linux; Music, Spotify and Cider on macOS) [PC]
 - The phone's own media (with notification access) shown and controllable from your PCs [Phone]
 - Pick a PC's playback device; on Windows the audio devices sheet also sets the default microphone [PC]
 - Pause media on every PC during a call (optional) [Phone]
@@ -448,13 +448,16 @@ so at the top. Windows, macOS and Linux each share their own mouse and keyboard 
   desktops that allow input capture); on a Wayland desktop that doesn't, **Ctrl+Alt and an arrow key** move it to the
   device on that side, and the page says so instead.
 
-- A Mac's keyboard on a Windows PC: Command is Ctrl, Option is Alt, Control is the Windows key; Command+Shift+4 opens
-  the snipping overlay [Mac → Windows].
+- Tap either Option key to open or close Start on a Windows PC. Option+I sends Windows+I and Option+Tab sends
+  Windows+Tab. Control acts as Alt. Control+Tab and Command+Tab both send Alt+Tab. Command+C copies and
+  Command+Shift+4 opens the snipping overlay [Mac → Windows].
 - UAC prompts and windows run as administrator on a Windows PC, once its admin password was typed on the page (Orbithread
   keeps a key made from it, not the password); without it the mouse comes home while one is open [PC → Windows].
 - **Pointer size**: one slider makes the mouse pointer bigger on this PC, your other Windows PCs and your Android phones
   while they are connected. A device that disconnects goes back to its own size within seconds, and **Use own sizes**
   does that for all of them. The size set in Windows itself is never overwritten [Windows, Android].
+- **Scroll speed**: one slider sets how far this PC's mouse scrolls on your other devices. Scrolling here stays as it
+  is [PC, Mac].
 - While the mouse is on a PC whose sound plays here, the volume keys turn only that sound up and down [Mac].
 - A program recording on a PC whose sound plays here, a call or a dictation, hears this PC's microphone while it
   records, up to 15 s after; a notification says so once. `shareMouse.micOff` in config.json turns it off [PC ↔ PC].
@@ -677,6 +680,8 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   island card and the phone's call screen never overflow [All]
 - Quiet hours (set them to your sleep schedule), Pause and muted agents: agents' messages wait in the inbox and
   nothing shows or rings, on any device; one card tells you how many came in when a pause ends [PC]
+- Notify me about agents, Everything or Only when finished: with the second, permission requests and questions stay in
+  the agent's own app, and only a finished turn shows. Settings → AI agents → Quiet [PC]
 - Morning card: once a day, when you are first back after quiet hours, one card says what agents finished, what failed
   and what waits for you; each line opens its item. On the island and as a notification at the PC, or as a quiet
   notification on the Android phone you pick up first, and nowhere else once you saw it. Made on your PC without AI;

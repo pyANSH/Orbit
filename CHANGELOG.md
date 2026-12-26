@@ -18,6 +18,9 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   camera (*Use as PC webcam* in the Android app) or your Windows laptop's camera (*Use this PC's camera on …*, also in the
   toolbar while you control that PC), over your home network or Tailscale. Pick “OBS Virtual Camera” in the call app.
   It needs OBS Studio installed on that PC; OBS doesn't have to run.
+- **Cider on your Mac's island.** Songs played in Cider show with their cover, and pausing, skipping and seeking in
+  Cider shows at once. Press *Connect* in Settings → Island and allow Orbithread in Cider to control it from the
+  island, your phone and your other PCs. It needs Cider 4 or newer.
 - **Heavy work on your strongest PC.** Dictation, meetings and Claude's prompts can run on another of your PCs: one you
   pick, or *Automatic*, which takes the strongest one that is free. Off until you choose it in Settings → Voice → *Heavy
   work runs on* and allow it on the other PC (*Do heavy work for this device*). It goes over your home network or
@@ -32,6 +35,25 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   swapped, and the mouse follows the picture. Devices no longer lie on top of each other, which could also keep the mouse
   from reaching the other PC. A phone that touches both PCs' screens leads to both. “Will ask first” goes away as soon as you allow it on that PC, and the page
   says which PC decides and where to allow it.
+- **Coding mode leaves your screen on.** It used to turn the screen off after 2 minutes without input, which also locked
+  many Macs, and no setting showed it. Now it does that only with *Turn the screen off* on, in Settings → Coding and power.
+  That is off, also if you already use Coding mode.
+- **Watch a Mac whose screen is off.** Opening its screen from another device turns the display on first, and so does
+  *Wake* sent to a PC that is running. A locked Mac stays locked.
+- **Smoother shared mouse over Wi-Fi.** When the Wi-Fi holds the mouse up for a moment, the pointer glides to where your
+  hand is instead of jumping. For that, both computers need this version. A Windows PC keeps its Wi-Fi from looking for
+  other networks while a mouse is shared, and a Mac spends far less time on each movement.
+- **A Mac's mouse without the short stops over Wi-Fi.** AirDrop's direct link takes the Mac's Wi-Fi away twice a second.
+  Settings → Shared mouse and keyboard → *Keep the mouse smooth over Wi-Fi* turns that link off while a mouse is shared
+  and for 5 minutes after. Off until you turn it on; macOS asks for your password once.
+- **The shared mouse stays on the other PC.** It came back by itself after about 20 seconds of moving, because the other
+  PC ended the link once 64 KB had arrived. The PC the mouse goes to needs this version.
+- **Caps Lock no longer ends Orbithread on a Mac.**
+- **A Mac's mouse wheel scrolls at full speed on your other PCs.** With Logi Options+ each step of the wheel counted as
+  a quarter of one, as if it came from a trackpad. Settings → Shared mouse and keyboard → *Scroll speed* makes scrolling
+  on your other devices faster or slower.
+- **Two settings of the shared mouse no longer freeze Orbithread.** Choosing to play another PC's sound here stopped it
+  from answering every time, and changing the pointer size could.
 - **One pointer size on all your devices.** Settings → Shared mouse and keyboard → *Pointer size* makes the mouse pointer
   bigger on this PC, your other Windows PCs and your Android phones at once. A device that disconnects goes back to its
   own size, and *Use own sizes* does that for all of them. Your own Windows setting is never overwritten.
@@ -55,6 +77,9 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 - **See and change what a recording pictures.** The island shows the window's name and a small preview, with *Change*.
 - **Only a small icon on the island while you share your screen**, where the share could show it.
 - **Claude's answers are suitable for all ages.** What you dictate and what people say in a meeting stays as it was said.
+- **Agents notify you only when they finish, if you want.** Settings → AI agents → *Notify me about agents* → *Only when
+  finished* keeps permission requests and questions in the agent's own app. Messages and calls an agent sends through
+  Orbithread still reach you.
 - **An agent's questions in one form.** When an agent has several open questions, Orbithread shows them together:
   each question with its own answer buttons (and a box to type your own), sent with one **Send**. The dashboard and
   the Android app show the whole form; the island's card opens it. Older apps and the iPhone show the first question

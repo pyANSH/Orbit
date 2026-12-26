@@ -93,6 +93,7 @@ export function orbitMock(): Plugin {
   const sfile = settingsFileMock(() => st.config as Record<string, unknown>);
   const DEFAULT_FOLDER = 'C:\\Users\\sam\\Downloads\\Orbit';
   let saveFolder = '';
+  let ciderOn = false;
 
   // Settings → Features and Pause (see the routes)
   const FEATURE_IDS = (featuresData as { features: { id: string }[] }).features.map((f) => f.id);
@@ -180,6 +181,8 @@ export function orbitMock(): Plugin {
         if (p === '/api/status') return json(res, 200, { id: st.selfId, name: 'Desk PC', version: '3.0.0-dev' });
         if (p === '/api/app/session') return json(res, 200, { ok: true, locked: false });
         if (p === '/api/app/intent') return json(res, 200, { open: url.searchParams.get('open') || process.env.ORBIT_MOCK_OPEN || '' });
+        if (p === '/api/cider') return json(res, 200, { here: !!process.env.ORBIT_MOCK_MAC, running: true, connected: ciderOn, token: ciderOn, ...(m === 'DELETE' ? { connected: (ciderOn = false), token: false } : {}) });
+        if (p === '/api/cider/connect') { ciderOn = true; return json(res, 200, { here: true, running: true, connected: true, token: true }); }
         if (p === '/api/island/try') return json(res, 200, { ok: true });
         if (p.startsWith('/api/app/')) return json(res, 200, { ok: true });
         if (p === '/api/devices') return json(res, 200, url.searchParams.get('all') ? { ...devices(), devices: st.devices } : devices());

@@ -109,11 +109,28 @@ export function setSound(id: string, on: boolean) {
   put({ sound: devices.filter((d) => d.sound).map((d) => d.id) });
 }
 
+// setWiFi: a Mac's switch for AirDrop's direct link. The first time macOS asks for the password, for up to 3 minutes.
+export async function setWiFi(on: boolean) {
+  try {
+    await api('/api/sharemouse/wifi', { method: 'POST', body: { on }, timeout: 200000 });
+  } catch (e) {
+    toast((e as Error).message, { error: true });
+  }
+  await loadShare();
+}
+
 // setPointer: one pointer size on every connected device; 0: each device's own again.
 export function setPointer(n: number) {
   if (!sm.share) return;
   sm.share = { ...sm.share, pointer: n };
   put({ pointer: n });
+}
+
+// setScroll: how far this PC's mouse scrolls on the other devices, in percent.
+export function setScroll(n: number) {
+  if (!sm.share) return;
+  sm.share = { ...sm.share, scroll: n };
+  put({ scroll: n });
 }
 
 // setOption: "clipboard", "accept" or "bright".

@@ -217,7 +217,7 @@ func TestMxTuckSideCardsFit(t *testing.T) {
 	if r := mxWingsRect(left, 300); r != (iRect{26, 0, 326, 24}) {
 		t.Fatalf("wings %+v", r)
 	}
-	if r, _ := mxCallCard(left, []int32{64}); r.L != 0 || r.T != 0 || r.w() != mxMediaExpW {
+	if r, _ := mxCallCard(left, mxMediaExpW, []int32{64}, true); r.L != 0 || r.T != 0 || r.w() != mxMediaExpW {
 		t.Fatalf("call card %+v", r)
 	}
 	right := mxTuckOf(narrow, "right") // 624 - 90 = 534 .. 714

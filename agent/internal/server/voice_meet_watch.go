@@ -141,7 +141,7 @@ func (v *voiceState) meetStopSay(r *meetRun) {
 	if r.rec.now() == recOn {
 		text = recKeySaved
 	}
-	if v.meetStop("") {
+	if v.meetStopIf(r, "") {
 		v.meetCard(text, "")
 	}
 }
