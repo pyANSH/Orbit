@@ -454,6 +454,18 @@ func mxMediaRefresh() {
 			mxCallDraw(d, now)
 		}
 	}
+	// A user-opened website takes the Shelf's place until folded. Calls,
+	// recording prompts, urgent cards and privacy changes still take priority.
+	if site := currentSite; site != nil && site.shown {
+		if quit || !prefs.On || mxw.plain || mxc.up || mxw.recordPrompt != nil || len(mxw.disps) == 0 || siteInterrupted(cards) {
+			site.fold()
+		} else {
+			mxw.want = false
+			mxMediaHide()
+			mxMediaTimers(now, next)
+			return
+		}
+	}
 	if quit || !prefs.On || len(mxw.disps) == 0 {
 		mxMediaHide()
 		mxMediaTimers(now, next)
@@ -524,6 +536,12 @@ func mxMediaRefresh() {
 		}
 		p.place(mxMediaGoal(phase, r))
 		d.cur = r
+	}
+	if phase == phaseExpanded && mxw.stack.notice > 0 && !p.moving && len(mxw.cards) > 0 {
+		first := mxw.cards[0]
+		if first.Visible != nil && first.ID == mxw.lay.cardID && p.visible() {
+			first.Visible.Store(true)
+		}
 	}
 	mxMediaKeepSoon()
 	mxMediaProgress(now)

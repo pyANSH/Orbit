@@ -16,6 +16,7 @@
   import PairCode from './PairCode.svelte';
   import Sheet from './Sheet.svelte';
   import Automations from './Automations.svelte'; // your triggers and the built-in ones (PROTOCOL 26)
+  import IslandExtensions from './IslandExtensions.svelte';
   import CiderRow from './CiderRow.svelte'; // the Cider music app on a Mac (PROTOCOL 22.5)
   import CodingSettings from './CodingSettings.svelte'; // Coding mode (PROTOCOL 53)
   import SaverSettings from './SaverSettings.svelte'; // Orbit power saver (PROTOCOL 18)
@@ -854,6 +855,10 @@
     {/if}
     {#if host.mac}<CiderRow />{/if}
   </div>
+  {#if host.mac}
+    <h3 class="label" id="s-i-extensions">Extensions</h3>
+    <IslandExtensions />
+  {/if}
 {/snippet}
 
 

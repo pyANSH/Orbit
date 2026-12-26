@@ -1,6 +1,6 @@
 # What Orbithread does on your PC
 
-*Last updated: 22 December 2026*
+*Last updated: 26 December 2026*
 
 Orbithread is a remote for **your own** devices. Because it can lock, sleep or shut down a PC, sync the clipboard and
 (optionally) share the screen, it uses Windows features that malware also uses. This page lists every one of them,
@@ -198,6 +198,7 @@ never pasted into the script).
 
 | What Orbithread does | How | Where you can see it | How to undo |
 |---|---|---|---|
+| [Island site extensions](ISLAND-EXTENSIONS.md), only after you add a local file | Stores the manifest and reminder settings in `islandSites` on this Mac. A click opens a separate WebKit view. The site can contact its services while loaded, including while folded. Timers make no site requests. | Settings → Island → Extensions and the hostname above the page | Disable to stop the action and reminders. Remove to clear the local profile. |
 | Reads the Mac's name, battery and network | `scutil --get ComputerName`, `pmset -g batt` (every 30 s at most), `route -n get default`, `networksetup -listallhardwareports`, `ipconfig getsummary <Wi-Fi>` (the Wi-Fi name; macOS 14.4+ hides it, then Orbithread shows none); with the home network on, `netstat -rn -f inet` and `arp -an` (your router's address and MAC, which name a trusted home network: PROTOCOL 20.1). Read only | Activity Monitor while they run (milliseconds) | Nothing to undo |
 | Shutdown, restart, log out (also with a delay; *Cancel* stops Orbithread's timer) | Apple events: `tell application "System Events" to shut down` / `restart` / `log out`, else the same request to `loginwindow`. macOS asks once whether Orbithread may control *System Events* | *System Settings → Privacy & Security → Automation → Orbithread* | Switch *System Events* off there (shutdown, restart and log out then fail) |
 | Sleep, screen off | `pmset sleepnow`, `pmset displaysleepnow` | — | Per device: *power* permission |

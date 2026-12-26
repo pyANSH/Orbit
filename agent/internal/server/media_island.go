@@ -204,7 +204,8 @@ func (s *Server) StartMediaIsland() (stop func()) {
 		}
 	}
 	s.cfg.Watch(func(old, new config.Config) {
-		shelfChanged := goos == "darwin" && (!slices.Equal(old.ShareMouse.Sound, new.ShareMouse.Sound) ||
+		shelfChanged := goos == "darwin" && (!reflect.DeepEqual(old.IslandSites, new.IslandSites) ||
+			!slices.Equal(old.ShareMouse.Sound, new.ShareMouse.Sound) ||
 			!timeEq(old.Privacy.PausedUntil, new.Privacy.PausedUntil) ||
 			old.Privacy.On != new.Privacy.On || old.Privacy.AutoOff != new.Privacy.AutoOff || !slices.Equal(old.FeaturesOff, new.FeaturesOff))
 		if shelfChanged || !reflect.DeepEqual(old.Island, new.Island) || old.Name != new.Name || old.Privacy.Off != new.Privacy.Off {
@@ -246,7 +247,7 @@ func (s *Server) StartMediaIsland() (stop func()) {
 		},
 		Settings:    s.showIslandSettings,
 		Prefs:       s.setIslandPrefs,
-		Shortcut:    s.RunHomeShortcut,
+		Shortcut:    s.runIslandShortcut,
 		Listen:      s.islandListen, // the Listen and Record group (meeting_keys.go)
 		ListenFor:   s.islandListenFor,
 		ListenSetup: s.showIslandListenSetup,
@@ -288,6 +289,7 @@ func (s *Server) StartMediaIsland() (stop func()) {
 			cancel()
 			<-done
 			islandRunning.Store(false)
+			s.stopIslandSites()
 			mediaIslandStop()
 		})
 	}
@@ -326,7 +328,11 @@ func (s *Server) runMediaIsland(ctx context.Context, t *islandTracker, kick, hea
 		}
 		prefs.Meeting = s.inMeeting(now) // the call island folds sooner during a meeting (PROTOCOL 25.1)
 		islandPrefsSet(prefs)
-		islandShortcutsSet(islandShortcuts(cfg.HomeShortcuts, s.featureOn))
+		shortcuts := islandShortcuts(cfg.HomeShortcuts, s.featureOn)
+		if goos == "darwin" && len(cfg.IslandSites) != 0 {
+			shortcuts = s.islandSiteStep(shortcuts)
+		}
+		islandShortcutsSet(shortcuts)
 		islandListenSet(s.voice().listenNow())
 		all := devs
 		if all == nil { // island.media off: the devices without the feed

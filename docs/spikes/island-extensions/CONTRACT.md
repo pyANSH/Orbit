@@ -41,16 +41,17 @@ with a site the user trusts. The optional window size describes the compact view
   the new file. Never reuse an earlier installation's pending click or site data.
 
 Use the unlocked local dashboard session for every operation. Return installations under
-`extensions` in a stable order. Settings writes address an installed ID. They cannot change a
+`extensions` in a stable order. Use the opaque `instance` returned for each installation so a stale
+dashboard cannot change a later installation of the same manifest. Settings writes cannot change a
 manifest, set a new URL, supply an answer or edit previous delivery state.
 
 | Local route | Effect |
 | --- | --- |
 | `GET /api/island/extensions` | List the installed manifests, enablement and schedules. |
 | `POST /api/island/extensions` | Import one manifest after approval. Return the updated list. |
-| `PUT /api/island/extensions/{id}` | Replace enablement and schedule. Return the updated list. |
-| `POST /api/island/extensions/{id}/open` | Accept an empty object and launch the approved action. The reminder button runs the same action. |
-| `DELETE /api/island/extensions/{id}` | Revoke before clearing site data. Leave a disabled installation for retry if deletion fails. Return the updated list on success. |
+| `PUT /api/island/extensions/{instance}` | Replace enablement and schedule. Return the updated list. |
+| `POST /api/island/extensions/{instance}/open` | Accept an empty object and launch the approved action. The reminder button runs the same action. |
+| `DELETE /api/island/extensions/{instance}` | Revoke before clearing site data. Leave a disabled installation for retry if deletion fails. Return the updated list on success. |
 
 The settings payload below keeps the manual action available. Permit 1 to 6 slots per day and
 15 to 360 minutes between offers. See [Scheduling](#scheduling) and [Hosted sites](#hosted-sites).

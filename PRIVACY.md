@@ -1,6 +1,6 @@
 # Orbithread privacy
 
-*Last updated: 22 December 2026*
+*Last updated: 26 December 2026*
 
 Orbithread is free, open-source software. It connects your own PCs and phones to each other. We, its maintainer and
 contributors, run no Orbithread server and have no account system, so your data never reaches us and we store none of
@@ -89,6 +89,7 @@ Each of these is listed with what is sent and to whom. Everything not listed her
 
 | What | When | What is sent, and to whom |
 |---|---|---|
+| **[Island site extensions](docs/ISLAND-EXTENSIONS.md)** (Mac) | Only after you import a local manifest and open its action | The website and the services it uses receive normal browser requests and anything you submit. A folded page can stay connected. Each extension keeps its own WebKit data on this Mac. Reminders use local settings and send nothing to the site. |
 | **Tailscale** | Whenever you use Tailscale | Tailscale's service knows your devices' names and addresses, and relays traffic it can't send directly. That traffic stays end-to-end encrypted: Tailscale can't read it. [Tailscale's privacy policy](https://tailscale.com/privacy-policy) covers your Tailscale account. |
 | **Speech models** (PCs) | Only when you turn on voice commands or Dictation, or install another speech model or the natural voice | Orbithread downloads the files once from the sherpa-onnx project's releases on GitHub and checks each against a fingerprint built into Orbithread. On Windows and Mac this includes the speech runtime; the Linux package carries its own. GitHub sees the download, like any download. Your voice is never sent: speech is turned into text on your PC. |
 | **Ask Claude** (PCs) | Only with *Ask Claude* on, when you ask a question | The words you said after “Orbit, ask Claude” go, as text, to Claude Code on your PC (or on the PC you chose for *Claude’s answers and notes*, above), which sends them to Anthropic under your own Claude account. Claude Code may read the folder you chose and your Orbithread Notes, and search the web. Audio is never sent to Anthropic. |
@@ -161,8 +162,10 @@ change that.
   Orbithread in *Settings → Apps*; Windows deletes the package's data with it.
 - **Linux:** `orbit uninstall --purge`, then remove the package. Orbithread's key stays in your keyring (Secret Service,
   application `orbit`) until you delete it there.
-- **Mac:** delete Orbithread and `~/Library/Application Support/Orbit`. Orbithread's key stays in your login Keychain
-  (`dev.orbit.mac`) until you delete it in Keychain Access.
+- **Mac** — Remove any site extensions in *Settings → Island → Extensions* first. This clears
+  their local WebKit profiles. Accounts at those websites and other browsers' data are separate.
+  Then delete Orbithread and `~/Library/Application Support/Orbit`. Orbithread's key stays in your
+  login Keychain (`dev.orbit.mac`) until you delete it in Keychain Access.
 - **Android and iPhone:** uninstall the app; the system deletes its data. On iPhone, remove each PC in Settings
   first: that also deletes the copy of its token in the iPhone's Keychain.
 - Files sent to you (`Downloads/Orbit`), screenshots saved on a phone (`Pictures/Orbit`) and your Orbithread Notes

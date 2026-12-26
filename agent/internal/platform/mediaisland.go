@@ -267,9 +267,12 @@ func SetIslandShortcuts(list []IslandShortcut) {
 // timer, an alert, a finished job. It opens the island (like a new song) and folds back to the bar after the
 // island's hide time (a Sticky one after islandStickyPeek) and waits there; Until removes it by itself.
 type IslandCard struct {
-	ID      string // stable: sending it again updates it
-	Kind    string // otp | meeting | timer | alert | job | info
-	Icon    string // a dashboard icon name (as shortcuts)
+	// Visible is an optional receipt for a scheduled invitation. The Mac
+	// sets it after presenting the card, never just for joining the queue.
+	Visible *atomic.Bool `json:"-"`
+	ID      string       // stable: sending it again updates it
+	Kind    string       // otp | meeting | timer | alert | job | info
+	Icon    string       // a dashboard icon name (as shortcuts)
 	Title   string
 	Text    string
 	Accent  string         // "" | live | warn | bad

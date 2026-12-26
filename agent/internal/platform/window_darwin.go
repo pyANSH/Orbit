@@ -296,14 +296,17 @@ func webDelegateClass() ID {
 			log.Printf("window: blocked a new window")
 			return 0
 		}},
-		// <input type=file> (send files to a device).
+		// Multi-file sends and single-file imports use the same system picker.
 		cocoa.Method{Sel: "webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:", Fn: func(self ID, _ cocoa.SEL, web, params, frame, handler ID) {
 			defer cocoa.Recover("open panel")
 			panel := cocoa.Send(cocoa.Class("NSOpenPanel"), "openPanel")
 			cocoa.Send(panel, "setCanChooseFiles:", true)
 			cocoa.Send(panel, "setCanChooseDirectories:", false)
-			cocoa.Send(panel, "setAllowsMultipleSelection:", cocoa.Get[bool](params, "allowsMultipleSelection"))
-			cocoa.Send(panel, "setPrompt:", cocoa.String("Send"))
+			multiple := cocoa.Get[bool](params, "allowsMultipleSelection")
+			cocoa.Send(panel, "setAllowsMultipleSelection:", multiple)
+			if multiple {
+				cocoa.Send(panel, "setPrompt:", cocoa.String("Send"))
+			}
 			var urls ID
 			if cocoa.Get[int64](panel, "runModal") == 1 { // NSModalResponseOK
 				urls = cocoa.Send(panel, "URLs")

@@ -61,6 +61,9 @@ don't depend on the computer and work the same with a Mac.
 - ⚠️ Pause media on an incoming call / media sync: Music, Spotify and Cider only
 - ⚠️ Audio devices: choose the Mac's output device ✅; microphones (the default input, `GET /api/audio`, `PUT /api/audio/default`): built, not yet tried on a real Mac
 - ✅ Island: lives in the notch (on a display without one, the look's resting shape at the top centre, or an invisible pill when it rests Hidden) on every display, opens when the pointer rests there or on a new song, auto-hide, swipe up to tuck away, settings inside it, opening style, snooze; play/pause flips on the click; Music and Spotify changes show at once; calls show in the card and fold beside the notch. No dragging on the Mac
+- ⚠️ [Island site extensions](ISLAND-EXTENSIONS.md) on macOS 14+. Import a local file, launch a website from
+  Shortcuts or Settings and choose reminder times. The WebKit fixture checks isolation and removal.
+  Sign-in and keyboard behavior depend on the site.
 - ⚠️ Island clock ("Show the time", Settings → Island): built, not yet tried on a real Mac. Tucked away, the time
   sits in a wing beside the notch (on a display without one, a small pill the menu bar's height), in the Mac's 12- or
   24-hour setting; off, nothing shows until the island opens
