@@ -73,7 +73,7 @@ func defineLauncherClasses() {
 			}},
 			cocoa.Method{Sel: "performKeyEquivalent:", Fn: func(self ID, _ cocoa.SEL, ev ID) bool {
 				defer cocoa.Recover("launcher key equivalent")
-				return launcherKeyEquivalent(self, ev)
+				return panelKeyEquivalent(self, ev, func() { hideLauncher(false) })
 			}},
 		)
 		cocoa.Define("OrbitLauncherDelegate", "NSObject", []string{"NSWindowDelegate"},
@@ -101,7 +101,8 @@ var (
 	panelKeyEquivIMP  uintptr // -[NSPanel performKeyEquivalent:]
 )
 
-func launcherKeyEquivalent(self, ev ID) bool {
+// The launcher and the hosted Island page are both non-activating WebKit panels.
+func panelKeyEquivalent(self, ev ID, closePanel func()) bool {
 	// NSPanel's implementation, called through its IMP rather than objc_msgSendSuper2 on the object's class: an
 	// isa-swizzled (KVO) panel would make that call this method again.
 	panelKeyEquivOnce.Do(func() {
@@ -129,7 +130,7 @@ func launcherKeyEquivalent(self, ev ID) bool {
 	action := ""
 	switch {
 	case flags == cmd && key == "w":
-		hideLauncher(false)
+		closePanel()
 	case flags == cmd:
 		action = launcherEditActions[key]
 	case flags == cmd|shift && key == "z":

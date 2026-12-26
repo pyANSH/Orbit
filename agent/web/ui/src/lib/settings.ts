@@ -68,8 +68,8 @@ export const TOP = new Set(['pause']);
 export const WIN_ONLY = new Set(['n-gaming-auto', 'i-status', 'screen-admin', 'voice-claude-where', 'voice-claude-distro',
   'voice-claude-wsldir', 'voice-record-shots']);
 
-// Settings only a Mac has: there Orbit asks Cider itself what plays; Windows and Linux tell it for every player.
-export const MAC_ONLY = new Set(['i-cider']);
+// The Mac Island has its own Cider connection and website extensions.
+export const MAC_ONLY = new Set(['i-cider', 'i-extensions']);
 
 export function settingsItems(h: SettingsHost): SettingsItem[] {
   const os = h.os || (h.mac ? 'darwin' : 'windows');
@@ -146,6 +146,7 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'island', label: h.mac ? 'Open from the screen edge' : 'Hide it at rest', anchor: 'i-rest', words: h.mac ? 'at rest hidden hide notch invisible handle reveal hover pointer top' : 'hidden hide line notch tucked away', feat: 'island' },
     { cat: 'island', label: 'Status, listen and record', anchor: 'i-status', words: 'dots bar icons beside dictate dictation record meeting mic', feat: 'island' },
     { cat: 'island', label: 'Cider', anchor: 'i-cider', words: 'music apple music player now playing song connect allow token', feat: 'island' },
+    { cat: 'island', label: 'Extensions', anchor: 'i-extensions', words: 'website add import json manifest sign in scheduled reminders time window daily limit gap overnight', feat: 'island' },
     { cat: 'sync', label: 'Your triggers', anchor: 'triggers', words: 'smart triggers rules automation automate bedtime leave home battery', feat: 'automation' },
     // the built-in ones (BuiltIns.svelte), listed like triggers
     ...(names.has('calendar') ? [{ cat: 'sync', label: 'Meeting reminder', anchor: 'i-meet', words: 'calendar meeting reminders join island built in', feat: 'calendar' },

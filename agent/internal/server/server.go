@@ -153,6 +153,7 @@ type Server struct {
 	pres         presenceState
 	pw           powerState
 	links        linkStore    // shared links waiting for the toast's Open button
+	sites        islandSites  // Mac Island extensions
 	media        mediaState   // now playing cache, demo player (media.go)
 	btLinks      btLinks      // open RFCOMM links (diagnostics)
 	events       eventHub     // live event stream (events.go)
