@@ -184,7 +184,7 @@ func TestLookForm(t *testing.T) {
 	}
 	t.Cleanup(func() { lookMachine = old })
 	e := newEnv(t, nil)
-	if l := lookAnswer(t, e.req("GET", "/api/look", local, "session", "")); l != (model.Look{Form: "mini", Finish: "graphite", Model: "NUC11", Maker: "Intel"}) {
+	if l := lookAnswer(t, e.req("GET", "/api/look", local, "session", "")); l != (model.Look{Form: "mini", Finish: "graphite", Model: "NUC11", Maker: "Intel", Devices: true}) {
 		t.Errorf("found: %+v", l)
 	}
 	if l := lookAnswer(t, e.req("PUT", "/api/look", tsPeer, testKey, `{"form":"tower","finish":"black"}`)); l.Form != "tower" || l.Finish != "black" {

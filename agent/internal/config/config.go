@@ -127,6 +127,9 @@ type Config struct {
 	RunCommands RunCommands `json:"runCommands,omitzero"`
 	// Look: how this PC is drawn on the owner's other devices (PROTOCOL 69, look.go). Never synced.
 	Look Look `json:"look,omitzero"`
+	// Looks: the drawing or picture chosen for devices that aren't PCs, by Device.ID (PROTOCOL 69.1, look.go). Paired
+	// PCs take newer entries from each other.
+	Looks map[string]DeviceLook `json:"looks,omitempty"`
 }
 
 // Privacy is privacy mode and the pause (PROTOCOL 48). Privacy mode keeps personal content off this PC's screen and
@@ -1201,6 +1204,7 @@ func (c *Config) fillDefaults(created bool) (changed bool) {
 	set(c.fixCoding(), func() {})
 	set(c.RunCommands.fix(), func() {}) // PROTOCOL 57
 	set(c.Look.fix(), func() {})        // PROTOCOL 69
+	set(c.fixLooks(), func() {})        // PROTOCOL 69.1
 	set(c.AdbPath != "" && !adb.ValidConfigPath(c.AdbPath, runtime.GOOS), func() { c.AdbPath = "" })
 	for id, ep := range c.Adb {
 		set(id == "" || len(id) > maxDeviceIDLen || !adb.ValidSerial(ep), func() { delete(c.Adb, id) })
@@ -1296,6 +1300,7 @@ func (c Config) clone() Config {
 		}
 		out.Overrides[k] = v
 	}
+	out.Looks = maps.Clone(c.Looks)
 	out.Manual = append([]Manual{}, c.Manual...)
 	out.Commands = make([]Command, len(c.Commands))
 	for i, cmd := range c.Commands {

@@ -4,6 +4,8 @@ package config
 
 import (
 	"slices"
+	"strings"
+	"time"
 
 	"orbit/internal/model"
 )
@@ -40,6 +42,72 @@ func (l *Look) fix() (changed bool) {
 	}
 	if l.Picture != "" && !ValidLookPicture(l.Picture) {
 		l.Picture, changed = "", true
+	}
+	return changed
+}
+
+// DeviceLook is what was chosen for a device that isn't a PC (PROTOCOL 69.1). Without a form and a picture it was set
+// back: the entry stays, so an older one of another PC doesn't return.
+type DeviceLook struct {
+	Form    string `json:"form,omitempty"`    // model.AccessoryForms
+	Picture string `json:"picture,omitempty"` // as Look.Picture
+	At      string `json:"at"`                // model.LookTime of the last change
+	// Future is the newest time of another PC's entry that lay in the future when it was taken and so counted as then:
+	// the same entry isn't newer again at the next look.
+	Future string `json:"future,omitempty"`
+}
+
+// Look is l as other devices see it.
+func (l DeviceLook) Look() model.Look { return model.Look{Form: l.Form, Picture: l.Picture, At: l.At} }
+
+// LookAhead is how far in the future a change may lie before it counts as now: clocks differ.
+const LookAhead = time.Minute
+
+// Changed is l after a change made now. Its time is always later than the one before.
+func (l DeviceLook) Changed(now time.Time) DeviceLook {
+	at := model.LookTime(now)
+	if l.At >= at && l.At <= model.LookTime(now.Add(LookAhead)) {
+		if t, err := time.Parse(time.RFC3339, l.At); err == nil {
+			at = model.LookTime(t.Add(time.Millisecond))
+		}
+	}
+	l.At = at
+	return l
+}
+
+// SetLook keeps l as the look of the device id; past model.MaxLooks the oldest entries go.
+func (c *Config) SetLook(id string, l DeviceLook) {
+	if c.Looks == nil {
+		c.Looks = map[string]DeviceLook{}
+	}
+	c.Looks[id] = l
+	for len(c.Looks) > model.MaxLooks {
+		delete(c.Looks, c.OldestLook())
+	}
+}
+
+// OldestLook is the id of the entry changed the longest ago ("" = there is none).
+func (c *Config) OldestLook() string {
+	oldest := ""
+	for id, l := range c.Looks {
+		if o := c.Looks[oldest]; oldest == "" || strings.Compare(l.At+id, o.At+oldest) < 0 {
+			oldest = id
+		}
+	}
+	return oldest
+}
+
+// fixLooks drops entries this version can't use.
+func (c *Config) fixLooks() (changed bool) {
+	for id, l := range c.Looks {
+		if v, ok := l.Look().DeviceLook(id); !ok || v.At != l.At || l.Picture != "" && !ValidLookPicture(l.Picture) {
+			delete(c.Looks, id)
+			changed = true
+		}
+	}
+	for len(c.Looks) > model.MaxLooks {
+		delete(c.Looks, c.OldestLook())
+		changed = true
 	}
 	return changed
 }

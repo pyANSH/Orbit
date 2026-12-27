@@ -8814,18 +8814,29 @@ user chose. The PC holds all of it, so every phone shows the same and an agent o
 An accessory, a phone or a tablet can't say how it looks, so the user's PCs keep it: another drawing or a picture, set
 once on any PC's dashboard, on the iPhone or by an agent, and shown the same everywhere.
 
-- `Device.look` of a device without an agent: `{"form"?,"picture"?,"at"}`, absent when nothing was ever set. `at` is when
-  it was last changed (RFC 3339, UTC, milliseconds). With neither `form` nor `picture` it was set back: the UI decides
+- `Device.look` of a device that isn't a PC: `{"form"?,"picture"?,"at"}`, absent when nothing was ever set. A desktop,
+  laptop or server is a PC here with or without an agent. `at` is when it was last changed: RFC 3339 in UTC with
+  exactly three decimals (`2026-01-02T15:04:05.000Z`), so two of them compare as strings. With neither `form` nor `picture` it was set back: the UI decides
   from the device's name and kind.
   - `form` of an accessory: `airPods` | `airPodsPro` | `earbuds` | `airPodsMax` | `headphones` | `mouse` | `ergonomicMouse` |
     `flatMouse` | `trackpad` | `keyboard` | `controller` | `speaker` | `watch` | `phone` | `tag`. Phones and tablets have
     a picture only.
 - A PC that knows this section has `"devices": true` in its own look.
 - `PUT /api/look/device/{id}` `{"form"}`, `PUT` and `DELETE /api/look/device/{id}/picture`: as their namesakes above (same
-  permission, limits and re-encoding); `{id}` is the `Device.id`, percent-encoded. `form` `""` = by name and kind. 404 for a device that
-  isn't in this PC's list, 400 for a PC or for a form it can't have. They answer with the device's new look.
-- `GET /api/look/device/{id}/picture` (any paired device) → the image, with the ETag rules above.
+  permission, limits and re-encoding); `{id}` is the `Device.id`, percent-encoded, at most 128 bytes. `form` `""` = by name and kind; a form is
+  kept beside a picture, which is shown before it. 404 for a device that isn't in this PC's list, 400 for a PC, a longer
+  id, a body without `form` or a form it can't have. They answer with the device's new look.
+- `GET /api/look/device/{id}/picture` (any paired device) → the image, with the ETag rules above, also for a device that
+  only another PC lists.
 - Every PC keeps its own copy: `Status.looks` is `{"<Device.id>": look}` of all it has. A paired PC takes an entry whose
-  `at` is newer than its own, and the picture with it (read from that PC with the `GET` above) before it shows it. An
-  `at` more than a minute in the future counts as now. At most 200 entries; the oldest go first.
-- MCP: `device_look` and `set_device_look` take `device`, a name or id from the list; without it they mean this PC.
+  `at` is newer than its own, and the picture with it (read from that PC with the `GET` above) before it shows it. It
+  draws the picture anew, as an upload, so the same picture has another id on each PC: `at` tells whether two entries are
+  the same, not `picture`. At most 200 entries; the oldest go first.
+  - An `at` more than a minute in the future counts as now, once: the same entry isn't taken again at the next status.
+  - An entry that isn't valid is skipped and the others are still taken. One whose picture can't be read keeps what this
+    PC had, and is tried again after a minute, then after twice as long each time, up to 6 hours.
+  - Nothing is taken from a PC whose permission `files` is `deny` here, nor while Orbithread is paused.
+- MCP: `device_look` and `set_device_look` take `device`, a name or id from the list; without it they mean this PC. They
+  use `GET /api/x/v1/look/devices` → `{"devices":[{"id","name","kind","pc"?,"self"?,"look"?}]}` (`pc`: it isn't one of
+  those kept here), `PUT /api/x/v1/look/device/{id}` and `PUT|DELETE /api/x/v1/look/device/{id}/picture`, for agents of
+  this PC only. The changes count towards the 20 calls a minute above, the list has 20 of its own.

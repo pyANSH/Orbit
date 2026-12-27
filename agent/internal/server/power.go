@@ -197,6 +197,7 @@ func (s *Server) live(st *model.Status) {
 	c := s.cfg.Get() // PROTOCOL 48.5: what's on here, for other devices' counts
 	st.Features = &model.FeatureState{On: s.onFeatures(c), Off: s.offFeatures(c)}
 	st.Look = s.look()          // PROTOCOL 69 (look.go)
+	st.Looks = looksOf(c)       // PROTOCOL 69.1 (lookdevices.go)
 	st.Media = s.nowPlaying()   // PROTOCOL 22.1 (media.go)
 	st.DNDState = s.dndStatus() // docs/SYNC.md 4 (sync.go)
 }

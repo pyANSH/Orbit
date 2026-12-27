@@ -431,20 +431,29 @@ func (s *Server) dropOutToken(id string) {
 // agentToken is the token this PC sends to the paired agent at host, only if WhoIs still says host is the
 // node the agent was paired on (PROTOCOL 19.3): an address that changed hands never gets it.
 func (s *Server) agentToken(ctx context.Context, host string) (string, bool) {
+	d, ok := s.agentNode(ctx, host)
+	if !ok {
+		return "", false
+	}
+	return s.unprotect(d.OutToken)
+}
+
+// agentNode is the paired agent whose Tailscale node host is, by WhoIs.
+func (s *Server) agentNode(ctx context.Context, host string) (config.Device, bool) {
 	ip, err := netip.ParseAddr(host)
 	if err != nil {
-		return "", false
+		return config.Device{}, false
 	}
 	idn, err := s.gate.Lookup(ctx, ip)
 	if err != nil || idn == nil {
-		return "", false
+		return config.Device{}, false
 	}
 	for _, d := range s.cfg.Get().Devices {
 		if d.Agent() && d.OutToken != "" && d.NodeID == idn.NodeID {
-			return s.unprotect(d.OutToken)
+			return d, true
 		}
 	}
-	return "", false
+	return config.Device{}, false
 }
 
 // agentTransport adds the paired agent's token to every outgoing request and refuses hosts it isn't paired

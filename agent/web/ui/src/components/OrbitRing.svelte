@@ -1,15 +1,17 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
-  // The orbit ring (docs/REDESIGN.md 4.1): a device glyph inside a ring whose arc is the battery level, lit while
+  // The orbit ring (docs/REDESIGN.md 4.1): a device glyph, its picture
+  // or drawing (pic, lib/devicelook.ts), inside a ring whose arc is the battery level, lit while
   // online. Charging = a dot orbits (4 s); busy = a sweep; done = flash; failed = shake + red tick; coming online =
   // ignite from the bottom; going offline = drain. Loops live on their own composited layers and pause while the
   // window is hidden (app.css); reduced motion = static states (bolt instead of the orbit, no overshoot).
+  import DeviceGlyph from './DeviceGlyph.svelte';
   import Icon from './Icon.svelte';
   import { dash, ringEvent, type RingModel } from '../lib/ring';
   import { easing, reduced } from '../lib/ui.svelte';
 
-  let { ring, icon, size = 56, hero = false, state = '', key = '' }: {
-    ring: RingModel; icon: string; size?: number; hero?: boolean; state?: '' | 'busy' | 'done' | 'failed'; key?: string;
+  let { ring, icon, pic = '', size = 56, hero = false, state = '', key = '' }: {
+    ring: RingModel; icon: string; pic?: string; size?: number; hero?: boolean; state?: '' | 'busy' | 'done' | 'failed'; key?: string;
   } = $props();
 
   let root: HTMLElement;
@@ -74,7 +76,7 @@
   {#if state === 'busy'}
     <svg class="sweep" viewBox="0 0 100 100"><circle cx="50" cy="50" {r} pathLength="100" stroke-width={sw} /></svg>
   {/if}
-  <span class="glyph"><Icon name={icon} size={Math.round(size * (hero ? 0.34 : 0.4))} stroke={hero ? 1.6 : 1.8} /></span>
+  <span class="glyph"><DeviceGlyph {pic} px={Math.round(size - 2 * px - Math.max(4, size * 0.08))} {icon} size={Math.round(size * (hero ? 0.34 : 0.4))} stroke={hero ? 1.6 : 1.8} /></span>
   {#if state === 'failed'}<span class="tick"><Icon name="close" size={Math.max(9, Math.round(size * 0.18))} stroke={3} /></span>{/if}
 </span>
 
@@ -107,6 +109,8 @@
   .fx { stroke: var(--live); opacity: 0; stroke-linecap: round; transform: rotate(180deg); transform-origin: 50% 50%; }
   .glyph { display: grid; place-items: center; color: var(--faint); transition: color var(--dur-smooth) ease-out; }
   .on .glyph { color: var(--text); }
+  .glyph :global(.pic) { opacity: .5; transition: opacity var(--dur-smooth) ease-out; }
+  .on .glyph :global(.pic) { opacity: 1; }
 
   /* charging: a dot orbits the ring (own layer, transform only) */
   .orbit { will-change: transform; animation: orbit var(--orbit-period) linear infinite; }

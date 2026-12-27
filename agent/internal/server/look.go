@@ -51,6 +51,8 @@ type lookState struct {
 	wallID  string
 	seen    string // the wallpaper file looked at last: path, size and time
 	tries   int    // reads of it that failed
+
+	peers lookPeers // what paired PCs keep about devices that aren't PCs (lookdevices.go)
 }
 
 var lookOf sync.Map // *Server → *lookState
@@ -67,29 +69,36 @@ func init() {
 		m.Handle("GET /api/look/picture", s.dev("", s.getLookPicture))
 		// this PC's dashboard, and its paired devices with the permission "files"
 		change := func(h http.HandlerFunc) http.Handler {
-			return s.devSoft(auth.PermFiles, func(w http.ResponseWriter, r *http.Request) {
-				lookDeadline(w) // an "ask" prompt (30 s), then 12 MB over Bluetooth
-				if s.permit(w, r, auth.PermFiles, "change how this PC looks on your devices") {
-					h(w, r)
-				}
-			})
+			return s.lookChange("change how this PC looks on your devices", h)
 		}
 		m.Handle("PUT /api/look", change(s.putLook))
 		m.Handle("PUT /api/look/picture", change(s.putLookPicture))
 		m.Handle("DELETE /api/look/picture", change(s.deleteLookPicture))
 		m.Handle("GET /api/look", s.localOnly(s.getLook))
-		// AI agents on this PC (agentlink.go): the user allowed them once; agents on other machines can't
-		agent := func(h http.HandlerFunc) http.Handler {
-			return s.linkAuth(func(w http.ResponseWriter, r *http.Request) {
-				if s.linkRate(w, r, "look", lookAgentRate) {
-					h(w, r)
-				}
-			})
+		m.Handle("GET /api/x/v1/look", s.lookAgent("look", s.getLook))
+		m.Handle("PUT /api/x/v1/look", s.lookAgent("look", s.putLook))
+		m.Handle("PUT /api/x/v1/look/picture", s.lookAgent("look", s.putLookPicture))
+		m.Handle("DELETE /api/x/v1/look/picture", s.lookAgent("look", s.deleteLookPicture))
+	})
+}
+
+// lookChange lets this PC's dashboard and the paired devices with the permission "files" through to h.
+func (s *Server) lookChange(what string, h http.HandlerFunc) http.Handler {
+	return s.devSoft(auth.PermFiles, func(w http.ResponseWriter, r *http.Request) {
+		lookDeadline(w) // an "ask" prompt (30 s), then 12 MB over Bluetooth
+		if s.permit(w, r, auth.PermFiles, what) {
+			h(w, r)
 		}
-		m.Handle("GET /api/x/v1/look", agent(s.getLook))
-		m.Handle("PUT /api/x/v1/look", agent(s.putLook))
-		m.Handle("PUT /api/x/v1/look/picture", agent(s.putLookPicture))
-		m.Handle("DELETE /api/x/v1/look/picture", agent(s.deleteLookPicture))
+	})
+}
+
+// lookAgent lets AI agents on this PC through to h (agentlink.go): the user allowed them once; agents on other machines
+// can't. kind has its own count of calls a minute.
+func (s *Server) lookAgent(kind string, h http.HandlerFunc) http.Handler {
+	return s.linkAuth(func(w http.ResponseWriter, r *http.Request) {
+		if s.linkRate(w, r, kind, lookAgentRate) {
+			h(w, r)
+		}
 	})
 }
 
@@ -227,7 +236,7 @@ func (s *Server) look() *model.Look {
 		kind = c.Kind
 	}
 	return &model.Look{Form: cmp.Or(c.Look.Form, st.machine.Form, kind), Finish: cmp.Or(c.Look.Finish, st.machine.Finish),
-		Model: st.machine.Model, Maker: st.machine.Maker, Wallpaper: st.wallID, Picture: c.Look.Picture}
+		Model: st.machine.Model, Maker: st.machine.Maker, Wallpaper: st.wallID, Picture: c.Look.Picture, Devices: true}
 }
 
 // getLook: GET /api/look (this PC's dashboard) and /api/x/v1/look (its AI agents) → the look, detected if it wasn't yet.
@@ -302,7 +311,11 @@ func (s *Server) getLookWallpaper(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) getLookPicture(w http.ResponseWriter, r *http.Request) {
-	id := s.cfg.Get().Look.Picture
+	s.serveLookPicture(w, r, s.cfg.Get().Look.Picture)
+}
+
+// serveLookPicture answers with the picture in lookDir ("" = 404).
+func (s *Server) serveLookPicture(w http.ResponseWriter, r *http.Request, id string) {
 	if id == "" {
 		serveLook(w, r, nil, "")
 		return
@@ -331,12 +344,25 @@ func serveLook(w http.ResponseWriter, r *http.Request, b []byte, id string) {
 	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
 }
 
-// lookDir holds the picture, beside the folder of received files (which is emptied by itself).
-func (s *Server) lookDir() string { return filepath.Join(filepath.Dir(s.filesDir()), "Look") }
+// lookDir holds the pictures, beside the folder of received files (which is emptied by itself). The demo has its own: its
+// settings name none of the real ones.
+func (s *Server) lookDir() string {
+	if s.opt.Demo && s.opt.FilesDir == "" {
+		return filepath.Join(os.TempDir(), "orbithread-demo-look")
+	}
+	return filepath.Join(filepath.Dir(s.filesDir()), "Look")
+}
 
-// putLookPicture: PUT /api/look/picture, a PNG or JPEG → the new look. What is kept is drawn again from its pixels,
-// so nothing else of the file stays.
+// putLookPicture: PUT /api/look/picture, a PNG or JPEG → the new look.
 func (s *Server) putLookPicture(w http.ResponseWriter, r *http.Request) {
+	s.takeLookPicture(w, r, func(id string) bool {
+		return s.setLook(w, r, func(l *config.Look) { l.Picture = id })
+	})
+}
+
+// takeLookPicture reads the picture sent in r, saves it and hands its id to set, which keeps it and answers (false:
+// it couldn't).
+func (s *Server) takeLookPicture(w http.ResponseWriter, r *http.Request, set func(id string) bool) {
 	const tooBig = "a picture can be 12 MB at most"
 	if r.ContentLength > lookPictureMax {
 		writeErr(w, http.StatusRequestEntityTooLarge, tooBig)
@@ -355,25 +381,39 @@ func (s *Server) putLookPicture(w http.ResponseWriter, r *http.Request) {
 	st := s.lookSt() // locked only now: a slow upload holds up nobody
 	st.work.Lock()
 	defer st.work.Unlock()
-	img, err := lookImage(data, true)
+	id, err := s.saveLookPicture(data)
 	switch {
 	case errors.Is(err, errLookPixels):
 		writeErr(w, http.StatusRequestEntityTooLarge, err.Error())
+		return
+	case errors.Is(err, errLookSave):
+		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	case err != nil:
 		writeErr(w, http.StatusBadRequest, "not a PNG or JPEG picture")
 		return
 	}
-	id := lookID(img)
+	if set(id) {
+		logf("look: new picture (%d bytes sent)", len(data))
+	}
+	s.cleanLookPictures()
+}
+
+var errLookSave = errors.New("couldn't save the picture")
+
+// saveLookPicture draws a picture again from its pixels, so nothing else of the file stays, and saves it in lookDir.
+// The caller holds lookState.work until the settings name it.
+func (s *Server) saveLookPicture(data []byte) (id string, err error) {
+	img, err := lookImage(data, true)
+	if err != nil {
+		return "", err
+	}
+	id = lookID(img)
 	if err := config.WriteAtomic(filepath.Join(s.lookDir(), id), img); err != nil {
 		logf("look: picture: %v", withoutPath(err))
-		writeErr(w, http.StatusInternalServerError, "couldn't save the picture")
-		return
+		return "", errLookSave
 	}
-	if s.setLook(w, r, func(l *config.Look) { l.Picture = id }) {
-		s.cleanLookPictures(id)
-		logf("look: new picture (%d bytes)", len(img))
-	}
+	return id, nil
 }
 
 // deleteLookPicture: DELETE /api/look/picture → the new look: the drawing again.
@@ -382,15 +422,21 @@ func (s *Server) deleteLookPicture(w http.ResponseWriter, r *http.Request) {
 	st.work.Lock()
 	defer st.work.Unlock()
 	if s.setLook(w, r, func(l *config.Look) { l.Picture = "" }) {
-		s.cleanLookPictures("")
+		s.cleanLookPictures()
 	}
 }
 
-// cleanLookPictures deletes the pictures in lookDir except keep.
-func (s *Server) cleanLookPictures(keep string) {
+// cleanLookPictures deletes the pictures in lookDir that neither this PC's look nor a device's names. The caller holds
+// lookState.work: one just saved isn't named yet.
+func (s *Server) cleanLookPictures() {
+	c := s.cfg.Get()
+	keep := map[string]bool{c.Look.Picture: true}
+	for _, l := range c.Looks {
+		keep[l.Picture] = true
+	}
 	des, _ := os.ReadDir(s.lookDir())
 	for _, e := range des {
-		if n := e.Name(); n != keep && config.ValidLookPicture(n) {
+		if n := e.Name(); !keep[n] && config.ValidLookPicture(n) {
 			os.Remove(filepath.Join(s.lookDir(), n))
 		}
 	}

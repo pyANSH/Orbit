@@ -30,7 +30,7 @@ export interface Device {
   orbitSaver?: boolean; orbitSaverWhy?: string; powerSaver?: boolean; // Orbit power saver (PROTOCOL 18); powerSaver = the same, for older clients
   gaming?: boolean; gamingUntil?: string; // gaming mode (PROTOCOL 18.1): gamingUntil = on by hand until then, absent = a full-screen game
   codingMode?: CodingStatus; // Coding mode (PROTOCOL 53): only while the feature is on there
-  look?: Look; // how a PC is drawn (PROTOCOL 69): absent from a phone or an older PC
+  look?: Look; // how it is drawn (PROTOCOL 69): absent from an older PC, and from a device nobody chose anything for
   features?: { on: string[]; off: string[] }; // a PC's feature switches (PROTOCOL 48.5): absent from a phone or an older PC
   upcoming?: Upcoming[]; // routines about to run on that PC, soonest first (PROTOCOL 26.6)
   // v3 (docs/V3-API.md 3)
@@ -101,8 +101,9 @@ export interface SyncFlags { media: boolean; dnd: boolean }
 // clock; to earlier than from = past midnight), a pause until a time, or both.
 export interface Quiet { hours?: boolean; from?: string; to?: string; until?: string }
 
-// How a PC looks (PROTOCOL 69); wallpaper and picture are ids that change with the image.
-export interface Look { form?: string; finish?: string; model?: string; maker?: string; wallpaper?: string; picture?: string }
+// How a PC looks (PROTOCOL 69), or a device that isn't one: form, picture and at, when it was changed (69.1). wallpaper and
+// picture are ids that change with the image; devices: this PC keeps the looks of the others.
+export interface Look { form?: string; finish?: string; model?: string; maker?: string; wallpaper?: string; picture?: string; devices?: boolean; at?: string }
 
 export interface Config {
   name?: string; kind?: string; autostart?: boolean; lanAuto?: boolean; leftHomeNotice?: boolean;

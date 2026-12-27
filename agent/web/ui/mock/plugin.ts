@@ -41,7 +41,7 @@ export function orbitMock(): Plugin {
   };
   const devices = () => ({ self: st.selfId, devices: st.devices.filter((d) => !d.hidden).map(withCoding), time: new Date().toISOString() });
   const pubDevices = () => publish('devices', devices());
-  const looks = lookMock((l) => { (st.devices.find((d) => d.id === st.selfId) as any).look = l; }); // mock/look.ts
+  const looks = lookMock((l) => { (st.devices.find((d) => d.id === st.selfId) as any).look = l; }, (id) => find(id) as any); // mock/look.ts
   const page = homePageMock(st, () => pubDevices()); // mock/homepage.ts
   const vm = vaultMock(publish); // Orbit Notes (docs/NOTES.md 3)
   const am = agentMock(publish); // agent messages (docs/NOTES.md 6)

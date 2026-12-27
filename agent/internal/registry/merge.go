@@ -329,6 +329,10 @@ func build(in input) []model.Device {
 				d.Wake = &w
 			}
 		}
+		if l, ok := in.cfg.Looks[d.ID]; ok && !d.HasOwnLook() { // PROTOCOL 69.1
+			look := l.Look()
+			d.Look = &look
+		}
 		if d.Actions == nil {
 			d.Actions = []string{}
 		}

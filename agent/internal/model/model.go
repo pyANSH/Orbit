@@ -122,6 +122,8 @@ type Status struct {
 
 	// Look: how this PC is drawn on other devices (PROTOCOL 69); absent from an older PC
 	Look *Look `json:"look,omitempty"`
+	// Looks: what was chosen for devices that aren't PCs, by Device.ID (PROTOCOL 69.1)
+	Looks Looks `json:"looks,omitempty"`
 }
 
 // FeatureState is a PC's feature switches (PROTOCOL 48.5): the ids on and off there, in the shared list's order; with
@@ -345,7 +347,7 @@ type Device struct {
 	GamingUntil   *time.Time     `json:"gamingUntil,omitempty"`
 	CodingMode    *CodingStatus  `json:"codingMode,omitempty"` // agents: from Status (PROTOCOL 53)
 	Features      *FeatureState  `json:"features,omitempty"`   // agents: from Status (PROTOCOL 48.5)
-	Look          *Look          `json:"look,omitempty"`       // agents: from Status (PROTOCOL 69)
+	Look          *Look          `json:"look,omitempty"`       // agents: from Status (PROTOCOL 69); others: what was chosen for them (69.1)
 	Volume        *Volume        `json:"volume,omitempty"`
 	Media         *Media         `json:"media,omitempty"`   // agents: from Status; phones: from their report (PROTOCOL 22.1)
 	Via           string         `json:"via,omitempty"`     // phones: transport of their last report, "lan" | "bt" (PROTOCOL 20.3)
@@ -950,6 +952,7 @@ type Media struct {
 	CanNext    bool      `json:"canNext"`
 	CanSeek    bool      `json:"canSeek"`
 	Art        string    `json:"art,omitempty"`
+	Cover      string    `json:"cover,omitempty"` // id of the full cover (GET /api/media/cover); PCs only
 	Output     string    `json:"output,omitempty"` // current output device name
 }
 
@@ -1019,6 +1022,9 @@ func (m *Media) Clean() *Media {
 	if len(c.Art) > MaxMediaArt || !(strings.HasPrefix(c.Art, "data:image/jpeg;base64,") || strings.HasPrefix(c.Art, "data:image/png;base64,")) ||
 		strings.ContainsAny(c.Art, "\"'<> \r\n") {
 		c.Art = ""
+	}
+	if len(c.Cover) > MaxLookID {
+		c.Cover = ""
 	}
 	return &c
 }

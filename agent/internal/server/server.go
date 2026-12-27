@@ -369,6 +369,7 @@ func New(opt Options) *Server {
 		s.reg.SetAgentAuth(s.admit, s.agentToken)
 		s.reg.SetLAN(s.lanAgents, s.opt.Client)
 		s.reg.SetOnAgentStatus(s.learnPin)
+		s.reg.SetOnLooks(s.peerLooks) // PROTOCOL 69.1 (lookdevices.go)
 		s.reg.PruneReports(s.pairedPhone)
 		s.reg.SetOnChange(s.devicesChanged) // live event stream (v3_devices.go)
 	}
@@ -556,7 +557,7 @@ func (s *Server) Handler() http.Handler {
 			limit = shareDragMax
 		case r.URL.Path == "/api/phone/screenshot", r.URL.Path == "/api/shots/in":
 			limit = maxShot + 1 // the handler answers 413 itself (screenshots.go)
-		case r.URL.Path == "/api/look/picture", r.URL.Path == "/api/x/v1/look/picture":
+		case lookPicturePath(r.URL.Path):
 			limit = lookPictureMax + 1 // the handler answers 413 itself (look.go)
 		case strings.HasPrefix(r.URL.Path, "/api/phone/photos/"):
 			limit = maxPhotoPage // a page of thumbnails (photos.go); a photo's bytes are bounded there
