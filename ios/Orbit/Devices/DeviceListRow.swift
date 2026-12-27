@@ -17,19 +17,10 @@ struct DeviceListRow: View {
             : AnyLayout(HStackLayout(spacing: 0))
         layout {
             Button { router.pushDevice(d.id) } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: d.symbol).font(.title3).frame(width: Metrics.rowIcon)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(d.name)
-                        DeviceStateLine(device: d)
-                    }
-                    .multilineTextAlignment(.leading)
-                    Spacer(minLength: 8)
-                }
-                .foregroundStyle(DeviceStatus.here(d) ? Palette.text : Palette.muted)
-                .padding(.leading, Metrics.margin)
-                .padding(.vertical, 12)
-                .contentShape(.rect)
+                DeviceFace(device: d)
+                    .padding(.leading, Metrics.margin)
+                    .padding(.vertical, 12)
+                    .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(store.spoken(d))

@@ -18,12 +18,7 @@ struct MainPCPanel: View {
             VStack(alignment: .leading, spacing: 16) {
                 Button { router.showDevice(d.id) } label: {
                     HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(d.name).font(.title2.weight(.semibold))
-                            DeviceStateLine(device: d)
-                        }
-                        .multilineTextAlignment(.leading)
-                        Spacer(minLength: 0)
+                        MainPCFace(device: d)
                         RowChevron()
                     }
                     .contentShape(.rect)
