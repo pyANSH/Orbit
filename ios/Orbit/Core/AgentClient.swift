@@ -64,7 +64,7 @@ protocol PinnedHTTPTransport: HTTPTransport {
 /// A scene that turns a PC off, or signs it out, since this iPhone last asked about it.
 struct SceneChanged: LocalizedError, Equatable {
     var name: String
-    var errorDescription: String? { "\(name) shuts down, restarts or signs out a PC. Run it from Home in Orbithread: it asks first." }
+    var errorDescription: String? { "\(name) shuts down, restarts or signs out a PC. Run it on the Devices tab, where it asks first." }
 }
 
 /// Refuses every HTTP redirect: an answer from the PC must never send the request, with its token, to another host.

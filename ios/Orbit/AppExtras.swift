@@ -53,7 +53,7 @@ struct AppExtras: ViewModifier {
                     return
                 }
                 // Scenes that power a PC off aren't quick actions; one that became one since asks in the app instead.
-                if s.scene.isDestructive { store.toast = "Run \(s.scene.name) from Home: it asks first" } else { await store.runScene(s) }
+                if s.scene.isDestructive { store.toast = "Run \(s.scene.name) on the Devices tab, where it asks first" } else { await store.runScene(s) }
             }
         default:
             break

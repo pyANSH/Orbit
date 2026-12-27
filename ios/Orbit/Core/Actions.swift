@@ -38,6 +38,8 @@ enum Actions {
                         "coding_on", "coding_off", "ring", "ring_stop", "wake", "cancel", "restart",
                         "shutdown", "hibernate", "logoff"]
 
+    static func symbol(_ id: String) -> String { icons[id] ?? "bolt.fill" }
+
     static func label(_ id: String, custom: [CustomAction]? = nil) -> String {
         if id.hasPrefix("custom:") {
             let cid = String(id.dropFirst(7))

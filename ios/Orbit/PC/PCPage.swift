@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import SwiftUI
+
+/// A device's page: the last picture of its screen, its state and its accessories, over a blurred copy of the picture.
+/// Its controls are in a sheet that is always up (PCControlsPresenter).
+struct PCPage: View {
+    @EnvironmentObject private var store: Store
+    @Environment(\.controlsHeight) private var controlsHeight
+    let id: String
+
+    var body: some View {
+        let device = store.devices.first { $0.id == id }
+        let picture = device.flatMap { store.isPaired($0) ? ScreenPictures.shared.picture(for: $0.id) : nil }
+        ScrollView {
+            if let device { content(device, picture) }
+        }
+        .contentMargins(.bottom, controlsHeight + 16, for: .scrollContent)
+        .background { backdrop(picture) }
+        .navigationTitle(device?.name ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .principal) { if let device { DeviceSwitcher(device: device) } } }
+        .toolbarVisibility(.hidden, for: .tabBar)
+        .refreshable { await store.refresh(force: true) }
+    }
+
+    private func content(_ d: Device, _ picture: ScreenPictures.Picture?) -> some View {
+        let accessories = store.devices.filter { $0.parentId == d.id && !($0.hidden ?? false) }
+        return VStack(spacing: 16) {
+            PCPageTop(device: d, picture: picture)
+            if DeviceStatus.pending(d) != nil { AttentionPanel(item: .pending(d)) }
+            if !accessories.isEmpty {
+                Panel { PanelRows(items: accessories) { DeviceListRow(device: $0) } }
+            }
+        }
+        .padding(.horizontal, Metrics.margin)
+        .padding(.top, 12)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func backdrop(_ picture: ScreenPictures.Picture?) -> some View {
+        Palette.page
+            .overlay {
+                if let picture {
+                    Image(uiImage: picture.image)
+                        .resizable()
+                        .scaledToFill()
+                        .blur(radius: 40, opaque: true)
+                        .overlay(Palette.page.opacity(0.6)) // the text over it stays readable
+                }
+            }
+            .clipped()
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
+    }
+}

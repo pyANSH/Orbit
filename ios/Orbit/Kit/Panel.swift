@@ -173,3 +173,35 @@ struct PanelPage<Content: View>: View {
         .background(Palette.page)
     }
 }
+
+/// A row of equal tiles; with large text two in a row, so their names stay readable.
+struct TileGrid<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let count: Int
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        let perRow = typeSize.isAccessibilitySize ? min(count, 2) : count
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: max(perRow, 1)), spacing: 12) {
+            content
+        }
+    }
+}
+
+/// A small button on a panel. It looks 36 pt high and takes touches over 44.
+struct PillButtonStyle: ButtonStyle {
+    @Environment(\.panelGround) private var ground
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(configuration.role == .destructive ? Palette.danger : Palette.text)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(minWidth: 72, minHeight: 36)
+            .background(ground.tile, in: .capsule)
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .padding(.vertical, 4)
+            .contentShape(.rect)
+    }
+}

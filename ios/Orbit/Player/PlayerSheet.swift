@@ -1,11 +1,56 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
 
-/// The player in full.
+/// The player in full, as high as what is in it. It closes when nothing plays any more.
 struct PlayerSheet: View {
     @EnvironmentObject private var store: Store
+    @Environment(AppRouter.self) private var router
+    @State private var height: CGFloat = 560
 
     var body: some View {
-        if let d = store.player { PlayerRow(device: d).padding(24).presentationDetents([.medium]) }
+        ScrollView {
+            if let d = store.player, let m = d.media {
+                content(d, m)
+                    .padding(24)
+                    .padding(.top, 16)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                    .id(d.id) // another PC's player: its own volume
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .environment(\.panelGround, .glass)
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.visible)
+        .onChange(of: store.player == nil) { _, gone in
+            if gone && router.sheet == .player { router.sheet = nil }
+        }
+    }
+
+    private func content(_ d: Device, _ m: Media) -> some View {
+        VStack(spacing: 24) {
+            Cover(media: m, size: 200)
+            VStack(spacing: 4) {
+                Text(m.heading).font(.title2.weight(.semibold))
+                if let artist = m.artist, !artist.isEmpty { Text(artist).foregroundStyle(Palette.muted) }
+            }
+            .multilineTextAlignment(.center)
+            .accessibilityElement(children: .combine)
+            HStack(spacing: 32) {
+                MediaButton(key: .previous, device: d, font: .title)
+                MediaButton(key: .playPause, device: d, font: .largeTitle)
+                MediaButton(key: .next, device: d, font: .title)
+            }
+            if let v = VolumeSlider.volume(of: d, paired: store.isPaired(d)) { VolumeSlider(device: d, volume: v) }
+            Label(source(d, m), systemImage: d.symbol)
+                .font(.subheadline)
+                .foregroundStyle(Palette.muted)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// "Music on Studio PC". The app is left out where the title already says it.
+    private func source(_ d: Device, _ m: Media) -> String {
+        guard let app = m.app, !app.isEmpty, app != m.heading else { return "Playing on \(d.name)" }
+        return "\(app) on \(d.name)"
     }
 }

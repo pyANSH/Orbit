@@ -19,7 +19,6 @@ enum SettingsIndex {
         Item(id: "orbit-off", section: "power", label: "Turn Orbithread off"),
         Item(id: "features", section: "features", label: "Features"),
         Item(id: "paired-pcs", section: "pcs", label: "Paired PCs"),
-        Item(id: "home-look", section: "home", label: "Home look"),
         Item(id: "home-network", section: "connections", label: "Home network"),
         Item(id: "permissions", section: "privacy", label: "Permissions and privacy"),
         Item(id: "push", section: SettingsIndex.page("push"), label: "Notifications while closed", feature: "push"),

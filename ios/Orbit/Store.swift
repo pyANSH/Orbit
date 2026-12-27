@@ -307,6 +307,7 @@ final class Store: ObservableObject {
         health.forget(a.id)
         pairing[a.id, default: 0] += 1
         home.forget(a.id)
+        ScreenPictures.shared.remove(for: a.id)
         unreached[a.id] = nil
         agentsRefused[a.id] = nil
         seenAt[a.id] = nil
@@ -332,7 +333,7 @@ final class Store: ObservableObject {
         defaults.set(try? JSONEncoder().encode(Array(agentItems.prefix(50))), forKey: "agentItems")
     }
 
-    /// Why this iPhone can't use PC `d` right now (DevicePage); nil when it can.
+    /// Why this iPhone can't use PC `d` right now (its page says so); nil when it can.
     func whyNot(_ d: Device) -> String? {
         guard isPaired(d) else { return nil }
         let seen = seenAt[d.id].map { Date(timeIntervalSince1970: $0).formatted(.relative(presentation: .named)) }
@@ -630,13 +631,20 @@ final class Store: ObservableObject {
     /// The actions this app offers for a device. PCs the iPhone isn't paired with get only wake (any paired PC
     /// sends the magic packet); everything else is what the device itself lists.
     func actions(for d: Device) -> [String] {
-        let list = Actions.buttons(for: d)
+        let list = Actions.buttons(for: d).filter { $0 != "wake" || d.isOnline || waker(of: d) != nil }
         if d.isAgent && !isPaired(d) { return list.filter { $0 == "wake" } }
         return list.filter { $0 != "cancel" || isPaired(d) }
     }
 
+    /// The paired PC that can wake `d` now.
+    private func waker(of d: Device) -> PairedAgent? {
+        Reach.waker(of: d.id, via: via[d.id], paired: agents.map(\.id), silent: health.needsPair.union(unreached.keys)).flatMap(agent)
+    }
+
     /// The paired PC that runs an action on d, and the device id to name in the request (nil: the PC itself).
-    private func route(_ d: Device) -> (PairedAgent, String?)? {
+    private func route(_ action: String, _ d: Device) -> (PairedAgent, String?)? {
+        // A PC that is off can't be asked to wake itself: another one sends it the signal.
+        if action == "wake", !d.isOnline { return waker(of: d).map { ($0, d.id) } }
         if let self_ = agent(d.id) { return (self_, nil) } // the PC runs it on itself
         guard let a = agents.first(where: { $0.id == via[d.id] }) ?? agents.first else { return nil }
         return (a, d.id)
@@ -647,7 +655,10 @@ final class Store: ObservableObject {
         guard !busy.contains(key) else { return }
         busy.insert(key)
         defer { busy.remove(key) }
-        guard let r = route(d) else { toast = "Pair a PC first"; return }
+        guard let r = route(action, d) else {
+            toast = agents.isEmpty ? "Pair a PC first" : "None of your other PCs is on to wake \(d.name)"
+            return
+        }
         let (target, device) = r
         do {
             let res = try await client(target).action(action, device: device, value: value)

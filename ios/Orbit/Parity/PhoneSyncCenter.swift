@@ -44,7 +44,7 @@ final class PhoneSyncCenter: NSObject, ObservableObject, PHPhotoLibraryChangeObs
     private override init() {
         screenshotPC = UserDefaults.standard.string(forKey: "screenshotPC")
         super.init()
-        Features.changed = { [weak self] id in
+        Features.changed.append { [weak self] id in
             guard id == "screenshots" else { return }
             Task { @MainActor in self?.skipShots() }
         }
