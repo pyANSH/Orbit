@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import SwiftUI
+import UIKit
+
+// The colours of content. Glass belongs to what floats over it: bars, sheets, the player and floating buttons, which
+// the system draws. A panel of content is never glass, and nothing inside a glass sheet is glass again (Kit/Panel).
+
+extension Color {
+    /// 0xRRGGBB for each appearance.
+    init(dark: UInt32, light: UInt32) {
+        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(rgb: dark) : UIColor(rgb: light) })
+    }
+}
+
+extension UIColor {
+    convenience init(rgb: UInt32) {
+        self.init(red: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
+    }
+}
+
+/// What each token of design/tokens.json is for on the iPhone. Views use these, not Tokens.
+enum Palette {
+    /// Behind the panels. Light mode takes the greyer token, so white panels stand out without a shadow.
+    static let page = Color(uiColor: UIColor { UIColor($0.userInterfaceStyle == .dark ? Tokens.bg : Tokens.raised).resolvedColor(with: $0) })
+    static let surface = Tokens.surface
+    /// A button or tile on a panel.
+    static let raised = Color(uiColor: UIColor { UIColor($0.userInterfaceStyle == .dark ? Tokens.raised : Tokens.raisedHover).resolvedColor(with: $0) })
+    /// The same inside a glass sheet, where a solid fill would hide the glass.
+    static let onGlass = Color.primary.opacity(0.08)
+    static let line = Tokens.line
+    static let text = Tokens.text
+    static let muted = Tokens.muted
+    /// Online, unread, and a switch that is on.
+    static let live = Tokens.live
+    static let warn = Tokens.bad
+    static let danger = Tokens.danger
+}

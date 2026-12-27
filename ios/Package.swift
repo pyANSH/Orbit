@@ -6,6 +6,7 @@ import PackageDescription
 
 let package = Package(
     name: "OrbitCore",
+    platforms: [.macOS(.v14), .iOS("26.1")],
     targets: [
         .target(name: "OrbitCore", path: "Orbit/Core"),
         .testTarget(name: "CoreTests", dependencies: ["OrbitCore"], path: "CoreTests"),

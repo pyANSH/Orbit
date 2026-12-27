@@ -5,11 +5,6 @@ import SwiftUI
 // line. The choices are in Core/HomeGlance.swift. A tap opens a device, a hold shows its actions (a context menu).
 // Motion is gentle (the battery arcs draw in, the orbit turns slowly) and stops when iOS asks for reduced motion.
 
-/// Where a tap on a device goes: its page (DevicePage).
-struct DeviceRoute: Hashable {
-    var id: String
-}
-
 /// What Home's sections ask of the page: open a device, run one of its actions (destructive ones are confirmed
 /// first), go to a section or a screen.
 struct HomeCallbacks {

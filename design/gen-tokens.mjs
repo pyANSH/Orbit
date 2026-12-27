@@ -33,7 +33,7 @@ function springLinear({ damping, stiffness }, samples = 40) {
 }
 
 // ---- CSS ----
-let css = `/* ${header} */\n:root {\n`;
+let css = `/* SPDX-License-Identifier: GPL-3.0-or-later */\n/* ${header} */\n:root {\n`;
 const vars = (o) => Object.entries(o).map(([k, v]) => `  --${kebab(k)}: ${v};`).join('\n');
 css += vars(t.color.dark) + '\n';
 for (const [k, v] of Object.entries(t.radius)) css += `  --r-${kebab(k)}: ${v}px;\n`;
@@ -63,7 +63,7 @@ const argb = (hex) => {
   if (h.length === 6) h = 'ff' + h; else h = h.slice(6, 8) + h.slice(0, 6);
   return '0x' + h.toUpperCase();
 };
-let kt = `// ${header}\npackage dev.orbit.shared.ui\n\n`;
+let kt = `// SPDX-License-Identifier: GPL-3.0-or-later\n// ${header}\npackage dev.orbit.shared.ui\n\n`;
 for (const scheme of ['dark', 'light']) {
   const name = scheme === 'dark' ? 'DarkTokens' : 'LightTokens';
   kt += `object ${name} {\n` + Object.entries(t.color[scheme]).map(([k, v]) => `    const val ${k}: Long = ${argb(v)}`).join('\n') + '\n}\n\n';
@@ -81,4 +81,16 @@ kt += `    const val pressScale: Float = ${t.motion.pressScale}f\n    const val 
 const ktOut = join(root, 'android/shared/src/main/java/dev/orbit/shared/ui/Tokens.kt');
 mkdirSync(dirname(ktOut), { recursive: true });
 writeFileSync(ktOut, kt);
-console.log('wrote', cssOut, ktOut);
+
+// ---- Swift (the iPhone app: colours follow the system's light and dark; sizes and radii are SwiftUI's own) ----
+let swift = `// SPDX-License-Identifier: GPL-3.0-or-later\n// ${header}\nimport SwiftUI\n\nenum Tokens {\n`;
+for (const k of Object.keys(t.color.dark)) {
+  if (k === 'glass') continue; // the iPhone's glass is the system's
+  const hex = (scheme) => '0x' + t.color[scheme][k].replace('#', '').toUpperCase();
+  swift += `    static let ${k} = Color(dark: ${hex('dark')}, light: ${hex('light')})\n`;
+}
+swift += `}\n`;
+const swiftOut = join(root, 'ios/Orbit/Kit/Tokens.swift');
+mkdirSync(dirname(swiftOut), { recursive: true });
+writeFileSync(swiftOut, swift);
+console.log('wrote', cssOut, ktOut, swiftOut);

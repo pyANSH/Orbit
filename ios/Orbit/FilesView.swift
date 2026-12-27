@@ -159,7 +159,7 @@ struct TransferRow: View {
 }
 
 /// What PCs are sending this iPhone, under Home: the newest few received files (to save, on their way, or saved).
-/// Rows of a big folder send show as one. Also takes new files from the inbox to TransferCenter.
+/// Rows of a big folder send show as one.
 struct IncomingFilesBar: View {
     @EnvironmentObject var store: Store
     @ObservedObject private var transfers = TransferCenter.shared
@@ -178,11 +178,6 @@ struct IncomingFilesBar: View {
         .padding(.bottom, rows.isEmpty ? 0 : 8)
         .animation(.default, value: rows.map(\.id))
         .quickLookPreview($preview)
-        .onAppear {
-            transfers.attach(store)
-            transfers.offer(store.inbox.files)
-        }
-        .onChange(of: store.inbox.files) { _, files in transfers.offer(files) }
     }
 
     /// Received files not dismissed yet, newest first, one row per waiting folder, at most three.

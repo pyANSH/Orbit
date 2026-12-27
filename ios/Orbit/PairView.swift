@@ -6,6 +6,7 @@ import SwiftUI
 /// network: finding the PC on the Wi-Fi needs UDP broadcast, which iOS allows only with Apple's multicast entitlement.)
 struct PairView: View {
     @EnvironmentObject var store: Store
+    @Environment(AppRouter.self) private var router
     @Environment(\.dismiss) private var dismiss
     @State private var host = ""
     @State private var code = ""
@@ -59,12 +60,7 @@ struct PairView: View {
             .fullScreenCover(isPresented: $showScan) {
                 ScanView { link in
                     showScan = false
-                    dismiss()
-                    Task { @MainActor in
-                        // Let the scanner and this sheet finish closing before the confirmation sheet opens.
-                        try? await Task.sleep(nanoseconds: 700_000_000)
-                        store.pendingLink = link
-                    }
+                    router.sheet = .confirmPair(link)
                 }
             }
         }
@@ -75,11 +71,7 @@ struct PairView: View {
         defer { working = false }
         error = nil
         do {
-            let link = try await store.lookup(host: host, code: code)
-            dismiss()
-            // Let this sheet finish closing before the confirmation sheet opens.
-            try? await Task.sleep(nanoseconds: 600_000_000)
-            store.pendingLink = link
+            router.sheet = .confirmPair(try await store.lookup(host: host, code: code))
         } catch {
             self.error = error.localizedDescription
         }

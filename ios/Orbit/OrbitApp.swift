@@ -5,19 +5,21 @@ import SwiftUI
 struct OrbitApp: App {
     @UIApplicationDelegateAdaptor(OrbitAppDelegate.self) private var appDelegate
     @StateObject private var store = Store()
+    @State private var router = AppRouter()
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            RootView()
                 .modifier(AppExtras())
                 .environmentObject(store)
+                .environment(router)
                 // The iPhone Camera scans the PC's QR code and opens orbit://pair here. Never pairs silently:
                 // the confirmation sheet shows the PC's name and address first (docs/PROTOCOL.md 19.2).
                 .onOpenURL { url in
                     switch PairLink.parse(url) {
                     case .success(let link):
-                        store.pendingLink = link
+                        router.sheet = .confirmPair(link)
                     case .failure(let p):
                         if url.scheme?.lowercased() == "orbit" { store.toast = PairLink.explain(p) }
                     }

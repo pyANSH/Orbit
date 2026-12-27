@@ -101,7 +101,6 @@ final class Store: ObservableObject {
     @Published var orbitOff = false
     @Published private(set) var inbox = InboxState(received: ReceivedFile.load())
     @Published var toast: String?
-    @Published var pendingLink: PairLink?
     @Published var busy: Set<String> = [] // "<deviceId>/<action>"
     /// The home network link (PROTOCOL 20.1): its switch, each PC's address and key, where PCs answered.
     let home = HomeNetwork()

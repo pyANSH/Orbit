@@ -7,8 +7,11 @@ struct SendView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
-    @State private var to = "*"
+    @State private var to: String
     @State private var sending = false
+
+    /// `to`: a PC's id, or nil for every device.
+    init(to: String? = nil) { _to = State(initialValue: to ?? "*") }
 
     var body: some View {
         NavigationStack {
@@ -52,7 +55,6 @@ struct SendView: View {
                     }
                 }
             }
-            .overlay(alignment: .bottom) { ToastView() }
         }
     }
 }

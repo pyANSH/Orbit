@@ -4,41 +4,29 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
-/// What sits around Home for files, widgets and quick actions (OrbitApp puts it on HomeView): the received-files
-/// bar, the bridge that shares the paired PCs with the widgets and the share extension, and the quick actions.
+/// What goes on around the screens (OrbitApp puts it on RootView): received files are fetched, the paired PCs are
+/// shared with the widgets and the share extension, and a quick action from the app icon is done.
 struct AppExtras: ViewModifier {
     @EnvironmentObject var store: Store
-    @ObservedObject private var camera = CameraCenter.shared
-    @ObservedObject private var router = QuickActionRouter.shared
-    @State private var sheet: ExtraSheet?
+    @Environment(AppRouter.self) private var router
+    @ObservedObject private var quick = QuickActionRouter.shared
 
     func body(content: Content) -> some View {
         content
-            .safeAreaInset(edge: .bottom, spacing: 0) { IncomingFilesBar() }
-            .sheet(item: $sheet) { s in
-                switch s {
-                case .notes:
-                    NavigationStack {
-                        NotesView()
-                            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { sheet = nil } } }
-                    }
-                case .send:
-                    SendView()
-                }
+            .onAppear {
+                TransferCenter.shared.attach(store)
+                TransferCenter.shared.offer(store.inbox.files)
             }
-            // A PC's camera viewer asks for this iPhone's camera (Parity/CameraCenter.swift).
-            .fullScreenCover(isPresented: Binding(get: { camera.shown }, set: { if !$0 { camera.ask = nil; camera.error = nil } })) {
-                CameraLinkView()
-            }
+            .onChange(of: store.inbox.files) { _, files in TransferCenter.shared.offer(files) }
             .onAppear { WidgetBridge.update(store) }
             .onChange(of: store.agents) { _, _ in WidgetBridge.update(store) }
             .onChange(of: store.devices) { _, _ in WidgetBridge.update(store) }
             .onChange(of: store.scenes) { _, _ in WidgetBridge.update(store) }
             .onReceive(store.home.$links.dropFirst().receive(on: RunLoop.main)) { _ in WidgetBridge.update(store) }
             .onReceive(store.home.$enabled.dropFirst().receive(on: RunLoop.main)) { _ in WidgetBridge.update(store) }
-            .onChange(of: router.pending, initial: true) { _, p in
+            .onChange(of: quick.pending, initial: true) { _, p in
                 guard let p else { return }
-                router.pending = nil
+                quick.pending = nil
                 perform(p)
             }
     }
@@ -47,9 +35,9 @@ struct AppExtras: ViewModifier {
         let parts = type.split(separator: ":", maxSplits: 1).map(String.init)
         switch (parts.first, parts.count > 1 ? parts[1] : nil) {
         case ("notes"?, _):
-            sheet = .notes
+            if Features.isOn("notes") { router.showNotes() }
         case ("send"?, _):
-            if !store.agents.isEmpty { sheet = .send }
+            if !store.agents.isEmpty { router.sheet = .send(to: nil) }
         case ("lock"?, let id?):
             guard let d = store.devices.first(where: { $0.id == id }) ?? store.agent(id).map({ Device(id: $0.id, name: $0.name, agent: true) }) else {
                 store.toast = "Pair a PC first"
@@ -71,11 +59,6 @@ struct AppExtras: ViewModifier {
             break
         }
     }
-}
-
-enum ExtraSheet: String, Identifiable {
-    case notes, send
-    var id: String { rawValue }
 }
 
 /// Shares what the widgets, App Intents and the share extension need through the app group, keeps the token copies

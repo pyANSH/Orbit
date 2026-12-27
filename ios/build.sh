@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Builds the Orbit iPhone app. Run on a Mac with Xcode 16 or newer (XcodeGen is installed with Homebrew if missing).
+# Builds the Orbit iPhone app. Run on a Mac with Xcode 26 or newer (XcodeGen is installed with Homebrew if missing).
 set -euo pipefail
 
 usage() {

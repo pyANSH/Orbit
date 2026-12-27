@@ -5,7 +5,7 @@ import Foundation
 /// Agents since v2.2 write `v=3` (plus `lan`/`lport`/`pin` for the home network and `bt`, which the iPhone doesn't
 /// use); `v=2` is the older form. `host` is a tailnet address, or empty when the PC has no Tailscale: the link then
 /// needs the home network part (private addresses and the PC's key pin), and pairing goes over TLS pinned to it.
-struct PairLink: Equatable {
+struct PairLink: Hashable {
     var id: String
     var name: String
     var host: String

@@ -8,14 +8,10 @@ import SwiftUI
 @MainActor
 struct HomeView: View {
     @EnvironmentObject var store: Store
-    @ObservedObject private var push = PushCenter.shared
-    @State private var showPair = false
-    @State private var showSettings = false
-    @State private var showSend = false
+    @Environment(AppRouter.self) private var router
     @State private var showCustomise = false
     @State private var confirmScene: SceneItem?
     @State private var confirmAction: DeviceAction?
-    @State private var path = NavigationPath()
     @AppStorage(HomeLayout.key) private var layoutJSON = ""
     /// Meetings seen by the Meetings screen (Home doesn't ask a PC for the vault).
     @AppStorage(Meetings.seenKey) private var meetingsSeen = 0
@@ -30,52 +26,17 @@ struct HomeView: View {
 
     /// The opening motion plays once per app start, not on every return to Home.
     private static var settled = false
-    @State private var askOff = false
 
     var body: some View {
         let layout = HomePrefs.read(layoutJSON)
-        NavigationStack(path: $path) {
-            // Turn Orbit off: Home says so, with Turn on; Settings stays one tap away in the bar.
-            Group { if store.orbitOff { OrbitOffView() } else { page(layout) } }
+        @Bindable var router = router
+        NavigationStack(path: $router.devicesPath) {
+            page(layout)
                 .navigationTitle("Home")
                 .navigationBarTitleDisplayMode(.inline)
-                .navigationDestination(for: DeviceRoute.self) { DevicePage(id: $0.id) }
-                .navigationDestination(for: HomeRoute.self) { route in
-                    switch route {
-                    case .agents: AgentInboxView()
-                    case .agent(let item): AgentMessageView(item: item)
-                    case .notes: NotesView()
-                    // Meetings (MEET): with its switch or Notes' off there is no screen; a route into it goes back Home.
-                    case .meetings:
-                        if Meetings.canOpen(meetingsOn: Features.isOn("meetings"), notesOn: Features.isOn("notes")) {
-                            MeetingsView()
-                        } else {
-                            Color.clear.onAppear { path = NavigationPath() }
-                        }
-                    }
-                }
+                .navigationDestination(for: AppRouter.DevicePageRoute.self) { DevicePage(id: $0.id) }
                 .toolbar { bar }
-                .sheet(isPresented: $showPair) { PairView() }
-                .sheet(isPresented: $showSettings) { SettingsView() }
-                .sheet(isPresented: $showSend) { SendView() }
                 .sheet(isPresented: $showCustomise) { HomeCustomise() }
-                .sheet(item: Binding(get: { store.pendingLink.map(LinkBox.init) },
-                                     set: { if $0 == nil { store.pendingLink = nil } })) { box in
-                    ConfirmPairView(link: box.link)
-                }
-                .fullScreenCover(isPresented: Binding(get: { !store.welcomeDone }, set: { if !$0 { store.welcomeDone = true } })) {
-                    PermissionsView(firstRun: true)
-                }
-                .fullScreenCover(isPresented: Binding(get: { store.inbox.ringingFrom != nil }, set: { if !$0 { store.stopRinging() } })) {
-                    RingView()
-                }
-                .modifier(AgentRingCover(store: store))
-                .task(id: push.opened) { await showOpened() }
-                .confirmationDialog(OrbitOffText.ask, isPresented: $askOff, titleVisibility: .visible) {
-                    Button(OrbitOffText.turnOff, role: .destructive) { Task { await store.turnOrbitOff() } }
-                } message: {
-                    Text(OrbitOffText.askLine)
-                }
                 .confirmationDialog(confirmScene.map { "Run \($0.scene.name)?" } ?? "",
                                     isPresented: Binding(get: { confirmScene != nil }, set: { if !$0 { confirmScene = nil } }),
                                     titleVisibility: .visible) {
@@ -97,78 +58,25 @@ struct HomeView: View {
         }
     }
 
-    /// A notification or a call was opened: its question, over whatever was on the screen. It may have to be read from
-    /// the PC first.
-    private func showOpened() async {
-        guard let key = push.opened else { return }
-        guard Features.isOn("agents"), !store.orbitOff else {
-            push.opened = nil
-            return
-        }
-        showPair = false
-        showSettings = false
-        showSend = false
-        showCustomise = false
-        if !store.agentItems.contains(where: { $0.id == key }) {
-            path = NavigationPath([HomeRoute.agents]) // it shows what is known meanwhile, and which PC doesn't answer
-            await store.loadAgentMessages()
-        }
-        guard !Task.isCancelled, push.opened == key else { return }
-        if let item = store.agentItems.first(where: { $0.id == key }) {
-            path = NavigationPath([HomeRoute.agents, HomeRoute.agent(item)])
-        } else {
-            store.toast = "That question isn’t there any more, or its PC doesn’t answer"
-        }
-        push.opened = nil
-    }
-
     // MARK: the bar
 
     /// Icons only: Settings and Customise Home on the left; agents (a dot while something is unread), Notes, Send
     /// and Pair on the right.
     @ToolbarContentBuilder private var bar: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarLeading) {
-            Button { showSettings = true } label: { Image(systemName: "gearshape") }
+            Button { router.sheet = .settings(feature: nil) } label: { Image(systemName: "gearshape") }
                 .accessibilityLabel("Settings")
             Button { showCustomise = true } label: { Image(systemName: "square.grid.2x2") }
                 .accessibilityLabel("Customise Home")
-            // Turn Orbit off: always on Home, one tap and a question away.
-            if !store.orbitOff {
-                Button { askOff = true } label: { Image(systemName: "power") }
-                    .accessibilityLabel("Turn Orbithread off")
-            }
         }
         // The greeting is Home's title; the bar says nothing (the back button of a device page still says "Home").
         ToolbarItem(placement: .principal) { Text("").accessibilityHidden(true) }
         ToolbarItemGroup(placement: .topBarTrailing) {
-            if !store.agents.isEmpty && !store.orbitOff {
-                let unread = unreadCount
-                if Features.isOn("agents") {
-                Button { path.append(HomeRoute.agents) } label: {
-                    Image(systemName: "sparkles")
-                        .overlay(alignment: .topTrailing) {
-                            if unread > 0 {
-                                Circle().fill(HomePrefs.read(layoutJSON).accent.color).frame(width: 8, height: 8).offset(x: 4, y: -2)
-                            }
-                        }
-                }
-                .accessibilityLabel(unread == 0 ? "Agent messages" : unread == 1 ? "Agent messages, 1 unread" : "Agent messages, \(unread) unread")
-                }
-                // Features: Orbit Notes and Files and sending turned off take their buttons away.
-                if Features.isOn("notes") {
-                    Button { path.append(HomeRoute.notes) } label: { Image(systemName: "note.text") }
-                        .accessibilityLabel("Notes")
-                }
-                if meetingsOffered {
-                    Button { path.append(HomeRoute.meetings) } label: { Image(systemName: "person.2") }
-                        .accessibilityLabel("Meetings")
-                }
-                if Features.isOn("files") {
-                    Button { showSend = true } label: { Image(systemName: "paperplane") }
-                        .accessibilityLabel("Send to your PCs")
-                }
+            if !store.agents.isEmpty, Features.isOn("files") {
+                Button { router.sheet = .send(to: nil) } label: { Image(systemName: "paperplane") }
+                    .accessibilityLabel("Send to your PCs")
             }
-            Button { showPair = true } label: { Image(systemName: "plus") }
+            Button { router.sheet = .pair } label: { Image(systemName: "plus") }
                 .accessibilityLabel("Pair a PC")
         }
     }
@@ -195,8 +103,6 @@ struct HomeView: View {
         let attention = HomeGlance.attention(store.devices, questions: questions.count)
         let shown = shownBlocks(layout, noPCs: noPCs, loading: loading, hero: hero, attention: attention)
         let rows = HomeLayout.rows(shown, board: skin.board)
-        let player = store.devices.first { store.isPaired($0) && ($0.media?.isPlaying ?? false) }
-            ?? store.devices.first { store.isPaired($0) && $0.media != nil }
         return ScrollViewReader { proxy in
             let cb = callbacks(proxy)
             ScrollView {
@@ -235,14 +141,6 @@ struct HomeView: View {
             }
             .background(HomeInk.page)
             .refreshable { await store.refresh(force: true) }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 0) {
-                    ToastView()
-                    if let player {
-                        MiniPlayer(device: player) { cb.open(player) }
-                    }
-                }
-            }
             .task {
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
                 await MainActor.run { Self.settled = true }
@@ -281,7 +179,7 @@ struct HomeView: View {
     private func callbacks(_ proxy: ScrollViewProxy) -> HomeCallbacks {
         let reduce = reduceMotion
         return HomeCallbacks(
-            open: { d in path.append(DeviceRoute(id: d.id)) },
+            open: { d in router.showDevice(d.id) },
             act: { d, a in
                 if Actions.destructive.contains(a) {
                     confirmAction = DeviceAction(device: d, action: a)
@@ -289,18 +187,27 @@ struct HomeView: View {
                     Task { await store.run(a, on: d) }
                 }
             },
-            go: { r in path.append(r) },
+            go: go,
             scrollTo: { b in
                 if reduce { proxy.scrollTo("block-" + b.id, anchor: .top) } else {
                     withAnimation { proxy.scrollTo("block-" + b.id, anchor: .top) }
                 }
             },
             refresh: { Task { await store.refresh(force: true) } },
-            pair: { showPair = true },
+            pair: { router.sheet = .pair },
             runScene: { s in
                 if s.scene.isDestructive { confirmScene = s } else { Task { await store.runScene(s) } }
             },
             actions: { d in store.actions(for: d) })
+    }
+
+    private func go(_ r: HomeRoute) {
+        switch r {
+        case .agents: router.showInbox()
+        case .agent(let item): router.showAgentMessage(item.id)
+        case .notes: router.showNotes()
+        case .meetings: router.showNotes(.meetings)
+        }
     }
 
     // MARK: under the greeting
@@ -341,7 +248,7 @@ struct HomeView: View {
         if noPCs || homeOff || problem != nil || !store.needsPair.isEmpty || !store.inbox.received.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 if noPCs {
-                    WelcomeView(showPair: $showPair).frame(maxWidth: .infinity).homePanel()
+                    WelcomeView { router.sheet = .pair }.frame(maxWidth: .infinity).homePanel()
                 }
                 if homeOff {
                     VStack(alignment: .leading, spacing: 8) {
@@ -527,13 +434,8 @@ struct DeviceAction {
     var action: String
 }
 
-private struct LinkBox: Identifiable {
-    var link: PairLink
-    var id: String { link.id + link.code }
-}
-
 struct WelcomeView: View {
-    @Binding var showPair: Bool
+    let pair: () -> Void
 
     var body: some View {
         VStack(spacing: 20) {
@@ -545,7 +447,7 @@ struct WelcomeView: View {
             Text("Install Orbithread on a Windows PC or Mac. On the PC, open Orbithread, then **Add a phone**, and scan its code here or with this iPhone's Camera, on the same Wi-Fi.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
-            Button { showPair = true } label: {
+            Button(action: pair) {
                 Text("Connect to your PC").frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
@@ -604,41 +506,6 @@ struct ReceivedRow: View {
         case .link: return "link"
         case .alert: return "exclamationmark.bubble"
         case .file: return "doc"
-        }
-    }
-}
-
-struct ToastView: View {
-    @EnvironmentObject var store: Store
-
-    var body: some View {
-        if let t = store.toast {
-            Text(t)
-                .font(.subheadline.weight(.medium))
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 16).padding(.vertical, 10)
-                .background(.thinMaterial, in: Capsule())
-                .padding(.horizontal, 16)
-                .padding(.bottom, 24)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-                .task(id: t) {
-                    try? await Task.sleep(nanoseconds: 3_000_000_000)
-                    withAnimation { store.toast = nil }
-                }
-        }
-    }
-}
-
-/// An agent's call while Orbithread is open. Apart from HomeView's long chain, which the compiler has to type-check whole.
-private struct AgentRingCover: ViewModifier {
-    @ObservedObject var store: Store
-
-    func body(content: Content) -> some View {
-        content.fullScreenCover(item: $store.agentRing) { item in
-            AgentRingView(item: item, answer: {
-                store.agentRing = nil
-                PushCenter.shared.open(pc: item.agentId, id: item.msg.id)
-            }, later: { store.agentRing = nil })
         }
     }
 }
