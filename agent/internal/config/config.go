@@ -125,6 +125,8 @@ type Config struct {
 	// RunCommands: commands saved on this PC that an allowed phone can start by id (PROTOCOL 57, runcommands.go).
 	// Written only by this PC's own dashboard. Never synced.
 	RunCommands RunCommands `json:"runCommands,omitzero"`
+	// Look: how this PC is drawn on the owner's other devices (PROTOCOL 69, look.go). Never synced.
+	Look Look `json:"look,omitzero"`
 }
 
 // Privacy is privacy mode and the pause (PROTOCOL 48). Privacy mode keeps personal content off this PC's screen and
@@ -1198,6 +1200,7 @@ func (c *Config) fillDefaults(created bool) (changed bool) {
 	set(c.Agents.renameOwn(), func() {})
 	set(c.fixCoding(), func() {})
 	set(c.RunCommands.fix(), func() {}) // PROTOCOL 57
+	set(c.Look.fix(), func() {})        // PROTOCOL 69
 	set(c.AdbPath != "" && !adb.ValidConfigPath(c.AdbPath, runtime.GOOS), func() { c.AdbPath = "" })
 	for id, ep := range c.Adb {
 		set(id == "" || len(id) > maxDeviceIDLen || !adb.ValidSerial(ep), func() { delete(c.Adb, id) })

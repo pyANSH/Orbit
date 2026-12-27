@@ -14,6 +14,10 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   page shows its state first, with its controls in a sheet that pulls up, and what a PC plays stays above the tab bar.
   Inbox keeps what your PCs sent for 30 days, on the iPhone only. Search runs actions too: type “lock” and a PC's name.
   The six Home looks are gone from the iPhone; you can still reorder and hide devices. It needs iOS 26.1.
+- **Your PCs look like themselves.** A PC tells your other devices whether it is a laptop, a tower, an all-in-one, a mini PC
+  or a server, and which wallpaper it shows. You can choose a picture for it instead, or ask an AI agent on that PC to do
+  it. The wallpaper goes only to devices paired with that PC. To stop that, turn off Settings → General → *Show this PC's
+  wallpaper on your other devices*.
 - **Orbit is now called Orbithread.** The apps, the installers and the downloads have the new name. Install it over
   what you have: your pairings, permissions, notes and settings stay. The `orbit` command, the wake word
   (“Orbit, pause”), your data folders and `Orbit.exe` / `Orbit.app` on your PC or Mac keep their names, so your

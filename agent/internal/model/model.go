@@ -119,6 +119,9 @@ type Status struct {
 	// Features: the features on and off on this PC (PROTOCOL 48.5), so other devices can say "9 of 14 features on";
 	// absent from an older PC
 	Features *FeatureState `json:"features,omitempty"`
+
+	// Look: how this PC is drawn on other devices (PROTOCOL 69); absent from an older PC
+	Look *Look `json:"look,omitempty"`
 }
 
 // FeatureState is a PC's feature switches (PROTOCOL 48.5): the ids on and off there, in the shared list's order; with
@@ -342,6 +345,7 @@ type Device struct {
 	GamingUntil   *time.Time     `json:"gamingUntil,omitempty"`
 	CodingMode    *CodingStatus  `json:"codingMode,omitempty"` // agents: from Status (PROTOCOL 53)
 	Features      *FeatureState  `json:"features,omitempty"`   // agents: from Status (PROTOCOL 48.5)
+	Look          *Look          `json:"look,omitempty"`       // agents: from Status (PROTOCOL 69)
 	Volume        *Volume        `json:"volume,omitempty"`
 	Media         *Media         `json:"media,omitempty"`   // agents: from Status; phones: from their report (PROTOCOL 22.1)
 	Via           string         `json:"via,omitempty"`     // phones: transport of their last report, "lan" | "bt" (PROTOCOL 20.3)

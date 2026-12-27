@@ -31,6 +31,10 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
 - Battery with level colours, "Charging · 64 %", "Full", charge-limit hint "Unplug — 80 %" on laptops, last known
   level while offline [All]
 - Network line: Wi-Fi name and signal, Ethernet, Cellular, Tailscale or home network, latency from the viewer [All]
+- How a PC looks on your other devices: a drawing of its form (laptop, computer and screen, all-in-one, mini PC, server)
+  with its wallpaper on the screen, or a picture you choose. The PC finds its form, model and wallpaper itself; change them
+  in Settings → General → *How this PC looks*, or ask an AI agent on that PC (`device_look`, `set_device_look`). Wallpapers
+  work on Windows, on a Mac and on Linux with GNOME or KDE Plasma ([PROTOCOL.md](PROTOCOL.md) 69) [PC]
 - PCs find each other with `tailscale status`; Tailscale devices without Orbithread show in "Other on tailnet" [PC]
 - Add any machine by address (online if it answers on 17800/445/3389/22/80), rename, hide, set a wake MAC [PC/Phone]
 - Each card shows its most-used actions (learned) and lets you pin your own; pending timers on the card [PC/Phone]
@@ -611,7 +615,7 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
 ## AI agents
 
 - `orbit mcp`: an MCP server for Claude Code, Codex and other local agents. Tools: `notify`, `island`, `alert`,
-  `ask`, `get_answer`, `report`, `call_me`, `presence`, `calibrate_presence`, `reach_me`, `usage`, `notifications`, `coding_mode`, `power_hogs`, `kill_process`, `pc_jobs`, `pc_job_run`, `pc_job_check`, and the Notes tools
+  `ask`, `get_answer`, `report`, `call_me`, `presence`, `calibrate_presence`, `reach_me`, `usage`, `notifications`, `coding_mode`, `power_hogs`, `kill_process`, `pc_jobs`, `pc_job_run`, `pc_job_check`, `device_look`, `set_device_look`, and the Notes tools
   (`notes_*`, `db_*`, `files_put`, `files_get`, `checklist`). The first use asks you to Allow "Orbithread MCP" once; Settings → AI agents →
   *Orbithread MCP connection* shows it connected, with Revoke ([PROTOCOL.md](PROTOCOL.md) 40) [PC]
 - Agents' jobs on your strongest PC (`pc_jobs`, `pc_job_run`, `pc_job_check`): an agent starts a test suite or build on

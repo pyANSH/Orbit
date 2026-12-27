@@ -102,6 +102,9 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'general', label: h.login, anchor: 'login', words: 'autostart startup boot login' },
     { cat: 'general', label: 'Quick search', anchor: 'quick', words: 'hotkey shortcut launcher global keyboard', feat: 'quick-search' },
     { cat: 'general', label: 'Run setup again', anchor: 'setup', words: 'onboarding firewall check' },
+    { cat: 'general', label: `How ${h.mac ? 'this Mac' : 'this PC'} looks`, anchor: 'pc-look', words: 'picture image photo icon device model drawing remove choose' },
+    { cat: 'general', label: 'Form', anchor: 'pc-form', words: 'laptop tower desktop all-in-one mini server shape' },
+    { cat: 'general', label: 'Show the wallpaper on your other devices', anchor: 'pc-wallpaper', words: 'wallpaper desktop background share sharing' },
     // what a phrase does, said or typed (OwnCommands.svelte): only where Orbit has voice, whose agent keeps the list
     ...(names.has('voice') ? [{ cat: 'general', label: 'Your own commands', anchor: 'voice-own', words: 'own commands phrase phrases custom add remember voice say type', feat: 'quick-search' }] : []),
     { cat: 'look', label: 'Theme', anchor: 'theme', words: 'dark light system mode' },
