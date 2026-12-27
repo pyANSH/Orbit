@@ -13,7 +13,7 @@ import (
 
 // LookForms and LookFinishes are the values of Look.Form and Look.Finish (PROTOCOL 69).
 var (
-	LookForms    = []string{"laptop", "tower", "allInOne", "mini", "server"}
+	LookForms    = []string{"laptop", "gamingLaptop", "tower", "allInOne", "mini", "server"}
 	LookFinishes = []string{"silver", "graphite", "black"}
 	// AccessoryForms are the values of Look.Form for an accessory (PROTOCOL 69.1).
 	AccessoryForms = []string{"airPods", "airPodsPro", "earbuds", "airPodsMax", "headphones", "mouse", "ergonomicMouse",

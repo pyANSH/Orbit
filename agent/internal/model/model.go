@@ -952,7 +952,7 @@ type Media struct {
 	CanNext    bool      `json:"canNext"`
 	CanSeek    bool      `json:"canSeek"`
 	Art        string    `json:"art,omitempty"`
-	Cover      string    `json:"cover,omitempty"` // id of the full cover (GET /api/media/cover); PCs only
+	Cover      string    `json:"cover,omitempty"`  // id of the full cover (GET /api/media/cover); PCs only
 	Output     string    `json:"output,omitempty"` // current output device name
 }
 

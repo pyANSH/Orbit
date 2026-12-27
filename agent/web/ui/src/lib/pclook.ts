@@ -3,7 +3,7 @@
 
 // The forms a computer can be drawn as, by Look.form.
 export const FORMS: Record<string, string> = {
-  laptop: 'Laptop', tower: 'Computer and screen', allInOne: 'All-in-one', mini: 'Mini PC and screen', server: 'Server',
+  laptop: 'Laptop', gamingLaptop: 'Gaming laptop', tower: 'Computer and screen', allInOne: 'All-in-one', mini: 'Mini PC and screen', server: 'Server',
 };
 
 // pictureError says why a chosen file can't be the picture ('' = it can): what the agent refuses, before the upload.

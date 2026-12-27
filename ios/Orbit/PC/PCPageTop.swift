@@ -70,13 +70,13 @@ struct DeviceSwitcher: View {
                 Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(Palette.muted)
             }
             .foregroundStyle(Palette.text)
-            .padding(.horizontal, 4)
-            .frame(minHeight: 30)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44) // as high as the Back button beside it
+            .contentShape(.capsule)
         }
+        .frame(height: 44) // the bar offers its title less
         // On the menu, not in its label: iOS then lets the open menu flow out of this glass and back into it. Glass in the
         // label is cut off while the menu closes, and a glass button style isn't drawn in the title's place.
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4)
         .glassEffect(.regular.interactive(), in: .capsule)
         .accessibilityLabel(store.spoken(device))
         .accessibilityHint("Shows another device in its place")

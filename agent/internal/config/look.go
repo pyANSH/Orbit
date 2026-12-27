@@ -16,6 +16,7 @@ type Look struct {
 	Form        string `json:"form,omitempty"`        // model.LookForms; "" = found by the PC
 	Finish      string `json:"finish,omitempty"`      // model.LookFinishes; "" = found by the PC
 	NoWallpaper bool   `json:"noWallpaper,omitempty"` // "Show this PC's wallpaper on your other devices" off
+	Covers      bool   `json:"covers,omitempty"`      // "Send full-size album covers to your other devices" on (PROTOCOL 22.1)
 	Picture     string `json:"picture,omitempty"`     // the id of the chosen picture, which is also its file's name; "" = the drawing
 }
 

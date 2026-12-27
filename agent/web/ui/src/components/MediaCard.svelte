@@ -21,6 +21,9 @@
   const m = $derived(d.media || {});
   const playing = $derived(m.state === 'playing');
   const art = $derived(saver.on ? '' : safeArt(m.art)); // Orbit power saver: no cover art
+  // the big card shows the cover in full (22.1), or the small one while it can't be had
+  let noCover = $state('');
+  const pic = $derived(big && art && m.cover && noCover !== m.cover ? `/api/devices/${enc(d.id)}/media/cover?v=${enc(m.cover)}` : art);
   const dur = $derived(Number(m.durationMs) || 0);
   // position: extrapolated from the sample while playing (server clock), ticking once a second
   const pos = $derived.by(() => { void extra.tick; return mediaPos(m, Date.now() - live.skew); });
@@ -89,7 +92,7 @@
 <div class="mc" class:big class:on={playing} role="group" aria-roledescription="player"
   aria-label={`${title}${m.artist ? ` by ${m.artist}` : ''} on ${nameOf(d)}, ${playing ? 'playing' : 'paused'}`}>
   <span class="art">
-    {#if art}<img src={art} alt="" draggable="false" />{:else}<Icon name="music" size={big ? 30 : 18} />{/if}
+    {#if pic}<img src={pic} alt="" draggable="false" onerror={() => { if (pic !== art) noCover = m.cover || ''; }} />{:else}<Icon name="music" size={big ? 30 : 18} />{/if}
     {#if playing && !big && !saver.on}<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>{/if}
   </span>
   <div class="tx">

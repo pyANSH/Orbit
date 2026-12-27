@@ -16,10 +16,20 @@ enum Interfaces {
     static let physicalPrefixes = ["en", "pdp_ip", "bridge", "ap", "awdl", "llw", "lo", "eth", "wlan"]
 
     /// True when some non-physical interface (the VPN tunnel) holds a tailnet address.
-    static func tailscaleUp(_ addrs: [Addr]) -> Bool {
-        addrs.contains { a in
-            Tailnet.isTailnetAddress(a.address) && !physicalPrefixes.contains { a.name.hasPrefix($0) }
-        }
+    static func tailscaleUp(_ addrs: [Addr]) -> Bool { !tailnet(addrs).isEmpty }
+
+    private static func tailnet(_ addrs: [Addr]) -> [String] {
+        addrs.filter { a in Tailnet.isTailnetAddress(a.address) && !physicalPrefixes.contains { a.name.hasPrefix($0) } }.map(\.address)
+    }
+
+    /// This iPhone's Tailscale address (IPv4), or `last`, the one it had, while Tailscale is off. Its report names it: a PC
+    /// that hears from it over the home network would list the tailnet's "phone" as another device.
+    static func tailnetAddress(_ addrs: [Addr], last: String?) -> String? { tailnet(addrs).first { Tailnet.ipv4($0) != nil } ?? last }
+
+    static func tailnetAddress(_ store: UserDefaults = .standard) -> String? {
+        let last = store.string(forKey: "tailnetAddress"), now = tailnetAddress(current(), last: last)
+        if now != last { store.set(now, forKey: "tailnetAddress") }
+        return now
     }
 
     static func tailscaleUp() -> Bool { tailscaleUp(current()) }

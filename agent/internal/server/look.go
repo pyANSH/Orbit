@@ -283,14 +283,19 @@ func (s *Server) setLook(w http.ResponseWriter, r *http.Request, change func(l *
 	return true
 }
 
-// lookPut is "look" in PUT /api/config: sharing the wallpaper, which only this PC's own dashboard changes.
+// lookPut is "look" in PUT /api/config: sharing the wallpaper and full album covers, which only this PC's own dashboard
+// changes.
 type lookPut struct {
 	Wallpaper *bool `json:"wallpaper"`
+	Covers    *bool `json:"covers"`
 }
 
 func (p *lookPut) apply(l *config.Look) {
 	if p != nil && p.Wallpaper != nil {
 		l.NoWallpaper = !*p.Wallpaper
+	}
+	if p != nil && p.Covers != nil {
+		l.Covers = *p.Covers
 	}
 }
 

@@ -118,6 +118,8 @@ struct AgentClient {
     }
 
     func report(_ rep: Report) async throws {
+        var rep = rep
+        rep.network = Interfaces.tailnetAddress().map { Network(tailscaleIp: $0) }
         let _: ActionResponse = try await send("POST", "/api/report", body: rep, retry: true)
     }
 

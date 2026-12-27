@@ -14,14 +14,17 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   page shows its state first, with its controls in a sheet that pulls up, and what a PC plays stays above the tab bar.
   Inbox keeps what your PCs sent for 30 days, on the iPhone only. Search runs actions too: type “lock” and a PC's name.
   The six Home looks are gone from the iPhone; you can still reorder and hide devices. It needs iOS 26.1.
-- **Your devices look like themselves on the iPhone.** Each PC is drawn as what it is (a laptop, a tower, an all-in-one, a
-  mini PC or a server) with its wallpaper on the screen. Pick another drawing or your own photo on its page or in its
+- **Your devices look like themselves on the iPhone.** Each PC is drawn as what it is (a laptop, a gaming laptop, a tower, an
+  all-in-one, a mini PC or a server) with its wallpaper on the screen. Pick another drawing or your own photo on its page or in its
   Settings, or ask an AI agent on that PC to set one. The wallpaper goes only to devices paired with that PC. To stop
   that, turn off Settings → General → *Show this PC's wallpaper on your other devices* there.
 - **Accessories have pictures too.** AirPods Max, AirPods Pro, a mouse, a keyboard and others each have their
   own drawing, side by side under their PC with name and battery. Those not connected wait behind one row. Choose
   another drawing or your own photo on an accessory's page, on the PC or the iPhone; both show it. Phones and tablets
   can have your photo too, and an AI agent on your PC can set any of them.
+- **Sharp album covers.** The Mac and Windows island and the dashboard show the cover in full. To send it to your phone and
+  other PCs too, turn on Settings → General → *Send full-size album covers to your other devices* on the PC that plays.
+- **Your iPhone no longer lists itself.** With Tailscale on, a PC it talked to over the home network showed it a second time.
 - **Orbit is now called Orbithread.** The apps, the installers and the downloads have the new name. Install it over
   what you have: your pairings, permissions, notes and settings stay. The `orbit` command, the wake word
   (“Orbit, pause”), your data folders and `Orbit.exe` / `Orbit.app` on your PC or Mac keep their names, so your

@@ -1550,6 +1550,7 @@ Microsoft Store or Google Play. Agents no longer serve or fetch `/api/update`, a
   "at": "2026-11-02T10:00:00Z",// when position was sampled (clients extrapolate while playing)
   "canPrev": true, "canNext": true, "canSeek": true,
   "art": "data:image/jpeg;base64,…",  // optional thumbnail ≤ 96×96, ≤ 24 KB
+  "cover": "1f0c…",            // optional, PCs only: the id of the same picture in full, below
   "output": "Headphones (WH-1000XM4)" }  // current output device name, optional
 ```
 - Agents: `GET /api/status` adds `"media"` (the current Windows media session, GlobalSystemMediaTransportControls).
@@ -1559,6 +1560,13 @@ Microsoft Store or Google Play. Agents no longer serve or fetch `/api/update`, a
 - Phones: `POST /api/report` adds `"media"` (active MediaSession via the notification listener). Reported again on
   change (state/track/output), at most every 2 s, without art when the art didn't change (`"art"` omitted = keep).
   The agent keeps the stored art only while app/title/artist/album stay the same; a new track without `"art"` has none.
+
+- The whole cover: `GET /api/media/cover` (any paired device) → a square JPEG of at most 640 px a side and 256 KB, without
+  metadata; `ETag` is the quoted `cover` id, `If-None-Match` answers 304. Fetch it once per id, and only to show it larger
+  than `art`. 404 when the track has none, or when "Send full-size album covers to your other devices" is off on that PC
+  (config `look.covers`, off by default; `PUT /api/config {"look":{"covers":true}}` from its dashboard): keep `art` then.
+  The PC's own dashboard and island always have it; its dashboard reads another PC's at
+  `GET /api/devices/{id}/media/cover`.
 
 ### 22.2 Controls
 - PC: `POST /api/media {"action":"play_pause|play|pause|next|previous|seek|stop","positionMs"?}` (perm media) → `{"ok"}`.
@@ -1608,7 +1616,7 @@ Cider serves on that Mac (`127.0.0.1:10767`), and only while Cider runs:
   the song that already plays when the agent connects: without a token that song shows from the next change on.
 - `/api/v2/playback` (header `apptoken`, scope `playback`) gives the current song and runs the controls. Without it
   `canPrev`, `canNext` and `canSeek` are false and `POST /api/media` answers 502 with what to do.
-- The cover is a 192×192 JPEG from Apple's cover servers (`*.mzstatic.com`), downloaded once per song.
+- The cover is a 640×640 JPEG from Apple's cover servers (`*.mzstatic.com`), downloaded once per song.
 
 Routes, from the local session only:
 - `GET /api/cider` → `{"here","running","connected","token"}`: Cider runs or a token is kept; it runs; it takes the
@@ -8787,8 +8795,8 @@ user chose. The PC holds all of it, so every phone shows the same and an agent o
 
 - `Status.look`, copied to the PC's `Device.look` (agents only; absent from an older PC):
   `{"form","finish","model","maker","wallpaper","picture"}`, each left out when unknown.
-  - `form`: `laptop` | `tower` (a computer beside its screen) | `allInOne` | `mini` (a small box beside its screen) |
-    `server` (no screen). `finish`: `silver` | `graphite` | `black`. Both are found by the PC (chassis type, model) unless
+  - `form`: `laptop` | `gamingLaptop` (a thick one, found by its model's name) | `tower` (a computer beside its screen) |
+    `allInOne` | `mini` (a small box beside its screen) | `server` (no screen). `finish`: `silver` | `graphite` | `black`. Both are found by the PC (chassis type, model) unless
     the user or an agent set them.
   - `model`, `maker`: as the system says them ("MacBook Pro", "Apple"), at most 80 characters; placeholders such as "To
     be filled by O.E.M." or "System Product Name" are left out. Never a serial number.

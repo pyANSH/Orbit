@@ -110,9 +110,7 @@ func NowPlaying(artKey string) (*MediaInfo, error) {
 	if artKey != ArtSkip && info.Key() != artKey && meta.ArtURL != "" {
 		info.ArtRead = true
 		if raw, err := readArt(meta.ArtURL); err == nil {
-			if art, err := ArtDataURI(raw); err == nil {
-				info.Art = art
-			}
+			info.setArt(raw)
 		}
 	}
 	return info, nil

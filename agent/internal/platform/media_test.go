@@ -38,6 +38,11 @@ func TestArtDataURI(t *testing.T) {
 	if err != nil || img.Bounds().Dx() != ArtSize || img.Bounds().Dy() != ArtSize {
 		t.Fatalf("decoded %v %v", img.Bounds(), err)
 	}
+	var big MediaInfo
+	big.setArt(raw.Bytes())
+	if img, err := jpeg.Decode(bytes.NewReader(big.Cover)); err != nil || big.Art != uri || img.Bounds().Dx() != CoverSize || img.Bounds().Dy() != CoverSize || len(big.Cover) > CoverBytes {
+		t.Fatalf("cover: %v, %d bytes", err, len(big.Cover))
+	}
 	small := image.NewRGBA(image.Rect(0, 0, 40, 30)) // small art stays small, cropped square
 	raw.Reset()
 	png.Encode(&raw, small)

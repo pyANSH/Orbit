@@ -105,6 +105,7 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'general', label: `How ${h.mac ? 'this Mac' : 'this PC'} looks`, anchor: 'pc-look', words: 'picture image photo icon device model drawing remove choose' },
     { cat: 'general', label: 'Form', anchor: 'pc-form', words: 'laptop tower desktop all-in-one mini server shape' },
     { cat: 'general', label: 'Show the wallpaper on your other devices', anchor: 'pc-wallpaper', words: 'wallpaper desktop background share sharing' },
+    { cat: 'general', label: 'Send full-size album covers to your other devices', anchor: 'pc-covers', words: 'music cover art artwork picture quality high resolution hd player' },
     // what a phrase does, said or typed (OwnCommands.svelte): only where Orbit has voice, whose agent keeps the list
     ...(names.has('voice') ? [{ cat: 'general', label: 'Your own commands', anchor: 'voice-own', words: 'own commands phrase phrases custom add remember voice say type', feat: 'quick-search' }] : []),
     { cat: 'look', label: 'Theme', anchor: 'theme', words: 'dark light system mode' },

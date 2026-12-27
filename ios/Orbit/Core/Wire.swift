@@ -33,8 +33,10 @@ struct Media: Codable, Hashable {
     var output: String?
     /// The cover as a small picture in a data URL.
     var art: String?
+    /// The id of the cover in full, which the PC gives on its own (PROTOCOL 22.1).
+    var cover: String?
 
-    /// The cover's bytes, when the player gave the PC one.
+    /// The small cover's bytes, when the player gave the PC one.
     var artData: Data? {
         guard let art, art.hasPrefix("data:image/"), let comma = art.firstIndex(of: ","), art[..<comma].hasSuffix(";base64") else { return nil }
         return Data(base64Encoded: String(art[art.index(after: comma)...]))
@@ -238,6 +240,7 @@ struct Report: Codable {
     var time: String
     /// Turn Orbit off (PROTOCOL 11.1): true only in the one goodbye report sent while going off; never sent otherwise.
     var off: Bool? = nil
+    var network: Network? = nil
 }
 
 /// Scenes (PROTOCOL 16): named lists of actions, merged from every online agent.

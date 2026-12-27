@@ -41,6 +41,7 @@ type MediaInfo struct {
 	CanNext  bool
 	CanSeek  bool
 	Art      string // data:image/jpeg;base64,… when read (see artKey)
+	Cover    []byte // the same picture as a JPEG of at most CoverSize a side; nil when Art shows all there is
 	ArtRead  bool   // Art was read for this call (it may still be empty: the track has none)
 }
 
@@ -67,52 +68,84 @@ var ErrNoMedia = errors.New("nothing is playing")
 const (
 	ArtSize  = 96
 	ArtBytes = 24 << 10 // the whole data URI
-	maxArtIn = 8 << 20  // thumbnail streams read at most this much
+
+	CoverSize  = 640
+	CoverBytes = 256 << 10
+
+	maxArtIn = 8 << 20 // thumbnail streams read at most this much
 	// maxArtPixels caps the decoded size: a few KB of PNG can claim gigapixels (a web page sets the artwork).
 	maxArtPixels = 16 << 20
 )
 
+// setArt makes n's Art and Cover of a player's picture (JPEG, PNG or GIF); one that can't be used leaves them empty.
+func (n *MediaInfo) setArt(raw []byte) {
+	src, err := decodeCover(raw)
+	if err != nil {
+		return
+	}
+	if n.Art, err = artURI(src); err == nil && src.Bounds().Dx() > ArtSize {
+		n.Cover, _ = artJPEG(src, CoverSize, CoverBytes)
+	}
+}
+
 // ArtDataURI turns a thumbnail (JPEG, PNG or GIF) into a square JPEG data URI of at most ArtSize×ArtSize pixels
 // and ArtBytes bytes: centre-cropped to a square, box-filtered down, quality lowered until it fits.
 func ArtDataURI(raw []byte) (string, error) {
-	cfg, _, err := image.DecodeConfig(bytes.NewReader(raw))
+	src, err := decodeCover(raw)
 	if err != nil {
 		return "", err
 	}
+	return artURI(src)
+}
+
+// decodeCover is a picture's middle square.
+func decodeCover(raw []byte) (*image.RGBA, error) {
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(raw))
+	if err != nil {
+		return nil, err
+	}
 	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width*cfg.Height > maxArtPixels {
-		return "", errors.New("art image too large")
+		return nil, errors.New("art image too large")
 	}
 	src, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	return artFrom(src)
-}
-
-func artFrom(src image.Image) (string, error) {
 	b := src.Bounds()
 	side := min(b.Dx(), b.Dy())
 	if side <= 0 {
-		return "", errors.New("empty image")
+		return nil, errors.New("empty image")
 	}
 	crop := image.Rect(0, 0, side, side).Add(image.Pt(b.Min.X+(b.Dx()-side)/2, b.Min.Y+(b.Dy()-side)/2))
 	rgba := image.NewRGBA(image.Rect(0, 0, side, side))
 	draw.Draw(rgba, rgba.Bounds(), src, crop.Min, draw.Src)
-	out := rgba
-	if side > ArtSize {
-		out = shrink(rgba, ArtSize)
-	}
+	return rgba, nil
+}
+
+func artURI(src *image.RGBA) (string, error) {
 	const prefix = "data:image/jpeg;base64,"
+	b, err := artJPEG(src, ArtSize, (ArtBytes-len(prefix))/4*3)
+	if err != nil {
+		return "", err
+	}
+	return prefix + base64.StdEncoding.EncodeToString(b), nil
+}
+
+// artJPEG is a square image as a JPEG of at most size a side and most bytes: its quality is lowered until it fits.
+func artJPEG(src *image.RGBA, size, most int) ([]byte, error) {
+	if src.Bounds().Dx() > size {
+		src = shrink(src, size)
+	}
 	for q := 85; q >= 25; q -= 15 {
 		var buf bytes.Buffer
-		if err := jpeg.Encode(&buf, out, &jpeg.Options{Quality: q}); err != nil {
-			return "", err
+		if err := jpeg.Encode(&buf, src, &jpeg.Options{Quality: q}); err != nil {
+			return nil, err
 		}
-		if len(prefix)+base64.StdEncoding.EncodedLen(buf.Len()) <= ArtBytes {
-			return prefix + base64.StdEncoding.EncodeToString(buf.Bytes()), nil
+		if buf.Len() <= most {
+			return buf.Bytes(), nil
 		}
 	}
-	return "", errors.New("art too large")
+	return nil, errors.New("art too large")
 }
 
 // shrink box-filters a square RGBA image down to n×n.
@@ -149,7 +182,7 @@ func DemoArt(a, b color.RGBA) string {
 			img.SetRGBA(x, y, color.RGBA{mix(a.R, b.R), mix(a.G, b.G), mix(a.B, b.B), 255})
 		}
 	}
-	s, _ := artFrom(img)
+	s, _ := artURI(img)
 	return s
 }
 

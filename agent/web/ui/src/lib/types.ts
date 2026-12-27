@@ -10,7 +10,7 @@ export interface Cider { here: boolean; running: boolean; connected: boolean; to
 export interface Media {
   app?: string; title?: string; artist?: string; album?: string; state?: 'playing' | 'paused' | 'stopped';
   positionMs?: number; durationMs?: number; at?: string; canPrev?: boolean; canNext?: boolean; canSeek?: boolean;
-  art?: string; output?: string;
+  art?: string; cover?: string; output?: string;
 }
 
 export type Trust = 'everything' | 'full' | 'control' | 'ask' | 'custom';

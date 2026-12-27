@@ -155,6 +155,7 @@ type Server struct {
 	links        linkStore    // shared links waiting for the toast's Open button
 	sites        islandSites  // Mac Island extensions
 	media        mediaState   // now playing cache, demo player (media.go)
+	covers       coverStore   // other PCs' album covers (mediacover.go)
 	btLinks      btLinks      // open RFCOMM links (diagnostics)
 	events       eventHub     // live event stream (events.go)
 	vlt          vaultState   // Orbit Notes (vault.go, vault_sync.go)

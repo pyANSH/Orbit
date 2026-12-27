@@ -15,7 +15,8 @@ func TestBoardMachine(t *testing.T) {
 	}{
 		{"a ThinkPad: the product name is an order code", boardNames{"LENOVO", "21CBCTO1WW", "ThinkPad X1 Carbon Gen 10", "ThinkPad X1 Carbon Gen 10", 10},
 			Machine{"laptop", "graphite", "ThinkPad X1 Carbon Gen 10", "LENOVO"}},
-		{"a Lenovo without a version", boardNames{"LENOVO", "82JU", "Not Specified", "Legion 5 15ACH6H", 10}, Machine{"laptop", "graphite", "Legion 5 15ACH6H", "LENOVO"}},
+		{"a Lenovo without a version", boardNames{"LENOVO", "82JU", "Not Specified", "Legion 5 15ACH6H", 10}, Machine{"gamingLaptop", "graphite", "Legion 5 15ACH6H", "LENOVO"}},
+		{"a gaming laptop named by its version", boardNames{"LENOVO", "83DV", "LOQ 15IRX9", "LOQ 15IRX9", 10}, Machine{"gamingLaptop", "graphite", "LOQ 15IRX9", "LENOVO"}},
 		{"a Dell", boardNames{"Dell Inc.", "XPS 13 9310", "", "XPS", 10}, Machine{"laptop", "graphite", "XPS 13 9310", "Dell Inc."}},
 		{"a 2-in-1", boardNames{"HP", "HP ENVY x360 Convertible 15-eu0xxx", "Type1ProductConfigId", "103C_5335KV HP Envy", 31},
 			Machine{"laptop", "graphite", "HP ENVY x360 Convertible 15-eu0xxx", "HP"}},

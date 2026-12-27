@@ -121,4 +121,12 @@ final class PairingTests: XCTestCase {
         // Reading the real interfaces works (whatever this machine has).
         XCTAssertFalse(Interfaces.current().isEmpty)
     }
+
+    func testTailnetAddress() {
+        typealias A = Interfaces.Addr
+        let on = [A(name: "pdp_ip0", address: "100.72.3.4"), A(name: "utun4", address: "fd7a:115c:a1e0::9"), A(name: "utun4", address: "100.101.1.2")]
+        XCTAssertEqual(Interfaces.tailnetAddress(on, last: "100.101.1.9"), "100.101.1.2")
+        XCTAssertEqual(Interfaces.tailnetAddress([A(name: "en0", address: "192.168.1.5")], last: "100.101.1.2"), "100.101.1.2")
+        XCTAssertNil(Interfaces.tailnetAddress([], last: nil))
+    }
 }

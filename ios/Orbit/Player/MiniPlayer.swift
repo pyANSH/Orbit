@@ -9,30 +9,26 @@ struct MiniPlayer: View {
 
     var body: some View {
         if let m = device.media {
-            HStack(spacing: 4) {
-                Button(action: open) {
-                    HStack(spacing: 10) {
-                        Cover(media: m, size: 30)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(m.heading).font(.subheadline.weight(.semibold))
-                            // Beside the shrunken tab bar there is room for one line.
-                            if placement != .inline {
-                                Text("on \(device.name)").font(.caption).foregroundStyle(Palette.muted)
-                            }
+            Button(action: open) {
+                HStack(spacing: 10) {
+                    Cover(device: device, media: m, size: 30)
+                    VStack(alignment: .leading, spacing: 0) {
+                        // Beside the shrunken tab bar the title has both lines.
+                        if placement == .inline {
+                            Text(m.heading).font(.footnote.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
+                        } else {
+                            Text(m.heading).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                            Text("on \(device.name)").font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
                         }
-                        .lineLimit(1)
-                        Spacer(minLength: 0)
                     }
-                    .contentShape(.rect)
+                    Spacer(minLength: 0)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(m.line.isEmpty ? m.heading : m.line), on \(device.name)")
-                .accessibilityHint("Opens the player")
-                MediaButton(key: .playPause, device: device)
-                MediaButton(key: .next, device: device)
+                .padding(.horizontal, 12)
+                .contentShape(.rect)
             }
-            .padding(.leading, 12)
-            .padding(.trailing, 4)
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(m.line.isEmpty ? m.heading : m.line), on \(device.name)")
+            .accessibilityHint("Opens the player")
         }
     }
 }

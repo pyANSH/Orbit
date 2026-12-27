@@ -73,7 +73,7 @@ struct NowPlayingRow: View {
             : AnyLayout(HStackLayout(spacing: 8))
         layout {
             HStack(spacing: 12) {
-                Cover(media: media, size: 44)
+                Cover(device: device, media: media, size: 44)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(media.heading).fontWeight(.semibold)
                     if let artist = media.artist, !artist.isEmpty {

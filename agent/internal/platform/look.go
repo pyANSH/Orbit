@@ -47,6 +47,9 @@ func (b boardNames) machine() Machine {
 			break
 		}
 	}
+	if m.Form == "laptop" && gamingName(b.version+" "+b.family+" "+b.product) {
+		m.Form = "gamingLaptop"
+	}
 	if strings.HasPrefix(strings.ToLower(m.Maker), "apple") { // Windows or Linux on a Mac
 		mac := macMachine(m.Model, "")
 		if m.Finish = mac.Finish; mac.Model != "" {
@@ -54,6 +57,14 @@ func (b boardNames) machine() Machine {
 		}
 	}
 	return m
+}
+
+// gamingNames are the names makers sell their gaming laptops under: thick ones, drawn as such.
+var gamingNames = []string{"loq", "legion", "rog", "tuf", "predator", "nitro", "omen", "victus", "alienware", "aorus", "katana"}
+
+// gamingName: one of them is a word of a laptop's firmware names.
+func gamingName(names string) bool {
+	return slices.ContainsFunc(strings.Fields(strings.ToLower(names)), func(w string) bool { return slices.Contains(gamingNames, w) })
 }
 
 // chassisForm is the form of an SMBIOS chassis type (DSP0134, 7.4.1); "" for those that say nothing (Other, Unknown,

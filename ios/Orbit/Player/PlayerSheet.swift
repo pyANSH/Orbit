@@ -28,7 +28,7 @@ struct PlayerSheet: View {
 
     private func content(_ d: Device, _ m: Media) -> some View {
         VStack(spacing: 24) {
-            Cover(media: m, size: 200)
+            Cover(device: d, media: m, size: 200)
             VStack(spacing: 4) {
                 Text(m.heading).font(.title2.weight(.semibold))
                 if let artist = m.artist, !artist.isEmpty { Text(artist).foregroundStyle(Palette.muted) }

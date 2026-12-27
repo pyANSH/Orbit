@@ -16,6 +16,7 @@ export function lookMock(set: (l: MockLook) => void, find: (id: string) => { loo
   set(l);
   return {
     config(b: Record<string, any>, old: Record<string, any> = {}) {
+      if (typeof b.look?.covers === 'boolean') b.look = { ...old, covers: b.look.covers };
       if (typeof b.look?.wallpaper !== 'boolean') return;
       b.look = { ...old, noWallpaper: !b.look.wallpaper };
       l.wallpaper = b.look.noWallpaper ? undefined : 'w1';

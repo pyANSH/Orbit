@@ -28,18 +28,19 @@ struct DeviceLook: Codable, Hashable {
 
 /// What a device looks like from the front.
 enum DeviceForm: String, CaseIterable, Identifiable {
-    /// A laptop; a computer beside its screen; one with the screen built in; a small box beside its screen; a box alone.
-    case laptop, tower, allInOne, mini, server
+    /// A thin laptop; a thick one with a deep edge under its screen; a computer beside its screen; one with the screen built in; a small box beside its screen; a box alone.
+    case laptop, gamingLaptop, tower, allInOne, mini, server
     case tablet, phone
 
     var id: Self { self }
 
     /// What a PC can be told to look like.
-    static let ofPCs: [DeviceForm] = [.laptop, .tower, .allInOne, .mini, .server]
+    static let ofPCs: [DeviceForm] = [.laptop, .gamingLaptop, .tower, .allInOne, .mini, .server]
 
     var label: String {
         switch self {
         case .laptop: return "Laptop"
+        case .gamingLaptop: return "Gaming laptop"
         case .tower: return "Tower"
         case .allInOne: return "All-in-one"
         case .mini: return "Mini"
@@ -105,6 +106,9 @@ extension AgentClient {
     func lookImage(_ image: DeviceLook.Image, of device: String?) async throws -> Data {
         try await raw("GET", "\(lookPath(device))/\(image.rawValue)", retry: true)
     }
+
+    /// The cover of what the PC plays, in full (PROTOCOL 22.1).
+    func mediaCover() async throws -> Data { try await raw("GET", "/api/media/cover", retry: true) }
 
     /// "" lets the PC find it again.
     func setLook(form: String? = nil, finish: String? = nil, of device: String?) async throws -> DeviceLook {

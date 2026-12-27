@@ -15,7 +15,7 @@
 
   let look = $state<Look | null>(null), old = $state(false), busy = $state(false), picker = $state<HTMLInputElement>();
   // wallpaper: the switch as just sent, until the answer (the stored setting is its opposite, noWallpaper)
-  const chosen = $derived((cfg?.look || {}) as { form?: string; noWallpaper?: boolean; wallpaper?: boolean });
+  const chosen = $derived((cfg?.look || {}) as { form?: string; noWallpaper?: boolean; wallpaper?: boolean; covers?: boolean });
   const shared = $derived(chosen.wallpaper ?? !chosen.noWallpaper);
   let form = $state<string | null>(null); // as chosen here since the page opened
   const paired = $derived(((cfg?.devices as unknown[]) || []).length > 0);
@@ -58,7 +58,7 @@
         <svg class="pic {look.finish || 'graphite'}" viewBox="0 0 96 64" aria-hidden="true" focusable="false">
           {#if look.form === 'server'}
             {#each [0, 1, 2, 3] as i (i)}<rect class="body" x="24" y={8 + i * 12} width="48" height="10" rx="2" /><circle class="glass" cx="66" cy={13 + i * 12} r="1.5" />{/each}
-          {:else if look.form === 'laptop'}
+          {:else if look.form === 'laptop' || look.form === 'gamingLaptop'}
             {@render screen(17, 9, 62, 41)}<rect class="body" x="8" y="51" width="80" height="4" rx="2" />
           {:else}
             {@const alone = look.form === 'allInOne'}
@@ -85,6 +85,8 @@
     <div class="row" id="s-pc-wallpaper"><span class="grow">Show {host.here}’s wallpaper on your other devices
         {#if shared && paired && look && !look.wallpaper}<small>Orbithread has no wallpaper it can show yet.</small>{/if}</span>
       <button type="button" class="switch" role="switch" aria-checked={shared} aria-label="Show the wallpaper on your other devices" onclick={() => put({ look: { wallpaper: !shared } })}></button></div>
+    <div class="row" id="s-pc-covers"><span class="grow">Send full-size album covers to your other devices</span>
+      <button type="button" class="switch" role="switch" aria-checked={!!chosen.covers} aria-label="Send full-size album covers to your other devices" onclick={() => put({ look: { covers: !chosen.covers } })}></button></div>
   </div>
 {/if}
 
