@@ -610,6 +610,13 @@ when the popup can't be created. The popup is hidden from screen capture, like t
   its clipboard (not synced back out) and presses Ctrl+V, so editors get it in one piece. `/screen/input` bodies may be
   2 MB. Key names add US-layout OEM keys: `backquote` `` ` ``, `slash` `/`, `backslash` `\`, `bracketleft` `[`,
   `bracketright` `]`, `semicolon` `;`, `quote` `'`.
+- Smooth scrolling: `GET /api/screen/info` adds `"wheel": <units to one notch>` where the PC can scroll by less than a
+  notch (120 on Windows, 40 on a Mac; absent = notches only). Then `{"t":"wheel","dy":15,"dx":0}` scrolls by that many
+  units, at most 100 notches in one event, with the directions of `scroll`. A viewer sends it only when `wheel` is there
+  and not in an admin session (48.4): the helper takes notches. An older agent refuses the whole batch (400).
+- Mouse buttons still down when the session ends (`down` without `up`) are released by the agent, like held keys.
+- Clicks close together on a Mac count up: two `click` events within 500 ms and 5 points of each other are a double
+  click there, three a triple click, as Windows and Linux do by themselves.
 - Remote mic (v2.1): `GET /api/screen/info` adds `"mic"`: the name of a virtual cable render endpoint
   (VB-CABLE "CABLE Input", VoiceMeeter, …) or `""`. `POST /api/screen/mic?session=…` (screen_control, a control
   session with an open stream), `Content-Type: audio/L16; rate=16000; channels=1`, body = 16 kHz mono PCM16LE,
@@ -1378,7 +1385,8 @@ trusted adapter's subnet). Client sends
 ### 20.6 Video stream, one window, input pipe (v3.4)
 PC-to-PC control at up to 60 fps: H.264 from the GPU's encoder, one app window instead of the whole screen, and input
 that never waits for a round trip. Windows and macOS agents (macOS: ScreenCaptureKit and VideoToolbox, the same
-records); phones keep using 20.5.
+records). The phone apps use the stream too when the PC lists it, else 20.5
+or MJPEG (15).
 
 **Capabilities.** `GET /api/screen/info` adds `"video":["h264"]` (stream formats besides tiles; absent = none),
 `"windows":true` (one window can be shared) and `"pipe":true` (input pipe below). A viewer uses each only when listed.
@@ -1394,7 +1402,7 @@ exe's product name, else its file name; `icon` = 32 × 32 PNG.
 `fps` (5–60, default 60) · `kbps` (300–50000, default 8000) · `auto` (`1` default: adapt the bitrate; `0` fixed) ·
 `scale` (0.25–1, default 1) · `monitor` (else the session's) · `window=<id>` (share that window) · `area=work` (the
 monitor without its taskbar) · `fitw`/`fith` (window only: resize the window's frame to that many physical pixels,
-clamped to its monitor's work area; it is put back when the session ends).
+clamped to its monitor's work area; it is put back when the session ends or its stream shows something else).
 `409 {"error"}` when no H.264 encoder works on that PC (the viewer falls back to 20.5); `404` for an unknown or closed
 window. → `200`, `Content-Type: application/x-orbit-video`, body = records, integers big-endian:
 `"OV"` · u8 type · u8 flags · u32 length · `length` bytes payload. A stream that can't start (404, 409) leaves the session open for another try.

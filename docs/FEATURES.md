@@ -839,8 +839,19 @@ Features (those that need an iOS permission start off).
 - Clipboard sync (opt-in): what you copy goes to your devices when you come back to Orbithread and while it is open; what
   they copy lands on the iPhone's clipboard while it is open (no tap, never sent back, password managers' secrets
   skipped). "Allow Paste" each time unless Settings → Orbithread → Paste from Other Apps is Allow ([PROTOCOL 15](PROTOCOL.md)) [iPhone]
-- Remote control: a PC's page → Remote, a trackpad and keyboard without the picture (a 1 fps keep-alive stream
-  the iPhone throws away keeps the session) [iPhone]
+- A PC's screen: a PC's page → Screen, in portrait and landscape (Rotate also works with the rotation lock on).
+  Trackpad: drag moves the pointer (slow is precise, fast crosses the screen), tap clicks, hold then drag selects, hold
+  and lift or a two-finger tap right-clicks, a three-finger tap is the middle button, two fingers scroll smoothly and glide,
+  pinch zooms. Touch: tap and drag where the finger is. Quality, monitor, one window instead of the whole screen (Fit window
+  to this iPhone resizes it) and Admin mode are in More. The picture is hidden in the app switcher and, until you allow
+  it, while the iPhone's screen is recorded or mirrored. Leaving Orbithread for less than a minute keeps the session (PCs from 4.1.7)
+  ([PROTOCOL 15, 20.6, 48.4](PROTOCOL.md)) [iPhone]
+- Remote control: a PC's page → Remote, a trackpad with mouse buttons and the keyboard without the picture (a 1 fps
+  keep-alive stream the iPhone throws away keeps the session). The pointer moves from where it is on the PC [iPhone]
+- Keyboard for both: the iPhone's keyboard in any language, with swipe typing and dictation (a Linux PC on the uinput
+  fallback types US layout only), the PC's own modifiers, keys
+  and shortcuts (Command and Option for a Mac), and a keyboard connected to the iPhone. Control settings: pointer and
+  scrolling speed, natural scrolling, mouse buttons, and connection details while the PC sends video [iPhone]
 - Commands: a PC's page → Commands when that PC saved some for phones; one tap for those marked safe, a confirm for
   the others, the output and Stop ([PROTOCOL 57](PROTOCOL.md)) [iPhone]
 - Home: a PC's page → Home, its smart devices by kind with switches, brightness, covers, locks and thermostats, its
@@ -863,7 +874,8 @@ Features (those that need an iOS permission start off).
 
 Not on the iPhone, because iOS doesn't let an app do it: mirroring other apps' notifications to the PCs, calls and
 texts, letting a PC see or control the iPhone's screen (phone screen, shared mouse onto the phone), sending the
-clipboard or screenshots while Orbithread is closed, left-behind alerts for earbuds (iOS doesn't tell apps when a
+clipboard or screenshots while Orbithread is closed, blocking screenshots of a PC's screen (it is hidden from recordings
+only), left-behind alerts for earbuds (iOS doesn't tell apps when a
 Bluetooth audio device disconnects, and CoreBluetooth state restoration only covers Bluetooth LE devices an app
 connected to itself), switching Do Not Disturb from a PC, and the camera or microphone while Orbithread is closed.
 

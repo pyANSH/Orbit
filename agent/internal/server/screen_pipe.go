@@ -157,7 +157,7 @@ func (s *Server) sessionFor(p *auth.Peer, tok string) (*screenSess, *apiError) {
 func needsFront(evs []platform.InputEvent) bool {
 	return slices.ContainsFunc(evs, func(e platform.InputEvent) bool {
 		switch e.Kind {
-		case "down", "click", "scroll", "text", "key", "keydown", "paste":
+		case "down", "click", "scroll", "wheel", "text", "key", "keydown", "paste":
 			return true
 		case "vk":
 			return !e.Up
@@ -242,7 +242,9 @@ func (s *Server) applyInput(p *auth.Peer, tok string, raw []rawEvent) *apiError 
 	if vs, ok := s.videoScreen(); ok && window != 0 && needsFront(evs) && !vs.IsFrontWindow(window) {
 		vs.FocusWindow(window)
 	}
-	if err := s.inject(s.screenForSession(admin, hash), m, evs); err != nil {
+	done, err := s.inject(s.screenForSession(admin, hash), m, evs)
+	s.notePressed(p, tok, admin, hash, evs[:done]) // also when a later event failed: what went down before it is down
+	if err != nil {
 		switch {
 		case vc == nil:
 		case errors.Is(err, platform.ErrInputBlocked):
@@ -252,12 +254,22 @@ func (s *Server) applyInput(p *auth.Peer, tok string, raw []rawEvent) *apiError 
 		}
 		return execError(err)
 	}
+	return nil
+}
+
+// notePressed remembers what evs left pressed, for the session's end to let go of.
+func (s *Server) notePressed(p *auth.Peer, tok string, admin bool, hash string, evs []platform.InputEvent) {
 	s.screenMu.Lock()
+	var stray []platform.InputEvent
 	if ss, aerr := s.sessionFor(p, tok); aerr == nil {
-		ss.held = heldAfter(ss.held, evs)
+		ss.held, ss.buttons = heldAfter(ss.held, evs), buttonsAfter(ss.buttons, evs)
+	} else { // the session ended meanwhile: nothing else would let go of what this batch pressed
+		stray = releases(heldAfter(nil, evs), buttonsAfter(nil, evs))
 	}
 	s.screenMu.Unlock()
-	return nil
+	if len(stray) > 0 {
+		s.screenForSession(admin, hash).Input(platform.Monitor{}, stray)
+	}
 }
 
 // inputPipe: POST /api/screen/input?session=…&pipe=1 — one {"events"} per line, applied as each arrives, until EOF,

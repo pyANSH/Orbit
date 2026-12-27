@@ -8,6 +8,8 @@ import CoreMedia
 final class H264Renderer {
     enum Outcome {
         case shown
+        /// Nothing in it to show (parameter sets or notes only).
+        case empty
         /// Wait for the next key frame (ask the PC for one).
         case needKey
         /// The decoder keeps failing: use the MJPEG stream instead.
@@ -36,7 +38,7 @@ final class H264Renderer {
         guard let format else { return .needKey }
         if waitingForKey && !key { return .needKey }
         let avcc = H264.avcc(au)
-        guard !avcc.isEmpty else { return .shown }
+        guard H264.hasPicture(au), !avcc.isEmpty else { return .empty }
         guard let sample = Self.sample(avcc, format: format) else { return fail() }
         if layer.status == .failed {
             layer.flush()

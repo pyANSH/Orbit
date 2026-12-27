@@ -1022,7 +1022,8 @@ func (v *vstream) cursor() bool {
 
 // ---- session side ------------------------------------------------------------------------------------------
 
-// fitWindow resizes the session's shared window; the first fit's restore puts it back when the session ends.
+// fitWindow resizes the session's shared window; the first fit's restore puts it back when the session
+// ends or shows something else.
 func (s *Server) fitWindow(hash string, vs VideoScreen, id uint64, w, h int) {
 	restore, err := vs.FitWindow(id, w, h)
 	if err != nil {
@@ -1032,11 +1033,23 @@ func (s *Server) fitWindow(hash string, vs VideoScreen, id uint64, w, h int) {
 	s.screenMu.Lock()
 	ss, ok := s.ext().screen.byHash[hash]
 	if ok && ss.restore == nil {
-		ss.restore = restore
+		ss.restore, ss.fitted = restore, id
 	}
 	s.screenMu.Unlock()
 	if !ok {
 		restore()
+	}
+}
+
+// restoreOther puts the session's fitted window back unless it is id: a new stream may show something else (the
+// whole screen in admin mode), and only one restore is kept.
+func (s *Server) restoreOther(hash string, id uint64) {
+	s.screenMu.Lock()
+	ss, ok := s.ext().screen.byHash[hash]
+	other := ok && ss.restore != nil && ss.fitted != id
+	s.screenMu.Unlock()
+	if other {
+		s.restoreWindow(hash)
 	}
 }
 

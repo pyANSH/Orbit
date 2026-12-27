@@ -458,6 +458,7 @@ var inputState struct {
 	sync.Mutex
 	flags   uint64  // held modifiers
 	buttons [3]bool // left, right, middle
+	clicks  macClicks
 
 	// What asking macOS again for every pointer move would cost more than the move itself (displays: 0.3 ms).
 	displays   []macDisplay // as read at displaysAt
@@ -570,7 +571,7 @@ func postEvents(m Monitor, evs []InputEvent) error {
 		}
 		return mouse(typ, p, btn, 0, dx, dy)
 	}
-	button := func(name string, up bool, click int) error {
+	button := func(name string, up bool) error {
 		i, ok := buttonIndex[name]
 		if !ok {
 			i = 0
@@ -578,7 +579,10 @@ func postEvents(m Monitor, evs []InputEvent) error {
 		p, _ := pointerLocation()
 		typ := [3][2]uint32{{evLeftDown, evLeftUp}, {evRightDown, evRightUp}, {evOtherDown, evOtherUp}}[i][boolIndex(up)]
 		inputState.buttons[i] = !up
-		return mouse(typ, p, i, max(click, 1), 0, 0)
+		if !up {
+			inputState.clicks.down(i, p, time.Now())
+		}
+		return mouse(typ, p, i, max(inputState.clicks.n, 1), 0, 0)
 	}
 	key := func(code uint16, down bool, flags uint64) error {
 		ev := cg.keyEv(0, code, down)
@@ -647,11 +651,14 @@ func postEvents(m Monitor, evs []InputEvent) error {
 				err = moveTo(macClamp(rects, macPoint{p.X + float64(e.DX), p.Y + float64(e.DY)}), e.DX, e.DY)
 			}
 		case "down", "up":
-			err = button(e.Button, e.Kind == "up", 1)
+			err = button(e.Button, e.Kind == "up")
 		case "click":
-			for n := range max(e.Count, 1) {
-				if err = button(e.Button, false, n+1); err == nil {
-					err = button(e.Button, true, n+1)
+			if e.Count > 1 {
+				inputState.clicks = macClicks{} // a double click of its own, whatever came before it
+			}
+			for range max(e.Count, 1) {
+				if err = button(e.Button, false); err == nil {
+					err = button(e.Button, true)
 				}
 			}
 		case "scroll":

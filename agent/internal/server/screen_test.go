@@ -5,6 +5,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"image"
 	"net/http/httptest"
 	"reflect"
@@ -420,5 +421,77 @@ func TestScreenWakesTheDisplay(t *testing.T) {
 	}
 	if res, _, aerr := f.srv.runLocal(model.ActionRequest{Action: model.ActWake}); aerr != nil || !res.OK || woke != 3 {
 		t.Errorf("wake: %+v %+v, woke %d", res, aerr, woke)
+	}
+}
+
+// A viewer that vanished mid-drag must not leave the mouse button (or Shift) pressed on the PC.
+func TestScreenLetsGoWhenTheSessionEnds(t *testing.T) {
+	stubBanner(t)
+	stubConsent(t, true)
+	fs := &fakeScreen{}
+	f := newFeat(t, func(o *Options) { o.Screen = fs })
+	var out struct{ Session string }
+	w := as(phonePeer, f.srv.screenSession, "POST", "/api/screen/session", `{"monitor":0,"control":true}`, nil)
+	json.Unmarshal(w.Body.Bytes(), &out)
+	cancel, done := openStream(f, phonePeer, out.Session)
+	waitUntil(t, func() bool { return f.streaming(out.Session) })
+	w = as(phonePeer, f.srv.screenInput, "POST", "/api/screen/input?session="+out.Session,
+		`{"events":[{"t":"keydown","k":"shift"},{"t":"down","b":"right"},{"t":"up","b":"right"},{"t":"down"},{"t":"move","x":0.5,"y":0.5}]}`, nil)
+	if w.Code != 200 {
+		t.Fatalf("input: %d %s", w.Code, w.Body)
+	}
+	cancel()
+	<-done
+	waitUntil(t, func() bool { fs.mu.Lock(); defer fs.mu.Unlock(); return len(fs.inputs) == 2 })
+	want := []platform.InputEvent{{Kind: "up", Button: "left"}, {Kind: "keyup", Keys: []platform.Key{{VK: 0x10}}}}
+	if fs.mu.Lock(); !reflect.DeepEqual(fs.inputs[1], want) {
+		t.Errorf("released %+v, want %+v", fs.inputs[1], want)
+	}
+	fs.mu.Unlock()
+}
+
+type noClipDesk struct{ *fakeDesktop }
+
+func (noClipDesk) SetClipboard(string) error { return errors.New("busy") }
+
+// A paste that fails must not hide what went down before it in the same batch.
+func TestScreenLetsGoAfterAFailedPaste(t *testing.T) {
+	stubBanner(t)
+	stubConsent(t, true)
+	fs := &fakeScreen{}
+	f := newFeat(t, func(o *Options) { o.Screen, o.Desktop = fs, noClipDesk{&fakeDesktop{}} })
+	var out struct{ Session string }
+	w := as(phonePeer, f.srv.screenSession, "POST", "/api/screen/session", `{"monitor":0,"control":true}`, nil)
+	json.Unmarshal(w.Body.Bytes(), &out)
+	cancel, done := openStream(f, phonePeer, out.Session)
+	waitUntil(t, func() bool { return f.streaming(out.Session) })
+	w = as(phonePeer, f.srv.screenInput, "POST", "/api/screen/input?session="+out.Session,
+		`{"events":[{"t":"down"},{"t":"paste","s":"x"}]}`, nil)
+	if w.Code == 200 {
+		t.Fatal("a failed paste answered 200")
+	}
+	cancel()
+	<-done
+	waitUntil(t, func() bool { fs.mu.Lock(); defer fs.mu.Unlock(); return len(fs.inputs) == 2 })
+	fs.mu.Lock()
+	defer fs.mu.Unlock()
+	if want := []platform.InputEvent{{Kind: "up", Button: "left"}}; !reflect.DeepEqual(fs.inputs[1], want) {
+		t.Errorf("released %+v, want %+v", fs.inputs[1], want)
+	}
+}
+
+func TestParseWheel(t *testing.T) {
+	got, err := parseEvents([]rawEvent{{T: "wheel", DY: 30, DX: -4}, {T: "wheel"}})
+	if platform.FineWheelPerNotch == 0 {
+		if err == nil {
+			t.Fatal("wheel accepted where only whole notches work")
+		}
+		return
+	}
+	if want := []platform.InputEvent{{Kind: "wheel", DX: -4, DY: 30}}; err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("wheel = %+v, %v", got, err)
+	}
+	if _, err := parseEvents([]rawEvent{{T: "wheel", DY: 100*platform.FineWheelPerNotch + 1}}); err == nil {
+		t.Fatal("a wheel event past the limit was accepted")
 	}
 }

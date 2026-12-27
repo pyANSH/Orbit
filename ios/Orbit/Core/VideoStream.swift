@@ -30,11 +30,24 @@ struct VideoCursor: Codable, Hashable {
     var y: Double?
     var on: Bool?
     var shape: String?
+    /// shape "image": the app's own pointer as a PNG data URL (sent once per shape) and its hot spot in pixels.
+    var png: String?
+    var hx: Double?
+    var hy: Double?
 
     /// Where to draw it (clamped), or nil when it isn't shown.
     var point: (Double, Double)? {
         guard on ?? true, let x, let y, x.isFinite, y.isFinite else { return nil }
         return (min(max(x, 0), 1), min(max(y, 0), 1))
+    }
+}
+
+extension VideoInfo {
+    /// "58 fps, 7.4 Mbit/s, 38 ms"; nil in a record without the numbers. They come from the PC: any number is possible.
+    var summary: String? {
+        guard let fps else { return nil }
+        func n(_ v: Double, _ digits: Int = 0) -> String { String(format: "%.\(digits)f", min(max(v.isFinite ? v : 0, 0), 99_999)) }
+        return "\(n(fps)) fps, \(n((kbps ?? 0) / 1000, 1)) Mbit/s" + (lat.map { ", \(n($0)) ms" } ?? "")
     }
 }
 
@@ -160,6 +173,9 @@ enum H264 {
         guard let sps, let pps else { return nil }
         return (sps, pps)
     }
+
+    /// The access unit holds a slice of a picture (NAL types 1 to 5).
+    static func hasPicture(_ b: [UInt8]) -> Bool { nals(b).contains { !$0.isEmpty && (1...5).contains(type(b, $0)) } }
 
     /// The access unit as AVCC: each NAL unit with a 4-byte big-endian length, without parameter sets and access
     /// unit delimiters (the format description carries the parameter sets). Empty when nothing is left.
