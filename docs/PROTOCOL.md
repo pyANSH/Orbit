@@ -8808,3 +8808,24 @@ user chose. The PC holds all of it, so every phone shows the same and an agent o
   shared by default, with paired devices only.
 - MCP: `device_look` reads the look of this PC and `set_device_look` changes it, its picture from a file on this PC or back to the drawing.
   They use `GET|PUT /api/x/v1/look` and `PUT|DELETE /api/x/v1/look/picture` (40), 20 calls a minute, for agents of this PC only.
+
+### 69.1 The picture of a device that isn't a PC
+
+An accessory, a phone or a tablet can't say how it looks, so the user's PCs keep it: another drawing or a picture, set
+once on any PC's dashboard, on the iPhone or by an agent, and shown the same everywhere.
+
+- `Device.look` of a device without an agent: `{"form"?,"picture"?,"at"}`, absent when nothing was ever set. `at` is when
+  it was last changed (RFC 3339, UTC, milliseconds). With neither `form` nor `picture` it was set back: the UI decides
+  from the device's name and kind.
+  - `form` of an accessory: `airPods` | `airPodsPro` | `earbuds` | `airPodsMax` | `headphones` | `mouse` | `ergonomicMouse` |
+    `flatMouse` | `trackpad` | `keyboard` | `controller` | `speaker` | `watch` | `phone` | `tag`. Phones and tablets have
+    a picture only.
+- A PC that knows this section has `"devices": true` in its own look.
+- `PUT /api/look/device/{id}` `{"form"}`, `PUT` and `DELETE /api/look/device/{id}/picture`: as their namesakes above (same
+  permission, limits and re-encoding); `{id}` is the `Device.id`, percent-encoded. `form` `""` = by name and kind. 404 for a device that
+  isn't in this PC's list, 400 for a PC or for a form it can't have. They answer with the device's new look.
+- `GET /api/look/device/{id}/picture` (any paired device) → the image, with the ETag rules above.
+- Every PC keeps its own copy: `Status.looks` is `{"<Device.id>": look}` of all it has. A paired PC takes an entry whose
+  `at` is newer than its own, and the picture with it (read from that PC with the `GET` above) before it shows it. An
+  `at` more than a minute in the future counts as now. At most 200 entries; the oldest go first.
+- MCP: `device_look` and `set_device_look` take `device`, a name or id from the list; without it they mean this PC.
