@@ -54,6 +54,9 @@ final class DevicePagesTests: XCTestCase {
         XCTAssertEqual(facts(dev("Desk", pc: true)), "Online")
         XCTAssertEqual(facts(dev("Desk", pc: true), atHome: true, features: "9 of 12 features on"),
                        "Online, on your home network, 9 of 12 features on")
+        var near = dev("Desk", pc: true)
+        near.network = Network(latencyMs: 8)
+        XCTAssertEqual(facts(near), "Online, answers in 8 ms")
         XCTAssertEqual(facts(dev("Desk", pc: true), atHome: true, reachable: false), "Online, out of reach")
         XCTAssertEqual(facts(dev("Laptop", level: 81, charging: true)), "Online, battery 81% and charging")
         XCTAssertEqual(facts(dev("Laptop", online: false, level: 40), atHome: true), "Offline")

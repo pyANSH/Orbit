@@ -42,6 +42,7 @@ struct SearchView: View {
             if item.kind == .scene { Text("It shuts down, restarts or signs out a PC.") }
         }
         .sheet(item: $run, onDismiss: { Task { await model.loadCommands(store, now: true) } }) { RunSheet(device: $0.device, run: $0.run) }
+        .pageSheet(run != nil) { run = nil }
     }
 
     // MARK: nothing typed

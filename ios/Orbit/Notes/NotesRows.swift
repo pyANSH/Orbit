@@ -87,6 +87,7 @@ struct VaultFileRow: View {
             }
         }
         .quickLookPreview($preview)
+        .pageSheet(preview != nil) { preview = nil }
     }
 
     private var detail: String? {

@@ -83,6 +83,7 @@ struct MeetingView: View {
             }
         }
         .quickLookPreview($preview)
+        .pageSheet(preview != nil) { preview = nil }
     }
 
     @ViewBuilder private var content: some View {

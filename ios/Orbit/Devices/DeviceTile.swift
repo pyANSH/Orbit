@@ -6,7 +6,7 @@ struct DeviceTile: View {
     @EnvironmentObject private var store: Store
     @Environment(AppRouter.self) private var router
     let device: Device
-    @State private var asking: String?
+    @State private var asking: AskedAction?
 
     var body: some View {
         let d = device
@@ -53,7 +53,7 @@ struct DeviceTile: View {
             ActionMenuItems(device: d, plain: actions.filter { !Actions.destructive.contains($0) },
                             destructive: actions.filter(Actions.destructive.contains), asking: $asking)
         }
-        .asksFirst($asking, on: d)
+        .asksFirst($asking)
     }
 }
 

@@ -90,6 +90,10 @@ struct NoteView: View {
             Text("To the vault's trash on your PCs")
         }
         .quickLookPreview($preview)
+        .pageSheet(editing || preview != nil) {
+            editing = false // what was typed stays as a draft
+            preview = nil
+        }
     }
 
     @ViewBuilder private var content: some View {

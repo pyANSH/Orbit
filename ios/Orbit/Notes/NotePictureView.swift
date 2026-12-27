@@ -285,6 +285,7 @@ struct NotePictureView: View {
             if !Task.isCancelled { result = r } // else another load is on its way
         }
         .quickLookPreview($preview)
+        .pageSheet(preview != nil) { preview = nil }
     }
 
     private struct WidthKey: PreferenceKey {

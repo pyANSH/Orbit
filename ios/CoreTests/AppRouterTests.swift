@@ -42,6 +42,23 @@ final class AppRouterTests: XCTestCase {
         XCTAssertEqual(r.inboxPath, [.init(id: "c")])
     }
 
+    /// A page's own sheet closes for what a notification or link asks for, and that waits until it is gone.
+    func testAPagesOwnSheetGivesWay() {
+        let r = AppRouter()
+        let editor = UUID()
+        r.pageSheets.insert(editor)
+        let before = r.arrivals
+        r.sheet = .pair
+        XCTAssertGreaterThan(r.arrivals, before)
+        XCTAssertNil(r.presentedSheet)
+        r.pageSheets.remove(editor)
+        XCTAssertEqual(r.presentedSheet, .pair)
+
+        let then = r.arrivals
+        r.showAgentMessage("a")
+        XCTAssertGreaterThan(r.arrivals, then)
+    }
+
     func testWhatIsGoneCloses() {
         let r = AppRouter()
         r.showDevice("old")

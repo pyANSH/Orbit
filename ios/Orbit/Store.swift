@@ -68,6 +68,8 @@ final class Store: ObservableObject {
     @Published private(set) var inbox = InboxState()
     /// The Inbox's stored history is in `inbox`. Until it could be read, nothing is written over it.
     private var inboxRead = false
+    /// The newest value of an action whose last one is still being sent, by its key in `busy`.
+    private var nextValue: [String: Int] = [:]
     private var inboxSaving: Task<Void, Never>?
     /// What was opened or run last, for Search.
     let recents = SearchHistory()
@@ -125,8 +127,11 @@ final class Store: ObservableObject {
         }
         via = defaults.dictionary(forKey: "devicesVia") as? [String: String] ?? [:]
         seenAt = defaults.dictionary(forKey: "seenAt") as? [String: Double] ?? [:]
-        if let d = defaults.data(forKey: "agentItems"), let i = try? JSONDecoder().decode([AgentItem].self, from: d) {
-            agentItems = i
+        agentItems = InboxFile.loadMessages()
+        if let d = defaults.data(forKey: "agentItems") { // where they were before, in the iPhone's backup
+            if agentItems.isEmpty { agentItems = (try? JSONDecoder().decode([AgentItem].self, from: d)) ?? [] }
+            saveAgentItems()
+            defaults.removeObject(forKey: "agentItems")
         }
         if let d = defaults.data(forKey: "scenes"), let s = try? JSONDecoder().decode([SceneItem].self, from: d) {
             scenes = s
@@ -282,6 +287,9 @@ final class Store: ObservableObject {
         pairing[a.id, default: 0] += 1
         home.forget(a.id)
         ScreenPictures.shared.remove(for: a.id)
+        readInbox() // what is stored too
+        inbox.history.removeAll(from: a.id)
+        saveInbox()
         DeviceLooks.shared.forget(a.id)
         unreached[a.id] = nil
         agentsRefused[a.id] = nil
@@ -305,7 +313,7 @@ final class Store: ObservableObject {
 
     /// The newest messages stay for the next start, so a question is there before the first PC answers.
     private func saveAgentItems() {
-        defaults.set(try? JSONEncoder().encode(Array(agentItems.prefix(50))), forKey: "agentItems")
+        InboxFile.save(messages: Array(agentItems.prefix(50)))
     }
 
     /// Why this iPhone can't use PC `d` right now (its page says so); nil when it can.
@@ -639,9 +647,15 @@ final class Store: ObservableObject {
 
     func run(_ action: String, on d: Device, value: Int? = nil) async {
         let key = "\(d.id)/\(action)"
-        guard !busy.contains(key) else { return }
+        guard !busy.contains(key) else {
+            if let value { nextValue[key] = value } // the volume moved again: sent after the one on its way
+            return
+        }
         busy.insert(key)
-        defer { busy.remove(key) }
+        defer {
+            busy.remove(key)
+            nextValue[key] = nil
+        }
         guard let r = route(action, d) else {
             toast = agents.isEmpty ? "Pair a PC first" : "None of your other PCs is on to wake \(d.name)"
             return
@@ -649,7 +663,10 @@ final class Store: ObservableObject {
         if value == nil { recents.add(.action(device: d.id, action: action)) }
         let (target, device) = r
         do {
-            let res = try await client(target).action(action, device: device, value: value)
+            var res = try await client(target).action(action, device: device, value: value)
+            while let next = nextValue.removeValue(forKey: key) {
+                res = try await client(target).action(action, device: device, value: next)
+            }
             if value == nil { toast = res.message ?? "\(Actions.label(action, custom: d.customActions)) sent" }
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         } catch {
@@ -843,6 +860,7 @@ final class Store: ObservableObject {
         if !inboxRead, let stored = InboxFile.load() {
             inbox.history.merge(stored, now: Date())
             inboxRead = true
+            saveInboxSoon() // what got too old since goes from the file too
         }
         return inboxRead
     }

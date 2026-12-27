@@ -832,7 +832,7 @@ sheet and Shortcuts; so most of this works while Orbithread is open, and the res
 Features (those that need an iOS permission start off).
 
 - Four tabs. Devices: every PC and what belongs to it, reorder and hide. Inbox: what the PCs sent in the last 30 days
-  in one list (text, links, files, agents' questions), with a filter. Notes: notes and meetings. Search: devices, notes
+  in one list (text, links, files, agents' questions), with a filter; hold one to read all of it. Notes: notes and meetings. Search: devices, notes
   and actions by name, such as "lock" and a PC's name. The player sits above the tab bar while a PC plays [iPhone]
 - A PC's page: its state and last screen picture on top, its controls in a sheet that pulls up [iPhone]
 - Devices drawn as what they are (laptop, tower, all-in-one, mini, server) with their wallpaper on the screen. Change

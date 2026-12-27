@@ -7,7 +7,7 @@ struct PCMainControls: View {
     @EnvironmentObject private var store: Store
     @Environment(AppRouter.self) private var router
     let device: Device
-    @State private var asking: String?
+    @State private var asking: AskedAction?
 
     var body: some View {
         let d = device
@@ -58,7 +58,7 @@ struct PCMainControls: View {
             if let media { NowPlayingRow(device: d, media: media) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .asksFirst($asking, on: d)
+        .asksFirst($asking)
     }
 }
 

@@ -50,6 +50,7 @@ private struct ReceivedItemRow: View {
     let item: Received
     let time: Date
     @Binding var preview: URL?
+    @State private var reading = false
 
     var body: some View {
         Button(action: open) {
@@ -63,9 +64,17 @@ private struct ReceivedItemRow: View {
         }
         .swipeActions(edge: .leading) { readButton.tint(Palette.live) }
         .contextMenu { menu }
+        .sheet(isPresented: $reading) { ReceivedReader(item: item) }
+        .pageSheet(reading) { reading = false }
     }
 
     @ViewBuilder private var menu: some View {
+        if !item.sensitive, item.kind != .file, !item.text.isEmpty {
+            Button(item.kind == .link ? "Show the address" : "Show all of it", systemImage: "text.alignleft") {
+                store.setRead(item)
+                reading = true
+            }
+        }
         switch item.kind {
         case .link:
             Button("Open link", systemImage: "safari", action: open)

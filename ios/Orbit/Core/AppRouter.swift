@@ -68,7 +68,7 @@ final class AppRouter {
     var inboxPath: [AgentMessageRoute] = []
     var notesPath: [NotesRoute] = []
     var searchPath: [NotesRoute] = []
-    var sheet: Sheet?
+    var sheet: Sheet? { didSet { if sheet != nil, sheet != oldValue { arrivals += 1 } } }
     /// What is typed in Search.
     var query = ""
 
@@ -84,10 +84,16 @@ final class AppRouter {
     /// The same for a `sheet` that is a cover.
     var coverOnScreen = false
 
-    /// The sheet to show now: `sheet`, once the PC page's controls and a cover are gone.
-    var presentedSheet: Sheet? { controlsOnScreen || coverOnScreen || sheet?.isCover == true ? nil : sheet }
+    /// Counts what was asked for from outside the open page. A page's own sheet (PageSheet) closes then: it would stay
+    /// in front of the place asked for.
+    private(set) var arrivals = 0
+    /// The pages' own sheets and previews on screen, or still closing.
+    var pageSheets: Set<UUID> = []
+
+    /// The sheet to show now: `sheet`, once the PC page's controls, a cover and a page's own sheet are gone.
+    var presentedSheet: Sheet? { controlsOnScreen || coverOnScreen || !pageSheets.isEmpty || sheet?.isCover == true ? nil : sheet }
     /// The cover to show now, once the controls and a sheet are gone.
-    var presentedCover: Sheet? { !controlsOnScreen && !sheetOnScreen && sheet?.isCover == true ? sheet : nil }
+    var presentedCover: Sheet? { !controlsOnScreen && !sheetOnScreen && pageSheets.isEmpty && sheet?.isCover == true ? sheet : nil }
 
     /// iOS closed what `presentedSheet` or `presentedCover` showed. When something else was asked for meanwhile, that
     /// stays asked for.
@@ -132,6 +138,7 @@ final class AppRouter {
     var showsDevicePage: Bool { tab == .devices && !devicesPath.isEmpty }
 
     func showDevice(_ id: String) {
+        arrivals += 1
         sheet = nil
         tab = .devices
         if devicesPath.last?.id != id { devicesPath = [DevicePageRoute(id: id)] }
@@ -149,6 +156,7 @@ final class AppRouter {
     }
 
     func showInbox() {
+        arrivals += 1
         sheet = nil
         tab = .inbox
         inboxPath = []
@@ -156,12 +164,14 @@ final class AppRouter {
 
     /// A message over the Inbox, so Back leads to the list.
     func showAgentMessage(_ id: String) {
+        arrivals += 1
         sheet = nil
         tab = .inbox
         inboxPath = [AgentMessageRoute(id: id)]
     }
 
     func showNotes(_ route: NotesRoute? = nil) {
+        arrivals += 1
         sheet = nil
         tab = .notes
         notesPath = route.map { $0.isOn ? [$0] : [] } ?? []

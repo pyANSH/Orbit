@@ -65,6 +65,17 @@ final class InboxTests: XCTestCase {
         XCTAssertTrue(s.received.isEmpty)
     }
 
+    func testRemovingAPCRemovesWhatItSent() throws {
+        var s = InboxState()
+        s.apply([text("a")], now: now)
+        var h = s.history
+        h.removeAll(from: "another")
+        XCTAssertEqual(h.items.count, 1)
+        h.removeAll(from: "pc-a")
+        XCTAssertTrue(h.items.isEmpty)
+        XCTAssertTrue(h.has("a"), "it doesn't come back through another PC")
+    }
+
     func testASecretIsNeverWritten() throws {
         var s = InboxState()
         s.apply([text("code", "493021", secret: true), text("plain")], now: now)

@@ -70,6 +70,7 @@ enum DeviceStatus {
     static func facts(_ d: Device, paired: Bool, reachable: Bool, atHome: Bool, features: String?) -> String {
         var parts = [line(d, paired: paired, reachable: reachable)]
         if atHome && reachable && d.isOnline { parts.append("on your home network") }
+        if d.isOnline, let ms = d.network?.latencyMs { parts.append("answers in \(ms) ms") }
         if here(d), let l = level(d) { parts.append(charging(d) ? "battery \(l)% and charging" : "battery \(l)%") }
         if d.isOnline, let coding = d.codingMode?.line(), !coding.isEmpty {
             parts.append(coding.prefix(1).lowercased() + coding.dropFirst().replacingOccurrences(of: " · ", with: ", "))

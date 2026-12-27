@@ -3,11 +3,17 @@ import SwiftUI
 
 // Running a device's action from a tile, a row's button or a menu. The ones that end someone's work ask first.
 
+/// A destructive action waiting for a yes. It keeps its device: the view that asks may show another one by then.
+struct AskedAction: Equatable {
+    let action: String
+    let device: Device
+}
+
 extension Store {
     /// Runs `action`, or puts it in `asking` for the question of `asksFirst`.
-    func start(_ action: String, on d: Device, asking: Binding<String?>) {
+    func start(_ action: String, on d: Device, asking: Binding<AskedAction?>) {
         if Actions.destructive.contains(action) {
-            asking.wrappedValue = action
+            asking.wrappedValue = AskedAction(action: action, device: d)
         } else {
             Task { await run(action, on: d) }
         }
@@ -17,24 +23,23 @@ extension Store {
 }
 
 extension View {
-    /// The question before a destructive action on `d`.
-    func asksFirst(_ asking: Binding<String?>, on d: Device) -> some View { modifier(ActionQuestion(asking: asking, device: d)) }
+    /// The question before a destructive action.
+    func asksFirst(_ asking: Binding<AskedAction?>) -> some View { modifier(ActionQuestion(asking: asking)) }
 }
 
 private struct ActionQuestion: ViewModifier {
     @EnvironmentObject private var store: Store
-    @Binding var asking: String?
-    let device: Device
+    @Binding var asking: AskedAction?
 
     func body(content: Content) -> some View {
-        content.confirmationDialog(asking.map { "\(Actions.label($0, custom: device.customActions)) \(device.name)?" } ?? "",
+        content.confirmationDialog(asking.map { "\(label($0)) \($0.device.name)?" } ?? "",
                                    isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }),
-                                   titleVisibility: .visible, presenting: asking) { action in
-            Button(Actions.label(action, custom: device.customActions), role: .destructive) {
-                Task { await store.run(action, on: device) }
-            }
+                                   titleVisibility: .visible, presenting: asking) { asked in
+            Button(label(asked), role: .destructive) { Task { await store.run(asked.action, on: asked.device) } }
         }
     }
+
+    private func label(_ a: AskedAction) -> String { Actions.label(a.action, custom: a.device.customActions) }
 }
 
 /// Menu entries for `plain`, and the ones that ask first apart under them.
@@ -43,7 +48,7 @@ struct ActionMenuItems: View {
     let device: Device
     let plain: [String]
     let destructive: [String]
-    @Binding var asking: String?
+    @Binding var asking: AskedAction?
 
     var body: some View {
         ForEach(plain, id: \.self) { item($0) }
@@ -65,7 +70,7 @@ struct DeviceActionTile: View {
     @EnvironmentObject private var store: Store
     let action: String
     let device: Device
-    @Binding var asking: String?
+    @Binding var asking: AskedAction?
 
     var body: some View {
         let label = Actions.label(action, custom: device.customActions)

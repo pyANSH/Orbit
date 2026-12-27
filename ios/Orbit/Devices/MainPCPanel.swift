@@ -6,7 +6,7 @@ struct MainPCPanel: View {
     @EnvironmentObject private var store: Store
     @Environment(AppRouter.self) private var router
     let group: DeviceArrangement.Group
-    @State private var asking: String?
+    @State private var asking: AskedAction?
 
     var body: some View {
         let d = group.device
@@ -46,6 +46,6 @@ struct MainPCPanel: View {
                 DeviceListRow(device: a)
             }
         }
-        .asksFirst($asking, on: d)
+        .asksFirst($asking)
     }
 }

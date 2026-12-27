@@ -36,6 +36,7 @@ struct InboxView: View {
         .refreshable { await store.refresh(force: true) }
         .task { await store.loadAgentMessages() }
         .quickLookPreview($preview)
+        .pageSheet(preview != nil) { preview = nil }
         .confirmationDialog("Delete this message?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             titleVisibility: .visible, presenting: deleting) { item in
             Button("Delete message", role: .destructive) { Task { await store.delete(item) } }

@@ -43,6 +43,7 @@ struct OverlayWindow: UIViewRepresentable {
         private var window: UIWindow?
         private let model = OverlayModel()
         private var hiding: Task<Void, Never>?
+        private var covered = false
 
         func attach(_ scene: UIWindowScene, store: Store) {
             guard window?.windowScene !== scene else { return }
@@ -75,6 +76,10 @@ struct OverlayWindow: UIViewRepresentable {
             guard let window else { return }
             window.isUserInteractionEnabled = model.cover != nil
             window.accessibilityViewIsModal = model.cover != nil
+            if covered != (model.cover != nil) {
+                covered = model.cover != nil
+                UIAccessibility.post(notification: .screenChanged, argument: nil) // VoiceOver goes to it, and back
+            }
             hiding?.cancel()
             if model.cover != nil || model.toast != nil {
                 window.isHidden = false
@@ -115,6 +120,7 @@ private final class OverlayModel {
 
 private struct OverlayView: View {
     @EnvironmentObject private var store: Store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let model: OverlayModel
 
     var body: some View {
@@ -123,7 +129,7 @@ private struct OverlayView: View {
                 content(cover)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Palette.page, ignoresSafeAreaEdges: .all)
-                    .transition(.move(edge: .bottom))
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom))
             }
             if let toast = model.toast {
                 Text(toast)
@@ -133,7 +139,7 @@ private struct OverlayView: View {
                     .padding(.vertical, 12)
                     .glassEffect(.regular, in: .rect(cornerRadius: 22))
                     .padding(.horizontal, Metrics.margin)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
                     .task(id: toast) {
                         try? await Task.sleep(for: .seconds(3))
                         if !Task.isCancelled { store.toast = nil }

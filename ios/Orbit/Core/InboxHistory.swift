@@ -63,6 +63,11 @@ struct InboxHistory: Equatable {
         handled(id, now: now)
     }
 
+    /// `pc` was removed from this iPhone: what it sent goes, also what came through it (InboxEntry.isFrom).
+    mutating func removeAll(from pc: String) {
+        items.removeAll { InboxEntry.received($0).isFrom(pc) }
+    }
+
     // MARK: files
 
     /// The row of folder send `batch`.

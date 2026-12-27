@@ -37,6 +37,7 @@ final class DeviceLooks {
         if looks[pc] != look {
             looks[pc] = look
             save()
+            clean() // the image before, or one that is no longer shared
         }
         for i in DeviceLook.Image.allCases { load(i, of: pc, client: client) }
     }

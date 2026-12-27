@@ -13,6 +13,7 @@ struct PairView: View {
     @State private var working = false
     @State private var error: String?
     @State private var showScan = false
+    @State private var scanned: PairLink?
     @FocusState private var field: Field?
 
     private enum Field { case host, code }
@@ -67,10 +68,11 @@ struct PairView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
-            .fullScreenCover(isPresented: $showScan) {
+            // The question comes once the scanner has left the screen: iOS can drop a sheet that opens while it closes.
+            .fullScreenCover(isPresented: $showScan, onDismiss: { if let scanned { router.sheet = .confirmPair(scanned) } }) {
                 ScanView { link in
+                    scanned = link
                     showScan = false
-                    router.sheet = .confirmPair(link)
                 }
             }
         }
