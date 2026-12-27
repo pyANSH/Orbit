@@ -22,8 +22,14 @@ struct ScreenInfo: Codable, Hashable {
     var video: [String]?
     /// Admin mode is on and set up there (PROTOCOL 48.4).
     var admin: Bool?
+    /// One window can be shared (`GET /api/screen/windows`).
+    var windows: Bool?
+    /// Smooth scrolling: `wheel` units to one notch. Absent: whole notches (`scroll`) only.
+    var wheel: Int?
 
     var isEnabled: Bool { enabled ?? false }
+    /// `wheel` when it is a size that makes sense, else 0: whole notches.
+    var fineWheel: Int { (1...1200).contains(wheel ?? 0) ? wheel ?? 0 : 0 }
     var h264: Bool { (video ?? []).contains("h264") }
     /// The primary monitor, else the first one, else 0.
     var startMonitor: Int { (monitors?.first { $0.primary == true } ?? monitors?.first)?.index ?? 0 }
@@ -43,7 +49,7 @@ struct ScreenSession: Codable {
 
 /// One input or control event of `POST /api/screen/input` (PROTOCOL 15, 20.6). Unused fields stay nil and are left
 /// out of the JSON.
-struct InputEvent: Codable, Equatable {
+struct InputEvent: Codable, Hashable {
     var t: String
     var x: Double?
     var y: Double?
@@ -59,6 +65,9 @@ struct InputEvent: Codable, Equatable {
     var auto: Bool?
     var scale: Double?
     var monitor: Int?
+    var window: String?
+    var w: Int?
+    var h: Int?
 }
 
 struct ScreenInput: Codable {
@@ -66,29 +75,71 @@ struct ScreenInput: Codable {
     var events: [InputEvent]
 }
 
+/// One window the PC can share. icon: a 32 × 32 PNG as a data URL, or "".
+struct ScreenWindow: Codable, Hashable, Identifiable {
+    var id: String
+    var title: String?
+    var app: String?
+    var icon: String?
+    /// Its size in the PC's pixels.
+    var w: Int?
+    var h: Int?
+    var min: Bool?
+
+    /// What to call it: the app, else the window's title.
+    var name: String { [app, title].compactMap { $0 }.first { !$0.isEmpty } ?? "Window" }
+}
+
+struct ScreenWindows: Codable {
+    var windows: [ScreenWindow]?
+
+    /// Hex ids only, at most 64 windows, short names, and icons that are PNG data URLs under 256 KB.
+    var checked: [ScreenWindow] {
+        (windows ?? []).filter { (1...16).contains($0.id.count) && $0.id.allSatisfy(\.isHexDigit) && $0.id.utf8.count == $0.id.count }.prefix(64).map {
+            var w = $0
+            w.title = w.title.map { String($0.prefix(300)) }
+            w.app = w.app.map { String($0.prefix(100)) }
+            if let i = w.icon, !i.hasPrefix("data:image/png;base64,") || i.utf8.count >= 262_144 { w.icon = nil }
+            return w
+        }
+    }
+
+    /// "Fit to iPhone": the shared window's size in PC pixels for a view of w × h points. 1.5 pixels to a point gives
+    /// about 600 pixels in portrait and 1300 in landscape: wide enough for most windows, with text that can be read.
+    static func fit(_ w: Double, _ h: Double) -> (w: Int, h: Int) {
+        func even(_ v: Double, _ least: Int) -> Int { Swift.max(least, Int((v * 1.5 / 2).rounded()) * 2) }
+        return (even(w, 320), even(h, 240))
+    }
+}
+
+/// `POST /api/screen/admin/session` (PROTOCOL 48.4).
+struct ScreenAdminRequest: Codable {
+    var on: Bool
+    var proof: String?
+}
+
+struct ScreenAdminState: Codable {
+    var admin: Bool?
+    var challenge: AdminChallenge?
+    var error: String?
+    var triesLeft: Int?
+}
+
+/// What the PC's screen helper asks: the proof for this nonce, made with the admin password (Screen/AdminProof.swift).
+struct AdminChallenge: Codable, Equatable {
+    var salt: String
+    var iter: Int
+    var nonce: String
+}
+
 /// Builds input events and merges them before they are sent (the same rules as Android's `Screen`).
 enum ScreenEvents {
     static let left = "left"
     static let right = "right"
 
-    /// Sticky modifiers of the keyboard panel: label, key name.
-    static let modifiers: [(String, String)] = [("Ctrl", "ctrl"), ("Alt", "alt"), ("Shift", "shift"), ("Win", "win")]
+    static let middle = "middle"
 
-    /// Special keys (they take the sticky modifiers): label, `key` name.
-    static let keys: [(String, String)] = [
-        ("Esc", "esc"), ("Tab", "tab"), ("←", "left"), ("↑", "up"), ("↓", "down"), ("→", "right"),
-        ("Home", "home"), ("End", "end"), ("PgUp", "pageup"), ("PgDn", "pagedown"), ("Del", "delete"),
-        ("F2", "f2"), ("F5", "f5"), ("F12", "f12"),
-    ]
-
-    /// One-tap shortcuts: label, `key` name.
-    static let shortcuts: [(String, String)] = [
-        ("Copy", "ctrl+c"), ("Paste there", "ctrl+v"), ("Cut", "ctrl+x"), ("Undo", "ctrl+z"), ("Redo", "ctrl+y"),
-        ("Save", "ctrl+s"), ("Find", "ctrl+f"), ("Select all", "ctrl+a"), ("Alt+Tab", "alt+tab"), ("Start", "win"),
-        ("Desktop", "win+d"), ("Task Mgr", "ctrl+shift+esc"),
-    ]
-
-    private static let modOrder = ["ctrl", "alt", "shift", "win"]
+    static let modOrder = ["ctrl", "alt", "shift", "win"]
 
     /// The key name of a typed character in a combo with modifiers (US layout), or nil.
     static func comboKey(_ c: Character) -> String? {
@@ -130,6 +181,10 @@ enum ScreenEvents {
     static func down(_ b: String = left) -> InputEvent { InputEvent(t: "down", b: b) }
     static func up(_ b: String = left) -> InputEvent { InputEvent(t: "up", b: b) }
     static func scroll(_ dy: Int, dx: Int = 0) -> InputEvent { InputEvent(t: "scroll", dx: dx, dy: dy) }
+    /// Smooth scrolling, in the PC's own units (`ScreenInfo.wheel` to a notch).
+    static func wheel(_ dy: Int, dx: Int = 0) -> InputEvent { InputEvent(t: "wheel", dx: dx, dy: dy) }
+    /// Moves the pointer from where it is (pixels; points on a Mac).
+    static func rel(_ dx: Int, _ dy: Int) -> InputEvent { InputEvent(t: "rel", dx: dx, dy: dy) }
     static func text(_ s: String) -> InputEvent { InputEvent(t: "text", s: s) }
     static func key(_ k: String) -> InputEvent { InputEvent(t: "key", k: k) }
     static func keyDown(_ k: String) -> InputEvent { InputEvent(t: "keydown", k: k) }
@@ -144,69 +199,69 @@ enum ScreenEvents {
         InputEvent(t: "rate", fps: p.fps, kbps: p.kbps, auto: p.auto, scale: scale)
     }
 
+    /// Share a window ("" = the whole monitor) without reconnecting.
+    static func target(_ monitor: Int, window: String = "") -> InputEvent { InputEvent(t: "target", monitor: monitor, window: window) }
+    /// Resize the shared window to w × h of the PC's pixels.
+    static func fit(_ w: Int, _ h: Int) -> InputEvent { InputEvent(t: "fit", w: w, h: h) }
+
     static let ackType = "ack"
-    private static let control: Set<String> = ["ack", "idr", "rate", "target", "fit"]
-    private static let lastWins: Set<String> = ["idr", "rate", "target", "fit"]
+    /// Stream settings: the newest one counts, and sending it twice is harmless.
+    static let settings = ["target", "fit", "rate", "idr"]
+    private static let control = Set(settings + ["ack"])
+    /// These add up when they follow each other; each stays within what the PC takes in one event.
+    private static let adds: [String: Int] = ["scroll": 100, "wheel": 4000, "rel": 10_000]
+
+    /// What lets go of a pressed button or key; nil when e presses nothing.
+    static func release(of e: InputEvent) -> InputEvent? {
+        switch e.t {
+        case "down": return up(e.b ?? left)
+        case "keydown": return e.k.map(keyUp)
+        default: return nil
+        }
+    }
+
+    static func isRelease(_ e: InputEvent) -> Bool { e.t == "up" || e.t == "keyup" }
+
+    /// Text in pieces the PC takes (4096 bytes each).
+    static func texts(_ s: String) -> [InputEvent] {
+        var out: [InputEvent] = []
+        var piece = ""
+        var size = 0
+        for c in s {
+            let n = String(c).utf8.count
+            if size + n > maxText { out.append(text(piece)); piece = ""; size = 0 }
+            piece.append(c)
+            size += n
+        }
+        if !piece.isEmpty { out.append(text(piece)) }
+        return out
+    }
+
+    private static let maxText = 4000
 
     /// Not input: allowed in view-only sessions too (PROTOCOL 20.6).
     static func isControl(_ e: InputEvent) -> Bool { control.contains(e.t) }
 
-    /// Merges what can be merged without changing the outcome: moves keep the last, scrolls add up, texts join
-    /// (< 1000 characters), repeated idr / rate / target / fit keep the last. Everything else keeps its order.
+    /// Merges what can be merged without changing the outcome: moves keep the last, scrolls and relative moves add up,
+    /// texts join (< 1000 characters), repeated idr / rate / target / fit keep the last. Everything else keeps its
+    /// order.
     static func coalesce(_ events: [InputEvent]) -> [InputEvent] {
         var out: [InputEvent] = []
         for e in events {
-            guard let last = out.last else { out.append(e); continue }
-            if e.t == "move" && last.t == "move" {
+            guard let last = out.last, e.t == last.t else { out.append(e); continue }
+            if e.t == "move" || settings.contains(e.t) {
                 out[out.count - 1] = e
-            } else if e.t == "scroll" && last.t == "scroll" {
-                out[out.count - 1] = scroll((last.dy ?? 0) + (e.dy ?? 0), dx: (last.dx ?? 0) + (e.dx ?? 0))
-            } else if e.t == "text" && last.t == "text" && (last.s ?? "").count + (e.s ?? "").count < 1000 {
-                out[out.count - 1] = text((last.s ?? "") + (e.s ?? ""))
-            } else if e.t == last.t && lastWins.contains(e.t) {
-                out[out.count - 1] = e
+            } else if let limit = adds[e.t] {
+                func sum(_ a: Int?, _ b: Int?) -> Int { min(max((a ?? 0) + (b ?? 0), -limit), limit) }
+                out[out.count - 1].dx = sum(last.dx, e.dx)
+                out[out.count - 1].dy = sum(last.dy, e.dy)
+            } else if e.t == "text", let a = last.s, let b = e.s, a.count + b.count < 1000, a.utf8.count + b.utf8.count <= maxText {
+                out[out.count - 1] = text(a + b)
             } else {
                 out.append(e)
             }
         }
-        return out.filter { !($0.t == "scroll" && ($0.dx ?? 0) == 0 && ($0.dy ?? 0) == 0) }
-    }
-}
-
-/// Input waiting to be posted: events in order, merged on take, and only the newest ack, which rides at the end of
-/// every batch. Thread-safe (gestures push on the main thread, the stream reader pushes acks on its own).
-final class InputQueue: @unchecked Sendable {
-    private let lock = NSLock()
-    private var queue: [InputEvent] = []
-    private var ack: InputEvent?
-    private let max: Int
-
-    init(max: Int = 200) { self.max = max }
-
-    /// True when something was queued.
-    @discardableResult
-    func push(_ events: [InputEvent]) -> Bool {
-        lock.lock(); defer { lock.unlock() }
-        for e in events {
-            if e.t == ScreenEvents.ackType { ack = e } else { queue.append(e) }
-        }
-        return !events.isEmpty
-    }
-
-    /// The next batch; empty when nothing waits.
-    func take() -> [InputEvent] {
-        lock.lock(); defer { lock.unlock() }
-        let n = Swift.min(max, queue.count)
-        var out = ScreenEvents.coalesce(Array(queue.prefix(n)))
-        queue.removeFirst(n)
-        if let a = ack { out.append(a); ack = nil }
-        return out
-    }
-
-    func clear() {
-        lock.lock(); defer { lock.unlock() }
-        queue.removeAll()
-        ack = nil
+        return out.filter { !(adds[$0.t] != nil && ($0.dx ?? 0) == 0 && ($0.dy ?? 0) == 0) }
     }
 }
 
@@ -273,14 +328,24 @@ enum ScreenPaths {
 
     /// `GET /api/screen/stream?…&fmt=h264` (PROTOCOL 20.6). The picture never holds the pointer: the viewer draws it
     /// from the cursor records.
-    static func video(session: String, preset: VideoPreset, scale: Double, monitor: Int) -> String {
-        "/api/screen/stream?session=\(q(session))&fmt=h264&fps=\(preset.fps)&kbps=\(preset.kbps)&auto=\(preset.auto ? 1 : 0)" +
+    /// window: share that window instead of the monitor, resized to fit (PC pixels) when given.
+    /// Every stream asks to take over (`takeover=1`): after a network change the PC may still be sending the old one.
+    static func video(session: String, preset: VideoPreset, scale: Double, monitor: Int, window: String = "",
+                      fit: (w: Int, h: Int)? = nil) -> String {
+        var p = "/api/screen/stream?session=\(q(session))&fmt=h264&fps=\(preset.fps)&kbps=\(preset.kbps)&auto=\(preset.auto ? 1 : 0)" +
             "&scale=\(scaleText(scale))&monitor=\(monitor)"
+        if !window.isEmpty {
+            p += "&window=\(q(window))"
+            if let fit { p += "&fitw=\(fit.w)&fith=\(fit.h)" }
+        }
+        return p + takeover
     }
+
+    private static let takeover = "&takeover=1"
 
     /// `GET /api/screen/stream` as MJPEG (PROTOCOL 15); the PC draws its pointer into the picture.
     static func mjpeg(session: String, quality: ScreenQuality, monitor: Int) -> String {
-        "/api/screen/stream?monitor=\(monitor)&fps=\(quality.fps)&scale=\(scaleText(quality.scale))&q=\(quality.q)&session=\(q(session))"
+        "/api/screen/stream?monitor=\(monitor)&fps=\(quality.fps)&scale=\(scaleText(quality.scale))&q=\(quality.q)&session=\(q(session))\(takeover)"
     }
 
     static func input(session: String) -> String { "/api/screen/input?session=\(q(session))" }
@@ -336,6 +401,40 @@ extension AgentClient {
     /// One batch of input (and the newest frame ack). Not retried: a repeated click is not harmless.
     func screenInput(_ input: ScreenInput, session: String) async throws {
         let _: ActionResponse = try await send("POST", ScreenPaths.input(session: session), body: input, retry: false)
+    }
+
+    /// Lets go of the stream but keeps the session for a minute (PROTOCOL 20.6), so coming back to Orbit doesn't ask
+    /// the PC's user again. A PC older than 4.1.7 answers 404 and ends the session with the stream.
+    func releaseScreen(session: String) async throws {
+        let _: ActionResponse = try await send("POST", "/api/screen/release?session=\(ScreenPaths.q(session))", retry: false)
+    }
+
+    /// The windows the PC can share (PROTOCOL 20.6), checked: they come from another machine.
+    func screenWindows(session: String) async throws -> [ScreenWindow] {
+        let r: ScreenWindows = try await send("GET", "/api/screen/windows?session=\(ScreenPaths.q(session))")
+        return r.checked
+    }
+
+    /// Admin mode on or off for this session (PROTOCOL 48.4). Without a proof the PC answers 401 with a challenge for
+    /// the admin password, which isn't an error here.
+    func screenAdmin(session: String, on: Bool, proof: String? = nil) async throws -> ScreenAdminState {
+        try checkRoute()
+        let body = try JSONEncoder().encode(ScreenAdminRequest(on: on, proof: proof))
+        let req = try request("POST", "/api/screen/admin/session?session=\(ScreenPaths.q(session))", body: body)
+        let pc = name ?? host
+        let status: Int, data: Data
+        do {
+            (status, data) = try await forPrompt.transport.send(req) // the PC may start its screen helper first
+        } catch {
+            let kind = Self.classify(error)
+            throw APIError(message: pin == nil ? Self.networkText(error, kind: kind, pc: pc) : Self.lanText(error, kind: kind, pc: pc), kind: kind)
+        }
+        let state = try? JSONDecoder().decode(ScreenAdminState.self, from: data)
+        if (200..<300).contains(status), let state { return state }
+        if status == 401, let state, state.challenge != nil { return state }
+        var text = Self.explain(status, state?.error, pc: pc)
+        if status == 403, let n = state?.triesLeft { text += n == 1 ? " 1 try left." : " \(n) tries left." }
+        throw APIError(message: text, kind: .http(status))
     }
 
     /// The GET request of a stream (video or MJPEG), checked like every other request (`checkRoute`: Tailscale up for a

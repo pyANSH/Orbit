@@ -5,6 +5,7 @@ package platform
 import (
 	"image"
 	"math"
+	"time"
 )
 
 // Pure parts of macOS screen control (PROTOCOL 15, screen_darwin.go), untagged so Linux tests cover them: the
@@ -169,4 +170,29 @@ func macRectPixels(l macLayout, r macRect) image.Rectangle {
 	px := func(v, origin, scale float64, base int) int { return base + int(math.Round((v-origin)*scale)) }
 	return image.Rect(px(r.X, d.B.X, d.scaleX(), o.X), px(r.Y, d.B.Y, d.scaleY(), o.Y),
 		px(r.X+r.W, d.B.X, d.scaleX(), o.X), px(r.Y+r.H, d.B.Y, d.scaleY(), o.Y))
+}
+
+// macClicks counts presses that belong together. macOS doesn't count posted clicks itself: an app sees a double click
+// only when the second press says so (kCGMouseEventClickState), so two taps on a phone would stay two single clicks.
+type macClicks struct {
+	n   int // the last press's click state: 1, 2 (double click), 3 …
+	btn int
+	at  time.Time
+	p   macPoint
+}
+
+const (
+	macClickGap  = 500 * time.Millisecond // macOS's default double-click time
+	macClickNear = 5                      // points the pointer may have moved between the presses
+)
+
+// down notes a press of btn at p: one more of the same series, or the first of a new one.
+func (c *macClicks) down(btn int, p macPoint, now time.Time) {
+	near := math.Abs(p.X-c.p.X) <= macClickNear && math.Abs(p.Y-c.p.Y) <= macClickNear
+	if c.n > 0 && btn == c.btn && near && now.Sub(c.at) <= macClickGap {
+		c.n++
+	} else {
+		c.n = 1
+	}
+	c.btn, c.at, c.p = btn, now, p
 }

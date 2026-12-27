@@ -133,8 +133,9 @@ func (s *Server) screenInfo(w http.ResponseWriter, r *http.Request) {
 		Video    []string      `json:"video,omitempty"`
 		Windows  bool          `json:"windows,omitempty"`
 		Pipe     bool          `json:"pipe"`
-		Admin    bool          `json:"admin"` // admin mode is on here: control sessions may turn it on with the admin password (PROTOCOL 48.4)
-	}{Monitors: []monitorJSON{}, Pipe: true}
+		Wheel    int           `json:"wheel,omitempty"` // smooth scrolling: "wheel" units to a notch; absent = whole notches only
+		Admin    bool          `json:"admin"`           // admin mode is on here: control sessions may turn it on with the admin password (PROTOCOL 48.4)
+	}{Monitors: []monitorJSON{}, Pipe: true, Wheel: platform.FineWheelPerNotch}
 	if s.screenOn() == nil {
 		s.wakeForViewer(peerOf(r))
 		mons, err := s.opt.Screen.Monitors()
@@ -255,6 +256,7 @@ type screenSess struct {
 	keep      bool               // the running stream ends without ending the session (handed over)
 	idle      func() bool        // pending idle expiry
 	held      []platform.Key     // keys held down by keydown events (released when the session ends)
+	buttons   []string           // mouse buttons held down by down events (released when the session ends)
 	mic       context.CancelFunc // ends the remote mic stream into this PC (mic.go)
 	micGen    int
 	input     atomic.Int64       // UnixNano of the last remote input (wakes an idle tile stream)
@@ -262,6 +264,7 @@ type screenSess struct {
 	area      image.Rectangle    // what the video shows, desktop px (input x/y map onto it); empty = the monitor
 	window    uint64             // the shared window (0 = none)
 	restore   func()             // puts a fitted window back
+	fitted    uint64             // the window restore is for
 	pipe      context.CancelFunc // ends the input pipe (screen_pipe.go)
 	pipeGen   int
 	admin     bool // admin mode (PROTOCOL 48.4): capture and input through the elevated screen helper
@@ -400,10 +403,9 @@ func (s *Server) dropSession(st *screenState, hash string) {
 	if ss.restore != nil {
 		go ss.restore()
 	}
-	if len(ss.held) > 0 && !s.opt.Demo && !s.opt.DryRun {
-		// A viewer that vanished mid-shortcut must not leave Ctrl or Win stuck down.
-		keys := ss.held
-		go s.screenForSession(ss.admin, ss.hash).Input(platform.Monitor{}, []platform.InputEvent{{Kind: "keyup", Keys: keys}})
+	// A viewer that vanished mid-shortcut or mid-drag must not leave Ctrl, Win or a mouse button stuck down.
+	if ups := releases(ss.held, ss.buttons); len(ups) > 0 && !s.opt.Demo && !s.opt.DryRun {
+		go s.screenForSession(ss.admin, ss.hash).Input(platform.Monitor{}, ups)
 	}
 }
 
@@ -658,6 +660,7 @@ func (s *Server) screenStream(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, aerr.code, aerr.msg)
 		return
 	}
+	s.restoreOther(hash, vo.window)
 	if video && vo.monitor >= 0 { // the monitor the viewer last picked (PROTOCOL 20.6)
 		monitor = vo.monitor
 	}
@@ -951,6 +954,14 @@ func parseEvents(raw []rawEvent) ([]platform.InputEvent, error) {
 			if e.DX == 0 && e.DY == 0 {
 				continue
 			}
+		case "wheel": // smooth scrolling, only where info lists it (PROTOCOL 15)
+			if limit := 100 * float64(platform.FineWheelPerNotch); limit == 0 || math.Abs(r.DX) > limit || math.Abs(r.DY) > limit {
+				return nil, bad("wheel isn't supported here, or is more than 100 notches")
+			}
+			e.DX, e.DY = int(math.Round(r.DX)), int(math.Round(r.DY))
+			if e.DX == 0 && e.DY == 0 {
+				continue
+			}
 		case "text":
 			if r.S == "" || len(r.S) > maxText {
 				return nil, bad(fmt.Sprintf("text must be 1–%d bytes", maxText))
@@ -1038,7 +1049,8 @@ func pasteKeys(goos string) []platform.Key {
 
 // inject sends evs in order; a paste event puts its text on this PC's clipboard (without syncing it back out)
 // and presses Ctrl+V, so editors get the text in one piece instead of typed with auto-indent and auto-close.
-func (s *Server) inject(scr Screen, m platform.Monitor, evs []platform.InputEvent) error {
+// done = how many of evs were injected: all of them without an error.
+func (s *Server) inject(scr Screen, m platform.Monitor, evs []platform.InputEvent) (done int, err error) {
 	start := 0
 	for i, e := range evs {
 		if e.Kind != "paste" {
@@ -1046,22 +1058,24 @@ func (s *Server) inject(scr Screen, m platform.Monitor, evs []platform.InputEven
 		}
 		if i > start {
 			if err := scr.Input(m, evs[start:i]); err != nil {
-				return err
+				return start, err
 			}
 		}
 		start = i + 1
 		s.clip.remember(clipHash(e.Text))
 		if err := s.opt.Desktop.SetClipboard(e.Text); err != nil {
-			return fmt.Errorf("couldn't set the clipboard: %w", err)
+			return i, fmt.Errorf("couldn't set the clipboard: %w", err)
 		}
 		if err := scr.Input(m, []platform.InputEvent{{Kind: "key", Keys: ctrlV}}); err != nil {
-			return err
+			return i, err
 		}
 	}
 	if start < len(evs) {
-		return scr.Input(m, evs[start:])
+		if err := scr.Input(m, evs[start:]); err != nil {
+			return start, err
+		}
 	}
-	return nil
+	return len(evs), nil
 }
 
 // heldAfter is the set of keys still down after evs (keydown adds, keyup removes).
@@ -1079,6 +1093,33 @@ func heldAfter(held []platform.Key, evs []platform.InputEvent) []platform.Key {
 		}
 	}
 	return held
+}
+
+// buttonsAfter is the set of mouse buttons still down after evs.
+func buttonsAfter(held []string, evs []platform.InputEvent) []string {
+	for _, e := range evs {
+		switch e.Kind {
+		case "down":
+			if !slices.Contains(held, e.Button) {
+				held = append(held, e.Button)
+			}
+		case "up", "click": // a click ends with the button up
+			held = slices.DeleteFunc(held, func(b string) bool { return b == e.Button })
+		}
+	}
+	return held
+}
+
+// releases lets go of keys and mouse buttons.
+func releases(keys []platform.Key, buttons []string) []platform.InputEvent {
+	var ups []platform.InputEvent
+	for _, b := range buttons {
+		ups = append(ups, platform.InputEvent{Kind: "up", Button: b})
+	}
+	if len(keys) > 0 {
+		ups = append(ups, platform.InputEvent{Kind: "keyup", Keys: keys})
+	}
+	return ups
 }
 
 // ---- proxy (dashboard → another agent) -----------------------------------------------------------------

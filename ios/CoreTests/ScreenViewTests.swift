@@ -49,11 +49,23 @@ final class ScreenViewTests: XCTestCase {
         XCTAssertEqual(px, 360, accuracy: 1e-9)
     }
 
-    func testScrollNotches() {
-        var s = ScrollNotches(pointsPerNotch: 24)
-        XCTAssertEqual(s.add(10), 0)
-        XCTAssertEqual(s.add(40), 2)
-        XCTAssertEqual(s.add(-30), -1)
+    /// The keyboard in landscape: the picture keeps its size, and the part with the pointer stays in view.
+    func testKeyboardKeepsThePictureSize() {
+        var l = PictureLayout(viewW: 700, viewH: 370, picW: 1920, picH: 1080)
+        let before = l.shown
+        l.viewH = 150
+        l.fullH = 370
+        l.clamp()
+        XCTAssertEqual(l.shown.w, before.w, accuracy: 1e-9)
+        XCTAssertTrue(l.isCropped)
+        l.follow(0.5, 0.95)
+        XCTAssertLessThanOrEqual(l.viewPoint(0.5, 0.95).1, 150)
+        l.follow(0.5, 0.02)
+        XCTAssertGreaterThanOrEqual(l.viewPoint(0.5, 0.02).1, 0)
+        l.viewH = 370
+        l.fullH = 0
+        l.clamp()
+        XCTAssertEqual(l.shown, before)
     }
 
     func testStickyMods() {
@@ -68,5 +80,13 @@ final class ScreenViewTests: XCTestCase {
         XCTAssertEqual(m.wrap([ScreenEvents.click()]), [ScreenEvents.keyDown("ctrl"), ScreenEvents.click(), ScreenEvents.keyUp("ctrl")])
         m.tap("ctrl") // off
         XCTAssertEqual(m.typed("hi\nyo"), [ScreenEvents.text("hi"), ScreenEvents.key("enter"), ScreenEvents.text("yo")])
+    }
+
+    func testAKeyboardsModifiersWrapAClick() {
+        var m = StickyMods()
+        m.tap("alt")
+        XCTAssertEqual(m.wrap([ScreenEvents.click()], also: ["ctrl", "alt"]),
+                       [ScreenEvents.keyDown("ctrl"), ScreenEvents.keyDown("alt"), ScreenEvents.click(), ScreenEvents.keyUp("alt"), ScreenEvents.keyUp("ctrl")])
+        XCTAssertEqual(m.wrap([ScreenEvents.click()]), [ScreenEvents.click()], "used up")
     }
 }

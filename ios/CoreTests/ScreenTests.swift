@@ -72,9 +72,9 @@ final class ScreenTests: XCTestCase {
         XCTAssertEqual(VideoPreset.autoScale(phoneLongPx: 800, sourceLongPx: 7680), 0.25)
         XCTAssertEqual(VideoPreset.named("nope").id, "auto")
         XCTAssertEqual(ScreenPaths.video(session: "a b", preset: VideoPreset.named("saver"), scale: 0.5, monitor: 1),
-                       "/api/screen/stream?session=a%20b&fmt=h264&fps=15&kbps=1000&auto=0&scale=0.50&monitor=1")
+                       "/api/screen/stream?session=a%20b&fmt=h264&fps=15&kbps=1000&auto=0&scale=0.50&monitor=1&takeover=1")
         XCTAssertEqual(ScreenPaths.mjpeg(session: "s1", quality: ScreenQuality.named(nil), monitor: 0),
-                       "/api/screen/stream?monitor=0&fps=10&scale=0.60&q=65&session=s1")
+                       "/api/screen/stream?monitor=0&fps=10&scale=0.60&q=65&session=s1&takeover=1")
         XCTAssertEqual(ScreenPaths.scaleText(1), "1")
         XCTAssertEqual(ScreenPaths.headerSafe(" Ana’s iPhone "), "Ana%E2%80%99s%20iPhone")
     }

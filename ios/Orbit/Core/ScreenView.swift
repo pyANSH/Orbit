@@ -17,13 +17,16 @@ struct PictureLayout: Equatable {
     var zoom: Double = 1
     var offX: Double = 0
     var offY: Double = 0
+    /// While the keyboard is open in landscape: the view's height without it. The picture keeps that size (it would
+    /// shrink to a stamp) and the view shows the part with the pointer.
+    var fullH: Double = 0
 
     static let maxZoom = 5.0
 
     /// The picture fitted into the view at zoom 1, centred.
     var fit: Rect {
         guard viewW > 0, viewH > 0, picW > 0, picH > 0 else { return Rect(x: 0, y: 0, w: viewW, h: viewH) }
-        let s = min(viewW / picW, viewH / picH)
+        let s = min(viewW / picW, max(viewH, fullH) / picH)
         let w = picW * s, h = picH * s
         return Rect(x: (viewW - w) / 2, y: (viewH - h) / 2, w: w, h: h)
     }
@@ -74,10 +77,14 @@ struct PictureLayout: Equatable {
         offY = h <= viewH ? (viewH - h) / 2 - f.y : min(max(offY, viewH - h - f.y), -f.y)
     }
 
+    /// The picture is larger than the view (zoomed in, or the keyboard covers part of it).
+    var isCropped: Bool { shown.w > viewW + 0.5 || shown.h > viewH + 0.5 }
+
     /// Moves a zoomed view just enough that a picture position (the trackpad pointer) stays inside it, margin
     /// points from the edge.
     mutating func follow(_ x: Double, _ y: Double, margin: Double = 40) {
-        guard zoom > 1 else { return }
+        guard isCropped else { return }
+        let margin = min(margin, viewW / 4, viewH / 4)
         let (px, py) = viewPoint(x, y)
         if px < margin { offX += margin - px } else if px > viewW - margin { offX -= px - (viewW - margin) }
         if py < margin { offY += margin - py } else if py > viewH - margin { offY -= py - (viewH - margin) }
@@ -91,29 +98,12 @@ struct PictureLayout: Equatable {
     }
 }
 
-/// Wheel notches from finger movement: fingers down = wheel up, like natural scrolling.
-struct ScrollNotches {
-    var pointsPerNotch: Double = 24
-    private var acc = 0.0
-
-    init(pointsPerNotch: Double = 24) { self.pointsPerNotch = pointsPerNotch }
-
-    mutating func add(_ dy: Double) -> Int {
-        acc += dy
-        let n = Int(acc / pointsPerNotch)
-        acc -= Double(n) * pointsPerNotch
-        return n
-    }
-
-    mutating func reset() { acc = 0 }
-}
-
 /// Sticky modifiers of the keyboard panel: a tap holds one for the next key, a second tap locks it, a third lets
 /// go.
 struct StickyMods: Equatable {
     private(set) var state: [String: Int] = [:] // key name → 1 once, 2 locked
 
-    var active: [String] { ScreenEvents.modifiers.map { $0.1 }.filter { (state[$0] ?? 0) > 0 } }
+    var active: [String] { ScreenEvents.modOrder.filter { (state[$0] ?? 0) > 0 } }
 
     func level(_ k: String) -> Int { state[k] ?? 0 }
 
@@ -125,9 +115,10 @@ struct StickyMods: Equatable {
     /// Drops the one-shot modifiers after a key, character or click used them.
     mutating func consume() { state = state.filter { $0.value == 2 } }
 
-    /// events wrapped in keydown / keyup of the active modifiers (Ctrl+click, Shift+click), using them up.
-    mutating func wrap(_ events: [InputEvent]) -> [InputEvent] {
-        let m = active
+    /// events wrapped in keydown / keyup of the active modifiers (Ctrl+click, Shift+click), using them up. also: those
+    /// held on a connected keyboard.
+    mutating func wrap(_ events: [InputEvent], also: Set<String> = []) -> [InputEvent] {
+        let m = ScreenEvents.modOrder.filter { active.contains($0) || also.contains($0) }
         guard !m.isEmpty else { return events }
         consume()
         return m.map(ScreenEvents.keyDown) + events + m.reversed().map(ScreenEvents.keyUp)
@@ -143,7 +134,7 @@ struct StickyMods: Equatable {
                 if let k = ScreenEvents.comboKey(c) {
                     out.append(ScreenEvents.key(ScreenEvents.combo(m, k, upper: c.isUppercase)))
                 } else {
-                    out.append(ScreenEvents.text(String(c)))
+                    out += ScreenEvents.texts(String(c))
                 }
             }
             consume()
@@ -153,13 +144,14 @@ struct StickyMods: Equatable {
         var run = ""
         for c in s {
             if c == "\n" || c == "\r" {
-                if !run.isEmpty { out.append(ScreenEvents.text(run)); run = "" }
+                out += ScreenEvents.texts(run)
+                run = ""
                 out.append(ScreenEvents.key("enter"))
             } else {
                 run.append(c)
             }
         }
-        if !run.isEmpty { out.append(ScreenEvents.text(run)) }
+        out += ScreenEvents.texts(run)
         return out
     }
 

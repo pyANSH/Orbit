@@ -29,6 +29,12 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   what you have: your pairings, permissions, notes and settings stay. The `orbit` command, the wake word
   (“Orbit, pause”), your data folders and `Orbit.exe` / `Orbit.app` on your PC or Mac keep their names, so your
   agents' settings and your shortcuts keep working.
+- **Control your PC from your iPhone, made over.** The screen turns to landscape, with a Rotate button that also works
+  when rotation is locked. The pointer is precise when your finger is slow and crosses the screen when it is fast, a long
+  drag goes on with a second finger, and scrolling is smooth and glides. Change the speeds under More → *Control settings*.
+  The keyboard takes any language, swipe typing, dictation and a keyboard connected to the iPhone, and has a Mac's own
+  keys when you control a Mac. Share one window instead of the whole screen, answer admin prompts with Admin mode, and
+  come back within a minute without your PC asking again. Smooth scrolling needs this version on the PC too.
 - **Your phone or laptop is your PC's webcam.** A Teams, Meet or Zoom call on your Windows PC can show your phone's
   camera (*Use as PC webcam* in the Android app) or your Windows laptop's camera (*Use this PC's camera on …*, also in the
   toolbar while you control that PC), over your home network or Tailscale. Pick “OBS Virtual Camera” in the call app.
@@ -263,6 +269,11 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 
 ### Fixed
 
+- **iPhone: Remote control and the basic screen stream work.** The iPhone couldn't read that stream and said
+  "Unexpected stream". PCs without video, Admin mode and Remote control use it.
+- **Remote control no longer leaves a mouse button or key pressed on your PC** when the connection drops in the middle of
+  a drag. Two taps on a Mac are a double click there. A window sized to your phone goes back to its old size as soon as
+  you view something else.
 - **iPhone: nothing gets lost when a connection drops or the app closes.** Unsaved note edits, screenshots waiting to
   go to a PC, files still coming and what your PCs sent stay until they are done. A scene that failed says so, one that
   now shuts a PC down asks first, the remote screen moves between home Wi-Fi and Tailscale, and copying something a PC

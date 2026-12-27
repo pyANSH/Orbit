@@ -669,6 +669,28 @@ func TestVideoInputBlocked(t *testing.T) {
 	}
 }
 
+// A fitted window is put back when the session's next stream shows something else, not when it shows it again.
+func TestVideoRestoreOnNextStream(t *testing.T) {
+	f, fv, srv, _ := videoEnv(t)
+	w := as(phonePeer, f.srv.screenSession, "POST", "/api/screen/session", `{"monitor":0,"control":false}`, nil)
+	var out struct{ Session string }
+	json.Unmarshal(w.Body.Bytes(), &out)
+	restored := func() int { fv.vmu.Lock(); defer fv.vmu.Unlock(); return fv.restored }
+	for i, c := range []struct {
+		query string
+		want  int
+	}{{"fmt=h264&window=abc&fitw=50&fith=40", 0}, {"fmt=h264&window=abc", 0}, {"fmt=tiles", 1}} {
+		resp, err := http.Get(srv.URL + "/api/screen/stream?takeover=1&session=" + out.Session + "&" + c.query)
+		if err != nil || resp.StatusCode != 200 {
+			t.Fatalf("stream %d: %v %v", i, resp, err)
+		}
+		defer resp.Body.Close()
+		if n := restored(); n != c.want {
+			t.Fatalf("stream %d: restored %d times, want %d", i, n, c.want)
+		}
+	}
+}
+
 // A view-only session may send acks and rate changes but no input; a fitted window is put back at the end.
 func TestVideoViewOnlyAndRestore(t *testing.T) {
 	f, fv, srv, _ := videoEnv(t)

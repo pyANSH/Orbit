@@ -67,6 +67,14 @@ final class StreamReader: NSObject, URLSessionDataDelegate, @unchecked Sendable 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
                     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
         status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        // URLSession takes a multipart/x-mixed-replace body apart by itself: a response like this one for each part, then
+        // only the part's bytes. The parser reads the stream as the PC sends it, so the part gets its header back.
+        if status == 200, response.mimeType?.hasPrefix("image/") == true, !isCancelled,
+           !onData(Data("--frame\r\nContent-Length: \(response.expectedContentLength)\r\n\r\n".utf8)) {
+            completionHandler(.cancel)
+            cancel()
+            return
+        }
         completionHandler(status == 200 ? .allow : .cancel)
     }
 

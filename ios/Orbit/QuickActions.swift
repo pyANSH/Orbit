@@ -12,6 +12,11 @@ final class OrbitAppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
+    /// Portrait, except while a PC's screen is open (Screen/ScreenOrientation.swift).
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        MainActor.assumeIsolated { ScreenOrientation.allowed }
+    }
+
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         Task { @MainActor in PushCenter.shared.gotToken(deviceToken) }
     }
