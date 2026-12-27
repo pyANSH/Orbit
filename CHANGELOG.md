@@ -34,7 +34,7 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   drag goes on with a second finger, and scrolling is smooth and glides. Change the speeds under More → *Control settings*.
   The keyboard takes any language, swipe typing, dictation and a keyboard connected to the iPhone, and has a Mac's own
   keys when you control a Mac. Share one window instead of the whole screen, answer admin prompts with Admin mode, and
-  come back within a minute without your PC asking again. Smooth scrolling needs this version on the PC too.
+  come back within a minute without your PC asking again. The PC's page then shows the last picture of its screen. Smooth scrolling needs this version on the PC too.
 - **Your phone or laptop is your PC's webcam.** A Teams, Meet or Zoom call on your Windows PC can show your phone's
   camera (*Use as PC webcam* in the Android app) or your Windows laptop's camera (*Use this PC's camera on …*, also in the
   toolbar while you control that PC), over your home network or Tailscale. Pick “OBS Virtual Camera” in the call app.

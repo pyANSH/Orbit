@@ -9,26 +9,34 @@ struct MiniPlayer: View {
 
     var body: some View {
         if let m = device.media {
-            Button(action: open) {
-                HStack(spacing: 10) {
-                    Cover(device: device, media: m, size: 30)
-                    VStack(alignment: .leading, spacing: 0) {
-                        // Beside the shrunken tab bar the title has both lines.
-                        if placement == .inline {
-                            Text(m.heading).font(.footnote.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
-                        } else {
-                            Text(m.heading).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                            Text("on \(device.name)").font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
+            // Beside the shrunken tab bar the title gets the whole width and both lines.
+            let inline = placement == .inline
+            HStack(spacing: 4) {
+                Button(action: open) {
+                    HStack(spacing: 10) {
+                        Cover(device: device, media: m, size: 30)
+                        VStack(alignment: .leading, spacing: 0) {
+                            if inline {
+                                Text(m.heading).font(.footnote.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
+                            } else {
+                                Text(m.heading).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                                Text("on \(device.name)").font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
+                            }
                         }
+                        Spacer(minLength: 0)
                     }
-                    Spacer(minLength: 0)
+                    .contentShape(.rect)
                 }
-                .padding(.horizontal, 12)
-                .contentShape(.rect)
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(m.line.isEmpty ? m.heading : m.line), on \(device.name)")
+                .accessibilityHint("Opens the player")
+                if !inline {
+                    MediaButton(key: .playPause, device: device)
+                    MediaButton(key: .next, device: device)
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(m.line.isEmpty ? m.heading : m.line), on \(device.name)")
-            .accessibilityHint("Opens the player")
+            .padding(.leading, 12)
+            .padding(.trailing, inline ? 12 : 4)
         }
     }
 }

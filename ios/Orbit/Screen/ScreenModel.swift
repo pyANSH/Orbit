@@ -240,6 +240,7 @@ final class ScreenModel: ObservableObject {
     /// minute.
     func pause() {
         guard running else { return }
+        keepPicture()
         running = false
         streamGen += 1
         retry?.cancel()
@@ -277,6 +278,7 @@ final class ScreenModel: ObservableObject {
 
     func close() {
         guard !closed else { return }
+        if running { keepPicture() }
         running = false
         closed = true
         streamGen += 1
@@ -296,6 +298,14 @@ final class ScreenModel: ObservableObject {
             await sender?.finish()
             reader?.cancel()
         }
+    }
+
+    /// The whole screen as it is now becomes the picture on the PC's page. Not a shared window, which isn't the PC's
+    /// screen, and nothing of Admin mode or a locked PC.
+    private func keepPicture() {
+        guard !remote, phase == .live, !waitingForPicture, !locked, !admin, window == nil, switching == nil,
+              let shown = canvas?.shownPicture() else { return }
+        ScreenPictures.shared.save(shown, for: deviceId)
     }
 
     @discardableResult

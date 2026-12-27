@@ -6,11 +6,15 @@ import SwiftUI
 struct PCPage: View {
     @EnvironmentObject private var store: Store
     @Environment(\.controlsHeight) private var controlsHeight
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isSceneCaptured) private var captured
     let id: String
 
     var body: some View {
         let device = store.devices.first { $0.id == id }
-        let picture = device.flatMap { store.isPaired($0) ? ScreenPictures.shared.picture(for: $0.id) : nil }
+        // Like the screen itself (PCScreenView): not in the app switcher's picture, a recording or a mirrored screen.
+        let hidden = scenePhase != .active || captured
+        let picture = device.flatMap { store.isPaired($0) && !hidden ? ScreenPictures.shared.picture(for: $0.id) : nil }
         ScrollView {
             if let device { content(device, picture) }
         }

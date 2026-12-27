@@ -2,6 +2,7 @@
 import AVFoundation
 import SwiftUI
 import UIKit
+import VideoToolbox
 
 /// The PC's picture with pinch zoom, and the fingers that become its mouse (Core/TouchGestures.swift: which gesture is
 /// which; Core/PointerMotion.swift: how fast the pointer goes). Remote control has no picture: the whole view is a
@@ -136,6 +137,15 @@ final class ScreenCanvasView: UIView {
         imageLayer.contents = image
         CATransaction.commit()
         setPicture(w: image.width, h: image.height)
+    }
+
+    /// What is shown now, video or image; nil before the first picture.
+    func shownPicture() -> CGImage? {
+        guard let videoLayer else { return imageLayer.contents.map { $0 as! CGImage } } // only showImage sets it
+        guard let frame = videoLayer.sampleBufferRenderer.displayedPixelBuffer() else { return nil }
+        var image: CGImage?
+        VTCreateCGImageFromCVPixelBuffer(frame, options: nil, imageOut: &image)
+        return image
     }
 
     /// The picture's size (from a video config or an image); keeps the zoom.
