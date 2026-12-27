@@ -65,14 +65,14 @@ struct DeviceStateLine: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             StateDot(color: store.stateColor(device))
-            Text("\(Text(store.line(device)))\(battery)")
+            Text("\(Text(store.line(device)))\(Self.battery(device).map { Text("  \($0)") } ?? Text(verbatim: ""))")
         }
         .font(.subheadline)
         .foregroundStyle(Palette.muted)
     }
 
-    private var battery: Text {
-        guard let level = DeviceStatus.level(device) else { return Text(verbatim: "") }
+    static func battery(_ device: Device) -> Text? {
+        guard let level = DeviceStatus.level(device) else { return nil }
         let charging = DeviceStatus.charging(device)
         let color: Color
         switch DeviceStatus.here(device) ? DeviceStatus.batteryTone(level, charging: charging) : .normal {
@@ -80,7 +80,7 @@ struct DeviceStateLine: View {
         case .warn: color = Palette.warn
         case .low: color = Palette.danger
         }
-        return Text("  \(Image(systemName: Self.symbol(level, charging: charging))) \(level)%").foregroundStyle(color)
+        return Text("\(Image(systemName: symbol(level, charging: charging))) \(level)%").foregroundStyle(color)
     }
 
     private static func symbol(_ level: Int, charging: Bool) -> String {

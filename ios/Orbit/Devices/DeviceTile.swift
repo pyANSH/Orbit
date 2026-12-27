@@ -57,23 +57,23 @@ struct DeviceTile: View {
     }
 }
 
-/// The devices that aren't the main PC: those with a picture as tiles, two in a row, and what belongs to them in rows
-/// below.
+/// The devices that aren't the main PC: those with a picture as tiles, two in a row, the others in rows, then the
+/// accessories of all of them.
 struct DeviceGrid: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let groups: [DeviceArrangement.Group]
 
     var body: some View {
         let tiles = groups.map(\.device).filter { DeviceForm.of(kind: $0.kind, look: nil) != nil }
-        let rows = groups.flatMap { g in (tiles.contains(g.device) ? [] : [g.device]) + g.accessories }
+        let rows = groups.map(\.device).filter { !tiles.contains($0) }
+        let accessories = groups.flatMap(\.accessories)
         if !tiles.isEmpty {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Metrics.gap), count: typeSize.isAccessibilitySize ? 1 : 2),
                       spacing: Metrics.gap) {
                 ForEach(tiles) { DeviceTile(device: $0) }
             }
         }
-        if !rows.isEmpty {
-            Panel { PanelRows(items: rows) { DeviceListRow(device: $0) } }
-        }
+        if !rows.isEmpty { Panel { PanelRows(items: rows) { DeviceListRow(device: $0) } } }
+        if !accessories.isEmpty { Panel { AccessoryShelfView(devices: accessories) } }
     }
 }

@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
 
-/// The Search tab. Its field belongs to the tab view (RootView, AppRouter.query).
+/// The Search tab. The field is its own: on the tab view, iOS 27.4 also puts it under the title of the other tabs.
 struct SearchTab: View {
-    static let prompt = "Devices, actions and notes"
-
     @Environment(AppRouter.self) private var router
 
     var body: some View {
@@ -12,6 +10,7 @@ struct SearchTab: View {
         NavigationStack(path: $router.searchPath) {
             SearchView().notesPages()
         }
+        .searchable(text: $router.query, prompt: "Devices, actions and notes")
         .environment(\.notesTab, .search)
     }
 }

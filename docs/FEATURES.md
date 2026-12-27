@@ -838,6 +838,9 @@ Features (those that need an iOS permission start off).
 - Devices drawn as what they are (laptop, tower, all-in-one, mini, server) with their wallpaper on the screen. Change
   the drawing or set a photo from the PC's page (*Change its picture*); the photo's background is cut away on the
   iPhone. An AI agent on the PC can set it too ([PROTOCOL 69](PROTOCOL.md)) [iPhone]
+- Accessories drawn as what they are, told from their name and kind (AirPods, AirPods Pro, AirPods Max, mice, keyboards,
+  controllers and more), side by side with name and battery; those not connected are behind one row. *Change its
+  picture* on an accessory's page chooses another drawing or a photo, kept on that iPhone [iPhone]
 - Battery, actions, media and volume, scenes, Send (text, links, files), Files, Notes, Meetings, AI agents'
   questions, the PC's screen, the phone as a PC microphone, Turn Orbithread off, widgets and the share sheet [iPhone]
 - AI agents' questions: what is being approved, Allow and Deny or the options, Reply, and when it expires; a question

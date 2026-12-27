@@ -63,13 +63,14 @@ enum DeviceOffer {
 
     private static func listsScreen(_ d: Device) -> Bool { (d.actions ?? []).contains("screen") }
 
-    /// What else a PC does from its page.
+    /// What else a device does from its page.
     enum Link: String, CaseIterable, Identifiable {
         case files, commands, smartHome, microphone, remote, look
         var id: String { rawValue }
     }
 
     static func links(_ d: Device, paired: Bool, reachable: Bool) -> [Link] {
+        if d.isAccessory && !d.isAgent { return [.look] } // its drawing is chosen on this iPhone
         guard paired, reachable, d.isAgent, d.isOnline else { return [] }
         return Link.allCases.filter { l in
             switch l {

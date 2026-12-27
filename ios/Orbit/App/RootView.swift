@@ -129,7 +129,6 @@ struct MainTabs: View {
             }
             Tab(value: AppRouter.Tab.search, role: .search) { SearchTab() }
         }
-        .searchable(text: $router.query, prompt: SearchTab.prompt)
         .tabViewSearchActivation(.searchTabSelection)
         .tabBarMinimizeBehavior(.onScrollDown)
         .tabViewBottomAccessory(isEnabled: store.player != nil && !router.showsDevicePage) {

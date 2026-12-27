@@ -31,7 +31,7 @@ struct PCPage: View {
             PCPageTop(device: d, picture: picture)
             if DeviceStatus.pending(d) != nil { AttentionPanel(item: .pending(d)) }
             if !accessories.isEmpty {
-                Panel { PanelRows(items: accessories) { DeviceListRow(device: $0) } }
+                Panel { AccessoryShelfView(devices: accessories) }
             }
         }
         .padding(.horizontal, Metrics.margin)

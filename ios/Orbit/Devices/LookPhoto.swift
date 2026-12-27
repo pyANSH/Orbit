@@ -14,7 +14,7 @@ enum LookPhoto {
     static func prepare(_ data: Data) async -> Ready? {
         guard let photo = scaled(data) else { return nil }
         // One that has no background already, such as a maker's picture, is used as it is.
-        let cut = hasAlpha(photo) ? photo : cutOut(photo)
+        let cut = hasAlpha(photo) ? trimmed(photo) : cutOut(photo)
         let image = cut ?? photo
         let type: UTType = cut == nil ? .jpeg : .png
         let out = NSMutableData()
@@ -29,6 +29,23 @@ enum LookPhoto {
         case .first, .last, .premultipliedFirst, .premultipliedLast: true
         default: false
         }
+    }
+
+    /// Without the see-through margin around the device, which would make it look small.
+    private static func trimmed(_ image: CGImage) -> CGImage {
+        let w = image.width, h = image.height
+        var alpha = [UInt8](repeating: 0, count: w * h)
+        guard let c = CGContext(data: &alpha, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(),
+                                bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue) else { return image }
+        c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        var left = w, right = -1, top = h, bottom = -1
+        for y in 0..<h {
+            for x in 0..<w where alpha[y * w + x] > 12 {
+                left = min(left, x); right = max(right, x); top = min(top, y); bottom = max(bottom, y)
+            }
+        }
+        guard right >= left else { return image }
+        return image.cropping(to: CGRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1)) ?? image
     }
 
     /// Upright and at most 1600 px, read without decoding the whole photo first.

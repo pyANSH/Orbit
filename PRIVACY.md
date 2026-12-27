@@ -66,6 +66,7 @@ last picture for up to 7 days, to show on that PC's page. To draw your devices i
 wallpaper and of the picture you or an agent set for it; a photo you choose is cut out on the iPhone and sent only to
 that PC. All of this stays on the iPhone. The Inbox and the pictures are left out of its backup; the short list for
 Search is in it. Removing a PC deletes its pictures and what it sent from the Inbox; files you saved stay in Files. A
+photo you choose for an accessory stays on the iPhone until you remove it or the app. A
 PC shows its wallpaper only to devices you paired with it, and you can turn that off on the PC.
 
 What one of your devices shares with another goes only to the devices you paired yourself, and only for the

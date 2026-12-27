@@ -10,7 +10,11 @@ struct DeviceFace: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: device.symbol).font(.title3).frame(width: Metrics.rowIcon)
+            if device.isAccessory {
+                AccessoryPicture(device: device).frame(width: Metrics.rowIcon)
+            } else {
+                Image(systemName: device.symbol).font(.title3).frame(width: Metrics.rowIcon)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(device.name)
                 DeviceStateLine(device: device)

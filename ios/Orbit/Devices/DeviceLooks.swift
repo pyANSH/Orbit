@@ -99,7 +99,7 @@ final class DeviceLooks {
     }
 
     /// Decoded here, away from the main thread, and no bigger than it can be shown.
-    private nonisolated static func decode(_ data: Data) async -> LookImage? {
+    nonisolated static func decode(_ data: Data) async -> LookImage? {
         guard let full = UIImage(data: data), full.size.width > 0, full.size.height > 0 else { return nil }
         let scale = min(1, 1600 / max(full.size.width, full.size.height))
         let size = CGSize(width: max(1, full.size.width * scale), height: max(1, full.size.height * scale))

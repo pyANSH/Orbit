@@ -41,9 +41,9 @@ struct MainPCPanel: View {
                 ActionMenuItems(device: d, plain: actions.filter { !Actions.destructive.contains($0) },
                                 destructive: actions.filter(Actions.destructive.contains), asking: $asking)
             }
-            ForEach(group.accessories) { a in
-                RowDivider()
-                DeviceListRow(device: a)
+            if !group.accessories.isEmpty {
+                Rectangle().fill(Palette.line).frame(height: 0.5)
+                AccessoryShelfView(devices: group.accessories)
             }
         }
         .asksFirst($asking)

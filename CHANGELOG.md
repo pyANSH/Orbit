@@ -18,6 +18,9 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   mini PC or a server) with its wallpaper on the screen. Pick another drawing or your own photo on its page or in its
   Settings, or ask an AI agent on that PC to set one. The wallpaper goes only to devices paired with that PC. To stop
   that, turn off Settings → General → *Show this PC's wallpaper on your other devices* there.
+- **Accessories have pictures on the iPhone too.** AirPods Max, AirPods Pro, a mouse, a keyboard and others each have their
+  own drawing, side by side under their PC with name and battery. Those not connected wait behind one row. Choose
+  another drawing or your own photo on an accessory's page.
 - **Orbit is now called Orbithread.** The apps, the installers and the downloads have the new name. Install it over
   what you have: your pairings, permissions, notes and settings stay. The `orbit` command, the wake word
   (“Orbit, pause”), your data folders and `Orbit.exe` / `Orbit.app` on your PC or Mac keep their names, so your
