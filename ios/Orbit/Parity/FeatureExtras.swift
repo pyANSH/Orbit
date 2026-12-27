@@ -22,7 +22,7 @@ struct FeatureExtras: View {
             }
         case "remote", "commands", "home":
             Section {
-                Text(id == "remote" ? "Open a PC’s page and tap Remote: drag to move its pointer, tap to click, two fingers to scroll, and type with this iPhone’s keyboard."
+                Text(id == "remote" ? "Open a PC’s page and tap Trackpad and keyboard: drag to move its pointer, tap to click, two fingers to scroll, and type with this iPhone’s keyboard."
                      : id == "commands" ? "A PC’s page shows Commands when that PC has saved commands for phones (Orbithread on the PC, Settings → Commands)."
                      : "A PC’s page shows Home when that PC has Home on and lets this iPhone use it.")
                     .foregroundStyle(.secondary)

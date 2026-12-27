@@ -28,8 +28,9 @@ packages. It has no analytics, ads or crash reporting of its own.
 | Calendar | With Calendar on: the next 24 hours of events go to the user's paired PCs | No: to the user's own PCs |
 | Photos (screenshots) | With *Screenshots to your PCs* on: new screenshots go to the PC the user chose | No: to the user's own PC |
 | Clipboard text | With clipboard sync on, while Orbithread is open | No: to the user's own PCs |
+| A photo chosen as a device's picture | Its background is removed on the iPhone, then it goes to that PC | No: to the user's own PC |
 | Files and links the user sends | To the PC the user picks | No: to the user's own PC |
-| What the PCs sent (Inbox, 30 days), the actions run last, the last picture of a PC's screen (7 days) | Kept on the iPhone only | No: on the iPhone |
+| What the PCs sent (Inbox, 30 days), what was opened from Search (30 days), the last picture of a PC's screen (7 days), a small copy of each PC's wallpaper and picture | Kept on the iPhone only | No: on the iPhone |
 | Battery level | To the user's paired PCs | No: to the user's own PCs |
 | Push tokens (notifications, and calls if turned on), pair addresses | With *Notifications while closed* on: to the push relay the user typed, which passes sealed pushes to Apple | See below |
 | Crash reports | Apple passes them on only if the user shares analytics with developers, or in TestFlight | See below |

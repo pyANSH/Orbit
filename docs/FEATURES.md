@@ -831,6 +831,9 @@ Features (those that need an iOS permission start off).
   in one list (text, links, files, agents' questions), with a filter. Notes: notes and meetings. Search: devices, notes
   and actions by name, such as "lock" and a PC's name. The player sits above the tab bar while a PC plays [iPhone]
 - A PC's page: its state and last screen picture on top, its controls in a sheet that pulls up [iPhone]
+- Devices drawn as what they are (laptop, tower, all-in-one, mini, server) with their wallpaper on the screen. Change
+  the drawing or set a photo from the PC's page (*Change its picture*); the photo's background is cut away on the
+  iPhone. An AI agent on the PC can set it too ([PROTOCOL 69](PROTOCOL.md)) [iPhone]
 - Battery, actions, media and volume, scenes, Send (text, links, files), Files, Notes, Meetings, AI agents'
   questions, the PC's screen, the phone as a PC microphone, Turn Orbithread off, widgets and the share sheet [iPhone]
 - AI agents' questions: what is being approved, Allow and Deny or the options, Reply, and when it expires; a question
@@ -843,7 +846,7 @@ Features (those that need an iOS permission start off).
 - Clipboard sync (opt-in): what you copy goes to your devices when you come back to Orbithread and while it is open; what
   they copy lands on the iPhone's clipboard while it is open (no tap, never sent back, password managers' secrets
   skipped). "Allow Paste" each time unless Settings → Orbithread → Paste from Other Apps is Allow ([PROTOCOL 15](PROTOCOL.md)) [iPhone]
-- Remote control: a PC's page → Remote, a trackpad and keyboard without the picture (a 1 fps keep-alive stream
+- Remote control: a PC's page → Trackpad and keyboard, a trackpad and keyboard without the picture (a 1 fps keep-alive stream
   the iPhone throws away keeps the session) [iPhone]
 - Commands: a PC's page → Commands when that PC saved some for phones; one tap for those marked safe, a confirm for
   the others, the output and Stop ([PROTOCOL 57](PROTOCOL.md)) [iPhone]
