@@ -174,7 +174,9 @@ private struct SmartCameraLine: View {
     let client: AgentClient?
     let arm: (Bool) async -> Void
     @State private var picture: UIImage?
+    @State private var takenAt: Date?
     @State private var loading = false
+    @State private var failed: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -189,7 +191,11 @@ private struct SmartCameraLine: View {
             }
             if let picture {
                 Image(uiImage: picture).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 8))
+                if let takenAt {
+                    Text(takenAt.formatted(date: .omitted, time: .standard)).font(.caption).foregroundStyle(.secondary)
+                }
             }
+            if let failed { Text(failed).font(.footnote).foregroundStyle(.orange) }
             if camera.snapshot == true {
                 Button(loading ? "Loading…" : picture == nil ? "Show a picture" : "New picture") { Task { await snap() } }
                     .disabled(loading)
@@ -202,6 +208,16 @@ private struct SmartCameraLine: View {
         guard let client else { return }
         loading = true
         defer { loading = false }
-        if let d = try? await client.homeSnapshot(camera.id), let img = UIImage(data: d) { picture = img }
+        do {
+            guard let img = UIImage(data: try await client.homeSnapshot(camera.id)) else {
+                failed = "\(camera.title) sent no picture. Try again."
+                return
+            }
+            picture = img
+            takenAt = Date()
+            failed = nil
+        } catch {
+            failed = error.localizedDescription
+        }
     }
 }

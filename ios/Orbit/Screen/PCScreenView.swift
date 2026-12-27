@@ -55,7 +55,7 @@ struct PCScreenView: View {
             .opacity(0.01))
         .environment(\.colorScheme, .dark)
         .toolbar(.hidden, for: .navigationBar)
-        .task { await model.open(client: store.agent(device.id).map { store.client($0) }, from: store.phoneName) }
+        .task { await model.open(client: { [store, device] in store.agent(device.id).map { store.client($0) } }, from: store.phoneName) }
         .onDisappear { model.close() }
         .onChange(of: scenePhase) { _, p in
             if p == .active { model.resume() } else { model.pause() }
@@ -267,6 +267,7 @@ private struct Chip: View {
 private struct GestureHelp: View {
     let trackpad: Bool
     let close: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var rows: [KeyItem] {
         KeyItem.list(trackpad
@@ -277,19 +278,32 @@ private struct GestureHelp: View {
                ("Two-finger drag", "scroll"), ("Pinch", "zoom")])
     }
 
+    private var list: some View {
+        let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .top))
+        return VStack(alignment: .leading, spacing: 10) {
+            ForEach(rows) { r in
+                row {
+                    Text(r.label).font(.subheadline.weight(.semibold))
+                        .frame(width: typeSize.isAccessibilitySize ? nil : 130, alignment: .leading)
+                    Text(r.key).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            Text("Keyboard: sticky Ctrl, Alt, Shift and Win, and shortcuts. Paste sends this iPhone's clipboard.")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     var body: some View {
         ZStack {
             Color.black.opacity(0.8).onTapGesture(perform: close)
             VStack(alignment: .leading, spacing: 10) {
                 Text("Gestures").font(.headline)
-                ForEach(rows) { r in
-                    HStack(alignment: .top) {
-                        Text(r.label).font(.subheadline.weight(.semibold)).frame(width: 130, alignment: .leading)
-                        Text(r.key).font(.subheadline).foregroundStyle(.secondary)
-                    }
+                // As tall as it is, and scrolling where that doesn't fit (landscape, large text).
+                ViewThatFits(in: .vertical) {
+                    list
+                    ScrollView { list }
                 }
-                Text("Keyboard: sticky Ctrl, Alt, Shift and Win, and shortcuts. Paste sends this iPhone's clipboard.")
-                    .font(.footnote).foregroundStyle(.secondary)
                 Button("OK", action: close).buttonStyle(.borderedProminent).frame(maxWidth: .infinity)
             }
             .padding(20)

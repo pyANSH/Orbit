@@ -143,9 +143,40 @@ struct Device: Codable, Hashable, Identifiable {
     var isAgent: Bool { agent ?? false }
 }
 
+/// A list from a PC, item by item: one this version can't read (a newer PC's) is left out instead of taking the whole
+/// list with it, and Go's null for an empty list is an empty list.
+struct Lenient<T: Decodable>: Decodable {
+    let items: [T]
+
+    private struct Item: Decodable {
+        let value: T?
+        init(from d: Decoder) throws { value = try? T(from: d) }
+    }
+
+    init(from d: Decoder) throws {
+        items = try d.singleValueContainer().decode([Item].self).compactMap(\.value)
+    }
+}
+
+extension KeyedDecodingContainer {
+    func list<T: Decodable>(_ type: T.Type, _ key: Key) throws -> [T] {
+        try decodeIfPresent(Lenient<T>.self, forKey: key)?.items ?? []
+    }
+}
+
 struct DevicesResponse: Codable {
     var `self`: String?
     var devices: [Device]
+}
+
+extension DevicesResponse {
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        guard c.contains(.devices) else {
+            throw DecodingError.keyNotFound(CodingKeys.devices, .init(codingPath: d.codingPath, debugDescription: "no devices"))
+        }
+        self.init(self: try c.decodeIfPresent(String.self, forKey: .`self`), devices: try c.list(Device.self, .devices))
+    }
 }
 
 struct Ping: Codable {
@@ -219,6 +250,10 @@ struct SceneInfo: Codable, Hashable, Identifiable {
 
 struct ScenesResponse: Codable {
     var scenes: [SceneInfo]
+
+    init(from d: Decoder) throws {
+        scenes = try d.container(keyedBy: CodingKeys.self).list(SceneInfo.self, .scenes)
+    }
 }
 
 /// AI agents' messages (docs/NOTES.md 6): alerts, questions the agent waits on, reports.
@@ -265,6 +300,12 @@ struct AgentMsg: Codable, Hashable, Identifiable {
 struct AgentMsgList: Codable {
     var messages: [AgentMsg]
     var unread: Int?
+
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        messages = try c.list(AgentMsg.self, .messages)
+        unread = try? c.decodeIfPresent(Int.self, forKey: .unread)
+    }
 }
 
 struct AnswerRequest: Codable {
@@ -323,6 +364,11 @@ struct Msg: Codable, Hashable {
 
 struct InboxResponse: Codable {
     var msgs: [Msg]
+
+    /// Reading takes the messages off the PC, so one that can't be read must not cost the others.
+    init(from d: Decoder) throws {
+        msgs = try d.container(keyedBy: CodingKeys.self).list(Msg.self, .msgs)
+    }
 }
 
 /// A PC or Mac this iPhone is paired with (its token lives in the Keychain, not here).

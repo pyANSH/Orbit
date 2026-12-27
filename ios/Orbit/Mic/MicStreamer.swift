@@ -14,7 +14,6 @@ final class MicStreamer: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     private let engine = AVAudioEngine()
     private let queue = DispatchQueue(label: "dev.orbit.mic")
     private var backlog = AudioBacklog()
-    private var converter: AVAudioConverter?
     private let outFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(MicLink.rate), channels: 1, interleaved: false)!
     private var session: URLSession?
     private var task: URLSessionUploadTask?
@@ -22,6 +21,7 @@ final class MicStreamer: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     private var output: OutputStream?
     private var timer: DispatchSourceTimer?
     private var stopped = false
+    private var routeObserver: NSObjectProtocol?
     private var lastLevel = Date.distantPast
     /// The PC's pinned key when the upload goes over the home network (HOMEFIRST); nil over Tailscale.
     private var pin: String?
@@ -34,15 +34,12 @@ final class MicStreamer: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         try s.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth, .defaultToSpeaker])
         try s.setActive(true)
 
-        let node = engine.inputNode
-        let inFormat = node.outputFormat(forBus: 0)
-        guard inFormat.sampleRate > 0, let conv = AVAudioConverter(from: inFormat, to: outFormat) else {
-            throw APIError(message: "This iPhone's microphone isn't available.", kind: .badAnswer)
+        try listen()
+        // Headphones plugged in or taken off: the engine has stopped, and the new microphone may have another format.
+        routeObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+            guard let self, !self.queue.sync(execute: { self.stopped }) else { return }
+            do { try self.listen() } catch { Task { @MainActor in self.onEnd?(error) } }
         }
-        converter = conv
-        node.installTap(onBus: 0, bufferSize: 1024, format: inFormat) { [weak self] buf, _ in self?.capture(buf) }
-        engine.prepare()
-        try engine.start()
 
         var i: InputStream?
         var o: OutputStream?
@@ -68,8 +65,23 @@ final class MicStreamer: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         tm.resume()
     }
 
+    /// Captures from the microphone in use now.
+    private func listen() throws {
+        let node = engine.inputNode
+        node.removeTap(onBus: 0)
+        let inFormat = node.outputFormat(forBus: 0)
+        guard inFormat.sampleRate > 0, inFormat.channelCount > 0, let conv = AVAudioConverter(from: inFormat, to: outFormat) else {
+            throw APIError(message: "This iPhone's microphone isn't available.", kind: .badAnswer)
+        }
+        node.installTap(onBus: 0, bufferSize: 1024, format: inFormat) { [weak self] buf, _ in self?.capture(buf, conv) }
+        engine.prepare()
+        try engine.start()
+    }
+
     /// Ends everything; the PC sees the body end.
     func stop() {
+        if let o = routeObserver { NotificationCenter.default.removeObserver(o) }
+        routeObserver = nil
         queue.sync {
             guard !stopped else { return }
             stopped = true
@@ -84,8 +96,7 @@ final class MicStreamer: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
-    private func capture(_ buf: AVAudioPCMBuffer) {
-        guard let converter else { return }
+    private func capture(_ buf: AVAudioPCMBuffer, _ converter: AVAudioConverter) {
         let cap = AVAudioFrameCount(Double(buf.frameLength) * outFormat.sampleRate / buf.format.sampleRate) + 32
         guard let out = AVAudioPCMBuffer(pcmFormat: outFormat, frameCapacity: cap) else { return }
         var given = false

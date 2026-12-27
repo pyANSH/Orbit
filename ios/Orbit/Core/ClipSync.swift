@@ -37,7 +37,7 @@ struct ClipSync: Equatable {
         return true
     }
 
-    /// A device's automatic clip was put on this iPhone's clipboard (at `changeCount`): not sent back.
+    /// A text from a device was put on this iPhone's clipboard (at `changeCount`), by itself or with Copy: not sent back.
     mutating func received(hash: String, changeCount: Int) {
         lastHash = hash
         lastChange = changeCount

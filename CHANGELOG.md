@@ -248,6 +248,10 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 
 ### Fixed
 
+- **iPhone: nothing gets lost when a connection drops or the app closes.** Unsaved note edits, screenshots waiting to
+  go to a PC, files still coming and what your PCs sent stay until they are done. A scene that failed says so, one that
+  now shuts a PC down asks first, the remote screen moves between home Wi-Fi and Tailscale, and copying something a PC
+  sent no longer sends it back.
 - **A test report's Tasks tick themselves as the work gets done.** The agent ticks each task of the note's
   "## Tasks" list as soon as it's done (`meeting_job_update` `tasks`), a task is ticked when every issue it names is
   fixed or skipped, and **Mark done** ticks them all. Only the box changes, so your own edits to the note stay. The

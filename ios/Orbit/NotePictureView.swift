@@ -190,9 +190,24 @@ struct NotePictureView: View {
     @State private var tries = 0
     @State private var preview: URL?
 
+    /// What the picture shown depends on: another file here, or a new version of it on the PC, loads again.
     private struct Load: Equatable {
         var width: Int
         var tries: Int
+        var file: File
+    }
+
+    private struct File: Equatable {
+        var path: String?
+        var mtime: Int64?
+        var size: Int64?
+    }
+
+    @State private var shown: File?
+
+    private var file: File {
+        let e = path.flatMap { p in model.entries.first { $0.path == p } }
+        return File(path: path, mtime: e?.mtime, size: e?.size)
     }
 
     private var caption: String {
@@ -256,14 +271,18 @@ struct NotePictureView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(GeometryReader { g in Color.clear.preference(key: WidthKey.self, value: g.size.width) })
         .onPreferenceChange(WidthKey.self) { width = $0 }
-        .task(id: Load(width: Int(width), tries: tries)) {
+        .task(id: Load(width: Int(width), tries: tries, file: file)) {
             guard width > 0 else { return }
+            let file = file
+            if shown?.path != file.path { result = nil }
+            shown = file
             guard let path else {
                 result = .failed
                 return
             }
             if tries > 0 { result = nil }
-            result = await NotePictures.load(path, model: model, width: width, scale: scale)
+            let r = await NotePictures.load(path, model: model, width: width, scale: scale)
+            if !Task.isCancelled { result = r } // else another load is on its way
         }
         .quickLookPreview($preview)
     }

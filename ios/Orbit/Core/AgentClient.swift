@@ -25,9 +25,17 @@ struct APIError: LocalizedError, Equatable {
 /// tests point it at a local test agent).
 protocol HTTPTransport: Sendable {
     func send(_ req: URLRequest) async throws -> (Int, Data)
+    /// The same way to the PC, waiting long enough for its user to answer a prompt there (PromptTransport).
+    var forPrompt: HTTPTransport { get }
+}
+
+extension HTTPTransport {
+    var forPrompt: HTTPTransport { self }
 }
 
 struct URLSessionTransport: HTTPTransport {
+    var forPrompt: HTTPTransport { PromptTransport() }
+
     static let session: URLSession = {
         let c = URLSessionConfiguration.ephemeral
         // A Tailscale tunnel that has just woken up on mobile data can take a few seconds (PROTOCOL 20.4).
@@ -53,6 +61,12 @@ protocol PinnedHTTPTransport: HTTPTransport {
     var pin: String { get }
 }
 
+/// A scene that turns a PC off, or signs it out, since this iPhone last asked about it.
+struct SceneChanged: LocalizedError, Equatable {
+    var name: String
+    var errorDescription: String? { "\(name) shuts down, restarts or signs out a PC. Run it from Home in Orbithread: it asks first." }
+}
+
 /// Refuses every HTTP redirect: an answer from the PC must never send the request, with its token, to another host.
 /// The 3xx answer itself then ends the request, and AgentClient treats it as an error.
 final class NoRedirects: NSObject, URLSessionTaskDelegate {
@@ -67,6 +81,9 @@ struct AgentClient {
     var host: String
     var port: Int
     var token: String?
+    /// The token is on this iPhone but can't be read now (before the first unlock after a restart): nothing is sent,
+    /// so the PC doesn't answer "not paired" to a request that only lacked it.
+    var locked = false
     /// The PC's name, for error messages.
     var name: String?
     var transport: HTTPTransport = URLSessionTransport()
@@ -117,13 +134,22 @@ struct AgentClient {
         let _: ActionResponse = try await send("POST", "/api/media", body: MediaRequest(action: action))
     }
 
+    /// This PC's own scenes: it runs only those for a phone, so another PC's are asked of that PC.
     func scenes() async throws -> [SceneInfo] {
-        let r: ScenesResponse = try await send("GET", "/api/scenes")
+        let r: ScenesResponse = try await send("GET", "/api/scenes?local=1")
         return r.scenes
     }
 
-    func runScene(_ id: String) async throws {
-        let _: ActionResponse = try await send("POST", "/api/scenes/\(Self.segment(id))/run", body: [String: String]())
+    /// Runs a scene of this PC's as it is there now. `known`: its steps as this iPhone last saw them. When it shuts
+    /// down, restarts or signs out a PC and the person hasn't agreed to that (`confirmed`, for the known steps), it
+    /// isn't run. Throws too when a step failed: the PC says how many worked.
+    func runScene(_ id: String, known: [SceneStep]? = nil, confirmed: Bool = false) async throws {
+        guard let now = try await scenes().first(where: { $0.id == id }) else {
+            throw APIError(message: "That scene isn’t on \(name ?? "the PC") any more.", kind: .http(404))
+        }
+        guard !now.isDestructive || (confirmed && known == now.steps) else { throw SceneChanged(name: now.name) }
+        let r: ActionResponse = try await forPrompt.send("POST", "/api/scenes/\(Self.segment(id))/run", body: [String: String]())
+        if r.ok == false { throw APIError(message: r.message ?? "\(now.name) didn’t work.", kind: .badAnswer) }
     }
 
     /// Messages for this iPhone waiting on the PC (PROTOCOL 10); taken off the PC's queue by reading them.
@@ -165,6 +191,7 @@ struct AgentClient {
     func request(_ method: String, _ path: String, body: Data?) throws -> URLRequest {
         // Turn Orbit off (OrbitOff.swift): the one gate. Every request to a PC is built here, so nothing leaves.
         guard OrbitOff.allows() else { throw APIError(message: OrbitOff.message, kind: .unreachable) }
+        guard !locked else { throw APIError(message: "Unlock this iPhone, then try again.", kind: .badAddress) }
         guard let url = url(path) else {
             throw APIError(message: pin == nil ? "That isn't a Tailscale address." : "That isn't a home network address.", kind: .badAddress)
         }

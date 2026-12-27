@@ -39,7 +39,7 @@ struct SHA256Reply: Codable {
 }
 
 /// A file a PC sent this iPhone: a `share` message of kind file.
-struct IncomingShare: Equatable, Identifiable {
+struct IncomingShare: Codable, Equatable, Identifiable {
     /// The message's id (several PCs may deliver the same one).
     var id: String
     var from: String
@@ -61,12 +61,25 @@ struct IncomingShare: Equatable, Identifiable {
         guard m.type == "share", let b = m.body, b.kind == "file",
               let fileId = b.fileId, Transfers.validFileId(fileId),
               let via = b.via, PairLink.validID(via),
-              let size = b.size, size >= 0, size <= Transfers.maxFile else { return nil }
+              case let size = b.size ?? 0, // PCs leave a size of 0 out: an empty file
+              size >= 0, size <= Transfers.maxFile else { return nil }
         let name = Transfers.safeFileName(b.name ?? "")
         let from = m.fromName?.isEmpty == false ? m.fromName! : "Your PC"
         return IncomingShare(id: m.id, from: from, fromId: m.from, name: name, size: size, fileId: fileId, via: via,
                              sha256: Transfers.validSHA(b.sha256) ? b.sha256 : nil,
                              folder: b.folder, rel: b.rel, batch: b.batch, count: b.count, total: b.total)
+    }
+}
+
+/// A file this iPhone hasn't saved yet, kept for the next start: whether it still needs the user's Save, and when it came.
+struct PendingShare: Codable, Equatable {
+    var share: IncomingShare
+    var approved: Bool
+    var at: Date
+
+    /// Those worth trying again: PCs and this iPhone keep a transfer's bytes for a day.
+    static func current(_ list: [PendingShare], now: Date) -> [PendingShare] {
+        list.filter { now.timeIntervalSince($0.at) < Transfers.keepPart }
     }
 }
 

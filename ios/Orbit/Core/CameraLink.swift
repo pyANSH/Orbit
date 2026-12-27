@@ -121,6 +121,46 @@ enum CameraLink {
     }
 }
 
+/// Records waiting for the network. The PC reads each record by its declared length, so when they are dropped, one that
+/// is already partly on its way keeps its rest: without it everything after would be read as that record's bytes.
+struct RecordBacklog {
+    private(set) var records: [Data] = []
+    private(set) var bytes = 0
+    /// The first record is the rest of one that is partly sent.
+    private var begun = false
+    let max: Int
+
+    init(max: Int = CameraLink.maxBacklog) { self.max = max }
+
+    var isEmpty: Bool { records.isEmpty }
+    var first: Data? { records.first }
+
+    /// Queues `d`; false when that would pass the limit: `d` and everything not begun are dropped.
+    mutating func add(_ d: Data) -> Bool {
+        if bytes + d.count > max {
+            records.removeSubrange((begun ? 1 : 0)...)
+            bytes = records.first?.count ?? 0
+            return false
+        }
+        records.append(d)
+        bytes += d.count
+        return true
+    }
+
+    /// The network took `n` bytes of the first record.
+    mutating func wrote(_ n: Int) {
+        guard let f = records.first, n > 0 else { return }
+        bytes -= min(n, f.count)
+        if n < f.count {
+            records[0] = Data(f.dropFirst(n))
+            begun = true
+        } else {
+            records.removeFirst()
+            begun = false
+        }
+    }
+}
+
 extension AgentClient {
     /// Asks for a camera stream with the PC's ticket.
     func startCamera(ticket: String) async throws -> PhoneLinkStream {

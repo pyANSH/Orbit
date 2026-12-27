@@ -3,8 +3,8 @@ import Foundation
 
 /// Something a PC sent this iPhone (PROTOCOL 10), shown on Home until the user acts on it. Nothing is applied by
 /// itself: a clip is copied, a link opened, only when the user taps it.
-struct Received: Identifiable, Equatable {
-    enum Kind: Equatable { case clipboard, link, text, alert, file }
+struct Received: Identifiable, Equatable, Codable {
+    enum Kind: String, Codable { case clipboard, link, text, alert, file }
     var id: String
     var kind: Kind
     var from: String
@@ -16,6 +16,17 @@ struct Received: Identifiable, Equatable {
     /// The message it came in (a clipboard's), and when it arrived here: its `ack` (PROTOCOL 50) goes out on Copy.
     var source: Msg? = nil
     var arrived: Date? = nil
+
+    /// What is written for the next start: nothing secret, nothing older than a day, and without the message it came
+    /// in (its `ack` only counts for some seconds).
+    static func kept(_ list: [Received], now: Date) -> [Received] {
+        list.filter { !$0.sensitive && now.timeIntervalSince($0.time) < Transfers.keepPart }.map {
+            var r = $0
+            r.source = nil
+            r.arrived = nil
+            return r
+        }
+    }
 }
 
 /// The iPhone's side of the PCs' message queue. iOS suspends the app in the background, so it reads the queue
@@ -32,6 +43,12 @@ struct InboxState: Equatable {
     private var seen: [String] = []
     /// The newest automatic clip not yet put on the clipboard (ClipSync); Store takes it.
     private(set) var autoClip: AutoClip?
+
+    /// `received`: what was still on Home when Orbit last ran. The PCs don't have it any more.
+    init(received: [Received] = []) {
+        self.received = received
+        seen = received.map(\.id)
+    }
 
     static let keep = 20
     static let ringFor: TimeInterval = 30

@@ -124,6 +124,12 @@ enum Tailnet {
         return inet_pton(AF_INET6, s, &buf) == 1 ? buf : nil
     }
 
+    /// The Tailscale address (IPv4) PC `pc` gives for itself in its device list.
+    static func learned(from devices: [Device], pc: String) -> String? {
+        guard let ip = devices.first(where: { $0.id == pc })?.network?.tailscaleIp, ipv4(ip) != nil, isTailnet(ip) else { return nil }
+        return ip
+    }
+
     /// The address part of a getaddrinfo / getifaddrs answer is inside the tailnet.
     static func isTailnetAddress(_ literal: String) -> Bool { isTailnet(literal) }
 }

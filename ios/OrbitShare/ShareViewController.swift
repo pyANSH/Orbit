@@ -47,6 +47,8 @@ final class ShareModel: ObservableObject {
     /// Bytes sent of all files so far, and of how many.
     @Published private(set) var sent: Int64 = 0
     @Published private(set) var total: Int64 = 0
+    /// Shared things that couldn't be read: they aren't sent, and the sheet says so.
+    @Published private(set) var unread = 0
     private let providers: [NSItemProvider]
     private let finish: (Bool) -> Void
     private var task: Task<Void, Never>?
@@ -73,11 +75,16 @@ final class ShareModel: ObservableObject {
             if let item = await Self.item(p, index: i) { out.append(item) }
         }
         items = out
-        total = out.reduce(0) { sum, it in
+        unread = providers.count - out.count
+        total = Self.bytes(out)
+        if out.isEmpty { error = "Orbithread can't send this. Share a file, a photo, text or a link." }
+    }
+
+    private static func bytes(_ items: [SharedItem]) -> Int64 {
+        items.reduce(0) { sum, it in
             if case .file(let u, _) = it { return sum + ((try? FileSender.size(of: u)) ?? 0) }
             return sum
         }
-        if out.isEmpty { error = "Orbithread can't send this. Share a file, a photo, text or a link." }
     }
 
     /// What one attachment is, in this order: a file, a web link, text, any other data as a file.
@@ -142,8 +149,10 @@ final class ShareModel: ObservableObject {
         error = nil
         sent = 0
         let items = self.items
+        total = Self.bytes(items)
         task = Task {
             var before: Int64 = 0
+            var done = 0
             do {
                 status = "Reaching \(pc.name)…"
                 let client = try await snap.reach(pc.id)
@@ -161,6 +170,7 @@ final class ShareModel: ObservableObject {
                         status = "Sending…"
                         try await client.post(InboxState.outgoingText(s, to: pc.id, from: snap.phoneId, now: Date()))
                     }
+                    done += 1
                 }
                 try? FileManager.default.removeItem(at: Self.inbox)
                 finish(true)
@@ -169,7 +179,9 @@ final class ShareModel: ObservableObject {
             } catch {
                 sending = false
                 status = nil
-                self.error = Transfers.explain(error, pc: pc.name)
+                self.items = Array(items.dropFirst(done)) // Send again sends only what isn't there yet
+                total = Self.bytes(self.items)
+                self.error = (done > 0 ? "\(done) of \(items.count) sent. " : "") + Transfers.explain(error, pc: pc.name)
             }
         }
     }
@@ -193,6 +205,10 @@ struct ShareSheet: View {
                             HStack { ProgressView(); Text("Getting it ready…").foregroundStyle(.secondary) }
                         } else if !model.items.isEmpty {
                             Text(model.summary).lineLimit(4)
+                            if model.unread > 0 {
+                                Text(model.unread == 1 ? "1 more couldn't be read and won't be sent." : "\(model.unread) more couldn't be read and won't be sent.")
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            }
                         }
                     }
                     Section("Send to") {

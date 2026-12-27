@@ -298,6 +298,12 @@ enum Vault {
         if !n.lowercased().hasSuffix(".md") { n += ".md" }
         return folder.isEmpty ? n : folder + "/" + n
     }
+
+    /// Where a second version of the note at `path` goes: "Plan (iPhone).md", then "Plan (iPhone 2).md"…
+    static func copyPath(_ path: String, _ n: Int) -> String {
+        let base = path.lowercased().hasSuffix(".md") ? String(path.dropLast(3)) : path
+        return base + (n < 2 ? " (iPhone).md" : " (iPhone \(n)).md")
+    }
 }
 
 // MARK: Markdown

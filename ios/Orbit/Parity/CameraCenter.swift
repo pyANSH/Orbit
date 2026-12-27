@@ -18,6 +18,9 @@ final class CameraCenter: ObservableObject {
     @Published var error: String?
     @Published private(set) var streamer: CameraStreamer?
     weak var store: Store?
+    /// Counts up when a start is taken back (Don't allow, the PC's stop, Orbit left the screen), so a start that is
+    /// still waiting for iOS or the PC doesn't turn the camera on afterwards.
+    private var attempt = 0
 
     var shown: Bool { ask != nil || running != nil || error != nil }
 
@@ -29,7 +32,7 @@ final class CameraCenter: ObservableObject {
             error = nil
             ask = a
         case "stop":
-            if ask?.pc == a.pc { ask = nil }
+            if ask?.pc == a.pc { ask = nil; attempt += 1 }
             if running?.pc == a.pc { end(tellPC: false) }
         case "switch":
             if running?.pc == a.pc { streamer?.switchCamera() }
@@ -41,10 +44,14 @@ final class CameraCenter: ObservableObject {
     }
 
     func allow() async {
+        guard !starting else { return }
         guard let a = ask, let store, let pc = store.agent(a.pc), let ticket = a.ticket else { ask = nil; return }
         starting = true
         defer { starting = false }
+        attempt += 1
+        let mine = attempt
         let granted = await AVCaptureDevice.requestAccess(for: .video)
+        guard mine == attempt else { return } // deny() told the PC
         guard granted else {
             ask = nil
             error = "Orbithread can’t use the camera. Allow it in Settings → Orbithread → Camera."
@@ -54,9 +61,15 @@ final class CameraCenter: ObservableObject {
         let c = store.client(pc)
         do {
             let s = try await c.startCamera(ticket: ticket)
+            guard mine == attempt else {
+                try? await c.stopCamera() // the PC allowed it after the No here
+                return
+            }
             let st = CameraStreamer()
             st.onEnd = { [weak self, weak st] e in
-                guard let self, let st, self.streamer === st else { return }
+                guard let st else { return }
+                st.stop()
+                guard let self, self.streamer === st else { return }
                 self.streamer = nil
                 self.running = nil
                 if let e { self.error = CameraLink.explain(e, pc: pc.name) }
@@ -66,6 +79,7 @@ final class CameraCenter: ObservableObject {
             running = a
             ask = nil
         } catch {
+            guard mine == attempt else { return }
             ask = nil
             self.error = CameraLink.explain(error, pc: pc.name)
             try? await c.stopCamera()
@@ -76,6 +90,7 @@ final class CameraCenter: ObservableObject {
     func deny() {
         guard let a = ask else { return }
         ask = nil
+        attempt += 1
         if let store, let pc = store.agent(a.pc) {
             let c = store.client(pc)
             Task { try? await c.stopCamera() }
@@ -139,6 +154,8 @@ struct CameraLinkView: View {
         }
         .padding(24)
         .onChange(of: scenePhase) { _, p in
+            // Inactive is also iOS's own camera question: only a start left behind in the background is taken back.
+            if p == .background && center.starting { center.deny() }
             if p != .active { center.end() }
         }
     }

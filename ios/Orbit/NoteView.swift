@@ -10,8 +10,13 @@ struct NoteView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var model: NotesModel
-    let path: String
+    /// Where the note was when it was opened; `path` follows a rename.
+    private let opened: String
+    @State private var renamedTo: String?
     @State private var note: VaultNote?
+    /// A text written here that isn't on a PC yet (NoteDrafts).
+    @State private var draft: NoteDraft?
+    @State private var savingTicks = false
     @State private var error: String?
     @State private var editing = false
     @State private var renaming = false
@@ -21,9 +26,23 @@ struct NoteView: View {
     @State private var tagSearch: String?
     @State private var preview: URL?
 
+    init(model: NotesModel, path: String) {
+        self.model = model
+        opened = path
+    }
+
+    private var path: String { renamedTo ?? opened }
+
     var body: some View {
         List {
             if let note {
+                if draft != nil {
+                    Section {
+                        Label("Your last changes to this note aren’t saved yet.", systemImage: "exclamationmark.triangle")
+                            .font(.footnote).foregroundStyle(.orange)
+                        Button("Go on editing") { editing = true }
+                    }
+                }
                 let props = note.orderedProps
                 if !props.isEmpty {
                     Section {
@@ -74,6 +93,7 @@ struct NoteView: View {
                 if note != nil {
                     Button { editing = true } label: { Image(systemName: "pencil") }
                         .accessibilityLabel("Edit")
+                        .disabled(savingTicks)
                     Menu {
                         Button { UIPasteboard.general.string = note?.text; store.toast = "Copied" } label: {
                             Label("Copy the note's text", systemImage: "doc.on.doc")
@@ -92,7 +112,7 @@ struct NoteView: View {
                 }
             }
         }
-        .sheet(isPresented: $editing) {
+        .sheet(isPresented: $editing, onDismiss: { Task { await load() } }) {
             if let note {
                 NoteEditor(model: model, note: note) { saved in self.note = saved }
             }
@@ -103,7 +123,8 @@ struct NoteView: View {
                 Task {
                     if let to = await model.rename(path, to: newName) {
                         store.toast = "Renamed"
-                        linked = to
+                        renamedTo = to
+                        await load()
                     }
                 }
             }
@@ -156,24 +177,40 @@ struct NoteView: View {
     }
 
     private func load() async {
+        draft = NoteDrafts.shared.draft(path)
+        guard !savingTicks else { return }
         do {
-            note = try await model.note(path)
+            let n = try await model.note(path)
+            guard !savingTicks else { return } // ticked meanwhile: this is the text before it
+            note = n
             error = nil
         } catch {
+            if Task.isCancelled { return }
             self.error = model.text(error)
+            if note != nil { store.toast = model.text(error) }
         }
     }
 
-    /// Ticks or unticks the `index`-th to-do and saves it with the version read.
+    /// Ticks or unticks the `index`-th to-do and saves it with the version read. Ticks made while one is on its way
+    /// go after it, with the version that save made.
     private func toggle(_ index: Int) {
         guard let n = note, let changed = Markdown.toggleTask(n.text, index: index) else { return }
         note?.content = changed // at once; put back if the PC refuses
+        guard !savingTicks else { return }
+        savingTicks = true
         Task {
+            var saved = n
             do {
-                note = try await model.save(n.path, content: changed, ifHash: n.hash ?? "")
+                while let text = note?.text, text != saved.text {
+                    saved = try await model.save(n.path, content: text, ifHash: saved.hash ?? "")
+                }
+                note = saved
+                savingTicks = false
             } catch {
-                note = n
+                note = saved
+                savingTicks = false
                 store.toast = model.text(error)
+                if (error as? APIError)?.status == 409 { await load() } // changed elsewhere: show that version
             }
         }
     }
@@ -229,16 +266,34 @@ struct NotesSearchView: View {
     }
 }
 
-/// Edits a note's whole text (Markdown, front matter included) and saves it with the version it started from.
+/// Edits a note's whole text (Markdown, front matter included) and saves it with the version it started from. What is
+/// written is kept on this iPhone until it is saved or discarded (NoteDrafts).
 struct NoteEditor: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @ObservedObject var model: NotesModel
     let note: VaultNote
     let saved: (VaultNote) -> Void
-    @State private var text = ""
+    private let drafts = NoteDrafts.shared
+    @State private var text: String
+    /// The version the text started from: the note's, or an earlier one when a draft goes on.
+    @State private var base: String
     @State private var saving = false
     @State private var error: String?
+    @State private var conflict = false
+    @State private var confirmDiscard = false
+
+    init(model: NotesModel, note: VaultNote, saved: @escaping (VaultNote) -> Void) {
+        self.model = model
+        self.note = note
+        self.saved = saved
+        let d = NoteDrafts.shared.draft(note.path)
+        _text = State(initialValue: d?.text ?? note.text)
+        _base = State(initialValue: d?.base ?? note.hash ?? "")
+    }
+
+    private var dirty: Bool { text != note.text }
 
     var body: some View {
         NavigationStack {
@@ -246,8 +301,12 @@ struct NoteEditor: View {
                 if let error {
                     Label(error, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
                 }
+                if conflict {
+                    Button("Save as a separate note") { save(copy: true) }.disabled(saving)
+                }
                 TextEditor(text: $text)
                     .font(.body)
+                    .disabled(saving) // what is typed now wouldn't be in what is saved
                 Text("Write in Markdown: # heading, - list, [[link]], #tag")
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -255,30 +314,67 @@ struct NoteEditor: View {
             .navigationTitle(note.displayTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { if dirty { confirmDiscard = true } else { discard() } }
+                        .disabled(saving)
+                        .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                            Button("Discard changes", role: .destructive) { discard() }
+                            Button("Keep editing", role: .cancel) {}
+                        }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving {
                         ProgressView()
                     } else {
-                        Button("Save") {
-                            Task {
-                                saving = true
-                                defer { saving = false }
-                                do {
-                                    saved(try await model.save(note.path, content: text, ifHash: note.hash ?? ""))
-                                    store.toast = "Saved · on your PCs"
-                                    dismiss()
-                                } catch {
-                                    self.error = model.text(error)
-                                }
-                            }
-                        }
-                        .disabled(text == note.text)
+                        Button("Save") { save(copy: false) }.disabled(!dirty)
                     }
                 }
             }
-            .onAppear { text = note.text }
-            .interactiveDismissDisabled(text != note.text)
+            .task(id: text) {
+                try? await Task.sleep(nanoseconds: 500_000_000) // typing: keep it once it pauses
+                if !Task.isCancelled { keep() }
+            }
+            .onChange(of: scenePhase) { _, p in if p != .active { keep() } }
+            .interactiveDismissDisabled(dirty || saving)
+        }
+    }
+
+    private func keep() {
+        guard !saving else { return }
+        guard dirty else { return drafts.remove(note.path) }
+        do {
+            try drafts.put(NoteDraft(path: note.path, base: base, text: text, at: Date()))
+        } catch {
+            self.error = "This iPhone couldn’t keep a copy of your changes. Save before you leave Orbithread."
+        }
+    }
+
+    private func discard() {
+        saving = true // the pending keep() must not bring it back
+        drafts.remove(note.path)
+        dismiss()
+    }
+
+    private func save(copy: Bool) {
+        keep()
+        saving = true
+        Task {
+            do {
+                if copy {
+                    let to = try await model.saveCopy(note.path, content: text)
+                    store.toast = "Saved as \(to.split(separator: "/").last.map { String($0.dropLast(3)) } ?? to)"
+                } else {
+                    saved(try await model.save(note.path, content: text, ifHash: base))
+                    store.toast = "Saved · on your PCs"
+                }
+                drafts.remove(note.path)
+                dismiss() // still `saving`: nothing is kept again on the way out
+            } catch {
+                conflict = (error as? APIError)?.status == 409
+                self.error = conflict ? "This note changed on another device since you opened it. Your text is kept on this iPhone."
+                    : model.text(error)
+                saving = false
+            }
         }
     }
 }

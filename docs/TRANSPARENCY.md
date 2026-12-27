@@ -325,8 +325,10 @@ PCs (name, addresses and pinned key), the last device list and scenes, and a cop
 Keychain group (this device only, readable after the first unlock, like the app's own). That lets a widget's Lock
 button or *Share → Orbithread* reach a PC over the home network or Tailscale without the app open; unpairing a PC deletes its copy. Files a
 PC sends are saved in the app's folder (Files › On My iPhone › Orbithread); partial downloads stay in the app's private
-storage for a day. Notes are read from and written to a PC each time; the iPhone keeps no copy. Nothing else leaves
-the iPhone, and nothing goes anywhere but your paired PCs.
+storage for a day. Text and links a PC sent that you haven't used yet, and the list of files still to come, stay there
+for a day too, so closing the app doesn't lose them (never a one-time code or another clip marked secret). Notes are
+read from and written to a PC each time; the iPhone keeps only edits that aren't saved on a PC yet, until you save or
+discard them. Nothing else leaves the iPhone, and nothing goes anywhere but your paired PCs.
 
 ## iPhone app: microphone and push
 

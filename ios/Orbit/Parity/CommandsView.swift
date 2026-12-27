@@ -115,6 +115,9 @@ private struct RunBox: Identifiable {
 private struct RunSheet: View {
     let device: Device
     @State var run: CommandRun
+    /// Why the run can't be followed now; `gone`: nor later.
+    @State private var trouble: String?
+    @State private var gone = false
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
 
@@ -122,7 +125,8 @@ private struct RunSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(RunCommands.line(run)).font(.subheadline).foregroundStyle(.secondary)
+                    if !gone { Text(RunCommands.line(run)).font(.subheadline).foregroundStyle(.secondary) }
+                    if let trouble { Text(trouble).font(.subheadline).foregroundStyle(.orange) }
                     if let e = run.error, !e.isEmpty { Text(e).foregroundStyle(.red) }
                     Text((run.output ?? "").isEmpty ? "Nothing printed yet." : run.output!)
                         .font(.system(.footnote, design: .monospaced))
@@ -136,7 +140,7 @@ private struct RunSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
-                if run.isRunning {
+                if run.isRunning && !gone {
                     ToolbarItem(placement: .destructiveAction) {
                         Button("Stop", role: .destructive) { Task { await stop() } }
                     }
@@ -144,11 +148,23 @@ private struct RunSheet: View {
             }
         }
         .task {
-            while run.isRunning && !Task.isCancelled {
+            while run.isRunning && !gone && !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: UInt64(RunCommands.pollSeconds * 1_000_000_000))
-                guard let c = client, let r = try? await c.commandRun(run.id) else { continue }
-                run = r
+                await follow()
             }
+        }
+    }
+
+    private func follow() async {
+        guard let client, !Task.isCancelled else { return }
+        do {
+            run = try await client.commandRun(run.id)
+            trouble = nil
+        } catch {
+            if Task.isCancelled { return }
+            gone = RunCommands.gone(error)
+            trouble = gone ? "\(device.name) doesn’t have this run any more. This is what it printed until then."
+                : "Can’t reach \(device.name). Trying again…"
         }
     }
 
@@ -156,6 +172,12 @@ private struct RunSheet: View {
 
     private func stop() async {
         guard let client else { return }
-        do { run = try await client.stopCommand(run.id) } catch { store.toast = RunCommands.explain(error, pc: device.name) }
+        do {
+            try await client.stopCommand(run.id)
+        } catch {
+            // 404: it ended by itself a moment ago; what follows shows how.
+            if (error as? APIError)?.status != 404 { store.toast = RunCommands.explain(error, pc: device.name) }
+        }
+        await follow()
     }
 }

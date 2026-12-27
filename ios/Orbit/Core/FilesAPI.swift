@@ -46,7 +46,8 @@ extension AgentClient {
     /// The SHA-256 the PC knows for a shared file; nil from an agent older than 4.9.
     func fileSHA256(_ fileId: String) async throws -> String? {
         do {
-            let r: SHA256Reply = try await send("GET", "/api/files/\(Self.segment(fileId))/sha256")
+            // The PC may have to read the whole file first: the long wait.
+            let r: SHA256Reply = try await forPrompt.send("GET", "/api/files/\(Self.segment(fileId))/sha256")
             return Transfers.validSHA(r.sha256) ? r.sha256 : nil
         } catch let e as APIError where e.status == 404 || e.status == 405 {
             return nil
@@ -130,7 +131,8 @@ extension AgentClient {
             } catch {
                 let kind = Self.classify(error)
                 if kind == .dropped && retry && attempt == 1 { continue }
-                throw APIError(message: Self.networkText(error, kind: kind, pc: name ?? host), kind: kind)
+                throw APIError(message: pin == nil ? Self.networkText(error, kind: kind, pc: name ?? host)
+                    : Self.lanText(error, kind: kind, pc: name ?? host), kind: kind)
             }
             guard (200..<300).contains(status) else {
                 let msg = (try? JSONDecoder().decode(ErrorReply.self, from: data))?.error

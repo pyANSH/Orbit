@@ -320,7 +320,7 @@ extension AgentClient {
     /// This client, waiting long enough for a prompt on the PC (tests keep their own transport).
     var forPrompt: AgentClient {
         var c = self
-        if transport is URLSessionTransport { c.transport = PromptTransport() }
+        c.transport = transport.forPrompt
         return c
     }
 

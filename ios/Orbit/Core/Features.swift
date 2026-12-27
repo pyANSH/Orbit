@@ -76,8 +76,12 @@ enum Features {
 
     static func isOn(_ id: String) -> Bool { startsOff(id) ? turnedOn.contains(id) : !off.contains(id) }
 
+    /// Told after a switch changed (PhoneSyncCenter: screenshots taken while it was off are never sent).
+    static var changed: ((_ id: String) -> Void)?
+
     static func set(_ id: String, on: Bool) {
         guard rows.contains(where: { $0.id == id && $0.isNew }) else { return }
+        defer { changed?(id) }
         if startsOff(id) {
             var s = turnedOn
             if on { s.insert(id) } else { s.remove(id) }

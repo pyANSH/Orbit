@@ -114,7 +114,8 @@ final class StreamPipe: @unchecked Sendable {
                     }
                 }
             } else if let mjpeg, discard {
-                _ = try mjpeg.feed(data)
+                // Its first picture says the stream runs, though nobody sees it (ScreenModel: one renewal per stream).
+                if !(try mjpeg.feed(data)).isEmpty, !shownOnce { shownOnce = true; post(.shown) }
             } else if let mjpeg {
                 // Only the newest part of a chunk is worth decoding.
                 if let last = try mjpeg.feed(data).last, let img = UIImage(data: last)?.preparingForDisplay()?.cgImage {
@@ -159,6 +160,8 @@ final class ScreenModel: ObservableObject {
     let remote: Bool
     private let defaults = UserDefaults.standard
     private var client: AgentClient?
+    /// The way to the PC now (home network or Tailscale): it can change while the viewer is open.
+    private var route: () -> AgentClient? = { nil }
     private var from = "iPhone"
     private var info: ScreenInfo?
     private var session: String?
@@ -166,6 +169,7 @@ final class ScreenModel: ObservableObject {
     private var noVideo = false
     private var renewed = false
     private var running = false
+    private var closed = false
     private var sender: InputSender?
     private var reader: StreamReader?
     private var renderer: H264Renderer?
@@ -213,18 +217,35 @@ final class ScreenModel: ObservableObject {
 
     // MARK: lifecycle
 
-    func open(client: AgentClient?, from: String) async {
-        guard let client else {
+    func open(client: @escaping () -> AgentClient?, from: String) async {
+        route = client
+        guard let c = client() else {
             phase = .failed("Pair \(name) with this iPhone first.")
             return
         }
-        self.client = client
+        self.client = c
         self.from = from
         running = true
+        closed = false
         await connect()
     }
 
+    /// Takes the way there is now; true when it is another one than before.
+    @discardableResult
+    private func reroute() -> Bool {
+        guard let c = route(), c.host != client?.host || c.port != client?.port else { return false }
+        client = c
+        return true
+    }
+
+    private func makeSender(_ client: AgentClient, _ session: String) -> InputSender {
+        InputSender(client: client, session: session, monitor: monitor) { [weak self] in
+            Task { @MainActor in self?.expired() }
+        }
+    }
+
     func connect() async {
+        reroute()
         guard let client else { return }
         phase = .connecting
         do {
@@ -244,6 +265,7 @@ final class ScreenModel: ObservableObject {
 
     /// Asks for a session on the current monitor; the PC may ask its user first (up to 30 s).
     func newSession() async {
+        reroute()
         guard let client else { return }
         stopStream()
         sender?.close()
@@ -252,12 +274,11 @@ final class ScreenModel: ObservableObject {
         phase = .waiting
         do {
             let s = try await client.screenSession(monitor: monitor)
+            guard !closed else { return } // the viewer was closed while the PC asked its user
             guard !s.session.isEmpty else { phase = .failed("Unexpected reply from \(name)."); return }
             session = s.session
             admin = s.admin ?? false
-            sender = InputSender(client: client, session: s.session, monitor: monitor) { [weak self] in
-                Task { @MainActor in self?.expired() }
-            }
+            sender = makeSender(client, s.session)
             phase = .live
             startStream()
         } catch let e as APIError where e.status == 403 {
@@ -281,6 +302,7 @@ final class ScreenModel: ObservableObject {
 
     func close() {
         running = false
+        closed = true
         stopStream()
         sender?.close()
         sender = nil
@@ -297,6 +319,11 @@ final class ScreenModel: ObservableObject {
     // MARK: stream
 
     private func startStream() {
+        // Left the Wi-Fi, or came back to it: the session goes on over the other way.
+        if running, phase == .live, reader == nil, let session, reroute(), let client {
+            sender?.close()
+            sender = makeSender(client, session)
+        }
         guard running, phase == .live, reader == nil, let client, let session, let sender else { return }
         retry?.cancel()
         waitingForPicture = true
@@ -381,7 +408,8 @@ final class ScreenModel: ObservableObject {
             show("\(name) answered with an error (\(s)).")
             retryLater()
         case .failed(let e):
-            show(AgentClient.networkText(e, kind: AgentClient.classify(e), pc: name))
+            let kind = AgentClient.classify(e)
+            show(client?.pin == nil ? AgentClient.networkText(e, kind: kind, pc: name) : AgentClient.lanText(e, kind: kind, pc: name))
             retryLater()
         case .ended:
             retryLater()

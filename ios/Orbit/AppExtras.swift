@@ -57,12 +57,16 @@ struct AppExtras: ViewModifier {
             }
             Task { await store.run("lock", on: d) }
         case ("scene"?, let id?):
-            guard let s = store.scenes.first(where: { $0.id == id }) else {
-                store.toast = "That scene isn't there any more"
-                return
+            Task {
+                // Just opened: the PC says first what the scene does now, or that it is gone.
+                if !store.checked { await store.refresh(now: true) }
+                guard let s = store.scenes.first(where: { $0.id == id }) else {
+                    store.toast = "That scene isn't there any more"
+                    return
+                }
+                // Scenes that power a PC off aren't quick actions; one that became one since asks in the app instead.
+                if s.scene.isDestructive { store.toast = "Run \(s.scene.name) from Home: it asks first" } else { await store.runScene(s) }
             }
-            // Scenes that power a PC off aren't quick actions; one that became one since asks in the app instead.
-            if s.scene.isDestructive { store.toast = "Run \(s.scene.name) from Home: it asks first" } else { Task { await store.runScene(s) } }
         default:
             break
         }

@@ -77,6 +77,7 @@ enum PCActions {
         }
         guard !s.destructive else { throw IntentFailure("\(s.name) shuts down, restarts or signs out a PC. Run it in Orbithread.") }
         do {
+            // As the PC has it now: one that powers a PC off since is refused.
             try await snap.reach(s.agentId).runScene(s.id)
         } catch {
             throw IntentFailure(error.localizedDescription)

@@ -86,6 +86,8 @@ final class PhoneMicModel: ObservableObject {
     @Published private(set) var level: Float = 0
     private var streamer: MicStreamer?
     private var client: AgentClient?
+    /// Counts up at every start and stop: a start that was stopped while the PC asked its user goes no further.
+    private var attempt = 0
 
     func start(_ c: AgentClient?, pc: String) async {
         guard let c else {
@@ -99,9 +101,14 @@ final class PhoneMicModel: ObservableObject {
         }
         state = .starting
         client = c
+        attempt += 1
+        let mine = attempt
         do {
             let s = try await c.startMic()
-            guard state == .starting else { return } // stopped while the PC was asking its user
+            guard mine == attempt else { // stopped while the PC was asking its user
+                if state == .off { try? await c.stopMic() }
+                return
+            }
             let m = MicStreamer()
             streamer = m
             m.onLevel = { [weak self] l in self?.level = l }
@@ -109,6 +116,7 @@ final class PhoneMicModel: ObservableObject {
             try m.start(try c.micUploadRequest(stream: s.stream), pin: c.pin)
             state = .on
         } catch {
+            guard mine == attempt else { return }
             streamer?.stop()
             streamer = nil
             state = .off
@@ -124,6 +132,7 @@ final class PhoneMicModel: ObservableObject {
     }
 
     private func ended(_ note: String?) {
+        attempt += 1
         streamer?.stop()
         streamer = nil
         state = .off

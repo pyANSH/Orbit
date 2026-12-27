@@ -209,14 +209,39 @@ final class NotesModel: ObservableObject {
     }
 
     func save(_ path: String, content: String, ifHash: String) async throws -> VaultNote {
-        let n = try await client().vaultWrite(path, content: content, ifHash: ifHash)
-        await load()
+        let c = try client()
+        let n: VaultNote
+        do {
+            n = try await c.vaultWrite(path, content: content, ifHash: ifHash)
+        } catch let e as APIError where e.status == 409 {
+            // The PC has this very text: an earlier try got there and its answer was lost.
+            guard let there = try? await c.vaultNote(path), there.text == content else { throw e }
+            n = there
+        }
+        Task { await load() } // the list; the note itself is saved
         return n
+    }
+
+    /// Saves `content` as a new note next to the one at `path`; its path.
+    func saveCopy(_ path: String, content: String) async throws -> String {
+        let c = try client()
+        for i in 1...20 {
+            let to = Vault.copyPath(path, i)
+            do {
+                _ = try await c.vaultWrite(to, content: content, ifHash: Vault.ifNew)
+                Task { await load() }
+                return to
+            } catch let e as APIError where e.status == 409 {
+                continue
+            }
+        }
+        throw APIError(message: "There are too many copies of this note.", kind: .badAnswer)
     }
 
     func delete(_ path: String) async -> Bool {
         do {
             try await client().vaultDelete(path)
+            NoteDrafts.shared.remove(path)
             store?.toast = "Deleted. It is in the vault's trash on your PCs."
             await load()
             return true
@@ -235,6 +260,7 @@ final class NotesModel: ObservableObject {
         }
         do {
             try await client().vaultMove(from: path, to: to)
+            NoteDrafts.shared.move(from: path, to: to)
             await load()
             return to
         } catch let e as APIError where e.status == 409 {
