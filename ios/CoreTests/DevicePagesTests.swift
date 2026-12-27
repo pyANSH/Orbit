@@ -150,6 +150,31 @@ final class DevicePagesTests: XCTestCase {
         XCTAssertNil(Reach.waker(of: "desk", via: "shed", paired: ["desk", "shed"], silent: ["shed"]))
     }
 
+    func testSeveralPCsNotAtHomeAreOneSentence() {
+        let error = [Away.notHomeText("Desk"), Away.notHomeText("Shed")].joined(separator: "\n")
+        XCTAssertEqual(Attention.list([], needsPair: [], homeNetworkOff: false, error: error),
+                       [.notHome("Desk and Shed are not at home. Add Tailscale to reach them from anywhere.")])
+    }
+
+    // MARK: looks (PROTOCOL 69)
+
+    func testFormComesFromThePCThenFromItsKind() {
+        XCTAssertEqual(DeviceForm.of(kind: "pc", look: DeviceLook(form: "mini")), .mini)
+        XCTAssertEqual(DeviceForm.of(kind: "laptop", look: DeviceLook(form: "hologram")), .laptop, "a newer PC's word")
+        XCTAssertEqual(DeviceForm.of(kind: "pc", look: DeviceLook(form: "phone")), .tower, "a PC is no phone")
+        XCTAssertNil(DeviceForm.of(kind: "earbuds", look: nil))
+        XCTAssertEqual(DeviceFinish.of(os: "darwin", look: nil), .silver)
+        XCTAssertEqual(DeviceFinish.of(os: "darwin", look: DeviceLook(finish: "black")), .black)
+    }
+
+    func testOldLookImagesGo() {
+        let now = DeviceLookFiles.name(device: "a/../b", image: .wallpaper, id: "2")
+        let old = DeviceLookFiles.name(device: "a/../b", image: .wallpaper, id: "1")
+        let gone = DeviceLookFiles.name(device: "c", image: .picture, id: "1")
+        XCTAssertFalse(now.contains("/") || now.contains("."))
+        XCTAssertEqual(DeviceLookFiles.stale([now, old, gone], looks: ["a/../b": DeviceLook(wallpaper: "2", picture: "")]), [old, gone])
+    }
+
     // MARK: player
 
     func testVolumeStaysUnderTheFinger() {

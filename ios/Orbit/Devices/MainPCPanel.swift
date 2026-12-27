@@ -17,11 +17,7 @@ struct MainPCPanel: View {
         Panel {
             VStack(alignment: .leading, spacing: 16) {
                 Button { router.showDevice(d.id) } label: {
-                    HStack(spacing: 12) {
-                        MainPCFace(device: d)
-                        RowChevron()
-                    }
-                    .contentShape(.rect)
+                    MainPCFace(device: d)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(store.spoken(d))
@@ -40,6 +36,7 @@ struct MainPCPanel: View {
                 }
             }
             .padding(Metrics.margin)
+            .background { WallpaperGlow(device: d).clipShape(.rect(cornerRadius: Metrics.panelRadius)) }
             .contextMenu {
                 ActionMenuItems(device: d, plain: actions.filter { !Actions.destructive.contains($0) },
                                 destructive: actions.filter(Actions.destructive.contains), asking: $asking)

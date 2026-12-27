@@ -17,38 +17,21 @@ struct PCPageTop: View {
     }
 }
 
-/// The last picture of the PC's screen with the button that opens the screen itself, or the device's icon while there
-/// is none.
+/// The device, with the last picture of its screen or its wallpaper on it, and the button that opens the screen itself.
 private struct PCScreenPreview: View {
     @EnvironmentObject private var store: Store
     @Environment(AppRouter.self) private var router
-    @ScaledMetric(relativeTo: .largeTitle) private var iconSize = 88
     let device: Device
     let picture: ScreenPictures.Picture?
 
     var body: some View {
-        let controls = DeviceOffer.screen(device, paired: store.isPaired(device), reachable: store.reachable(device))
-        if let picture {
-            VStack(spacing: 8) {
-                Image(uiImage: picture.image)
-                    .resizable()
-                    .scaledToFit()
-                    .saturation(device.isOnline ? 1 : 0)
-                    .clipShape(.rect(cornerRadius: 24))
-                    .accessibilityLabel("The screen of \(device.name)")
-                    .overlay(alignment: .bottom) { if controls { button.padding(.bottom, 14) } }
-                Text("Taken \(picture.taken.formatted(.relative(presentation: .named)))").font(.footnote)
-            }
-        } else {
-            VStack(spacing: 24) {
-                Image(systemName: device.symbol)
-                    .font(.system(size: min(iconSize, 140), weight: .ultraLight))
-                    .foregroundStyle(DeviceStatus.here(device) ? Palette.text : Palette.muted)
-                    .accessibilityHidden(true)
-                if controls { button }
-            }
-            .padding(.vertical, 32)
+        VStack(spacing: 20) {
+            DevicePicture(device: device, screen: picture?.image)
+                .frame(maxWidth: 420)
+                .padding(.horizontal, 8)
+            if DeviceOffer.screen(device, paired: store.isPaired(device), reachable: store.reachable(device)) { button }
         }
+        .padding(.top, 8)
     }
 
     private var button: some View {

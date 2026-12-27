@@ -35,7 +35,15 @@ enum Attention: Equatable, Identifiable {
         let away = lines.filter { $0.contains(Away.notHomeNote) }
         let problems = lines.filter { !$0.contains(Away.notHomeNote) }
         if !problems.isEmpty { out.append(.problem(problems.joined(separator: "\n"))) }
-        if !away.isEmpty { out.append(.notHome(away.joined(separator: "\n"))) }
+        if !away.isEmpty { out.append(.notHome(notHome(away))) }
         return out
+    }
+
+    /// One sentence for all of them, however many there are.
+    private static func notHome(_ lines: [String]) -> String {
+        let mark = " is \(Away.notHome.lowercased())"
+        let names = lines.compactMap { l in l.range(of: mark).map { String(l[..<$0.lowerBound]) } }
+        guard names.count == lines.count, names.count > 1 else { return lines.joined(separator: "\n") }
+        return "\(names.dropLast().joined(separator: ", ")) and \(names.last!) are \(Away.notHome.lowercased()). Add Tailscale to reach them from anywhere."
     }
 }

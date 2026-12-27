@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
 
-/// A device's page: the last picture of its screen, its state and its accessories, over a blurred copy of the picture.
+/// A device's page: its picture, its state and its accessories, over a blurred copy of what is on its screen.
 /// Its controls are in a sheet that is always up (PCControlsPresenter).
 struct PCPage: View {
     @EnvironmentObject private var store: Store
@@ -15,7 +15,9 @@ struct PCPage: View {
             if let device { content(device, picture) }
         }
         .contentMargins(.bottom, controlsHeight + 16, for: .scrollContent)
-        .background { backdrop(picture) }
+        .background { backdrop(device.flatMap { d in
+            DeviceStatus.here(d) ? picture?.image ?? DeviceLooks.shared.image(.wallpaper, of: d)?.image : nil
+        }) }
         .navigationTitle(device?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .principal) { if let device { DeviceSwitcher(device: device) } } }
@@ -37,11 +39,11 @@ struct PCPage: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func backdrop(_ picture: ScreenPictures.Picture?) -> some View {
+    private func backdrop(_ picture: UIImage?) -> some View {
         Palette.page
             .overlay {
                 if let picture {
-                    Image(uiImage: picture.image)
+                    Image(uiImage: picture)
                         .resizable()
                         .scaledToFill()
                         .blur(radius: 40, opaque: true)

@@ -26,27 +26,17 @@ struct DevicesTab: View {
         let shown = ([main].compactMap { $0 } + others).flatMap { [$0.device] + $0.accessories }
         let scenes = now.scenes(store.scenes) { $0.id }
         return PanelPage {
-            SetupSection()
             ForEach(Attention.list(shown, needsPair: store.needsPair, homeNetworkOff: !store.tailscaleUp && !store.home.enabled,
                                    error: store.lastError)) { AttentionPanel(item: $0) }
             if let main { MainPCPanel(group: main) }
-            if !others.isEmpty {
-                Panel {
-                    PanelRows(items: others) { g in
-                        DeviceListRow(device: g.device)
-                        ForEach(g.accessories) { a in
-                            RowDivider()
-                            DeviceListRow(device: a)
-                        }
-                    }
-                }
-            }
+            DeviceGrid(groups: others)
             if store.devices.isEmpty {
                 empty
             } else if shown.isEmpty {
                 Text("All your devices are hidden.").foregroundStyle(Palette.muted).padding(4)
             }
             if !scenes.isEmpty { ScenesSection(scenes: scenes) }
+            SetupSection()
         }
         .refreshable { await store.refresh(force: true) }
     }

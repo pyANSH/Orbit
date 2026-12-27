@@ -282,6 +282,7 @@ final class Store: ObservableObject {
         pairing[a.id, default: 0] += 1
         home.forget(a.id)
         ScreenPictures.shared.remove(for: a.id)
+        DeviceLooks.shared.forget(a.id)
         unreached[a.id] = nil
         agentsRefused[a.id] = nil
         seenAt[a.id] = nil
@@ -591,6 +592,12 @@ final class Store: ObservableObject {
         saveDevices()
         checked = true
         checkedAt = now
+        // The PCs' images come after the list, and hold it up for nothing.
+        for a in agents {
+            if let d = devices.first(where: { $0.id == a.id }), d.isOnline, let look = d.look {
+                DeviceLooks.shared.heard(look, from: a.id, client: client(a))
+            }
+        }
     }
 
     private func currentReport() -> Report {
@@ -649,6 +656,19 @@ final class Store: ObservableObject {
             show(error, from: target)
         }
         Task { try? await Task.sleep(nanoseconds: 1_500_000_000); await refresh() }
+    }
+
+    /// Changes how a paired PC looks, on the PC, so it looks the same everywhere (PROTOCOL 69). True when it did.
+    func changeLook(of d: Device, _ change: (AgentClient) async throws -> DeviceLook) async -> Bool {
+        guard let a = agent(d.id) else { return false }
+        let c = client(a)
+        do {
+            DeviceLooks.shared.heard(try await change(c), from: a.id, client: c)
+            return true
+        } catch {
+            show(error, from: a)
+            return false
+        }
     }
 
     /// Media keys on a paired PC (PROTOCOL 22.2).

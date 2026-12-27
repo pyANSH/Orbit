@@ -31,6 +31,7 @@ struct OrbitApp: App {
                     // Turn Orbit off: the loop doesn't run; turning on starts it again (the task's id changes).
                     guard phase == .active, !store.orbitOff else { return }
                     PushCenter.shared.store = store
+                    DeviceLooks.shared.sweep(paired: Set(store.agents.map(\.id)))
                     ScreenPictures.shared.sweep(paired: Set(store.agents.map(\.id)))
                     _ = PhoneSyncCenter.shared // before the first refresh: it notes when Screenshots is switched
                     PushNotification.clearRingRepeats() // Orbit is open: it rings itself from here (RingView)

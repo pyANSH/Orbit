@@ -24,7 +24,7 @@ enum SetupFile {
     }
 }
 
-/// Set up Orbithread at the top of the Devices tab once a PC is paired, else this iPhone's "N of M features on", which
+/// Set up Orbithread at the end of the Devices tab once a PC is paired, else this iPhone's "N of M features on", which
 /// opens it again at the first feature not decided yet.
 struct SetupSection: View {
     @EnvironmentObject private var store: Store
