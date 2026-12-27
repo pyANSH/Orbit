@@ -17,10 +17,13 @@ final class AccessoryFormTests: XCTestCase {
         XCTAssertNil(AccessoryForm.of(kind: "other", name: "Thermometer"))
     }
 
-    func testAnAccessorysPageOffersItsPictureEvenWhenItIsAway() {
-        var d = Device(id: "a", name: "AirPods")
-        d.source = "accessory"
-        XCTAssertEqual(DeviceOffer.links(d, paired: false, reachable: false), [.look])
+    func testAPCKeepsThePictureOfWhatIsntOne() {
+        let d = Device(id: "a", name: "Kitchen tablet")
+        XCTAssertEqual(DeviceOffer.links(d, paired: false, reachable: false, keeper: true), [.look])
+        XCTAssertEqual(DeviceOffer.links(d, paired: false, reachable: false), [], "the PCs are from before PROTOCOL 69.1")
+        let kept = DeviceLook(form: "mouse", at: "2027-01-05T10:00:00.250Z")
+        XCTAssertFalse(kept.givesWay(to: DeviceLook(at: "2027-01-05T10:00:00.100Z")), "another PC hasn't heard yet")
+        XCTAssertTrue(kept.givesWay(to: DeviceLook(at: "2027-01-05T10:00:01.000Z")))
     }
 
     func testTheShelfHasWhatIsHereFirstAndShortNames() {

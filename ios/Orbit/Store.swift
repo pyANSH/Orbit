@@ -290,7 +290,7 @@ final class Store: ObservableObject {
         readInbox() // what is stored too
         inbox.history.removeAll(from: a.id)
         saveInbox()
-        DeviceLooks.shared.forget(a.id)
+        DeviceLooks.shared.sweep(listed: looksKept)
         unreached[a.id] = nil
         agentsRefused[a.id] = nil
         seenAt[a.id] = nil
@@ -601,9 +601,10 @@ final class Store: ObservableObject {
         checked = true
         checkedAt = now
         // The PCs' images come after the list, and hold it up for nothing.
-        for a in agents {
-            if let d = devices.first(where: { $0.id == a.id }), d.isOnline, let look = d.look {
-                DeviceLooks.shared.heard(look, from: a.id, client: client(a))
+        for l in fresh {
+            // A PC speaks for itself only; the PC that listed another device has its look.
+            if let look = l.device.look, let a = agent(l.device.isAgent ? l.device.id : l.via), !l.device.isAgent || l.device.isOnline {
+                DeviceLooks.shared.heard(look, of: l.device, client: client(a))
             }
         }
     }
@@ -675,12 +676,26 @@ final class Store: ObservableObject {
         Task { try? await Task.sleep(nanoseconds: 1_500_000_000); await refresh() }
     }
 
-    /// Changes how a paired PC looks, on the PC, so it looks the same everywhere (PROTOCOL 69). True when it did.
+    /// The devices whose looks this iPhone keeps: the paired PCs, and everything that isn't a PC.
+    var looksKept: Set<String> { Set(agents.map(\.id)).union(devices.filter { !$0.isAgent }.map(\.id)) }
+
+    /// The PC that keeps how `d` looks: a PC its own, and for another device the one that listed it, else any that can
+    /// (they tell each other).
+    func lookKeeper(of d: Device) -> PairedAgent? {
+        if d.isAgent { return agent(d.id) }
+        let able = agents.filter { a in
+            guard let pc = devices.first(where: { $0.id == a.id }) else { return false }
+            return pc.isOnline && reachable(pc) && DeviceLooks.shared.look(of: pc)?.devices == true
+        }
+        return able.first { $0.id == via[d.id] } ?? able.first { $0.id == d.parentId } ?? able.first
+    }
+
+    /// Changes how a device looks, on the PC that keeps it, so it looks the same everywhere (PROTOCOL 69). True when it did.
     func changeLook(of d: Device, _ change: (AgentClient) async throws -> DeviceLook) async -> Bool {
-        guard let a = agent(d.id) else { return false }
+        guard let a = lookKeeper(of: d) else { return false }
         let c = client(a)
         do {
-            DeviceLooks.shared.heard(try await change(c), from: a.id, client: c)
+            DeviceLooks.shared.heard(try await change(c), of: d, client: c)
             return true
         } catch {
             show(error, from: a)

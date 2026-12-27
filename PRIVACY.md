@@ -64,10 +64,11 @@ in the last 30 days (text, links, file names, agents' questions and your answers
 devices and notes (their ids and paths) you opened from it in that time. For a PC whose screen you opened it keeps the
 last picture for up to 7 days, to show on that PC's page. To draw your devices it keeps a small copy of each PC's
 wallpaper and of the picture you or an agent set for it; a photo you choose is cut out on the iPhone and sent only to
-that PC. All of this stays on the iPhone. The Inbox and the pictures are left out of its backup; the short list for
-Search is in it. Removing a PC deletes its pictures and what it sent from the Inbox; files you saved stay in Files. A
-photo you choose for an accessory stays on the iPhone until you remove it or the app. A
-PC shows its wallpaper only to devices you paired with it, and you can turn that off on the PC.
+that PC. One you choose for a phone, a tablet or an accessory goes to one of your PCs, and your PCs keep it and share
+it with each other and with the devices paired with them. The iPhone sends none of the rest anywhere. The Inbox and
+the pictures are left out of its backup; the short list for Search is in it. Removing a PC deletes its pictures and
+what it sent from the Inbox; files you saved stay in Files. A PC shows its wallpaper only to devices you paired with
+it, and you can turn that off on the PC.
 
 What one of your devices shares with another goes only to the devices you paired yourself, and only for the
 features you turned on: notifications, texts, calls, contacts' names, files, clipboard, notes, photos and videos,

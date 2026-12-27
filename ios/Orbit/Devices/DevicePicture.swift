@@ -16,7 +16,7 @@ struct DevicePicture: View {
             if let picture = looks.image(.picture, of: device) {
                 ChosenPicture(image: picture).saturation(here ? 1 : 0).opacity(here ? 1 : 0.6)
             } else if device.isAccessory {
-                AccessoryPicture(device: device)
+                AccessoryPicture(device: device).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let form = DeviceForm.of(kind: device.kind, look: look) {
                 DeviceArt(form: form, finish: .of(os: device.os, look: look),
                           wallpaper: (screen ?? looks.image(.wallpaper, of: device)?.image).map(Image.init), on: here)

@@ -68,7 +68,7 @@ struct PCControls: View {
         case .commands: CommandsView(device: d)
         case .smartHome: SmartHomeView(device: d)
         case .microphone: PhoneMicView(device: d)
-        case .look: if d.isAccessory { AccessoryLookView(device: d) } else { DeviceLookView(device: d) }
+        case .look: DeviceLookView(device: d)
         case .remote: EmptyView() // a cover: PCMoreControls
         }
     }

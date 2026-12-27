@@ -8,7 +8,8 @@ struct LookImage {
     let cutOut: Bool
 }
 
-/// How each paired PC looks, and its wallpaper and picture (PROTOCOL 69). Kept from the last time it answered, so a PC
+/// How each paired PC looks, and its wallpaper and picture (PROTOCOL 69), and the pictures and drawings chosen for other
+/// devices, which the PCs keep. Kept from the last time it answered, so a PC
 /// that is off still looks like itself. The images are in Caches, unreadable while this iPhone is locked.
 @MainActor
 @Observable
@@ -32,48 +33,48 @@ final class DeviceLooks {
 
     func image(_ image: DeviceLook.Image, of d: Device) -> LookImage? { file(image, d.id).flatMap { images[$0] } }
 
-    /// What a PC says about itself: remembers it and gets the images that changed.
-    func heard(_ look: DeviceLook, from pc: String, client: AgentClient) {
-        if looks[pc] != look {
-            looks[pc] = look
+    /// The drawing of an accessory: the one chosen for it, else what its name and kind say.
+    func form(of accessory: Device) -> AccessoryForm? {
+        look(of: accessory)?.form.flatMap(AccessoryForm.init) ?? AccessoryForm.of(kind: accessory.kind, name: accessory.name)
+    }
+
+    /// What a PC says about itself or about another device: remembers it and gets the images that changed.
+    func heard(_ look: DeviceLook, of d: Device, client: AgentClient) {
+        guard looks[d.id]?.givesWay(to: look) != false else { return }
+        if looks[d.id] != look {
+            looks[d.id] = look
             save()
             clean() // the image before, or one that is no longer shared
         }
-        for i in DeviceLook.Image.allCases { load(i, of: pc, client: client) }
+        for i in DeviceLook.Image.allCases { load(i, of: d.id, from: (client, d.isAgent ? nil : d.id)) }
     }
 
-    func forget(_ pc: String) {
-        looks[pc] = nil
-        save()
-        clean()
-    }
-
-    /// Reads what is kept, and deletes what no PC names any more.
-    func sweep(paired: Set<String>) {
-        let known = looks.filter { paired.contains($0.key) }
+    /// Reads what is kept for the devices still `listed`, and deletes the rest.
+    func sweep(listed: Set<String>) {
+        let known = looks.filter { listed.contains($0.key) }
         if known != looks {
             looks = known
             save()
         }
         clean()
-        for pc in looks.keys { for i in DeviceLook.Image.allCases { load(i, of: pc, client: nil) } }
+        for id in looks.keys { for i in DeviceLook.Image.allCases { load(i, of: id, from: nil) } }
     }
 
     // MARK: images
 
-    private func file(_ image: DeviceLook.Image, _ pc: String) -> String? {
-        looks[pc]?.id(of: image).map { DeviceLookFiles.name(device: pc, image: image, id: $0) }
+    private func file(_ image: DeviceLook.Image, _ device: String) -> String? {
+        looks[device]?.id(of: image).map { DeviceLookFiles.name(device: device, image: image, id: $0) }
     }
 
-    /// From this iPhone, else from the PC when there is a client to ask it with.
-    private func load(_ image: DeviceLook.Image, of pc: String, client: AgentClient?) {
-        guard let name = file(image, pc), images[name] == nil, !asking.contains(name),
-              client == nil || Date().timeIntervalSince(failed[name] ?? .distantPast) > 20 else { return }
+    /// From this iPhone, else from the PC to ask, which knows the device by `id` (nil: the PC itself).
+    private func load(_ image: DeviceLook.Image, of device: String, from pc: (client: AgentClient, id: String?)?) {
+        guard let name = file(image, device), images[name] == nil, !asking.contains(name),
+              pc == nil || Date().timeIntervalSince(failed[name] ?? .distantPast) > 20 else { return }
         asking.insert(name)
         let url = folder.appendingPathComponent(name)
         Task {
             var found = await Self.read(url)
-            if found == nil, let client, let data = try? await client.lookImage(image) {
+            if found == nil, let pc, let data = try? await pc.client.lookImage(image, of: pc.id) {
                 found = await Self.decode(data)
                 if found != nil { try? keep(data, at: url) }
             }
@@ -81,7 +82,7 @@ final class DeviceLooks {
             if let found {
                 images[name] = found
                 failed[name] = nil
-            } else if client != nil {
+            } else if pc != nil {
                 failed[name] = Date()
             }
             clean()
@@ -99,7 +100,7 @@ final class DeviceLooks {
     }
 
     /// Decoded here, away from the main thread, and no bigger than it can be shown.
-    nonisolated static func decode(_ data: Data) async -> LookImage? {
+    private nonisolated static func decode(_ data: Data) async -> LookImage? {
         guard let full = UIImage(data: data), full.size.width > 0, full.size.height > 0 else { return nil }
         let scale = min(1, 1600 / max(full.size.width, full.size.height))
         let size = CGSize(width: max(1, full.size.width * scale), height: max(1, full.size.height * scale))

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 
-/// How a PC says it looks (PROTOCOL 69). A value this version doesn't know counts as absent.
+/// How a PC says it looks (PROTOCOL 69), or what a PC keeps for a device that isn't one (69.1). A value this version doesn't know counts as absent.
 struct DeviceLook: Codable, Hashable {
     var form: String?
     var finish: String?
@@ -10,6 +10,13 @@ struct DeviceLook: Codable, Hashable {
     /// Ids of its images, which change when the image does.
     var wallpaper: String?
     var picture: String?
+    /// A PC's own look: it keeps the looks of other devices too.
+    var devices: Bool?
+    /// Another device's look: when it was last changed, in UTC, so two of them compare as text.
+    var at: String?
+
+    /// `new` was set after `self`, or says so of nothing. PCs that were apart may still send an older one.
+    func givesWay(to new: DeviceLook) -> Bool { (new.at ?? "") >= (at ?? "") }
 
     enum Image: String, CaseIterable { case wallpaper, picture }
 
@@ -68,13 +75,13 @@ enum DeviceFinish: String, CaseIterable, Identifiable {
     }
 }
 
-/// How the images of the PCs' looks are kept on this iPhone (Devices/DeviceLooks.swift).
+/// How the images of the devices' looks are kept on this iPhone (Devices/DeviceLooks.swift).
 enum DeviceLookFiles {
     static func name(device: String, image: DeviceLook.Image, id: String) -> String {
         [device, image.rawValue, id].map(hex).joined(separator: "-")
     }
 
-    /// Files that no known look names: an older image, or a PC that is gone.
+    /// Files that no known look names: an older image, or a device that is gone.
     static func stale(_ files: [String], looks: [String: DeviceLook]) -> [String] {
         let wanted = Set(looks.flatMap { device, look in
             DeviceLook.Image.allCases.compactMap { i in look.id(of: i).map { name(device: device, image: i, id: $0) } }
@@ -86,23 +93,27 @@ enum DeviceLookFiles {
     private static func hex(_ s: String) -> String { Data(s.utf8.prefix(64)).map { String(format: "%02x", $0) }.joined() }
 }
 
-/// PROTOCOL 69: a PC's images and what is chosen for it there.
+/// PROTOCOL 69: a PC's images and what is chosen for it there. `device`: another device this PC keeps the look of (69.1).
 extension AgentClient {
     private struct Choice: Encodable {
         var form: String?
         var finish: String?
     }
 
-    func lookImage(_ image: DeviceLook.Image) async throws -> Data { try await raw("GET", "/api/look/\(image.rawValue)", retry: true) }
+    private func lookPath(_ device: String?) -> String { device.map { "/api/look/device/\(Self.segment($0))" } ?? "/api/look" }
+
+    func lookImage(_ image: DeviceLook.Image, of device: String?) async throws -> Data {
+        try await raw("GET", "\(lookPath(device))/\(image.rawValue)", retry: true)
+    }
 
     /// "" lets the PC find it again.
-    func setLook(form: String? = nil, finish: String? = nil) async throws -> DeviceLook {
-        try await forPrompt.send("PUT", "/api/look", body: Choice(form: form, finish: finish))
+    func setLook(form: String? = nil, finish: String? = nil, of device: String?) async throws -> DeviceLook {
+        try await forPrompt.send("PUT", lookPath(device), body: Choice(form: form, finish: finish))
     }
 
-    func setLookPicture(_ data: Data, type: String) async throws -> DeviceLook {
-        try decode(try await forPrompt.raw("PUT", "/api/look/picture", body: data, headers: ["Content-Type": type]))
+    func setLookPicture(_ data: Data, type: String, of device: String?) async throws -> DeviceLook {
+        try decode(try await forPrompt.raw("PUT", "\(lookPath(device))/picture", body: data, headers: ["Content-Type": type]))
     }
 
-    func removeLookPicture() async throws -> DeviceLook { try await forPrompt.send("DELETE", "/api/look/picture") }
+    func removeLookPicture(of device: String?) async throws -> DeviceLook { try await forPrompt.send("DELETE", "\(lookPath(device))/picture") }
 }

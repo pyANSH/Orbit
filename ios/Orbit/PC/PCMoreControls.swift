@@ -9,7 +9,7 @@ struct PCMoreControls: View {
 
     var body: some View {
         let d = device
-        let links = DeviceOffer.links(d, paired: store.isPaired(d), reachable: store.reachable(d))
+        let links = DeviceOffer.links(d, paired: store.isPaired(d), reachable: store.reachable(d), keeper: store.lookKeeper(of: d) != nil)
         VStack(alignment: .leading, spacing: Metrics.gap) {
             if !links.isEmpty {
                 Panel {

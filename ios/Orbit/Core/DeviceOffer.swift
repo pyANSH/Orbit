@@ -69,9 +69,10 @@ enum DeviceOffer {
         var id: String { rawValue }
     }
 
-    static func links(_ d: Device, paired: Bool, reachable: Bool) -> [Link] {
-        if d.isAccessory && !d.isAgent { return [.look] } // its drawing is chosen on this iPhone
-        guard paired, reachable, d.isAgent, d.isOnline else { return [] }
+    /// `keeper`: a paired PC answers that keeps the looks of other devices.
+    static func links(_ d: Device, paired: Bool, reachable: Bool, keeper: Bool = false) -> [Link] {
+        if !d.isAgent { return keeper ? [.look] : [] }
+        guard paired, reachable, d.isOnline else { return [] }
         return Link.allCases.filter { l in
             switch l {
             case .files: return Features.isOn("files")
