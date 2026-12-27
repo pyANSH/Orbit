@@ -27,69 +27,49 @@ struct PermissionsView: View {
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 10) {
-                        Label("Private by design", systemImage: "lock.shield.fill")
-                            .font(.headline)
-                            .foregroundStyle(.green)
-                        Text(Privacy.line)
-                            .font(.subheadline)
+                        Label("Private by design", systemImage: "lock.shield").font(.headline)
+                        Text(Privacy.line).font(.subheadline)
                         Button("What leaves this device") { showDetails = true }
-                            .font(.footnote.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
                             .buttonStyle(.borderless)
                     }
                     .padding(.vertical, 4)
                 }
-                Section {
+                Section("Asked only when you use them") {
+                    PermissionRow(icon: "camera", title: "Camera",
+                                  why: "To scan the pairing code your PC shows, and as a PC’s camera when that PC asks and you allow it.",
+                                  state: cameraState)
+                    PermissionRow(icon: "wifi", title: "Local Network",
+                                  why: "To reach your PCs over your home Wi-Fi. Asked the first time Orbithread connects there.",
+                                  state: .init(store.home.enabled ? "Home network on" : "Home network off"))
                     MicPushPermissionRows()
+                }
+                Section("Optional") {
+                    // HOMEFIRST: the only place that says what Tailscale adds.
+                    let away = Away.available(tailscaleUp: store.tailscaleUp)
+                    PermissionRow(icon: "globe", title: "Away from home", why: Away.how,
+                                  state: away ? .init("On", .good) : .init("Off"),
+                                  action: away ? nil : ("Get Tailscale", { openURL(Self.tailscaleURL) }))
+                }
+                Section {
+                    Text("Orbithread for iPhone doesn’t ask for location, contacts or Bluetooth. It asks for your calendar and photos only if you turn on Calendar or Screenshots to your PCs, and reads your clipboard only when you tap Paste or turn on Clipboard sync.")
+                        .font(.subheadline)
+                    if !firstRun { Button("Open Orbithread in iPhone Settings") { openSettings() } }
                 } header: {
-                    Text("What Orbithread can use")
+                    Text("No other permissions")
                 }
-                Section {
-                    AskedRow(icon: "camera", title: "Camera",
-                             why: "To scan the pairing code your PC shows, and as a PC’s camera when that PC asks and you allow it. Asked the first time.",
-                             state: cameraState)
-                    AskedRow(icon: "wifi", title: "Local Network",
-                             why: "To reach your PCs over your home Wi-Fi. Asked the first time Orbithread connects there.",
-                             state: store.home.enabled ? "Home network on" : "Home network off")
-                } header: {
-                    Text("Asked when needed")
+            }
+            // Always in reach: the list is longer than the screen.
+            .safeAreaBar(edge: .bottom) {
+                if firstRun {
+                    Button("Continue", action: finish)
+                        .buttonStyle(.primary)
+                        .padding(.horizontal, Metrics.margin)
+                        .padding(.vertical, 8)
                 }
-                Section {
-                    // HOMEFIRST: optional, the only place that says what Tailscale adds.
-                    AskedRow(icon: "globe", title: "Away from home",
-                             why: Away.how,
-                             state: Away.available(tailscaleUp: store.tailscaleUp) ? "On" : "Off")
-                    if !Away.available(tailscaleUp: store.tailscaleUp) {
-                        Button("Get Tailscale") { openURL(Self.tailscaleURL) }
-                            .font(.footnote.weight(.semibold))
-                    }
-                } header: {
-                    Text("Optional")
-                }
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("No other permissions")
-                            .font(.subheadline.weight(.semibold))
-                        Text("Orbithread for iPhone doesn’t ask for location, contacts or Bluetooth. It asks for your calendar and photos only if you turn on Calendar or Screenshots to your PCs, and reads your clipboard only when you tap Paste or turn on Clipboard sync.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                    .padding(.vertical, 2)
-                    Button("Orbithread in iPhone Settings") {
-                        if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) }
-                    }
-                    .font(.footnote)
-                }
-                Section {
-                    Button {
-                        store.welcomeDone = true
-                        dismiss()
-                    } label: {
-                        Text(firstRun ? "Continue" : "Done").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-                }
+            }
+            .toolbar {
+                if !firstRun { ToolbarItem(placement: .confirmationAction) { Button("Done", action: finish) } }
             }
             .navigationTitle(firstRun ? "Welcome to Orbithread" : "Permissions and privacy")
             .navigationBarTitleDisplayMode(.inline)
@@ -106,77 +86,92 @@ struct PermissionsView: View {
     }
 }
 
-/// A permission iOS asks for only when its feature is used: what it is for and where it stands (iOS doesn't tell
-/// apps whether Local Network was allowed, so that row says what Orbit knows).
-struct AskedRow: View {
-    let icon: String
-    let title: String
-    let why: String
-    let state: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Label(title, systemImage: icon).font(.body.weight(.semibold))
-                Spacer()
-                Text(state).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            }
-            Text(why).font(.footnote).foregroundStyle(.secondary)
-        }
-        .padding(.vertical, 4)
-    }
-}
-
 extension PermissionsView {
-    var cameraState: String {
+    private func finish() {
+        store.welcomeDone = true
+        dismiss()
+    }
+
+    private func openSettings() {
+        if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) }
+    }
+
+    private var cameraState: PermissionRow.Status {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
-        case .authorized: return "Allowed"
-        case .denied, .restricted: return "Not allowed"
-        default: return "Not asked"
+        case .authorized: .allowed
+        case .denied, .restricted: .refused
+        default: .notAsked
         }
     }
 }
 
-/// One row: what it is, what it is for, its state, and a button when there is something to do.
+/// One permission: what it is for, where it stands, and a button when there is something to do. Only a permission that
+/// was refused stands out; one that iOS hasn't asked for yet is as it should be. (iOS doesn't tell apps whether Local
+/// Network was allowed, so that row says what Orbithread knows.)
 struct PermissionRow: View {
-    enum Status: Equatable {
-        case on
-        case off(onText: String)
-        case allowed
+    struct Status: Equatable {
+        enum Tone { case quiet, good, refused }
+        let text: String
+        let tone: Tone
+
+        init(_ text: String, _ tone: Tone = .quiet) {
+            self.text = text
+            self.tone = tone
+        }
+
+        static let allowed = Status("Allowed", .good)
+        static let refused = Status("Not allowed", .refused)
+        static let notAsked = Status("Not asked yet")
     }
 
     let icon: String
     let title: String
     let why: String
     let state: Status
-    let action: () -> Void
-    let actionTitle: () -> String?
+    /// Without one, a refused permission offers iPhone Settings, the only place to allow it again.
+    var action: (title: String, run: () -> Void)?
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Label(title, systemImage: icon).font(.body.weight(.semibold))
-                Spacer()
-                switch state {
-                case .on:
-                    Label("Connected", systemImage: "checkmark.circle.fill")
-                        .font(.caption.weight(.semibold)).foregroundStyle(.green)
-                case .off(let text):
-                    Label(text, systemImage: "exclamationmark.circle.fill")
-                        .font(.caption.weight(.semibold)).foregroundStyle(.orange)
-                case .allowed:
-                    Label("Allowed", systemImage: "checkmark.circle.fill")
-                        .font(.caption.weight(.semibold)).foregroundStyle(.green)
+            VStack(alignment: .leading, spacing: 6) {
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        name
+                        Spacer(minLength: 8)
+                        status
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        name
+                        status
+                    }
                 }
+                Text(why).font(.subheadline).foregroundStyle(Palette.muted)
             }
-            Text(why).font(.footnote).foregroundStyle(.secondary)
-            if let t = actionTitle() {
-                Button(t, action: action)
-                    .font(.footnote.weight(.semibold))
-                    .buttonStyle(.borderless)
+            .accessibilityElement(children: .combine)
+            if let action {
+                button(action.title, run: action.run)
+            } else if state.tone == .refused {
+                button("Open iPhone Settings") {
+                    if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) }
+                }
             }
         }
         .padding(.vertical, 4)
+    }
+
+    private var name: some View { Label(title, systemImage: icon).font(.body.weight(.semibold)) }
+
+    @ViewBuilder private var status: some View {
+        switch state.tone {
+        case .quiet: Text(state.text).font(.footnote).foregroundStyle(Palette.muted)
+        case .good: Label(state.text, systemImage: "checkmark.circle.fill").font(.footnote.weight(.semibold)).foregroundStyle(Palette.live)
+        case .refused: Label(state.text, systemImage: "exclamationmark.circle.fill").font(.footnote.weight(.semibold)).foregroundStyle(Palette.warn)
+        }
+    }
+
+    private func button(_ title: String, run: @escaping () -> Void) -> some View {
+        Button(title, action: run).font(.subheadline.weight(.semibold)).buttonStyle(.borderless)
     }
 }
 

@@ -291,9 +291,8 @@ struct AgentRingView: View {
                 Text("on \(item.agentName)").font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Button(action: answer) { Text("Open the question").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+            Button(action: answer) { Text("Open the question") }
+                .buttonStyle(.primary)
             Button(action: later) { Text("Not now").frame(maxWidth: .infinity) }
                 .buttonStyle(.bordered)
                 .controlSize(.large)

@@ -30,8 +30,7 @@ struct RootView: View {
         .onChange(of: store.devices.map(\.id)) { _, ids in
             router.close(notes: Features.isOn("notes"), devices: Set(ids))
         }
-        // The one coloured control of a screen is black on light and white on dark, like Orbithread everywhere.
-        .tint(Tokens.accent)
+        .orbitControls()
     }
 
     @ViewBuilder private func content(_ sheet: AppRouter.Sheet) -> some View {

@@ -50,7 +50,8 @@ struct ScanView: View {
                         Button("Open Settings") {
                             if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) }
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.primary)
+                        .environment(\.colorScheme, .dark)
                     }
                     .padding(32)
                 }

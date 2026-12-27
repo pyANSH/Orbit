@@ -76,10 +76,9 @@ struct RingView: View {
             Button {
                 store.stopRinging()
             } label: {
-                Text("Stop").frame(maxWidth: .infinity)
+                Text("Stop")
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.primary)
         }
         .padding(32)
         .task {

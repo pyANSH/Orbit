@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import SwiftUI
+
+/// The one filled button of a screen. The system's prominent style writes white on its tint, and Orbithread's accent
+/// is white in dark mode, so the label's colour comes from the tokens too.
+struct PrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    /// Ends something that is running, such as the camera.
+    var stops = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold))
+            .foregroundStyle(stops ? Color.white : Tokens.accentText)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(stops ? Palette.danger : Tokens.accent, in: .capsule)
+            .opacity(!enabled ? 0.4 : configuration.isPressed ? 0.75 : 1)
+            .contentShape(.capsule)
+    }
+}
+
+extension ButtonStyle where Self == PrimaryButtonStyle {
+    static var primary: PrimaryButtonStyle { PrimaryButtonStyle() }
+    static var primaryStop: PrimaryButtonStyle { PrimaryButtonStyle(stops: true) }
+}
+
+extension View {
+    /// Orbithread's colour on the system's controls. Every window's root needs it. The tint is black on light and white
+    /// on dark, which a switch can't use: its knob is white.
+    func orbitControls() -> some View {
+        tint(Tokens.accent).toggleStyle(SwitchToggleStyle(tint: Palette.live))
+    }
+}

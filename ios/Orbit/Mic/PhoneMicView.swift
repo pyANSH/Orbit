@@ -38,11 +38,8 @@ struct PhoneMicView: View {
                         }
                     } label: {
                         Text(model.state == .on ? "Stop" : model.state == .starting ? "Starting…" : "Use as microphone")
-                            .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(model.state == .on ? Color.red : Color.accentColor)
-                    .controlSize(.large)
+                    .buttonStyle(model.state == .on ? .primaryStop : .primary)
                     .disabled(model.state == .starting)
                 }
                 .frame(maxWidth: .infinity)

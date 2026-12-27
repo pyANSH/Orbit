@@ -48,7 +48,7 @@ your Orbithread Notes. To keep the app but delete its data, use *Settings → Ap
 
 First remove each PC in Orbithread's Settings: that deletes the copy of its token in the iPhone's Keychain. If
 *Notifications while closed* is on, turn it off first: that deletes your registration on the push relay. Then
-delete the app. iOS deletes its data, its widgets' data and the files in *Files › On My iPhone › Orbithread*.
+delete the app. Removing a PC also deletes what it sent to the Inbox and the last picture of its screen. iOS deletes the app's data, its widgets' data and the files in *Files › On My iPhone › Orbithread*.
 
 ## Files Orbithread saved in your own folders
 

@@ -59,7 +59,10 @@ clock sends nothing anywhere.
 
 On iPhone, the app shares your paired PCs, the last device list and a copy of each PC's pairing token with its own
 widgets and share extension, on that iPhone only, so they can reach your PCs while the app is closed. Files your PCs
-send to it are saved in Files › On My iPhone › Orbithread.
+send to it are saved in Files › On My iPhone › Orbithread. For its Inbox the app keeps a list of what your PCs sent it
+in the last 30 days (text, links, file names, agents' questions and your answers), and for Search the actions you ran
+last. For a PC whose screen you opened it keeps the last picture for up to 7 days, to show on that PC's page. All three
+stay on the iPhone and out of its backup. Removing a PC deletes its picture and what it sent.
 
 What one of your devices shares with another goes only to the devices you paired yourself, and only for the
 features you turned on: notifications, texts, calls, contacts' names, files, clipboard, notes, photos and videos,

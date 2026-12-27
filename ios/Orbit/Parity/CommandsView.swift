@@ -34,7 +34,7 @@ struct CommandsView: View {
                             HStack {
                                 Image(systemName: c.isRunning ? "hourglass" : "terminal")
                                     .frame(width: 28)
-                                    .foregroundStyle(Color.accentColor)
+                                    .foregroundStyle(Palette.text)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(c.title).foregroundStyle(.primary)
                                     Text(RunCommands.line(c.last)).font(.caption).foregroundStyle(.secondary)
@@ -45,7 +45,7 @@ struct CommandsView: View {
                         .disabled(c.isRunning && c.last?.mine != true)
                         .swipeActions {
                             if c.last?.mine == true, let id = c.last?.id {
-                                Button("Output") { Task { await open(id) } }.tint(.accentColor)
+                                Button("Output") { Task { await open(id) } }.tint(.gray)
                             }
                         }
                     }

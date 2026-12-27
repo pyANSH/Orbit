@@ -29,6 +29,7 @@ packages. It has no analytics, ads or crash reporting of its own.
 | Photos (screenshots) | With *Screenshots to your PCs* on: new screenshots go to the PC the user chose | No: to the user's own PC |
 | Clipboard text | With clipboard sync on, while Orbithread is open | No: to the user's own PCs |
 | Files and links the user sends | To the PC the user picks | No: to the user's own PC |
+| What the PCs sent (Inbox, 30 days), the actions run last, the last picture of a PC's screen (7 days) | Kept on the iPhone only | No: on the iPhone |
 | Battery level | To the user's paired PCs | No: to the user's own PCs |
 | Push tokens (notifications, and calls if turned on), pair addresses | With *Notifications while closed* on: to the push relay the user typed, which passes sealed pushes to Apple | See below |
 | Crash reports | Apple passes them on only if the user shares analytics with developers, or in TestFlight | See below |

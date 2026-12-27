@@ -141,6 +141,7 @@ private struct OverlayView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .orbitControls()
     }
 
     @ViewBuilder private func content(_ cover: OverlayCover) -> some View {

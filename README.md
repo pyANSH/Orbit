@@ -131,7 +131,7 @@ through them ([docs/NOTES.md](docs/NOTES.md#6-agent-messages-alerts-questions-re
 | **Android 8+** | The app, home-screen widgets, Quick Settings tiles, a share target, agent calls | Full |
 | **Ubuntu 22.04/24.04** | The desktop agent; agent questions show as desktop notifications (no island) | Full, fewer extras |
 | **macOS 14+** | The desktop agent with the island | Limited, untested on a real Mac ([details](#macos-limitations)) |
-| **iPhone (iOS 17+)** | Device list, controls, text and links, agent questions while the app is open | Experimental ([details](#iphone-experimental)) |
+| **iPhone (iOS 26.1+)** | Device list, controls, text and links, agent questions while the app is open | Experimental ([details](#iphone-experimental)) |
 
 ## Install
 
@@ -397,7 +397,7 @@ The Mac app is the same agent as on Windows, but it is limited, and nobody has t
 
 ## iPhone (Experimental)
 
-The iPhone app (iOS 17+) works **while it is open**: iOS suspends it in the background. Notifications while it is
+The iPhone app (iOS 26.1+) works **while it is open**: iOS suspends it in the background. Notifications while it is
 closed come through iPhone push, a preview that is off by default and needs a relay and a build signed for push
 (PROTOCOL 44). It works on your home Wi-Fi with nothing else installed; Tailscale is optional, to reach your PCs away
 from home. iOS permissions are asked only when a feature needs them. Your data stays on your own devices.
@@ -419,7 +419,7 @@ from home. iOS permissions are asked only when a feature needs them. Your data s
 | Orbithread Notes | Yes: capture to Inbox, browse, search, read, edit, rename, delete, tick to-dos | A copy to read offline; not built | |
 | Connect over the home network without Tailscale | Yes, with the PC's key pinned (Local Network permission); addresses come from the pairing code or the PC, and the iPhone tries them only on the same subnet | | Telling Wi-Fi networks apart needs location access and a special entitlement, and finding a PC whose address changed needs Apple's multicast entitlement: scan the code again then |
 | QR scanner inside the app | Yes (Camera permission, asked when the scanner opens); the Camera app and a typed code work too | | |
-| Home with six looks and Customise | Yes: reorder, switch off and restyle each section, six accents; gentle motion (none with Reduce Motion) | | |
+| Home with six looks and Customise | Its own layout: tabs for Devices, Inbox, Notes and Search. The devices can be reordered and hidden | | |
 | Use the phone as a PC microphone | Yes, while that screen is open (Microphone permission); the PC needs VB-CABLE | | Keeping it on after you leave Orbithread: not done on purpose (see PROTOCOL 29) |
 | View and control a PC screen | Yes: H.264 (Windows) or the basic picture (Mac), touch or trackpad as the mouse, keyboard with shortcuts, Paste | | |
 | Clipboard sync in the background | | | iOS lets only the app on screen read the clipboard, and apps don't run in the background |

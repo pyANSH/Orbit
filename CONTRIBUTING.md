@@ -37,7 +37,7 @@ targets. Prerequisites and details per platform: [docs/BUILDING.md](docs/BUILDIN
 | Linux (`.deb`, AppImage) | `./build.sh linux` | Go, `dpkg-deb`; see [packaging/linux/README.md](packaging/linux/README.md) |
 | Android (`Orbithread-phone.apk`, GitHub flavor, and `Orbithread-launcher.apk`) | `./build.sh android` | JDK 17, Android SDK |
 | Android (Play bundle) | `./build.sh android-play` | JDK 17, Android SDK |
-| iPhone | `./build.sh ios` or `ios-sim` | a Mac with Xcode 16+ |
+| iPhone | `./build.sh ios` or `ios-sim` | a Mac with Xcode 26.1+ |
 
 The dashboard: `cd agent/web/ui && npm ci && npm run build` writes `agent/web/static/` (git-ignored; `build.sh`
 builds it for you). Without it the agent still compiles and shows a "dashboard missing" page. `npm run dev` serves it with mock data.

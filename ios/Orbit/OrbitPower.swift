@@ -77,9 +77,9 @@ struct OrbitOffView: View {
                 busy = true
                 Task { await store.turnOrbitOn(); busy = false }
             } label: {
-                Text(OrbitOffText.turnOn).frame(maxWidth: .infinity)
+                Text(OrbitOffText.turnOn)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.primary)
             .disabled(busy)
             Spacer()
         }

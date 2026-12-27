@@ -10,6 +10,10 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 
 ### What you will notice
 
+- **The iPhone app has a new layout, in iOS 26's Liquid Glass.** Four tabs: Devices, Inbox, Notes and Search. A PC's
+  page shows its state first, with its controls in a sheet that pulls up, and what a PC plays stays above the tab bar.
+  Inbox keeps what your PCs sent for 30 days, on the iPhone only. Search runs actions too: type “lock” and a PC's name.
+  The six Home looks are gone from the iPhone; you can still reorder and hide devices. It needs iOS 26.1.
 - **Orbit is now called Orbithread.** The apps, the installers and the downloads have the new name. Install it over
   what you have: your pairings, permissions, notes and settings stay. The `orbit` command, the wake word
   (“Orbit, pause”), your data folders and `Orbit.exe` / `Orbit.app` on your PC or Mac keep their names, so your

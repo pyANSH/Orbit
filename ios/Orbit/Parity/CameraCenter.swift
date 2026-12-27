@@ -130,26 +130,25 @@ struct CameraLinkView: View {
                 HStack {
                     Button { st.switchCamera() } label: { Label("Switch", systemImage: "arrow.triangle.2.circlepath.camera") }
                         .buttonStyle(.bordered)
-                    Button(role: .destructive) { center.end() } label: { Text("Stop").frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent)
-                        .tint(.red)
+                    Button(role: .destructive) { center.end() } label: { Text("Stop") }
+                        .buttonStyle(.primaryStop)
                 }
                 .controlSize(.large)
             } else if let a = center.ask {
                 Spacer()
-                Image(systemName: "video.fill").font(.system(size: 56)).foregroundStyle(Color.accentColor)
+                Image(systemName: "video.fill").font(.system(size: 56)).foregroundStyle(Palette.text)
                 Text("\(a.pcName) wants to use this iPhone’s camera").font(.title3.weight(.semibold)).multilineTextAlignment(.center)
                 Text("It shows in Orbithread’s camera window on \(a.pcName). The camera stops when you leave this screen or Orbithread.")
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 Spacer()
-                Button { Task { await center.allow() } } label: { Text(center.starting ? "Starting…" : "Allow").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent).controlSize(.large).disabled(center.starting)
+                Button { Task { await center.allow() } } label: { Text(center.starting ? "Starting…" : "Allow") }
+                    .buttonStyle(.primary).disabled(center.starting)
                 Button("Don’t allow") { center.deny() }.controlSize(.large)
             } else if let e = center.error {
                 Spacer()
                 Text(e).multilineTextAlignment(.center)
                 Spacer()
-                Button("OK") { center.error = nil }.buttonStyle(.borderedProminent).controlSize(.large)
+                Button("OK") { center.error = nil }.buttonStyle(.primary)
             }
         }
         .padding(24)

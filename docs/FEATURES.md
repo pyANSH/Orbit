@@ -16,7 +16,7 @@ listed per platform below; the details for macOS are in [MAC-FEATURES.md](MAC-FE
 | Android 8+ | Supported | GitHub APK (updated by hand) or Google Play build (Play updates it) |
 | Ubuntu 22.04 / 24.04 (amd64, arm64) | Supported | `.deb` or AppImage; see [LINUX.md](LINUX.md) and the [Linux feature matrix](#linux-feature-matrix) |
 | macOS 14+ | Limited | Untested on real hardware; no walk-away lock, no Bluetooth link, several features missing ([MAC.md](MAC.md), [MAC-FEATURES.md](MAC-FEATURES.md)) |
-| iPhone (iOS 17+) | Experimental | Mostly while open: Home with the six looks and Customise, device list, battery, actions, media player and volume, scenes, send text / links / files, clipboard sync, PC screen, remote control, commands, Home (smart devices), calendar, screenshots, phone microphone, Notes, Meetings, AI agent questions and calls. While closed: push (rings, questions, calls, files; a preview that needs a relay and a build signed for push), widgets, Shortcuts (battery, Focus). See [iPhone app](#iphone-app). Not in the App Store |
+| iPhone (iOS 26.1+) | Experimental | Mostly while open: tabs for Devices, Inbox, Notes and Search, a page for each PC, battery, actions, media player and volume, scenes, send text / links / files, clipboard sync, PC screen, remote control, commands, Home (smart devices), calendar, screenshots, phone microphone, Notes, Meetings, AI agent questions and calls. While closed: push (rings, questions, calls, files; a preview that needs a relay and a build signed for push), widgets, Shortcuts (battery, Focus). See [iPhone app](#iphone-app). Not in the App Store |
 
 Wear OS was dropped; a watch paired over Bluetooth is listed like any other accessory.
 
@@ -823,11 +823,15 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
 
 ## iPhone app
 
-Experimental (iOS 17+, `ios/`). iOS runs an app only while it is open, except through push, widgets, the share
-sheet and Shortcuts; so most of this works while Orbithread is open, and the rest says so. Each is a switch in Settings →
+Experimental (iOS 26.1+, `ios/`). iOS runs an app only while it is open, except through push, widgets, the share
+sheet and Shortcuts; so most of this works while Orbithread is open, and the rest says so. Each optional feature is a switch in Settings →
 Features (those that need an iOS permission start off).
 
-- Devices, battery, actions, media and volume, scenes, Send (text, links, files), Files, Notes, Meetings, AI agents'
+- Four tabs. Devices: every PC and what belongs to it, reorder and hide. Inbox: what the PCs sent in the last 30 days
+  in one list (text, links, files, agents' questions), with a filter. Notes: notes and meetings. Search: devices, notes
+  and actions by name, such as "lock" and a PC's name. The player sits above the tab bar while a PC plays [iPhone]
+- A PC's page: its state and last screen picture on top, its controls in a sheet that pulls up [iPhone]
+- Battery, actions, media and volume, scenes, Send (text, links, files), Files, Notes, Meetings, AI agents'
   questions, the PC's screen, the phone as a PC microphone, Turn Orbithread off, widgets and the share sheet [iPhone]
 - AI agents' questions: what is being approved, Allow and Deny or the options, Reply, and when it expires; a question
   answered elsewhere or gone closes by itself, and a PC that can't be reached is named instead of an empty list. An
@@ -835,7 +839,7 @@ Features (those that need an iOS permission start off).
 - AI agents while Orbithread is closed (preview, off by default, never tried on an iPhone): questions as notifications
   with answer buttons, and calls that ring like a phone call (CallKit) and speak the question. Needs a push relay you
   or someone you trust runs, and a build signed for push ([PROTOCOL 44](PROTOCOL.md)) [iPhone]
-- A PC that is off or out of reach says so, on Home and on its page, with Try again [iPhone]
+- A PC that is off or out of reach says so, in Devices and on its page, with Try again [iPhone]
 - Clipboard sync (opt-in): what you copy goes to your devices when you come back to Orbithread and while it is open; what
   they copy lands on the iPhone's clipboard while it is open (no tap, never sent back, password managers' secrets
   skipped). "Allow Paste" each time unless Settings → Orbithread → Paste from Other Apps is Allow ([PROTOCOL 15](PROTOCOL.md)) [iPhone]
