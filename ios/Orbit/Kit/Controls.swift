@@ -30,7 +30,8 @@ extension ButtonStyle where Self == PrimaryButtonStyle {
 }
 
 extension View {
-    /// Orbithread's colour on the system's controls. Every window's root needs it. The tint is black on light and white
+    /// Orbithread's colour on the system's controls. Every window's root needs it, and
+    /// every sheet: a toggle style doesn't reach into one. The tint is black on light and white
     /// on dark, which a switch can't use: its knob is white.
     func orbitControls() -> some View {
         tint(Tokens.accent).toggleStyle(SwitchToggleStyle(tint: Palette.live))

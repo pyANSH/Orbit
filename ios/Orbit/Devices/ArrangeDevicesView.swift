@@ -52,11 +52,10 @@ struct ArrangeDevicesView: View {
             }
             // Always movable: the handles are the point of this page.
             .environment(\.editMode, .constant(.active))
-            .tint(Palette.live) // a switch in the accent colour is white on white in the dark
             .navigationTitle("Arrange devices")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.tint(Tokens.accent) }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
     }

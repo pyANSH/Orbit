@@ -24,14 +24,14 @@ struct RootView: View {
         .modifier(PCControlsPresenter())
         .sheet(item: Binding(get: { router.presentedSheet }, set: { if $0 == nil { router.closed(shown) } }),
                onDismiss: { router.sheetOnScreen = false }) { sheet in
-            content(sheet).onAppear {
+            content(sheet).orbitControls().onAppear {
                 shown = sheet
                 router.sheetOnScreen = true
             }
         }
         .fullScreenCover(item: Binding(get: { router.presentedCover }, set: { if $0 == nil { router.closed(shown) } }),
                          onDismiss: { router.coverOnScreen = false }) { cover in
-            content(cover).onAppear {
+            content(cover).orbitControls().onAppear {
                 shown = cover
                 router.coverOnScreen = true
             }

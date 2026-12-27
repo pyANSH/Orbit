@@ -23,6 +23,7 @@ struct PCControlsPresenter: ViewModifier {
             .sheet(isPresented: Binding(get: { router.showsControls }, set: { _ in }), onDismiss: gone) {
                 if let id = router.controlsDevice {
                     PCControls(id: id, low: $low, height: height, raised: $raised)
+                        .orbitControls()
                         .onAppear { router.controlsOnScreen = true }
                 }
             }
