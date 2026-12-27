@@ -328,8 +328,11 @@ PCs (name, addresses and pinned key), the last device list and scenes, and a cop
 Keychain group (this device only, readable after the first unlock, like the app's own). That lets a widget's Lock
 button or *Share → Orbithread* reach a PC over the home network or Tailscale without the app open; unpairing a PC deletes its copy. Files a
 PC sends are saved in the app's folder (Files › On My iPhone › Orbithread); partial downloads stay in the app's private
-storage for a day. Text and links a PC sent that you haven't used yet, and the list of files still to come, stay there
-for a day too, so closing the app doesn't lose them (never a one-time code or another clip marked secret). Notes are
+storage for a day, and so does the list of files still to come. The Inbox keeps what your PCs sent for 30 days, and the
+newest agents' messages (never a one-time code or another clip marked secret: those are only in memory). Search keeps
+the ids of what you opened last for 30 days. After you control a PC's screen, its last picture stays for a week, shown
+on that PC's page; never one of a shared window, Admin mode or a locked PC. The Inbox and these
+pictures are in no backup, and removing a PC deletes what it sent and its picture. Notes are
 read from and written to a PC each time; the iPhone keeps only edits that aren't saved on a PC yet, until you save or
 discard them. Nothing else leaves the iPhone, and nothing goes anywhere but your paired PCs.
 
