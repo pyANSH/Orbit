@@ -16,10 +16,9 @@ struct WelcomeView: View {
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
             Button(action: pair) {
-                Text("Connect to your PC").frame(maxWidth: .infinity)
+                Text("Connect to your PC")
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.primary)
             Text(Privacy.line)
                 .font(.footnote)
                 .multilineTextAlignment(.center)

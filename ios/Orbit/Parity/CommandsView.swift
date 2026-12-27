@@ -112,7 +112,7 @@ private struct RunBox: Identifiable {
 }
 
 /// One run: its state, what it printed (asked again while it runs) and Stop.
-private struct RunSheet: View {
+struct RunSheet: View {
     let device: Device
     @State var run: CommandRun
     /// Why the run can't be followed now; `gone`: nor later.

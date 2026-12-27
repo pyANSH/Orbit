@@ -125,9 +125,8 @@ struct SetupBar: View {
                         .font(.body.weight(.semibold))
                         .foregroundStyle(Palette.live)
                     Text(SetupFile.count().text).font(.subheadline).foregroundStyle(Palette.muted)
-                    Button(action: done) { Text("Done").frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent)
-                        .foregroundStyle(Tokens.accentText)
+                    Button(action: done) { Text("Done") }
+                        .buttonStyle(.primary)
                 }
             }
             Text(SetupTour.footer)
@@ -181,12 +180,10 @@ struct SetupBar: View {
             layout {
                 if on {
                     Button("Keep it") { decide(s, "on") }
-                        .buttonStyle(.borderedProminent)
-                        .foregroundStyle(Tokens.accentText)
+                        .buttonStyle(.primaryInline)
                 } else {
                     Button(s.kind == .setup ? "Set up" : "Turn on") { turnOn(s) }
-                        .buttonStyle(.borderedProminent)
-                        .foregroundStyle(Tokens.accentText)
+                        .buttonStyle(.primaryInline)
                         .accessibilityHint(s.kind == .setup ? "Opens its settings" : "")
                 }
                 Button("I don’t want it") { decline(s) }

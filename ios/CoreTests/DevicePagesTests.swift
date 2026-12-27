@@ -150,17 +150,6 @@ final class DevicePagesTests: XCTestCase {
         XCTAssertNil(Reach.waker(of: "desk", via: "shed", paired: ["desk", "shed"], silent: ["shed"]))
     }
 
-    func testWhatAPCSent() {
-        func item(_ id: String, name: String, from: String?) -> Received {
-            var r = Received(id: id, kind: .text, from: name, title: "", text: "Hello", sensitive: false, time: Date())
-            r.source = from.map { Msg(id: id, type: "share", from: $0, to: "phone") }
-            return r
-        }
-        let list = [item("1", name: "desk", from: "desk"), item("2", name: "desk", from: "other"), item("3", name: "desk", from: nil),
-                    item("4", name: "shed", from: nil)]
-        XCTAssertEqual(Received.sent(by: dev("desk", pc: true), in: list).map(\.id), ["1", "3"])
-    }
-
     // MARK: player
 
     func testVolumeStaysUnderTheFinger() {

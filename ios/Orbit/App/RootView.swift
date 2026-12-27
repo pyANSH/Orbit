@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import Combine
 import SwiftUI
 
 /// What Orbithread opens on: the tabs, or, before the first PC is paired and while Orbithread is off, a page that
@@ -40,12 +41,12 @@ struct RootView: View {
         }
         .background { OverlayWindow() }
         .task(id: push.opened) { await showOpened() }
-        .onChange(of: store.devices.map(\.id)) { _, ids in
+        .onChange(of: Reachable(store)) { _, now in
             // Its page closes by itself: say why, unless the person is somewhere else (removing it in Settings).
-            if let open = router.openDevice, !ids.contains(open) {
+            if let open = router.openDevice, !now.devices.contains(open) {
                 store.toast = "That device isn’t on your list any more"
             }
-            router.close(notes: Features.isOn("notes"), devices: Set(ids))
+            router.close(notes: now.notes, meetings: now.meetings, agents: now.agents, devices: now.devices)
         }
         // No tabs, no page under them: its controls must not come up over what is shown instead.
         .onChange(of: store.orbitOff || store.agents.isEmpty) { _, noTabs in
@@ -95,17 +96,34 @@ struct RootView: View {
     }
 }
 
+/// What the open pages depend on: a feature turned off, or a device removed, closes its pages.
+private struct Reachable: Equatable {
+    let notes, meetings, agents: Bool
+    let devices: Set<String>
+
+    @MainActor init(_ store: Store) {
+        notes = Features.isOn("notes")
+        meetings = Features.isOn("meetings")
+        agents = Features.isOn("agents")
+        devices = Set(store.devices.map(\.id))
+    }
+}
+
 /// The four tabs, with the player above the bar while a paired PC has something to play.
 struct MainTabs: View {
     @EnvironmentObject private var store: Store
     @Environment(AppRouter.self) private var router
+    /// Shared by Notes and Search.
+    @State private var notes = NotesModel()
+    /// Rows of files in the Inbox that wait for the user. Counted apart, because a transfer's progress changes often.
+    @State private var filesWaiting = 0
 
     var body: some View {
         @Bindable var router = router
         TabView(selection: $router.tab) {
             Tab("Devices", systemImage: "desktopcomputer", value: AppRouter.Tab.devices) { DevicesTab() }
             Tab("Inbox", systemImage: "tray", value: AppRouter.Tab.inbox) { InboxTab() }
-                .badge(InboxTab.unread(store))
+                .badge(InboxTab.unread(store, files: filesWaiting))
             if Features.isOn("notes") {
                 Tab("Notes", systemImage: "note.text", value: AppRouter.Tab.notes) { NotesTab() }
             }
@@ -116,6 +134,25 @@ struct MainTabs: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         .tabViewBottomAccessory(isEnabled: store.player != nil && !router.showsDevicePage) {
             if let d = store.player { MiniPlayer(device: d) { router.sheet = .player } }
+        }
+        .environment(notes)
+        .onChange(of: store.agents, initial: true) { notes.attach(store) }
+        .onReceive(TransferCenter.shared.$jobs.map { _ in }.receive(on: RunLoop.main)) {
+            let n = Arriving.rows(TransferCenter.shared.arriving, saved: []).filter(\.needsUser).count
+            if n != filesWaiting { filesWaiting = n }
+        }
+        .onChange(of: router.devicesPath.last) { _, p in if let p { store.recents.add(.device(p.id)) } }
+        .onChange(of: router.notesPath.last) { _, p in opened(p) }
+        .onChange(of: router.searchPath.last) { _, p in opened(p) }
+    }
+}
+
+private extension MainTabs {
+    func opened(_ page: AppRouter.NotesRoute?) {
+        switch page {
+        case .note(let path): store.recents.add(.note(path))
+        case .meeting(let id): store.recents.add(.meeting(id))
+        case .folder, .search, .meetings, nil: break
         }
     }
 }

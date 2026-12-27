@@ -7,14 +7,16 @@ struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     /// Ends something that is running, such as the camera.
     var stops = false
+    /// As wide as its label, beside other buttons.
+    var inline = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.body.weight(.semibold))
+            .font((inline ? Font.subheadline : .body).weight(.semibold))
             .foregroundStyle(stops ? Color.white : Tokens.accentText)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, minHeight: 50)
+            .padding(.horizontal, inline ? 14 : 20)
+            .padding(.vertical, inline ? 8 : 12)
+            .frame(maxWidth: inline ? nil : .infinity, minHeight: inline ? 36 : 50)
             .background(stops ? Palette.danger : Tokens.accent, in: .capsule)
             .opacity(!enabled ? 0.4 : configuration.isPressed ? 0.75 : 1)
             .contentShape(.capsule)
@@ -23,6 +25,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 
 extension ButtonStyle where Self == PrimaryButtonStyle {
     static var primary: PrimaryButtonStyle { PrimaryButtonStyle() }
+    static var primaryInline: PrimaryButtonStyle { PrimaryButtonStyle(inline: true) }
     static var primaryStop: PrimaryButtonStyle { PrimaryButtonStyle(stops: true) }
 }
 

@@ -138,7 +138,7 @@ final class ModelTests: XCTestCase {
         // A ring that waited on the PC for more than 2 minutes is over.
         s.apply([Msg(id: "9999999999999999", type: "ring", to: "ios-1", time: IDs.iso(now.addingTimeInterval(-300)))], now: now)
         XCTAssertFalse(s.isRinging(now))
-        s.remove(s.received[0].id)
+        s.history.remove(s.received[0].id, now: now)
         XCTAssertEqual(s.received.count, 2)
     }
 

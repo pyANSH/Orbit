@@ -256,6 +256,13 @@ struct SceneInfo: Codable, Hashable, Identifiable {
     var isDestructive: Bool { steps.contains { Actions.destructive.contains($0.action) } }
 }
 
+/// A scene with the paired PC that listed it (the one asked to run it).
+struct SceneItem: Identifiable, Hashable, Codable {
+    var scene: SceneInfo
+    var agentId: String
+    var id: String { scene.id }
+}
+
 struct ScenesResponse: Codable {
     var scenes: [SceneInfo]
 
@@ -401,10 +408,16 @@ enum IDs {
 
     static func parseDate(_ s: String?) -> Date? {
         guard let s, !s.isEmpty else { return nil }
+        return fractional.date(from: s) ?? whole.date(from: s)
+    }
+
+    // Kept: the Inbox reads the dates of all its messages each time it is drawn.
+    private static let fractional = reader([.withInternetDateTime, .withFractionalSeconds])
+    private static let whole = reader([.withInternetDateTime])
+
+    private static func reader(_ options: ISO8601DateFormatter.Options) -> ISO8601DateFormatter {
         let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let d = f.date(from: s) { return d }
-        f.formatOptions = [.withInternetDateTime]
-        return f.date(from: s)
+        f.formatOptions = options
+        return f
     }
 }

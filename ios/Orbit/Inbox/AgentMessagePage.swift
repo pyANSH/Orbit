@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import SwiftUI
+
+/// The page of the agent's message `id`. The message may go while the page is open, or before it opened (answered on
+/// another device, deleted, its PC removed): the page then shows what it had, or says that it is gone.
+struct AgentMessagePage: View {
+    @EnvironmentObject private var store: Store
+    let id: String
+    /// The message as it was last seen.
+    @State private var last: AgentItem?
+
+    var body: some View {
+        let live = store.agentItems.first { $0.id == id }
+        Group {
+            if let item = live ?? last {
+                AgentMessageView(item: item, gone: live == nil)
+            } else {
+                ContentUnavailableView("This message is gone", systemImage: "tray",
+                                       description: Text("It was deleted, or its PC isn’t paired with this iPhone any more."))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Palette.page)
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: live, initial: true) { _, item in
+            guard let item else { return }
+            last = item
+            store.markRead([item])
+        }
+    }
+}
+
+/// One message in full, and for an open question its answers: the agent's buttons, a text box when it takes free
+/// text, and Dismiss. The answer goes to the PC that owns the question.
+struct AgentMessageView: View {
+    @EnvironmentObject private var store: Store
+    @Environment(\.dismiss) private var dismiss
+    let item: AgentItem
+    /// Its PC doesn't have it any more.
+    let gone: Bool
+    @State private var text = ""
+    @State private var sending = false
+    @State private var failure: AnswerFailure?
+
+    private var msg: AgentMsg { item.msg }
+
+    var body: some View {
+        // Once a question runs out its buttons go, also while the PC can't be asked.
+        TimelineView(.periodic(from: .now, by: 5)) { t in
+            PanelPage {
+                about
+                if let c = msg.command, !c.isEmpty {
+                    SectionHeading("It wants to run")
+                    Panel { Text(c).font(.callout.monospaced()).textSelection(.enabled).padding(Metrics.margin) }
+                }
+                if let details = msg.body, !details.isEmpty {
+                    SectionHeading("Details")
+                    Panel { Text(Self.markdown(details)).textSelection(.enabled).padding(Metrics.margin) }
+                }
+                if let failure {
+                    Panel { NoticeRow(failure.text(pc: item.agentName)) }
+                } else if gone {
+                    Panel { NoticeRow("\(item.agentName) doesn’t have this message any more.", icon: "tray") }
+                }
+                if !gone, msg.canAnswer(t.date) { answers } else { outcome }
+            }
+        }
+        .navigationTitle(msg.isQuestion ? "Question" : "Message")
+    }
+
+    private var about: some View {
+        Panel {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(msg.heading).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text([msg.agent, msg.device ?? item.agentName].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " on "))
+                    if !msg.place.isEmpty { Text(msg.place) }
+                    if let d = IDs.parseDate(msg.created) { Text(d.formatted(date: .abbreviated, time: .shortened)) }
+                }
+                .font(.subheadline)
+                .foregroundStyle(Palette.muted)
+                if let s = msg.summary, !s.isEmpty { Text(s) }
+                if let why = msg.callReason, !why.isEmpty { Text("Why it called: \(why)") }
+            }
+            .padding(Metrics.margin)
+        }
+    }
+
+    @ViewBuilder private var answers: some View {
+        SectionHeading("Your answer")
+        Panel {
+            VStack(alignment: .leading, spacing: 12) {
+                if msg.review ?? false {
+                    Label("The title leaves part of this out. Read the details before you answer.", systemImage: "eye")
+                        .font(.subheadline).foregroundStyle(Palette.warn)
+                }
+                ForEach(msg.options ?? [], id: \.self) { o in AnswerButton(o, tone: msg.tone(o)) { send(o) } }
+                if msg.takesText {
+                    TextField((msg.options ?? []).isEmpty ? "Write your answer" : "Or write your own answer", text: $text, axis: .vertical)
+                        .lineLimit(1...6)
+                        .padding(12)
+                        .background(Palette.raised, in: .rect(cornerRadius: Metrics.tileRadius))
+                    // The one button that stands out, unless one of the agent's own does.
+                    AnswerButton("Send answer", tone: (msg.options ?? []).contains { msg.tone($0) == .main } ? .plain : .main) { send(text) }
+                        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                if let e = msg.expiresAt {
+                    Text("Open until \(e.formatted(date: Calendar.current.isDateInToday(e) ? .omitted : .abbreviated, time: .shortened)).\(fallback)")
+                        .font(.subheadline).foregroundStyle(Palette.muted)
+                }
+            }
+            .padding(Metrics.margin)
+        }
+        .disabled(sending)
+        Button("Dismiss without answering", role: .destructive) {
+            Task {
+                sending = true
+                failure = await store.dismiss(item)
+                sending = false
+                if failure == nil { dismiss() }
+            }
+        }
+        .foregroundStyle(Palette.danger)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .disabled(sending)
+    }
+
+    @ViewBuilder private var outcome: some View {
+        if msg.isQuestion, let a = msg.answer, !a.isEmpty {
+            SectionHeading("The answer")
+            Panel {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(a)
+                    if let by = msg.answeredBy, !by.isEmpty { Text("By \(by)").font(.subheadline).foregroundStyle(Palette.muted) }
+                }
+                .padding(Metrics.margin)
+            }
+        } else if !gone, msg.isQuestion {
+            Panel {
+                Text(msg.state == "dismissed" ? "Dismissed without an answer." : "Expired without an answer.")
+                    .foregroundStyle(Palette.muted)
+                    .padding(Metrics.margin)
+            }
+        }
+    }
+
+    private var fallback: String {
+        guard let f = msg.fallback, !f.isEmpty else { return "" }
+        return " Without an answer: \(f)"
+    }
+
+    private func send(_ answer: String) {
+        let a = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !a.isEmpty else { return }
+        Task {
+            sending = true
+            failure = await store.answer(item, a)
+            sending = false
+            if failure == nil { dismiss() }
+        }
+    }
+
+    /// Inline Markdown (bold, code, links), line breaks kept; shown as text, nothing in it ever runs.
+    static func markdown(_ s: String) -> AttributedString {
+        (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
+    }
+}

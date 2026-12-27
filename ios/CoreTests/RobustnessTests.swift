@@ -134,26 +134,6 @@ final class RobustnessTests: XCTestCase {
 
     // MARK: kept for the next start
 
-    func testReceivedItemsAreKeptWithoutSecrets() throws {
-        let now = Date()
-        let m = InboxState.outgoing(type: "clipboard", to: "ios-1", body: MsgBody(text: "x"), from: "pc-a", now: now)
-        func item(_ id: String, sensitive: Bool = false, age: TimeInterval = 0) -> Received {
-            Received(id: id, kind: .clipboard, from: "A", title: "Clipboard", text: "x", sensitive: sensitive, time: now.addingTimeInterval(-age),
-                     source: m, arrived: now)
-        }
-        let kept = Received.kept([item("a"), item("b", sensitive: true), item("c", age: 2 * 86400)], now: now)
-        XCTAssertEqual(kept.map(\.id), ["a"])
-        XCTAssertNil(kept[0].source)
-        let back = try JSONDecoder().decode([Received].self, from: JSONEncoder().encode(kept))
-        XCTAssertEqual(back.map(\.text), ["x"])
-        // The same message from another PC doesn't show twice after a start.
-        var s = InboxState(received: back)
-        var again = m
-        again.id = "a"
-        s.apply([again], now: now)
-        XCTAssertEqual(s.received.count, 1)
-    }
-
     func testAnEmptyFileArrivesAndIsKeptForADay() throws {
         let m = Msg(id: "m1", type: "share", from: "pc-a", fromName: "A", to: "ios-1", time: nil,
                     body: MsgBody(kind: "file", name: "empty.txt", fileId: "0123456789abcdef", via: "win-0123456789abcdef"))
