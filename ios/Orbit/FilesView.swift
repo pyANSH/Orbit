@@ -72,8 +72,10 @@ struct FilesView: View {
 
 extension TransferCenter {
     /// Orbit's folder in the Files app.
-    static var filesAppURL: URL {
-        URL(string: "shareddocuments://" + saveFolder.path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed)!)!
+    static var filesAppURL: URL { filesAppURL(saveFolder) }
+
+    static func filesAppURL(_ folder: URL) -> URL {
+        URL(string: "shareddocuments://" + folder.path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed)!)!
     }
 }
 
@@ -155,43 +157,5 @@ struct TransferRow: View {
 
     static func bytes(_ n: Int64) -> String {
         ByteCountFormatter.string(fromByteCount: n, countStyle: .file)
-    }
-}
-
-/// What PCs are sending this iPhone, under Home: the newest few received files (to save, on their way, or saved).
-/// Rows of a big folder send show as one.
-struct IncomingFilesBar: View {
-    @EnvironmentObject var store: Store
-    @ObservedObject private var transfers = TransferCenter.shared
-    @State private var preview: URL?
-
-    var body: some View {
-        let rows = visible
-        VStack(spacing: 8) {
-            ForEach(rows) { j in
-                TransferRow(job: j, preview: $preview)
-                    .padding(12)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.bottom, rows.isEmpty ? 0 : 8)
-        .animation(.default, value: rows.map(\.id))
-        .quickLookPreview($preview)
-    }
-
-    /// Received files not dismissed yet, newest first, one row per waiting folder, at most three.
-    private var visible: [TransferCenter.Job] {
-        var seenBatches: Set<String> = []
-        var out: [TransferCenter.Job] = []
-        for j in transfers.jobs.reversed() where j.direction == .receive {
-            if j.state == .waiting, let b = j.share?.batch, Transfers.folderNeedsSave(count: j.share?.count, total: j.share?.total) {
-                if seenBatches.contains(b) { continue }
-                seenBatches.insert(b)
-            }
-            out.append(j)
-            if out.count == 3 { break }
-        }
-        return out
     }
 }

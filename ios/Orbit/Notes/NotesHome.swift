@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import SwiftUI
+
+/// The Notes tab's first page: write a thought down, then the notes and meetings changed last, then all of them.
+struct NotesHome: View {
+    @EnvironmentObject private var store: Store
+    @Environment(NotesModel.self) private var model
+    @State private var adding = false
+    @State private var naming = false
+
+    var body: some View {
+        @Bindable var model = model
+        let q = model.query.trimmingCharacters(in: .whitespaces)
+        List {
+            if q.isEmpty { page } else { results(q) }
+        }
+        .panelList()
+        .navigationTitle("Notes")
+        .searchable(text: $model.query, prompt: "Search notes and files")
+        .refreshable { await model.load() }
+        .toolbar {
+            if store.agents.count > 1 {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu("Notes from", systemImage: "desktopcomputer") {
+                        Picker("Notes from", selection: Binding(get: { model.pcId ?? "" }, set: { model.choose($0) })) {
+                            ForEach(store.agents) { a in Text(a.name).tag(a.id) }
+                        }
+                    }
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("New note", systemImage: "square.and.pencil") { naming = true }
+            }
+        }
+        .newNote(in: "", isPresented: $naming)
+        .task(id: model.query) { await model.search() }
+        .task { await model.load() }
+    }
+
+    @ViewBuilder private var page: some View {
+        @Bindable var model = model
+        Section {
+            VStack(alignment: .leading, spacing: 12) {
+                TextField("Write down a thought, a link or a to-do", text: $model.thought, axis: .vertical).lineLimit(1...6)
+                if !model.thought.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Button {
+                        Task {
+                            adding = true
+                            await model.capture()
+                            adding = false
+                        }
+                    } label: {
+                        Text("Add to today’s note").fontWeight(.medium).foregroundStyle(Tokens.accentText)
+                            .opacity(adding ? 0 : 1)
+                            .overlay { if adding { ProgressView().tint(Tokens.accentText) } }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.large)
+                    .disabled(adding)
+                }
+            }
+            .padding(Metrics.margin)
+            .panelRow()
+        }
+        if let err = model.error {
+            Section { NoticeRow(err).panelRow() }
+        }
+        Section {
+            let recent = NotesList.recent(model.recent, meetings: model.meetings)
+            if recent.isEmpty, model.error == nil || model.loading {
+                if model.loading || !model.loaded {
+                    WaitingRow("Getting your notes…").panelRow()
+                } else {
+                    Text("No notes yet").foregroundStyle(Palette.muted).padding(Metrics.margin).panelRow()
+                }
+            }
+            ForEach(recent) { NotesEntryRow(entry: $0).panelRow() }
+        } header: {
+            ListHeading("Recent")
+        }
+        Section {
+            NotesLink(route: .folder("")) {
+                RowLabel("All notes and files", icon: "folder", detail: model.pc.map { "On \($0.name)" }) { RowChevron() }
+            }
+            .panelRow()
+            if model.offersMeetings {
+                NotesLink(route: .meetings) { RowLabel("All meetings", icon: "person.2") { RowChevron() } }.panelRow()
+            }
+        }
+    }
+
+    @ViewBuilder private func results(_ q: String) -> some View {
+        Section {
+            let found = NotesList.entries(model.hits, meetings: model.meetings)
+            if let err = model.searchError {
+                NoticeRow(err).panelRow()
+            } else if found.isEmpty {
+                if model.searching { WaitingRow("Searching…").panelRow() } else {
+                    ContentUnavailableView.search(text: q).listRowBackground(Color.clear)
+                }
+            }
+            ForEach(found) { NotesEntryRow(entry: $0).panelRow() }
+        }
+    }
+}
+
+extension View {
+    /// Asks for a name, creates the note in `folder` and opens it over this page.
+    func newNote(in folder: String, isPresented: Binding<Bool>) -> some View {
+        modifier(NewNote(folder: folder, isPresented: isPresented))
+    }
+}
+
+private struct NewNote: ViewModifier {
+    @Environment(NotesModel.self) private var model
+    @Environment(AppRouter.self) private var router
+    @Environment(\.notesTab) private var tab
+    let folder: String
+    @Binding var isPresented: Bool
+    @State private var name = ""
+
+    func body(content: Content) -> some View {
+        content.alert("New note", isPresented: $isPresented) {
+            TextField("Name", text: $name)
+            Button("Create") {
+                let typed = name
+                name = ""
+                Task { if let path = await model.create(typed, in: folder) { router.push(.note(path), in: tab) } }
+            }
+            Button("Cancel", role: .cancel) { name = "" }
+        }
+    }
+}

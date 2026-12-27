@@ -306,6 +306,7 @@ final class TransferCenter: ObservableObject {
             }
             let dest = try place(part, s)
             update(id) { $0.file = dest }
+            store.saved(s, path: String(dest.path.dropFirst(Self.saveFolder.path.count + 1)))
             finish(id, .done)
         } catch is CancellationError {
             return

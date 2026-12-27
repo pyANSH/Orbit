@@ -51,40 +51,6 @@ enum TokenStore {
     }
 }
 
-/// What PCs sent and Home still shows, kept for the next start: they don't have it any more once this iPhone read it.
-/// Codes and other secrets are never written.
-enum ReceivedFile {
-    private static let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("received.json")
-
-    static func load() -> [Received] {
-        let list = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([Received].self, from: $0) } ?? []
-        return Received.kept(list, now: Date())
-    }
-
-    static func save(_ list: [Received]) {
-        let keep = Received.kept(list, now: Date())
-        guard !keep.isEmpty else { return (try? FileManager.default.removeItem(at: file)) ?? () }
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(keep).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-    }
-}
-
-/// A scene with the paired PC that listed it (the one asked to run it).
-struct SceneItem: Identifiable, Hashable, Codable {
-    var scene: SceneInfo
-    var agentId: String
-    var id: String { scene.id }
-}
-
-/// An AI agent's message with the paired PC that owns it (ids are only unique per PC).
-struct AgentItem: Identifiable, Hashable, Codable {
-    var msg: AgentMsg
-    var agentId: String
-    var agentName: String
-    var id: String { agentId + "/" + msg.id }
-}
-
 /// App state: paired agents, the merged device list, scenes, agent messages and what PCs sent this iPhone.
 @MainActor
 final class Store: ObservableObject {
@@ -99,7 +65,12 @@ final class Store: ObservableObject {
     @Published private(set) var agentItems: [AgentItem] = []
     /// Turn Orbit off (OrbitPower.swift): mirrors OrbitOff, read at start.
     @Published var orbitOff = false
-    @Published private(set) var inbox = InboxState(received: ReceivedFile.load())
+    @Published private(set) var inbox = InboxState()
+    /// The Inbox's stored history is in `inbox`. Until it could be read, nothing is written over it.
+    private var inboxRead = false
+    private var inboxSaving: Task<Void, Never>?
+    /// What was opened or run last, for Search.
+    let recents = SearchHistory()
     @Published var toast: String?
     @Published var busy: Set<String> = [] // "<deviceId>/<action>"
     /// The home network link (PROTOCOL 20.1): its switch, each PC's address and key, where PCs answered.
@@ -121,6 +92,8 @@ final class Store: ObservableObject {
     /// An agent is calling and Orbit is open: AgentRingView. Its question, and the rings already heard.
     @Published var agentRing: AgentItem?
     private var rung = AgentCalls.Rung()
+    /// Agents' messages read on this iPhone, and whether their PC knows: it is told again until it does.
+    private var readHere: [String: Bool] = [:]
 
     /// Which paired agent listed each device (the one asked to run its actions).
     private var via: [String: String] = [:]
@@ -161,6 +134,7 @@ final class Store: ObservableObject {
         if let d = defaults.data(forKey: "health"), let h = try? JSONDecoder().decode(AgentHealth.self, from: d) {
             health = h
         }
+        readInbox()
         UIDevice.current.isBatteryMonitoringEnabled = true
         defaults.removeObject(forKey: "settingsAdvanced") // Settings' Simple / Advanced view is gone
     }
@@ -511,6 +485,8 @@ final class Store: ObservableObject {
     }
 
     private func merge(_ results: [Fetched], now: Date) {
+        readInbox() // before new messages: it knows which ones were here already
+        let history = inbox.history
         var byId: [String: Device] = [:]
         var order: [String] = []
         var newVia: [String: String] = [:]
@@ -573,7 +549,8 @@ final class Store: ObservableObject {
             listDevices(order.compactMap { id in byId[id].map { Reach.Listed(device: $0, via: newVia[id] ?? "") } },
                         silent: silent, answered: answered, now: now)
         }
-        if ranked.contains(where: { !$0.msgs.isEmpty }) { ReceivedFile.save(inbox.received) }
+        inbox.history.trim(now)
+        if inbox.history != history { saveInbox() }
         // A PC that didn't list its scenes this time keeps the ones it had.
         let listed = Set(ranked.filter { $0.scenes != nil }.map(\.agent.id))
         for s in scenes where !listed.contains(s.agentId) && agent(s.agentId) != nil && !sceneList.contains(where: { $0.id == s.id }) {
@@ -585,8 +562,11 @@ final class Store: ObservableObject {
         }
         // A PC unpaired while it was being asked leaves nothing behind.
         items.removeAll { i in !agents.contains { $0.id == i.agentId } }
+        readHere = readHere.filter { id, _ in items.contains { $0.id == id } }
+        for i in items.indices where readHere[items[i].id] != nil { items[i].msg.read = true }
         agentItems = items.sorted { (IDs.parseDate($0.msg.created) ?? .distantPast) > (IDs.parseDate($1.msg.created) ?? .distantPast) }
         saveAgentItems()
+        tellRead()
         lastError = errors.isEmpty ? nil : errors.joined(separator: "\n")
         save()
         if inbox.takeAgentCallChange() { Task { await loadAgentMessages() } }
@@ -648,6 +628,7 @@ final class Store: ObservableObject {
         busy.insert(key)
         defer { busy.remove(key) }
         guard let r = route(d) else { toast = "Pair a PC first"; return }
+        if value == nil { recents.add(.action(device: d.id, action: action)) }
         let (target, device) = r
         do {
             let res = try await client(target).action(action, device: device, value: value)
@@ -672,6 +653,7 @@ final class Store: ObservableObject {
 
     func runScene(_ s: SceneItem) async {
         guard let a = agent(s.agentId) else { return }
+        recents.add(.scene(pc: a.id, id: s.scene.id))
         do {
             // A scene that powers a PC off was agreed to before this (Home asks), as this iPhone knew it.
             try await client(a).runScene(s.scene.id, known: s.scene.steps, confirmed: s.scene.isDestructive)
@@ -753,6 +735,46 @@ final class Store: ObservableObject {
         _ = rung.take(c.key, ring: c.ring)
     }
 
+    /// Opened, or marked as read: on all of the user's devices.
+    func markRead(_ items: [AgentItem]) {
+        let unread = Set(items.filter(\.msg.isUnread).map(\.id))
+        guard !unread.isEmpty else { return }
+        for i in agentItems.indices where unread.contains(agentItems[i].id) {
+            agentItems[i].msg.read = true
+            readHere[agentItems[i].id] = false
+        }
+        saveAgentItems()
+        tellRead()
+    }
+
+    private func tellRead() {
+        for a in agents where unreached[a.id] == nil {
+            let items = agentItems.filter { $0.agentId == a.id && readHere[$0.id] == false }
+            guard !items.isEmpty else { continue }
+            Task {
+                do {
+                    try await client(a).markAgentMessagesRead(items.map(\.msg.id))
+                } catch {
+                    // Not reached: the next refresh tries again. An answer from the PC, even a refusal, ends it.
+                    guard (error as? APIError)?.status != nil else { return }
+                }
+                for i in items { readHere[i.id] = true }
+            }
+        }
+    }
+
+    /// Deletes one message from all of the user's devices.
+    func delete(_ item: AgentItem) async {
+        guard let a = agent(item.agentId) else { return }
+        do {
+            try await client(a).deleteAgentMessage(item.msg.id)
+            agentItems.removeAll { $0.id == item.id }
+            saveAgentItems()
+        } catch {
+            show(error, from: a)
+        }
+    }
+
     /// Delete all (the inbox): every PC deletes its messages, the open questions stay.
     func clearAgentMessages() async {
         var failed: (Error, PairedAgent)?
@@ -783,6 +805,33 @@ final class Store: ObservableObject {
 
     // MARK: received
 
+    /// Reads the stored history. iOS may start Orbithread before the iPhone is first unlocked after a restart (for an
+    /// agent's call); the file can't be read then, and is read at a later refresh.
+    @discardableResult
+    private func readInbox() -> Bool {
+        if !inboxRead, let stored = InboxFile.load() {
+            inbox.history.merge(stored, now: Date())
+            inboxRead = true
+        }
+        return inboxRead
+    }
+
+    private func saveInbox() {
+        inboxSaving?.cancel()
+        inboxSaving = nil
+        if readInbox() { InboxFile.save(inbox.history) }
+    }
+
+    /// The same in a moment: a folder of many small files finishes several a second.
+    private func saveInboxSoon() {
+        guard inboxSaving == nil else { return }
+        inboxSaving = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            if !Task.isCancelled { self?.saveInbox() }
+        }
+    }
+
+    /// Copies it and keeps it as read. A secret leaves the list instead.
     func copy(_ r: Received) {
         let pb = UIPasteboard.general
         if r.sensitive {
@@ -795,15 +844,38 @@ final class Store: ObservableObject {
         }
         clip.received(hash: Self.sha256(r.text), changeCount: pb.changeCount) // it came from your devices: not sent back
         defaults.set(pb.changeCount, forKey: "clipChange")
-        discard(r)
+        if r.sensitive { discard(r) } else { setRead(r) }
         toast = "Copied"
         // PROTOCOL 50: the PC that sent this clipboard learns it's on this iPhone's clipboard now.
         if r.kind == .clipboard, let m = r.source, let at = r.arrived { sendAck(m, at: at) }
     }
 
     func discard(_ r: Received) {
-        inbox.remove(r.id)
-        ReceivedFile.save(inbox.received)
+        inbox.history.remove(r.id, now: Date())
+        saveInbox()
+    }
+
+    func setRead(_ r: Received, _ read: Bool = true) {
+        inbox.history.setRead(r.id, read)
+        saveInbox()
+    }
+
+    func markAllRead() {
+        inbox.history.markAllRead()
+        saveInbox()
+        if Features.isOn("agents") { markRead(agentItems) }
+    }
+
+    /// TransferCenter saved a file, at `path` in Orbithread's folder in Files.
+    func saved(_ s: IncomingShare, path: String) {
+        inbox.history.saved(s, path: path, now: Date())
+        saveInboxSoon()
+    }
+
+    /// The user doesn't want folder send `batch`: files of it still to be announced are left out.
+    func refuse(_ batch: String) {
+        inbox.history.refuse(batch, now: Date())
+        saveInbox()
     }
 
     // MARK: clipboard sync (Core/ClipSync.swift, PROTOCOL 15)

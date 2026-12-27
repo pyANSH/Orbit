@@ -175,6 +175,16 @@ struct AgentClient {
         try await send("POST", "/api/agent/messages/\(Self.segment(id))/dismiss", body: [String: String]())
     }
 
+    /// Marks messages as read for all of the user's devices.
+    func markAgentMessagesRead(_ ids: [String]) async throws {
+        let _: ActionResponse = try await send("POST", "/api/agent/messages/read", body: ["ids": ids], retry: true)
+    }
+
+    /// Deletes one message. An open question is dismissed, not deleted: its agent would wait for nothing.
+    func deleteAgentMessage(_ id: String) async throws {
+        let _: ActionResponse = try await send("DELETE", "/api/agent/messages/\(Self.segment(id))", retry: true)
+    }
+
     /// Deletes every message of this PC's inbox but the questions still open (PROTOCOL 59). A PC older than 5.2 answers 404/405.
     func clearAgentMessages() async throws {
         struct Cleared: Decodable { var ok: Bool? }

@@ -16,13 +16,24 @@ final class AppRouter {
     /// A page of the Inbox: an agent's message, by AgentItem.id.
     struct AgentMessageRoute: Hashable { var id: String }
 
-    /// A page of the Notes tab.
+    /// A page of notes, in the Notes tab or over Search's results.
     enum NotesRoute: Hashable {
+        /// A folder of the vault ("" is its top).
         case folder(String)
         case note(String)
+        /// What a search for this finds (a tag tapped in a note).
+        case search(String)
         /// Every meeting, and one of them by its folder's path in the vault.
         case meetings
         case meeting(String)
+
+        /// Meetings has a switch of its own; with it off its pages aren't reachable from anywhere.
+        var isOn: Bool {
+            switch self {
+            case .meetings, .meeting: return Meetings.canOpen(meetingsOn: Features.isOn("meetings"), notesOn: Features.isOn("notes"))
+            case .folder, .note, .search: return Features.isOn("notes")
+            }
+        }
     }
 
     enum Sheet: Identifiable, Hashable {
@@ -87,16 +98,36 @@ final class AppRouter {
     func showNotes(_ route: NotesRoute? = nil) {
         sheet = nil
         tab = .notes
-        notesPath = route.map { [$0] } ?? []
+        notesPath = route.map { $0.isOn ? [$0] : [] } ?? []
+    }
+
+    /// Opens a page over the notes page the user is on, which is in the Notes tab or in Search.
+    func push(_ route: NotesRoute, in tab: Tab) {
+        guard route.isOn else { return }
+        if tab == .search { searchPath.append(route) } else { notesPath.append(route) }
     }
 
     /// A feature was turned off, or a device removed: what is open must still exist.
-    func close(notes: Bool, devices: Set<String>) {
+    func close(notes: Bool, meetings: Bool = true, agents: Bool = true, devices: Set<String>) {
         if !notes {
             notesPath = []
             searchPath = []
             if tab == .notes { tab = .devices }
+        } else if !meetings {
+            notesPath = Self.withoutMeetings(notesPath)
+            searchPath = Self.withoutMeetings(searchPath)
         }
+        if !agents { inboxPath = [] }
         devicesPath.removeAll { !devices.contains($0.id) }
+    }
+
+    /// Up to the first page of Meetings: what was opened from there goes with it.
+    private static func withoutMeetings(_ path: [NotesRoute]) -> [NotesRoute] {
+        Array(path.prefix { r in
+            switch r {
+            case .meetings, .meeting: return false
+            case .folder, .note, .search: return true
+            }
+        })
     }
 }

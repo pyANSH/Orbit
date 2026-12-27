@@ -8,8 +8,23 @@ struct NotesTab: View {
     var body: some View {
         @Bindable var router = router
         NavigationStack(path: $router.notesPath) {
-            NotesView()
-                .navigationDestination(for: AppRouter.NotesRoute.self) { _ in MeetingsView() }
+            NotesHome().notesPages()
+        }
+        .environment(\.notesTab, .notes)
+    }
+}
+
+extension View {
+    /// The pages AppRouter.NotesRoute names, for the stack this view is the first page of.
+    func notesPages() -> some View {
+        navigationDestination(for: AppRouter.NotesRoute.self) { route in
+            switch route {
+            case .folder(let path): NotesFolderView(folder: path)
+            case .note(let path): NoteView(path: path)
+            case .search(let query): NotesSearchView(query: query)
+            case .meetings: MeetingsView()
+            case .meeting(let id): MeetingPage(id: id)
+            }
         }
     }
 }

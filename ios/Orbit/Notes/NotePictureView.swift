@@ -181,7 +181,7 @@ enum NotePictures {
 /// column, its caption under it); tap it to see it full screen. When it can't load, its caption and why, with a
 /// tap to try again. `path` is nil when the picture points out of the vault.
 struct NotePictureView: View {
-    @ObservedObject var model: NotesModel
+    @Environment(NotesModel.self) private var model
     let path: String?
     let alt: String
     @Environment(\.displayScale) private var scale

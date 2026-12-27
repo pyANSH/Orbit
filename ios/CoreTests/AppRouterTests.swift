@@ -51,4 +51,34 @@ final class AppRouterTests: XCTestCase {
         XCTAssertTrue(r.notesPath.isEmpty)
         XCTAssertTrue(r.devicesPath.isEmpty)
     }
+
+    func testNotesPagesOpenWhereTheyWereTapped() {
+        let r = AppRouter()
+        r.showNotes(.note("Plan.md"))
+        r.push(.folder("Trips"), in: .notes)
+        r.push(.meeting("Meetings/Review"), in: .search)
+        XCTAssertEqual(r.notesPath, [.note("Plan.md"), .folder("Trips")])
+        XCTAssertEqual(r.searchPath, [.meeting("Meetings/Review")])
+        r.push(.note("Meetings/Review.md"), in: .search)
+        r.push(.meetings, in: .notes)
+        r.inboxPath = [.init(id: "a")]
+        r.close(notes: true, meetings: false, agents: false, devices: [])
+        XCTAssertEqual(r.notesPath, [.note("Plan.md"), .folder("Trips")])
+        XCTAssertTrue(r.searchPath.isEmpty, "a page opened from a meeting goes with it")
+        XCTAssertTrue(r.inboxPath.isEmpty)
+    }
+
+    func testMeetingsOffOpensNotesInstead() {
+        let before = OrbitOff.store
+        defer { OrbitOff.store = before }
+        OrbitOff.store = UserDefaults(suiteName: "AppRouterTests")!
+        defer { OrbitOff.store.removePersistentDomain(forName: "AppRouterTests") }
+        Features.set("meetings", on: false)
+        let r = AppRouter()
+        r.showNotes(.meetings)
+        XCTAssertEqual(r.tab, .notes)
+        XCTAssertTrue(r.notesPath.isEmpty)
+        r.push(.meeting("x"), in: .search)
+        XCTAssertTrue(r.searchPath.isEmpty)
+    }
 }

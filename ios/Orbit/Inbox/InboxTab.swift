@@ -3,19 +3,23 @@ import SwiftUI
 
 /// The Inbox tab.
 struct InboxTab: View {
-    @EnvironmentObject private var store: Store
     @Environment(AppRouter.self) private var router
 
-    static func unread(_ store: Store) -> Int { store.agentItems.filter(AgentsPanel.unread).count }
+    /// Unread items and open questions; `files`: the rows of files that wait for the user.
+    static func unread(_ store: Store, files: Int) -> Int {
+        InboxList(received: store.inbox.received, files: [], agents: store.inboxAgents, now: Date()).unread + files
+    }
 
     var body: some View {
         @Bindable var router = router
         NavigationStack(path: $router.inboxPath) {
-            AgentInboxView()
-                .safeAreaInset(edge: .bottom, spacing: 0) { IncomingFilesBar() }
-                .navigationDestination(for: AppRouter.AgentMessageRoute.self) { r in
-                    if let item = store.agentItems.first(where: { $0.id == r.id }) { AgentMessageView(item: item) }
-                }
+            InboxView()
+                .navigationDestination(for: AppRouter.AgentMessageRoute.self) { AgentMessagePage(id: $0.id) }
         }
     }
+}
+
+extension Store {
+    /// The agents' messages the Inbox shows: none while the feature is off.
+    var inboxAgents: [AgentItem] { Features.isOn("agents") ? agentItems : [] }
 }
