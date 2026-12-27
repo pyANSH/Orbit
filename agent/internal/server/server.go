@@ -556,6 +556,8 @@ func (s *Server) Handler() http.Handler {
 			limit = shareDragMax
 		case r.URL.Path == "/api/phone/screenshot", r.URL.Path == "/api/shots/in":
 			limit = maxShot + 1 // the handler answers 413 itself (screenshots.go)
+		case r.URL.Path == "/api/look/picture", r.URL.Path == "/api/x/v1/look/picture":
+			limit = lookPictureMax + 1 // the handler answers 413 itself (look.go)
 		case strings.HasPrefix(r.URL.Path, "/api/phone/photos/"):
 			limit = maxPhotoPage // a page of thumbnails (photos.go); a photo's bytes are bounded there
 		case r.URL.Path == "/api/sharemouse" && r.Method == http.MethodPut, r.URL.Path == "/api/control/reply":
@@ -653,6 +655,7 @@ func (s *Server) Start(addr string) error {
 		s.startPriority()         // above normal while the shared mouse or sound is used (sharepriority.go)
 		s.usageStart(ctx)         // what Orbit spends, counted: PROTOCOL 49.21 (usage.go)
 		s.startVoice(ctx)         // voice commands, PROTOCOL 49 (voice.go)
+		s.startLook(ctx)          // how this PC looks on other devices, PROTOCOL 69 (look.go)
 		go s.watchGaming(ctx)     // what gaming mode turns off (gaming.go)
 		go s.saverDrainLater(ctx) // what Orbit power saver left for later, once it's off (orbitsaver.go)
 		go s.watchCoding(ctx)     // Coding mode and its watchdog, PROTOCOL 53 (coding.go)

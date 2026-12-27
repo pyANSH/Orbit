@@ -1,6 +1,6 @@
 # Orbithread privacy
 
-*Last updated: 26 December 2026*
+*Last updated: 27 December 2026*
 
 Orbithread is free, open-source software. It connects your own PCs and phones to each other. We, its maintainer and
 contributors, run no Orbithread server and have no account system, so your data never reaches us and we store none of
@@ -78,6 +78,12 @@ also means the sound of dictations and meetings, and the text of questions for C
 - **over your home Wi-Fi**, if you turn that on, encrypted (TLS 1.3, with keys checked at pairing). On it, Orbithread
   announces itself so your devices find each other; an unpaired device learns only that Orbithread is there;
 - **over Bluetooth**, between devices next to each other.
+
+**How a PC looks.** A PC sends the devices paired with it its form, maker and model, never a serial number, and a smaller
+copy of its main screen's wallpaper, so they can show it as it is. The wallpaper goes only to devices paired with that PC.
+This is on by default; turn it off on the PC in Settings → General → *Show this PC's wallpaper on your other devices*. If you
+choose a picture for the PC, it goes to the same devices, and the PC keeps its own copy in Orbithread's data folder until
+you remove it. An AI agent on that PC can see the form, maker and model, and can change the picture.
 
 **Heavy work on another of your PCs** is off until you choose it (Settings → Voice → *Heavy work runs on*) and allow it on
 the PC that does the work. The sound of a dictation or meeting, or the text for Claude, then goes to that paired PC, over

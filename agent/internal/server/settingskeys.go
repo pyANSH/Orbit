@@ -25,7 +25,7 @@ var settingForbid = []struct{ prefix, why string }{
 	{"voice.claude.mcp", whyRuns}, {"voice.claude.where", whyPath}, {"voice.claude.distro", whyPath}, {"voice.claude.wslDir", whyPath},
 	{"voice.claude.dir", whyPath}, {"coding.profile.elevate", whyRuns}, {"coding.meter.tuya", whySecret}, {"rules", whyRuns}, {"scenes", whyRuns},
 	{"adb", whyPath}, {"phoneVia", whyPath}, {"vault.dir", whyPath}, {"screenshots.folder", whyPath}, {"filesFolder", whyPath}, {"files.folder", whyPath}, {"home", whySecret},
-	{"voice.work", whyAccess}, {"voice.mic", whyThisPC}, {"island.pos", whyThisPC},
+	{"voice.work", whyAccess}, {"voice.mic", whyThisPC}, {"look", whyThisPC}, {"island.pos", whyThisPC},
 	// removed in 5.1.8
 	{"control", whyGone}, {"deskClock", whyGone}, {"music", whyGone}, {"features.music", whyGone},
 	// what lets another device see or control this PC

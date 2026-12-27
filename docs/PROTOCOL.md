@@ -3035,6 +3035,7 @@ an event with a link, marked busy, or a work meeting; never all-day events. `age
 - **Coding mode** (5.2, 53.6–53.7): the tools `coding_mode` (status, pause for 1–60 min, resume), `power_hogs`
   and `kill_process` on `/api/x/v1/coding/*`, gated by the feature `coding` (`403 module off`).
 - **Jobs on another PC** (64): the tools `pc_jobs`, `pc_job_run` and `pc_job_check` on `/api/x/v1/jobs`.
+- **How this PC looks** (69): the tools `device_look` and `set_device_look` on `/api/x/v1/look`.
 - **Reading phone notifications** (5.1): `GET /api/x/v1/notifications?limit=20&since=<RFC 3339>&app=<text>` →
   `{notifications: [{app, title, text, time, device}], private: false}`, newest first, from the feed of mirrored phone
   notifications (in memory, at most 100, lost when Orbithread restarts); the agents' own (`from: "x:…"`) are left out.
@@ -8798,7 +8799,11 @@ user chose. The PC holds all of it, so every phone shows the same and an agent o
   transparent parts, else JPEG. 404 when absent.
 - `PUT /api/look` `{"form"?,"finish"?}` (permission `files`): `""` = found by the PC again. 400 for a value not listed.
 - `PUT /api/look/picture` (permission `files`): the body is a PNG or JPEG of at most 12 MB, 40 megapixels. The PC
-  re-encodes it, which also drops its metadata. `DELETE /api/look/picture` goes back to the drawing. All three answer with the new `look`.
+  re-encodes it, which also drops its metadata; a PNG with 16 bits a channel counts twice towards the 40 megapixels.
+  `DELETE /api/look/picture` goes back to the drawing. All three answer with the new look itself, the object `Status.look` holds.
+- This PC's own dashboard also reads `GET /api/look`, the same object. Sharing the wallpaper is `{"look":{"wallpaper":true|false}}` in
+  its `PUT /api/config`; a paired device can't change that one (`config.json`: `look.noWallpaper`).
 - The wallpaper is the desktop's of the main screen, never the lock screen's. The user can stop sharing it on the PC; it is
   shared by default, with paired devices only.
 - MCP: `device_look` reads the look of this PC and `set_device_look` changes it, its picture from a file on this PC or back to the drawing.
+  They use `GET|PUT /api/x/v1/look` and `PUT|DELETE /api/x/v1/look/picture` (40), 20 calls a minute, for agents of this PC only.

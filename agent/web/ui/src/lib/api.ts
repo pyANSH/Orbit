@@ -31,8 +31,8 @@ export async function api<T = any>(path: string, { method = 'GET', body, timeout
   try {
     res = await fetch(path, {
       method, cache: 'no-store', credentials: 'same-origin', signal: ctl.signal,
-      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body !== undefined ? { 'Content-Type': body instanceof Blob ? body.type : 'application/json' } : undefined,
+      body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body), // a file goes as it is
     });
     data = await res.json().catch(() => null);
   } catch {

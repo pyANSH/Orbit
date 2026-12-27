@@ -27,6 +27,7 @@
   import MeetingSettings from './MeetingSettings.svelte';
   import FilesSettings from './FilesSettings.svelte'; // where files are saved
   import KeySettings from './KeySettings.svelte'; // every keyboard shortcut
+  import PcLook from './PcLook.svelte'; // how this computer looks on other devices
   import MiscSettings from './MiscSettings.svelte'; // Do Not Disturb, quiet hours
   import OwnCommands from './OwnCommands.svelte'; // your own commands for quick search and voice
   import SettingsFile from './SettingsFile.svelte'; // every setting as JSON
@@ -628,6 +629,7 @@
     <div class="row" id="s-setup"><span class="grow">Setup<small>Your home network, permissions and your phone, on two pages.</small></span>
       <button type="button" class="btn sm press" onclick={() => openSheet('onboarding')}><Icon name="list_checks" size={14} />Run setup again</button></div>
   </div>
+  <PcLook {cfg} {put} />
 {/snippet}
 
 {#snippet quickLine()}

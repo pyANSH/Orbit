@@ -500,7 +500,7 @@ describe('one switch per page', () => {
 // (Find my devices 0), all shortcuts went to one page (2 rows), and Voice (41 to 16), Meetings (18 to 7), Coding and
 // power (38 to 13), Notes and AI agents kept the few rows people use.
 const COUNTS = {
-  features: 18, general: 4, look: 3, privacy: 3, perms: 3, misc: 3, keys: 2, file: 3, pair: 3, paired: 2, conn: 4, about: 4,
+  features: 18, general: 7, look: 3, privacy: 3, perms: 3, misc: 3, keys: 2, file: 3, pair: 3, paired: 2, conn: 4, about: 4,
   'feature:clipboard': 0, 'feature:files': 1, 'feature:notifications': 0, 'feature:find': 0, 'feature:media': 0,
   'feature:screen': 8, 'feature:voice': 18, 'feature:automation': 5, 'feature:calls': 0, 'feature:island': 3, 'feature:quick-search': 2,
   'feature:notes': 2, 'feature:meetings': 7, 'feature:agents': 20,
@@ -519,7 +519,7 @@ describe('feature pages: what moved (Windows)', () => {
     const stay = win.filter((i) => homeOf(i, here) === i.cat);
     const left = Object.fromEntries(CATS.filter((c) => c.id !== 'features' && !sectionGone(c.id, win, here)).map((c) => [c.id, stay.filter((i) => i.cat === c.id && i.anchor).map((i) => i.anchor).join(' ')]));
     expect(left).toEqual({
-      general: 'name type login setup', look: 'theme colour home-look', privacy: 'privacy-mode privacy-auto i-share', perms: 'lock perms-os perms-devices',
+      general: 'name type login setup pc-look pc-form pc-wallpaper', look: 'theme colour home-look', privacy: 'privacy-mode privacy-auto i-share', perms: 'lock perms-os perms-devices',
       misc: 'dnd popups-quiet popups-pause', keys: 'keys quick-opens', file: 'file-export file-import file-prompt',
       pair: 'pair agents agents-lan', paired: 'paired paired hidden', conn: 'c-lan c-ts c-bt c-trust',
       about: 'version guide licences privacy-page',

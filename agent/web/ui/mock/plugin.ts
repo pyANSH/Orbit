@@ -14,6 +14,7 @@ import { codingMock } from './coding.ts'; // Coding mode (PROTOCOL 53)
 import { commandsMock } from './commands.ts'; // Commands (PROTOCOL 57)
 import { homeMock } from './home.ts'; // Home: smart devices and cameras (PROTOCOL 54)
 import { homePageMock } from './homepage.ts'; // the window's first page: routines, device scenes for screenshots
+import { lookMock } from './look.ts'; // how this PC looks (PROTOCOL 69)
 import { MOCK_QR, connections, demo, scene, setupMock, type Dev } from './demo.ts';
 import { islandExtensionsMock } from './islandExtensions.ts';
 import { settingsFileMock } from './settingsfile.ts';
@@ -40,6 +41,7 @@ export function orbitMock(): Plugin {
   };
   const devices = () => ({ self: st.selfId, devices: st.devices.filter((d) => !d.hidden).map(withCoding), time: new Date().toISOString() });
   const pubDevices = () => publish('devices', devices());
+  const looks = lookMock((l) => { (st.devices.find((d) => d.id === st.selfId) as any).look = l; }); // mock/look.ts
   const page = homePageMock(st, () => pubDevices()); // mock/homepage.ts
   const vm = vaultMock(publish); // Orbit Notes (docs/NOTES.md 3)
   const am = agentMock(publish); // agent messages (docs/NOTES.md 6)
@@ -220,7 +222,10 @@ export function orbitMock(): Plugin {
         if (p === '/api/devflow' && m === 'PUT') { Object.assign(devflowMock, b); return json(res, 200, devflowMock); }
         if (p === '/api/meeting-wake' && m === 'GET') return json(res, 200, { off: false, nudge: 10, call: 5, last: 1, awayAfter: 5, priority: true, workCall: true, workWords: ['standup', 'review'] });
         if (p === '/api/config' && m === 'GET') return json(res, 200, st.config);
-        if (p === '/api/config' && m === 'PUT') { Object.assign(st.config, b); publish('config', { labs: st.config.labs, modules: st.config.modules }); return json(res, 200, st.config); }
+        if (m === 'GET' && looks.image(p)) { res.setHeader('Content-Type', 'image/svg+xml'); return void res.end(looks.image(p)); }
+        const lookNow = looks.route(p, m, b);
+        if (lookNow) { pubDevices(); return json(res, 200, lookNow); }
+        if (p === '/api/config' && m === 'PUT') { looks.config(b, (st.config as any).look); Object.assign(st.config, b); publish('config', { labs: st.config.labs, modules: st.config.modules }); return json(res, 200, st.config); }
         if (p === '/api/scenes' && m === 'GET') return json(res, 200, { scenes: st.scenes });
         if (p === '/api/scenes' && m === 'PUT') { st.scenes = (b.scenes || []).map((s: any, i: number) => ({ ...s, id: s.id || `s:${Date.now().toString(16)}${i}` })); return json(res, 200, { scenes: st.scenes }); }
         if (/^\/api\/scenes\/[^/]+\/run$/.test(p)) return json(res, 200, { ok: true, message: 'Shortcut done', results: [] });
