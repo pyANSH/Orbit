@@ -24,7 +24,45 @@ enum SetupFile {
     }
 }
 
-/// Set up Orbit: a card at the top of Home that steps through every feature this iPhone has, one at a time (turn it
+/// Set up Orbithread at the top of the Devices tab once a PC is paired, else this iPhone's "N of M features on", which
+/// opens it again at the first feature not decided yet.
+struct SetupSection: View {
+    @EnvironmentObject private var store: Store
+    /// Done for good, put off with Later, and the decisions.
+    @AppStorage(SetupTour.doneKey) private var done = false
+    @AppStorage(SetupTour.laterKey) private var later = false
+    @AppStorage(SetupTour.decidedKey) private var decided = ""
+    /// Reopened from the count, it shows even after Done.
+    @State private var reopened = false
+    /// Where it is; nil: the first feature not decided yet.
+    @State private var index: Int?
+
+    var body: some View {
+        let steps = SetupFile.steps
+        if !steps.isEmpty {
+            if SetupTour.shows(welcomeDone: store.welcomeDone, paired: !store.agents.isEmpty, orbitOff: store.orbitOff,
+                               done: done, later: later, reopened: reopened) {
+                let first = firstUndecided(steps)
+                SetupBar(steps: steps,
+                         index: Binding(get: { min(index ?? first, steps.count) }, set: { index = $0 }),
+                         later: { later = true; reopened = false; index = nil },
+                         done: { done = true; reopened = false; index = nil })
+            } else {
+                SetupCountButton {
+                    index = firstUndecided(steps)
+                    later = false
+                    reopened = true
+                }
+            }
+        }
+    }
+
+    private func firstUndecided(_ steps: [SetupTour.Step]) -> Int {
+        SetupTour.firstUndecided(steps, decided: SetupTour.decode(decided)) ?? steps.count
+    }
+}
+
+/// Set up Orbithread: a panel that steps through every feature this iPhone has, one at a time (turn it
 /// on or set it up, keep it, or say no), then "Finishing up Orbit" and Done. Later hides it; the count reopens it.
 /// Decisions are stored per step (SetupTour.decidedKey); Done for good (SetupTour.doneKey).
 struct SetupBar: View {
@@ -38,9 +76,9 @@ struct SetupBar: View {
     @State private var tick = 0
     @State private var finished = false
     @State private var working = false
-    /// The feature page open in Settings for "Set up" (push).
-    @State private var setupPage: String?
-    @Environment(\.homeAccent) private var accent
+    /// Settings is open for "Set up" (push).
+    @State private var settingUp = false
+    @Environment(AppRouter.self) private var router
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -51,23 +89,23 @@ struct SetupBar: View {
                 if index > 0 {
                     Button { move(-1) } label: {
                         Image(systemName: "chevron.left").font(.subheadline.weight(.semibold))
-                            .frame(minWidth: 32, minHeight: 44, alignment: .leading)
+                            .frame(minWidth: 44, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.muted)
                     .accessibilityLabel("Back")
                 }
                 Text(SetupTour.title).font(.headline).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 if index < steps.count {
                     Text(SetupTour.progress(index, of: steps.count))
-                        .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                        .font(.subheadline.monospacedDigit()).foregroundStyle(Palette.muted)
                         .accessibilityLabel("Feature \(index + 1) of \(steps.count)")
                 }
             }
             ProgressView(value: Double(min(index, steps.count)), total: Double(max(steps.count, 1)))
-                .tint(accent)
+                .tint(Palette.live)
                 .accessibilityHidden(true)
             if index < steps.count {
                 stepView(steps[index])
@@ -85,32 +123,30 @@ struct SetupBar: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Label(SetupTour.finished, systemImage: "checkmark.circle.fill")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(.green)
-                    Text(SetupFile.count().text).font(.subheadline).foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.live)
+                    Text(SetupFile.count().text).font(.subheadline).foregroundStyle(Palette.muted)
                     Button(action: done) { Text("Done").frame(maxWidth: .infinity) }
                         .buttonStyle(.borderedProminent)
-                        .tint(accent)
-                        .foregroundStyle(HomeInk.onAccent)
+                        .foregroundStyle(Tokens.accentText)
                 }
             }
             Text(SetupTour.footer)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(16)
+        .padding(Metrics.margin)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .homePanel()
+        .background(Palette.surface, in: .rect(cornerRadius: Metrics.panelRadius))
         .accessibilityElement(children: .contain)
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
             tick &+= 1
         }
-        .sheet(item: Binding(get: { setupPage.map(PageBox.init) }, set: { setupPage = $0?.id })) { box in
-            SettingsView(startFeature: box.id)
-        }
-        .onChange(of: setupPage) { _, page in
+        .onChange(of: router.sheet) { _, sheet in
             // Back from "Set up": the step counts as on once its switch is on; otherwise it stays to decide.
-            guard page == nil, index < steps.count else { return }
+            guard settingUp, sheet == nil else { return }
+            settingUp = false
+            guard index < steps.count else { return }
             let s = steps[index]
             if s.kind == .setup && SetupFile.isOn(s) { decide(s, "on") }
         }
@@ -122,7 +158,6 @@ struct SetupBar: View {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: s.symbol)
                     .font(.title2)
-                    .foregroundStyle(accent)
                     .frame(minWidth: 32)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
@@ -131,11 +166,11 @@ struct SetupBar: View {
                         if on {
                             Text("On").font(.caption.weight(.semibold))
                                 .padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(Capsule().fill(Color.green.opacity(0.18)))
-                                .foregroundStyle(.green)
+                                .background(Palette.live.opacity(0.18), in: .capsule)
+                                .foregroundStyle(Palette.live)
                         }
                     }
-                    Text(s.line).font(.subheadline).foregroundStyle(.secondary)
+                    Text(s.line).font(.subheadline).foregroundStyle(Palette.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -147,13 +182,11 @@ struct SetupBar: View {
                 if on {
                     Button("Keep it") { decide(s, "on") }
                         .buttonStyle(.borderedProminent)
-                        .tint(accent)
-                        .foregroundStyle(HomeInk.onAccent)
+                        .foregroundStyle(Tokens.accentText)
                 } else {
                     Button(s.kind == .setup ? "Set up" : "Turn on") { turnOn(s) }
                         .buttonStyle(.borderedProminent)
-                        .tint(accent)
-                        .foregroundStyle(HomeInk.onAccent)
+                        .foregroundStyle(Tokens.accentText)
                         .accessibilityHint(s.kind == .setup ? "Opens its settings" : "")
                 }
                 Button("I don’t want it") { decline(s) }
@@ -161,8 +194,8 @@ struct SetupBar: View {
                 Spacer(minLength: 0)
                 Button("Later", action: later)
                     .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHint("Hides Set up Orbithread. The features count on Home opens it again.")
+                    .foregroundStyle(Palette.muted)
+                    .accessibilityHint("Hides Set up Orbithread. The features count in its place opens it again.")
             }
             .disabled(working)
             .font(.subheadline.weight(.medium))
@@ -174,7 +207,8 @@ struct SetupBar: View {
 
     private func turnOn(_ s: SetupTour.Step) {
         if s.kind == .setup {
-            setupPage = s.parts.first { SetupTour.setupParts.contains($0) } ?? s.parts[0]
+            settingUp = true
+            router.sheet = .settings(feature: s.parts.first { SetupTour.setupParts.contains($0) } ?? s.parts[0])
             return
         }
         for p in s.parts { Features.set(p, on: true) }
@@ -215,36 +249,31 @@ struct SetupBar: View {
         if to < steps.count { finished = false }
         if reduceMotion { index = to } else { withAnimation(.easeInOut(duration: 0.2)) { index = to } }
     }
-
-    private struct PageBox: Identifiable { let id: String }
 }
 
-/// "N of M features on" for this iPhone, under Home's greeting while Set up Orbit is closed: tap opens it at the first
-/// feature not decided yet.
-struct SetupCountChip: View {
+/// "N of M features on" for this iPhone, while Set up Orbithread is closed: a tap opens it at the first feature not
+/// decided yet.
+struct SetupCountButton: View {
     let open: () -> Void
     @ObservedObject private var push = PushCenter.shared
     @State private var tick = 0
 
     var body: some View {
         let _ = tick
-        let c = SetupFile.count()
         Button(action: open) {
             HStack(spacing: 6) {
                 Image(systemName: "switch.2").accessibilityHidden(true)
-                Text(c.text).monospacedDigit()
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(HomeInk.faint)
-                    .accessibilityHidden(true)
+                Text(SetupFile.count().text).monospacedDigit()
+                RowChevron()
             }
             .font(.footnote.weight(.medium))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Palette.muted)
             .padding(.horizontal, 12)
             .frame(minHeight: 44)
-            .background(HomeInk.surface, in: Capsule())
-            .contentShape(Capsule())
+            .background(Palette.surface, in: .capsule)
+            .contentShape(.capsule)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(c.text)
         .accessibilityHint("Opens Set up Orbithread")
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
             tick &+= 1

@@ -5,8 +5,6 @@ struct SettingsView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var showPermissions = false
-    @State private var showCustomise = false
-    @AppStorage(HomeLayout.key) private var homeLayout = ""
     /// The feature whose page is open (Settings → Features → its row).
     @State private var openFeature: String?
     /// A feature page to open at once (Set up Orbit's "Set up"), or nil.
@@ -32,17 +30,6 @@ struct SettingsView: View {
                         }
                         .swipeActions {
                             Button("Remove", role: .destructive) { store.unpair(a) }
-                        }
-                    }
-                }
-                Section("Home") {
-                    // The same sheet as Customise Home in Home's bar.
-                    Button { showCustomise = true } label: {
-                        HStack {
-                            Text("Home look").foregroundStyle(.primary)
-                            Spacer()
-                            Text(HomePrefs.summary(HomePrefs.read(homeLayout))).foregroundStyle(.secondary)
-                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                         }
                     }
                 }
@@ -85,7 +72,6 @@ struct SettingsView: View {
                 started = true
                 if let f = startFeature { openFeature = f }
             }
-            .sheet(isPresented: $showCustomise) { HomeCustomise() }
         }
     }
 }

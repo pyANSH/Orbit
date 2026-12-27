@@ -6,6 +6,7 @@ struct OrbitApp: App {
     @UIApplicationDelegateAdaptor(OrbitAppDelegate.self) private var appDelegate
     @StateObject private var store = Store()
     @State private var router = AppRouter()
+    @State private var arrangement = ArrangementStore()
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
@@ -14,6 +15,7 @@ struct OrbitApp: App {
                 .modifier(AppExtras())
                 .environmentObject(store)
                 .environment(router)
+                .environment(arrangement)
                 // The iPhone Camera scans the PC's QR code and opens orbit://pair here. Never pairs silently:
                 // the confirmation sheet shows the PC's name and address first (docs/PROTOCOL.md 19.2).
                 .onOpenURL { url in
@@ -29,6 +31,7 @@ struct OrbitApp: App {
                     // Turn Orbit off: the loop doesn't run; turning on starts it again (the task's id changes).
                     guard phase == .active, !store.orbitOff else { return }
                     PushCenter.shared.store = store
+                    ScreenPictures.shared.sweep(paired: Set(store.agents.map(\.id)))
                     _ = PhoneSyncCenter.shared // before the first refresh: it notes when Screenshots is switched
                     PushNotification.clearRingRepeats() // Orbit is open: it rings itself from here (RingView)
                     // iPhone push, when turned on (Push/PushCenter.swift): beside the refresh, a slow relay holds up nothing.

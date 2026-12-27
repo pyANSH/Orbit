@@ -6,7 +6,7 @@ struct InboxTab: View {
     @EnvironmentObject private var store: Store
     @Environment(AppRouter.self) private var router
 
-    static func unread(_ store: Store) -> Int { store.agentItems.filter(AgentsPanel.unread).count }
+    static func unread(_ store: Store) -> Int { store.agentItems.filter { $0.msg.read == false }.count }
 
     var body: some View {
         @Bindable var router = router

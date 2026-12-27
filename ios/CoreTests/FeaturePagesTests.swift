@@ -55,12 +55,12 @@ final class FeaturePagesTests: XCTestCase {
         let push = SettingsIndex.page("push")
         XCTAssertEqual(SettingsIndex.shown(push).map(\.id), ["push"])
         XCTAssertTrue(SettingsIndex.shown(push, off: ["push"]).isEmpty)
-        for s in ["pcs", "home", "connections", "privacy", "phone", "about"] {
+        for s in ["pcs", "connections", "privacy", "phone", "about"] {
             XCTAssertTrue(SettingsIndex.shown(s).allSatisfy { $0.feature == nil }, s)
         }
         XCTAssertEqual(SettingsIndex.shown("phone").map(\.id), ["name", "orbit-id", "version"])
         XCTAssertEqual(SettingsIndex.shown("connections").map(\.id), ["home-network"])
-        XCTAssertEqual(SettingsIndex.items.count, 14)
+        XCTAssertEqual(SettingsIndex.items.count, 13)
         XCTAssertEqual(Set(SettingsIndex.items.map(\.id)).count, SettingsIndex.items.count, "ids are unique")
     }
 }

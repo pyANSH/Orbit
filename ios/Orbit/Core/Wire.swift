@@ -31,6 +31,14 @@ struct Media: Codable, Hashable {
     var canNext: Bool?
     var canSeek: Bool?
     var output: String?
+    /// The cover as a small picture in a data URL.
+    var art: String?
+
+    /// The cover's bytes, when the player gave the PC one.
+    var artData: Data? {
+        guard let art, art.hasPrefix("data:image/"), let comma = art.firstIndex(of: ","), art[..<comma].hasSuffix(";base64") else { return nil }
+        return Data(base64Encoded: String(art[art.index(after: comma)...]))
+    }
 
     var isPlaying: Bool { state == "playing" }
     /// "Song · Artist", or the app's name when the track has no title.

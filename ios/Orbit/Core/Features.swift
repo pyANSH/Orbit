@@ -30,10 +30,10 @@ enum Features {
         Row(id: "screen", isNew: true, hides: "Screen on a PC's page and in Quick search"),
         Row(id: "files", isNew: true, hides: "Send and the share sheet's target"),
         Row(id: "find", isNew: true, hides: "Ring on a PC's page; a PC ringing this iPhone"),
-        Row(id: "media", isNew: true, hides: "Play, pause and skip on Home and a PC's page"),
-        Row(id: "notes", isNew: true, hides: "Notes on Home"),
-        Row(id: "meetings", isNew: true, hides: "Meetings on Home and its screen"),
-        Row(id: "agents", isNew: true, hides: "Agents on Home and AI agents' questions"),
+        Row(id: "media", isNew: true, hides: "The player, and play, pause and skip on a PC's page"),
+        Row(id: "notes", isNew: true, hides: "The Notes tab"),
+        Row(id: "meetings", isNew: true, hides: "Meetings in the Notes tab"),
+        Row(id: "agents", isNew: true, hides: "AI agents and their questions in the Inbox"),
         Row(id: "phone-mic", isNew: true, hides: "Phone microphone on a PC's page"),
         Row(id: "push", isNew: false, hides: "Notifications while closed (PushCenter.on)"),
         // Android parity (docs/FEATURES.md, iPhone). features.json lists "ios" for these; `ownWords` stays as the fallback.
@@ -76,12 +76,12 @@ enum Features {
 
     static func isOn(_ id: String) -> Bool { startsOff(id) ? turnedOn.contains(id) : !off.contains(id) }
 
-    /// Told after a switch changed (PhoneSyncCenter: screenshots taken while it was off are never sent).
-    static var changed: ((_ id: String) -> Void)?
+    /// Told after a switch changed (PhoneSyncCenter: screenshots taken while it was off are never sent; ScreenPictures).
+    static var changed: [(_ id: String) -> Void] = []
 
     static func set(_ id: String, on: Bool) {
         guard rows.contains(where: { $0.id == id && $0.isNew }) else { return }
-        defer { changed?(id) }
+        defer { changed.forEach { $0(id) } }
         if startsOff(id) {
             var s = turnedOn
             if on { s.insert(id) } else { s.remove(id) }

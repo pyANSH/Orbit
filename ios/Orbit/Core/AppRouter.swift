@@ -32,14 +32,28 @@ final class AppRouter {
         /// To one device's id, or to all of them (nil).
         case send(to: String?)
         case player
+        /// The main PC, the devices' order and what is hidden.
+        case arrangeDevices
+        /// A PC's screen, opened from outside its page: a cover over everything instead of a sheet.
+        case screen(String)
         /// The PC to pair with, shown before anything is paired: a scanned or typed code, or an orbit://pair link.
         case confirmPair(PairLink)
 
         var id: Self { self }
+
+        var isCover: Bool { if case .screen = self { return true } else { return false } }
+    }
+
+    /// What a device's page opens over its controls, which stay up under it.
+    enum PageModal: Hashable, Identifiable {
+        case send, screen, trackpad
+        var id: Self { self }
     }
 
     var tab: Tab = .devices
-    var devicesPath: [DevicePageRoute] = []
+    var devicesPath: [DevicePageRoute] = [] {
+        didSet { if let id = devicesPath.last?.id { controlsDevice = id } }
+    }
     var inboxPath: [AgentMessageRoute] = []
     var notesPath: [NotesRoute] = []
     var searchPath: [NotesRoute] = []
@@ -56,19 +70,71 @@ final class AppRouter {
     var controlsOnScreen = false
     /// Set by RootView: `sheet` is on screen, or still closing.
     var sheetOnScreen = false
+    /// The same for a `sheet` that is a cover.
+    var coverOnScreen = false
 
-    /// The sheet to show now: `sheet`, once the PC page's controls are gone.
-    var presentedSheet: Sheet? { controlsOnScreen ? nil : sheet }
+    /// The sheet to show now: `sheet`, once the PC page's controls and a cover are gone.
+    var presentedSheet: Sheet? { controlsOnScreen || coverOnScreen || sheet?.isCover == true ? nil : sheet }
+    /// The cover to show now, once the controls and a sheet are gone.
+    var presentedCover: Sheet? { !controlsOnScreen && !sheetOnScreen && sheet?.isCover == true ? sheet : nil }
+
+    /// iOS closed what `presentedSheet` or `presentedCover` showed. When something else was asked for meanwhile, that
+    /// stays asked for.
+    func closed(_ shown: Sheet?) {
+        if shown != nil && sheet == shown { sheet = nil }
+    }
 
     /// The device whose page shows its controls now, or nil: the page on top of the Devices tab, with no sheet over it.
     var openDevice: String? {
-        tab == .devices && sheet == nil && !sheetOnScreen ? devicesPath.last?.id : nil
+        tab == .devices && sheet == nil && !sheetOnScreen && !coverOnScreen ? devicesPath.last?.id : nil
     }
+
+    // The controls' own turns. What they opened (`pageModal`) closes before they do, and they open again only after
+    // they have left the screen: iOS can lose either one when two of them move at once.
+
+    /// The device in the controls: `openDevice`, and the last one while they close.
+    private(set) var controlsDevice: String?
+    /// The controls were told to close and are still on screen.
+    private(set) var controlsClosing = false
+    /// What the page opened over its controls.
+    var pageModal: PageModal?
+    /// Set by the controls: `pageModal` is on screen, or still closing.
+    var pageModalOnScreen = false
+
+    var showsControls: Bool { !controlsClosing && (openDevice != nil || pageModalOnScreen) }
+    var presentedPageModal: PageModal? { openDevice == nil ? nil : pageModal }
+
+    /// `showsControls` became false.
+    func controlsLeave() {
+        if controlsOnScreen { controlsClosing = true }
+    }
+
+    /// The controls have left the screen.
+    func controlsGone() {
+        controlsOnScreen = false
+        controlsClosing = false
+        pageModal = nil
+        pageModalOnScreen = false
+    }
+
+    /// A device's page is open, whatever is over it.
+    var showsDevicePage: Bool { tab == .devices && !devicesPath.isEmpty }
 
     func showDevice(_ id: String) {
         sheet = nil
         tab = .devices
         if devicesPath.last?.id != id { devicesPath = [DevicePageRoute(id: id)] }
+    }
+
+    /// From a row: over the page the row is on, so Back leads there (an accessory on its PC's page).
+    func pushDevice(_ id: String) {
+        if devicesPath.last?.id != id { devicesPath.append(DevicePageRoute(id: id)) }
+    }
+
+    /// The page's own menu: another device in the place of this one.
+    func switchDevice(_ id: String) {
+        guard !devicesPath.isEmpty else { return showDevice(id) }
+        devicesPath[devicesPath.count - 1] = DevicePageRoute(id: id)
     }
 
     func showInbox() {
@@ -98,5 +164,6 @@ final class AppRouter {
             if tab == .notes { tab = .devices }
         }
         devicesPath.removeAll { !devices.contains($0.id) }
+        if case .screen(let id) = sheet, !devices.contains(id) { sheet = nil }
     }
 }

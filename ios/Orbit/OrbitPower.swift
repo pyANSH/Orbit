@@ -30,6 +30,7 @@ extension Store {
         guard OrbitOff.set(true) else { return }
         orbitOff = true
         stopRinging()
+        ScreenPictures.shared.removeAll()
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         let bye = OrbitOff.goodbye(id: phoneId, name: phoneName, version: version, time: IDs.iso(Date()))
         let clients = agents.map { client($0) }
