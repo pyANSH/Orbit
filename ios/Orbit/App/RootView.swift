@@ -133,7 +133,9 @@ struct MainTabs: View {
         .tabViewSearchActivation(.searchTabSelection)
         .tabBarMinimizeBehavior(.onScrollDown)
         .tabViewBottomAccessory(isEnabled: store.player != nil && !router.showsDevicePage) {
-            if let d = store.player { MiniPlayer(device: d) { router.sheet = .player } }
+            if let d = store.player { MiniPlayer(device: d) { router.sheet = .player }
+                // The bar keeps its height, as the tab bar does: larger text would be cut off.
+                .dynamicTypeSize(...DynamicTypeSize.xLarge) }
         }
         .environment(notes)
         .onChange(of: store.agents, initial: true) { notes.attach(store) }

@@ -27,7 +27,9 @@ struct PCControls: View {
                             .padding(.top, 28)
                             .padding(.bottom, 4)
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { low = $0 }
-                        PCMoreControls(device: d).accessibilityHidden(!up)
+                        PCMoreControls(device: d)
+                            .padding(.top, 20) // so the lowered sheet ends above the first line, not through it
+                            .accessibilityHidden(!up)
                     }
                     .padding(.horizontal, Metrics.margin)
                     .id(d.id) // another device in the same sheet starts fresh
