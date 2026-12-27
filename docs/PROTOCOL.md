@@ -8778,3 +8778,27 @@ To exercise the optional offscreen WebKit fixture on a Mac, run
 `ORBIT_TEST_SITE_WEBKIT=1 go test ./internal/platform -run '^TestIslandSite'` from `agent/`.
 The fixture uses local HTML, synthetic website data and a temporary profile. It requires a GUI
 session and never orders a window on screen.
+
+## 69. How a device looks: its form, wallpaper and picture
+
+A device list can show a PC as what it is: a drawing of its form with its own wallpaper on the screen, or a picture the
+user chose. The PC holds all of it, so every phone shows the same and an agent on the PC can change it.
+
+- `Status.look`, copied to the PC's `Device.look` (agents only; absent from an older PC):
+  `{"form","finish","model","maker","wallpaper","picture"}`, each left out when unknown.
+  - `form`: `laptop` | `tower` (a computer beside its screen) | `allInOne` | `mini` (a small box beside its screen) |
+    `server` (no screen). `finish`: `silver` | `graphite` | `black`. Both are found by the PC (chassis type, model) unless
+    the user or an agent set them.
+  - `model`, `maker`: as the system says them ("MacBook Pro", "Apple"), at most 80 characters; placeholders such as "To
+    be filled by O.E.M." or "System Product Name" are left out. Never a serial number.
+  - `wallpaper`, `picture`: an id of at most 64 characters that changes when the image does. Absent: there is none, or it
+    isn't shared.
+- `GET /api/look/wallpaper` and `GET /api/look/picture` (any paired device) → the image, at most 1600 px on its longer side, without
+  metadata; `ETag` is the quoted id, and `If-None-Match` answers 304. The wallpaper is JPEG; the picture is PNG when it has
+  transparent parts, else JPEG. 404 when absent.
+- `PUT /api/look` `{"form"?,"finish"?}` (permission `files`): `""` = found by the PC again. 400 for a value not listed.
+- `PUT /api/look/picture` (permission `files`): the body is a PNG or JPEG of at most 12 MB, 40 megapixels. The PC
+  re-encodes it, which also drops its metadata. `DELETE /api/look/picture` goes back to the drawing. All three answer with the new `look`.
+- The wallpaper is the desktop's of the main screen, never the lock screen's. The user can stop sharing it on the PC; it is
+  shared by default, with paired devices only.
+- MCP: `device_look` reads the look of this PC and `set_device_look` changes it, its picture from a file on this PC or back to the drawing.
