@@ -37,7 +37,7 @@ var mcpLookTools = []map[string]any{
 		"better picture of this PC, or when its form is wrong. To set a picture: 1. read the maker and model with device_look; 2. find or " +
 		"make a picture of that exact machine, seen from the front, the whole machine in view, nothing else in it, on a transparent " +
 		"background (PNG); 3. save it to a file on this PC and look at it yourself; 4. call this with the file's path. Orbithread takes " +
-		"no web address. PNG or JPEG, at most 12 MB and 40 megapixels; it is shown at most 1600 pixels long. Changes only what you pass.",
+		"no web address. PNG or JPEG, at most 12 MB and 40 megapixels (a progressive JPEG: 10); it is shown at most 1600 pixels long. Changes only what you pass.",
 		"inputSchema": schema(map[string]any{
 			"picture_path":   str("The full path of a PNG or JPEG file on this PC. Not in a hidden folder."),
 			"remove_picture": map[string]any{"type": "boolean", "description": "true: go back to the drawing."},
@@ -59,7 +59,7 @@ func (s *mcpServer) lookCall(ctx context.Context, tool, method, path string, bod
 		return l, err
 	case st == http.StatusNotFound:
 		return l, errors.New("This Orbithread is too old for this. Update Orbithread.")
-	case st == http.StatusBadRequest || st == http.StatusRequestEntityTooLarge || st == http.StatusServiceUnavailable:
+	case st == http.StatusBadRequest || st == http.StatusRequestEntityTooLarge || st == http.StatusTooManyRequests:
 		return l, errors.New(apiError(b))
 	case st != http.StatusOK:
 		return l, refusal(st, b)

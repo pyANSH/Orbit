@@ -24,7 +24,7 @@ func DetectMachine() Machine {
 	read := func(name string) string { s, _, _ := k.GetStringValue(name); return s }
 	b := boardNames{maker: read("SystemManufacturer"), product: read("SystemProductName"), version: read("SystemVersion"), family: read("SystemFamily")}
 	if n, _, err := k.GetIntegerValue("EnclosureType"); err == nil {
-		b.chassis = int(n)
+		b.chassis = int(n & 0x7F) // the top bit says that the case has a lock
 	}
 	return b.machine()
 }

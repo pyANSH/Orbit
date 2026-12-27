@@ -77,27 +77,44 @@ func WallpaperFiles() ([]string, bool) {
 	if path == "" || strings.Contains(path, "/Solid Colors/") {
 		return nil, true
 	}
+	if !macMayReadReal(path) {
+		return nil, true
+	}
 	if strings.HasSuffix(path, ".madesktop") { // one of macOS' own: the file says where its still is
 		cocoa.Pool(func() {
 			d := cocoa.Send(cocoa.Class("NSDictionary"), "dictionaryWithContentsOfFile:", cocoa.String(path))
-			path = cocoa.GoString(cocoa.Send(d, "objectForKey:", cocoa.String("thumbnailPath")))
+			path = cocoa.GoString(isA(cocoa.Send(d, "objectForKey:", cocoa.String("thumbnailPath")), "NSString"))
 		})
-	}
-	if !macMayRead(path, home(), tccGranted) {
-		return nil, true
-	}
-	if real, err := filepath.EvalSymlinks(path); err != nil || !macMayRead(real, home(), tccGranted) {
-		return nil, true
+		if !macMayReadReal(path) {
+			return nil, true
+		}
 	}
 	return []string{path}, true
 }
 
-// ReadWallpaper reads a PNG or JPEG as it is; anything else (HEIC, TIFF) goes through sips, macOS' own converter, in
-// its own process.
+// macMayReadReal is macMayRead for path and for what it links to.
+func macMayReadReal(path string) bool {
+	if !macMayRead(path, home(), tccGranted) {
+		return false
+	}
+	real, err := filepath.EvalSymlinks(path)
+	return err == nil && macMayRead(real, home(), tccGranted)
+}
+
+// isA is v when it is of class, else nil. A list another program wrote may hold anything, and a message its value
+// doesn't know would end Orbit.
+func isA(v cocoa.ID, class string) cocoa.ID {
+	if !cocoa.Get[bool](v, "isKindOfClass:", cocoa.Class(class)) {
+		return 0
+	}
+	return v
+}
+
+// ReadWallpaper has sips, macOS' own converter, make a small JPEG in its own process: it knows every format a
+// wallpaper can have (HEIC, TIFF), and a huge one takes no memory here.
 func ReadWallpaper(path string) ([]byte, error) {
-	b, err := readWallpaperFile(path)
-	if err != nil || strings.HasPrefix(string(b[:min(len(b), 8)]), "\x89PNG\r\n\x1a\n") || strings.HasPrefix(string(b[:min(len(b), 3)]), "\xff\xd8\xff") {
-		return b, err
+	if err := wallpaperFile(path); err != nil {
+		return nil, err
 	}
 	dir, err := os.MkdirTemp("", "orbit-look")
 	if err != nil {
@@ -167,26 +184,23 @@ func macWallpaperChoice(list, display string) (kind, aerial string) {
 	cocoa.Pool(func() {
 		newest := 0.0
 		get := func(d cocoa.ID, key string) cocoa.ID {
-			if !cocoa.Get[bool](d, "isKindOfClass:", cocoa.Class("NSDictionary")) {
-				return 0
-			}
-			return cocoa.Send(d, "objectForKey:", cocoa.String(key))
+			return cocoa.Send(isA(d, "NSDictionary"), "objectForKey:", cocoa.String(key))
 		}
 		// place: {"Desktop": {…}, "Idle": {…}}, or {"Linked": {…}} when the screen saver is the same
 		place := func(d cocoa.ID) {
 			for _, key := range []string{"Desktop", "Linked"} {
 				w := get(d, key)
-				choices := cocoa.Items(get(get(w, "Content"), "Choices"))
-				set := cocoa.Get[float64](get(w, "LastSet"), "timeIntervalSince1970")
+				choices := cocoa.Items(isA(get(get(w, "Content"), "Choices"), "NSArray"))
+				set := cocoa.Get[float64](isA(get(w, "LastSet"), "NSDate"), "timeIntervalSince1970")
 				if len(choices) == 0 || set <= newest {
 					continue
 				}
 				newest = set
-				kind = strings.TrimPrefix(cocoa.GoString(get(choices[0], "Provider")), "com.apple.wallpaper.choice.")
+				kind = strings.TrimPrefix(cocoa.GoString(isA(get(choices[0], "Provider"), "NSString")), "com.apple.wallpaper.choice.")
 				aerial = ""
-				if conf := get(choices[0], "Configuration"); conf != 0 && kind == "aerials" {
+				if conf := isA(get(choices[0], "Configuration"), "NSData"); conf != 0 && kind == "aerials" {
 					in := cocoa.Send(cocoa.Class("NSPropertyListSerialization"), "propertyListWithData:options:format:error:", conf, uint64(0), uintptr(0), uintptr(0))
-					aerial = cocoa.GoString(get(in, "assetID"))
+					aerial = cocoa.GoString(isA(get(in, "assetID"), "NSString"))
 				}
 			}
 		}
@@ -194,7 +208,7 @@ func macWallpaperChoice(list, display string) (kind, aerial string) {
 		place(get(root, "SystemDefault"))
 		place(get(root, "AllSpacesAndDisplays"))
 		place(get(get(root, "Displays"), display))
-		for _, s := range cocoa.Items(cocoa.Send(get(root, "Spaces"), "allValues")) {
+		for _, s := range cocoa.Items(cocoa.Send(isA(get(root, "Spaces"), "NSDictionary"), "allValues")) {
 			place(get(s, "Default"))
 			place(get(get(s, "Displays"), display))
 		}

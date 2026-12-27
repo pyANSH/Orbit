@@ -43,13 +43,14 @@ var (
 
 type lookState struct {
 	detect  sync.Once
-	work    sync.Mutex // one new picture at a time: decoding takes memory
+	work    sync.Mutex // one image decoded at a time: it takes memory; also held while the picture changes
 	mu      sync.Mutex
 	machine platform.Machine
 	stop    context.CancelFunc // the wallpaper watch; nil = off
 	wall    []byte             // the wallpaper as sent, nil = none
 	wallID  string
 	seen    string // the wallpaper file looked at last: path, size and time
+	tries   int    // reads of it that failed
 }
 
 var lookOf sync.Map // *Server → *lookState
@@ -173,12 +174,17 @@ func (s *Server) checkWallpaper(ctx context.Context) {
 	}
 	var img []byte
 	var err error
+	unread := false
 	for _, f := range files {
 		var b []byte
 		if b, err = lookRead(f); err != nil {
+			unread = true
 			continue
 		}
-		if img, err = lookImage(b, false); err == nil {
+		st.work.Lock()
+		img, err = lookImage(b, false)
+		st.work.Unlock()
+		if err == nil {
 			break
 		}
 	}
@@ -190,6 +196,11 @@ func (s *Server) checkWallpaper(ctx context.Context) {
 	if ctx.Err() != nil { // sharing went off meanwhile
 		return
 	}
+	if img == nil && unread && st.tries < 2 { // perhaps only for now: again at the next look
+		st.tries++
+		return
+	}
+	st.tries = 0
 	st.seen, st.wall, st.wallID = seen, img, ""
 	if img != nil {
 		st.wallID = lookID(img)
@@ -331,12 +342,6 @@ func (s *Server) putLookPicture(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusRequestEntityTooLarge, tooBig)
 		return
 	}
-	st := s.lookSt()
-	if !st.work.TryLock() {
-		writeErr(w, http.StatusServiceUnavailable, "busy with another picture; try again")
-		return
-	}
-	defer st.work.Unlock()
 	lookDeadline(w)
 	data, err := io.ReadAll(&rateReader{r: r.Body, rc: http.NewResponseController(w), start: time.Now()})
 	if _, over := errors.AsType[*http.MaxBytesError](err); over || len(data) > lookPictureMax {
@@ -347,6 +352,9 @@ func (s *Server) putLookPicture(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "upload failed")
 		return
 	}
+	st := s.lookSt() // locked only now: a slow upload holds up nobody
+	st.work.Lock()
+	defer st.work.Unlock()
 	img, err := lookImage(data, true)
 	switch {
 	case errors.Is(err, errLookPixels):

@@ -32,9 +32,9 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   level while offline [All]
 - Network line: Wi-Fi name and signal, Ethernet, Cellular, Tailscale or home network, latency from the viewer [All]
 - How a PC looks on your other devices: a drawing of its form (laptop, computer and screen, all-in-one, mini PC, server)
-  with its wallpaper on the screen, or a picture you choose. The PC finds its form, model and wallpaper itself; change them
-  in Settings → General → *How this PC looks*, or ask an AI agent on that PC (`device_look`, `set_device_look`). Wallpapers
-  work on Windows, on a Mac and on Linux with GNOME or KDE Plasma ([PROTOCOL.md](PROTOCOL.md) 69) [PC]
+  with its wallpaper on the screen, or a picture you choose. The PC finds its form, model and wallpaper itself.
+  Choose another form or a picture, or stop sharing the wallpaper, in Settings → General → *How this PC looks*; an AI
+  agent on that PC can change the form, the colour and the picture (`device_look`, `set_device_look`). Wallpapers work on Windows, on a Mac and on Linux with GNOME or KDE Plasma ([PROTOCOL.md](PROTOCOL.md) 69) [PC]
 - PCs find each other with `tailscale status`; Tailscale devices without Orbithread show in "Other on tailnet" [PC]
 - Add any machine by address (online if it answers on 17800/445/3389/22/80), rename, hide, set a wake MAC [PC/Phone]
 - Each card shows its most-used actions (learned) and lets you pin your own; pending timers on the card [PC/Phone]

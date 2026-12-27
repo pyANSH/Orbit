@@ -6,12 +6,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"hash/crc32"
 	"image"
 	"image/color"
 	"image/draw"
 	"image/jpeg"
 	"image/png"
+	"io"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -142,6 +144,7 @@ func TestLookPictureLimits(t *testing.T) {
 	}{
 		{"over 12 MB", strings.Repeat("x", lookPictureMax+1), 413},
 		{"over 40 megapixels", claims(8000, 5001), 413},
+		{"a progressive JPEG over 10 megapixels", "\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xc2\x00\x11\x08\x0b\xb8\x0f\xa0\x03\x01\x11\x00\x02\x11\x00\x03\x11\x00", 413}, // 4000×3000
 		{"sides that overflow", claims(1<<31-1, 1<<31-1), 0},
 		{"not an image", "<svg/>", 400},
 		{"empty", "", 400},
@@ -323,5 +326,49 @@ func TestLookOrientation(t *testing.T) {
 	}
 	if bytes.Contains(out, []byte("Exif")) {
 		t.Error("the metadata is still there")
+	}
+}
+
+// A slow upload holds up nobody: the picture can be removed meanwhile.
+func TestLookSlowUpload(t *testing.T) {
+	e := newEnv(t, nil)
+	body, send := io.Pipe()
+	r := httptest.NewRequest("PUT", "/api/look/picture", body)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		e.srv.putLookPicture(httptest.NewRecorder(), r)
+	}()
+	io.WriteString(send, "\x89PNG") // it is being read
+	if w := e.req("DELETE", "/api/look/picture", tsPeer, testKey, ""); w.Code != 200 {
+		t.Errorf("remove: %d", w.Code)
+	}
+	send.Close()
+	<-done
+}
+
+// A wallpaper that can't be read is tried again, three times in all.
+func TestLookWallpaperTriedAgain(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "w.png")
+	if err := os.WriteFile(file, []byte(pngOf(flatImage(4, 4, color.NRGBA{A: 255}, false))), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reads, fails := 0, 2
+	oldWall, oldRead := lookWallpaper, lookRead
+	t.Cleanup(func() { lookWallpaper, lookRead = oldWall, oldRead })
+	e := newEnv(t, nil)
+	// no watch runs here: the checks below are the only ones
+	lookWallpaper = func() ([]string, bool) { return []string{file}, true }
+	lookRead = func(p string) ([]byte, error) {
+		if reads++; reads <= fails {
+			return nil, errors.New("not now")
+		}
+		return os.ReadFile(p)
+	}
+	for range 4 {
+		e.srv.checkWallpaper(t.Context())
+	}
+	if e.srv.look().Wallpaper == "" || reads != 3 {
+		t.Errorf("wallpaper %q after %d reads", e.srv.look().Wallpaper, reads)
 	}
 }

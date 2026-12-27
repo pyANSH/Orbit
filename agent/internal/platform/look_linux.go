@@ -30,25 +30,38 @@ func WallpaperFiles() ([]string, bool) {
 	path := ""
 	switch desktop() {
 	case "gnome":
-		get := func(schema, key string) string {
-			return gsettingsText(must(tool(2*time.Second, "gsettings", "get", "org.gnome.desktop."+schema, key)))
+		get := func(schema, key string) (string, error) {
+			out, err := tool(2*time.Second, "gsettings", "get", "org.gnome.desktop."+schema, key)
+			return gsettingsText(out), err
 		}
-		if get("background", "picture-options") == "none" { // a colour
+		options, err := get("background", "picture-options")
+		if err != nil {
+			return nil, false
+		}
+		if options == "none" { // a colour
 			return nil, true
 		}
-		if get("interface", "color-scheme") == "prefer-dark" {
-			path = wallpaperURI(get("background", "picture-uri-dark"))
+		if must(get("interface", "color-scheme")) == "prefer-dark" { // an older GNOME has neither this nor the next
+			path = wallpaperURI(must(get("background", "picture-uri-dark")))
 		}
 		if path == "" {
-			path = wallpaperURI(get("background", "picture-uri"))
+			uri, err := get("background", "picture-uri")
+			if err != nil {
+				return nil, false
+			}
+			path = wallpaperURI(uri)
 		}
 	case "kde":
 		dir, err := os.UserConfigDir()
 		if err != nil {
-			return nil, true
+			return nil, false
 		}
-		b, _ := os.ReadFile(filepath.Join(dir, "plasma-org.kde.plasma.desktop-appletsrc"))
-		path = kdeWallpaper(string(b))
+		b, err := os.ReadFile(filepath.Join(dir, "plasma-org.kde.plasma.desktop-appletsrc"))
+		if err != nil {
+			return nil, false
+		}
+		now, _ := os.ReadFile(filepath.Join(dir, "kactivitymanagerdrc"))
+		path = kdeWallpaper(string(b), kdeActivity(string(now)))
 	}
 	if path == "" {
 		return nil, true

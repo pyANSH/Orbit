@@ -8799,7 +8799,8 @@ user chose. The PC holds all of it, so every phone shows the same and an agent o
   transparent parts, else JPEG. 404 when absent.
 - `PUT /api/look` `{"form"?,"finish"?}` (permission `files`): `""` = found by the PC again. 400 for a value not listed.
 - `PUT /api/look/picture` (permission `files`): the body is a PNG or JPEG of at most 12 MB, 40 megapixels. The PC
-  re-encodes it, which also drops its metadata; a PNG with 16 bits a channel counts twice towards the 40 megapixels.
+  re-encodes it, which also drops its metadata; a PNG with 16 bits a channel counts twice
+  towards the 40 megapixels and a progressive JPEG four times (413 above it).
   `DELETE /api/look/picture` goes back to the drawing. All three answer with the new look itself, the object `Status.look` holds.
 - This PC's own dashboard also reads `GET /api/look`, the same object. Sharing the wallpaper is `{"look":{"wallpaper":true|false}}` in
   its `PUT /api/config`; a paired device can't change that one (`config.json`: `look.noWallpaper`).

@@ -98,11 +98,27 @@ wallpaperplugin=org.kde.image
 [Containments][7][Wallpaper][org.kde.image][General]
 Image=file:///home/alex/My%20hills.jpg
 `
-	if got := kdeWallpaper(conf); got != "/home/alex/My hills.jpg" {
+	if got := kdeWallpaper(conf, ""); got != "/home/alex/My hills.jpg" {
 		t.Errorf("kde: %q", got)
 	}
-	if got := kdeWallpaper(strings.ReplaceAll(conf, "wallpaperplugin=org.kde.image", "wallpaperplugin=org.kde.color")); got != "" {
+	if got := kdeWallpaper(strings.ReplaceAll(conf, "wallpaperplugin=org.kde.image", "wallpaperplugin=org.kde.color"), ""); got != "" {
 		t.Errorf("a colour on kde: %q", got)
+	}
+	more := conf + `
+[Containments][12]
+activityId=work
+lastScreen=0
+wallpaperplugin=org.kde.image
+
+[Containments][12][Wallpaper][org.kde.image][General]
+Image=/home/alex/work.jpg
+`
+	for activity, want := range map[string]string{kdeActivity("[main]\ncurrentActivity=work\n"): "/home/alex/work.jpg", "gone": "/home/alex/My hills.jpg"} {
+		for range 20 { // the same each time
+			if got := kdeWallpaper(more, activity); got != want {
+				t.Fatalf("activity %q: %q", activity, got)
+			}
+		}
 	}
 	for in, want := range map[string]string{"'file:///usr/share/backgrounds/a%20b.png'\n": "/usr/share/backgrounds/a b.png", "''\n": "", "'https://example.com/a.png'": ""} {
 		if got := wallpaperURI(gsettingsText(in)); got != want {

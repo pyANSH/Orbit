@@ -80,7 +80,8 @@ also means the sound of dictations and meetings, and the text of questions for C
 - **over Bluetooth**, between devices next to each other.
 
 **How a PC looks.** A PC sends the devices paired with it its form, maker and model, never a serial number, and a smaller
-copy of its main screen's wallpaper, so they can show it as it is. The wallpaper goes only to devices paired with that PC.
+copy of its main screen's wallpaper, so they can show it as it is. The wallpaper goes only to devices paired with that PC;
+your other PCs pass the form, maker and model on in their list of devices.
 This is on by default; turn it off on the PC in Settings → General → *Show this PC's wallpaper on your other devices*. If you
 choose a picture for the PC, it goes to the same devices, and the PC keeps its own copy in Orbithread's data folder until
 you remove it. An AI agent on that PC can see the form, maker and model, and can change the picture.

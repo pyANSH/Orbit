@@ -97,12 +97,12 @@ extension AgentClient {
 
     /// "" lets the PC find it again.
     func setLook(form: String? = nil, finish: String? = nil) async throws -> DeviceLook {
-        try await send("PUT", "/api/look", body: Choice(form: form, finish: finish))
+        try await forPrompt.send("PUT", "/api/look", body: Choice(form: form, finish: finish))
     }
 
     func setLookPicture(_ data: Data, type: String) async throws -> DeviceLook {
-        try decode(try await raw("PUT", "/api/look/picture", body: data, headers: ["Content-Type": type]))
+        try decode(try await forPrompt.raw("PUT", "/api/look/picture", body: data, headers: ["Content-Type": type]))
     }
 
-    func removeLookPicture() async throws -> DeviceLook { try await send("DELETE", "/api/look/picture") }
+    func removeLookPicture() async throws -> DeviceLook { try await forPrompt.send("DELETE", "/api/look/picture") }
 }

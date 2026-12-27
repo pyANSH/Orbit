@@ -83,7 +83,7 @@
       </select>
     </div>
     <div class="row" id="s-pc-wallpaper"><span class="grow">Show {host.here}’s wallpaper on your other devices
-        {#if shared && paired && look && !look.wallpaper}<small>There is none to show: it’s a colour or a video, or in a folder Orbithread may not read.</small>{/if}</span>
+        {#if shared && paired && look && !look.wallpaper}<small>Orbithread has no wallpaper it can show yet.</small>{/if}</span>
       <button type="button" class="switch" role="switch" aria-checked={shared} aria-label="Show the wallpaper on your other devices" onclick={() => put({ look: { wallpaper: !shared } })}></button></div>
   </div>
 {/if}

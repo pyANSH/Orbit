@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"orbit/internal/model"
@@ -112,14 +113,19 @@ func macMachine(id, name string) Machine {
 
 // ---- wallpaper ---------------------------------------------------------------------------------------------------
 
-// readWallpaperFile reads a wallpaper's file, whatever its format, up to maxWallpaper.
-func readWallpaperFile(path string) ([]byte, error) {
+// wallpaperFile: path is a file of at most maxWallpaper.
+func wallpaperFile(path string) error {
 	fi, err := os.Stat(path)
-	if err != nil {
-		return nil, err
+	if err == nil && (!fi.Mode().IsRegular() || fi.Size() > maxWallpaper) {
+		return errors.New("not a file, or too large")
 	}
-	if !fi.Mode().IsRegular() || fi.Size() > maxWallpaper {
-		return nil, errors.New("not a file, or too large")
+	return err
+}
+
+// readWallpaperFile reads a wallpaper's file, whatever its format.
+func readWallpaperFile(path string) ([]byte, error) {
+	if err := wallpaperFile(path); err != nil {
+		return nil, err
 	}
 	f, err := os.Open(path)
 	if err != nil {
@@ -132,7 +138,8 @@ func readWallpaperFile(path string) ([]byte, error) {
 // macMayRead: Orbit can open path without macOS asking the user first. granted says whether a privacy permission
 // (kTCCService…) is already given; asking that never shows a prompt.
 func macMayRead(path, home string, granted func(service string) bool) bool {
-	if granted("SystemPolicyAllFiles") { // Full Disk Access
+	path = strings.TrimPrefix(path, "/System/Volumes/Data") // the same place by its other name
+	if granted("SystemPolicyAllFiles") {                    // Full Disk Access
 		return true
 	}
 	in := func(dir string) bool { return strings.HasPrefix(strings.ToLower(path), strings.ToLower(dir)+"/") }
@@ -169,8 +176,9 @@ func gsettingsText(out string) string {
 }
 
 // kdeWallpaper finds the first screen's picture in Plasma's plasma-org.kde.plasma.desktop-appletsrc: a file, or the
-// folder of a wallpaper package. "" for a colour, a slideshow and any other wallpaper plugin.
-func kdeWallpaper(conf string) string {
+// folder of a wallpaper package. Plasma keeps one desktop for each activity, and old ones: the current activity's is
+// used, else the oldest. "" for a colour, a slideshow and any other wallpaper plugin.
+func kdeWallpaper(conf, activity string) string {
 	groups := map[string]map[string]string{}
 	group := ""
 	for _, line := range strings.Split(conf, "\n") {
@@ -187,12 +195,31 @@ func kdeWallpaper(conf string) string {
 			groups[group][k] = v
 		}
 	}
+	best, number := "", 0
 	for g, kv := range groups {
-		if kv["lastScreen"] != "0" || kv["wallpaperplugin"] != "org.kde.image" {
+		n, err := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(g, "[Containments]["), "]"))
+		if err != nil || kv["lastScreen"] != "0" {
 			continue
 		}
-		if p := wallpaperURI(groups[g+"[Wallpaper][org.kde.image][General]"]["Image"]); p != "" {
-			return p
+		if activity != "" && kv["activityId"] == activity {
+			best = g
+			break
+		}
+		if best == "" || n < number {
+			best, number = g, n
+		}
+	}
+	if groups[best]["wallpaperplugin"] != "org.kde.image" {
+		return ""
+	}
+	return wallpaperURI(groups[best+"[Wallpaper][org.kde.image][General]"]["Image"])
+}
+
+// kdeActivity is the current activity's id in Plasma's kactivitymanagerdrc.
+func kdeActivity(conf string) string {
+	for _, line := range strings.Split(conf, "\n") {
+		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "currentActivity="); ok {
+			return v
 		}
 	}
 	return ""

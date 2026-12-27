@@ -13,16 +13,17 @@ import (
 	"image/draw"
 	"image/jpeg"
 	"image/png"
+	"iter"
 )
 
 // The images of a PC's look (PROTOCOL 69): a wallpaper or a picture anyone may have made, turned into a small one.
 
 const (
 	lookSide   = 1600       // px, the longer side of what is sent
-	lookPixels = 40_000_000 // of an image taken in; one with 16 bits a channel counts twice
+	lookPixels = 40_000_000 // of an image taken in; 16 bits a channel count twice, a progressive JPEG four times (its memory)
 )
 
-var errLookPixels = errors.New("a picture can have 40 megapixels at most")
+var errLookPixels = errors.New("a picture can have 40 megapixels at most, a progressive JPEG 10")
 
 // lookID names an image by its content.
 func lookID(b []byte) string {
@@ -49,6 +50,9 @@ func lookImage(b []byte, transparent bool) ([]byte, error) {
 	switch c.ColorModel {
 	case color.RGBA64Model, color.NRGBA64Model, color.Gray16Model:
 		px *= 2
+	}
+	if sniffImage(b) == "jpg" && jpegProgressive(b) { // the decoder keeps every coefficient until the end
+		px *= 4
 	}
 	if px <= 0 || px > lookPixels {
 		return nil, errLookPixels
@@ -122,17 +126,38 @@ func turnImage(m *image.RGBA, orientation int) *image.RGBA {
 	return out
 }
 
+// jpegSegments are the marked parts of a JPEG up to the start of its pixels.
+func jpegSegments(b []byte) iter.Seq2[byte, []byte] {
+	return func(yield func(byte, []byte) bool) {
+		for i := 2; i+4 <= len(b) && b[i] == 0xFF; {
+			if b[i+1] == 0xFF { // padding before a marker
+				i++
+				continue
+			}
+			n := int(binary.BigEndian.Uint16(b[i+2:]))
+			if b[i+1] == 0xDA || n < 2 || i+2+n > len(b) || !yield(b[i+1], b[i+4:i+2+n]) {
+				return
+			}
+			i += 2 + n
+		}
+	}
+}
+
+func jpegProgressive(b []byte) bool {
+	for marker := range jpegSegments(b) {
+		if marker == 0xC2 {
+			return true
+		}
+	}
+	return false
+}
+
 // jpegOrientation reads the EXIF orientation of a JPEG (1 = upright, also when there is none).
 func jpegOrientation(b []byte) int {
-	for i := 2; i+4 <= len(b) && b[i] == 0xFF && b[i+1] != 0xDA; { // up to the start of the pixels
-		n := int(binary.BigEndian.Uint16(b[i+2:]))
-		if n < 2 || i+2+n > len(b) {
-			break
-		}
-		if seg := b[i+4 : i+2+n]; b[i+1] == 0xE1 && bytes.HasPrefix(seg, []byte("Exif\x00\x00")) {
+	for marker, seg := range jpegSegments(b) {
+		if marker == 0xE1 && bytes.HasPrefix(seg, []byte("Exif\x00\x00")) {
 			return tiffOrientation(seg[6:])
 		}
-		i += 2 + n
 	}
 	return 1
 }
