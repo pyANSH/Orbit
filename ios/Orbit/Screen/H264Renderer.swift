@@ -2,7 +2,7 @@
 import AVFoundation
 import CoreMedia
 
-/// Shows the PC's H.264 stream (PROTOCOL 20.6). Each access unit becomes a CoreMedia sample that an
+/// Shows H.264 screens and H.264 or HEVC cameras (PROTOCOL 20.6). Each access unit becomes a CoreMedia sample that an
 /// AVSampleBufferDisplayLayer decodes with VideoToolbox (the hardware decoder) and shows at once: no frame is held
 /// back for timing, so the delay stays what the network gives. Called on the stream reader's serial queue.
 final class H264Renderer {
@@ -18,6 +18,8 @@ final class H264Renderer {
 
     let layer = AVSampleBufferDisplayLayer()
     private var format: CMVideoFormatDescription?
+    private var codec = CameraCodec.avc
+    private var vps: [UInt8] = []
     private var sps: [UInt8] = []
     private var pps: [UInt8] = []
     private var waitingForKey = true
@@ -27,8 +29,22 @@ final class H264Renderer {
         layer.videoGravity = .resizeAspect
     }
 
+    func configure(_ next: CameraCodec) {
+        if codec != next {
+            reset()
+            codec = next
+        }
+    }
+
     func frame(key: Bool, accessUnit au: [UInt8]) -> Outcome {
-        if key, let ps = H264.parameterSets(au), ps.sps != sps || ps.pps != pps {
+        if key, codec == .hevc, let ps = H264.hevcSets(au), ps.vps != vps || ps.sps != sps || ps.pps != pps {
+            guard let f = Self.formatDescription(sps: ps.sps, pps: ps.pps, vps: ps.vps) else { return fail() }
+            format = f
+            vps = ps.vps
+            sps = ps.sps
+            pps = ps.pps
+            layer.sampleBufferRenderer.flush()
+        } else if key, codec == .avc, let ps = H264.parameterSets(au), ps.sps != sps || ps.pps != pps {
             guard let f = Self.formatDescription(sps: ps.sps, pps: ps.pps) else { return fail() }
             format = f
             sps = ps.sps
@@ -37,8 +53,8 @@ final class H264Renderer {
         }
         guard let format else { return .needKey }
         if waitingForKey && !key { return .needKey }
-        let avcc = H264.avcc(au)
-        guard H264.hasPicture(au), !avcc.isEmpty else { return .empty }
+        let avcc = H264.avcc(au, codec: codec)
+        guard H264.hasPicture(au, codec: codec), !avcc.isEmpty else { return .empty }
         guard let sample = Self.sample(avcc, format: format) else { return fail() }
         if layer.status == .failed {
             layer.flush()
@@ -60,17 +76,27 @@ final class H264Renderer {
     func reset() {
         layer.flush()
         format = nil
+        vps = []
         sps = []
         pps = []
         waitingForKey = true
         failures = 0
     }
 
-    static func formatDescription(sps: [UInt8], pps: [UInt8]) -> CMVideoFormatDescription? {
+    static func formatDescription(sps: [UInt8], pps: [UInt8], vps: [UInt8]? = nil) -> CMVideoFormatDescription? {
         var out: CMFormatDescription?
         let status: OSStatus = sps.withUnsafeBufferPointer { (s: UnsafeBufferPointer<UInt8>) -> OSStatus in
             pps.withUnsafeBufferPointer { (p: UnsafeBufferPointer<UInt8>) -> OSStatus in
                 guard let sp = s.baseAddress, let pp = p.baseAddress else { return -1 }
+                if let vps {
+                    return vps.withUnsafeBufferPointer { v in
+                        guard let vp = v.baseAddress else { return -1 }
+                        return CMVideoFormatDescriptionCreateFromHEVCParameterSets(
+                            allocator: kCFAllocatorDefault, parameterSetCount: 3, parameterSetPointers: [vp, sp, pp],
+                            parameterSetSizes: [v.count, s.count, p.count], nalUnitHeaderLength: 4,
+                            extensions: nil, formatDescriptionOut: &out)
+                    }
+                }
                 let pointers: [UnsafePointer<UInt8>] = [sp, pp]
                 let sizes: [Int] = [s.count, p.count]
                 return CMVideoFormatDescriptionCreateFromH264ParameterSets(
