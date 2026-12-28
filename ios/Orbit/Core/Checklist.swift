@@ -48,12 +48,6 @@ struct Checklist {
         case step(Step)
     }
 
-    enum Edit: Codable, Equatable {
-        case tick(Step)
-        case add(String)
-        case keep(Int)
-    }
-
     let info: ChecklistInfo
     private(set) var parts = [Part]()
     private(set) var steps = [Step]()
@@ -136,7 +130,7 @@ struct Checklist {
         return (try? Date(t, strategy: .iso8601)) ?? (try? Date(t, strategy: .iso8601.time(includingFractionalSeconds: true)))
     }
 
-    func applying(_ edit: Edit, rebasing: Bool = false) -> String? {
+    func applying(_ edit: VaultOperation, rebasing: Bool = false) -> String? {
         var out = lines
         let cr = lines[0].hasSuffix("\r") ? "\r" : ""
         switch edit {
@@ -148,15 +142,20 @@ struct Checklist {
                 let box = out[step.line].index(after: bracket)
                 out[step.line].replaceSubrange(box...box, with: step.done ? " " : "x")
             }
-        case .add(let text):
+        case .append, .task: return nil
+        case .add(let text, let occurrence):
             let clean = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
             guard !clean.isEmpty else { return nil }
+            if rebasing && steps.filter({ $0.text == clean }).count >= occurrence { return lines.joined(separator: "\n") }
             let last = steps.last
             let after = last?.end ?? lines.lastIndex(where: { !$0.allSatisfy(\.isWhitespace) }) ?? headerEnd
             let bullet = last.map { String(lines[$0.line].prefix(1)) } ?? "-"
             out.insert("\(bullet) [ ] \(clean)\(cr)", at: after + 1)
             if last == nil && after > headerEnd { out.insert(cr, at: after + 1) }
         case .keep(let days):
+            if rebasing, let current = info.keep, current == 0 || (days > 0 && current >= days) {
+                return lines.joined(separator: "\n")
+            }
             if let i = keepLine, let colon = out[i].firstIndex(of: ":") {
                 let comment = out[i].firstIndex(of: "#").map { " " + out[i][$0...] } ?? cr
                 out[i] = String(out[i][...colon]) + " \(days)" + comment

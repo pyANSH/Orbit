@@ -56,7 +56,7 @@ struct NoteUploads: View {
                 }.accessibilityLabel(insert == nil ? "Import into Notes" : "Attach to note")
             }
         }
-        .photosPicker(isPresented: $choosingPhoto, selection: $photo, matching: .images)
+        .photosPicker(isPresented: $choosingPhoto, selection: $photo, matching: .images, preferredItemEncoding: .compatible)
         .onChange(of: photo) { _, item in
             guard let item else { return }
             photo = nil

@@ -4,7 +4,7 @@ import SwiftUI
 struct ChecklistPage: View {
     let list: Checklist
     let busy: Bool
-    let change: (Checklist.Edit) async -> Bool
+    let change: (VaultOperation) async -> Bool
     let remove: () -> Void
     let picture: (String, String, Bool) -> AnyView
     @State private var step = ""

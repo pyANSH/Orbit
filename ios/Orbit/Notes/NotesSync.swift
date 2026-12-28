@@ -14,6 +14,7 @@ extension NotesModel {
         slots = [:]
         tree = []
         detached = []
+        recovery = []
         hits = []
         restored = false
         loaded = false
@@ -38,6 +39,7 @@ extension NotesModel {
         if restored { return }
         slots = result.slots
         detached = result.detached
+        recovery = result.recovery
         tree = result.entries
         restored = true
         publish()
@@ -165,7 +167,9 @@ extension NotesModel {
         }
         let plan = VaultSync.plan(local: slots, remote: tree, peer: peer, complete: remote.complete)
         if remote.complete {
-            try disk.save(VaultDisk.Snapshot(peer: peer, entries: tree))
+            if !recovery.contains(where: { $0.file.lastPathComponent == "tree.json" }) {
+                try disk.save(VaultDisk.Snapshot(peer: peer, entries: tree))
+            }
             for path in plan.drop {
                 if let slot = slots[path], !slot.pending {
                     try disk.remove(slot.id)
@@ -221,7 +225,22 @@ extension NotesModel {
                 try check(peer)
                 guard slots[target]?.version == sent.note.hash else { return }
                 switch VaultSync.conflict(sent, remote: remote, now: Date()) {
-                case .accepted(let note): answer = note
+                case .accepted(let note):
+                    // The PC may also have edits after ours. Keep its entire latest version.
+                    try put(VaultRecord(id: sent.id, note: note, peers: sent.peers, source: peer))
+                    publish()
+                    return
+                case .recover:
+                    var saved = sent
+                    saved.peers = []
+                    try disk.save(saved)
+                    detached.append(VaultSlot(saved))
+                    slots[target] = nil
+                    tree.removeAll { $0.path == target }
+                    if let remote { try cache(remote, at: target, peer: peer) }
+                    store?.toast = "The note changed. Your unsent text is under On this iPhone."
+                    publish()
+                    return
                 case .reapply(let merged):
                     try put(merged)
                     publish()

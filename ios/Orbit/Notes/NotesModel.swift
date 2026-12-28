@@ -38,6 +38,7 @@ final class NotesModel {
     @ObservationIgnored private var attached = Set<String>()
     var slots = [String: VaultSlot]()
     var detached = [VaultSlot]()
+    var recovery = [VaultDisk.Recovery]()
     var drafts = [NoteDraft]()
     var checklists = [VaultEntry]()
     var pending = 0
@@ -160,14 +161,9 @@ final class NotesModel {
         do {
             try await restore()
             let line = Vault.captureLine(typed, time: f.string(from: now))
-            if let old = try local(path) {
-                _ = try await save(path, content: Vault.appended(line, to: old.note.text), ifHash: old.note.hash ?? "")
-            } else if tree.contains(where: { $0.path == path }) {
-                let old = try await note(path)
-                _ = try await save(path, content: Vault.appended(line, to: old.text), ifHash: old.hash ?? "")
-            } else {
-                _ = try await save(path, content: line + "\n", ifHash: Vault.ifNew)
-            }
+            let old = try local(path)?.note
+            _ = try await save(path, content: Vault.appended(line, to: old?.text ?? ""),
+                               ifHash: old?.hash ?? Vault.ifNew, edit: .append(line))
             store?.toast = "Added to \(String(path.dropLast(3)))"
             if thought == typed { thought = "" }
         } catch { store?.toast = text(error) }
@@ -209,22 +205,21 @@ final class NotesModel {
         }
     }
 
-    func save(_ path: String, content: String, ifHash: String, edit: Checklist.Edit? = nil) async throws -> VaultNote {
+    func save(_ path: String, content: String, ifHash: String, edit: VaultOperation? = nil) async throws -> VaultNote {
         try await restore()
         guard !mutating.contains(path) else { throw VaultSync.changed }
         let old: VaultRecord
         if ifHash == Vault.ifNew {
-            guard !entries.contains(where: { $0.path.lowercased() == path.lowercased() }), slots[path] == nil else {
-                throw VaultSync.changed
-            }
+            guard slots[path] == nil else { throw VaultSync.changed }
+            // The day note may be listed but not downloaded yet. A conditional create gets
+            // a conflict in that case, and the append is replayed against its actual text.
+            if edit == nil, entries.contains(where: { $0.path.lowercased() == path.lowercased() }) { throw VaultSync.changed }
             old = VaultRecord(note: VaultNote(path: path, hash: Vault.ifNew), peers: paired)
         } else {
             guard let cached = try local(path), cached.note.hash == ifHash else { throw VaultSync.changed }
             old = cached
         }
-        var tick: Checklist.Step?
-        if case .tick(let step) = edit { tick = step }
-        let next = try old.editing(content, tick: tick, now: Date(), paired: paired)
+        let next = try old.editing(content, operation: edit, now: Date(), paired: paired)
         try put(next)
         publish()
         requestSync()
@@ -239,15 +234,28 @@ final class NotesModel {
     }
 
     private func checkedClient(_ note: VaultNote) async throws -> AgentClient {
-        guard slots[note.path]?.pending == false, NoteDrafts.shared.draft(note.path) == nil,
-              let id = pcId, let hash = note.hash, !hash.isEmpty else {
-            throw APIError(message: "Finish editing and sync this note first.", kind: .badAnswer)
+        guard NoteDrafts.shared.draft(note.path) == nil else {
+            throw APIError(message: "Finish editing the draft first.", kind: .badAnswer)
         }
+        guard let slot = slots[note.path] else { throw VaultSync.changed }
+        if slot.pending {
+            let queuedBehindCurrentSync = again
+            await load()
+            if queuedBehindCurrentSync, slots[note.path]?.pending == true { await load() }
+        }
+        guard let current = slots[note.path], current.id == slot.id else { throw VaultSync.changed }
+        if current.pending {
+            throw APIError(message: error ?? "Couldn't sync this note. Try again when a PC is available.", kind: .unreachable)
+        }
+        guard let id = pcId, let hash = current.version, !hash.isEmpty else { throw VaultSync.changed }
         let peer = VaultDisk.peer(id)
         let c = try client()
         let fresh = try await c.vaultNote(note.path)
         try check(peer)
-        guard fresh.hash == hash, slots[note.path]?.version == hash else { throw VaultSync.changed }
+        // A successful sync changes the local version to a PC hash. Still refuse to
+        // delete or rename if the PC gained other text the person hasn't seen.
+        guard fresh.hash == hash, slots[note.path]?.version == hash,
+              fresh.content?.utf8.elementsEqual(note.text.utf8) == true else { throw VaultSync.changed }
         return c
     }
 

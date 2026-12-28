@@ -474,32 +474,44 @@ enum Markdown {
         return out
     }
 
-    /// `content` with its `index`-th task item (`- [ ]` / `- [x]`, counted the way `parse` lists them) ticked or
-    /// unticked; nil when there is no such item. Nothing else of the text changes.
-    static func toggleTask(_ content: String, index: Int) -> String? {
-        var all = content.components(separatedBy: "\n")
-        let skip = max(0, all.count - body(content).components(separatedBy: "\n").count) // the front matter's lines
-        var n = 0
-        var i = skip
+    /// Task positions exclude front matter and fences, as in the reader.
+    private static func taskBoxes(_ content: String) -> [(line: Int, box: Int, text: String, done: Bool)] {
+        let all = lines(content)
+        var i = max(0, all.count - lines(body(content)).count)
+        var result = [(Int, Int, String, Bool)]()
         while i < all.count {
-            let line = all[i].hasSuffix("\r") ? String(all[i].dropLast()) : all[i]
+            let line = all[i]
             let t = line.trimmingCharacters(in: .whitespaces)
             if let fence = fenceOf(t) {
                 i += 1
-                while i < all.count, !closes(all[i].hasSuffix("\r") ? String(all[i].dropLast()) : all[i], fence) { i += 1 }
-            } else if !t.isEmpty, !isRule(line), let m = itemOf(line), taskOf(m.text) != nil {
-                if n == index {
-                    var chars = Array(all[i])
-                    let at = m.textStart + 1 // the character between the brackets
-                    chars[at] = chars[at] == " " ? "x" : " "
-                    all[i] = String(chars)
-                    return all.joined(separator: "\n")
-                }
-                n += 1
+                while i < all.count, !closes(all[i], fence) { i += 1 }
+            } else if !t.isEmpty, !isRule(line), let m = itemOf(line), let task = taskOf(m.text) {
+                result.append((i, m.textStart + 1, task.text, task.done))
             }
             i += 1
         }
-        return nil
+        return result
+    }
+
+    static func taskEdit(_ content: String, index: Int) -> (text: String, operation: VaultOperation)? {
+        let tasks = taskBoxes(content)
+        guard tasks.indices.contains(index) else { return nil }
+        let task = tasks[index]
+        var all = (content as NSString).components(separatedBy: "\n")
+        var chars = Array(all[task.line])
+        chars[task.box] = task.done ? " " : "x"
+        all[task.line] = String(chars)
+        return (all.joined(separator: "\n"), .task(task.text, done: !task.done))
+    }
+
+    static func toggleTask(_ content: String, index: Int) -> String? {
+        taskEdit(content, index: index)?.text
+    }
+
+    static func setTask(_ content: String, text: String, done: Bool) -> String? {
+        let matches = taskBoxes(content).enumerated().filter { $0.element.text == text }
+        guard matches.count == 1, let match = matches.first else { return nil }
+        return match.element.done == done ? content : toggleTask(content, index: match.offset)
     }
 
     /// `# Title` → (1, "Title"); nil when it isn't a heading (`#tag`, 7 or more #).

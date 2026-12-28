@@ -57,14 +57,14 @@ final class VaultSyncTests: XCTestCase {
         let source = "---\ntype: checklist\n---\n- [ ] Target"
         let list = try XCTUnwrap(Checklist(source))
         let step = try XCTUnwrap(list.steps.first)
-        let edited = try record(source).editing(try XCTUnwrap(list.applying(.tick(step))), tick: step, now: now, paired: peers)
+        let edited = try record(source).editing(try XCTUnwrap(list.applying(.tick(step))), operation: .tick(step), now: now, paired: peers)
         let changed = source.replacingOccurrences(of: "- [ ] Target", with: "- [x] New\n- [ ] Target\nAgent text")
         let remote = VaultNote(path: "Plan.md", content: changed, hash: "other")
         guard case .reapply(let result) = VaultSync.conflict(edited, remote: remote, now: now) else { return XCTFail() }
         XCTAssertEqual(result.base, "other")
         XCTAssertEqual(result.note.text, changed.replacingOccurrences(of: "[ ]", with: "[x]"))
         for text in [source + "\n- [ ] Target", source + " changed", source + "\n  new detail"] {
-            guard case .copy = VaultSync.conflict(edited, remote: record(text).note, now: now) else { return XCTFail() }
+            guard case .recover = VaultSync.conflict(edited, remote: record(text).note, now: now) else { return XCTFail() }
         }
         guard case .accepted = VaultSync.conflict(edited, remote: record(result.note.text).note, now: now) else { return XCTFail() }
     }
@@ -125,5 +125,93 @@ extension VaultSyncTests {
         var invalid = record()
         invalid.note.hash = ""
         XCTAssertThrowsError(try invalid.editing("unsafe", now: now, paired: peers))
+    }
+}
+
+extension VaultSyncTests {
+    func testReplayCapturesAfterLostReplyAndConcurrentAppend() throws {
+        let line = "- 10:30 Call back\n  before lunch"
+        let before = record("First\n")
+        let first = try before.editing(Vault.appended(line, to: before.note.text), operation: .append(line), now: now, paired: peers)
+        let other = VaultNote(path: "Plan.md", content: "First\nPC edit\n", hash: "p1")
+        guard case .reapply(let rebased) = VaultSync.conflict(first, remote: other, now: now) else { return XCTFail() }
+        XCTAssertEqual(rebased.base, "p1")
+        XCTAssertEqual(rebased.note.text, "First\nPC edit\n\(line)\n")
+        let delivered = VaultNote(path: "Plan.md", content: rebased.note.text + "Later edit\n", hash: "p2")
+        guard case .accepted(let answer) = VaultSync.conflict(rebased, remote: delivered, now: now) else { return XCTFail() }
+        XCTAssertEqual(answer, delivered)
+
+        let twice = try first.editing(Vault.appended(line, to: first.note.text), operation: .append(line), now: now, paired: peers)
+        let restored = try JSONDecoder().decode(VaultRecord.self, from: JSONEncoder().encode(twice))
+        guard case .reapply(let remaining) = VaultSync.conflict(restored, remote: delivered, now: now) else { return XCTFail() }
+        XCTAssertEqual(remaining.note.text, delivered.text + line + "\n")
+        let confirmed = try XCTUnwrap(VaultSync.settled(first, latest: twice,
+            answer: VaultNote(path: "Plan.md", content: first.note.text, hash: "first"), peer: "pc1"))
+        XCTAssertEqual(confirmed.operations, [.append(line, occurrence: 2)])
+        XCTAssertEqual(confirmed.base, "first")
+        let freeText = try twice.editing("Rewrite", now: now, paired: peers)
+        guard case .copy = VaultSync.conflict(freeText, remote: other, now: now) else { return XCTFail() }
+    }
+
+    func testChecklistOperationsReplayTogetherAndOnlyOnce() throws {
+        let source = "---\ntype: checklist\nkeep: 7\n---\n- [ ] One\n"
+        var local = record(source)
+        let step = try XCTUnwrap(Checklist(source)?.steps.first)
+        for operation in [VaultOperation.tick(step), .add("Second"), .keep(0)] {
+            let result = try XCTUnwrap(Checklist(local.note.text)?.applying(operation))
+            local = try local.editing(result, operation: operation, now: now, paired: peers)
+        }
+        let changed = source.replacingOccurrences(of: "- [ ]", with: "- [x] Before\n- [ ]")
+        guard case .reapply(let merged) = VaultSync.conflict(local, remote: record(changed).note, now: now) else { return XCTFail() }
+        XCTAssertEqual(merged.note.text, "---\ntype: checklist\nkeep: 0\n---\n- [x] Before\n- [x] One\n- [ ] Second\n")
+        let newer = record(merged.note.text + "- [ ] Later\n").note
+        guard case .accepted(let answer) = VaultSync.conflict(merged, remote: newer, now: now) else { return XCTFail() }
+        XCTAssertEqual(answer, newer)
+    }
+
+    func testIndexKeepsBadFilesAndContinuesAcrossRestarts() async throws {
+        let disk = VaultDisk(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: disk.root) }
+        let clean = record("Other version")
+        var other = record("Readable")
+        other.note.path = "Good.md"
+        let pending = try record().editing("unsent", now: now, paired: peers)
+        try disk.save(clean)
+        try disk.save(other)
+        try disk.save(pending)
+        let bad = Data("broken".utf8)
+        try bad.write(to: disk.root.appendingPathComponent("tree.json"))
+        try bad.write(to: disk.root.appendingPathComponent(UUID().uuidString))
+        for _ in 0..<2 {
+            let index = try await disk.index(paired: peers)
+            XCTAssertEqual(index.slots.count, 2)
+            XCTAssertEqual(index.slots["Good.md"]?.id, other.id)
+            XCTAssertEqual(index.slots["Plan.md"]?.id, pending.id)
+            XCTAssertEqual(index.recovery.count, 3)
+            let duplicate = try XCTUnwrap(index.recovery.first(where: { $0.notePath != nil }))
+            XCTAssertEqual(try disk.recoveredText(duplicate), "Other version")
+            for file in index.recovery where file.notePath == nil {
+                XCTAssertEqual(try Data(contentsOf: file.file), bad)
+            }
+            try disk.save(VaultDisk.Snapshot(peer: "pc1", entries: [other.entry]))
+        }
+    }
+
+    func testSharePickerSearch() {
+        let note = VaultEntry(path: "Travel/Plan.md", kind: "note", title: "Weekend")
+        XCTAssertEqual(Vault.notesMatching(" week ", in: [note]), [note])
+        XCTAssertEqual(Vault.notesMatching("travel/pl", in: [note]), [note])
+        XCTAssertTrue(Vault.notesMatching("work", in: [note]).isEmpty)
+    }
+}
+
+extension VaultSyncTests {
+    func testRegularTaskReplaySkipsFences() throws {
+        let edit = try XCTUnwrap(Markdown.taskEdit("- [ ] task", index: 0))
+        let other = "~~~\n- [ ] task\n~~~\n- [ ] Added\n- [ ] task"
+        let expected = "~~~\n- [ ] task\n~~~\n- [ ] Added\n- [x] task"
+        XCTAssertEqual(edit.operation.replay(on: other, now: now), expected)
+        XCTAssertEqual(edit.operation.replay(on: expected, now: now), expected)
+        XCTAssertNil(edit.operation.replay(on: other + "\n- [ ] task", now: now))
     }
 }

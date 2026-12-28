@@ -43,7 +43,7 @@ struct NoteView: View {
             if version != nil { note = try? model.local(path)?.note }
             else if old != nil { note = nil; error = "This note moved or was deleted." }
         }
-        .task { await load() }
+        .task(id: path) { await load(refresh: true) }
         .task { await model.ensureLoaded() } // its pictures and links are found in the list of files
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -81,7 +81,6 @@ struct NoteView: View {
                     if let note, let to = await model.rename(note, to: newName) {
                         store.toast = "Renamed"
                         renamedTo = to
-                        await load()
                     }
                 }
             }
@@ -177,7 +176,7 @@ struct NoteView: View {
         }
     }
 
-    private func change(_ edit: Checklist.Edit) async -> Bool {
+    private func change(_ edit: VaultOperation) async -> Bool {
         guard let note, !savingTicks, let text = Checklist(note.text)?.applying(edit) else { return false }
         savingTicks = true
         defer { savingTicks = false }
@@ -227,40 +226,34 @@ struct NoteView: View {
     private func load(refresh: Bool = false) async {
         draft = NoteDrafts.shared.draft(path)
         model.drafts = (try? NoteDrafts.shared.all()) ?? []
-        guard !savingTicks else { return }
+        let openedPath = path
+        guard !savingTicks, !editing else { return }
         do {
-            let n = try await model.note(path, refresh: refresh)
-            guard !savingTicks else { return } // ticked meanwhile: this is the text before it
+            try await model.restore()
+            guard !editing, !savingTicks, path == openedPath else { return }
+            if let cached = try model.local(openedPath) {
+                note = cached.note
+                error = nil
+            }
+            let n = try await model.note(openedPath, refresh: refresh)
+            guard !editing, !savingTicks, path == openedPath, !Task.isCancelled else { return }
             note = n
             error = nil
         } catch {
-            if Task.isCancelled { return }
+            if Task.isCancelled || editing || path != openedPath { return }
             self.error = model.text(error)
             if note != nil { store.toast = model.text(error) }
         }
     }
 
-    /// Ticks or unticks the `index`-th to-do and saves it with the version read. Ticks made while one is on its way
-    /// go after it, with the version that save made.
     private func toggle(_ index: Int) {
-        guard let n = note, let changed = Markdown.toggleTask(n.text, index: index) else { return }
-        note?.content = changed // at once; put back if the PC refuses
-        guard !savingTicks else { return }
+        guard !savingTicks, let n = note, let edit = Markdown.taskEdit(n.text, index: index) else { return }
         savingTicks = true
         Task {
-            var saved = n
+            defer { savingTicks = false }
             do {
-                while let text = note?.text, text != saved.text {
-                    saved = try await model.save(n.path, content: text, ifHash: saved.hash ?? "")
-                }
-                note = saved
-                savingTicks = false
-            } catch {
-                note = saved
-                savingTicks = false
-                store.toast = model.text(error)
-                if (error as? APIError)?.status == 409 { await load() } // changed elsewhere: show that version
-            }
+                note = try await model.save(n.path, content: edit.text, ifHash: n.hash ?? "", edit: edit.operation)
+            } catch { store.toast = model.text(error) }
         }
     }
 

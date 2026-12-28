@@ -346,10 +346,11 @@ struct ShareSheet: View {
                                     if model.error == nil { Text("No notes yet") }
                                     Button("Try again") { model.lookup += 1 }
                                 } else {
-                                    Picker("Note", selection: $model.path) {
-                                        Text("Choose a note").tag("")
-                                        ForEach(model.notes) { Text($0.path).tag($0.path) }
-                                    }.pickerStyle(.navigationLink)
+                                    NavigationLink {
+                                        ShareNotePicker(model: model)
+                                    } label: {
+                                        LabeledContent("Note", value: model.path.isEmpty ? "Choose a note" : model.path)
+                                    }
                                 }
                             }
                         }
@@ -386,5 +387,36 @@ struct ShareSheet: View {
         .task(id: "\(model.target)/\(model.destination)/\(model.lookup)") { await model.listNotes() }
         .onChange(of: [model.target, model.title, model.path, String(describing: model.destination)]) { model.destinationChanged() }
         .interactiveDismissDisabled(model.sending)
+    }
+}
+
+private struct ShareNotePicker: View {
+    @ObservedObject var model: ShareModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var search = ""
+
+    var body: some View {
+        let matches = Vault.notesMatching(search, in: model.notes)
+        List(matches) { note in
+            Button {
+                model.path = note.path
+                dismiss()
+            } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(note.label)
+                        Text(note.path).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if note.path == model.path { Image(systemName: "checkmark") }
+                }
+                .frame(minHeight: 44).contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(note.path == model.path ? .isSelected : [])
+        }
+        .overlay { if matches.isEmpty { ContentUnavailableView.search(text: search) } }
+        .navigationTitle("Choose a note")
+        .searchable(text: $search, prompt: "Search by name or path")
     }
 }

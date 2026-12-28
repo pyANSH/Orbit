@@ -1,6 +1,46 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 
+/// The same thought or step can be added deliberately twice. Count whole entries, including
+/// the ones already there when the edit was made, to distinguish that from a lost reply.
+enum VaultOperation: Codable, Equatable {
+    case tick(Checklist.Step)
+    case task(String, done: Bool)
+    case add(String, occurrence: Int = 1)
+    case keep(Int)
+    case append(String, occurrence: Int = 1)
+
+    private static func occurrences(_ line: String, in text: String) -> Int {
+        let normalized = text.replacingOccurrences(of: "\r\n", with: "\n")
+        let rows = normalized.components(separatedBy: "\n")
+        let target = line.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+        return rows.indices.reduce(0) { count, index in
+            rows[index...].starts(with: target) ? count + 1 : count
+        }
+    }
+
+    func recorded(in result: String) -> Self {
+        switch self {
+        case .append(let line, _):
+            return .append(line, occurrence: max(1, Self.occurrences(line, in: result)))
+        case .add(let text, _):
+            let clean = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            let count = Checklist(result)?.steps.filter { $0.text == clean }.count ?? 0
+            return .add(clean, occurrence: max(1, count))
+        default: return self
+        }
+    }
+
+    func replay(on text: String, now: Date) -> String? {
+        if case .task(let title, let done) = self { return Markdown.setTask(text, text: title, done: done) }
+        if case .append(let line, let occurrence) = self {
+            return Self.occurrences(line, in: text) >= occurrence ? text : Vault.appended(line, to: text)
+        }
+        guard let checklist = Checklist(text), !checklist.info.expired(now) else { return nil }
+        return checklist.applying(self, rebasing: true)
+    }
+}
+
 /// A saved edit and its base travel together, even if the app closes partway through a sync.
 struct VaultRecord: Codable {
     var id = UUID()
@@ -8,7 +48,7 @@ struct VaultRecord: Codable {
     var peers: Set<String>
     var source: String?
     var base: String?
-    var ticks: [Checklist.Step] = []
+    var operations: [VaultOperation] = []
 
     var pending: Bool { base != nil }
 
@@ -17,7 +57,7 @@ struct VaultRecord: Codable {
                    mtime: note.mtime, title: note.displayTitle, tags: note.tags)
     }
 
-    func editing(_ text: String, tick: Checklist.Step? = nil, now: Date, paired: Set<String>) throws -> Self {
+    func editing(_ text: String, operation: VaultOperation? = nil, now: Date, paired: Set<String>) throws -> Self {
         guard let hash = base ?? note.hash, !hash.isEmpty, !paired.isEmpty else { throw VaultSync.changed }
         guard text.utf8.count <= Vault.maxNote else {
             throw APIError(message: "Notes can be up to 4 MB. Shorten this note before saving.", kind: .badAnswer)
@@ -25,10 +65,11 @@ struct VaultRecord: Codable {
         var next = self
         if !pending { next.peers = paired }
         next.base = hash
-        if let tick, !pending || !ticks.isEmpty {
-            next.ticks.append(tick)
+        if let operation, !pending || !operations.isEmpty {
+            next.operations.append(operation.recorded(in: text))
         } else {
-            next.ticks = []
+            // A free-text edit has no safe replay against an unrelated version.
+            next.operations = []
         }
         next.note.content = text
         next.note.hash = "local-" + UUID().uuidString
@@ -54,7 +95,7 @@ struct VaultRecord: Codable {
             copy.note.size = Int64(kept.utf8.count)
         }
         copy.base = Vault.ifNew
-        copy.ticks = []
+        copy.operations = []
         return copy
     }
 }
@@ -66,18 +107,18 @@ enum VaultSync {
         case accepted(VaultNote)
         case reapply(VaultRecord)
         case copy
+        case recover
     }
 
     /// A 409 may be the answer to an edit whose first acknowledgement was lost.
     static func conflict(_ edit: VaultRecord, remote: VaultNote?, now: Date) -> Resolution {
         guard let remote, let text = remote.content, let hash = remote.hash, !hash.isEmpty,
-              remote.path == edit.note.path else { return .copy }
+              remote.path == edit.note.path else { return edit.operations.isEmpty ? .copy : .recover }
         if text.utf8.elementsEqual(edit.note.text.utf8) { return .accepted(remote) }
-        guard !edit.ticks.isEmpty else { return .copy }
+        guard !edit.operations.isEmpty else { return .copy }
         var merged = text
-        for step in edit.ticks {
-            guard let checklist = Checklist(merged), !checklist.info.expired(now),
-                  let result = checklist.applying(.tick(step), rebasing: true) else { return .copy }
+        for operation in edit.operations {
+            guard let result = operation.replay(on: merged, now: now), result.utf8.count <= Vault.maxNote else { return .recover }
             merged = result
         }
         if merged == text { return .accepted(remote) }
@@ -100,10 +141,10 @@ enum VaultSync {
         if latest.note.hash == sent.note.hash {
             out.note = answer
             out.base = nil
-            out.ticks = []
+            out.operations = []
         } else {
             out.base = hash
-            if out.ticks.starts(with: sent.ticks) { out.ticks.removeFirst(sent.ticks.count) }
+            if out.operations.starts(with: sent.operations) { out.operations.removeFirst(sent.operations.count) }
         }
         return out
     }
@@ -184,7 +225,41 @@ struct VaultDisk {
         let entries: [VaultEntry]
     }
 
+    struct Recovery: Identifiable {
+        let file: URL
+        let notePath: String?
+        var id: URL { file }
+        var title: String {
+            if let notePath { return notePath }
+            return file.lastPathComponent.hasPrefix("tree") ? "Unreadable folder list" : "Unreadable note"
+        }
+    }
+
+    private var recoveryFolder: URL { root.appendingPathComponent("Recovery", isDirectory: true) }
+
+    func recoveredText(_ recovery: Recovery) throws -> String {
+        try JSONDecoder().decode(VaultRecord.self, from: Data(contentsOf: recovery.file)).note.text
+    }
+
+    private func recovery(_ url: URL) -> Recovery {
+        let note = try? JSONDecoder().decode(VaultRecord.self, from: Data(contentsOf: url)).note
+        return Recovery(file: url, notePath: note?.path)
+    }
+
+    private func setAside(_ file: URL) -> Recovery {
+        do {
+            try FileManager.default.createDirectory(at: recoveryFolder, withIntermediateDirectories: true)
+            let destination = recoveryFolder.appendingPathComponent(file.lastPathComponent + "-" + UUID().uuidString)
+            try FileManager.default.moveItem(at: file, to: destination)
+            return recovery(destination)
+        } catch {
+            // A full disk can prevent even a rename. Keep the original and report it too.
+            return recovery(file)
+        }
+    }
+
     struct Index {
+        var recovery = [Recovery]()
         var slots = [String: VaultSlot]()
         var detached = [VaultSlot]()
         var entries = [VaultEntry]()
@@ -193,22 +268,39 @@ struct VaultDisk {
     func index(paired: Set<String>) async throws -> Index {
         var index = Index()
         guard FileManager.default.fileExists(atPath: root.path) else { return index }
-        for file in try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
+        let files = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+        let saved = try? FileManager.default.contentsOfDirectory(at: recoveryFolder, includingPropertiesForKeys: nil)
+        index.recovery = (saved ?? []).map(recovery)
+        for file in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
             try Task.checkCancellation()
             if file.lastPathComponent == "tree.json" {
-                let tree = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: file))
-                if paired.contains(tree.peer) { index.entries = tree.entries }
-                else { try? FileManager.default.removeItem(at: file) }
+                do {
+                    let tree = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: file))
+                    if paired.contains(tree.peer) { index.entries = tree.entries }
+                    else { try? FileManager.default.removeItem(at: file) }
+                } catch {
+                    index.recovery.append(setAside(file))
+                }
                 continue
             }
             guard let id = UUID(uuidString: file.lastPathComponent) else { continue }
-            let slot = VaultSlot(try read(id))
+            let slot: VaultSlot
+            do { slot = VaultSlot(try read(id)) }
+            catch {
+                index.recovery.append(setAside(file))
+                continue
+            }
             if slot.peers.isDisjoint(with: paired) {
                 if slot.pending { index.detached.append(slot) }
                 else { try? remove(id) }
                 continue
             }
-            guard index.slots[slot.entry.path] == nil else { throw CocoaError(.fileReadCorruptFile) }
+            if let other = index.slots[slot.entry.path] {
+                let preferNew = slot.pending != other.pending ? slot.pending : (slot.entry.mtime ?? 0) > (other.entry.mtime ?? 0)
+                let duplicate = preferNew ? root.appendingPathComponent(other.id.uuidString) : file
+                index.recovery.append(setAside(duplicate))
+                if !preferNew { continue }
+            }
             index.slots[slot.entry.path] = slot
         }
         return index

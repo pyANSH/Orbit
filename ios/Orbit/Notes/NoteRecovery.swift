@@ -31,19 +31,31 @@ struct NoteRecovery: View {
     @State private var item: NoteDraft?
 
     var body: some View {
-        if !model.drafts.isEmpty || !model.detached.isEmpty {
+        if !model.drafts.isEmpty || !model.detached.isEmpty || !model.recovery.isEmpty {
             Section {
                 ForEach(model.drafts, id: \.path) { draft in
                     Button { item = draft } label: {
                         RowLabel(draft.path, icon: "square.and.pencil", detail: "Continue editing") { RowChevron() }
                     }.panelRow()
                 }
+                ForEach(model.recovery) { file in
+                    if file.notePath != nil {
+                        Button {
+                            do { UIPasteboard.general.string = try model.disk.recoveredText(file); store.toast = "Copied" }
+                            catch { store.toast = model.text(error) }
+                        } label: {
+                            RowLabel(file.title, icon: "doc.on.doc", detail: "Duplicate note. Copy saved text")
+                        }.panelRow()
+                    } else {
+                        NoticeRow(file.title + ". Orbithread kept the original file on this iPhone.").panelRow()
+                    }
+                }
                 ForEach(model.detached, id: \.id) { slot in
                     Button {
                         do { UIPasteboard.general.string = try model.disk.read(slot.id).note.text; store.toast = "Copied" }
                         catch { store.toast = model.text(error) }
                     } label: {
-                        RowLabel(slot.entry.path, icon: "doc.on.doc", detail: "PC unpaired. Copy unsent text") { EmptyView() }
+                        RowLabel(slot.entry.path, icon: "doc.on.doc", detail: slot.peers.isEmpty ? "Note changed. Copy unsent text" : "PC unpaired. Copy unsent text") { EmptyView() }
                     }.panelRow()
                 }
             } header: { ListHeading("On this iPhone") }

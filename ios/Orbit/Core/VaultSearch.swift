@@ -82,3 +82,11 @@ extension VaultSync {
             .prefix(20).map { VaultHit(path: $0.path, kind: $0.kind, title: $0.label, tags: $0.tags, mtime: $0.mtime) }
     }
 }
+
+extension Vault {
+    static func notesMatching(_ query: String, in notes: [VaultEntry]) -> [VaultEntry] {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return notes }
+        return notes.filter { $0.label.localizedStandardContains(text) || $0.path.localizedStandardContains(text) }
+    }
+}
