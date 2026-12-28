@@ -18,11 +18,12 @@ struct PCEntity: AppEntity {
 
 struct PCQuery: EntityQuery {
     func entities(for identifiers: [String]) async throws -> [PCEntity] {
-        (AppGroup.load()?.agents ?? []).filter { identifiers.contains($0.id) }.map { PCEntity(id: $0.id, name: $0.name) }
+        try await suggestedEntities().filter { identifiers.contains($0.id) }
     }
 
     func suggestedEntities() async throws -> [PCEntity] {
-        (AppGroup.load()?.agents ?? []).map { PCEntity(id: $0.id, name: $0.name) }
+        guard !AppGroup.readSwitches() else { return [] }
+        return (AppGroup.load()?.agents ?? []).map { PCEntity(id: $0.id, name: $0.name) }
     }
 }
 
@@ -42,7 +43,8 @@ struct SceneQuery: EntityQuery {
     }
 
     func suggestedEntities() async throws -> [SceneEntity] {
-        (AppGroup.load()?.scenes ?? []).filter { !$0.destructive }.map { SceneEntity(id: $0.id, name: $0.name) }
+        guard !AppGroup.readSwitches() else { return [] }
+        return (AppGroup.load()?.scenes ?? []).filter { !$0.destructive }.map { SceneEntity(id: $0.id, name: $0.name) }
     }
 }
 
@@ -56,36 +58,74 @@ struct IntentFailure: Error, CustomLocalizedStringResourceConvertible {
 }
 
 enum PCActions {
-    /// Runs `action` on paired PC `pcId` itself (POST /api/action).
-    static func run(_ action: String, on pcId: String) async throws {
+    static func snapshot(_ id: String, feature: String? = nil) throws -> SharedSnapshot {
         if AppGroup.readSwitches() { throw IntentFailure("\(OrbitOff.message). Turn it on in Orbithread first.") }
-        if let f = Features.of(action: action), !Features.isOn(f) { throw IntentFailure("That’s turned off in Features.") }
-        guard let snap = AppGroup.load(), snap.agent(pcId) != nil else {
+        if let feature, !Features.isOn(feature) { throw IntentFailure("That’s turned off in Features.") }
+        guard let snap = AppGroup.load(), snap.agent(id) != nil else {
             throw IntentFailure("Open Orbithread and pair this PC first.")
         }
+        return snap
+    }
+
+    static func perform<T>(on pc: String, feature: String? = nil,
+                           _ body: (AgentClient, SharedSnapshot) async throws -> T) async throws -> T {
+        let snap = try snapshot(pc, feature: feature)
         do {
-            _ = try await snap.reach(pcId).action(action)
-        } catch {
-            throw IntentFailure(error.localizedDescription)
+            return try await body(snap.reach(pc), snap)
+        } catch let error as APIError where error.status == 404 {
+            throw IntentFailure("Update Orbithread on the PC or check that the item still exists.")
+        } catch let error as IntentFailure { throw error }
+        catch { throw IntentFailure(error.localizedDescription) }
+    }
+
+    static func run(_ action: String, on pcId: String, value: Int? = nil, confirmed: Bool = false) async throws {
+        let snap = try snapshot(pcId)
+        guard QuickMenu.enabled(action), !Actions.notButtons.contains(action) || action == "volume_set" else {
+            throw IntentFailure("This action is unavailable.")
+        }
+        guard confirmed || !Actions.destructive.contains(action) else { throw IntentFailure("Confirm this action first.") }
+        try await ActionAuthentication.authorize([action])
+        // Wake the display directly when possible. Otherwise only ask a reachable peer that lists this target.
+        if action == "wake" {
+            if let direct = await PCRoute.reach(snap.ways(pcId)) {
+                try await send(action, client: direct, device: nil, value: nil)
+                return
+            }
+            for peer in snap.agents where peer.id != pcId {
+                guard let c = await PCRoute.reach(snap.ways(peer.id)),
+                      let list = try? await c.devices().devices,
+                      list.contains(where: { $0.id == pcId && $0.actions?.contains("wake") == true }) else { continue }
+                try await send(action, client: c, device: pcId, value: nil)
+                return
+            }
+            throw IntentFailure("No other PC can send a wake signal right now.")
+        }
+        try await perform(on: pcId) { c, _ in
+            try await send(action, client: c, device: nil, value: value)
         }
     }
 
+    private static func send(_ action: String, client: AgentClient, device: String?, value: Int?) async throws {
+        let result = try await client.action(action, device: device, value: value)
+        if result.ok == false { throw IntentFailure(result.message ?? "The PC refused the action.") }
+    }
+
     static func runScene(_ id: String) async throws {
-        if AppGroup.readSwitches() { throw IntentFailure("\(OrbitOff.message). Turn it on in Orbithread first.") }
-        guard let snap = AppGroup.load(), let s = snap.scenes.first(where: { $0.id == id }) else {
+        guard !AppGroup.readSwitches(), let s = AppGroup.load()?.scenes.first(where: { $0.id == id }) else {
             throw IntentFailure("Open Orbithread to load your scenes.")
         }
-        guard !s.destructive else { throw IntentFailure("\(s.name) shuts down, restarts or signs out a PC. Run it in Orbithread.") }
-        do {
-            // As the PC has it now: one that powers a PC off since is refused.
-            try await snap.reach(s.agentId).runScene(s.id)
-        } catch {
-            throw IntentFailure(error.localizedDescription)
+        try await perform(on: s.agentId) { client, _ in
+            guard let scene = try await client.scenes().first(where: { $0.id == id }), !scene.isDestructive else {
+                throw IntentFailure("Check this scene in Orbithread and confirm it there.")
+            }
+            try await ActionAuthentication.authorize(scene.steps.map(\.action))
+            try await client.runScene(id, known: scene.steps)
         }
     }
 }
 
 struct LockPCIntent: AppIntent {
+    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
     static var title: LocalizedStringResource = "Lock a PC"
     static var description = IntentDescription("Locks one of your paired PCs.")
 
@@ -102,6 +142,7 @@ struct LockPCIntent: AppIntent {
 }
 
 struct MutePCIntent: AppIntent {
+    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
     static var title: LocalizedStringResource = "Mute or unmute a PC"
     static var description = IntentDescription("Mutes a paired PC's sound, or turns it back on.")
 
@@ -112,7 +153,9 @@ struct MutePCIntent: AppIntent {
     init(pc: PCEntity) { self.pc = pc }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let action = QuickMenu.muteAction(for: AppGroup.load()?.device(pc.id))
+        let action = try await PCActions.perform(on: pc.id) { client, _ in
+            QuickMenu.muteAction(for: try await client.devices().devices.first { $0.id == pc.id })
+        }
         try await PCActions.run(action, on: pc.id)
         let text: String
         switch action {
@@ -125,6 +168,7 @@ struct MutePCIntent: AppIntent {
 }
 
 struct RunSceneIntent: AppIntent {
+    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
     static var title: LocalizedStringResource = "Run a scene"
     static var description = IntentDescription("Runs one of your Orbithread scenes.")
 

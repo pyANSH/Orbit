@@ -155,6 +155,17 @@ final class AppRouter {
         devicesPath[devicesPath.count - 1] = DevicePageRoute(id: id)
     }
 
+    /// A confirmation or a screenshot must wait for the PC controls and any page sheet to close.
+    func prepareShortcut() {
+        arrivals += 1
+        sheet = nil
+        if tab == .devices { devicesPath = [] }
+    }
+
+    var canPresentShortcut: Bool {
+        !controlsOnScreen && !coverOnScreen && !sheetOnScreen && pageSheets.isEmpty && sheet == nil
+    }
+
     func showInbox() {
         arrivals += 1
         sheet = nil

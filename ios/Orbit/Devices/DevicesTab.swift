@@ -28,6 +28,7 @@ struct DevicesTab: View {
         return PanelPage {
             ForEach(Attention.list(shown, needsPair: store.needsPair, homeNetworkOff: !store.tailscaleUp && !store.home.enabled,
                                    error: store.lastError)) { AttentionPanel(item: $0) }
+            PinnedShortcuts()
             if let main { MainPCPanel(group: main) }
             DeviceGrid(groups: others)
             if store.devices.isEmpty {

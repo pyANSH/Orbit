@@ -13,14 +13,24 @@ struct OrbitWidgets: WidgetBundle {
     var body: some Widget {
         DevicesWidget()
         ActionsWidget()
+        ConfigurablePCWidget()
+        PowerWidget()
+        BatteryWidget()
+        AccessoryWidget()
+        VolumeWidget()
+        ShortcutsWidget()
+        LockControl()
+        MuteControl()
+        CodingControl()
+        ScreenshotControl()
+        SceneControl()
+        ClipboardControl()
     }
 }
 
 struct OrbitEntry: TimelineEntry {
     var date: Date
     var snapshot: SharedSnapshot?
-    /// The devices were just read from a PC (else they are the app's last list).
-    var live = false
     /// Turn Orbit off: the widget says so and fetches nothing.
     var off = false
 
@@ -41,6 +51,7 @@ struct OrbitProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (OrbitEntry) -> Void) {
+        guard !AppGroup.readSwitches() else { completion(OrbitEntry(date: Date(), snapshot: nil, off: true)); return }
         completion(context.isPreview && AppGroup.load() == nil ? placeholder(in: context) : OrbitEntry(date: Date(), snapshot: AppGroup.load()))
     }
 
@@ -53,8 +64,8 @@ struct OrbitProvider: TimelineProvider {
             var entry = OrbitEntry(date: Date(), snapshot: AppGroup.load())
             if var snap = entry.snapshot, let devices = await Self.fetch(snap) {
                 snap.devices = devices
+                snap.at = Date()
                 entry.snapshot = snap
-                entry.live = true
             }
             completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(15 * 60))))
         }
@@ -122,8 +133,8 @@ struct DevicesWidgetView: View {
                 ForEach(devices) { d in DeviceLine(device: d, compact: family == .systemSmall) }
             }
             Spacer(minLength: 0)
-            if let at = entry.snapshot?.at, !entry.live {
-                Text("As of \(at.formatted(date: .omitted, time: .shortened))").font(.caption2).foregroundStyle(.secondary)
+            if let at = entry.snapshot?.at {
+                Text("Updated \(at, style: .relative) ago").font(.caption2).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
