@@ -6,12 +6,12 @@ package compat
 // phone tile for the shared mouse and no Phone screen. While the app is closed it is reached through its push
 // relay (Settings → Labs, PROTOCOL 44): AI agents' questions and calls. Files to a phone keep their names.
 //
-// Copied text goes to the iPhone like to any phone, but its app takes it only while it is open, and takes no images.
+// The app takes clips while open. Images need the iPhone's explicit clipImages report (PROTOCOL 41).
 // No shared mouse goes there, so nothing goes with it.
 func init() {
 	register(Profile{
 		Pair:      Pair{Linux, IOS},
-		Clipboard: Clipboard{Text: true},
+		Clipboard: Clipboard{Text: true, Images: true, ImageMax: 8 << 20},
 		Push:      Push{Relay: true},
 	})
 }

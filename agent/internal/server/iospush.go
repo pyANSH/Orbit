@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"net/http"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
@@ -40,6 +41,7 @@ const (
 
 // iosPush keeps the pushes in flight and the last outcome per phone (GET /api/push).
 type iosPush struct {
+	extra  auth.Limiter
 	mu     sync.Mutex
 	last   map[string]pushOutcome
 	ctx    context.Context // cancelled by Shutdown: waits and requests end
@@ -55,6 +57,7 @@ func (s *Server) pushInit() *iosPush {
 	if p.ctx == nil {
 		p.ctx, p.cancel = context.WithCancel(context.Background())
 		p.slots = make(chan struct{}, pushMaxSending)
+		p.extra.Window = time.Minute
 	}
 	return p
 }
@@ -92,9 +95,10 @@ func (s *Server) putPush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Relay string `json:"relay"`
-		Key   string `json:"key"`
-		Box   string `json:"box"`
+		Relay string   `json:"relay"`
+		Key   string   `json:"key"`
+		Box   string   `json:"box"`
+		Kinds []string `json:"kinds"`
 	}
 	if !decode(w, r, &in) {
 		return
@@ -128,6 +132,11 @@ func (s *Server) putPush(w http.ResponseWriter, r *http.Request) {
 	}
 	t := &config.PushTarget{Relay: relay, To: pushrelay.ToOfSeed(seed), Key: base64.StdEncoding.EncodeToString(enc),
 		Box: in.Box, Updated: s.now().UTC()}
+	for _, k := range []string{"alert", "left_behind", "notification"} {
+		if slices.Contains(in.Kinds, k) {
+			t.Kinds = append(t.Kinds, k)
+		}
+	}
 	cfg, err := s.cfg.Update(func(c *config.Config) error {
 		for i := range c.Devices {
 			if c.Devices[i].ID == p.DeviceID {
@@ -142,7 +151,7 @@ func (s *Server) putPush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	logf("push: %s registered for iPhone push (%s…)", p.Name, t.To[:6])
-	writeJSON(w, http.StatusOK, map[string]any{"to": t.To, "on": cfg.Labs.IOSPush})
+	writeJSON(w, http.StatusOK, map[string]any{"to": t.To, "on": cfg.Labs.IOSPush, "extraKinds": true})
 }
 
 // deletePush: DELETE /api/push from a paired phone: no more pushes to it.
@@ -202,7 +211,7 @@ func (s *Server) agentPush(kind string, m AgentMsg) {
 	}
 	cfg, now := s.cfg.Get(), s.now()
 	msg := pushrelay.Message{V: 1, Kind: kind, ID: m.ID, PC: cfg.ID, PCName: cfg.Name, Agent: m.Agent, Title: m.Title,
-		Body: m.Body, Options: m.Options, AllowText: m.AllowText, Reason: m.CallReason, Priority: m.Call == "priority",
+		Body: m.Body, Form: len(m.Questions) > 0, Options: m.Options, AllowText: m.AllowText, Reason: m.CallReason, Priority: m.Call == "priority",
 		Sent: now.Unix()}
 	ttl := 0
 	if !m.Expires.IsZero() {

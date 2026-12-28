@@ -53,6 +53,12 @@ struct InboxState: Equatable {
     private var seen: [String] = []
     /// The newest automatic clip not yet put on the clipboard (ClipSync); Store takes it.
     private(set) var autoClip: AutoClip?
+    private var picture: SharedPicture?
+
+    mutating func takePicture() -> SharedPicture? {
+        defer { picture = nil }
+        return picture
+    }
 
     init(history: InboxHistory = InboxHistory()) {
         self.history = history
@@ -63,7 +69,7 @@ struct InboxState: Equatable {
     static let ringFor: TimeInterval = 30
 
     /// Applies new messages (several PCs may deliver the same one: deduplicated by id).
-    mutating func apply(_ msgs: [Msg], now: Date) {
+    mutating func apply(_ msgs: [Msg], now: Date, pc: String? = nil) {
         for m in msgs where !seen.contains(m.id) && !history.has(m.id) {
             seen.append(m.id)
             if seen.count > 500 { seen.removeFirst(seen.count - 500) }
@@ -71,10 +77,21 @@ struct InboxState: Equatable {
             let time = min(IDs.parseDate(m.time) ?? now, now) // a PC whose clock is ahead doesn't stay on top
             let b = m.body ?? MsgBody()
             switch m.type {
+            case "pc_shot",
+                 "clipboard" where b.image != nil:
+                guard let p = SharedPicture(m, now: now), p.enabled else { continue }
+                if p.screenshot {
+                    history.queueShot(p, now: now)
+                } else {
+                    history.handled(m.id, now: now)
+                    autoClip = nil
+                    picture = p
+                }
             case "clipboard":
                 guard let t = b.text, !t.isEmpty else { continue }
                 // Clipboard sync on: a device's automatic clip goes on the clipboard by itself (no item, no toast).
                 if b.auto == true, b.sensitive != true, Features.isOn("clipboard"), !OrbitOff.isOff {
+                    picture = nil
                     autoClip = AutoClip(text: t, hash: b.hash, msg: m, arrived: now)
                     history.handled(m.id, now: now)
                     continue
@@ -97,6 +114,16 @@ struct InboxState: Equatable {
                 default:
                     continue
                 }
+            case "left_behind":
+                guard !OrbitOff.isOff, Features.isOn("alerts"), b.on == true, let item = b.item, !item.isEmpty else { continue }
+                history.add(Received(id: m.id, kind: .alert, from: from, title: "Left behind", text: String(item.prefix(80)),
+                                     sensitive: false, time: time, fromId: m.from), now: now)
+            case "notification":
+                // A PC notification, never another phone's notification mirror.
+                guard !OrbitOff.isOff, let pc, pc == m.from, m.relayedBy?.isEmpty != false, b.live != true,
+                      b.title != nil || b.text != nil else { continue }
+                history.add(Received(id: m.id, kind: .alert, from: from, title: b.title ?? "Orbithread activity", text: b.text ?? "",
+                                     sensitive: b.sensitive ?? false, time: time, fromId: m.from), now: now)
             case "alert":
                 let title = b.title ?? "Alert"
                 history.add(Received(id: m.id, kind: .alert, from: from, title: title, text: b.text ?? "", sensitive: false, time: time, fromId: m.from), now: now)
@@ -188,5 +215,16 @@ struct InboxState: Equatable {
             return outgoing(type: "share", to: to, body: MsgBody(kind: "url", url: t), from: from, now: now)
         }
         return outgoing(type: "share", to: to, body: MsgBody(text: t, kind: "text"), from: from, now: now)
+    }
+}
+
+extension Msg {
+    var extraPush: ExtraPush? {
+        switch type {
+        case "alert": return body?.kind == "app" ? .notification : .alert
+        case "left_behind": return body?.on == true ? .leftBehind : nil
+        case "notification": return body?.live == true ? nil : .notification
+        default: return nil
+        }
     }
 }

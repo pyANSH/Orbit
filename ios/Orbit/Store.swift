@@ -615,7 +615,8 @@ final class Store: ObservableObject {
         guard !messages.isEmpty else { return }
         readInbox() // before new messages: it knows which ones were here already
         let history = inbox.history
-        inbox.apply(messages, now: now)
+        inbox.apply(messages, now: now, pc: id)
+        PushCenter.shared.received(messages, history: inbox.history)
         mornings.receive(messages, from: id, now: now)
         if inbox.history != history { saveInbox() }
     }
@@ -996,6 +997,16 @@ final class Store: ObservableObject {
         if Features.isOn("agents") { markRead(agentItems) }
     }
 
+    func finishShot(_ id: String) {
+        inbox.history.finishShot(id)
+        saveInbox()
+    }
+
+    func clearPendingShots() {
+        inbox.history.clearShots()
+        saveInbox()
+    }
+
     /// TransferCenter saved a file, at `path` in Orbithread's folder in Files.
     func saved(_ s: IncomingShare, path: String) {
         inbox.history.saved(s, path: path, now: Date())
@@ -1010,17 +1021,21 @@ final class Store: ObservableObject {
 
     // MARK: clipboard sync (Core/ClipSync.swift, PROTOCOL 15)
 
-    private var clip = ClipSync(lastChange: UserDefaults.standard.object(forKey: "clipChange") as? Int)
+    var clip = ClipSync(lastChange: UserDefaults.standard.object(forKey: "clipChange") as? Int)
 
     /// Clipboard sync while Orbit is open: when the clipboard changed since Orbit last looked (copied in another app,
     /// or here), its text goes to your devices. iOS shows "Allow Paste" unless Settings → Orbit → Paste from Other Apps
     /// is Allow; reading the change count and the types never asks.
     func checkClipboard() {
-        guard Features.isOn("clipboard"), !OrbitOff.isOff, !agents.isEmpty else { return }
+        guard SharedPicture.clipsOn, UIApplication.shared.applicationState == .active, !agents.isEmpty else { return }
         let pb = UIPasteboard.general
         let changed = clip.changed(pb.changeCount)
         defaults.set(pb.changeCount, forKey: "clipChange")
-        guard changed, pb.hasStrings, !pb.types.contains(ClipSync.concealedType) else { return }
+        guard changed, !pb.types.contains(ClipSync.concealedType) else { return }
+        if !pb.hasStrings {
+            if pb.hasImages { PhoneSyncCenter.shared.sendPicture(pb, store: self) }
+            return
+        }
         guard let text = pb.string else { return }
         let hash = Self.sha256(text)
         guard clip.shouldSend(text, hash: hash, types: pb.types) else { return }
@@ -1030,6 +1045,7 @@ final class Store: ObservableObject {
 
     /// A device's automatic clip: on the clipboard at once, never sent back, confirmed to the PC (PROTOCOL 50).
     private func applyAutoClip() {
+        PhoneSyncCenter.shared.receive(inbox.takePicture(), store: self)
         guard let a = inbox.takeAutoClip() else { return }
         UIPasteboard.general.string = a.text
         let pb = UIPasteboard.general
@@ -1068,7 +1084,7 @@ final class Store: ObservableObject {
 
     /// PROTOCOL 50: confirms `m` (a ring or clipboard this iPhone acted on, at `at`) straight to the paired PC that
     /// sent it: once, never to "*" or through another PC, and not after 30 s. An answer from the PC ends it.
-    private func sendAck(_ m: Msg, at: Date) {
+    func sendAck(_ m: Msg, at: Date) {
         guard Ack.fresh(at, now: Date()),
               let ack = Ack.make(answering: m, phoneId: phoneId, pairedPCs: Set(agents.map(\.id)), now: Date()),
               let a = agent(ack.to), acks.first(m.type, m.id) else { return }

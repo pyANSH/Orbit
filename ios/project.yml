@@ -74,7 +74,7 @@ targets:
         NSMicrophoneUsageDescription: Orbithread sends your voice to a PC only while you use this iPhone as its microphone.
         # Settings → Features → Calendar and Screenshots to your PCs (Orbit/Parity/PhoneSyncCenter.swift); both off by default.
         NSCalendarsFullAccessUsageDescription: Orbithread sends your next 24 hours of meetings to your own PCs, so they can remind you and offer Join.
-        NSPhotoLibraryAddUsageDescription: Orbithread saves a screenshot of your PC to Photos when you choose Save to Photos.
+        NSPhotoLibraryAddUsageDescription: Orbithread saves screenshots from your PCs to Photos when you choose Save to Photos or turn on Receive PC screenshots.
         NSPhotoLibraryUsageDescription: Orbithread sends new screenshots you take to the PC you chose, only while Screenshots to your PCs is on.
         # iPhone push (Orbit/Push): the keychain group the app shares with the OrbitPush extension. It exists only
         # in a build made from project-push.yml (docs/spikes/IOS-PUSH.md, "Building with push").

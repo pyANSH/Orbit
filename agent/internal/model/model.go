@@ -264,6 +264,8 @@ func NormMAC(s string) string {
 }
 
 type Report struct {
+	ClipImages  bool        `json:"clipImages,omitempty"` // iPhone accepts image clips (41)
+	PCShots     bool        `json:"pcShots,omitempty"`    // iPhone wants saved screenshots (31.1)
 	ID          string      `json:"id"`
 	Name        string      `json:"name"`
 	Kind        string      `json:"kind"`

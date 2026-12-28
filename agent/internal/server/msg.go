@@ -349,7 +349,7 @@ func (s *Server) deliverFor(m model.Msg, hop bool, ttl time.Duration) {
 		rec, _ := cfg.Device(d.ID)
 		return peerFor(rec).Can(perm) == auth.Allow
 	}
-	takes := clipTaker(m)
+	takes := s.clipTaker(m)
 	for _, d := range devs {
 		if !takes(d) { // a clip this pair of systems doesn't carry (clippair.go)
 			continue
@@ -1050,6 +1050,19 @@ func (s *Server) getInbox(w http.ResponseWriter, r *http.Request) {
 	wait, _ := strconv.Atoi(q.Get("wait"))
 	wait = min(max(wait, 0), maxWait)
 	msgs := s.inbox.wait(r.Context(), id, time.Duration(wait)*time.Second, s.now)
+	// A downgrade or a switch change may have happened while the inbox waited.
+	if rep, ok := s.reg.Report(id); ok && strings.EqualFold(rep.OS, "ios") {
+		msgs = slices.DeleteFunc(msgs, func(m model.Msg) bool {
+			if m.Type == model.MsgPCShot {
+				return rep.Off || !rep.ClipImages || !rep.PCShots
+			}
+			if m.Type != model.MsgClipboard || rep.ClipImages && !rep.Off {
+				return false
+			}
+			var b model.ClipboardBody
+			return json.Unmarshal(m.Body, &b) == nil && b.Image != nil
+		})
+	}
 	writeJSON(w, http.StatusOK, map[string][]model.Msg{"msgs": msgs})
 }
 

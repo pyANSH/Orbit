@@ -2708,6 +2708,17 @@ where `targets` and `devices` are now simply the devices it goes to and `status`
 `POST /api/shots/in` (31.4) from older PCs still work. How new screenshots are found is as below; what 31.1 and 31.4 say
 about picking devices and delivering to them is how it was before 5.2.
 
+**iPhone exception.** For saved screenshots the PC checks the last iPhone report for both `clipImages:true`
+and `pcShots:true`, and requires both clipboard and files permission set to allow. It stages the original PNG
+or JPEG (at most 25 MiB and 16 Mi pixels) for those iPhones for 15 minutes with the access checks of 41.
+It sends each one the `pc_shot` reference below, with no second `share` or clipboard message. A picture
+actually copied by the OS still goes through 41. The iPhone fetches only from the paired sender, checks
+the size, type, dimensions and SHA-256 and saves to Photos with add access, or to Files with an Inbox entry
+if it can't add to Photos. The protected Inbox file holds pending references without image bytes so
+the app can resume after a restart. Saving, expiry, unpairing or switching off clears the reference.
+Receive PC screenshots starts off under Clipboard sync and also requires Files.
+An absent flag means off, including for queued pictures when the phone reports an older build.
+
 ### 31.1 PC screenshots → phone (auto)
 - PC setting `pcShots: {"on":false,"phone":"<phone id>"|""}` (GET|PUT `/api/pc/screenshots`, local only; `phone` must be
   a paired phone — 400 otherwise, and `on:true` without a phone is 400). GET (and PUT's answer) →
@@ -3219,7 +3230,14 @@ way shared files do (10, 27.3): staged in an agent's uploads and fetched with `G
   Each gets its own Msg (`to` = its id, so PCs never forward it elsewhere), and `GET /api/files/{fileId}` of that
   staged file answers 404 to every other device — a device with `files` allowed but `clipboard` denied included —
   and to everyone once the 15 min are over. Nobody allowed → nothing is staged (a manual send answers an error).
-- **Sender (phone)**: never automatic. The Quick Settings tile, the notification / Messages "Clipboard" buttons and
+- **iPhone**: only while Clipboard sync is on and the app is in front. The iPhone reports `clipImages:true`
+  with `POST /api/report` to opt in. An absent or false flag leaves it text only. iOS asks before reading
+  a copy from another app. Text wins. With an image alone the iPhone makes a bounded PNG, uploads as below,
+  then posts `clipboard` with `auto:true` to `*` through the same PC. It omits the optional pixel hash and
+  uses the PNG digest and pasteboard change count for local echo suppression. An incoming reference from
+  a paired PC must name it as `via`. The app checks size, SHA-256 and PNG dimensions before copying locally
+  for 15 minutes. A newer copy wins over an unfinished download.
+- **Sender (Android)**: never automatic. The Quick Settings tile, the notification / Messages "Clipboard" buttons and
   the app shortcut send the image when the clip's first item is a `content://` URI with an `image/*` type and no
   text; the share sheet offers **Copy to clipboards** for a single shared image. The phone converts it to PNG
   (sampled down to 16 MP, halved until ≤ 8 MB), uploads it with `POST /api/files` (`X-Orbit-Name: Clipboard.png`) to
@@ -3764,10 +3782,15 @@ them first).
 
 ### 44.5 Message (the plaintext)
 
-JSON with short keys: `{v: 1, k: question|call|ring|link|text|file, id, pc, pn, a, t, b?, cut?, o?, x?, r?, p?, e?, s, n?}` = version,
+JSON with short keys: `{v: 1, k: question|call|ring|link|text|file|alert|left_behind|notification, id, pc, pn, a, t, b?, cut?, o?, x?, r?, p?, e?, s, n?, f?}` = version,
 kind, agent message id (for `ring|link|text|file`: the id of the Msg the PC sent, and `b` = the URL, the text or the file name), PC device id, PC name, agent, title, body (cut to fit, `cut: true`; the full text is on the
 PC), options, allowText, call reason, priority call, expires (unix s), sent (unix s), ring number (calls). The
 phone answers with `POST /api/agent/messages/{id}/answer` on PC `pc` over Tailscale, as today (docs/NOTES.md 6).
+
+For a question or call, `f:true` marks a form (67). Older apps still get the first question's options and
+text flag. A form-aware iPhone ignores those fields, shows no answer buttons or Reply field, and opens the
+question on tap. A call omits the first question's answer choices and fallback instructions when spoken.
+Absent or false keeps the ordinary question behavior.
 
 The phone must check, before showing anything: `pc` is the PC of the pair whose address is `t` (a PC can't speak
 for another); `e` hasn't passed and `s` is neither in the future (beyond a few minutes of clock skew) nor older
@@ -3778,10 +3801,10 @@ message, so a later push replaces the shown one, but not linkable to the message
 
 ### 44.6 PC side
 
-- `PUT /api/push` `{relay, key, box}` (a paired phone with the `notify` permission, the one it needs to get agent
-  messages; never a PC or this PC) → `{to, on}`. 409 "iPhone push is off" while this PC's switch is off, and
+- `PUT /api/push` `{relay, key, box, kinds?}` (a paired phone with the `notify` permission, the one it needs to get agent
+  messages; never a PC or this PC) → `{to, on, extraKinds:true}`. 409 "iPhone push is off" while this PC's switch is off, and
   nothing is kept. `relay`: `https://` (plain `http://` to loopback only with `ORBIT_DEV_PUSH_HTTP=1`, for relay
-  development); `key`: the pair's Ed25519 seed; `box`: the phone's X25519 public key; both base64url, 32 bytes. Stored on the paired device as `push {relay, to, key, box, updated}` in config.json,
+  development); `key`: the pair's Ed25519 seed; `box`: the phone's X25519 public key; both base64url, 32 bytes. Stored on the paired device as `push {relay, to, key, box, updated, kinds?}` in config.json,
   the key encrypted like pairing tokens (DPAPI / Keychain / the Linux key file); `GET /api/config` shows the target
   without `key`. `on` is this PC's switch. Unpairing the phone deletes it.
 - `DELETE /api/push` (the phone, `notify`) → no more pushes. `GET /api/push` (this PC) → `{on, phones: [{id, name, relay,
@@ -3793,12 +3816,26 @@ message, so a later push replaces the shown one, but not linkable to the message
   are never pushed to.
 - Also (5.0.0): a Msg this PC itself sends to one iPhone with a push target → `alert` with `k` `ring` (Msg `ring`
   without a `target`), `link` / `text` (Msg `share` kind `url` / `text`) or `file` (Msg `share` kind `file`, not the
-  files of a folder send), `e` = 30 minutes later, ttl 30 minutes, collapse id from the Msg id. Broadcasts (`to: "*"`)
-  and messages from other devices are never pushed. The Msg still waits in the phone's inbox.
+  files of a folder send), `e` = 30 minutes later, ttl 30 minutes, collapse id from the Msg id. For these kinds there is no push for broadcasts
+  or messages from another device. The Msg still waits in the phone's inbox.
   A call
   is a priority call unless the agent or the user made it a normal one (40, docs/NOTES.md 6): `p: true` in the
   message, and the relay always sends calls as time-sensitive (or as a PushKit call), so the phone can ring through
   Focus for it.
+- Optional `kinds` lists the extra pushes this iPhone wants. Missing or empty means none. A registration
+  replaces the list. Older PCs ignore it and omit `extraKinds`. All three switches start off. Each accepts
+  a broadcast or a message for this iPhone and requires `notify` allowed. The agent limits each kind to
+  three per minute per iPhone and expires it after 10 minutes, like the Inbox.
+  - `alert` for this PC's device alerts (Msg `alert` without kind `app`).
+  - `notification` for Agent, job and download alerts from Orbithread on this PC (33, Msg `alert` of
+    kind `app`). The receiver also accepts a non-live `notification` from the PC itself. Orbithread does
+    not mirror Windows or Mac notification centers or forward another phone's notifications as these alerts.
+  - `left_behind` for an active `left_behind` (32), including one received over a paired route.
+    Dismissals and snoozes produce no push.
+  - The relay kind is always `alert`. The box carries the kind, Msg id, PC id and times, with an empty
+    title and no device name, notification text or location. The iPhone shows fixed text and reads the
+    details through the Inbox. Both paths share the Msg id for deduplication. If the Inbox got there
+    first or the switch changed, the extension leaves a silent placeholder. iOS can still deliver it.
 - At most 8 pushes in flight; more are dropped (and recorded in `GET /api/push`). Shutdown ends them.
 - Failures: two more tries 3 s and 15 s apart only when sending again can't deliver twice: the relay answered 429
   (not with a `Retry-After` over a minute) or 5xx, or the connection never opened. A timeout after the request

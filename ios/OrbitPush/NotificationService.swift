@@ -13,6 +13,11 @@ final class NotificationService: UNNotificationServiceExtension {
         let c = (request.content.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
         content = c
         guard let m = PushBox.message(userInfo: request.content.userInfo), PushNotification.apply(m, to: c) else {
+            // iOS still delivers an alert. Keep the generic placeholder silent for repeats or withdrawn kinds.
+            if let m = PushBox.opened(userInfo: request.content.userInfo), ExtraPush(rawValue: m.k) != nil {
+                c.interruptionLevel = .passive
+                c.sound = nil
+            }
             finish()
             return
         }

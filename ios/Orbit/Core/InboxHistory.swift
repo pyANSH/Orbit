@@ -29,6 +29,20 @@ struct InboxHistory: Equatable {
     /// Message ids that must not show again (shown, deleted, or a file being fetched), and when they came, in seconds
     /// since 1970: several PCs may deliver the same message.
     private var known: [String: Int] = [:]
+    /// The PC removes messages on read. Save the reference and its handled ID in the same atomic Inbox write.
+    private(set) var pendingShots: [SharedPicture] = []
+
+    mutating func queueShot(_ shot: SharedPicture, now: Date) {
+        guard shot.screenshot, !has(shot.msg.id), shot.enabled, !shot.expired(now) else { return }
+        pendingShots.append(shot)
+        handled(shot.msg.id, now: now)
+    }
+
+    mutating func finishShot(_ id: String) {
+        pendingShots.removeAll { $0.msg.id == id }
+    }
+
+    mutating func clearShots() { pendingShots.removeAll() }
 
     func has(_ id: String) -> Bool { known[id] != nil || items.contains { $0.id == id } }
 
@@ -66,6 +80,7 @@ struct InboxHistory: Equatable {
     /// `pc` was removed from this iPhone: what it sent goes, also what came through it (InboxEntry.isFrom).
     mutating func removeAll(from pc: String) {
         items.removeAll { InboxEntry.received($0).isFrom(pc) }
+        pendingShots.removeAll { $0.file.via == pc }
     }
 
     // MARK: files
@@ -112,6 +127,9 @@ struct InboxHistory: Equatable {
 
     /// Drops what is too old, then the oldest until the rest fits.
     mutating func trim(_ now: Date) {
+        if !pendingShots.isEmpty {
+            if SharedPicture.shotsOn { pendingShots.removeAll { $0.expired(now) } } else { clearShots() }
+        }
         items.removeAll { now.timeIntervalSince($0.time) >= ($0.sensitive ? Self.keepSecretFor : Self.keepFor) }
         let oldest = Int(now.addingTimeInterval(-Self.keepFor).timeIntervalSince1970)
         if known.values.contains(where: { $0 <= oldest }) { known = known.filter { $0.value > oldest } }
@@ -126,6 +144,11 @@ struct InboxHistory: Equatable {
         var version = 2
         var items: [Received]
         var known: [String: Int]
+        var pendingShots: [SharedPicture]?
+    }
+
+    private struct StoredShots: Decodable {
+        var pendingShots: Lenient<SharedPicture>
     }
 
     private struct StoredItems: Decodable {
@@ -138,7 +161,8 @@ struct InboxHistory: Equatable {
 
     /// What is written for the next start: nothing secret.
     func data() throws -> Data {
-        try JSONEncoder().encode(Stored(items: items.filter { !$0.sensitive }, known: known))
+        try JSONEncoder().encode(Stored(items: items.filter { !$0.sensitive }, known: known,
+                                        pendingShots: pendingShots.isEmpty ? nil : pendingShots))
     }
 
     /// The stored list, item by item: one that can't be read doesn't take the others with it. Before version 2 the file
@@ -148,6 +172,7 @@ struct InboxHistory: Equatable {
         if let s = try? d.decode(StoredItems.self, from: stored) {
             items = s.items.items
             known = (try? d.decode(StoredKnown.self, from: stored))?.known ?? [:]
+            pendingShots = (try? d.decode(StoredShots.self, from: stored))?.pendingShots.items ?? []
         } else {
             items = (try? d.decode(Lenient<Received>.self, from: stored))?.items ?? []
         }
@@ -161,6 +186,7 @@ struct InboxHistory: Equatable {
     /// Adds a list that could only be read after items had already arrived (the iPhone was still locked).
     mutating func merge(_ stored: InboxHistory, now: Date) {
         items += stored.items.filter { !has($0.id) }
+        pendingShots += stored.pendingShots.filter { !has($0.msg.id) }
         known.merge(stored.known) { max($0, $1) }
         trim(now)
     }

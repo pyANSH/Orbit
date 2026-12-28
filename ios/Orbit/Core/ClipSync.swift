@@ -10,7 +10,15 @@ struct ClipSync: Equatable {
     /// The pasteboard type password managers mark a secret with (nspasteboard.org): never sent.
     static let concealedType = "org.nspasteboard.ConcealedType"
 
-    /// The hash of the last text received or sent.
+    /// The last picture's PNG digest shares the text slot. A received picture also records the pasteboard
+    /// change count, in case iOS re-encodes it.
+    mutating func shouldSendPicture(_ digest: String, changeCount: Int) -> Bool {
+        guard changeCount == lastChange, digest != lastHash else { return false }
+        lastHash = digest
+        return true
+    }
+
+    /// The hash of the last text or picture received or sent.
     private(set) var lastHash: String?
     /// The pasteboard's change count when Orbit last looked (nil: never, so the first look only records it).
     private(set) var lastChange: Int?

@@ -727,10 +727,11 @@ type Device struct {
 // PushTarget is how this PC reaches a paired iPhone through its push relay (PROTOCOL 44.6). The phone sends it
 // with PUT /api/push; the PC never learns the phone's APNs token.
 type PushTarget struct {
-	Relay   string    `json:"relay"` // https:// URL of the relay the phone registered with
-	To      string    `json:"to"`    // the pair's relay address (derived from Key)
-	Key     string    `json:"key"`   // the pair's Ed25519 seed, protected like OutToken; never shown by the API
-	Box     string    `json:"box"`   // the phone's X25519 public key (base64url) pushes are sealed to
+	Kinds   []string  `json:"kinds,omitempty"` // extra alerts requested by this iPhone (44.6)
+	Relay   string    `json:"relay"`           // https:// URL of the relay the phone registered with
+	To      string    `json:"to"`              // the pair's relay address (derived from Key)
+	Key     string    `json:"key"`             // the pair's Ed25519 seed, protected like OutToken; never shown by the API
+	Box     string    `json:"box"`             // the phone's X25519 public key (base64url) pushes are sealed to
 	Updated time.Time `json:"updated"`
 }
 
@@ -1349,6 +1350,7 @@ func (c Config) clone() Config {
 		d.Perms = maps.Clone(d.Perms)
 		if d.Push != nil {
 			p := *d.Push
+			p.Kinds = slices.Clone(p.Kinds)
 			d.Push = &p
 		}
 		out.Devices[i] = d
