@@ -59,6 +59,22 @@ final class AppRouterTests: XCTestCase {
         XCTAssertGreaterThan(r.arrivals, then)
     }
 
+    func testRecordingControlsCloseWithMeetingsAndForAShortcut() {
+        let r = AppRouter()
+        r.sheet = .recordMeeting
+        r.close(notes: true, meetings: true, devices: [])
+        XCTAssertEqual(r.sheet, .recordMeeting)
+        r.close(notes: true, meetings: false, devices: [])
+        XCTAssertNil(r.sheet)
+        r.sheet = .recordMeeting
+        r.sheetOnScreen = true
+        r.prepareShortcut()
+        XCTAssertNil(r.presentedSheet)
+        XCTAssertFalse(r.canPresentShortcut) // until it has left the screen
+        r.sheetOnScreen = false
+        XCTAssertTrue(r.canPresentShortcut)
+    }
+
     func testWhatIsGoneCloses() {
         let r = AppRouter()
         r.showDevice("old")

@@ -47,33 +47,55 @@ struct ScreenAccess: View {
     var remote = false
     @Environment(\.scenePhase) private var phase
     @Environment(\.dismiss) private var dismiss
-    @State private var authorized = false
+    /// The viewer exists. It stays, covered, while its picture floats over other apps.
+    @State private var opened = false
+    @State private var unlocked = false
+    @State private var floats = false
     @State private var error: String?
 
     var body: some View {
-        Group {
-            if authorized { PCScreenView(device: device, remote: remote) }
-            else if let error {
-                ContentUnavailableView {
-                    Label("Screen locked", systemImage: "lock")
-                } description: { Text(error) } actions: {
-                    Button("Try again") { self.error = nil }
-                    Button("Close") { dismiss() }
-                }
-            } else {
-                ProgressView().task {
-                    guard phase != .background else { return }
-                    do {
-                        try await ActionAuthentication.gate.authorize(["screen"])
-                        if phase != .background { authorized = true }
-                    } catch { self.error = error.localizedDescription }
-                }
+        ZStack {
+            if opened {
+                PCScreenView(device: device, remote: remote, covered: !unlocked, floats: $floats)
+                    .accessibilityHidden(!unlocked)
+            }
+            if !unlocked {
+                lock
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color(uiColor: .systemBackground).ignoresSafeArea())
             }
         }
         .onChange(of: phase) { _, next in
             if next == .background, ActionAuthentication.selection.contains("screen") {
-                authorized = false
+                unlocked = false
+                if !floats { opened = false }
                 error = "Unlock to resume control."
+            }
+        }
+        // The picture was closed from outside the app: nothing shows the PC any more.
+        .onChange(of: floats) { _, on in
+            if !on, !unlocked, phase == .background { opened = false }
+        }
+    }
+
+    @ViewBuilder private var lock: some View {
+        if let error {
+            ContentUnavailableView {
+                Label("Screen locked", systemImage: "lock")
+            } description: { Text(error) } actions: {
+                Button("Try again") { self.error = nil }
+                Button("Close") { dismiss() }
+            }
+        } else {
+            ProgressView().task {
+                guard phase != .background else { return }
+                do {
+                    try await ActionAuthentication.gate.authorize(["screen"])
+                    if phase != .background {
+                        opened = true
+                        unlocked = true
+                    }
+                } catch { self.error = error.localizedDescription }
             }
         }
     }

@@ -43,6 +43,8 @@ final class AppRouter {
         /// To one device's id, or to all of them (nil).
         case send(to: String?)
         case player
+        /// Starting a meeting recording, or the controls of the one that runs. The recording itself goes on without it.
+        case recordMeeting
         /// The main PC, the devices' order and what is hidden.
         case arrangeDevices
         /// A PC's screen, opened from outside its page: a cover over everything instead of a sheet.
@@ -197,10 +199,12 @@ final class AppRouter {
     /// A feature was turned off, or a device removed: what is open must still exist.
     func close(notes: Bool, meetings: Bool = true, agents: Bool = true, devices: Set<String>) {
         if !notes {
+            if sheet == .recordMeeting { sheet = nil }
             notesPath = []
             searchPath = []
             if tab == .notes { tab = .devices }
         } else if !meetings {
+            if sheet == .recordMeeting { sheet = nil }
             notesPath = Self.withoutMeetings(notesPath)
             searchPath = Self.withoutMeetings(searchPath)
         }

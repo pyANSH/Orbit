@@ -8,6 +8,10 @@ struct PCScreenView: View {
     let device: Device
     /// Remote control: the trackpad and keyboard without the picture (Features → Remote control).
     var remote = false
+    /// Something covers the viewer (the screen lock): keys from a connected keyboard must not reach the PC.
+    var covered = false
+    /// Tells whether the picture floats over other apps.
+    @Binding var floats: Bool
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -21,9 +25,12 @@ struct PCScreenView: View {
     @State private var showsCaptured = false
     @State private var password = ""
 
-    init(device: Device, remote: Bool = false, keyboard: Bool = false) {
+    init(device: Device, remote: Bool = false, keyboard: Bool = false, covered: Bool = false,
+         floats: Binding<Bool> = .constant(false)) {
         self.device = device
         self.remote = remote
+        self.covered = covered
+        _floats = floats
         _keyboard = State(initialValue: keyboard)
         _model = StateObject(wrappedValue: ScreenModel(device: device, remote: remote))
     }
@@ -42,6 +49,14 @@ struct PCScreenView: View {
                 if model.isLive && model.showsButtons && !(typing && landscape) { MouseButtons(model: model) }
             }
             if landscape { rail } else if model.isLive { bottomBar }
+        }
+        .disabled(model.floating)
+        .allowsHitTesting(!model.floating)
+        .overlay {
+            if model.floating {
+                Button("Return to screen", systemImage: "pip.exit") { model.restoreScreen() }
+                    .buttonStyle(.borderedProminent)
+            }
         }
         .background(Color.black.ignoresSafeArea())
         .background(KeyCatcher(model: model, active: takesKeys, keyboard: keyboard)
@@ -72,17 +87,18 @@ struct PCScreenView: View {
         }
         .onChange(of: scenePhase) { _, p in
             // Control Center or a call banner is no reason to stop: only leaving Orbit is.
-            if p == .active { model.resume() } else if p == .background { model.pause() }
+            if p == .active { model.resume() } else if p == .background && !model.floating { model.pause() }
             keepAwake()
         }
         .onChange(of: model.phase) { _, _ in keepAwake() }
+        .onChange(of: model.floating) { _, on in floats = on }
         .onChange(of: captured) { _, on in if !on { showsCaptured = false } }
     }
 
     /// Reading along or working with a connected keyboard doesn't touch the iPhone, which would go dark.
     private func keepAwake() { UIApplication.shared.isIdleTimerDisabled = model.isLive && scenePhase == .active }
 
-    private var takesKeys: Bool { model.isLive && !settings && !picksWindow && model.adminAsk == nil }
+    private var takesKeys: Bool { !covered && !model.floating && model.isLive && !settings && !picksWindow && model.adminAsk == nil }
 
     private var asksPassword: Binding<Bool> {
         Binding(get: { model.adminAsk != nil }, set: { if !$0 { model.adminAsk = nil } })
@@ -261,6 +277,12 @@ struct PCScreenView: View {
 
     private var moreMenu: some View {
         Menu {
+            if model.canFloat {
+                Button("Picture in Picture", systemImage: "pip.enter") {
+                    keyboard = false
+                    model.floatScreen()
+                }
+            }
             if model.monitors.count > 1 && !remote {
                 Picker("Screen", selection: Binding(get: { model.monitor }, set: { model.pickMonitor($0) })) {
                     ForEach(model.monitors, id: \.index) { m in

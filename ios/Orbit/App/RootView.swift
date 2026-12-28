@@ -39,6 +39,7 @@ struct RootView: View {
         .fullScreenCover(isPresented: Binding(get: { !store.welcomeDone }, set: { if !$0 { store.welcomeDone = true } })) {
             PermissionsView(firstRun: true)
         }
+        .modifier(MeetingLifecycle()) // outside the sheets, which use its recorder
         .background { OverlayWindow() }
         .task(id: push.opened) { await showOpened() }
         .onChange(of: Reachable(store)) { _, now in
@@ -50,7 +51,10 @@ struct RootView: View {
         }
         // No tabs, no page under them: its controls must not come up over what is shown instead.
         .onChange(of: store.orbitOff || store.agents.isEmpty) { _, noTabs in
-            if noTabs { router.devicesPath = [] }
+            if noTabs {
+                router.devicesPath = []
+                if router.sheet == .recordMeeting { router.sheet = nil }
+            }
         }
         .orbitControls()
     }
@@ -61,6 +65,7 @@ struct RootView: View {
         case .pair: PairView()
         case .send(let to): SendView(to: to)
         case .player: PlayerSheet()
+        case .recordMeeting: MeetingRecordView()
         case .arrangeDevices: ArrangeDevicesView()
         case .screen(let id):
             if let d = store.devices.first(where: { $0.id == id }) { ScreenAccess(device: d) }

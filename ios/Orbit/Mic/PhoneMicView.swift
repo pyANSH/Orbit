@@ -3,14 +3,13 @@ import AVFAudio
 import SwiftUI
 
 /// This iPhone as a paired PC's microphone (docs/PROTOCOL.md 29): the PC plays it into its virtual cable, and apps
-/// there pick "CABLE Output" as their microphone. Runs only while this screen is open and Orbit is in front: iOS
-/// would let an audio background mode keep it going, but a microphone that stays on after you leave the app is
-/// not what anyone expects, so leaving stops it.
+/// there pick "CABLE Output" as their microphone. Closing this screen always ends the link.
 @MainActor
 struct PhoneMicView: View {
     let device: Device
     @EnvironmentObject var store: Store
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("backgroundMicrophone") private var background = false
     @StateObject private var model = PhoneMicModel()
 
     init(device: Device) {
@@ -51,7 +50,9 @@ struct PhoneMicView: View {
             Section {
                 Text("On \(device.name), choose “CABLE Output” as the microphone in your call or recording app. \(device.name) may ask before it lets this iPhone in.")
                     .font(.footnote).foregroundStyle(.secondary)
-                Text("The microphone stops when you leave this screen or Orbithread.")
+                Toggle("Keep sending sound in the background", isOn: $background)
+                Text(background ? "The PC can hear you while the iPhone is locked or you use another app. Tap Stop or go back to disconnect." :
+                         "The microphone stops when you leave this screen or Orbithread.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
@@ -59,7 +60,9 @@ struct PhoneMicView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear { model.stop() }
         .onChange(of: scenePhase) { _, p in
-            if p != .active, model.state != .off { model.stop(note: "Stopped: Orbithread left the screen.") }
+            if p == .background, model.state != .off, !background || model.state == .starting {
+                model.stop(note: "The microphone stopped when you left Orbithread.")
+            }
         }
     }
 
@@ -83,6 +86,7 @@ final class PhoneMicModel: ObservableObject {
     @Published private(set) var level: Float = 0
     private var streamer: MicStreamer?
     private var client: AgentClient?
+    private var disconnect: Task<Void, Never>?
     /// Counts up at every start and stop: a start that was stopped while the PC asked its user goes no further.
     private var attempt = 0
 
@@ -92,32 +96,39 @@ final class PhoneMicModel: ObservableObject {
             return
         }
         error = nil
-        guard await Self.permission() else {
+        state = .starting
+        attempt += 1
+        let mine = attempt
+        await disconnect?.value
+        guard mine == attempt else { return }
+        let allowed = await PhoneAudio.permission()
+        guard mine == attempt else { return }
+        guard allowed else {
+            state = .off
             error = "Allow the microphone for Orbithread in iPhone Settings → Privacy & Security → Microphone."
             return
         }
-        state = .starting
+        guard Features.isOn("phone-mic") else { ended(nil); return }
         client = c
-        attempt += 1
-        let mine = attempt
         do {
             let s = try await c.startMic()
-            guard mine == attempt else { // stopped while the PC was asking its user
-                if state == .off { try? await c.stopMic() }
-                return
+            guard mine == attempt else { return }
+            guard Features.isOn("phone-mic") else { ended(nil); return }
+            try PhoneAudio.shared.begin(.microphone) { [weak self] in
+                self?.stop(note: "The microphone was interrupted.")
             }
             let m = MicStreamer()
             streamer = m
-            m.onLevel = { [weak self] l in self?.level = l }
-            m.onEnd = { [weak self] _ in self?.ended("\(pc) stopped the microphone, or the connection was lost.") }
+            m.onLevel = { [weak self] l in if self?.attempt == mine { self?.level = l } }
+            m.onEnd = { [weak self] _ in
+                guard self?.attempt == mine else { return }
+                self?.ended("The microphone was interrupted or disconnected from \(pc).")
+            }
             try m.start(try c.micUploadRequest(stream: s.stream), pin: c.pin)
             state = .on
         } catch {
             guard mine == attempt else { return }
-            streamer?.stop()
-            streamer = nil
-            state = .off
-            self.error = MicLink.explain(error, pc: pc)
+            ended(MicLink.explain(error, pc: pc))
         }
     }
 
@@ -125,23 +136,16 @@ final class PhoneMicModel: ObservableObject {
     func stop(note: String? = nil) {
         let was = state
         ended(note)
-        if was == .on, let c = client { Task { try? await c.stopMic() } }
+        if was == .on, let c = client { disconnect = Task { try? await c.stopMic() } }
     }
 
     private func ended(_ note: String?) {
         attempt += 1
         streamer?.stop()
+        if streamer != nil { PhoneAudio.shared.end(.microphone) }
         streamer = nil
         state = .off
         level = 0
         if let note { error = note }
-    }
-
-    private static func permission() async -> Bool {
-        switch AVAudioApplication.shared.recordPermission {
-        case .granted: return true
-        case .denied: return false
-        default: return await AVAudioApplication.requestRecordPermission()
-        }
     }
 }

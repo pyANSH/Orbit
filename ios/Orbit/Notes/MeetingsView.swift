@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
 
-/// Meetings (MEET; docs/PROTOCOL.md 49.9): every meeting a PC recorded, newest first by day, searchable. Read-only: it
-/// reads the vault the way Notes does (NotesModel), so it works wherever Notes works. Starting, stopping, writing notes
-/// and reading again stay on the PC.
+/// Record on this iPhone or open a meeting in the PC vault.
 struct MeetingsView: View {
     @Environment(NotesModel.self) private var model
     @State private var query = ""
@@ -13,6 +11,7 @@ struct MeetingsView: View {
         let shown = Meetings.search(all, query)
         let q = query.trimmingCharacters(in: .whitespaces)
         List {
+            RecordingRows()
             if let err = model.error {
                 Section { NoticeRow(err).panelRow() }
             }

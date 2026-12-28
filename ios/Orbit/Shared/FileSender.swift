@@ -47,7 +47,7 @@ struct FileSender {
         }
     }
 
-    private func sendParts(_ up: UploadSession, _ url: URL, name: String, size: Int64, progress: @escaping (Int64) -> Void) async throws -> UploadedFile {
+    func sendParts(_ up: UploadSession, _ url: URL, name: String, size: Int64, progress: @escaping (Int64) -> Void) async throws -> UploadedFile {
         let fh: FileHandle
         do { fh = try FileHandle(forReadingFrom: url) } catch { throw FileSendError.unreadable(name) }
         defer { try? fh.close() }
@@ -61,6 +61,7 @@ struct FileSender {
                 hashed = 0
             }
             while hashed < offset {
+                try Task.checkCancellation()
                 try fh.seek(toOffset: UInt64(hashed))
                 let n = Int(min(Int64(1 << 20), offset - hashed))
                 guard let d = try fh.read(upToCount: n), d.count == n else { throw FileSendError.changed(name) }
