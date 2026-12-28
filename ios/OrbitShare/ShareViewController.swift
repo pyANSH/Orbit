@@ -39,6 +39,108 @@ enum SharedItem {
 final class ShareModel: ObservableObject {
     let snapshot: SharedSnapshot?
     @Published var target: String
+    enum Destination { case inbox, newNote, append }
+    @Published var destination = Destination.inbox
+    @Published var title = ""
+    @Published var path = ""
+    @Published var notes: [VaultEntry] = []
+    @Published var reading = false
+    @Published var lookup = 0
+    @Published private(set) var uploaded = [Int: String]()
+    private var prepared: VaultWriteRequest?
+    var notesOn: Bool { Features.isOn("notes") }
+
+    var canSend: Bool {
+        guard !loading, !sending, !items.isEmpty, snapshot?.agent(target) != nil else { return false }
+        switch destination {
+        case .inbox: return true
+        case .newNote: return Vault.notePath(title, in: "") != nil
+        case .append: return !path.isEmpty && !reading
+        }
+    }
+
+    func listNotes() async {
+        notes = []
+        path = ""
+        error = nil
+        guard destination == .append, let snapshot else { reading = false; return }
+        reading = true
+        defer { if !Task.isCancelled { reading = false } }
+        do {
+            try checkAccess()
+            let client = try await snapshot.reach(target)
+            try Vault.requireNotes()
+            let tree = try await client.vaultTree()
+            try Task.checkCancellation()
+            notes = tree.entries.filter { $0.isNote && $0.checklist?.expired(Date()) != true }
+                .sorted { ($0.mtime ?? 0) > ($1.mtime ?? 0) }
+        } catch {
+            if !Task.isCancelled { self.error = describe(error) }
+        }
+    }
+
+    private func describe(_ error: Error) -> String {
+        if let e = error as? APIError, let status = e.status {
+            return Vault.errorText(status, e.message, pc: snapshot?.agent(target)?.name ?? "Your PC")
+        }
+        return error.localizedDescription
+    }
+
+    private func checkAccess() throws {
+        try Vault.requireNotes()
+        guard Features.isOn("files"), AppGroup.load()?.agent(target) != nil else {
+            throw APIError(message: "Check Files and sending and your paired PCs in Orbithread.", kind: .badAddress)
+        }
+    }
+
+    private func saveNote(_ client: AgentClient) async throws {
+        try checkAccess()
+        guard let to = destination == .append ? path : Vault.notePath(title, in: "") else { return }
+        let existing = destination == .append ? try await client.vaultNote(to) : nil
+        guard existing == nil || (existing?.hash?.isEmpty == false && existing?.content != nil) else {
+            throw APIError(message: "Update Orbithread on the PC to append to notes.", kind: .badAnswer)
+        }
+        var parts = [String]()
+        var before: Int64 = 0
+        for (i, item) in items.enumerated() {
+            try checkAccess()
+            switch item {
+            case .text(let text), .link(let text): parts.append(text)
+            case .file(let url, let name):
+                if uploaded[i] == nil {
+                    status = "Adding \(name)…"
+                    let offset = before
+                    let result = try await client.uploadToVault(url, name: name) { n in
+                        Task { @MainActor [weak self] in self?.sent = offset + n }
+                    }
+                    if case .file(let entry) = result { uploaded[i] = Vault.attachment(entry.path) }
+                }
+                before += try FileSender.size(of: url)
+                if let link = uploaded[i] { parts.append(link) }
+            }
+        }
+        try checkAccess()
+        status = "Saving note…"
+        let content = Vault.appended(parts.joined(separator: "\n"), to: existing?.text ?? "")
+        guard content.utf8.count <= Vault.maxNote else {
+            throw APIError(message: "Notes can be up to 4 MB. Choose a shorter note.", kind: .badAnswer)
+        }
+        if prepared == nil { prepared = VaultWriteRequest(content: content, ifHash: existing?.hash ?? Vault.ifNew) }
+        guard let prepared else { return }
+        if existing?.text == prepared.content { return }
+        do {
+            _ = try await client.vaultWrite(to, content: prepared.content, ifHash: prepared.ifHash)
+        } catch let e as APIError where e.status == 409 {
+            try checkAccess()
+            if try await client.vaultNote(to).text == prepared.content { return }
+            self.prepared = nil
+            throw APIError(message: destination == .append ? "The note changed. Try again to append to the latest version." :
+                "That name is taken. Choose another name.", kind: .badAnswer)
+        }
+    }
+    func destinationChanged() {
+        prepared = nil
+    }
     @Published private(set) var items: [SharedItem] = []
     @Published private(set) var loading = true
     @Published private(set) var sending = false
@@ -56,6 +158,7 @@ final class ShareModel: ObservableObject {
     init(providers: [NSItemProvider], finish: @escaping (Bool) -> Void) {
         self.providers = providers
         self.finish = finish
+        AppGroup.readSwitches()
         let snap = AppGroup.load()
         snapshot = snap
         let agents = snap?.agents ?? []
@@ -156,6 +259,12 @@ final class ShareModel: ObservableObject {
             do {
                 status = "Reaching \(pc.name)…"
                 let client = try await snap.reach(pc.id)
+                if destination != .inbox {
+                    try await saveNote(client)
+                    try? FileManager.default.removeItem(at: Self.inbox)
+                    finish(true)
+                    return
+                }
                 let sender = FileSender(client: client, pcId: pc.id, pcName: pc.name, phoneId: snap.phoneId)
                 for item in items {
                     switch item {
@@ -179,6 +288,10 @@ final class ShareModel: ObservableObject {
             } catch {
                 sending = false
                 status = nil
+                if destination != .inbox {
+                    self.error = (uploaded.isEmpty ? "" : "Uploaded files are in Files. ") + describe(error)
+                    return
+                }
                 self.items = Array(items.dropFirst(done)) // Send again sends only what isn't there yet
                 total = Self.bytes(self.items)
                 self.error = (done > 0 ? "\(done) of \(items.count) sent. " : "") + Transfers.explain(error, pc: pc.name)
@@ -215,8 +328,30 @@ struct ShareSheet: View {
                         Picker("Send to", selection: $model.target) {
                             ForEach(snap.agents) { a in Text(a.name).tag(a.id) }
                         }
-                        .disabled(model.sending)
-                    }
+                        .disabled(model.sending || !model.uploaded.isEmpty)
+                        if model.notesOn {
+                            Picker("Destination", selection: $model.destination) {
+                                Text("Inbox").tag(ShareModel.Destination.inbox)
+                                Text("New note").tag(ShareModel.Destination.newNote)
+                                Text("Append to note").tag(ShareModel.Destination.append)
+                            }
+                            if model.destination == .newNote {
+                                TextField("Note name", text: $model.title)
+                            } else if model.destination == .append {
+                                if model.reading {
+                                    ProgressView("Getting notes…")
+                                } else if model.notes.isEmpty {
+                                    if model.error == nil { Text("No notes yet") }
+                                    Button("Try again") { model.lookup += 1 }
+                                } else {
+                                    Picker("Note", selection: $model.path) {
+                                        Text("Choose a note").tag("")
+                                        ForEach(model.notes) { Text($0.path).tag($0.path) }
+                                    }.pickerStyle(.navigationLink)
+                                }
+                            }
+                        }
+                    }.disabled(model.sending)
                     if model.sending {
                         Section {
                             if model.total > 0 {
@@ -240,11 +375,14 @@ struct ShareSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.cancel() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Send") { model.send() }
-                        .disabled(model.loading || model.sending || model.items.isEmpty || model.snapshot?.agent(model.target) == nil)
+                    Button(model.destination == .inbox ? "Send" : "Save") { model.send() }
+                        .disabled(!model.canSend)
                 }
             }
         }
         .task { await model.load() }
+        .task(id: "\(model.target)/\(model.destination)/\(model.lookup)") { await model.listNotes() }
+        .onChange(of: [model.target, model.title, model.path, String(describing: model.destination)]) { model.destinationChanged() }
+        .interactiveDismissDisabled(model.sending)
     }
 }
