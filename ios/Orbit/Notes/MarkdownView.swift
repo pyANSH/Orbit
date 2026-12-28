@@ -5,15 +5,15 @@ import SwiftUI
 /// view around it decides what a tap does (OpenURLAction). To-dos call `toggle` with their index.
 struct MarkdownView: View {
     let blocks: [MdBlock]
-    let toggle: (Int) -> Void
+    var toggle: ((Int) -> Void)?
     /// A picture of the vault in the text (target as written, caption, Obsidian embed); nil shows it as a link.
     var image: ((String, String, Bool) -> AnyView)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            let taskIndex = Self.taskIndexes(blocks)
-            ForEach(Array(blocks.enumerated()), id: \.offset) { i, b in
-                block(b, task: taskIndex[i])
+            let taskIndex = toggle == nil ? [:] : Self.taskIndexes(blocks)
+            ForEach(blocks.indices, id: \.self) { i in
+                block(blocks[i], task: taskIndex[i])
             }
         }
         .textSelection(.enabled)
@@ -30,12 +30,17 @@ struct MarkdownView: View {
             Text(Self.text(spans))
         case .item(let depth, let marker, let checked, let spans):
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                if let checked, let task {
-                    Button { toggle(task) } label: {
-                        Image(systemName: checked ? "checkmark.square.fill" : "square")
+                if let checked {
+                    let symbol = checked ? "checkmark.square.fill" : "square"
+                    if let task, let toggle {
+                        Button { toggle(task) } label: {
+                            Image(systemName: symbol).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(checked ? "Mark incomplete" : "Mark complete")
+                    } else {
+                        Image(systemName: symbol).accessibilityLabel(checked ? "Done" : "To do")
                     }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(checked ? "Done" : "To do")
                 } else {
                     Text(marker).foregroundStyle(.secondary)
                 }
@@ -71,7 +76,9 @@ struct MarkdownView: View {
             if let image {
                 image(target, alt, wiki)
             } else {
-                Text(Self.text([MdSpan(text: "🖼 " + (alt.isEmpty ? target : alt), link: .picture(target: target, alt: alt, wiki: wiki))]))
+                Label {
+                    Text(Self.text([MdSpan(text: alt.isEmpty ? target : alt, link: .picture(target: target, alt: alt, wiki: wiki))]))
+                } icon: { Image(systemName: "photo") }
             }
         }
     }

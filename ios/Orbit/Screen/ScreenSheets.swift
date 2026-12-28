@@ -34,7 +34,9 @@ struct ScreenSettingsSheet: View {
 
     private func speed(_ label: String, value: Binding<Double>) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label)
+            LabeledContent(label, value: value.wrappedValue.formatted(.percent.precision(.fractionLength(0))))
+                .monospacedDigit()
+                .accessibilityHidden(true)
             Slider(value: value, in: PadSettings.range, step: 0.1) {
                 Text(label)
             } minimumValueLabel: {
@@ -60,6 +62,9 @@ struct WindowPicker: View {
             List {
                 row(symbol: "display", icon: nil, title: "Whole screen", detail: nil, on: model.window == nil) { model.pickWindow(nil) }
                 if let windows {
+                    if windows.isEmpty {
+                        Text("No windows available to share.").foregroundStyle(Palette.muted)
+                    }
                     ForEach(windows) { w in
                         row(symbol: "macwindow", icon: w.icon, title: w.name, detail: w.title == w.name ? nil : w.title, on: model.window?.id == w.id) { model.pickWindow(w) }
                     }
@@ -67,9 +72,10 @@ struct WindowPicker: View {
                     Text(problem).foregroundStyle(.secondary)
                     Button("Load windows again") { Task { await load() } }
                 } else {
-                    HStack { Spacer(); ProgressView(); Spacer() }
+                    WaitingRow("Getting windows…").panelRow()
                 }
             }
+            .panelList()
             .navigationTitle("Share a window")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
@@ -94,22 +100,42 @@ struct WindowPicker: View {
             dismiss()
         } label: {
             HStack(spacing: 12) {
-                Group {
-                    if let icon, let d = Data(base64Encoded: String(icon.dropFirst(22))), let i = UIImage(data: d) {
-                        Image(uiImage: i).resizable().scaledToFit()
-                    } else {
-                        Image(systemName: symbol).foregroundStyle(Color.secondary)
-                    }
-                }
-                .frame(width: 28, height: 28)
+                WindowIcon(symbol: symbol, icon: icon)
+                    .frame(width: Metrics.rowIcon, height: Metrics.rowIcon)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).foregroundStyle(Color.primary).lineLimit(1)
-                    if let detail, !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Color.secondary).lineLimit(1) }
+                    if let detail, !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(Palette.muted).lineLimit(2) }
                 }
                 Spacer()
-                if on { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+                if on { Image(systemName: "checkmark").accessibilityHidden(true) }
             }
+            .frame(minHeight: 44)
+            .contentShape(.rect)
         }
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// Screen statistics change while the picker is open. Decode each window's PNG only when it changes.
+private struct WindowIcon: View {
+    let symbol: String
+    let icon: String?
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFit()
+            } else {
+                Image(systemName: symbol).foregroundStyle(Palette.muted)
+            }
+        }
+        .task(id: icon) {
+            image = nil
+            guard let icon, let bytes = Data(base64Encoded: String(icon.dropFirst(22))),
+                  let ready = await UIImage(data: bytes)?.byPreparingForDisplay(), !Task.isCancelled else { return }
+            image = ready
+        }
     }
 }

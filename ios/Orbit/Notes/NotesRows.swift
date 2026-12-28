@@ -74,24 +74,29 @@ struct VaultFileRow: View {
     private var fileRow: some View {
         Button { fetch { preview = $0 } } label: {
             RowLabel(entry.name, icon: Vault.isImage(entry.path) ? "photo" : "doc", detail: detail) {
-                if let progress { ProgressView(value: progress).frame(width: 60).padding(.trailing, 44) } else { Color.clear.frame(width: 44, height: 1) }
+                if let progress {
+                    ProgressView(value: progress).frame(width: 44).accessibilityLabel("Download")
+                } else {
+                    Color.clear.frame(width: 44, height: 1)
+                }
             }
         }
         .buttonStyle(.plain)
         .accessibilityHint("Opens it")
         .overlay(alignment: .trailing) {
             if progress == nil {
-                Button("Download \(entry.name)", systemImage: "arrow.down.circle") {
+                Button {
                     fetch {
                         try TransferCenter.keep($0)
                         store.toast = "Saved in Files › Orbithread"
                     }
+                } label: {
+                    Image(systemName: "arrow.down.circle").font(.title3)
+                        .frame(width: 44, height: 44).contentShape(.rect)
                 }
-                .labelStyle(.iconOnly)
-                .font(.title3)
+                .accessibilityLabel("Download \(entry.name)")
                 .buttonStyle(.borderless)
-                .frame(width: 44, height: 44)
-                .padding(.trailing, 8)
+                .padding(.trailing, Metrics.margin)
             }
         }
         .quickLookPreview($preview)
@@ -105,8 +110,8 @@ struct VaultFileRow: View {
 
     private func fetch(then use: @escaping @MainActor (URL) throws -> Void) {
         guard progress == nil else { return }
+        progress = 0
         Task {
-            progress = 0
             defer { progress = nil }
             do {
                 try use(try await model.download(entry) { n, total in progress = Double(n) / Double(max(total, 1)) })

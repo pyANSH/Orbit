@@ -50,15 +50,17 @@ private struct PinEditor: View {
         NavigationStack {
             List {
                 if !pins.isEmpty {
-                    Section("Pinned") {
+                    Section {
                         ForEach(pins) { pin in
-                            Label {
-                                Text(pin.title)
-                                Text(pin.destination).font(.caption).foregroundStyle(.secondary)
-                            } icon: { Image(systemName: pin.symbol) }
+                            RowLabel(pin.title, icon: pin.symbol, detail: pin.destination, emphasised: true)
+                                .panelRow()
                         }
                         .onMove { pins.move(fromOffsets: $0, toOffset: $1) }
                         .onDelete { pins.remove(atOffsets: $0) }
+                    } header: {
+                        ListHeading("Pinned") { EditButton().font(.subheadline) }
+                    } footer: {
+                        Text("The first \(QuickMenu.max) enabled shortcuts appear when you hold the app icon.")
                     }
                 }
                 if !store.scenes.isEmpty {
@@ -85,15 +87,15 @@ private struct PinEditor: View {
                 ForEach(store.devices.filter { !store.isPaired($0) && !store.actions(for: $0).isEmpty }) { d in
                     Section(d.name) { actions(d) }
                 }
-                if loading { ProgressView("Checking your PCs…") }
+                if loading { WaitingRow("Checking your PCs…").panelRow() }
                 else {
                     if let error = store.lastError { Text(error).foregroundStyle(.secondary) }
                     Button("Refresh shortcuts") { Task { await load(refresh: true) } }
                 }
             }
+            .panelList()
             .navigationTitle("Shortcuts")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { EditButton() }
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .task { await load(refresh: false) }
@@ -121,7 +123,8 @@ private struct PinEditor: View {
             HStack {
                 Label(pin.title, systemImage: pin.symbol)
                 Spacer()
-                Image(systemName: added ? "checkmark" : "plus")
+                Image(systemName: added ? "checkmark.circle.fill" : "plus.circle")
+                    .foregroundStyle(added ? Palette.live : Palette.text)
             }
             .frame(minHeight: 44)
         }

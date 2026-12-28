@@ -19,9 +19,10 @@ struct AgentSessionsView: View {
             if !index.loaded {
                 WaitingRow("Checking your PCs…").panelRow()
             } else if groups.isEmpty && index.errors.isEmpty {
-                NoticeRow(store.agents.isEmpty ? "Pair a PC to see its sessions." :
-                            "No sessions yet. Set up your agent in Orbithread Settings on your PC, then start a session.",
-                          icon: "terminal").panelRow()
+                ContentUnavailableView("No sessions yet", systemImage: "terminal",
+                                       description: Text(store.agents.isEmpty ? "Pair a PC to see its sessions." :
+                                           "Set up an agent in Orbithread Settings on your PC, then start a session."))
+                    .listRowBackground(Color.clear)
             }
             ForEach(groups, id: \.state) { group in
                 Section {
@@ -32,10 +33,20 @@ struct AgentSessionsView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(row.session.title.isEmpty ? "Agent session" : row.session.title).font(.headline)
                                 if let detail = row.session.detail { Text(detail).lineLimit(3) }
-                                HStack {
-                                    Text(row.pc.name)
-                                    Spacer()
-                                    if let date = IDs.parseDate(row.session.updated) { Text(date, format: .relative(presentation: .named)) }
+                                ViewThatFits(in: .horizontal) {
+                                    HStack {
+                                        Text(row.pc.name).fixedSize()
+                                        Spacer(minLength: 8)
+                                        if let date = IDs.parseDate(row.session.updated) {
+                                            Text(date, format: .relative(presentation: .named)).fixedSize()
+                                        }
+                                    }
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(row.pc.name)
+                                        if let date = IDs.parseDate(row.session.updated) {
+                                            Text(date, format: .relative(presentation: .named))
+                                        }
+                                    }
                                 }
                                 .font(.subheadline).foregroundStyle(Palette.muted)
                             }
@@ -43,7 +54,11 @@ struct AgentSessionsView: View {
                         }
                         .panelRow()
                     }
-                } header: { ListHeading(group.state.rawValue) }
+                } header: {
+                    ListHeading(group.state.rawValue) {
+                        Text(group.rows.count, format: .number).font(.subheadline.monospacedDigit()).foregroundStyle(Palette.muted)
+                    }
+                }
             }
         }
         .panelList()
@@ -68,55 +83,21 @@ struct AgentSessionView: View {
                     Button("Try again") { Task { await model.load(store, pc: pc, id: id) } }
                 }
                 if let page = model.page {
-                    summary(page)
+                    SessionSummary(pc: pc, page: page, model: model)
                     if let problem = model.problem { NoticeRow(problem).panelRow() }
                     messages(page)
                     content(page)
-                    steps(page.session.steps?.items ?? [])
+                    if let steps = page.session.steps?.items, !steps.isEmpty { self.steps(steps) }
                 } else if model.error == nil {
                     WaitingRow("Opening session…").panelRow()
                 }
             }
         }
         .panelList()
-        .navigationTitle(model.page?.session.title ?? "Agent session")
+        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle(model.page.map { $0.session.title.isEmpty ? "Agent session" : $0.session.title } ?? "Agent session")
         .navigationBarTitleDisplayMode(.inline)
         .modifier(SessionRefresh(pc: pc.id, session: id) { await model.load(store, pc: pc, id: id) })
-    }
-
-    private func summary(_ page: SessionPage) -> some View {
-        let draft = store.agentDrafts[pc.id, id]
-        let text = Binding(get: { store.agentDrafts[pc.id, id].text },
-                           set: { store.agentDrafts[pc.id, id] = SessionDraft(text: $0) })
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("\(page.session.status.rawValue) on \(pc.name)").font(.headline)
-            if let branch = page.session.branch { Text(branch).font(.callout.monospaced()) }
-            if let detail = page.session.detail { Text(detail) }
-            if let hint = page.talk?.hint(pc: pc.name) {
-                Text(hint).font(.subheadline).foregroundStyle(Palette.muted)
-            }
-            if draft.previous != nil && !model.busy {
-                Text("No confirmation from \(pc.name). Check your messages before you send again.")
-                    .font(.subheadline).foregroundStyle(Palette.warn)
-            }
-            if page.talk?.can == true {
-                TextField("Write to this session", text: text, axis: .vertical)
-                    .lineLimit(2...6).textFieldStyle(.roundedBorder)
-                if !draft.text.isEmpty, let problem = SessionMessage.problem(draft.text) {
-                    Text(problem).font(.subheadline).foregroundStyle(Palette.warn)
-                }
-                AnswerButton(page.talk?.how == "resume" ? "Continue in background" : "Send message", tone: .main) {
-                    model.change(store, pc: pc)
-                }
-                .disabled(SessionMessage.problem(draft.text) != nil)
-            }
-            if model.busy {
-                ProgressView(page.talk?.ask == true ? "Waiting for \(pc.name)…" : "Updating session…")
-            }
-        }
-        .disabled(model.busy || model.error != nil)
-        .padding(Metrics.margin)
-        .panelRow()
     }
 
     @ViewBuilder private func messages(_ page: SessionPage) -> some View {
@@ -144,8 +125,10 @@ struct AgentSessionView: View {
         if page.content == true {
             let files = page.changes
             let output = page.output
+            if files.isEmpty && output.isEmpty {
+                Text("No file changes or replies yet.").foregroundStyle(Palette.muted).padding(Metrics.margin).panelRow()
+            }
             Section {
-                if files.isEmpty { Text("None yet.").foregroundStyle(Palette.muted) }
                 ForEach(files) { file in
                     NavigationLink {
                         SessionReader(title: file.id, items: file.edits)
@@ -153,9 +136,8 @@ struct AgentSessionView: View {
                         RowLabel(file.id, icon: "doc", detail: file.summary)
                     }.panelRow()
                 }
-            } header: { ListHeading("Files changed") }
+            } header: { if !files.isEmpty { ListHeading("Files changed") } }
             Section {
-                if output.isEmpty { Text("None yet.").foregroundStyle(Palette.muted) }
                 ForEach(output) { item in
                     NavigationLink {
                         SessionReader(title: item.heading, items: [item])
@@ -164,12 +146,12 @@ struct AgentSessionView: View {
                             Text(item.heading).font(.headline).lineLimit(3)
                             if item.failed == true { Text("Failed").foregroundStyle(Palette.warn) }
                             if item.kind == "reply" { Text(String(item.body.prefix(320))).lineLimit(5) }
-                            if let at = IDs.parseDate(item.at) { Text(at, format: .relative(presentation: .named)).foregroundStyle(Palette.muted) }
+                            if let at = IDs.parseDate(item.at) { Text(at, format: .relative(presentation: .named)).font(.subheadline).foregroundStyle(Palette.muted) }
                         }
                         .padding(Metrics.margin)
                     }.panelRow()
                 }
-            } header: { ListHeading("Output and replies") }
+            } header: { if !output.isEmpty { ListHeading("Output and replies") } }
         } else {
             NoticeRow("To see changes and output, turn them on in Orbithread Settings under AI agents on \(pc.name).",
                       icon: "terminal").panelRow()
@@ -178,16 +160,66 @@ struct AgentSessionView: View {
 
     private func steps(_ steps: [AgentSession.Step]) -> some View {
         Section {
-            if steps.isEmpty { Text("None yet.").foregroundStyle(Palette.muted) }
             ForEach(steps.indices.reversed(), id: \.self) { i in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(steps[i].label).font(.headline)
                     if let text = steps[i].text { Text(text) }
-                    if let at = IDs.parseDate(steps[i].at) { Text(at, format: .relative(presentation: .named)).foregroundStyle(Palette.muted) }
+                    if let at = IDs.parseDate(steps[i].at) { Text(at, format: .relative(presentation: .named)).font(.subheadline).foregroundStyle(Palette.muted) }
                 }
                 .padding(Metrics.margin).panelRow()
             }
         } header: { ListHeading("Steps") }
+    }
+}
+
+/// Keep draft edits local to the composer. Grouping file changes and output doesn't depend on the text being typed.
+private struct SessionSummary: View {
+    @EnvironmentObject private var store: Store
+    let pc: PairedAgent
+    let page: SessionPage
+    let model: SessionDetail
+
+    var body: some View {
+        let id = page.session.id
+        let draft = store.agentDrafts[pc.id, id]
+        let text = Binding(get: { store.agentDrafts[pc.id, id].text },
+                           set: { store.agentDrafts[pc.id, id] = SessionDraft(text: $0) })
+        VStack(alignment: .leading, spacing: 12) {
+            Text("\(page.session.status.rawValue) on \(pc.name)").font(.headline)
+            if let branch = page.session.branch, !branch.isEmpty {
+                Label(branch, systemImage: "arrow.triangle.branch")
+                    .font(.subheadline.monospaced()).foregroundStyle(Palette.muted)
+                    .textSelection(.enabled)
+            }
+            if let detail = page.session.detail { Text(detail) }
+            if let hint = page.talk?.hint(pc: pc.name) {
+                Text(hint).font(.subheadline).foregroundStyle(Palette.muted)
+            }
+            if draft.previous != nil && !model.busy {
+                Text("No confirmation from \(pc.name). Check your messages before you send again.")
+                    .font(.subheadline).foregroundStyle(Palette.warn)
+            }
+            if page.talk?.can == true {
+                TextField("Write to this session", text: text, axis: .vertical)
+                    .lineLimit(2...6)
+                    .padding(12)
+                    .background(Palette.raised, in: .rect(cornerRadius: Metrics.tileRadius))
+                let problem = SessionMessage.problem(draft.text)
+                if !draft.text.isEmpty, let problem {
+                    Text(problem).font(.subheadline).foregroundStyle(Palette.warn)
+                }
+                AnswerButton(page.talk?.how == "resume" ? "Continue in background" : "Send message", tone: .main) {
+                    model.change(store, pc: pc)
+                }
+                .disabled(problem != nil)
+            }
+            if model.busy {
+                ProgressView(page.talk?.ask == true ? "Waiting for \(pc.name)…" : "Updating session…")
+            }
+        }
+        .disabled(model.busy || model.error != nil)
+        .padding(Metrics.margin)
+        .panelRow()
     }
 }
 

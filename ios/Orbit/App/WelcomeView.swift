@@ -6,24 +6,28 @@ struct WelcomeView: View {
     let pair: () -> Void
 
     var body: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "circle.circle")
-                .font(.system(size: 64, weight: .light))
-                .foregroundStyle(.secondary)
-            Text("Control your PCs and Macs")
-                .font(.title2.weight(.semibold))
-            Text("Install Orbithread on a Windows PC or Mac. On the PC, open Orbithread, then **Add a phone**, and scan its code here or with this iPhone's Camera, on the same Wi-Fi.")
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-            Button(action: pair) {
-                Text("Connect to your PC")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                DeviceArt(form: .laptop, finish: .silver)
+                    .frame(maxWidth: 240)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityHidden(true)
+                Text("Connect a PC or Mac")
+                    .font(.title.weight(.semibold))
+                Text("Install Orbithread on your computer. Connect both devices to the same Wi-Fi, then choose **Add a phone** on the computer.")
+                    .foregroundStyle(Palette.muted)
+                Button(action: pair) {
+                    Text("Connect to your PC")
+                }
+                .buttonStyle(.primary)
+                Label(Privacy.line, systemImage: "lock")
+                    .font(.footnote)
+                    .foregroundStyle(Palette.muted)
             }
-            .buttonStyle(.primary)
-            Text(Privacy.line)
-                .font(.footnote)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
+            .padding(24)
         }
-        .padding(32)
+        .scrollBounceBehavior(.basedOnSize)
+        .defaultScrollAnchor(.center, for: .alignment)
+        .background(Palette.page)
     }
 }

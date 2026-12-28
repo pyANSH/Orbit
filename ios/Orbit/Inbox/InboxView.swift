@@ -16,6 +16,18 @@ struct InboxView: View {
         let list = InboxList(received: store.inbox.received, files: transfers.arriving, agents: store.inboxAgents, filter: filter, now: Date())
         let showAgents = Features.isOn("agents") && (filter == .everything || filter == .agents)
         List {
+            if filter != .everything {
+                Button { filter = .everything } label: {
+                    HStack(spacing: 8) {
+                        Text(filter.label)
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.muted)
+                    }
+                }
+                .accessibilityLabel("Clear filter, \(filter.label)")
+                .buttonStyle(PillButtonStyle())
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            }
             if showAgents { MorningSections() }
             ForEach(list.questions) { q in
                 Section { QuestionCard(item: q).panelRow() }
@@ -48,12 +60,12 @@ struct InboxView: View {
                             titleVisibility: .visible, presenting: deleting) { item in
             Button("Delete message", role: .destructive) { Task { await store.delete(item) } }
         } message: { _ in
-            Text("It goes from all your devices.")
+            Text("This deletes the message on all your devices.")
         }
         .confirmationDialog("Delete all agents’ messages?", isPresented: $askDeleteAll, titleVisibility: .visible) {
             Button("Delete all", role: .destructive) { Task { await store.clearAgentMessages() } }
         } message: {
-            Text("They go from all your devices. Questions still waiting for you stay.")
+            Text("This deletes messages on all your devices. Unanswered questions stay in your inbox.")
         }
     }
 
@@ -101,7 +113,7 @@ struct InboxView: View {
                                        description: Text("What your PCs send to this iPhone stays here for 30 days."))
                     .listRowBackground(Color.clear)
             } else {
-                ContentUnavailableView("Nothing here", systemImage: "tray").listRowBackground(Color.clear)
+                ContentUnavailableView("No matching messages", systemImage: "tray").listRowBackground(Color.clear)
             }
         }
     }

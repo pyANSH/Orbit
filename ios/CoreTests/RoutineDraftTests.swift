@@ -40,6 +40,18 @@ final class RoutineDraftTests: XCTestCase {
         XCTAssertNil(try rules.draft("b").trigger)
     }
 
+    func testOccupancyChoicesAreMutuallyExclusiveUntilRemoved() {
+        var draft = RoutineDraft()
+        draft.add(.nobody)
+        draft.add(.someone)
+        XCTAssertEqual(draft.conditions.count, 1)
+        XCTAssertEqual(draft.available, [.dark, .coding])
+        draft.removeCondition(0)
+        XCTAssertTrue(draft.available.contains(.someone))
+        draft.add(.someone)
+        XCTAssertFalse(draft.available.contains(.nobody))
+    }
+
     func testNewRoutineAndTriggerChoices() throws {
         let rules = try HomeRules(document)
         var draft = RoutineDraft()

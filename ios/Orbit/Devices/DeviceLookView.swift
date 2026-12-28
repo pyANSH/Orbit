@@ -29,7 +29,7 @@ struct DeviceLookView: View {
                     .disabled(busy)
                 if let problem { Text(problem).font(.subheadline).foregroundStyle(Palette.danger) }
                 if chosen {
-                    Button("Use the drawing instead") { change { try await $0.removeLookPicture(of: other) } }
+                    Button("Use drawing") { change { try await $0.removeLookPicture(of: other) } }
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .disabled(busy)
                 } else if device.isAccessory {
@@ -56,7 +56,7 @@ struct DeviceLookView: View {
                     .disabled(busy)
                 }
                 if let pc = store.lookKeeper(of: device) {
-                    Text("An AI agent on \(pc.name) can set the picture too. Ask it for one of this model.")
+                    Text("You can also ask an AI agent on \(pc.name) to set this picture.")
                         .font(.subheadline).foregroundStyle(Palette.muted).padding(.top, 12)
                 }
             }

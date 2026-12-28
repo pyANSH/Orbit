@@ -10,7 +10,7 @@ struct ActionLockView: View {
         List {
             Section {
                 ForEach(ActionGate.choices, id: \.self) { id in
-                    Toggle(label(id), isOn: Binding(get: { selected.contains(id) }, set: { on in
+                    Toggle(isOn: Binding(get: { selected.contains(id) }, set: { on in
                         checking = true
                         Task {
                             defer { checking = false }
@@ -21,14 +21,20 @@ struct ActionLockView: View {
                                 error = nil
                             } catch { self.error = error.localizedDescription }
                         }
-                    }))
+                    })) {
+                        Label(label(id), systemImage: id == "screen" ? "display" : id == "commands" ? "terminal" : Actions.symbol(id))
+                            .frame(minHeight: 36)
+                    }
                     .disabled(checking)
                 }
+            } header: {
+                ListHeading("Require authentication")
             } footer: {
                 Text("Use Face ID or your passcode before these actions, including in scenes and shortcuts.")
             }
-            if let error { Text(error).foregroundStyle(.secondary) }
+            if let error { NoticeRow(error).panelRow() }
         }
+        .panelList()
         .navigationTitle("Action lock")
     }
 

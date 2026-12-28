@@ -158,22 +158,30 @@ struct CameraView: View {
                     }
                 }
                 if camera.ptz == true && model.playing {
-                    VStack(spacing: 8) {
-                        control("Tilt up", "chevron.up", .up)
-                        HStack(spacing: 16) {
-                            control("Pan left", "chevron.left", .left)
-                            control("Zoom out", "minus.magnifyingglass", .farther)
-                            control("Zoom in", "plus.magnifyingglass", .closer)
-                            control("Pan right", "chevron.right", .right)
+                    HStack(spacing: 32) {
+                        VStack(spacing: 8) {
+                            control("Tilt up", "chevron.up", .up)
+                            HStack(spacing: 64) {
+                                control("Pan left", "chevron.left", .left)
+                                control("Pan right", "chevron.right", .right)
+                            }
+                            control("Tilt down", "chevron.down", .down)
                         }
-                        control("Tilt down", "chevron.down", .down)
+                        VStack(spacing: 16) {
+                            control("Zoom in", "plus.magnifyingglass", .closer)
+                            control("Zoom out", "minus.magnifyingglass", .farther)
+                        }
                     }
+                    .padding(Metrics.margin)
+                    .card()
                 }
                 if let message = model.movingError { Text(message).foregroundStyle(Palette.danger) }
             }
             .padding()
         }
+        .background(Palette.page)
         .navigationTitle(camera.title)
+        .navigationBarTitleDisplayMode(.inline)
         .task(id: phase == .active ? attempt : nil) {
             guard phase == .active else { model.stop(); return }
             await model.watch(camera, pc: device.name) { client }
@@ -203,7 +211,8 @@ private struct CameraButton: View {
         Image(systemName: icon)
             .font(.title2)
             .frame(width: 48, height: 48)
-            .background(pressed ? Color.primary.opacity(0.25) : Color.secondary.opacity(0.12), in: Circle())
+            .background(pressed ? Palette.raised : Palette.action, in: Circle())
+            .overlay(Circle().strokeBorder(Palette.actionEdge))
             .contentShape(Circle())
             .gesture(DragGesture(minimumDistance: 0).updating($pressed) { _, state, _ in state = true })
             .onChange(of: pressed) { _, down in change(down) }

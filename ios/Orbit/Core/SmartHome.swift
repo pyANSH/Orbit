@@ -187,7 +187,7 @@ enum SmartHome {
     }
 
     /// One line under a device's name: its state, or why it can't be reached.
-    static func line(_ d: HomeDevice) -> String {
+    static func line(_ d: HomeDevice, includeBrightness: Bool = true) -> String {
         guard let s = d.state else { return "No state yet" }
         if let e = s.error, !e.trimmingCharacters(in: .whitespaces).isEmpty { return e }
         if s.online != true { return "Offline" }
@@ -217,7 +217,7 @@ enum SmartHome {
                 if let c = s.current { parts.append("now \(n1(c))°") }
             } else {
                 if let on = s.on { parts.append(on ? "On" : "Off") }
-                if s.on == true, let b = s.brightness, kind == light { parts.append("\(b)%") }
+                if includeBrightness, s.on == true, let b = s.brightness, kind == light { parts.append("\(b)%") }
                 if let p = s.power { parts.append("\(n1(p)) W") }
             }
         }

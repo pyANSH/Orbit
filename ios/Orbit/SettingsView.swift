@@ -22,7 +22,7 @@ struct SettingsView: View {
                 OrbitPowerSection()
                 FeaturesSection(open: $openFeature)
                 Section("Paired PCs") {
-                    if store.agents.isEmpty { Text("None yet").foregroundStyle(.secondary) }
+                    if store.agents.isEmpty { Text("No paired computers").foregroundStyle(Palette.muted) }
                     ForEach(store.agents) { a in
                         VStack(alignment: .leading) {
                             Text(a.name)
@@ -37,7 +37,7 @@ struct SettingsView: View {
                 }
                 HomeNetworkSection(home: store.home)
                 Section {
-                    NavigationLink("Action lock") { ActionLockView() }
+                    NavigationLink { ActionLockView() } label: { Label("Action lock", systemImage: "lock") }
                     Button { showPermissions = true } label: { Label("Permissions and privacy", systemImage: "hand.raised") }
                 } header: {
                     Text("Privacy")
@@ -64,7 +64,7 @@ struct SettingsView: View {
                     } message: {
                         Text("Your PCs see this name. Use up to 64 characters or leave it blank for the system name.")
                     }
-                    LabeledContent("Orbithread ID", value: store.phoneId)
+                    LabeledContent("Orbithread ID") { Text(store.phoneId).font(.footnote.monospaced()).textSelection(.enabled) }
                     LabeledContent("Version", value: Store.version)
                 }
                 Section {
@@ -80,6 +80,7 @@ struct SettingsView: View {
                     Text("Copyright © Ayan Shrivastava (@pyANSH) and the Orbithread contributors. Free software under the GNU GPL, version 3 or later, with no warranty.")
                 }
             }
+            .panelList()
             .navigationDestination(item: $openFeature) { id in
                 if let f = SetupTour.step(id, in: SetupFile.steps) { FeaturePageView(step: f) }
             }

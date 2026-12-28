@@ -16,19 +16,22 @@ struct HomeClipsView: View {
 
     var body: some View {
         List {
-            if busy { ProgressView() }
+            if busy && clips == nil { WaitingRow("Loading clips…").panelRow() }
             if let error {
-                Text(error)
+                NoticeRow(error).panelRow()
                 Button("Reload clips") { Task { await load() } }
             }
             if let clips {
-                if clips.isEmpty { Text("No clips on \(device.name).") }
+                if clips.isEmpty && error == nil {
+                    ContentUnavailableView("No clips on \(device.name)", systemImage: "film")
+                        .listRowBackground(Color.clear)
+                }
                 ForEach(clips) { clip in
                     Button { selection = ClipLoader(clip: clip) } label: {
-                        RowLabel(clip.title, icon: "play.circle", detail: clip.details) { RowChevron() }
+                        RowLabel(clip.title, icon: clip.live == true ? "record.circle" : "play.circle", detail: clip.details, emphasised: true) { RowChevron() }
                     }
                     .buttonStyle(.plain)
-                    .listRowInsets(EdgeInsets())
+                    .panelRow()
                     .swipeActions(allowsFullSwipe: false) {
                         if clip.live != true {
                             Button("Delete", systemImage: "trash", role: .destructive) { deleting = clip }
@@ -37,6 +40,8 @@ struct HomeClipsView: View {
                 }
             }
         }
+        .panelList()
+        .navigationBarTitleDisplayMode(.inline)
         .disabled(busy)
         .navigationTitle("Camera clips")
         // Full screen can hide the inline view without popping its navigation destination.
@@ -219,10 +224,10 @@ private struct ClipPlayer: View {
             if let player = loader.player {
                 VideoPlayer(player: player)
             } else if let problem = loader.problem {
-                Text(problem)
-                Button("Try again", action: start).buttonStyle(.bordered)
-            } else { ProgressView() }
-            Text(loader.clip.recorded).foregroundStyle(.secondary)
+                NoticeRow(problem)
+                Button("Try again", action: start).buttonStyle(.primaryInline)
+            } else { ProgressView("Opening clip…") }
+            Text(loader.clip.details).font(.subheadline).foregroundStyle(Palette.muted).padding()
         }
         .navigationTitle(loader.clip.title)
         .onChange(of: phase, initial: true) { _, now in

@@ -43,10 +43,15 @@ struct AccessoryShelfView: View {
             withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { showsAway.toggle() }
         } label: {
             HStack(spacing: 10) {
-                Text("\(items.count) not connected").foregroundStyle(Palette.muted)
+                Text("\(items.count) not connected").foregroundStyle(Palette.muted).layoutPriority(1)
                 Spacer(minLength: 8)
                 if !showsAway {
-                    ForEach(items.prefix(4)) { AccessoryPicture(device: $0.device).frame(width: 28) }
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) {
+                            ForEach(items.prefix(4)) { AccessoryPicture(device: $0.device).frame(width: 28) }
+                        }
+                        EmptyView()
+                    }
                 }
                 Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Palette.muted)
                     .rotationEffect(.degrees(showsAway ? 180 : 0))

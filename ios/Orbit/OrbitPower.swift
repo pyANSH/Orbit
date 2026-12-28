@@ -98,10 +98,12 @@ struct OrbitPowerSection: View {
             if store.orbitOff {
                 Button(OrbitOffText.turnOn) { Task { await store.turnOrbitOn() } }
             } else {
-                Button(OrbitOffText.turnOff, role: .destructive) { askOff = true }
+                Button { askOff = true } label: {
+                    Label(OrbitOffText.turnOff, systemImage: "power").frame(minHeight: 36)
+                }
             }
         } footer: {
-            Text(store.orbitOff ? OrbitOffText.offLine : "Orbithread is on. Turn it off to stop everything on this iPhone.")
+            if store.orbitOff { Text(OrbitOffText.offLine) }
         }
         .confirmationDialog(OrbitOffText.ask, isPresented: $askOff, titleVisibility: .visible) {
             Button(OrbitOffText.turnOff, role: .destructive) { Task { await store.turnOrbitOff() } }
@@ -126,10 +128,16 @@ struct FeaturesSection: View {
                 HStack(spacing: 12) {
                     // The row opens the page; the switch beside it is its own control, each named for VoiceOver.
                     Button { open = f.id } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(f.name).foregroundStyle(.primary)
-                            Text(f.line).font(.caption).foregroundStyle(.secondary)
+                        HStack(spacing: 12) {
+                            Image(systemName: f.symbol).frame(width: 24).accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(f.name).font(.body.weight(.medium))
+                                Text(f.line).font(.footnote).foregroundStyle(Palette.muted)
+                            }
+                            Spacer(minLength: 0)
+                            RowChevron()
                         }
+                        .padding(.vertical, 4)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                     }
@@ -138,12 +146,10 @@ struct FeaturesSection: View {
                     .accessibilityHint("Opens its settings")
                     Toggle(f.name, isOn: FeatureSwitch.binding(f, push: push) { tick += 1 })
                         .labelsHidden()
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                        .accessibilityHidden(true)
                 }
             }
         } header: {
-            Text("Features")
+            ListHeading("Features")
         } footer: {
             Text("Turn off what you don’t use. Its settings are kept for when you turn it back on.")
         }
@@ -191,12 +197,6 @@ struct FeaturePageView: View {
                 PushSettingsSection()
             } else if step.parts.count == 1 {
                 part(step.parts[0], name: step.name, line: step.line)
-                if !Features.isOn(step.parts[0]) || !FeatureExtras.ids.contains(step.parts[0]) {
-                    Section {
-                        Text(Features.isOn(step.parts[0]) ? FeaturePageText.nothingToSet : FeaturePageText.turnOn)
-                            .foregroundStyle(.secondary)
-                    }
-                }
             } else {
                 ForEach(step.parts, id: \.self) { id in
                     if id == "push" {
@@ -208,6 +208,7 @@ struct FeaturePageView: View {
                 }
             }
         }
+        .panelList()
         .id(tick)
         .navigationTitle(step.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -217,16 +218,15 @@ struct FeaturePageView: View {
         Section {
             Toggle(name, isOn: FeatureSwitch.binding(id, push: push) { tick += 1 })
         } footer: {
-            Text(line)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(line)
+                if !Features.isOn(id) && FeatureExtras.ids.contains(id) {
+                    Text("Turn on \(name) to see its settings.")
+                }
+            }
         }
         if Features.isOn(id) && FeatureExtras.ids.contains(id) {
             FeatureExtras(id: id) // Parity/FeatureExtras.swift
         }
     }
-}
-
-/// The words of a feature's page (the same as Android's).
-enum FeaturePageText {
-    static let turnOn = "Turn it on to see its settings."
-    static let nothingToSet = "Nothing to set here: it works by itself while it’s on."
 }

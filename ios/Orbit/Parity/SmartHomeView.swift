@@ -18,45 +18,60 @@ struct SmartHomeView: View {
         List {
             if let error {
                 Section {
-                    Text(error).foregroundStyle(.secondary)
+                    NoticeRow(error).panelRow()
                     Button("Try again") { Task { await load() } }
                 }
             } else if let v = view, v.running != true {
-                Section { Text(v.error ?? "Home isn’t running on \(device.name).").foregroundStyle(.secondary) }
+                Section { NoticeRow(v.error ?? "Home isn’t running on \(device.name).").panelRow() }
             }
-            if view == nil && error == nil { ProgressView() }
+            if view == nil && error == nil { WaitingRow("Loading Home…").panelRow() }
             Section {
                 if device.features?.off?.contains("automation") != true {
-                    NavigationLink { HomeRoutinesView(device: device, home: view) } label: { Label("Routines", systemImage: "clock.arrow.circlepath") }
+                    NavigationLink { HomeRoutinesView(device: device, home: view) } label: {
+                        Label("Routines", systemImage: "clock.arrow.circlepath").frame(minHeight: 36)
+                    }
                 }
-                NavigationLink { HomeClipsView(device: device) } label: { Label("Camera clips", systemImage: "film") }
+                NavigationLink { HomeClipsView(device: device) } label: {
+                    Label("Camera clips", systemImage: "film").frame(minHeight: 36)
+                }
+            } header: {
+                ListHeading(device.name)
             }
             if let v = view {
                 if v.running == true, v.scenes?.isEmpty != false, v.devices?.isEmpty != false, v.cameras?.isEmpty != false {
                     Text("Add devices and cameras in Orbithread on \(device.name).")
                 }
                 if let scenes = v.scenes, !scenes.isEmpty {
-                    Section("Scenes") {
+                    Section {
                         ForEach(scenes) { s in
-                            Button { Task { await runScene(s) } } label: { Label(s.name ?? "Scene", systemImage: "sparkles") }
-                                .disabled(busy.contains("scene/" + s.id))
+                            let running = busy.contains("scene/" + s.id)
+                            Button { Task { await runScene(s) } } label: {
+                                RowLabel(s.name ?? "Scene", icon: "sparkles") {
+                                    if running { ProgressView() } else { Image(systemName: "play.fill").font(.footnote) }
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Run \(s.name ?? "scene")")
+                            .disabled(running)
+                            .panelRow()
                         }
-                    }
+                    } header: { ListHeading("Scenes") }
                 }
                 ForEach(SmartHome.groups(v.devices ?? []), id: \.0) { g in
-                    Section(g.0) {
+                    Section {
                         ForEach(g.1) { d in
                             SmartDeviceLine(d: d, busy: busy.contains(d.id), send: { c in await control(d, c) })
                         }
-                    }
+                    } header: { ListHeading(g.0) }
                 }
                 if let cams = v.cameras, !cams.isEmpty {
-                    Section("Cameras") {
+                    Section {
                         ForEach(cams) { c in SmartCameraLine(device: device, camera: c, client: client, arm: { on in await arm(c, on) }) }
-                    }
+                    } header: { ListHeading("Cameras") }
                 }
             }
         }
+        .panelList()
         .alert("\(askOff?.device.title ?? "This device") is protected", isPresented: Binding(get: { askOff != nil }, set: { if !$0 { askOff = nil } }),
                presenting: askOff) { a in
             Button("Turn off", role: .destructive) {
@@ -90,7 +105,7 @@ struct SmartHomeView: View {
         do {
             let state = try await client.homeState()
             guard reads.isLatest(request) else { return }
-            view = state
+            if view != state { view = state }
             error = nil
         } catch {
             guard reads.isLatest(request), !Task.isCancelled else { return }
@@ -150,8 +165,9 @@ private struct SmartDeviceLine: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(d.title)
-                    Text(SmartHome.line(d)).font(.caption).foregroundStyle(.secondary)
+                    Text(d.title).font(.headline)
+                    Text(SmartHome.line(d, includeBrightness: HomeLevel.brightness.value(d) == nil))
+                        .font(.subheadline).foregroundStyle(Palette.muted)
                 }
                 Spacer()
                 if busy { ProgressView() }
@@ -181,13 +197,17 @@ private struct SmartDeviceLine: View {
             if d.kind == SmartHome.ac, d.state?.on != false, let t = d.state?.target {
                 HStack {
                     Button { Task { await send(HomeCommand(target: SmartHome.nudge(t, up: false))) } } label: { Image(systemName: "minus") }
+                        .accessibilityLabel("Lower temperature")
                     Text(String(format: "%.1f°", t)).monospacedDigit()
                     Button { Task { await send(HomeCommand(target: SmartHome.nudge(t, up: true))) } } label: { Image(systemName: "plus") }
+                        .accessibilityLabel("Raise temperature")
                 }
                 .buttonStyle(.bordered)
             }
         }
+        .padding(.vertical, 4)
         .buttonStyle(.borderless)
+        .disabled(busy)
     }
 }
 
@@ -241,15 +261,14 @@ private struct SmartCameraLine: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(camera.title)
-                    Text(SmartHome.motionLine(camera)).font(.caption).foregroundStyle(.secondary)
+            Text(camera.title).font(.headline)
+            Toggle(isOn: Binding(get: { camera.armed ?? false }, set: { on in Task { await arm(on) } })) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Motion detection")
+                    Text(SmartHome.motionLine(camera)).font(.subheadline).foregroundStyle(Palette.muted)
                 }
-                Spacer()
-                Toggle("Armed", isOn: Binding(get: { camera.armed ?? false }, set: { on in Task { await arm(on) } }))
-                    .fixedSize()
             }
+            .accessibilityLabel("Arm \(camera.title)")
             NavigationLink {
                 CameraView(device: device, camera: camera)
             } label: {
@@ -266,8 +285,11 @@ private struct SmartCameraLine: View {
             }
             if let failed { Text(failed).font(.footnote).foregroundStyle(.orange) }
             if camera.snapshot == true {
-                Button(loading ? "Loading…" : picture == nil ? "Show a picture" : "New picture") { Task { await snap() } }
-                    .disabled(loading)
+                Button(loading ? "Loading…" : picture == nil ? "Show snapshot" : "Refresh snapshot", systemImage: "camera") {
+                    Task { await snap() }
+                }
+                .frame(minHeight: 44)
+                .disabled(loading)
             }
         }
         .buttonStyle(.borderless)

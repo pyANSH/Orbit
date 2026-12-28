@@ -16,6 +16,8 @@ struct NoteView: View {
     private let opened: String
     @State private var renamedTo: String?
     @State private var note: VaultNote?
+    @State private var checklist: Checklist?
+    @State private var blocks = [MdBlock]()
     /// A text written here that isn't on a PC yet (NoteDrafts).
     @State private var draft: NoteDraft?
     @State private var savingTicks = false
@@ -40,8 +42,8 @@ struct NoteView: View {
         .refreshable { await load(refresh: true) }
         .onChange(of: model.slots[path]?.version) { old, version in
             guard !editing, !savingTicks else { return }
-            if version != nil { note = try? model.local(path)?.note }
-            else if old != nil { note = nil; error = "This note moved or was deleted." }
+            if version != nil { display(try? model.local(path)?.note) }
+            else if old != nil { display(nil); error = "This note moved or was deleted." }
         }
         .task(id: path) { await load(refresh: true) }
         .task { await model.ensureLoaded() } // its pictures and links are found in the list of files
@@ -71,7 +73,7 @@ struct NoteView: View {
         }
         .sheet(isPresented: $editing, onDismiss: { Task { await load() } }) {
             if let note {
-                NoteEditor(note: note) { saved in self.note = saved }
+                NoteEditor(note: note) { saved in display(saved) }
             }
         }
         .alert("Rename", isPresented: $renaming) {
@@ -91,7 +93,7 @@ struct NoteView: View {
                 Task { if let note, await model.delete(note) { dismiss() } }
             }
         } message: {
-            Text("To the vault's trash on your PCs")
+            Text("This moves the note to the vault's trash on your PCs.")
         }
         .quickLookPreview($preview)
         .pageSheet(editing || preview != nil) {
@@ -109,12 +111,12 @@ struct NoteView: View {
                 Section {
                     Label("Your last changes to this note aren’t saved yet.", systemImage: "exclamationmark.triangle")
                         .font(.subheadline).foregroundStyle(Palette.warn)
-                    Button("Go on editing") { editing = true }
+                    Button("Continue editing") { editing = true }
                 }
             }
-            if let list = Checklist(note.text) {
+            if let list = checklist {
                 ChecklistPage(list: list, busy: savingTicks, change: change, remove: {
-                    Task { if await model.delete(note) { dismiss() } }
+                    confirmDelete = true
                 }, picture: { t, alt, wiki in
                     AnyView(NotePictureView(path: picturePath(t, wiki: wiki), alt: alt))
                 })
@@ -141,10 +143,10 @@ struct NoteView: View {
             }
         }
         Section {
-            if Markdown.body(note.text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text("This note is empty. Tap the pencil to write.").foregroundStyle(.secondary)
+            if blocks.isEmpty {
+                Button("Write in this note", systemImage: "pencil") { editing = true }
             } else {
-                MarkdownView(blocks: Markdown.parse(note.text), toggle: { i in toggle(i) }, image: { t, alt, wiki in
+                MarkdownView(blocks: blocks, toggle: { i in toggle(i) }, image: { t, alt, wiki in
                     AnyView(NotePictureView(path: picturePath(t, wiki: wiki), alt: alt))
                 })
                     .environment(\.openURL, OpenURLAction { url in open(url) })
@@ -176,12 +178,21 @@ struct NoteView: View {
         }
     }
 
+    /// Parse once per text change. Sheet, sync and progress updates can all redraw the same note.
+    private func display(_ value: VaultNote?) {
+        if value?.text != note?.text {
+            checklist = value.flatMap { Checklist($0.text) }
+            blocks = checklist == nil ? value.map { Markdown.parse($0.text) } ?? [] : []
+        }
+        note = value
+    }
+
     private func change(_ edit: VaultOperation) async -> Bool {
-        guard let note, !savingTicks, let text = Checklist(note.text)?.applying(edit) else { return false }
+        guard let note, !savingTicks, let text = checklist?.applying(edit) else { return false }
         savingTicks = true
         defer { savingTicks = false }
         do {
-            self.note = try await model.save(path, content: text, ifHash: note.hash ?? "", edit: edit)
+            display(try await model.save(path, content: text, ifHash: note.hash ?? "", edit: edit))
             return true
         } catch {
             store.toast = model.text(error)
@@ -232,12 +243,12 @@ struct NoteView: View {
             try await model.restore()
             guard !editing, !savingTicks, path == openedPath else { return }
             if let cached = try model.local(openedPath) {
-                note = cached.note
+                display(cached.note)
                 error = nil
             }
             let n = try await model.note(openedPath, refresh: refresh)
             guard !editing, !savingTicks, path == openedPath, !Task.isCancelled else { return }
-            note = n
+            display(n)
             error = nil
         } catch {
             if Task.isCancelled || editing || path != openedPath { return }
@@ -252,7 +263,7 @@ struct NoteView: View {
         Task {
             defer { savingTicks = false }
             do {
-                note = try await model.save(n.path, content: edit.text, ifHash: n.hash ?? "", edit: edit.operation)
+                display(try await model.save(n.path, content: edit.text, ifHash: n.hash ?? "", edit: edit.operation))
             } catch { store.toast = model.text(error) }
         }
     }

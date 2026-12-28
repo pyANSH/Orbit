@@ -6,7 +6,6 @@ struct NotesHome: View {
     @EnvironmentObject private var store: Store
     @Environment(NotesModel.self) private var model
     @State private var importing = false
-    @State private var adding = false
     @State private var naming = false
 
     var body: some View {
@@ -16,6 +15,7 @@ struct NotesHome: View {
             if q.isEmpty { page } else { results(q) }
         }
         .panelList()
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Notes")
         .searchable(text: $model.query, prompt: "Search notes and files")
         .refreshable { await model.load() }
@@ -40,29 +40,7 @@ struct NotesHome: View {
     }
 
     @ViewBuilder private var page: some View {
-        @Bindable var model = model
-        Section {
-            VStack(alignment: .leading, spacing: 12) {
-                TextField("Write down a thought, a link or a to-do", text: $model.thought, axis: .vertical).lineLimit(1...6)
-                if !model.thought.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Button {
-                        Task {
-                            adding = true
-                            await model.capture()
-                            adding = false
-                        }
-                    } label: {
-                        Text("Add to today’s note").fontWeight(.medium)
-                            .opacity(adding ? 0 : 1)
-                            .overlay { if adding { ProgressView().tint(Tokens.accentText) } }
-                    }
-                    .buttonStyle(.primary)
-                    .disabled(adding)
-                }
-            }
-            .padding(Metrics.margin)
-            .panelRow()
-        }
+        Section { QuickCapture() }
         NoteRecovery()
         if model.pending > 0 || model.error != nil {
             Section {
@@ -71,8 +49,12 @@ struct NotesHome: View {
                         .padding(Metrics.margin).panelRow()
                 }
                 if let err = model.error { NoticeRow(err).panelRow() }
-                Button("Sync now") { Task { await model.load() } }
-                    .disabled(model.loading).padding(Metrics.margin).panelRow()
+                Button { Task { await model.load() } } label: {
+                    RowLabel(model.loading ? "Syncing…" : "Sync now", icon: "arrow.triangle.2.circlepath") {
+                        if model.loading { ProgressView() }
+                    }
+                }
+                .disabled(model.loading).panelRow()
             }
         }
         if !model.checklists.isEmpty {
@@ -122,6 +104,37 @@ struct NotesHome: View {
             }
             ForEach(found) { NotesEntryRow(entry: $0).panelRow() }
         }
+    }
+}
+
+/// Keep typing independent of the recent notes and meeting lists.
+private struct QuickCapture: View {
+    @Environment(NotesModel.self) private var model
+    @State private var adding = false
+
+    var body: some View {
+        @Bindable var model = model
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("Add to today's note", text: $model.thought, axis: .vertical)
+                .lineLimit(1...6).frame(minHeight: 44)
+            if !model.thought.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Button {
+                    Task {
+                        adding = true
+                        await model.capture()
+                        adding = false
+                    }
+                } label: {
+                    Text("Add to today’s note").fontWeight(.medium)
+                        .opacity(adding ? 0 : 1)
+                        .overlay { if adding { ProgressView().tint(Tokens.accentText) } }
+                }
+                .buttonStyle(.primary)
+                .disabled(adding)
+            }
+        }
+        .padding(Metrics.margin)
+        .panelRow()
     }
 }
 

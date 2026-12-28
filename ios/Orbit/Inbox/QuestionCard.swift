@@ -94,11 +94,10 @@ struct AnswerButton: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .foregroundStyle(tone == .main ? Tokens.accentText : tone == .refuse ? Palette.danger : Palette.text)
-                .background(tone == .main ? Tokens.accent : ground.tile, in: .rect(cornerRadius: 22))
+                .foregroundStyle(!enabled ? Palette.muted : tone == .main ? Tokens.accentText : tone == .refuse ? Palette.danger : Palette.text)
+                .background(enabled && tone == .main ? Tokens.accent : ground.tile, in: .rect(cornerRadius: 22))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .opacity(enabled ? 1 : 0.5)
     }
 }

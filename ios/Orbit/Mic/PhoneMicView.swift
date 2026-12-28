@@ -10,53 +10,53 @@ struct PhoneMicView: View {
     @EnvironmentObject var store: Store
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("backgroundMicrophone") private var background = false
-    @StateObject private var model = PhoneMicModel()
+    @State private var model = PhoneMicModel()
 
     init(device: Device) {
         self.device = device
     }
 
     var body: some View {
-        List {
-            Section {
-                VStack(spacing: 16) {
-                    Image(systemName: model.state == .on ? "mic.fill" : "mic.slash")
-                        .font(.system(size: 44, weight: .semibold))
-                        .foregroundStyle(model.state == .on ? Color.white : Color.secondary)
-                        .frame(width: 96, height: 96)
-                        .background(Circle().fill(model.state == .on ? Color.red : Color.secondary.opacity(0.15)))
-                        .scaleEffect(model.state == .on ? 1 + CGFloat(model.level) * 0.12 : 1)
-                        .animation(.easeOut(duration: 0.1), value: model.level)
-                        .accessibilityHidden(true)
-                    Text(headline).font(.headline).multilineTextAlignment(.center)
-                    Button(role: model.state == .on ? .destructive : nil) {
-                        if model.state == .off {
-                            Task { await model.start(client(), pc: device.name) }
-                        } else {
-                            model.stop()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Panel {
+                    RowLabel(device.name, icon: device.symbol, detail: headline, emphasised: true) {
+                        if model.state == .starting { ProgressView() }
+                        if model.state == .on {
+                            Image(systemName: "mic.fill").foregroundStyle(Palette.danger).accessibilityHidden(true)
                         }
-                    } label: {
-                        Text(model.state == .on ? "Stop" : model.state == .starting ? "Starting…" : "Use as microphone")
                     }
-                    .buttonStyle(model.state == .on ? .primaryStop : .primary)
-                    .disabled(model.state == .starting)
+                    if model.state == .on { MicrophoneLevel(model: model) }
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
+                if let error = model.error { NoticeRow(error) }
+                Button(role: model.state == .on ? .destructive : nil) {
+                    if model.state == .off {
+                        Task { await model.start(client(), pc: device.name) }
+                    } else {
+                        model.stop()
+                    }
+                } label: {
+                    Label(model.state == .on ? "Stop microphone" : model.state == .starting ? "Connecting…" : "Start microphone",
+                          systemImage: model.state == .on ? "stop.fill" : "mic.fill")
+                }
+                .buttonStyle(model.state == .on ? .primaryStop : .primary)
+                .disabled(model.state == .starting)
+                Panel {
+                    Toggle("Keep microphone on in background", isOn: $background)
+                        .padding(Metrics.margin)
+                }
+                Text(background ? "The PC can hear you while this iPhone is locked or you use another app. Go back to disconnect." :
+                         "The microphone stops when you leave this screen or switch apps.")
+                    .font(.footnote).foregroundStyle(Palette.muted)
+                    .padding(.horizontal, 4)
+                Label("Choose “CABLE Output” as the microphone in your PC app. The PC may ask you to allow the connection.",
+                      systemImage: "info.circle")
+                    .font(.subheadline).foregroundStyle(Palette.muted)
+                    .padding(.horizontal, 4)
             }
-            if let e = model.error {
-                Section { Text(e).font(.footnote) }
-            }
-            Section {
-                Text("On \(device.name), choose “CABLE Output” as the microphone in your call or recording app. \(device.name) may ask before it lets this iPhone in.")
-                    .font(.footnote).foregroundStyle(.secondary)
-                Toggle("Keep sending sound in the background", isOn: $background)
-                Text(background ? "The PC can hear you while the iPhone is locked or you use another app. Tap Stop or go back to disconnect." :
-                         "The microphone stops when you leave this screen or Orbithread.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
+            .padding(Metrics.margin)
         }
-        .navigationTitle("Use as microphone")
+        .navigationTitle("iPhone microphone")
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear { model.stop() }
         .onChange(of: scenePhase) { _, p in
@@ -68,22 +68,35 @@ struct PhoneMicView: View {
 
     private var headline: String {
         switch model.state {
-        case .off: return "This iPhone isn’t sending sound"
-        case .starting: return "Waiting for \(device.name)…"
-        case .on: return "On: \(device.name) hears this iPhone"
+        case .off: return "Microphone off"
+        case .starting: return "Waiting for approval…"
+        case .on: return "Sending audio from this iPhone"
         }
     }
 
     private func client() -> AgentClient? { store.agent(device.id).map { store.client($0) } }
 }
 
-@MainActor
-final class PhoneMicModel: ObservableObject {
+/// Only the meter reads the input level, which changes ten times a second.
+private struct MicrophoneLevel: View {
+    let model: PhoneMicModel
+
+    var body: some View {
+        ProgressView(value: model.level, total: 1)
+            .tint(Palette.danger)
+            .padding(.horizontal, Metrics.margin)
+            .padding(.bottom, Metrics.margin)
+            .accessibilityLabel("Microphone level")
+    }
+}
+
+@MainActor @Observable
+final class PhoneMicModel {
     enum State { case off, starting, on }
 
-    @Published private(set) var state = State.off
-    @Published private(set) var error: String?
-    @Published private(set) var level: Float = 0
+    private(set) var state = State.off
+    private(set) var error: String?
+    private(set) var level: Float = 0
     private var streamer: MicStreamer?
     private var client: AgentClient?
     private var disconnect: Task<Void, Never>?

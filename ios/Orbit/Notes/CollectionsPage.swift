@@ -14,7 +14,11 @@ struct CollectionsPage: View {
                 NoticeRow(error + " You can still read saved notes in All notes and files.").panelRow()
                 Button("Try again") { attempt += 1 }
             } else if let items {
-                if items.isEmpty { Text(kind == .databases ? "No databases yet" : "No bases yet") }
+                if items.isEmpty {
+                    ContentUnavailableView(kind == .databases ? "No databases yet" : "No bases yet",
+                                           systemImage: kind == .databases ? "tablecells" : "rectangle.3.group")
+                        .listRowBackground(Color.clear)
+                }
                 ForEach(items) { item in
                     NotesLink(route: .collection(kind, item)) {
                         RowLabel(item.label, icon: kind == .databases ? "tablecells" : "rectangle.3.group",
@@ -58,17 +62,23 @@ struct CollectionPage: View {
                 if views.count > 1 {
                     Picker("View", selection: $view) {
                         ForEach(views.indices, id: \.self) { i in Text(views[i].label).tag(i) }
-                    }.pickerStyle(.menu)
+                    }
+                    .pickerStyle(.menu)
+                    .buttonStyle(PillButtonStyle())
                 }
                 if let error {
-                    NoticeRow(error)
-                    Button("Try again") { attempt += 1 }.frame(minHeight: 44)
+                    Panel {
+                        NoticeRow(error)
+                        Button("Try again") { attempt += 1 }.buttonStyle(PillButtonStyle())
+                            .padding(.horizontal, Metrics.margin).padding(.bottom, 8)
+                    }
                 } else if let rows {
                     if let issue = result?.issues.first {
                         NoticeRow("Couldn't evaluate \(issue.expr ?? "an expression"). \(issue.error)")
                     }
                     if rows.isEmpty {
-                        if filter.isEmpty { Text("No rows yet") } else { ContentUnavailableView.search(text: filter) }
+                        if filter.isEmpty { ContentUnavailableView("No rows yet", systemImage: "tablecells") }
+                        else { ContentUnavailableView.search(text: filter) }
                     } else if let result {
                         if let total = result.total, total > rows.count {
                             Text("Showing \(rows.count) of \(total) notes").foregroundStyle(.secondary)
@@ -96,9 +106,10 @@ struct CollectionPage: View {
 
     private func read() async {
         error = nil
-        rows = nil
         do {
             if !filter.isEmpty { try await Task.sleep(for: .milliseconds(250)) }
+            try Task.checkCancellation()
+            rows = nil
             let client = try model.client()
             if kind == .databases {
                 let found = try await client.vaultQuery(item.path, text: filter)
@@ -121,6 +132,7 @@ private struct BaseRows: View {
 
     var body: some View {
         let sections = result.sections
+        let columns = result.shown
         switch result.view?.type {
         case "board":
             ScrollView(.horizontal) {
@@ -128,38 +140,48 @@ private struct BaseRows: View {
                     ForEach(sections.indices, id: \.self) { i in
                         LazyVStack(alignment: .leading, spacing: 8) {
                             heading(sections[i].label)
-                            ForEach(sections[i].rows) { card($0) }
+                            ForEach(sections[i].rows) { card($0, columns: columns) }
                         }.frame(width: max(240, width))
                     }
                 }
             }
         case "cards":
             LazyVGrid(columns: [GridItem(.adaptive(minimum: width), spacing: 8)], alignment: .leading, spacing: 8) {
-                ForEach(result.rows) { card($0) }
+                ForEach(result.rows) { card($0, columns: columns) }
             }
         case "calendar":
             ForEach(sections.indices, id: \.self) { i in
                 heading(sections[i].label)
-                ForEach(sections[i].rows) { card($0) }
+                ForEach(sections[i].rows) { card($0, columns: columns) }
             }
         default:
             ScrollView(.horizontal) {
                 LazyVStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
                         cell("Name")
-                        ForEach(result.shown) { cell($0.label) }
-                    }.font(.headline)
+                        ForEach(columns) { cell($0.label) }
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .padding(12)
+                    .card(radius: Metrics.tileRadius)
                     ForEach(sections.indices, id: \.self) { i in
                         heading(sections[i].label)
                         ForEach(sections[i].rows) { row in
                             NotesLink(route: .note(row.path)) {
-                                HStack(spacing: 8) {
-                                    cell(row.label)
-                                    ForEach(result.shown) { cell($0.text(row.value($0.id))) }
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    cell(row.label).fontWeight(.medium)
+                                    ForEach(columns) { column in
+                                        let value = column.text(row.value(column.id))
+                                        cell(value).foregroundStyle(Palette.muted)
+                                            .accessibilityLabel(column.label)
+                                            .accessibilityValue(value)
+                                            .accessibilityHidden(value.isEmpty)
+                                    }
                                 }
+                                .multilineTextAlignment(.leading)
+                                .padding(.horizontal, 12)
                                 .frame(minHeight: 44).contentShape(.rect)
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel(row.label + ". " + row.summary(result.shown))
+                                .accessibilityElement(children: .combine)
                             }
                             Divider()
                         }
@@ -177,18 +199,21 @@ private struct BaseRows: View {
         Text(text).frame(width: width, alignment: .leading)
     }
 
-    private func card(_ row: VaultRow) -> some View {
+    private func card(_ row: VaultRow, columns: [VaultBase.Column]) -> some View {
         NotesLink(route: .note(row.path)) {
             Panel {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(row.label).font(.headline)
-                    ForEach(result.shown) { column in
+                    ForEach(columns) { column in
                         let value = column.text(row.value(column.id))
                         if !value.isEmpty {
                             Text("\(column.label): \(value)").font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
-                }.padding(12).frame(minHeight: 44, alignment: .leading)
+                }
+                .multilineTextAlignment(.leading)
+                .padding(12)
+                .frame(minHeight: 44, alignment: .leading)
             }.contentShape(.rect)
         }
     }

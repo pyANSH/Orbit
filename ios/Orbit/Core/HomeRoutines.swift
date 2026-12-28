@@ -6,6 +6,9 @@ struct HomeRoutine: Identifiable {
     let name: String
     let enabled: Bool
     let trigger: String
+    let stepCount: Int?
+    let triggerType: String
+    let triggerDevice: String?
 
     init?(_ item: Any) {
         guard let rule = item as? [String: Any], let id = rule["id"] as? String, !id.isEmpty else { return nil }
@@ -16,6 +19,9 @@ struct HomeRoutine: Identifiable {
         let type = when?["type"] as? String ?? ""
         let kind = when?["kind"] as? String ?? ""
         let percent = when?["percent"] as? Int
+        triggerType = type
+        triggerDevice = when?["device"] as? String
+        stepCount = (rule["actions"] as? [Any])?.count
         switch type {
         case "leave_home": trigger = "When I leave home"
         case "arrive_home": trigger = "When I get home"

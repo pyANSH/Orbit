@@ -24,7 +24,7 @@ struct PairView: View {
             Form {
                 Section {
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("On your PC, open Orbithread, then **Add a phone**. Scan the code it shows, with both on the same Wi-Fi. No account needed.")
+                        Text("On the same Wi-Fi, scan the code under **Add a phone** in Orbithread on your computer. You can also use the iPhone Camera app.")
                         Button { showScan = true } label: { Label("Scan the QR code", systemImage: "qrcode.viewfinder") }
                             .buttonStyle(.primary)
                     }
@@ -53,7 +53,7 @@ struct PairView: View {
                     }
                     .disabled(!ready)
                 } header: {
-                    Text("Away from home, with Tailscale")
+                    Text("Connect with Tailscale")
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
                         if let error {
@@ -63,6 +63,8 @@ struct PairView: View {
                     }
                 }
             }
+            .panelList()
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Connect to your PC")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

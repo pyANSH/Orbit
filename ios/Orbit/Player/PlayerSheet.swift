@@ -34,7 +34,7 @@ struct PlayerSheet: View {
     }
 
     private func content(_ d: Device, _ m: Media) -> some View {
-        VStack(spacing: 24) {
+        VStack(spacing: 16) {
             Cover(device: d, media: m, size: 200)
             VStack(spacing: 4) {
                 Text(m.heading).font(.title2.weight(.semibold))
@@ -55,13 +55,13 @@ struct PlayerSheet: View {
             Button {
                 outputs = d
             } label: {
-                Label(m.output ?? "Sound output", systemImage: "hifispeaker")
-                    .frame(minHeight: 44)
+                RowLabel(m.output.flatMap { $0.isEmpty ? nil : $0 } ?? "Sound output", icon: "hifispeaker", detail: source(d, m)) {
+                    RowChevron()
+                }
+                .background(Palette.onGlass, in: .rect(cornerRadius: Metrics.tileRadius))
             }
+            .buttonStyle(.plain)
             .accessibilityHint("Choose sound output on \(d.name)")
-            Label(source(d, m), systemImage: d.symbol)
-                .font(.subheadline)
-                .foregroundStyle(Palette.muted)
         }
         .frame(maxWidth: .infinity)
     }

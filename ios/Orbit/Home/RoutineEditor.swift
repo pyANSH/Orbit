@@ -17,15 +17,31 @@ struct RoutineEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Name") {
-                    TextField(draft.trigger?.label ?? "Routine name", text: $draft.name)
+                Section {
+                    TextField(draft.trigger == nil ? "Required" : "Optional", text: $draft.name)
+                        .font(.headline)
                         .accessibilityLabel("Routine name")
-                    if draft.hasOtherFields { Text("Other settings: Set on the PC").foregroundStyle(Palette.muted) }
+                        .submitLabel(.done)
+                } header: {
+                    Text("Routine name").textCase(nil)
+                } footer: {
+                    if draft.hasOtherFields { Text("Other settings stay as you set them on the PC.") }
                 }
-                Section("When") { trigger }
-                Section("Only if") { conditions }
-                Section("Steps") { steps }
-                if let problem = draft.problem { Text(problem).foregroundStyle(Palette.muted) }
+                Section { trigger } header: { ListHeading("When") }
+                Section { conditions } header: { ListHeading("Only if") } footer: {
+                    if draft.conditions.count > 1 { Text("All conditions must match.") }
+                }
+                Section { steps } header: {
+                    ListHeading("Steps") {
+                        if !draft.steps.isEmpty {
+                            Text("\(draft.steps.count) of 20").font(.caption).foregroundStyle(Palette.muted)
+                        }
+                    }
+                } footer: {
+                    if draft.dirty, let problem = draft.problem {
+                        Text(problem).foregroundStyle(Palette.muted)
+                    }
+                }
                 if !draft.isNew {
                     Button("Delete routine", role: .destructive) { delete = true }
                         .confirmationDialog("Delete this routine from \(pc)?", isPresented: $delete, titleVisibility: .visible) {
@@ -34,6 +50,7 @@ struct RoutineEditor: View {
                         }
                 }
             }
+            .panelList()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(draft.isNew ? "New routine" : "Edit routine")
             .navigationBarTitleDisplayMode(.inline)
@@ -68,9 +85,19 @@ struct RoutineEditor: View {
 
     @ViewBuilder private var trigger: some View {
         if let current = draft.trigger {
-            Picker("Trigger", selection: Binding(get: { current }, set: { draft.choose($0) })) {
-                ForEach(RoutineTrigger.allCases, id: \.self) { Text($0.label).tag($0) }
+            Menu {
+                Picker("Trigger", selection: Binding(get: { current }, set: { draft.choose($0) })) {
+                    ForEach(RoutineTrigger.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+            } label: {
+                HStack {
+                    Text(current.label).multilineTextAlignment(.leading)
+                    Spacer()
+                    Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(Palette.muted)
+                }
+                .frame(minHeight: 36)
             }
+            .accessibilityHint("Choose when the routine runs")
             if current != .arrive && current != .leave {
                 let targets = current.targets(home)
                 Picker("Device", selection: Binding(get: { draft.target }, set: {
@@ -106,9 +133,10 @@ struct RoutineEditor: View {
             let title = draft.conditionLabel(index)
             row(title: title) { draft.removeCondition(index) }
         }
-        if !draft.available.isEmpty {
+        let available = draft.available
+        if !available.isEmpty {
             Menu("Add condition", systemImage: "plus") {
-                ForEach(draft.available, id: \.self) { condition in
+                ForEach(available, id: \.self) { condition in
                     Button(condition.label) { draft.add(condition) }
                 }
             }
@@ -122,18 +150,24 @@ struct RoutineEditor: View {
             row(title: title, step: index) { draft.removeStep(index, home: home) }
         }
         if draft.canAddStep {
-            Menu("Add step", systemImage: "plus") {
+            Menu(draft.steps.isEmpty ? "Add first step" : "Add step", systemImage: "plus") {
                 ForEach(RoutineStep.Kind.allCases.filter { $0.offered(home) }) { kind in
-                    Button(kind.label) { adding = kind }
+                    Button(kind.label, systemImage: kind.symbol) { adding = kind }
                 }
             }
         }
     }
 
     private func row(title: String?, step: Int? = nil, remove: @escaping () -> Void) -> some View {
-        HStack {
+        HStack(spacing: 8) {
+            if let step {
+                Text("\(step + 1)").monospacedDigit().font(.subheadline.weight(.medium))
+                    .frame(minWidth: 28, minHeight: 28)
+                    .background(Palette.raised, in: Circle())
+                    .accessibilityLabel("Step \(step + 1)")
+            }
             Text(title ?? "Set on the PC").foregroundStyle(title == nil ? Palette.muted : Palette.text)
-            Spacer()
+            Spacer(minLength: 0)
             if let step, step > 0 {
                 Button { draft.moveUp(step) } label: {
                     Image(systemName: "arrow.up").frame(width: 44, height: 44)
@@ -164,6 +198,19 @@ struct RoutineEditor: View {
     }
 }
 
+private extension RoutineStep.Kind {
+    var symbol: String {
+        switch self {
+        case .camera: "video"
+        case .sensor: "sensor"
+        case .device: "power"
+        case .scene: "play"
+        case .wait: "timer"
+        case .notify: "bell"
+        }
+    }
+}
+
 private struct AddRoutineStep: View {
     @State var step: RoutineStep
     let home: HomeState?
@@ -189,14 +236,24 @@ private struct AddRoutineStep: View {
                         Text(step.kind == .device ? "Turn off" : "Disarm").tag(false)
                     }
                 case .wait:
-                    TextField("Seconds", text: $step.text).keyboardType(.numberPad)
-                    Text("Enter 1 to 3600 seconds.").foregroundStyle(Palette.muted)
+                    Section {
+                        TextField("Seconds", text: $step.text).keyboardType(.numberPad)
+                    } footer: {
+                        Text("Enter 1 to 3,600 seconds.")
+                    }
                 case .notify:
-                    TextField("Notification text", text: $step.text, axis: .vertical)
-                    Text("\(step.text.unicodeScalars.count) of 200 characters").foregroundStyle(Palette.muted)
+                    Section {
+                        TextField("Notification text", text: $step.text, axis: .vertical).lineLimit(3...8)
+                    } footer: {
+                        let count = step.text.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count
+                        Text("\(count) of 200 characters").monospacedDigit()
+                            .foregroundStyle(count > 200 ? Palette.danger : Palette.muted)
+                    }
                 case .scene: EmptyView()
                 }
             }
+            .panelList()
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(step.kind.label)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

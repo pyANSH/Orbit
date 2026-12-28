@@ -16,32 +16,61 @@ struct ListenView: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                if player.starting { ProgressView("Waiting for \(device.name)…") }
-                if player.playing {
-                    Button(player.muted ? "Unmute PC" : "Mute PC") { player.changeMute() }
-                        .disabled(player.changing)
-                } else {
-                    Toggle("Low data", isOn: $low).disabled(player.starting)
-                    Toggle("Mute PC while listening", isOn: Binding(get: { !noMute }, set: { noMute = !$0 }))
-                        .disabled(player.starting)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Panel {
+                    RowLabel(device.name, icon: device.symbol, detail: status, emphasised: true) {
+                        if player.starting { ProgressView() }
+                        if player.playing {
+                            Image(systemName: "headphones").foregroundStyle(Palette.live).accessibilityHidden(true)
+                        }
+                    }
                 }
+                if let problem = player.problem { NoticeRow(problem) }
                 if player.playing || player.starting {
-                    Button("Stop listening", systemImage: "stop.fill", role: .destructive) { player.stop() }
+                    Button(player.starting ? "Cancel connection" : "Stop listening", systemImage: "stop.fill", role: .destructive) {
+                        player.stop()
+                    }
+                    .buttonStyle(.primaryStop)
                 } else {
-                    Button("Listen to \(device.name)", systemImage: "headphones") {
+                    Button("Start listening", systemImage: "headphones") {
                         guard let agent = store.agent(device.id) else { player.problem = "Pair this PC first."; return }
                         player.start(store.client(agent), device: device, low: low)
                     }
+                    .buttonStyle(.primary)
                 }
-            } footer: {
-                Text("Sound continues when you lock this iPhone or switch apps. Stop on the Lock Screen or go back to disconnect.")
+                Panel {
+                    if player.playing {
+                        Button { player.changeMute() } label: {
+                            RowLabel(player.muted ? "Unmute PC" : "Mute PC", icon: player.muted ? "speaker.wave.2" : "speaker.slash") {
+                                if player.changing { ProgressView() }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(player.changing)
+                    } else {
+                        Toggle("Mute PC while listening", isOn: Binding(get: { !noMute }, set: { noMute = !$0 }))
+                            .padding(Metrics.margin)
+                        Divider().padding(.leading, Metrics.margin)
+                        Toggle("Use less data", isOn: $low).padding(Metrics.margin)
+                    }
+                }
+                .disabled(player.starting)
+                Text("Audio continues when you lock this iPhone or switch apps. Stop on the Lock Screen or go back to disconnect.")
+                    .font(.footnote).foregroundStyle(Palette.muted)
+                    .padding(.horizontal, 4)
             }
-            if let problem = player.problem { Text(problem) }
+            .padding(Metrics.margin)
         }
         .navigationTitle("Listen to PC")
+        .navigationBarTitleDisplayMode(.inline)
         .onDisappear { player.stop() }
+    }
+
+    private var status: String {
+        if player.starting { return "Connecting…" }
+        if player.playing { return player.muted ? "Playing on this iPhone only" : "Playing on this iPhone and PC" }
+        return "Play this PC’s audio on your iPhone"
     }
 }
 

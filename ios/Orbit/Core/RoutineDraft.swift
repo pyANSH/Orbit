@@ -213,8 +213,14 @@ struct RoutineDraft: Identifiable {
 
     var available: [RoutineCondition] {
         guard readableList("conditions"), conditions.count < 8 else { return [] }
+        let used = Set(conditions.compactMap { ($0 as? [String: Any])?["type"] as? String })
         return RoutineCondition.allCases.filter { kind in
-            !conditions.contains { ($0 as? [String: Any])?["type"] as? String == kind.rawValue }
+            // All conditions must match. The two occupancy checks are mutually exclusive.
+            switch kind {
+            case .someone, .nobody:
+                return !used.contains(RoutineCondition.someone.rawValue) && !used.contains(RoutineCondition.nobody.rawValue)
+            default: return !used.contains(kind.rawValue)
+            }
         }
     }
 

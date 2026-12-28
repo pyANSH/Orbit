@@ -114,7 +114,7 @@ private struct PlainDeviceRows: View {
                 }
                 if pc != nil && looks { RowDivider() }
                 if looks {
-                    NavigationLink(value: DeviceOffer.Link.look) { RowLabel("Change its picture", icon: "photo") { RowChevron() } }
+                    NavigationLink(value: DeviceOffer.Link.look) { RowLabel("Change device picture", icon: "photo") { RowChevron() } }
                         .buttonStyle(.plain)
                 }
             }

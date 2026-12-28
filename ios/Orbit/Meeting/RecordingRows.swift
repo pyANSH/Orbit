@@ -19,13 +19,32 @@ struct RecordingRows: View {
             if let problem = queue.problem { NoticeRow(problem).panelRow() }
             ForEach(queue.jobs) { job in
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(job.label).font(.headline)
-                    Text(Date(timeIntervalSince1970: Double(job.started) / 1000), format: .dateTime.day().month().hour().minute())
-                        .font(.subheadline).foregroundStyle(Palette.muted)
-                    if queue.sending == job.id && job.receipt == nil {
+                    let sending = queue.sending == job.id && job.receipt == nil
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(job.label).font(.headline)
+                            Text(Date(timeIntervalSince1970: Double(job.started) / 1000), format: .dateTime.day().month().hour().minute())
+                                .font(.subheadline).foregroundStyle(Palette.muted)
+                        }
+                        Spacer(minLength: 0)
+                        if !sending {
+                            Menu {
+                                Button(job.receipt == nil ? "Delete recording" : "Remove from list", systemImage: "trash", role: .destructive) {
+                                    deleting = job
+                                }
+                            } label: {
+                                Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(.rect)
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("More options for \(job.label)")
+                        }
+                    }
+                    if sending {
                         ProgressView("Sending to \(job.pcName)", value: queue.progress)
                     } else {
                         Text(job.status)
+                            .font(.subheadline)
+                            .foregroundStyle(job.state == .failed ? Palette.warn : Palette.text)
                         if job.notes == true && job.pc != notes.pcId && store.agent(job.pc) != nil {
                             Button("Show meetings on \(job.pcName)") { notes.choose(job.pc) }.frame(minHeight: 44)
                         }
@@ -35,12 +54,9 @@ struct RecordingRows: View {
                                 Button("Send without a routine") { queue.retry(job, withoutRoutine: true) }.frame(minHeight: 44)
                             }
                         }
-                        Button(job.receipt == nil ? "Delete recording" : "Remove from list", role: .destructive) {
-                            deleting = job
-                        }.frame(minHeight: 44)
                     }
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(PillButtonStyle())
                 .padding(Metrics.margin)
                 .panelRow()
             }

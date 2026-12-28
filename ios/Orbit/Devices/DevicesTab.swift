@@ -34,7 +34,12 @@ struct DevicesTab: View {
             if store.devices.isEmpty {
                 empty
             } else if shown.isEmpty {
-                Text("All your devices are hidden.").foregroundStyle(Palette.muted).padding(4)
+                Panel {
+                    Button { router.sheet = .arrangeDevices } label: {
+                        RowLabel("All devices are hidden", icon: "eye.slash", detail: "Choose which devices to show") { RowChevron() }
+                    }
+                    .buttonStyle(.plain)
+                }
             }
             if !scenes.isEmpty { ScenesSection(scenes: scenes) }
             SetupSection()
@@ -44,14 +49,23 @@ struct DevicesTab: View {
 
     @ViewBuilder private var empty: some View {
         if store.refreshing {
-            HStack(spacing: 12) {
-                ProgressView()
-                Text("Checking your devices…")
+            WaitingRow("Checking your devices…")
+        } else if store.agents.isEmpty {
+            Panel {
+                Button { router.sheet = .pair } label: {
+                    RowLabel("Pair a PC", icon: "qrcode.viewfinder", detail: "Scan the code in Orbithread on your PC", emphasised: true) {
+                        RowChevron()
+                    }
+                }
+                .buttonStyle(.plain)
             }
-            .padding(4)
-            .accessibilityElement(children: .combine)
         } else {
-            Text("No devices to show yet. Pull down to check again.").foregroundStyle(Palette.muted).padding(4)
+            Panel {
+                Button { Task { await store.refresh(force: true) } } label: {
+                    RowLabel("Check again", icon: "arrow.clockwise", detail: "No devices found")
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 

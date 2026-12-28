@@ -40,7 +40,8 @@ struct PCControls: View {
                 }
             }
             .scrollPosition($position)
-            .scrollDisabled(!up)
+            .scrollDisabled(!up && !plain)
+            .scrollBounceBehavior(.basedOnSize)
             .toolbarVisibility(.hidden, for: .navigationBar)
             .navigationDestination(for: DeviceOffer.Link.self) { link in
                 if let d = store.devices.first(where: { $0.id == id }) { page(link, d) }

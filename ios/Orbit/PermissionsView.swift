@@ -37,10 +37,10 @@ struct PermissionsView: View {
                 }
                 Section("Asked only when you use them") {
                     PermissionRow(icon: "camera", title: "Camera",
-                                  why: "To scan the pairing code your PC shows, and as a PC’s camera when that PC asks and you allow it.",
+                                  why: "Scan a pairing code or use this iPhone as a webcam when you approve a PC's request.",
                                   state: cameraState)
                     PermissionRow(icon: "wifi", title: "Local Network",
-                                  why: "To reach your PCs over your home Wi-Fi. Asked the first time Orbithread connects there.",
+                                  why: "Connect to PCs on your Wi-Fi. iOS asks the first time you connect.",
                                   state: .init(store.home.enabled ? "Home network on" : "Home network off"))
                     MicPushPermissionRows()
                     if Features.isOn("clipboard") {
@@ -62,9 +62,10 @@ struct PermissionsView: View {
                         .font(.subheadline)
                     if !firstRun { Button("Open Orbithread in iPhone Settings") { openSettings() } }
                 } header: {
-                    Text("No other permissions")
+                    Text("Other permissions")
                 }
             }
+            .panelList()
             // Always in reach: the list is longer than the screen.
             .safeAreaBar(edge: .bottom) {
                 if firstRun {
@@ -197,6 +198,7 @@ struct PrivacyDetailsView: View {
                     }
                 }
             }
+            .panelList()
             .navigationTitle("What leaves this device")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

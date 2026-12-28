@@ -63,8 +63,7 @@ struct DeviceGrid: View {
     let groups: [DeviceArrangement.Group]
 
     var body: some View {
-        let tiles = groups.map(\.device).filter { DeviceForm.of(kind: $0.kind, look: nil) != nil }
-        let rows = groups.map(\.device).filter { !tiles.contains($0) }
+        let (tiles, rows) = splitDevices()
         let accessories = groups.flatMap(\.accessories)
         if !tiles.isEmpty {
             Columns(count: typeSize.isAccessibilitySize ? 1 : 2, spacing: Metrics.gap, rowSpacing: Metrics.gap) {
@@ -73,5 +72,16 @@ struct DeviceGrid: View {
         }
         if !rows.isEmpty { Panel { PanelRows(items: rows) { DeviceListRow(device: $0) } } }
         if !accessories.isEmpty { Panel { AccessoryShelfView(devices: accessories) } }
+    }
+
+    /// Preserve arrangement order without comparing every device to every tile, including its media.
+    private func splitDevices() -> ([Device], [Device]) {
+        var tiles: [Device] = [], rows: [Device] = []
+        for group in groups {
+            let device = group.device
+            if DeviceForm.of(kind: device.kind, look: nil) != nil { tiles.append(device) }
+            else { rows.append(device) }
+        }
+        return (tiles, rows)
     }
 }

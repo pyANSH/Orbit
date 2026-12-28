@@ -15,6 +15,23 @@ final class HomeParityTests: XCTestCase {
         AgentClient(host: "100.101.102.103", port: 17800, token: "test", transport: t, tailscaleUp: { true })
     }
 
+    func testRoutineListKeepsTheCameraAndCountsEvenUnknownSteps() throws {
+        let rules = try HomeRules(Data(#"""
+        {"rules":[{"id":"entry","name":"Lights","trigger":{"type":"camera_motion","device":"door"},
+          "actions":[{"type":"wait","delaySec":2},{"type":"future"}]}]}
+        """#.utf8))
+        let row = try XCTUnwrap(rules.rows.first)
+        XCTAssertEqual(row.triggerDevice, "door")
+        XCTAssertEqual(row.triggerType, "camera_motion")
+        XCTAssertEqual(row.stepCount, 2)
+    }
+
+    func testLightStatusWhenBrightnessHasItsOwnSlider() {
+        let lamp = HomeDevice(id: "lamp", kind: "light", state: HomeDeviceState(online: true, on: true, brightness: 60, power: 7))
+        XCTAssertEqual(SmartHome.line(lamp, includeBrightness: false), "On · 7 W")
+        XCTAssertEqual(SmartHome.line(lamp), "On · 60% · 7 W")
+    }
+
     func testPresence() throws {
         let now = Date(timeIntervalSince1970: 300)
         for home in [false, true] {

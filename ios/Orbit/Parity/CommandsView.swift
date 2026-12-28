@@ -12,17 +12,23 @@ struct CommandsView: View {
     @State private var loaded = false
     @State private var confirm: PhoneCommand?
     @State private var run: CommandRun?
+    @State private var starting: String?
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         List {
             if let error {
-                Section { Text(error).foregroundStyle(.secondary) }
+                Section {
+                    NoticeRow(error).panelRow()
+                    Button("Try again") { Task { await load() } }
+                }
+            } else if !loaded {
+                WaitingRow("Loading commands…").panelRow()
             }
             if loaded && list.isEmpty && error == nil {
-                Section {
-                    Text("No commands for phones on \(device.name). Save one in Orbithread on \(device.name), Settings → Commands, and turn on Phones can run this.")
-                        .foregroundStyle(.secondary)
-                }
+                ContentUnavailableView("No commands available", systemImage: "terminal", description:
+                    Text("On \(device.name), open Commands in Orbithread settings. Save a command and turn on “Phones can run this”."))
+                    .listRowBackground(Color.clear)
             }
             if !list.isEmpty {
                 Section {
@@ -31,33 +37,38 @@ struct CommandsView: View {
                             if c.isRunning, let id = c.last?.id { Task { await open(id) } } // mine: its output
                             else if c.oneTap == true { start(c) } else { confirm = c }
                         } label: {
-                            HStack {
-                                Image(systemName: c.isRunning ? "hourglass" : "terminal")
-                                    .frame(width: 28)
-                                    .foregroundStyle(Palette.text)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(c.title).foregroundStyle(.primary)
-                                    Text(RunCommands.line(c.last)).font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
+                            RowLabel(c.title, icon: "terminal", detail: RunCommands.line(c.last), emphasised: true) {
+                                if starting == c.id { ProgressView() }
+                                else if c.isRunning { Image(systemName: "hourglass") }
+                                else { Image(systemName: "play.fill").font(.footnote) }
                             }
                         }
-                        .disabled(c.isRunning && c.last?.mine != true)
+                        .buttonStyle(.plain)
+                        .accessibilityHint(c.isRunning ? "View output" : c.oneTap == true ? "Runs immediately" : "Asks before running")
+                        .disabled(starting != nil || (c.isRunning && c.last?.mine != true))
+                        .panelRow()
                         .swipeActions {
                             if c.last?.mine == true, let id = c.last?.id {
                                 Button("Output") { Task { await open(id) } }.tint(.gray)
                             }
                         }
                     }
+                } header: {
+                    ListHeading(device.name)
                 } footer: {
-                    Text(asks ? "\(device.name) asks on its screen before each run." : "Only commands marked for phones on \(device.name) are here.")
+                    if asks { Text("Approve each run on \(device.name).") }
+                    if list.contains(where: { $0.last?.mine == true }) {
+                        Text("Swipe left on a command to see its last output.")
+                    }
                 }
             }
         }
+        .panelList()
         .navigationTitle("Commands")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
-        .task {
+        .task(id: phase) {
+            guard phase == .active else { return }
             while !Task.isCancelled {
                 await load()
                 try? await Task.sleep(nanoseconds: 15_000_000_000)
@@ -78,18 +89,23 @@ struct CommandsView: View {
         guard let client else { error = "Pair \(device.name) with this iPhone first."; return }
         do {
             let r = try await client.commands()
-            list = r.commands ?? []
+            guard !Task.isCancelled else { return }
+            let commands = r.commands ?? []
+            if list != commands { list = commands }
             asks = r.ask ?? false
             error = nil
         } catch {
+            guard !Task.isCancelled else { return }
             self.error = RunCommands.explain(error, pc: device.name)
         }
         loaded = true
     }
 
     private func start(_ c: PhoneCommand) {
-        guard let client else { return }
+        guard let client, starting == nil else { return }
+        starting = c.id
         Task {
+            defer { starting = nil }
             do {
                 run = try await ActionAuthentication.gate.startCommand(c.id, on: client)
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -128,10 +144,17 @@ struct RunSheet: View {
                     if !gone { Text(RunCommands.line(run)).font(.subheadline).foregroundStyle(.secondary) }
                     if let trouble { Text(trouble).font(.subheadline).foregroundStyle(.orange) }
                     if let e = run.error, !e.isEmpty { Text(e).foregroundStyle(.red) }
-                    Text((run.output ?? "").isEmpty ? "Nothing printed yet." : run.output!)
-                        .font(.system(.footnote, design: .monospaced))
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let output = run.output, !output.isEmpty {
+                        Text(verbatim: output)
+                            .font(.system(.footnote, design: .monospaced))
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(Metrics.margin)
+                            .card(Palette.raised, radius: Metrics.tileRadius)
+                    } else {
+                        Text(run.isRunning && !gone ? "Waiting for output…" : "No output")
+                            .foregroundStyle(Palette.muted)
+                    }
                     if run.cut == true { Text("Only the last 64 KB are shown.").font(.caption).foregroundStyle(.secondary) }
                 }
                 .padding()

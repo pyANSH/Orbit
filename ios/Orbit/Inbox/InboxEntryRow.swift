@@ -27,19 +27,30 @@ struct InboxRowFace: View {
     let time: Date
     let unread: Bool
     var lines = 2
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        RowLabel(title, icon: icon, detail: detail, emphasised: unread) {
-            VStack(alignment: .trailing, spacing: 6) {
-                if time != .distantPast { Text(time, style: .time).font(.subheadline).foregroundStyle(Palette.muted) }
-                Circle().fill(Palette.live).frame(width: 8, height: 8).opacity(unread ? 1 : 0)
+        VStack(alignment: .leading, spacing: 0) {
+            RowLabel(title, icon: icon, detail: detail, emphasised: unread) {
+                if !typeSize.isAccessibilitySize {
+                    VStack(alignment: .trailing, spacing: 8) { metadata }
+                        .lineLimit(1).fixedSize()
+                }
             }
-            .lineLimit(1)
-            .fixedSize()
+            .lineLimit(lines)
+            if typeSize.isAccessibilitySize && (time != .distantPast || unread) {
+                HStack(spacing: 8) { metadata }
+                    .padding(.leading, Metrics.margin + Metrics.rowIcon + 12)
+                    .padding(.bottom, 12)
+            }
         }
-        .lineLimit(lines)
         .accessibilityElement(children: .combine)
         .accessibilityValue(unread ? "Unread" : "")
+    }
+
+    @ViewBuilder private var metadata: some View {
+        if time != .distantPast { Text(time, style: .time).font(.subheadline).foregroundStyle(Palette.muted) }
+        if unread { Circle().fill(Palette.live).frame(width: 8, height: 8).accessibilityHidden(true) }
     }
 }
 

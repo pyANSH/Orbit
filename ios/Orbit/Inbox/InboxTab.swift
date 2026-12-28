@@ -7,7 +7,11 @@ struct InboxTab: View {
 
     /// Unread items and open questions; `files`: the rows of files that wait for the user.
     static func unread(_ store: Store, files: Int) -> Int {
-        InboxList(received: store.inbox.received, files: [], agents: store.inboxAgents, now: Date()).unread + files
+        // The tab bar needs a count, not the Inbox page's sorted groups and formatted day labels.
+        let now = Date()
+        let received = store.inbox.received.count { !$0.read }
+        let agents = store.inboxAgents.count { $0.msg.isUnread || $0.msg.canAnswer(now) }
+        return received + agents + files
     }
 
     var body: some View {

@@ -18,7 +18,7 @@ struct ArrangeDevicesView: View {
                     Section {
                         Picker("Main PC", selection: Binding(get: { pcs.contains { $0.id == now.main } ? now.main : nil },
                                                              set: { id in arrangement.change { $0.setMain(id) } })) {
-                            Text("The first one that is on").tag(String?.none)
+                            Text("First online PC").tag(String?.none)
                             ForEach(pcs) { Text($0.name).tag(String?.some($0.id)) }
                         }
                     }
@@ -48,6 +48,13 @@ struct ArrangeDevicesView: View {
                             }
                         }
                     }
+                }
+            }
+            .panelList()
+            .overlay {
+                if groups.isEmpty && store.scenes.isEmpty {
+                    ContentUnavailableView("No devices to arrange", systemImage: "desktopcomputer",
+                                           description: store.agents.isEmpty ? Text("Pair a PC to choose what appears in Devices.") : nil)
                 }
             }
             // Always movable: the handles are the point of this page.

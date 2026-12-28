@@ -46,15 +46,23 @@ struct AgentForm: View {
             let q = questions[i]
             Panel {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("\(i + 1). \(q.question)").font(.headline).accessibilityAddTraits(.isHeader)
+                    Text(questions.count > 1 ? "\(i + 1). \(q.question)" : q.question)
+                        .font(.headline).accessibilityAddTraits(.isHeader)
                     if let details = q.details { Text(AgentMessageView.markdown(details)).textSelection(.enabled) }
                     if editable {
                         ForEach(q.options ?? [], id: \.self) { option in
                             let selected = draft.picked[i] == option
                             Button { draft.pick(option, at: i) } label: {
-                                Label(option, systemImage: selected ? "checkmark.circle.fill" : "circle")
-                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                    .contentShape(.rect)
+                                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(selected ? Palette.text : Palette.muted).accessibilityHidden(true)
+                                    Text(option).multilineTextAlignment(.leading)
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .background(selected ? Palette.raised : Color.clear, in: .rect(cornerRadius: Metrics.tileRadius))
+                                .contentShape(.rect)
                             }
                             .buttonStyle(.plain)
                             .accessibilityAddTraits(selected ? .isSelected : [])
@@ -62,7 +70,9 @@ struct AgentForm: View {
                         if q.takesText {
                             TextField(q.options?.isEmpty == false ? "Or write your own answer" : "Your answer",
                                       text: Binding(get: { draft.typed[i] ?? "" }, set: { draft.write($0, at: i) }), axis: .vertical)
-                                .lineLimit(1...6).textFieldStyle(.roundedBorder)
+                                .lineLimit(1...6)
+                                .padding(12)
+                                .background(Palette.raised, in: .rect(cornerRadius: Metrics.tileRadius))
                                 .accessibilityLabel("Answer to question \(i + 1)")
                             if values[i].utf8.count > 4096 { Text("Shorten this answer.").foregroundStyle(Palette.warn) }
                         }
@@ -79,8 +89,14 @@ struct AgentForm: View {
             if editable && item.msg.canAnswer(Date()) { store.agentDrafts[item.id] = value }
         }
         if editable {
-            AnswerButton(left > 0 ? "\(left) of \(questions.count) still to answer" :
-                            (questions.count == 1 ? "Send answer" : "Send \(questions.count) answers"), tone: .main) {
+            if questions.count > 1 {
+                ProgressView(value: Double(questions.count - left), total: Double(questions.count)) {
+                    Text("\(questions.count - left) of \(questions.count) answered")
+                        .font(.subheadline.monospacedDigit()).foregroundStyle(Palette.muted)
+                }
+                .padding(.vertical, 4)
+            }
+            AnswerButton(questions.count == 1 ? "Send answer" : "Send \(questions.count) answers", tone: .main) {
                 send(values)
             }
             .disabled(left > 0)

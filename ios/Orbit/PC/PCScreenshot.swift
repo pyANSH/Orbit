@@ -22,15 +22,19 @@ struct PCScreenshot: View {
         ScrollView {
             VStack(spacing: 16) {
                 if captured {
-                    Text("Stop recording or mirroring this iPhone to see the screenshot.")
+                    NoticeRow("Stop recording or mirroring this iPhone to see the screenshot.", icon: "eye.slash")
                 } else if phase == .active && !store.orbitOff && Features.isOn("screen") {
                     switch shot {
                     case .ready, .waiting:
-                        ProgressView("Waiting for \(device.name)…")
+                        Panel {
+                            RowLabel(device.name, icon: device.symbol, detail: "Waiting for the screenshot…", emphasised: true) {
+                                ProgressView()
+                            }
+                        }
                         Text("Someone at the PC may need to allow the screenshot.")
                             .font(.subheadline).foregroundStyle(Palette.muted)
                     case .failed(let problem):
-                        Text(problem)
+                        NoticeRow(problem)
                         Button("Try again") {
                             shot = .ready
                             attempt += 1
@@ -39,6 +43,8 @@ struct PCScreenshot: View {
                     case .preview(let image, let data):
                         preview(image, data)
                     }
+                } else if phase == .active {
+                    NoticeRow("Screen control is off.")
                 }
             }
             .padding(Metrics.margin)
@@ -58,10 +64,11 @@ struct PCScreenshot: View {
             do {
                 let data = try await ActionAuthentication.gate.screenshot(on: store.client(a))
                 guard !Task.isCancelled, case .waiting = shot else { return }
-                guard let image = UIImage(data: data) else {
+                guard let image = await UIImage(data: data)?.byPreparingForDisplay() else {
                     shot = .failed("Couldn't read the screenshot from \(device.name).")
                     return
                 }
+                guard !Task.isCancelled, case .waiting = shot else { return }
                 shot = .preview(image, data)
             } catch {
                 guard !Task.isCancelled, case .waiting = shot else { return }
@@ -81,30 +88,29 @@ struct PCScreenshot: View {
         picture.resizable().scaledToFit()
             .accessibilityLabel("Screenshot of \(device.name)")
             .privacySensitive()
+        Button {
+            saving = true
+            Task { await save(data) }
+        } label: {
+            if saving { ProgressView("Saving…").tint(Tokens.accentText) }
+            else { Label(saved ? "Saved to Photos" : "Save to Photos", systemImage: saved ? "checkmark" : "photo") }
+        }
+        .buttonStyle(.primary)
+        .disabled(saving || saved)
+        if let saveError { NoticeRow(saveError) }
         Panel {
             Button {
                 UIPasteboard.general.image = image
                 store.toast = "Screenshot copied"
             } label: {
-                RowLabel("Copy", icon: "doc.on.doc")
+                RowLabel("Copy screenshot", icon: "doc.on.doc")
             }
             RowDivider()
             ShareLink(item: picture, preview: SharePreview("Screenshot of \(device.name)", image: picture)) {
-                RowLabel("Share", icon: "square.and.arrow.up")
+                RowLabel("Share screenshot", icon: "square.and.arrow.up")
             }
-            RowDivider()
-            Button {
-                saving = true
-                Task { await save(data) }
-            } label: {
-                RowLabel(saved ? "Saved to Photos" : "Save to Photos", icon: saved ? "checkmark" : "photo") {
-                    if saving { ProgressView() }
-                }
-            }
-            .disabled(saving || saved)
         }
         .buttonStyle(.plain)
-        if let saveError { Text(saveError).font(.subheadline) }
     }
 
     private func save(_ data: Data) async {
@@ -120,7 +126,6 @@ struct PCScreenshot: View {
                 PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
             }
             saved = true
-            store.toast = "Saved to Photos"
         } catch {
             saveError = error.localizedDescription
         }

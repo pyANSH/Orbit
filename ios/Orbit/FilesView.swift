@@ -26,7 +26,7 @@ struct FilesView: View {
                         Label("Send files to \(pc.name)", systemImage: "square.and.arrow.up")
                     }
                 } footer: {
-                    Text("Pick one or more in Files. Big files go in parts and go on after a dropped connection, while Orbithread is open.")
+                    Text("Keep Orbithread open. Large transfers resume when the connection returns.")
                 }
                 let mine = transfers.jobs(for: pc.id)
                 let sending = mine.filter { $0.direction == .send }
@@ -54,10 +54,10 @@ struct FilesView: View {
                     Label("Show received files", systemImage: "folder")
                 }
             } footer: {
-                Text("Files your PCs send are saved in Files › On My iPhone › Orbithread while Orbithread is open. Up to 25 MB they're saved at once; bigger ones wait for Save.")
+                Text("Find received files in On My iPhone › Orbithread. Tap Save for files over 25 MB.")
             }
         }
-        .listStyle(.insetGrouped)
+        .panelList()
         .navigationTitle("Files")
         .fileImporter(isPresented: $picking, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             guard let pc else { return }
@@ -93,7 +93,7 @@ struct TransferRow: View {
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.subheadline.weight(.medium)).lineLimit(1).truncationMode(.middle)
-                    Text(status).font(.caption).foregroundStyle(isFailed ? .orange : .secondary).lineLimit(3)
+                    Text(status).font(.caption).foregroundStyle(isFailed ? Palette.warn : Palette.muted)
                 }
                 Spacer(minLength: 0)
             }
@@ -119,7 +119,8 @@ struct TransferRow: View {
                 }
             }
             .buttonStyle(.borderless)
-            .font(.footnote.weight(.medium))
+            .font(.subheadline.weight(.medium))
+            .controlSize(.large)
         }
         .padding(.vertical, 2)
     }

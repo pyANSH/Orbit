@@ -14,7 +14,7 @@ enum SetupFile {
 
     /// The parts on now, read on the main actor so Core's checks get a plain (nonisolated) closure.
     @MainActor static func onParts() -> Set<String> { Set(steps.flatMap(\.parts).filter { partOn($0) }) }
-    @MainActor static func isOn(_ s: SetupTour.Step) -> Bool { let on = onParts(); return SetupTour.isOn(s, partOn: { on.contains($0) }) }
+    @MainActor static func isOn(_ s: SetupTour.Step) -> Bool { SetupTour.isOn(s) { partOn($0) } }
 
     @MainActor static func count() -> SetupCount { let on = onParts(); return SetupTour.count(steps, partOn: { on.contains($0) }) }
 

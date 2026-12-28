@@ -46,12 +46,13 @@ struct AgentMessageView: View {
 
     var body: some View {
         // Once a question runs out its buttons go, also while the PC can't be asked.
-        TimelineView(.periodic(from: .now, by: 5)) { t in
+        let deadline = msg.isOpen && !gone ? msg.expiresAt : nil
+        TimelineView(.explicit([Date.distantPast, deadline].compactMap { $0 })) { _ in
             PanelPage {
                 about
                 if !gone { AgentMessageLinks(item: item) }
                 if let c = msg.command, !c.isEmpty {
-                    SectionHeading("It wants to run")
+                    SectionHeading("Requested command")
                     Panel { Text(c).font(.callout.monospaced()).textSelection(.enabled).padding(Metrics.margin) }
                 }
                 if let details = msg.isForm ? msg.details : msg.body, !details.isEmpty {
@@ -63,14 +64,15 @@ struct AgentMessageView: View {
                 } else if gone {
                     Panel { NoticeRow("\(item.agentName) doesn’t have this message any more.", icon: "tray") }
                 }
-                let editable = !gone && msg.canAnswer(t.date)
+                let editable = !gone && msg.canAnswer(Date())
                 if msg.isForm, let questions = msg.questions {
                     AgentForm(item: item, questions: questions, editable: editable) { send("", form: $0) }
                         .disabled(sending)
-                    if editable { dismissButton } else if msg.state != "answered" { outcome }
+                    if editable { deadlineText; dismissButton } else if msg.state != "answered" { outcome }
                 } else if editable { answers } else { outcome }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle(msg.isQuestion ? "Question" : "Message")
     }
 
@@ -110,10 +112,7 @@ struct AgentMessageView: View {
                     AnswerButton("Send answer", tone: (msg.options ?? []).contains { msg.tone($0) == .main } ? .plain : .main) { send(text) }
                         .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
-                if let e = msg.expiresAt {
-                    Text("Open until \(e.formatted(date: Calendar.current.isDateInToday(e) ? .omitted : .abbreviated, time: .shortened)).\(fallback)")
-                        .font(.subheadline).foregroundStyle(Palette.muted)
-                }
+                deadlineText
             }
             .padding(Metrics.margin)
         }
@@ -121,17 +120,27 @@ struct AgentMessageView: View {
         dismissButton
     }
 
+    @ViewBuilder private var deadlineText: some View {
+        if let e = msg.expiresAt {
+            Label("Open until \(e.formatted(date: Calendar.current.isDateInToday(e) ? .omitted : .abbreviated, time: .shortened)).\(fallback)", systemImage: "clock")
+                .font(.subheadline).foregroundStyle(Palette.muted)
+        }
+    }
+
     private var dismissButton: some View {
-        Button("Dismiss without answering", role: .destructive) {
+        Button(role: .destructive) {
             Task {
                 sending = true
                 failure = await store.dismiss(item)
                 sending = false
                 if failure == nil { dismiss() }
             }
+        } label: {
+            Text("Dismiss without answering")
+                .foregroundStyle(Palette.danger)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(.rect)
         }
-        .foregroundStyle(Palette.danger)
-        .frame(maxWidth: .infinity, minHeight: 44)
         .disabled(sending)
     }
 

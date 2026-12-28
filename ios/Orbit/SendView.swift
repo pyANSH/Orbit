@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
 
-/// Send text or a link to one PC or to every device (PROTOCOL 10): text lands on the PCs' clipboards, a link is
+/// Send text or a link to one PC or to every device (PROTOCOL 10): text arrives as a shared message, a link is
 /// offered there with Open. The clipboard is read only through the system Paste button, so iOS never asks.
 struct SendView: View {
     @EnvironmentObject var store: Store
@@ -25,7 +25,7 @@ struct SendView: View {
                         Task { @MainActor in text = s }
                     }
                 } footer: {
-                    Text("PCs copy shared text to the clipboard. You can open a shared link on the PC.")
+                    Text("Shared text leaves the PC clipboard unchanged. Links open on the PC when you choose.")
                 }
                 Section("Send to") {
                     Picker("Send to", selection: $to) {
@@ -36,6 +36,9 @@ struct SendView: View {
                     .labelsHidden()
                 }
             }
+            .panelList()
+            .scrollDismissesKeyboard(.interactively)
+            .disabled(sending)
             .navigationTitle("Send")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -9,29 +9,33 @@ struct AgentMessageLinks: View {
 
     var body: some View {
         if let pc = store.agent(item.agentId), Features.isOn("agents") {
-            if Features.isOn("notes"), let path = item.msg.note, !path.isEmpty {
+            let note = Features.isOn("notes") ? item.msg.note ?? "" : ""
+            let session = item.msg.session ?? ""
+            let canOpen = item.msg.open?.supported == true
+            if !note.isEmpty || !session.isEmpty || canOpen {
                 Panel {
-                    Button { router.showNotes(.note(path)) } label: {
-                        RowLabel("Open in Notes", icon: "note.text")
-                    }
-                }
-            }
-            if let session = item.msg.session, !session.isEmpty {
-                Panel {
-                    NavigationLink { AgentSessionView(pc: pc, id: session) } label: {
-                        RowLabel("View session", icon: "terminal") { RowChevron() }
-                    }
-                }
-            }
-            if item.msg.open?.supported == true {
-                Panel {
-                    Button { open(pc) } label: {
-                        RowLabel("Open in T3 Code on \(pc.name)", icon: "desktopcomputer") {
-                            if opening { ProgressView() }
+                    if !note.isEmpty {
+                        Button { router.showNotes(.note(note)) } label: {
+                            RowLabel("Open in Notes", icon: "note.text") { RowChevron() }
                         }
                     }
-                    .disabled(opening)
+                    if !session.isEmpty {
+                        if !note.isEmpty { RowDivider() }
+                        NavigationLink { AgentSessionView(pc: pc, id: session) } label: {
+                            RowLabel("View session", icon: "terminal") { RowChevron() }
+                        }
+                    }
+                    if canOpen {
+                        if !note.isEmpty || !session.isEmpty { RowDivider() }
+                        Button { open(pc) } label: {
+                            RowLabel("Open in T3 Code on \(pc.name)", icon: "desktopcomputer") {
+                                if opening { ProgressView() }
+                            }
+                        }
+                        .disabled(opening)
+                    }
                 }
+                .buttonStyle(.plain)
             }
         }
     }

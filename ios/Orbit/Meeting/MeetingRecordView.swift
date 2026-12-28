@@ -25,8 +25,10 @@ struct MeetingRecordView: View {
         NavigationStack {
             Form {
                 if let job = recorder.job { recording(job) } else { setup.disabled(recorder.starting) }
-                if let message = recorder.problem { Text(message).foregroundStyle(.secondary) }
+                if let message = recorder.problem { NoticeRow(message).panelRow() }
             }
+            .panelList()
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(recorder.job?.label ?? "Record a meeting")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -36,6 +38,7 @@ struct MeetingRecordView: View {
                 }
             }
         }
+        .orbitControls()
         .interactiveDismissDisabled(recorder.starting)
         .onDisappear { recorder.cancelStart() }
         .onChange(of: recorder.job?.id) { previous, now in
@@ -51,28 +54,43 @@ struct MeetingRecordView: View {
 
     @ViewBuilder private var setup: some View {
         Section {
-            TextField("Title (optional)", text: $title)
-            Picker("Process on", selection: Binding(get: { pc?.id ?? "" }, set: { pcID = $0; routine = "" })) {
-                ForEach(store.agents) { Text($0.name).tag($0.id) }
-            }
-            if loading { ProgressView("Getting routines…") }
-            else if let refusal {
-                Text(refusal)
-                Button("Try again") { refresh += 1 }
+            TextField("Meeting title", text: $title)
+                .accessibilityLabel("Meeting title, optional")
+            if pc == nil {
+                NoticeRow("Pair a PC to process the recording.", icon: "desktopcomputer").panelRow()
             } else {
-                Picker("Routine", selection: $routine) {
-                    Text("None").tag("")
-                    ForEach(routines) { Text($0.name ?? $0.id).tag($0.id) }
+                Picker("Process on", selection: Binding(get: { pc?.id ?? "" }, set: { pcID = $0; routine = "" })) {
+                    ForEach(store.agents) { Text($0.name).tag($0.id) }
+                }
+                if loading { WaitingRow("Getting routines…").panelRow() }
+                else if let refusal {
+                    NoticeRow(refusal).panelRow()
+                    Button("Try again") { refresh += 1 }
+                } else if !routines.isEmpty {
+                    Picker("Routine", selection: $routine) {
+                        Text("None").tag("")
+                        ForEach(routines) { Text($0.name ?? $0.id).tag($0.id) }
+                    }
                 }
             }
         } footer: {
-            Text("Recording continues when you leave Orbithread. When you stop, this iPhone sends the audio, marks and photos to your PC for notes.")
+            if let pc {
+                Text("Recording continues when you leave the app. When you stop, this iPhone sends the audio, marks and photos to \(pc.name) for notes.")
+            }
         }
+        .listRowBackground(Palette.surface)
         .task(id: "\(pc?.id ?? "")/\(refresh)") { await fetch() }
-        Button("Start recording", systemImage: "record.circle") {
+        Button {
             guard let pc else { return }
             Task { await recorder.start(pc, device: store.phoneName, title: title, routine: routine, queue: queue) }
-        }.disabled(pc == nil || old)
+        } label: {
+            if recorder.starting { ProgressView().tint(Tokens.accentText).accessibilityLabel("Starting recording") }
+            else { Label("Start recording", systemImage: "record.circle") }
+        }
+        .buttonStyle(.primary)
+        .disabled(pc == nil || old)
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.clear)
     }
 
     private func fetch() async {
@@ -96,18 +114,27 @@ struct MeetingRecordView: View {
 
     @ViewBuilder private func recording(_ job: PhoneMeeting) -> some View {
         Section {
-            RecordingTime(recorder: recorder).font(.title2.monospacedDigit())
-            Button(recorder.paused ? "Resume" : "Pause", systemImage: recorder.paused ? "play" : "pause") {
-                if recorder.paused { recorder.resume() } else { recorder.pause() }
+            VStack(alignment: .leading, spacing: 12) {
+                RecordingTime(recorder: recorder, expanded: true)
+                Button(recorder.paused ? "Resume recording" : "Pause recording", systemImage: recorder.paused ? "play.fill" : "pause.fill") {
+                    if recorder.paused { recorder.resume() } else { recorder.pause() }
+                }
+                .buttonStyle(PillButtonStyle())
             }
-            Button("Stop and send to \(job.pcName)", systemImage: "stop.fill", role: .destructive) { recorder.stop() }
+            .padding(Metrics.margin)
+            .panelRow()
         }
         Section {
-            TextField("Note for this moment (optional)", text: $note)
+            TextField("Optional note for this moment", text: $note, axis: .vertical)
+                .lineLimit(1...4)
+            let tooLong = note.unicodeScalars.count > 500
+            if tooLong {
+                Text("Shorten your note to 500 characters.").font(.subheadline).foregroundStyle(Palette.warn)
+            }
             Button("Mark this moment", systemImage: "bookmark") {
                 recorder.mark(note)
                 if recorder.problem == nil { note = "" }
-            }.disabled(job.marks.count >= 200)
+            }.disabled(job.marks.count >= 200 || tooLong)
             Button("Take a photo", systemImage: "camera") {
                 Task {
                     guard UIImagePickerController.isSourceTypeAvailable(.camera),
@@ -121,8 +148,20 @@ struct MeetingRecordView: View {
                 }
             }.disabled(job.photoTimes.count >= 2000)
         } footer: {
-            Text("Marks saved: \(job.marks.count). Photos saved: \(job.photoTimes.count).")
+            if !job.marks.isEmpty || !job.photoTimes.isEmpty {
+                let marks = job.marks.count == 1 ? "1 mark" : "\(job.marks.count) marks"
+                let photos = job.photoTimes.count == 1 ? "1 photo" : "\(job.photoTimes.count) photos"
+                Text("Saved \(marks) and \(photos).")
+                if job.marks.count >= 200 { Text("You've reached the limit of 200 marks.") }
+                if job.photoTimes.count >= 2000 { Text("You've reached the limit of 2,000 photos.") }
+            }
         }
+        .listRowBackground(Palette.surface)
+        Button("Stop and send to \(job.pcName)", systemImage: "stop.fill", role: .destructive) { recorder.stop() }
+            .multilineTextAlignment(.center)
+            .buttonStyle(.primaryStop)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
     }
 }
 
@@ -151,11 +190,20 @@ private struct MeetingCamera: UIViewControllerRepresentable {
 struct RecordingTime: View {
     @ObservedObject var recorder: MeetingRecorder
 
+    var expanded = false
+
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { _ in
-            let time = Duration.milliseconds(recorder.elapsed).formatted(.time(pattern: .hourMinuteSecond))
-            Label("\(recorder.paused ? "Paused" : "Recording") \(time)", systemImage: recorder.paused ? "pause.circle" : "record.circle")
-                .foregroundStyle(recorder.paused ? Color.primary : .red)
-        }
+        let layout = expanded ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            Label(recorder.paused ? "Paused" : "Recording", systemImage: recorder.paused ? "pause.circle" : "record.circle")
+                .foregroundStyle(recorder.paused ? Palette.muted : Palette.danger)
+            TimelineView(.animation(minimumInterval: 1, paused: recorder.paused)) { _ in
+                Text(Duration.milliseconds(recorder.elapsed).formatted(.time(pattern: .hourMinuteSecond)))
+                    .font(expanded ? .largeTitle.weight(.semibold) : .headline)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+        }.accessibilityElement(children: .combine)
     }
 }

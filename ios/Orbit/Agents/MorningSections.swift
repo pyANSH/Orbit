@@ -65,7 +65,11 @@ private struct MorningSection: View {
 
     var body: some View {
         Section {
-            Text(card.title).font(.headline)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(card.title).font(.headline)
+                Text(pc.name).font(.subheadline).foregroundStyle(Palette.muted)
+            }
+            .padding(Metrics.margin).panelRow()
             ForEach(card.lines.indices, id: \.self) { i in
                 let line = card.lines[i]
                 if let id = line.id, !id.isEmpty {
@@ -77,13 +81,21 @@ private struct MorningSection: View {
                         RowLabel(line.label, icon: "terminal")
                     }.panelRow()
                 } else {
-                    Text(line.label)
+                    Text(line.label).padding(Metrics.margin).panelRow()
                 }
             }
-            if card.more > 0 { Text("And \(card.more) more").foregroundStyle(Palette.muted) }
+            if card.more > 0 {
+                Text("And \(card.more) more").font(.subheadline).foregroundStyle(Palette.muted)
+                    .padding(Metrics.margin).panelRow()
+            }
             if let error { NoticeRow(error).panelRow() }
-            Button(busy ? "Marking as seen…" : "Mark as seen") { seen() }.disabled(busy)
-        } header: { ListHeading("Morning summary from \(pc.name)") }
+            Button(action: seen) {
+                RowLabel(busy ? "Marking as seen…" : "Mark as seen", icon: "checkmark") {
+                    if busy { ProgressView() }
+                }
+            }
+            .disabled(busy).panelRow()
+        } header: { ListHeading("Morning summary") }
     }
 
     private func seen() {

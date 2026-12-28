@@ -55,7 +55,7 @@ struct PCScreenView: View {
         .overlay {
             if model.floating {
                 Button("Return to screen", systemImage: "pip.exit") { model.restoreScreen() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.primaryInline)
             }
         }
         .background(Color.black.ignoresSafeArea())
@@ -511,7 +511,7 @@ private struct GestureHelp: View {
     private var rows: [Row] {
         var r = trackpad
             ? [("Drag", "move the pointer"), ("Tap", "click"), ("Tap twice", "double click"),
-               ("Hold, then drag", "select or drag; a second finger can go on"), ("Hold and lift", "right click")]
+               ("Hold, then drag", "drag with one finger, then continue with another"), ("Hold and lift", "right click")]
             : [("Tap", "click there"), ("Drag", "select or drag"), ("Hold", "right click")]
         r += [("Two-finger drag", "scroll"), ("Two-finger tap", "right click"), ("Three-finger tap", "middle click")]
         if !remote { r.append(("Pinch", "zoom")) }
@@ -527,6 +527,7 @@ private struct GestureHelp: View {
                         .frame(width: typeSize.isAccessibilitySize ? nil : 136, alignment: .leading)
                     Text(r.does).font(.subheadline).foregroundStyle(.secondary)
                 }
+                .accessibilityElement(children: .combine)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -536,13 +537,13 @@ private struct GestureHelp: View {
         ZStack {
             Color.black.opacity(0.8).onTapGesture(perform: close)
             VStack(alignment: .leading, spacing: 12) {
-                Text("Gestures").font(.headline)
+                Text(trackpad ? "Trackpad gestures" : "Touch gestures").font(.headline).accessibilityAddTraits(.isHeader)
                 // As tall as it is, and scrolling where that doesn't fit (landscape, large text).
                 ViewThatFits(in: .vertical) {
                     list
                     ScrollView { list }
                 }
-                Button("Close", action: close).buttonStyle(.borderedProminent).frame(maxWidth: .infinity)
+                Button("Close", action: close).buttonStyle(.primary)
             }
             .padding(16)
             .frame(maxWidth: 440)

@@ -48,6 +48,8 @@ struct MeetingView: View {
 
     @State private var tab: Tab?
     @State private var note: VaultNote?
+    @State private var blocks = [MdBlock]()
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var error: String?
     @State private var preview: URL?
 
@@ -57,7 +59,10 @@ struct MeetingView: View {
         if !meeting.pictures.isEmpty { out.append(.pictures) }
         return out
     }
-    private var shown: Tab { tab ?? (meeting.notes == nil && meeting.transcript != nil ? .transcript : .notes) }
+    private var shown: Tab {
+        if let tab, tabs.contains(tab) { return tab }
+        return meeting.notes == nil && meeting.transcript != nil ? .transcript : .notes
+    }
     private var path: String? {
         switch shown {
         case .notes: return meeting.notes
@@ -77,7 +82,7 @@ struct MeetingView: View {
         .task(id: path) { await load() }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                if let p = meeting.notes ?? meeting.transcript {
+                if let p = path ?? meeting.notes ?? meeting.transcript {
                     Button("Open in Notes", systemImage: "note.text") { router.push(.note(p), in: notesTab) }
                 }
             }
@@ -90,15 +95,18 @@ struct MeetingView: View {
         Section {
             VStack(alignment: .leading, spacing: 4) {
                 Text(meeting.title).font(.title3.weight(.semibold))
-                let meta = [when, meeting.with.isEmpty ? nil : "With " + meeting.with.joined(separator: ", ")].compactMap { $0 }
-                if !meta.isEmpty { Text(meta.joined(separator: " · ")).font(.subheadline).foregroundStyle(Palette.muted) }
+                if let when { Text(when).font(.subheadline).foregroundStyle(Palette.muted) }
+                if !meeting.with.isEmpty {
+                    Text("With " + meeting.with.joined(separator: ", ")).font(.subheadline).foregroundStyle(Palette.muted)
+                }
             }
             .padding(.vertical, 2)
             if tabs.count > 1 {
-                Picker("Show", selection: Binding(get: { shown }, set: { tab = $0 })) {
+                let picker = Picker("Show", selection: Binding(get: { shown }, set: { tab = $0 })) {
                     ForEach(tabs, id: \.self) { t in Text(label(t)).tag(t) }
                 }
-                .pickerStyle(.segmented)
+                if typeSize >= .xxLarge { picker.pickerStyle(.menu) }
+                else { picker.pickerStyle(.segmented) }
             }
         }
         switch shown {
@@ -111,19 +119,20 @@ struct MeetingView: View {
                 if path == nil {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(Meetings.stateText(meeting.state) ?? "No notes yet").font(.headline)
-                        Text(meeting.state == .writing ? "Your PC is writing them. They show here once it has."
-                             : "Your PC writes them when a meeting ends. Write them from Meetings on your PC.")
-                            .font(.subheadline).foregroundStyle(Palette.muted)
+                        if meeting.state != .writing {
+                            Text("Open Meetings on your PC to generate notes.")
+                                .font(.subheadline).foregroundStyle(Palette.muted)
+                        }
                     }
-                } else if let note {
-                    MarkdownView(blocks: blocks(of: note), toggle: { _ in }, image: { t, alt, wiki in
+                } else if note?.path == path {
+                    MarkdownView(blocks: blocks, image: { t, alt, wiki in
                         AnyView(NotePictureView(path: picturePath(t, wiki: wiki), alt: alt))
                     })
                     .environment(\.openURL, OpenURLAction { url in open(url) })
                 } else if let error {
                     Label(error, systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(Palette.warn)
                 } else {
-                    HStack { ProgressView(); Text("Getting it…").foregroundStyle(Palette.muted) }
+                    WaitingRow(shown == .notes ? "Loading notes…" : "Loading transcript…").panelRow()
                 }
             }
         }
@@ -133,7 +142,7 @@ struct MeetingView: View {
         switch t {
         case .notes: return "Notes"
         case .transcript: return "Transcript"
-        case .pictures: return "Pictures \(meeting.pictures.count)"
+        case .pictures: return "Photos \(meeting.pictures.count)"
         }
     }
 
@@ -148,18 +157,25 @@ struct MeetingView: View {
     /// The note's text without a first "# Title" line that only repeats the title shown above.
     private func blocks(of n: VaultNote) -> [MdBlock] {
         let blocks = Markdown.parse(n.text)
-        if shown == .notes, case .heading(1, _)? = blocks.first { return Array(blocks.dropFirst()) }
+        if shown == .notes, case .heading(1, let spans)? = blocks.first,
+           spans.map(\.text).joined() == meeting.title { return Array(blocks.dropFirst()) }
         return blocks
     }
 
     private func load() async {
-        note = nil
         error = nil
         guard let path else { return }
         do {
-            note = try await model.note(path)
+            let loaded = try await model.note(path)
+            guard !Task.isCancelled, self.path == path else { return }
+            if note?.text != loaded.text || note?.path != loaded.path {
+                blocks = blocks(of: loaded)
+            }
+            note = loaded
         } catch {
-            self.error = model.text(error)
+            guard !Task.isCancelled, self.path == path else { return }
+            if note?.path == path { store.toast = model.text(error) }
+            else { self.error = model.text(error) }
         }
     }
 
