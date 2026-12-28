@@ -78,7 +78,7 @@ final class Store: ObservableObject {
     /// The home network link (PROTOCOL 20.1): its switch, each PC's address and key, where PCs answered.
     let home = HomeNetwork()
     let live = LiveUpdates()
-    let formDrafts = FormDrafts()
+    let agentDrafts = AgentDrafts()
     let mornings = MorningSummaries()
     /// The first page (permissions and privacy) has been seen.
     @Published var welcomeDone: Bool {
@@ -287,6 +287,7 @@ final class Store: ObservableObject {
         scenes.removeAll { $0.agentId == a.id }
         agentItems.removeAll { $0.agentId == a.id }
         mornings.prune(agents)
+        agentDrafts.keepSessions([], on: a.id)
         health.forget(a.id)
         pairing[a.id, default: 0] += 1
         home.forget(a.id)
@@ -317,7 +318,7 @@ final class Store: ObservableObject {
 
     /// The newest messages stay for the next start, so a question is there before the first PC answers.
     private func saveAgentItems() {
-        formDrafts.keepOpen(agentItems)
+        agentDrafts.keepOpen(agentItems)
         InboxFile.save(messages: Array(agentItems.prefix(50)))
     }
 

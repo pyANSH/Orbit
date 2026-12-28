@@ -51,6 +51,32 @@ final class AgentSessionTests: XCTestCase {
         XCTAssertEqual(t.sent.last?.url?.path, "/api/agent/prompts/p")
     }
 
+    func testTimeoutOnlyClearsForANewMatchingPrompt() throws {
+        let draft = SessionDraft(text: "  Continue ", previous: ["old"])
+        let data = Data(#"[{"id":"old","text":"Continue"},{"id":"other","text":"Wait"},{"id":"new","text":"Continue"}]"#.utf8)
+        let prompts = try JSONDecoder().decode([SessionPrompt].self, from: data)
+        XCTAssertFalse(draft.confirmed(by: []))
+        XCTAssertFalse(draft.confirmed(by: Array(prompts.prefix(2))))
+        XCTAssertTrue(draft.confirmed(by: prompts))
+        XCTAssertFalse(SessionDraft(text: "Continue").confirmed(by: prompts))
+    }
+
+    func testRestoresBothDraftTypesAndPrunesByPC() throws {
+        var book = AgentDraftBook()
+        book.forms["pc/m"] = FormDraft(typed: [0: "Yes"])
+        book.sessions["pc"] = ["a": SessionDraft(text: "First", previous: []), "b": SessionDraft(text: "Second")]
+        book.sessions["other"] = ["a": SessionDraft(text: "Other PC")]
+        var saved = try JSONDecoder().decode(AgentDraftBook.self, from: JSONEncoder().encode(book))
+        XCTAssertEqual(saved, book)
+        saved.keepSessions(["a"], on: "pc")
+        XCTAssertEqual(saved.sessions["pc"]?["a"]?.previous, [])
+        XCTAssertNil(saved.sessions["pc"]?["b"])
+        saved.keepSessions([], on: "pc")
+        XCTAssertNil(saved.sessions["pc"])
+        XCTAssertEqual(saved.sessions["other"]?["a"]?.text, "Other PC")
+        XCTAssertEqual(saved.forms, book.forms)
+    }
+
     func testContentBlocksKeepLongLines() throws {
         let body = "\n" + String(repeating: "long", count: 4100) + "\nend"
         let data = try JSONEncoder().encode(["id": "o", "kind": "output", "text": body])

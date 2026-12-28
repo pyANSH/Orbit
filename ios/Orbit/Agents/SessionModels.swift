@@ -69,6 +69,9 @@ final class SessionIndex {
             }
         }
         guard !Task.isCancelled, requests.isLatest(request) else { return }
+        for (pc, list) in results where failures[pc] == nil {
+            store.agentDrafts.keepSessions(Set(list.sessions.map(\.id)), on: pc)
+        }
         lists = results
         errors = failures
         loaded = true
@@ -81,7 +84,6 @@ final class SessionDetail {
     private(set) var error: String?
     private(set) var busy = false
     private(set) var problem: String?
-    var text = ""
     private var requests = LatestRequest()
 
     func load(_ store: Store, pc: PairedAgent, id: String) async {
@@ -95,6 +97,10 @@ final class SessionDetail {
         do {
             let result = try await store.client(pc).agentSession(id)
             guard requests.isLatest(request), !Task.isCancelled else { return }
+            let draft = store.agentDrafts[pc.id, id]
+            if draft.confirmed(by: result.prompts?.items ?? []) {
+                store.agentDrafts[pc.id, id] = SessionDraft(text: "")
+            }
             page = result
             error = nil
         } catch {
@@ -106,10 +112,18 @@ final class SessionDetail {
 
     func change(_ store: Store, pc: PairedAgent, stop: String? = nil) {
         guard !busy, error == nil, let page, Features.isOn("agents"), !OrbitOff.isOff, store.agent(pc.id) != nil else { return }
-        let message = SessionMessage(page: page, text: text)
+        let id = page.session.id
+        var draft = store.agentDrafts[pc.id, id]
+        let message = SessionMessage(page: page, text: draft.text)
         guard stop != nil || message != nil else { return }
         busy = true
         problem = nil
+        if stop == nil {
+            // Persist before the POST so a lost response or app termination
+            // can be reconciled the next time the session opens.
+            draft.previous = Set(page.prompts?.items.map(\.id) ?? [])
+            store.agentDrafts[pc.id, id] = draft
+        }
         let client = store.client(pc)
         Task {
             defer { busy = false }
@@ -117,12 +131,19 @@ final class SessionDetail {
                 if let stop { try await client.stopPrompt(stop) }
                 else if let message {
                     _ = try await client.prompt(message)
-                    text = ""
+                    if store.agentDrafts[pc.id, id] == draft {
+                        store.agentDrafts[pc.id, id] = SessionDraft(text: "")
+                    }
                 }
             } catch {
-                problem = AgentSession.error(error, pc: pc.name, writing: true)
+                if stop != nil || (error as? APIError)?.status != nil {
+                    if stop == nil, store.agentDrafts[pc.id, id] == draft {
+                        store.agentDrafts[pc.id, id] = SessionDraft(text: draft.text)
+                    }
+                    problem = AgentSession.error(error, pc: pc.name, writing: true)
+                }
             }
-            await load(store, pc: pc, id: page.session.id)
+            await load(store, pc: pc, id: id)
         }
     }
 }

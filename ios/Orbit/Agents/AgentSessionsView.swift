@@ -85,7 +85,9 @@ struct AgentSessionView: View {
     }
 
     private func summary(_ page: SessionPage) -> some View {
-        @Bindable var model = model
+        let draft = store.agentDrafts[pc.id, id]
+        let text = Binding(get: { store.agentDrafts[pc.id, id].text },
+                           set: { store.agentDrafts[pc.id, id] = SessionDraft(text: $0) })
         return VStack(alignment: .leading, spacing: 12) {
             Text("\(page.session.status.rawValue) on \(pc.name)").font(.headline)
             if let branch = page.session.branch { Text(branch).font(.callout.monospaced()) }
@@ -93,16 +95,20 @@ struct AgentSessionView: View {
             if let hint = page.talk?.hint(pc: pc.name) {
                 Text(hint).font(.subheadline).foregroundStyle(Palette.muted)
             }
+            if draft.previous != nil && !model.busy {
+                Text("No confirmation from \(pc.name). Check your messages before you send again.")
+                    .font(.subheadline).foregroundStyle(Palette.warn)
+            }
             if page.talk?.can == true {
-                TextField("Write to this session", text: $model.text, axis: .vertical)
+                TextField("Write to this session", text: text, axis: .vertical)
                     .lineLimit(2...6).textFieldStyle(.roundedBorder)
-                if !model.text.isEmpty, let problem = SessionMessage.problem(model.text) {
+                if !draft.text.isEmpty, let problem = SessionMessage.problem(draft.text) {
                     Text(problem).font(.subheadline).foregroundStyle(Palette.warn)
                 }
                 AnswerButton(page.talk?.how == "resume" ? "Continue in background" : "Send message", tone: .main) {
                     model.change(store, pc: pc)
                 }
-                .disabled(SessionMessage.problem(model.text) != nil)
+                .disabled(SessionMessage.problem(draft.text) != nil)
             }
             if model.busy {
                 ProgressView(page.talk?.ask == true ? "Waiting for \(pc.name)…" : "Updating session…")

@@ -1,28 +1,34 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
 
-@MainActor
-final class FormDrafts {
-    private let file = URL.applicationSupportDirectory.appendingPathComponent("agent-form-drafts.json")
-    private lazy var values = (try? JSONDecoder().decode([String: FormDraft].self, from: Data(contentsOf: file))) ?? [:]
-
-    subscript(id: String) -> FormDraft {
-        get { values[id] ?? FormDraft() }
-        set {
-            values[id] = newValue
-            save()
+@MainActor @Observable
+final class AgentDrafts {
+    private let file = URL.applicationSupportDirectory.appendingPathComponent("agent-drafts.json")
+    private var book: AgentDraftBook {
+        didSet {
+            if book != oldValue { InboxFile.write(try? JSONEncoder().encode(book), to: file) }
         }
     }
 
-    func keepOpen(_ items: [AgentItem]) {
-        guard !values.isEmpty else { return }
-        let now = Date()
-        let open = Set(items.filter { $0.msg.isForm && $0.msg.canAnswer(now) }.map(\.id))
-        let kept = values.filter { open.contains($0.key) }
-        if kept.count != values.count { values = kept; save() }
+    init() {
+        book = (try? JSONDecoder().decode(AgentDraftBook.self, from: Data(contentsOf: file))) ?? AgentDraftBook()
     }
 
-    private func save() { InboxFile.write(try? JSONEncoder().encode(values), to: file) }
+    subscript(id: String) -> FormDraft {
+        get { book.forms[id] ?? FormDraft() }
+        set { book.forms[id] = newValue }
+    }
+
+    subscript(pc: String, session: String) -> SessionDraft {
+        get { book.sessions[pc]?[session] ?? SessionDraft(text: "") }
+        set {
+            if newValue.text.isEmpty { book.sessions[pc]?[session] = nil }
+            else { book.sessions[pc, default: [:]][session] = newValue }
+        }
+    }
+
+    func keepOpen(_ items: [AgentItem]) { book.keepOpen(items, now: Date()) }
+    func keepSessions(_ ids: Set<String>, on pc: String) { book.keepSessions(ids, on: pc) }
 }
 
 struct AgentForm: View {
@@ -68,9 +74,9 @@ struct AgentForm: View {
                 .padding(Metrics.margin)
             }
         }
-        .onAppear { if editable { draft = store.formDrafts[item.id] } }
+        .onAppear { if editable { draft = store.agentDrafts[item.id] } }
         .onChange(of: draft) { _, value in
-            if editable && item.msg.canAnswer(Date()) { store.formDrafts[item.id] = value }
+            if editable && item.msg.canAnswer(Date()) { store.agentDrafts[item.id] = value }
         }
         if editable {
             AnswerButton(left > 0 ? "\(left) of \(questions.count) still to answer" :
