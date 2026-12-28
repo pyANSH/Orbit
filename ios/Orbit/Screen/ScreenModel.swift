@@ -146,8 +146,31 @@ final class ScreenModel: ObservableObject {
     }
 
     var isLive: Bool { phase == .live }
-    /// Taps and keys arrive: the PC takes input only while a stream is open.
-    var takesInput: Bool { isLive && reader != nil && !waitingForPicture && switching == nil }
+    private let picture = ScreenPicture()
+    @Published private(set) var floating = false
+    var canFloat: Bool { ScreenPicture.supported && video && takesInput && !remote }
+
+    func floatScreen() {
+        guard canFloat else { return }
+        floating = true
+        canvas?.letGo()
+        heldModifiers.removeAll()
+        mods = StickyMods()
+        repeating = false
+        composing = ""
+        presses.removeAll()
+        sender?.releaseForViewing()
+        picture.start { [weak self] error in
+            guard let self else { return }
+            self.floating = false
+            if let error { self.show(error) }
+            if UIApplication.shared.applicationState == .background { self.pause() }
+        }
+    }
+
+    func restoreScreen() { picture.requestStop() }
+
+    var takesInput: Bool { !floating && isLive && reader != nil && !waitingForPicture && switching == nil }
     /// Where the pointer drawn on the iPhone is; nil: only the PC knows.
     var pointer: (Double, Double)? { canvas?.pointer }
     var canShareWindows: Bool { video && info?.windows == true }
@@ -281,6 +304,7 @@ final class ScreenModel: ObservableObject {
         if running { keepPicture() }
         running = false
         closed = true
+        picture.stop()
         streamGen += 1
         retry?.cancel()
         restarting?.cancel()
@@ -404,6 +428,8 @@ final class ScreenModel: ObservableObject {
 
     private func startStream() {
         guard running, phase == .live, reader == nil, let session else { return }
+        picture.stop()
+        guard running else { return }
         // Left the Wi-Fi, or came back to it: the session goes on over the other way.
         if reroute() { dropSender() }
         guard let client else { return }
@@ -421,6 +447,7 @@ final class ScreenModel: ObservableObject {
             self.renderer = renderer
             r = renderer
             canvas?.showVideo(renderer.layer)
+            picture.prepare(renderer.layer)
             path = ScreenPaths.video(session: session, preset: VideoPreset.named(presetId), scale: streamScale, monitor: monitor,
                                      window: window?.id ?? "", fit: fitsWindow ? windowSize : nil)
             accept = "application/x-orbit-video"
@@ -491,6 +518,7 @@ final class ScreenModel: ObservableObject {
     }
 
     private func stopStream() {
+        picture.stop()
         streamGen += 1
         retry?.cancel()
         retry = nil
@@ -537,6 +565,7 @@ final class ScreenModel: ObservableObject {
     private func ended(_ end: StreamReader.End, gen: Int) {
         guard gen == streamGen else { return }
         reader = nil
+        picture.stop()
         guard running, phase == .live else { return }
         waitingForPicture = true
         switch end {

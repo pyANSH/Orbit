@@ -92,6 +92,13 @@ final class InputQueue: @unchecked Sendable {
         queue.append(contentsOf: (down + queue.compactMap(ScreenEvents.release)).reversed()) // more than needed: take drops those
     }
 
+    /// Picture in Picture keeps streaming. Discard pending gestures, but preserve acks and let go
+    /// of every press that has already left the queue, even if its request is still in flight.
+    func releaseForViewing() {
+        lock.lock(); defer { lock.unlock() }
+        queue = down.reversed() + queue.filter(ScreenEvents.isControl)
+    }
+
     /// The releases of what may be pressed on the PC.
     var pressed: [InputEvent] {
         lock.lock(); defer { lock.unlock() }
@@ -210,6 +217,11 @@ final class InputSender: @unchecked Sendable {
 
     func send(_ events: [InputEvent]) {
         if queue.push(events) { wake.yield() }
+    }
+
+    func releaseForViewing() {
+        queue.releaseForViewing()
+        wake.yield()
     }
 
     /// Sends what waits, lets go of everything pressed on the PC and ends. At most `within` seconds: a PC that can't

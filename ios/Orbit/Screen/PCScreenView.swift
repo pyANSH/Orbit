@@ -43,6 +43,14 @@ struct PCScreenView: View {
             }
             if landscape { rail } else if model.isLive { bottomBar }
         }
+        .disabled(model.floating)
+        .allowsHitTesting(!model.floating)
+        .overlay {
+            if model.floating {
+                Button("Return to screen", systemImage: "pip.exit") { model.restoreScreen() }
+                    .buttonStyle(.borderedProminent)
+            }
+        }
         .background(Color.black.ignoresSafeArea())
         .background(KeyCatcher(model: model, active: takesKeys, keyboard: keyboard)
             .frame(width: 1, height: 1)
@@ -72,7 +80,7 @@ struct PCScreenView: View {
         }
         .onChange(of: scenePhase) { _, p in
             // Control Center or a call banner is no reason to stop: only leaving Orbit is.
-            if p == .active { model.resume() } else if p == .background { model.pause() }
+            if p == .active { model.resume() } else if p == .background && !model.floating { model.pause() }
             keepAwake()
         }
         .onChange(of: model.phase) { _, _ in keepAwake() }
@@ -82,7 +90,7 @@ struct PCScreenView: View {
     /// Reading along or working with a connected keyboard doesn't touch the iPhone, which would go dark.
     private func keepAwake() { UIApplication.shared.isIdleTimerDisabled = model.isLive && scenePhase == .active }
 
-    private var takesKeys: Bool { model.isLive && !settings && !picksWindow && model.adminAsk == nil }
+    private var takesKeys: Bool { !model.floating && model.isLive && !settings && !picksWindow && model.adminAsk == nil }
 
     private var asksPassword: Binding<Bool> {
         Binding(get: { model.adminAsk != nil }, set: { if !$0 { model.adminAsk = nil } })
@@ -261,6 +269,12 @@ struct PCScreenView: View {
 
     private var moreMenu: some View {
         Menu {
+            if model.canFloat {
+                Button("Picture in Picture", systemImage: "pip.enter") {
+                    keyboard = false
+                    model.floatScreen()
+                }
+            }
             if model.monitors.count > 1 && !remote {
                 Picker("Screen", selection: Binding(get: { model.monitor }, set: { model.pickMonitor($0) })) {
                     ForEach(model.monitors, id: \.index) { m in
