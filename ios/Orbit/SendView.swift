@@ -25,7 +25,7 @@ struct SendView: View {
                         Task { @MainActor in text = s }
                     }
                 } footer: {
-                    Text("Text goes to the clipboard there. A link shows up with Open.")
+                    Text("PCs copy shared text to the clipboard. You can open a shared link on the PC.")
                 }
                 Section("Send to") {
                     Picker("Send to", selection: $to) {
@@ -48,7 +48,7 @@ struct SendView: View {
                             Task {
                                 sending = true
                                 defer { sending = false }
-                                if await store.send(text, to: to) { dismiss() }
+                                if await store.send(text, to: to, clipboard: false) { dismiss() }
                             }
                         }
                         .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

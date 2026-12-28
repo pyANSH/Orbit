@@ -144,7 +144,7 @@ final class Store: ObservableObject {
         defaults.removeObject(forKey: "settingsAdvanced") // Settings' Simple / Advanced view is gone
     }
 
-    var phoneName: String { UIDevice.current.name }
+    var phoneName: String { PhoneName.read(OrbitOff.store, fallback: UIDevice.current.name) }
 
     /// The version and build number from the app bundle (MARKETING_VERSION / CURRENT_PROJECT_VERSION in project.yml).
     static var version: String {
@@ -728,12 +728,12 @@ final class Store: ObservableObject {
         }
     }
 
-    /// Sends text to one PC (`to` = its id) or to every device ("*"), as clipboard text or, for a web link, as a
+    /// Sends text to one PC (`to` = its id) or to every device ("*"), as a message or, for a web link, as a
     /// link the PC offers to open (PROTOCOL 10). "*" goes through the first paired PC that answers, which passes it
     /// on to your other devices.
-    func send(_ text: String, to: String) async -> Bool {
+    func send(_ text: String, to: String, clipboard: Bool = false) async -> Bool {
         guard !text.isEmpty else { return false }
-        let m = InboxState.outgoingText(text, to: to, from: phoneId, now: Date())
+        let m = InboxState.outgoingText(text, to: to, from: phoneId, now: Date(), clipboard: clipboard)
         let targets = to == "*" ? agents.filter { !health.needsPair.contains($0.id) } : agents.filter { $0.id == to }
         var last: Error?
         for a in targets {

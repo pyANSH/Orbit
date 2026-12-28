@@ -4,6 +4,8 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
+    @State private var editingName = false
+    @State private var name = ""
     @State private var showPermissions = false
     /// The feature whose page is open (Settings → Features → its row).
     @State private var openFeature: String?
@@ -43,7 +45,24 @@ struct SettingsView: View {
                 }
                 // Notifications while closed is on its feature's page now (Features → its row: FeaturePageView).
                 Section("This iPhone") {
-                    LabeledContent("Name", value: store.phoneName)
+                    Button {
+                        name = store.phoneName
+                        editingName = true
+                    } label: {
+                        LabeledContent("Name", value: store.phoneName)
+                    }
+                    .accessibilityHint("Rename this iPhone in Orbithread")
+                    .alert("Name this iPhone", isPresented: $editingName) {
+                        TextField("Name", text: $name)
+                        Button("Cancel", role: .cancel) {}
+                        Button("Save") {
+                            PhoneName.save(name, in: OrbitOff.store)
+                            Task { await store.refresh(force: true) }
+                        }
+                        .disabled(!PhoneName.valid(name))
+                    } message: {
+                        Text("Your PCs see this name. Use up to 64 characters or leave it blank for the system name.")
+                    }
                     LabeledContent("Orbithread ID", value: store.phoneId)
                     LabeledContent("Version", value: Store.version)
                 }

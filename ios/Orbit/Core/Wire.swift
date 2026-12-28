@@ -141,6 +141,7 @@ struct Device: Codable, Hashable, Identifiable {
     var hidden: Bool?
     var pending: Pending?
     var keepAwake: Bool?
+    var orbitSaver: Bool?
     var powerSaver: Bool?
     var gaming: Bool? // gaming mode is on (PROTOCOL 18.1)
     var volume: Volume?

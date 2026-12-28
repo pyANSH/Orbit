@@ -178,13 +178,15 @@ struct InboxState: Equatable {
         Msg(id: IDs.hex(8), type: type, from: from, fromName: nil, to: to, time: IDs.iso(now), body: body)
     }
 
-    /// What the iPhone sends for a piece of text: a web link goes as a link (the PC offers to open it), anything
-    /// else as clipboard text.
-    static func outgoingText(_ text: String, to: String, from: String, now: Date) -> Msg {
+    /// Send clipboard preserves even a URL as copied text. Send and the share extension offer links to open.
+    static func outgoingText(_ text: String, to: String, from: String, now: Date, clipboard: Bool = false) -> Msg {
+        if clipboard {
+            return outgoing(type: "clipboard", to: to, body: MsgBody(text: text), from: from, now: now)
+        }
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !t.contains(where: { $0.isWhitespace }), isWebLink(t) {
             return outgoing(type: "share", to: to, body: MsgBody(kind: "url", url: t), from: from, now: now)
         }
-        return outgoing(type: "clipboard", to: to, body: MsgBody(text: text), from: from, now: now)
+        return outgoing(type: "share", to: to, body: MsgBody(text: t, kind: "text"), from: from, now: now)
     }
 }
