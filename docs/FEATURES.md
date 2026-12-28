@@ -897,6 +897,14 @@ Features (those that need an iOS permission start off).
 - Control Center and lock-screen controls; widgets where you choose the PC, what it shows and its buttons, also battery on
   the lock screen; pinned shortcuts on the Devices tab, the first four also on the app icon. A power action from outside
   the app opens it to confirm [iPhone]
+- Widgets for StandBy too (an iPhone that charges on its side shows two small widgets): **Now playing** (what a paired PC
+  plays, with previous, play or pause and next), **Clock and devices** (the time, and what matters most or each battery),
+  **Ticker** (low batteries, music, what charges and PCs that are off, a new one every five minutes; tap for the next),
+  **Find** (ring a PC, a phone or an accessory for up to 30 s, and Stop), **Battery rings** and **Battery bars** (this
+  iPhone, PCs and accessories), **PC power** (with a running timer and Cancel, or Wake), **PC volume**, **Accessories**
+  (every PC, or one), **Devices** (lock, wake or ring each) and **Shortcuts**. Play, skip, ring, volume, Wake and Cancel
+  work on a locked iPhone, as Lock and Mute do; the rest need it unlocked. iOS decides when a widget asks a PC again, often every 15 minutes or more, so a song can be
+  behind; one with a report older than half an hour says how old it is [iPhone]
 - Action lock (off by default): Face ID or the passcode before the power actions, screen control and saved commands you
   pick, wherever they are started from [iPhone]
 - Power, on a PC's page: Undo for 5 s after Shut down or Restart, both and Sleep in 30 or 60 minutes, and Coding mode until

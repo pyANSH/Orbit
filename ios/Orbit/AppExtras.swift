@@ -230,11 +230,17 @@ enum WidgetBridge {
         let listChanged = last.map { $0.agents != snap.agents || $0.scenes != snap.scenes || $0.devices.map(\.id) != snap.devices.map(\.id) } ?? true
         guard same != snap else { return }
         AppGroup.save(snap)
+        let song = { (s: SharedSnapshot?) in
+            s.flatMap { WidgetCards.player($0.devices, paired: Set($0.agents.map(\.id))) }.map { [$0.id, "\($0.media?.isPlaying ?? false)", $0.media?.line ?? ""] }
+        }
+        let songChanged = song(last) != song(snap)
         last = snap
         if listChanged || Date().timeIntervalSince(reloadedAt) > 60 {
             reloadedAt = Date()
             WidgetCenter.shared.reloadAllTimelines()
             ControlCenter.shared.reloadAllControls()
+        } else if songChanged {
+            WidgetCenter.shared.reloadTimelines(ofKind: "now.playing")
         }
     }
 

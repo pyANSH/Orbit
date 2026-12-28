@@ -26,6 +26,10 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
     and change. "I'm home" and "I left" are Shortcuts actions for your own automations.
   - **Outside the app**: Siri, Shortcuts and Action button actions, Control Center controls, widgets where you choose the
     PC and the buttons, battery on the lock screen, and your own shortcuts on the Devices tab and the app icon.
+  - **The widgets Android has**: Now playing, Clock and devices, Ticker, Find, Battery rings and Battery bars are new. PC
+    power shows a running timer with Cancel, and Wake for a PC that is off; PC volume has a dial and a small size;
+    Accessories covers every PC; Devices has a button for each device; Shortcuts runs actions and scenes straight on the
+    PC. Every small size also shows in StandBy, on an iPhone that charges on its side.
   - **On a PC's page**: choose where its sound plays, seek in a song, listen to the PC on the iPhone, take a screenshot,
     float its screen over other apps, shut it down later, and Undo for five seconds after Shut down or Restart.
   - **Pictures you copy** on a PC or the iPhone arrive on the other while Orbithread is open. PC screenshots can be saved to

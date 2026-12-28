@@ -18,6 +18,12 @@ struct OrbitWidgets: WidgetBundle {
         BatteryWidget()
         AccessoryWidget()
         VolumeWidget()
+        NowPlayingWidget()
+        ClockWidget()
+        TickerWidget()
+        FindWidget()
+        BatteryRingsWidget()
+        BatteryBarsWidget()
         ShortcutsWidget()
         LockControl()
         MuteControl()
@@ -101,7 +107,7 @@ struct DevicesWidget: Widget {
                 .containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName("Devices")
-        .description("Your devices, online or not, and their battery.")
+        .description("Your devices, online or not, with their battery and a button to lock, wake or ring each.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
@@ -122,25 +128,64 @@ struct DevicesWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: OrbitEntry
 
+    var body: some View { DevicesFace(entry: entry, family: family) }
+}
+
+struct DevicesFace: View {
+    let entry: OrbitEntry
+    let family: WidgetFamily
+
     var body: some View {
-        let max = family == .systemSmall ? 3 : family == .systemMedium ? 4 : 9
-        let devices = Array(entry.devices.prefix(max))
-        VStack(alignment: .leading, spacing: family == .systemSmall ? 6 : 8) {
+        let devices = Array(entry.devices.prefix(family == .systemLarge ? 8 : 4))
+        VStack(alignment: .leading, spacing: family == .systemSmall ? 6 : 4) {
             if entry.off {
                 Text(OrbitOff.message).font(.caption).foregroundStyle(.secondary)
             } else if entry.snapshot == nil {
                 OpenOrbitNote()
             } else if devices.isEmpty {
                 Text("No devices yet").font(.footnote).foregroundStyle(.secondary)
+            } else if family == .systemSmall {
+                ForEach(devices) { d in DeviceLine(device: d, compact: true) }
             } else {
-                ForEach(devices) { d in DeviceLine(device: d, compact: family == .systemSmall) }
+                if family == .systemLarge {
+                    HStack {
+                        Text("\(entry.devices.filter(\.isOnline).count) of \(entry.devices.count) online").font(.headline)
+                        Spacer(minLength: 4)
+                        Button(intent: RefreshIntent()) { Image(systemName: "arrow.clockwise").frame(width: 44, height: 32, alignment: .trailing).contentShape(.rect) }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Refresh")
+                    }
+                }
+                ForEach(devices) { d in row(d) }
             }
-            Spacer(minLength: 0)
+            if family != .systemMedium { Spacer(minLength: 0) }
             if let snap = entry.snapshot, !devices.isEmpty {
                 ReportAge(updated: WidgetReport.updated(devices: devices, seenAt: snap.seenAt, fallback: snap.at), now: entry.date)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func row(_ d: Device) -> some View {
+        HStack(spacing: 10) {
+            DeviceRing(device: d, size: 28)
+            Text(d.name).font(.subheadline.weight(.medium)).foregroundStyle(d.isOnline ? .primary : .secondary)
+            Spacer(minLength: 4)
+            if !d.isOnline { Text("Offline").font(.caption).foregroundStyle(.secondary) }
+            else if let l = DeviceStatus.level(d) {
+                Text("\(l)%").font(.caption.monospacedDigit()).foregroundStyle(l > DeviceStatus.warnBattery || DeviceStatus.charging(d) ? .secondary : d.batteryColor)
+            }
+            if let action = WidgetCards.primary(d, paired: entry.snapshot?.agent(d.id) != nil) {
+                ActionButton(action: action, device: d) { _, symbol in
+                    Image(systemName: symbol).font(.subheadline).frame(width: 46).frame(maxHeight: .infinity)
+                        .background(.quaternary, in: .rect(cornerRadius: 9)).contentShape(.rect)
+                }
+            } else {
+                Color.clear.frame(width: 46)
+            }
+        }
+        .lineLimit(1)
+        .frame(maxHeight: 34)
     }
 }
 
@@ -177,6 +222,11 @@ struct DeviceLine: View {
         case "phone": return "candybarphone"
         case "tablet": return "rectangle.portrait"
         case "watch": return "watch.analog"
+        case "earbuds": return "earbuds"
+        case "headphones": return "headphones"
+        case "mouse": return "computermouse.fill"
+        case "keyboard": return "keyboard"
+        case "gamepad": return "gamecontroller.fill"
         default: return "dot.radiowaves.left.and.right"
         }
     }

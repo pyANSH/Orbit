@@ -168,7 +168,6 @@ extension Store {
     /// The paired PC the player shows: one that plays, else one that has something paused.
     var player: Device? {
         guard Features.isOn("media") else { return nil }
-        let mine = devices.filter { isPaired($0) && $0.isOnline && $0.media != nil }
-        return mine.first { $0.media?.isPlaying ?? false } ?? mine.first
+        return WidgetCards.player(devices, paired: Set(agents.map(\.id)))
     }
 }
