@@ -37,6 +37,7 @@ struct PCMoreControls: View {
         case .commands: RowLabel("Commands", icon: "terminal") { RowChevron() }
         case .smartHome: RowLabel("Smart home", icon: "house") { RowChevron() }
         case .microphone: RowLabel("Use iPhone as microphone", icon: "mic") { RowChevron() }
+        case .listen: RowLabel("Listen to PC", icon: "headphones") { RowChevron() }
         case .remote: RowLabel("Trackpad and keyboard", icon: "rectangle.and.hand.point.up.left") { RowChevron() }
         case .look: RowLabel("Change its picture", icon: "photo") { RowChevron() }
         }

@@ -65,7 +65,7 @@ enum DeviceOffer {
 
     /// What else a device does from its page.
     enum Link: String, CaseIterable, Identifiable {
-        case files, commands, smartHome, microphone, remote, look
+        case files, commands, smartHome, microphone, listen, remote, look
         var id: String { rawValue }
     }
 
@@ -78,7 +78,7 @@ enum DeviceOffer {
             case .files: return Features.isOn("files")
             case .commands: return Features.isOn("commands") && RunCommands.offered(d.features)
             case .smartHome: return Features.isOn("home") && SmartHome.offered(d.features)
-            case .microphone: return Features.isOn("phone-mic")
+            case .microphone, .listen: return Features.isOn("phone-mic")
             // The trackpad rides on a screen session.
             case .remote: return Features.isOn("remote") && listsScreen(d)
             case .look: return d.look != nil // a PC from before PROTOCOL 69 has nothing to change
