@@ -58,7 +58,7 @@ struct WallpaperGlow: View {
             Color.clear
                 .overlay { Image(uiImage: wallpaper.image).resizable().scaledToFill().blur(radius: 44, opaque: true) }
                 .clipped()
-                .mask { LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0.12)], startPoint: .top, endPoint: .bottom) }
+                .mask { LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom) }
                 .accessibilityHidden(true)
         }
     }

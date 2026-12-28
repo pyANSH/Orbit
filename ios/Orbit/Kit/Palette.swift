@@ -28,6 +28,8 @@ enum Palette {
     /// The same inside a glass sheet, where a solid fill would hide the glass.
     static let onGlass = Color.primary.opacity(0.08)
     static let line = Tokens.line
+    /// The edge of a card on the page: just enough to end one whose colour comes close to the page's.
+    static let edge = Color.primary.opacity(0.07)
     static let text = Tokens.text
     static let muted = Tokens.muted
     /// Online, unread, and a switch that is on.

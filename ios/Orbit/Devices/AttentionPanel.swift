@@ -5,6 +5,7 @@ import SwiftUI
 struct AttentionPanel: View {
     @EnvironmentObject private var store: Store
     @Environment(AppRouter.self) private var router
+    @Environment(\.openURL) private var openURL
     let item: Attention
 
     var body: some View {
@@ -34,12 +35,26 @@ struct AttentionPanel: View {
             }
         case .problem(let text):
             panel("exclamationmark.triangle", text) { EmptyView() }
+        case .pasteAsks:
+            panel("doc.on.clipboard", "iOS asks each time Orbithread reads your clipboard", "To stop that, set Paste from Other Apps to Allow.") {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { pasteButtons }
+                    VStack(alignment: .leading, spacing: 4) { pasteButtons }
+                }
+            }
         case .notHome(let text):
             Label(text, systemImage: "house")
                 .font(.footnote)
                 .foregroundStyle(Palette.muted)
                 .padding(.horizontal, 4)
         }
+    }
+
+    @ViewBuilder private var pasteButtons: some View {
+        Button { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } } label: {
+            Text("Open iPhone Settings").lineLimit(1).minimumScaleFactor(0.7)
+        }
+        Button("Dismiss") { store.dismissPasteHelp() }
     }
 
     private func panel<B: View>(_ icon: String, _ title: String, _ detail: String? = nil, @ViewBuilder button: () -> B) -> some View {

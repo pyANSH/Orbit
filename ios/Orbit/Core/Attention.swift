@@ -11,6 +11,8 @@ enum Attention: Equatable, Identifiable {
     /// Home network is off and Tailscale isn't there: no way to any PC.
     case homeNetworkOff
     case problem(String)
+    /// Clipboard sync is on and iOS asks before each read.
+    case pasteAsks
     /// The PC is at home and this iPhone isn't: where it is, not an error.
     case notHome(String)
 
@@ -21,12 +23,14 @@ enum Attention: Equatable, Identifiable {
         case .forgotten(let a): return "forgotten:" + a.id
         case .homeNetworkOff: return "homeNetworkOff"
         case .problem: return "problem"
+        case .pasteAsks: return "pasteAsks"
         case .notHome: return "notHome"
         }
     }
 
     /// The most pressing first. `devices`: those shown on the tab. `error`: how the last refresh failed, a line per PC.
-    static func list(_ devices: [Device], needsPair: [PairedAgent], homeNetworkOff: Bool, error: String?) -> [Attention] {
+    static func list(_ devices: [Device], needsPair: [PairedAgent], homeNetworkOff: Bool, error: String?,
+                     pasteAsks: Bool = false) -> [Attention] {
         var out = devices.filter { DeviceStatus.pending($0) != nil }.map(Attention.pending)
         out += devices.compactMap { d in DeviceStatus.low(d).map { .lowBattery(d, level: $0) } }
         out += needsPair.map(Attention.forgotten)
@@ -35,6 +39,7 @@ enum Attention: Equatable, Identifiable {
         let away = lines.filter { $0.contains(Away.notHomeNote) }
         let problems = lines.filter { !$0.contains(Away.notHomeNote) }
         if !problems.isEmpty { out.append(.problem(problems.joined(separator: "\n"))) }
+        if pasteAsks { out.append(.pasteAsks) }
         if !away.isEmpty { out.append(.notHome(notHome(away))) }
         return out
     }

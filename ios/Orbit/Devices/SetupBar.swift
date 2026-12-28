@@ -136,7 +136,7 @@ struct SetupBar: View {
         }
         .padding(Metrics.margin)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.surface, in: .rect(cornerRadius: Metrics.panelRadius))
+        .card()
         .accessibilityElement(children: .contain)
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
             tick &+= 1

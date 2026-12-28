@@ -75,6 +75,19 @@ final class DevicePagesTests: XCTestCase {
         XCTAssertNil(DeviceStatus.low(dev("Keys", online: false, level: 3)))
     }
 
+    func testLastConnectedOnlyForAnAccessoryThatIsAway() throws {
+        let now = try XCTUnwrap(IDs.parseDate("2026-12-28T10:00:00Z"))
+        var pad = dev("Pad", online: false, of: "desk")
+        XCTAssertNil(DeviceStatus.lastConnected(pad, now: now), "an older PC doesn't say")
+        pad.lastConnected = "2026-12-26T10:00:00Z"
+        XCTAssertTrue(try XCTUnwrap(DeviceStatus.lastConnected(pad, now: now)).hasPrefix("Last connected "))
+        pad.lastConnected = "2026-12-29T10:00:00Z"
+        XCTAssertNil(DeviceStatus.lastConnected(pad, now: now), "a PC whose clock is ahead")
+        var here = dev("Pad", of: "desk")
+        here.lastConnected = "2026-12-26T10:00:00Z"
+        XCTAssertNil(DeviceStatus.lastConnected(here, now: now))
+    }
+
     // MARK: attention
 
     func testAttention() {
@@ -90,6 +103,7 @@ final class DevicePagesTests: XCTestCase {
         XCTAssertEqual(Attention.list([], needsPair: [], homeNetworkOff: true, error: "desk: no answer"), [.homeNetworkOff],
                        "the reason once, not also what it caused")
         XCTAssertEqual(Attention.list([dev("desk", pc: true)], needsPair: [], homeNetworkOff: false, error: nil), [])
+        XCTAssertEqual(Attention.list([], needsPair: [], homeNetworkOff: false, error: away, pasteAsks: true), [.pasteAsks, .notHome(away)])
     }
 
     // MARK: what is offered

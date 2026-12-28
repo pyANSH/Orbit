@@ -24,9 +24,8 @@ struct DeviceTile: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background { WallpaperGlow(device: d) }
-            .background(Palette.surface)
-            .clipShape(.rect(cornerRadius: Metrics.panelRadius))
+            .background { WallpaperGlow(device: d).clipShape(.rect(cornerRadius: Metrics.panelRadius)) }
+            .card()
             .contentShape(.rect(cornerRadius: Metrics.panelRadius))
         }
         .buttonStyle(.plain)

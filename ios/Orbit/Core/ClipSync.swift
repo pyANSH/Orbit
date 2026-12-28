@@ -10,6 +10,15 @@ struct ClipSync: Equatable {
     /// The pasteboard type password managers mark a secret with (nspasteboard.org): never sent.
     static let concealedType = "org.nspasteboard.ConcealedType"
 
+    /// Marks a clip that comes from another Apple device: reading it waits for that device.
+    static let remoteType = "com.apple.is-remote-clipboard"
+
+    /// Whether iOS asked the person before a read that took `waited`. Nobody answers in under 0.4 s. Nil for a clip
+    /// from another Apple device, where the time says nothing.
+    static func asked(waited: Duration, types: [String]) -> Bool? {
+        types.contains(remoteType) ? nil : waited > .milliseconds(400)
+    }
+
     /// The last picture's PNG digest shares the text slot. A received picture also records the pasteboard
     /// change count, in case iOS re-encodes it.
     mutating func shouldSendPicture(_ digest: String, changeCount: Int) -> Bool {

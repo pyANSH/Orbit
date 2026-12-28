@@ -137,6 +137,7 @@ struct Device: Codable, Hashable, Identifiable {
     var network: Network?
     var parentId: String?
     var connected: Bool?
+    var lastConnected: String? // accessories only, when they were last seen connected
     var actions: [String]?
     var customActions: [CustomAction]?
     var caps: [String]?

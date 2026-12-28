@@ -21,7 +21,7 @@ struct ScenesSection: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .frame(maxWidth: .infinity, minHeight: 52, maxHeight: .infinity)
-                        .background(Palette.surface, in: .rect(cornerRadius: Metrics.tileRadius))
+                        .card(radius: Metrics.tileRadius)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)

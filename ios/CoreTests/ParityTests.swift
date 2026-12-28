@@ -54,6 +54,12 @@ final class ParityTests: XCTestCase {
 
     // MARK: Clipboard sync
 
+    func testPasteQuestionShowsInHowLongTheReadTook() {
+        XCTAssertEqual(ClipSync.asked(waited: .seconds(2), types: ["public.utf8-plain-text"]), true)
+        XCTAssertEqual(ClipSync.asked(waited: .milliseconds(5), types: ["public.utf8-plain-text"]), false)
+        XCTAssertNil(ClipSync.asked(waited: .seconds(2), types: [ClipSync.remoteType]), "waiting for the other device")
+    }
+
     func testClipSyncSendsOnlyNewTextAndNeverAnEcho() {
         var c = ClipSync()
         XCTAssertFalse(c.changed(5), "the first look only records")

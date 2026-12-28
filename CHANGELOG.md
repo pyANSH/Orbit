@@ -34,6 +34,7 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   - With *Notifications while closed*, device alerts, left-behind alerts and news from agents, jobs and downloads can come
     too, each with its own switch. They need this version on the PC.
   - Text shared from another app arrives as a message, and you can name your iPhone.
+  - With Clipboard sync on, the Devices tab notices when iOS asks before each paste and opens the setting that stops it.
 - **Your devices look like themselves on the iPhone.** Each PC is drawn as what it is (a laptop, a gaming laptop, a tower, an
   all-in-one, a mini PC or a server) with its wallpaper on the screen. Pick another drawing or your own photo on its page or in its
   Settings, or ask an AI agent on that PC to set one. The wallpaper goes only to devices paired with that PC. To stop

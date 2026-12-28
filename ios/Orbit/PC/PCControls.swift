@@ -18,18 +18,22 @@ struct PCControls: View {
 
     var body: some View {
         // A page of its own (Files, Commands) needs the room: the sheet stays up until Back.
-        let up = raised || !path.isEmpty
+        let device = store.devices.first { $0.id == id }
+        let plain = device.map(store.plainPage) ?? false
+        let up = raised && !plain || !path.isEmpty
         NavigationStack(path: $path) {
             ScrollView {
-                if let d = store.devices.first(where: { $0.id == id }) {
+                if let d = device {
                     VStack(spacing: 16) {
                         PCMainControls(device: d)
-                            .padding(.top, 28)
+                            .padding(.top, plain ? 8 : 28)
                             .padding(.bottom, 4)
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { low = $0 }
-                        PCMoreControls(device: d)
-                            .padding(.top, 20) // so the lowered sheet ends above the first line, not through it
-                            .accessibilityHidden(!up)
+                        if !plain {
+                            PCMoreControls(device: d)
+                                .padding(.top, 20) // so the lowered sheet ends above the first line, not through it
+                                .accessibilityHidden(!up)
+                        }
                     }
                     .padding(.horizontal, Metrics.margin)
                     .id(d.id) // another device in the same sheet starts fresh
@@ -44,11 +48,11 @@ struct PCControls: View {
         }
         .safeAreaInset(edge: .bottom) { PowerUndoBar() }
         .environment(\.panelGround, .glass)
-        .presentationDetents(path.isEmpty ? [.height(height), .large] : [.large], selection: detent)
+        .presentationDetents(!path.isEmpty ? [.large] : plain ? [.height(height)] : [.height(height), .large], selection: detent(up))
         .presentationBackgroundInteraction(.enabled(upThrough: .height(height)))
-        .presentationDragIndicator(.visible)
+        .presentationDragIndicator(plain ? .hidden : .visible)
         .interactiveDismissDisabled()
-        .onChange(of: path) { _, now in if !now.isEmpty { raised = true } }
+        .onChange(of: path) { _, now in if !now.isEmpty { raised = true } else if plain { raised = false } }
         .onChange(of: up) { _, up in if !up { position.scrollTo(edge: .top) } }
         .onChange(of: id) {
             path = []
@@ -59,8 +63,8 @@ struct PCControls: View {
     }
 
     /// The lowered height changes with what is in it, so what is kept is only whether the sheet is up.
-    private var detent: Binding<PresentationDetent> {
-        Binding(get: { raised || !path.isEmpty ? .large : .height(height) }, set: { raised = $0 == .large })
+    private func detent(_ up: Bool) -> Binding<PresentationDetent> {
+        Binding(get: { up ? .large : .height(height) }, set: { raised = $0 == .large })
     }
 
     @ViewBuilder private func page(_ link: DeviceOffer.Link, _ d: Device) -> some View {

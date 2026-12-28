@@ -1022,6 +1022,11 @@ final class Store: ObservableObject {
 
     // MARK: clipboard sync (Core/ClipSync.swift, PROTOCOL 15)
 
+    /// iOS asked before the last clipboard read.
+    @Published private(set) var pasteAsks = UserDefaults.standard.bool(forKey: "pasteAsks") {
+        didSet { defaults.set(pasteAsks, forKey: "pasteAsks") }
+    }
+
     var clip = ClipSync(lastChange: UserDefaults.standard.object(forKey: "clipChange") as? Int)
 
     /// Clipboard sync while Orbit is open: when the clipboard changed since Orbit last looked (copied in another app,
@@ -1037,11 +1042,29 @@ final class Store: ObservableObject {
             if pb.hasImages { PhoneSyncCenter.shared.sendPicture(pb, store: self) }
             return
         }
-        guard let text = pb.string else { return }
+        guard let text = readingClipboard(pb, { pb.string }) else { return }
         let hash = Self.sha256(text)
         guard clip.shouldSend(text, hash: hash, types: pb.types) else { return }
         let m = ClipSync.message(text, hash: hash, from: phoneId, now: Date())
         Task { _ = await postToPCs(m) }
+    }
+
+    /// Reads the clipboard, and notes whether iOS asked first. No app can read that setting, but a read waits for the
+    /// person's answer, and is over at once when Paste from Other Apps is Allow.
+    func readingClipboard<T>(_ pb: UIPasteboard, _ read: () -> T) -> T {
+        let types = pb.types
+        let start = ContinuousClock.now
+        let out = read()
+        if let asked = ClipSync.asked(waited: ContinuousClock.now - start, types: types), asked != pasteAsks { pasteAsks = asked }
+        return out
+    }
+
+    /// The Devices tab offers the way to iPhone Settings, until the person dismisses it.
+    var showsPasteHelp: Bool { pasteAsks && Features.isOn("clipboard") && !defaults.bool(forKey: "pasteHelpDismissed") }
+
+    func dismissPasteHelp() {
+        objectWillChange.send()
+        defaults.set(true, forKey: "pasteHelpDismissed")
     }
 
     /// A device's automatic clip: on the clipboard at once, never sent back, confirmed to the PC (PROTOCOL 50).

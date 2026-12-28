@@ -104,7 +104,7 @@ extension PhoneSyncCenter {
     func sendPicture(_ pb: UIPasteboard, store: Store) {
         let change = pb.changeCount
         guard let type = pb.types.first(where: { UTType($0)?.conforms(to: .image) == true }),
-              let data = pb.data(forPasteboardType: type), pb.changeCount == change else { return }
+              let data = store.readingClipboard(pb, { pb.data(forPasteboardType: type) }), pb.changeCount == change else { return }
         outgoingClip?.cancel()
         outgoingClip = Task {
             do {

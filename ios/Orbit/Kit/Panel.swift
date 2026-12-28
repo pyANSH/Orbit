@@ -36,7 +36,17 @@ struct Panel<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(ground.panel, in: .rect(cornerRadius: Metrics.panelRadius))
+            .card(ground.panel, edge: ground == .page)
+    }
+}
+
+extension View {
+    /// The surface of a card, with its faint edge.
+    func card(_ fill: Color = Palette.surface, radius: CGFloat = Metrics.panelRadius, edge: Bool = true) -> some View {
+        background(fill, in: .rect(cornerRadius: radius))
+            .overlay {
+                if edge { RoundedRectangle(cornerRadius: radius).strokeBorder(Palette.edge).allowsHitTesting(false) }
+            }
     }
 }
 

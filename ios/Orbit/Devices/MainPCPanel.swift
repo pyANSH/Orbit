@@ -36,13 +36,16 @@ struct MainPCPanel: View {
                 }
             }
             .padding(Metrics.margin)
-            .background { WallpaperGlow(device: d).clipShape(.rect(cornerRadius: Metrics.panelRadius)) }
+            // It fades into the card, so the accessories below are on the same surface, without a line between.
+            .background {
+                WallpaperGlow(device: d)
+                    .clipShape(.rect(topLeadingRadius: Metrics.panelRadius, topTrailingRadius: Metrics.panelRadius))
+            }
             .contextMenu {
                 ActionMenuItems(device: d, plain: actions.filter { !Actions.destructive.contains($0) },
                                 destructive: actions.filter(Actions.destructive.contains), asking: $asking)
             }
             if !group.accessories.isEmpty {
-                Rectangle().fill(Palette.line).frame(height: 0.5)
                 AccessoryShelfView(devices: group.accessories)
             }
         }

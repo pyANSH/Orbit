@@ -20,7 +20,7 @@ struct PinnedShortcuts: View {
                         } icon: { Image(systemName: pin.symbol) }
                         .padding(.horizontal, 12)
                         .frame(minHeight: 48)
-                        .background(Palette.surface, in: .rect(cornerRadius: Metrics.tileRadius))
+                        .card(radius: Metrics.tileRadius)
                     }
                     .buttonStyle(.plain)
                 }

@@ -31,6 +31,13 @@ enum DeviceStatus {
         return l
     }
 
+    /// "Last connected 2 days ago" for an accessory that isn't here now.
+    static func lastConnected(_ d: Device, now: Date) -> String? {
+        guard d.isAccessory, !here(d), let at = IDs.parseDate(d.lastConnected), at <= now else { return nil }
+        let style = Date.RelativeFormatStyle(presentation: .named)
+        return "Last connected " + style.format(at)
+    }
+
     static func pendingVerb(_ action: String) -> String {
         switch action {
         case "shutdown": return "Shutting down"

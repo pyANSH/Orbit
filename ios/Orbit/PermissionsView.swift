@@ -43,6 +43,12 @@ struct PermissionsView: View {
                                   why: "To reach your PCs over your home Wi-Fi. Asked the first time Orbithread connects there.",
                                   state: .init(store.home.enabled ? "Home network on" : "Home network off"))
                     MicPushPermissionRows()
+                    if Features.isOn("clipboard") {
+                        PermissionRow(icon: "doc.on.clipboard", title: "Paste from other apps",
+                                      why: "For Clipboard sync. Set it to Allow and iOS stops asking each time.",
+                                      state: .init(store.pasteAsks ? "Asks each time" : "In iPhone Settings"),
+                                      action: ("Open iPhone Settings", openSettings))
+                    }
                 }
                 Section("Optional") {
                     // HOMEFIRST: the only place that says what Tailscale adds.
