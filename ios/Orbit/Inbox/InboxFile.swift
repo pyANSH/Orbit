@@ -26,7 +26,7 @@ enum InboxFile {
 
     static func save(messages items: [AgentItem]) { write(try? JSONEncoder().encode(items), to: messages) }
 
-    private static func write(_ data: Data?, to file: URL) {
+    static func write(_ data: Data?, to file: URL) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? data?.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         // After every write: an atomic one puts a new file in its place.

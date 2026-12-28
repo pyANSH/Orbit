@@ -319,6 +319,13 @@ struct AgentMsg: Codable, Hashable, Identifiable {
     var app: String?
     var fallback: String?
 
+    var questions: [AgentQuestion]?
+    var details: String?
+    var answers: [String]?
+    var session: String?
+    var note: String?
+    var open: AgentOpen?
+
     var isQuestion: Bool { kind == "question" }
     var isOpen: Bool { isQuestion && state == "open" }
     /// A text box is offered when the agent allows it, and always for a question without answer buttons.
@@ -375,6 +382,10 @@ struct MsgBody: Codable, Hashable {
     var op: String?
     var ticket: String?
     var facing: String?
+    // Morning summary (PROTOCOL 63).
+    var pc: String?
+    var until: String?
+    var lines: MorningLines?
 }
 
 /// A message envelope (PROTOCOL 10). The agent sets `from`/`fromName` itself for messages a device posts.

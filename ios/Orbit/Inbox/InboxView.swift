@@ -14,12 +14,19 @@ struct InboxView: View {
 
     var body: some View {
         let list = InboxList(received: store.inbox.received, files: transfers.arriving, agents: store.inboxAgents, filter: filter, now: Date())
+        let showAgents = Features.isOn("agents") && (filter == .everything || filter == .agents)
         List {
+            if showAgents { MorningSections() }
             ForEach(list.questions) { q in
                 Section { QuestionCard(item: q).panelRow() }
             }
+            if showAgents {
+                Section {
+                    NavigationLink { AgentSessionsView() } label: { RowLabel("Agent sessions", icon: "terminal") }.panelRow()
+                }
+            }
             gaps
-            if list.isEmpty { empty }
+            if list.isEmpty && !(showAgents && store.mornings.hasCards(store.agents)) { empty }
             ForEach(list.days) { day in
                 Section {
                     ForEach(day.entries) { e in

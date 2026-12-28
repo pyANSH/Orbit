@@ -78,6 +78,9 @@ final class Store: ObservableObject {
     @Published var busy: Set<String> = [] // "<deviceId>/<action>"
     /// The home network link (PROTOCOL 20.1): its switch, each PC's address and key, where PCs answered.
     let home = HomeNetwork()
+    let live = LiveUpdates()
+    let agentDrafts = AgentDrafts()
+    let mornings = MorningSummaries()
     /// The first page (permissions and privacy) has been seen.
     @Published var welcomeDone: Bool {
         didSet { defaults.set(welcomeDone, forKey: "welcomeDone") }
@@ -284,6 +287,8 @@ final class Store: ObservableObject {
         devices.removeAll { via[$0.id] == a.id || $0.id == a.id }
         scenes.removeAll { $0.agentId == a.id }
         agentItems.removeAll { $0.agentId == a.id }
+        mornings.prune(agents)
+        agentDrafts.keepSessions([], on: a.id)
         health.forget(a.id)
         pairing[a.id, default: 0] += 1
         home.forget(a.id)
@@ -314,6 +319,7 @@ final class Store: ObservableObject {
 
     /// The newest messages stay for the next start, so a question is there before the first PC answers.
     private func saveAgentItems() {
+        agentDrafts.keepOpen(agentItems)
         InboxFile.save(messages: Array(agentItems.prefix(50)))
     }
 
@@ -369,7 +375,7 @@ final class Store: ObservableObject {
         let now = Date()
         if now.timeIntervalSince(checkedAt) > 60 { checked = false }
         // Every turn while a question waits, so an answer given elsewhere closes it here.
-        let wantAgentMsgs = force || urgent || openQuestions > 0 || now.timeIntervalSince(agentMsgsAt) >= 30
+        let wantAgentMsgs = Features.isOn("agents") && (force || urgent || openQuestions > 0 || now.timeIntervalSince(agentMsgsAt) >= 30)
         if wantAgentMsgs { agentMsgsAt = now }
         let rep = currentReport()
         let pairedAs = pairing
@@ -437,10 +443,7 @@ final class Store: ObservableObject {
                         f.connect = (try? await c.connectInfo())?.connect
                     }
                     // Optional parts: a PC that denies this iPhone "scenes" or "notify" just has none.
-                    // Reading the inbox takes the messages off the PC: once asked, the answer is waited for even when
-                    // Orbithread leaves the screen (a task of its own isn't cancelled with this one).
-                    let asked = c
-                    f.msgs = await Task { (try? await asked.inbox()) ?? [] }.value
+                    f.msgs = await Self.takeInbox(c)
                     do { f.scenes = try await c.scenes() } catch {
                         // Refused: this iPhone gets none. Anything else says nothing about them.
                         if [401, 403, 404].contains((error as? APIError)?.status) { f.scenes = [] }
@@ -460,6 +463,35 @@ final class Store: ObservableObject {
         // Removed or paired again while it was asked: its answer is about the old pairing.
         results.removeAll { agent($0.agent.id) == nil || pairing[$0.agent.id] != pairedAs[$0.agent.id] }
         merge(results, now: now)
+    }
+
+    // Full and inbox-only reads share the main actor's refresh gate. Taking
+    // the queue consumes it, so finish an issued read even on backgrounding.
+    private static func takeInbox(_ client: AgentClient) async -> [Msg] {
+        await Task {
+            let active = UIApplication.shared.applicationState == .active && Features.isOn("agents")
+            return (try? await client.inbox(screen: active)) ?? []
+        }.value
+    }
+
+    func refreshInbox() async {
+        guard !refreshing, !OrbitOff.isOff, !agents.isEmpty else { return }
+        refreshing = true
+        defer { refreshing = false }
+        checkTailscale()
+        let now = Date()
+        let pairedAs = pairing
+        await withTaskGroup(of: (String, [Msg]).self) { group in
+            for pc in agents where health.shouldAsk(pc.id, now: now) {
+                let client = client(pc)
+                group.addTask { (pc.id, await Self.takeInbox(client)) }
+            }
+            for await (id, messages) in group {
+                guard agent(id) != nil, pairedAs[id] == pairing[id] else { continue }
+                receiveInbox(messages, from: id, now: now)
+            }
+        }
+        finishInbox(now)
     }
 
     /// HOMEFIRST: asks both clients at once (report, then devices: both harmless twice) and returns the first that
@@ -496,8 +528,6 @@ final class Store: ObservableObject {
     }
 
     private func merge(_ results: [Fetched], now: Date) {
-        readInbox() // before new messages: it knows which ones were here already
-        let history = inbox.history
         var byId: [String: Device] = [:]
         var order: [String] = []
         var newVia: [String: String] = [:]
@@ -540,7 +570,7 @@ final class Store: ObservableObject {
                         byId[d.id] = d; order.append(d.id); newVia[d.id] = agent.id
                     }
                 }
-                inbox.apply(f.msgs, now: now)
+                receiveInbox(f.msgs, from: agent.id, now: now)
                 for s in f.scenes ?? [] where !sceneList.contains(where: { $0.scene.id == s.id }) {
                     sceneList.append(SceneItem(scene: s, agentId: agent.id))
                 }
@@ -560,8 +590,6 @@ final class Store: ObservableObject {
             listDevices(order.compactMap { id in byId[id].map { Reach.Listed(device: $0, via: newVia[id] ?? "") } },
                         silent: silent, answered: answered, now: now)
         }
-        inbox.history.trim(now)
-        if inbox.history != history { saveInbox() }
         // A PC that didn't list its scenes this time keeps the ones it had.
         let listed = Set(ranked.filter { $0.scenes != nil }.map(\.agent.id))
         for s in scenes where !listed.contains(s.agentId) && agent(s.agentId) != nil && !sceneList.contains(where: { $0.id == s.id }) {
@@ -580,6 +608,24 @@ final class Store: ObservableObject {
         tellRead()
         lastError = errors.isEmpty ? nil : errors.joined(separator: "\n")
         save()
+        finishInbox(now)
+    }
+
+    private func receiveInbox(_ messages: [Msg], from id: String, now: Date) {
+        guard !messages.isEmpty else { return }
+        readInbox() // before new messages: it knows which ones were here already
+        let history = inbox.history
+        inbox.apply(messages, now: now)
+        mornings.receive(messages, from: id, now: now)
+        if inbox.history != history { saveInbox() }
+    }
+
+    private func finishInbox(_ now: Date) {
+        mornings.prune(agents)
+        readInbox()
+        let history = inbox.history
+        inbox.history.trim(now)
+        if inbox.history != history { saveInbox() }
         if inbox.takeAgentCallChange() { Task { await loadAgentMessages() } }
         ringForAgent(now)
         applyAutoClip()
@@ -591,6 +637,14 @@ final class Store: ObservableObject {
                 CameraCenter.shared.handle(a)
             }
         }
+    }
+
+    func liveDevices(_ list: [Device], from pc: String) {
+        let old = devices.map { Reach.Listed(device: $0, via: via[$0.id] ?? "") }
+        let rows = Reach.snapshot(list, from: pc, phone: phoneId, old: old)
+        guard rows != old else { return }
+        devices = rows.map(\.device)
+        via = Dictionary(rows.map { ($0.device.id, $0.via) }, uniquingKeysWith: { a, _ in a })
     }
 
     private func listDevices(_ fresh: [Reach.Listed], silent: Set<String>, answered: Set<String>, now: Date) {
@@ -758,10 +812,15 @@ final class Store: ObservableObject {
     }
 
     /// Sends the answer; nil when the PC took it, else what went wrong.
-    func answer(_ item: AgentItem, _ text: String) async -> AnswerFailure? {
+    func answer(_ item: AgentItem, _ text: String, form: [String]? = nil) async -> AnswerFailure? {
         guard let a = agent(item.agentId) else { return .gone }
         do {
-            replace(item, with: try await client(a).answer(item.msg.id, text))
+            if item.msg.isForm {
+                guard let answers = item.msg.validAnswers(form ?? [], now: Date()) else { return .notSent("Check each answer.") }
+                replace(item, with: try await client(a).answerForm(item.msg.id, answers))
+            } else {
+                replace(item, with: try await client(a).answer(item.msg.id, text))
+            }
             toast = "Answer sent"
             return nil
         } catch {

@@ -163,8 +163,9 @@ struct AgentClient {
     }
 
     /// Messages for this iPhone waiting on the PC (PROTOCOL 10); taken off the PC's queue by reading them.
-    func inbox() async throws -> [Msg] {
-        let r: InboxResponse = try await send("GET", "/api/inbox?wait=0")
+    func inbox(screen: Bool = false) async throws -> [Msg] {
+        let path = screen ? "/api/inbox?wait=0&screen=1" : "/api/inbox?wait=0"
+        let r: InboxResponse = try await send("GET", path, retry: false)
         return r.msgs
     }
 

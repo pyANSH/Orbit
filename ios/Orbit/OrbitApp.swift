@@ -13,6 +13,7 @@ struct OrbitApp: App {
         WindowGroup {
             RootView()
                 .modifier(AppExtras())
+                .modifier(LiveConnections(home: store.home, active: phase == .active && !store.orbitOff))
                 .environmentObject(store)
                 .environment(router)
                 .environment(arrangement)
@@ -27,7 +28,7 @@ struct OrbitApp: App {
                     }
                 }
                 .task(id: TaskKey(phase: phase, off: store.orbitOff)) {
-                    // Foreground refresh every 10 s (docs/PROTOCOL.md 8); iOS suspends the app in the background.
+                    // Phone sync keeps its cadence even when all PCs send live updates.
                     // Turn Orbit off: the loop doesn't run; turning on starts it again (the task's id changes).
                     guard phase == .active, !store.orbitOff else { return }
                     PushCenter.shared.store = store
@@ -37,12 +38,22 @@ struct OrbitApp: App {
                     PushNotification.clearRingRepeats() // Orbit is open: it rings itself from here (RingView)
                     // iPhone push, when turned on (Push/PushCenter.swift): beside the refresh, a slow relay holds up nothing.
                     Task { await PushCenter.shared.sync(force: false) }
+                    let clock = ContinuousClock()
+                    var schedule = ForegroundSchedule()
                     var opened = true
                     while !Task.isCancelled {
-                        await store.refresh(now: opened)
-                        opened = false
+                        let start = clock.now
+                        switch schedule.due(at: start, refreshSeconds: store.live.refreshSeconds) {
+                        case .full:
+                            await store.refresh(now: opened)
+                            opened = false
+                        case .inbox:
+                            await store.refreshInbox()
+                        case .none: break
+                        }
+                        guard !Task.isCancelled else { return }
                         await PhoneSyncCenter.shared.tick(store) // clipboard, calendar, screenshots, battery alerts
-                        try? await Task.sleep(nanoseconds: 10_000_000_000)
+                        try? await clock.sleep(until: start + ForegroundSchedule.interval)
                     }
                 }
         }

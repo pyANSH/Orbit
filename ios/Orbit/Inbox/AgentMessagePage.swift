@@ -49,11 +49,12 @@ struct AgentMessageView: View {
         TimelineView(.periodic(from: .now, by: 5)) { t in
             PanelPage {
                 about
+                if !gone { AgentMessageLinks(item: item) }
                 if let c = msg.command, !c.isEmpty {
                     SectionHeading("It wants to run")
                     Panel { Text(c).font(.callout.monospaced()).textSelection(.enabled).padding(Metrics.margin) }
                 }
-                if let details = msg.body, !details.isEmpty {
+                if let details = msg.isForm ? msg.details : msg.body, !details.isEmpty {
                     SectionHeading("Details")
                     Panel { Text(Self.markdown(details)).textSelection(.enabled).padding(Metrics.margin) }
                 }
@@ -62,7 +63,12 @@ struct AgentMessageView: View {
                 } else if gone {
                     Panel { NoticeRow("\(item.agentName) doesn’t have this message any more.", icon: "tray") }
                 }
-                if !gone, msg.canAnswer(t.date) { answers } else { outcome }
+                let editable = !gone && msg.canAnswer(t.date)
+                if msg.isForm, let questions = msg.questions {
+                    AgentForm(item: item, questions: questions, editable: editable) { send("", form: $0) }
+                        .disabled(sending)
+                    if editable { dismissButton } else if msg.state != "answered" { outcome }
+                } else if editable { answers } else { outcome }
             }
         }
         .navigationTitle(msg.isQuestion ? "Question" : "Message")
@@ -112,6 +118,10 @@ struct AgentMessageView: View {
             .padding(Metrics.margin)
         }
         .disabled(sending)
+        dismissButton
+    }
+
+    private var dismissButton: some View {
         Button("Dismiss without answering", role: .destructive) {
             Task {
                 sending = true
@@ -149,12 +159,12 @@ struct AgentMessageView: View {
         return " Without an answer: \(f)"
     }
 
-    private func send(_ answer: String) {
+    private func send(_ answer: String, form: [String]? = nil) {
         let a = answer.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !a.isEmpty else { return }
+        guard !sending, form != nil || !a.isEmpty else { return }
+        sending = true
         Task {
-            sending = true
-            failure = await store.answer(item, a)
+            failure = await store.answer(item, a, form: form)
             sending = false
             if failure == nil { dismiss() }
         }
