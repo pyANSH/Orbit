@@ -67,10 +67,11 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: dev.orbit.pair
             CFBundleURLSchemes: [orbit]
-        NSCameraUsageDescription: Orbithread uses the camera to scan the pairing code your PC shows, and shows it on your PC only when you allow it there.
+        UIBackgroundModes: [audio]
+        NSCameraUsageDescription: Orbithread scans pairing codes, takes photos you add to meetings and shares the camera with your PC when you allow it.
         # The app group the widgets and the share extension read the paired PCs from (Shared/AppGroup.swift).
         OrbitAppGroup: group.$(ORBIT_BUNDLE_ID)
-        NSMicrophoneUsageDescription: Orbithread sends your voice to a PC only while you use this iPhone as its microphone.
+        NSMicrophoneUsageDescription: Orbithread records meetings you start and sends them to your chosen PC. You can also use this iPhone as a PC microphone.
         # Settings → Features → Calendar and Screenshots to your PCs (Orbit/Parity/PhoneSyncCenter.swift); both off by default.
         NSCalendarsFullAccessUsageDescription: Orbithread sends your next 24 hours of meetings to your own PCs, so they can remind you and offer Join.
         NSPhotoLibraryUsageDescription: Orbithread sends new screenshots you take to the PC you chose, only while Screenshots to your PCs is on.

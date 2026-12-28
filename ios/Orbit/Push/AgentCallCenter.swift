@@ -189,6 +189,7 @@ final class AgentCallCenter: NSObject, ObservableObject {
     fileprivate func clear() {
         live?.tasks.forEach { $0.cancel() }
         live = nil
+        PhoneAudio.shared.end(.call)
         voice.stopSpeaking(at: .immediate)
     }
 
@@ -209,8 +210,9 @@ final class AgentCallCenter: NSObject, ObservableObject {
     /// Answered: the question opens in Orbithread, and is spoken once CallKit hands over the sound.
     fileprivate func answer(_ uuid: UUID) -> Bool {
         guard live?.uuid == uuid, let call = live?.call else { return false }
+        do { try PhoneAudio.shared.begin(.call) { [weak self] in self?.silence() } }
+        catch { return false }
         live?.answered = true
-        try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth])
         PushCenter.shared.open(pc: call.pc, id: call.id)
         return true
     }
