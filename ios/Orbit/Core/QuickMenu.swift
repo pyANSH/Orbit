@@ -13,10 +13,12 @@ struct SharedScene: Codable, Hashable, Identifiable {
 enum QuickMenu {
     /// One quick action: `kind` says what it does, `target` names the PC or scene it does it on.
     struct Item: Equatable {
-        enum Kind: String { case notes, send, lock, scene }
+        enum Kind: String { case notes, send, lock, scene, pin }
         var kind: Kind
         var title: String
         var target: String?
+        var symbol: String?
+        var subtitle: String?
     }
 
     /// iOS shows four quick actions at most.
@@ -41,5 +43,98 @@ enum QuickMenu {
             return (d?.volume?.muted ?? false) ? "mute_off" : "mute_on"
         }
         return "mute"
+    }
+}
+
+/// Pins name an exact target. A removed PC or a reordered list must never redirect a pending tap.
+struct QuickPin: Identifiable, Codable, Equatable {
+    enum Target: Codable, Equatable {
+        case action(device: String, action: String)
+        case scene(pc: String, id: String)
+        case command(pc: String, id: String)
+        case clipboard(pc: String)
+    }
+
+    var id = UUID()
+    var target: Target
+    var title: String
+    var destination: String
+
+    var symbol: String {
+        switch target {
+        case .action(_, let id): return Actions.symbol(id)
+        case .command: return "terminal"
+        case .scene: return "sparkles"
+        case .clipboard: return "clipboard"
+        }
+    }
+
+    var enabled: Bool {
+        switch target {
+        case .action(_, let id): return QuickMenu.enabled(id)
+        case .command: return Features.isOn("commands")
+        case .clipboard: return Features.isOn("files")
+        case .scene: return true
+        }
+    }
+
+    static let key = "pinnedShortcuts"
+    static func load(_ defaults: UserDefaults) -> [QuickPin]? {
+        guard let data = defaults.data(forKey: key) else { return nil }
+        return (try? JSONDecoder().decode(Lenient<QuickPin>.self, from: data).items) ?? []
+    }
+
+    static func save(_ pins: [QuickPin], to defaults: UserDefaults) {
+        defaults.set(try? JSONEncoder().encode(pins), forKey: key)
+    }
+}
+
+extension QuickMenu {
+    static func enabled(_ action: String) -> Bool {
+        if action.hasPrefix("custom:") { return Features.isOn("commands") }
+        return Features.of(action: action).map(Features.isOn) ?? true
+    }
+
+    /// Unlike a button that redraws immediately, a shortcut may need either direction of an on/off pair.
+    static func options(_ device: Device) -> [String] {
+        Actions.sorted((device.actions ?? []).filter { !Actions.notButtons.contains($0) && enabled($0) })
+    }
+
+    static func items(pins: [QuickPin]) -> [Item] {
+        pins.filter(\.enabled).prefix(max).map {
+            Item(kind: .pin, title: $0.title, target: $0.id.uuidString, symbol: $0.symbol, subtitle: $0.destination)
+        }
+    }
+}
+
+extension QuickMenu {
+    /// Identifiers can contain colons. Only split the prefix, and for power only the known action.
+    enum Request: Equatable {
+        case notes, send
+        case scene(String)
+        case run(QuickPin.Target)
+        case screenshot(String)
+
+        init?(_ string: String, pins: [QuickPin]) {
+            let parts = string.split(separator: ":", maxSplits: 1).map(String.init)
+            if string == "notes" { self = .notes; return }
+            if string == "send" { self = .send; return }
+            guard parts.count == 2 else { return nil }
+            let id = parts[1]
+            switch parts[0] {
+            case "lock": self = .run(.action(device: id, action: "lock"))
+            case "scene": self = .scene(id)
+            case "clipboard": self = .run(.clipboard(pc: id))
+            case "shot": self = .screenshot(id)
+            case "power":
+                let pair = id.split(separator: ":", maxSplits: 1).map(String.init)
+                guard pair.count == 2, Actions.destructive.contains(pair[0]) || pair[0] == "sleep" else { return nil }
+                self = .run(.action(device: pair[1], action: pair[0]))
+            case "pin":
+                guard let pin = pins.first(where: { $0.id.uuidString == id }), pin.enabled else { return nil }
+                self = .run(pin.target)
+            default: return nil
+            }
+        }
     }
 }

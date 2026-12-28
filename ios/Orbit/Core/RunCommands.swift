@@ -32,6 +32,17 @@ struct PhoneRun: Codable, Hashable {
 struct PhoneCommandList: Codable {
     var commands: [PhoneCommand]?
     var ask: Bool?
+
+    init(commands: [PhoneCommand]?, ask: Bool? = nil) {
+        self.commands = commands
+        self.ask = ask
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        commands = try c.list(PhoneCommand.self, .commands)
+        ask = try c.decodeIfPresent(Bool.self, forKey: .ask)
+    }
 }
 
 /// A run with what it printed so far (at most 64 KB; `cut`: there was more).

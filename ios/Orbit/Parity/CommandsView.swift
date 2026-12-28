@@ -91,6 +91,7 @@ struct CommandsView: View {
         guard let client else { return }
         Task {
             do {
+                try await ActionAuthentication.authorize(["commands"])
                 run = try await client.startCommand(c.id)
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
             } catch {

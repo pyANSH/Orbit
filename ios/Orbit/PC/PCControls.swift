@@ -86,8 +86,8 @@ struct PCControls: View {
         Group {
             switch modal {
             case .send: SendView(to: id)
-            case .screen: if let d = store.devices.first(where: { $0.id == id }) { PCScreenView(device: d) }
-            case .trackpad: if let d = store.devices.first(where: { $0.id == id }) { PCScreenView(device: d, remote: true) }
+            case .screen: if let d = store.devices.first(where: { $0.id == id }) { ScreenAccess(device: d) }
+            case .trackpad: if let d = store.devices.first(where: { $0.id == id }) { ScreenAccess(device: d, remote: true) }
             }
         }
         .environment(\.panelGround, .page)

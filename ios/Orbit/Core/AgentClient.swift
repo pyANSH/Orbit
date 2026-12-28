@@ -61,10 +61,10 @@ protocol PinnedHTTPTransport: HTTPTransport {
     var pin: String { get }
 }
 
-/// A scene that turns a PC off, or signs it out, since this iPhone last asked about it.
+/// A scene changed after the authentication check, or needs confirmation.
 struct SceneChanged: LocalizedError, Equatable {
     var name: String
-    var errorDescription: String? { "\(name) shuts down, restarts or signs out a PC. Run it on the Devices tab, where it asks first." }
+    var errorDescription: String? { "\(name) changed. Check it on the Devices tab and try again." }
 }
 
 /// Refuses every HTTP redirect: an answer from the PC must never send the request, with its token, to another host.
@@ -157,6 +157,7 @@ struct AgentClient {
         guard let now = try await scenes().first(where: { $0.id == id }) else {
             throw APIError(message: "That scene isn’t on \(name ?? "the PC") any more.", kind: .http(404))
         }
+        if let known, known != now.steps { throw SceneChanged(name: now.name) }
         guard !now.isDestructive || (confirmed && known == now.steps) else { throw SceneChanged(name: now.name) }
         let r: ActionResponse = try await forPrompt.send("POST", "/api/scenes/\(Self.segment(id))/run", body: [String: String]())
         if r.ok == false { throw APIError(message: r.message ?? "\(now.name) didn’t work.", kind: .badAnswer) }
