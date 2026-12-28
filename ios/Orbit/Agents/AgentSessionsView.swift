@@ -35,7 +35,7 @@ struct AgentSessionsView: View {
                                 HStack {
                                     Text(row.pc.name)
                                     Spacer()
-                                    if let date = IDs.parseDate(row.session.updated) { Text(date, style: .relative) }
+                                    if let date = IDs.parseDate(row.session.updated) { Text(date, format: .relative(presentation: .named)) }
                                 }
                                 .font(.subheadline).foregroundStyle(Palette.muted)
                             }
@@ -164,7 +164,7 @@ struct AgentSessionView: View {
                             Text(item.heading).font(.headline).lineLimit(3)
                             if item.failed == true { Text("Failed").foregroundStyle(Palette.warn) }
                             if item.kind == "reply" { Text(String(item.body.prefix(320))).lineLimit(5) }
-                            if let at = IDs.parseDate(item.at) { Text(at, style: .relative).foregroundStyle(Palette.muted) }
+                            if let at = IDs.parseDate(item.at) { Text(at, format: .relative(presentation: .named)).foregroundStyle(Palette.muted) }
                         }
                         .padding(Metrics.margin)
                     }.panelRow()
@@ -183,7 +183,7 @@ struct AgentSessionView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(steps[i].label).font(.headline)
                     if let text = steps[i].text { Text(text) }
-                    if let at = IDs.parseDate(steps[i].at) { Text(at, style: .relative).foregroundStyle(Palette.muted) }
+                    if let at = IDs.parseDate(steps[i].at) { Text(at, format: .relative(presentation: .named)).foregroundStyle(Palette.muted) }
                 }
                 .padding(Metrics.margin).panelRow()
             }

@@ -33,6 +33,7 @@ struct SoundOutputs: View {
                 } else {
                     ForEach(outputs) { output in
                         Button {
+                            guard selected != output.id else { return }
                             changing = output.id
                             Task { await choose(output) }
                         } label: {
@@ -42,9 +43,9 @@ struct SoundOutputs: View {
                                 if changing == output.id { ProgressView() }
                                 else if selected == output.id { Image(systemName: "checkmark").accessibilityHidden(true) }
                             }
-                            .frame(minHeight: 44)
+                            .contentShape(.rect)
                         }
-                        .disabled(changing != nil || selected == output.id)
+                        .disabled(changing != nil)
                         .accessibilityAddTraits(selected == output.id ? .isSelected : [])
                     }
                 }

@@ -11,9 +11,12 @@ struct ChecklistPage: View {
 
     var body: some View {
         Section {
-            Text(list.info.summary(Date())).font(.subheadline).foregroundStyle(.secondary)
-            if !list.steps.isEmpty {
-                ProgressView(value: Double(list.info.done ?? 0), total: Double(list.steps.count))
+            VStack(alignment: .leading, spacing: 12) {
+                Text(list.info.summary(Date())).font(.subheadline).foregroundStyle(.secondary)
+                if !list.steps.isEmpty {
+                    ProgressView(value: Double(list.info.done ?? 0), total: Double(list.steps.count))
+                        .accessibilityHidden(true) // the line above says it
+                }
             }
             ForEach(list.parts.indices, id: \.self) { i in
                 switch list.parts[i] {
@@ -35,6 +38,7 @@ struct ChecklistPage: View {
                     }
                     .accessibilityValue(item.done ? "Done" : "Not done")
                     .buttonStyle(.plain)
+                    .listRowInsets(.vertical, 4)
                 }
             }
             HStack {
@@ -43,6 +47,7 @@ struct ChecklistPage: View {
                     .labelStyle(.iconOnly).frame(width: 44, height: 44).buttonStyle(.borderless)
                     .disabled(step.allSatisfy(\.isWhitespace))
             }
+            .listRowInsets(.vertical, 4)
         }.disabled(busy)
         if !list.steps.isEmpty && list.info.done == list.steps.count && list.info.keep != 0 {
             Section("All done") {

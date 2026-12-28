@@ -20,7 +20,7 @@ struct MeetingsView: View {
                     Section { WaitingRow("Getting your meetings…").panelRow() }
                 } else if model.error == nil {
                     ContentUnavailableView("No meetings yet", systemImage: "person.2",
-                                           description: Text("Meetings recorded on your Windows PC or Mac show here with their notes."))
+                                           description: Text("Meetings you record on this iPhone, a Windows PC or a Mac show here with their notes."))
                         .listRowBackground(Color.clear)
                 }
             } else if shown.isEmpty {

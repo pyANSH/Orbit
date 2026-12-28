@@ -148,6 +148,7 @@ struct RoutineEditor: View {
             }
         }
         .buttonStyle(.borderless)
+        .listRowInsets(.vertical, 4)
     }
 
     private func submit(_ change: HomeRules.Change) {
