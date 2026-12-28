@@ -365,6 +365,8 @@ struct MsgBody: Codable, Hashable {
     var hash: String?
     var image: ClipImage?
     var mime: String?
+    var item: String?
+    var live: Bool?
     // `dnd_sync` (docs/SYNC.md 3) and `calendar_sync` (PROTOCOL 25.1): the switch, the device and when.
     var on: Bool?
     var device: String?

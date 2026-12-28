@@ -3780,7 +3780,7 @@ them first).
 
 ### 44.5 Message (the plaintext)
 
-JSON with short keys: `{v: 1, k: question|call|ring|link|text|file, id, pc, pn, a, t, b?, cut?, o?, x?, r?, p?, e?, s, n?}` = version,
+JSON with short keys: `{v: 1, k: question|call|ring|link|text|file|alert|left_behind|notification, id, pc, pn, a, t, b?, cut?, o?, x?, r?, p?, e?, s, n?}` = version,
 kind, agent message id (for `ring|link|text|file`: the id of the Msg the PC sent, and `b` = the URL, the text or the file name), PC device id, PC name, agent, title, body (cut to fit, `cut: true`; the full text is on the
 PC), options, allowText, call reason, priority call, expires (unix s), sent (unix s), ring number (calls). The
 phone answers with `POST /api/agent/messages/{id}/answer` on PC `pc` over Tailscale, as today (docs/NOTES.md 6).
@@ -3794,10 +3794,10 @@ message, so a later push replaces the shown one, but not linkable to the message
 
 ### 44.6 PC side
 
-- `PUT /api/push` `{relay, key, box}` (a paired phone with the `notify` permission, the one it needs to get agent
-  messages; never a PC or this PC) → `{to, on}`. 409 "iPhone push is off" while this PC's switch is off, and
+- `PUT /api/push` `{relay, key, box, kinds?}` (a paired phone with the `notify` permission, the one it needs to get agent
+  messages; never a PC or this PC) → `{to, on, extraKinds:true}`. 409 "iPhone push is off" while this PC's switch is off, and
   nothing is kept. `relay`: `https://` (plain `http://` to loopback only with `ORBIT_DEV_PUSH_HTTP=1`, for relay
-  development); `key`: the pair's Ed25519 seed; `box`: the phone's X25519 public key; both base64url, 32 bytes. Stored on the paired device as `push {relay, to, key, box, updated}` in config.json,
+  development); `key`: the pair's Ed25519 seed; `box`: the phone's X25519 public key; both base64url, 32 bytes. Stored on the paired device as `push {relay, to, key, box, updated, kinds?}` in config.json,
   the key encrypted like pairing tokens (DPAPI / Keychain / the Linux key file); `GET /api/config` shows the target
   without `key`. `on` is this PC's switch. Unpairing the phone deletes it.
 - `DELETE /api/push` (the phone, `notify`) → no more pushes. `GET /api/push` (this PC) → `{on, phones: [{id, name, relay,
@@ -3809,12 +3809,25 @@ message, so a later push replaces the shown one, but not linkable to the message
   are never pushed to.
 - Also (5.0.0): a Msg this PC itself sends to one iPhone with a push target → `alert` with `k` `ring` (Msg `ring`
   without a `target`), `link` / `text` (Msg `share` kind `url` / `text`) or `file` (Msg `share` kind `file`, not the
-  files of a folder send), `e` = 30 minutes later, ttl 30 minutes, collapse id from the Msg id. Broadcasts (`to: "*"`)
-  and messages from other devices are never pushed. The Msg still waits in the phone's inbox.
+  files of a folder send), `e` = 30 minutes later, ttl 30 minutes, collapse id from the Msg id. For these kinds there is no push for broadcasts
+  or messages from another device. The Msg still waits in the phone's inbox.
   A call
   is a priority call unless the agent or the user made it a normal one (40, docs/NOTES.md 6): `p: true` in the
   message, and the relay always sends calls as time-sensitive (or as a PushKit call), so the phone can ring through
   Focus for it.
+- Optional `kinds` lists the extra pushes this iPhone wants. Missing or empty means none. A registration
+  replaces the list. Older PCs ignore it and omit `extraKinds`. All three switches start off. Each accepts
+  a broadcast or a message for this iPhone and requires `notify` allowed. The agent limits each kind to
+  three per minute per iPhone and expires it after 10 minutes, like the Inbox.
+  - `alert` for this PC's device alerts (Msg `alert` without kind `app`).
+  - `notification` for this PC's app notifications (33, Msg `alert` of kind `app`) and non-live
+    `notification` messages from this PC. Phone notification mirrors stay out.
+  - `left_behind` for an active `left_behind` (32), including one received over a paired route.
+    Dismissals and snoozes produce no push.
+  - The relay kind is always `alert`. The box carries the kind, Msg id, PC id and times, with an empty
+    title and no device name, notification text or location. The iPhone shows fixed text and reads the
+    details through the Inbox. Both paths share the Msg id for deduplication. If the Inbox got there
+    first or the switch changed, the extension leaves a silent placeholder. iOS can still deliver it.
 - At most 8 pushes in flight; more are dropped (and recorded in `GET /api/push`). Shutdown ends them.
 - Failures: two more tries 3 s and 15 s apart only when sending again can't deliver twice: the relay answered 429
   (not with a `Retry-After` over a minute) or 5xx, or the connection never opened. A timeout after the request

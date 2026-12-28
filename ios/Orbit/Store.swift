@@ -539,7 +539,8 @@ final class Store: ObservableObject {
                         byId[d.id] = d; order.append(d.id); newVia[d.id] = agent.id
                     }
                 }
-                inbox.apply(f.msgs, now: now)
+                inbox.apply(f.msgs, now: now, pc: agent.id)
+                PushCenter.shared.received(f.msgs, history: inbox.history)
                 for s in f.scenes ?? [] where !sceneList.contains(where: { $0.scene.id == s.id }) {
                     sceneList.append(SceneItem(scene: s, agentId: agent.id))
                 }

@@ -100,6 +100,32 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
     @Published private(set) var working = false
     @Published private(set) var on: Bool
     @Published var relay: String
+    @Published private(set) var kinds = Set(UserDefaults.standard.stringArray(forKey: "push.kinds") ?? [])
+
+    private var enabledKinds: [String] {
+        ExtraPush.allCases.filter { kinds.contains($0.rawValue) && ($0 == .notification || Features.isOn("alerts")) }
+            .map(\.rawValue)
+    }
+
+    func set(_ kind: ExtraPush, on: Bool) {
+        if on { kinds.insert(kind.rawValue) } else { kinds.remove(kind.rawValue) }
+        defaults.set(kinds.sorted(), forKey: "push.kinds")
+        updateKinds()
+    }
+
+    private func updateKinds() {
+        guard on, !OrbitOff.isOff else { return }
+        PushPairs.saveKinds(enabledKinds)
+        defaults.removeObject(forKey: "push.synced")
+        Task { await sync(force: true) }
+    }
+
+    /// The ordinary Inbox can win the race with APNs. A late push must not announce it again.
+    func received(_ messages: [Msg], history: InboxHistory) {
+        guard on, !kinds.isEmpty else { return }
+        let keys = messages.compactMap { m in history.has(m.id) ? m.extraPush?.seenKey(m.id) : nil }
+        if !keys.isEmpty { PushPairs.remember(keys) }
+    }
     private var token: String?
     /// Set by OrbitApp: the paired PCs and how to reach them.
     weak var store: Store?
@@ -112,6 +138,9 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
         on = defaults.bool(forKey: "push.on")
         relay = defaults.string(forKey: "push.relay") ?? ""
         super.init()
+        Features.changed.append { [weak self] id in
+            if id == "alerts" { Task { @MainActor in self?.updateKinds() } }
+        }
     }
 
     /// Called at launch, before the app finishes launching, so answers and taps reach the app even when iOS started it
@@ -279,7 +308,9 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
         }
         let voip = AgentCallCenter.shared.token
         let pcs = store.agents.map(\.id).sorted()
-        let stamp = ([token, voip ?? "-", base.absoluteString] + pcs).joined(separator: ",")
+        let extra = enabledKinds
+        PushPairs.saveKinds(extra)
+        let stamp = ([token, voip ?? "-", base.absoluteString, extra.joined(separator: "|")] + pcs).joined(separator: ",")
         if !force, defaults.string(forKey: "push.synced") == stamp,
            Date().timeIntervalSince1970 - defaults.double(forKey: "push.syncedAt") < 86400 { return }
         working = true
@@ -306,8 +337,11 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
                 if leftAtRelay[a.id] == base.absoluteString { leftAtRelay[a.id] = nil }
                 leftAtPCs.remove(a.id)
                 let r = try await store.client(a).putPush(PushRegisterRequest(relay: base.absoluteString, key: Base64URL.encode(k.rawRepresentation),
-                                                                              box: Base64URL.encode(box.publicKey.rawRepresentation)))
+                                                                              box: Base64URL.encode(box.publicKey.rawRepresentation), kinds: extra))
                 pairs[r.to] = a.id
+                if !extra.isEmpty && r.extraKinds != true {
+                    problems.append("Update Orbithread on \(a.name) for the new alerts.")
+                }
                 if r.on == false { problems.append("Turn on iPhone push in Orbithread on \(a.name) (Settings → Labs)") }
             } catch let e as APIError where e.status == 409 {
                 problems.append("Turn on iPhone push in Orbithread on \(a.name) (Settings → Labs)")
@@ -328,7 +362,12 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
     /// While Orbit is open its own inbox shows what PCs send; a push still shows, and a ring plays.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         // Turn Orbit off: a push that still arrives (its relay didn't hear the unregister) shows nothing while open.
-        OrbitOff.isOff ? [] : [.banner, .list, .sound]
+        guard !OrbitOff.isOff else { return [] }
+        if let m = PushBox.opened(userInfo: notification.request.content.userInfo), ExtraPush(rawValue: m.k) != nil {
+            if !PushPairs.allows(m) || notification.request.content.interruptionLevel == .passive { return [] }
+            if await store?.inbox.history.has(m.id) == true { return [] }
+        }
+        return [.banner, .list, .sound]
     }
 
     /// An answer button or Reply: the answer goes to the PC that asked (iOS keeps Orbit running until it is sent), and

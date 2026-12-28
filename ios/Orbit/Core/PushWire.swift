@@ -5,6 +5,33 @@ import Foundation
 // the app and the Notification Service Extension. A PC seals each push to this iPhone's box key; the relay and Apple
 // see only ciphertext and the placeholder "Orbithread / New message". The crypto itself is in Push/PushBox.swift.
 
+/// Optional kinds in PUT /api/push. Only the Inbox shows the details.
+enum ExtraPush: String, CaseIterable {
+    case alert
+    case leftBehind = "left_behind"
+    case notification
+
+    var label: String {
+        switch self {
+        case .alert: return "Device alerts"
+        case .leftBehind: return "Left-behind alerts"
+        case .notification: return "PC notifications"
+        }
+    }
+
+    var content: PushContent {
+        let title: String
+        switch self {
+        case .alert: title = "Device alert"
+        case .leftBehind: title = "You may have left a device behind"
+        case .notification: title = "New PC notification"
+        }
+        return PushContent(title: title, subtitle: "", body: "Open Orbithread to check your Inbox.", timeSensitive: self == .leftBehind)
+    }
+
+    func seenKey(_ id: String) -> String { "\(id)|\(rawValue)|0" }
+}
+
 /// The plaintext inside a box (PROTOCOL 44.5).
 struct PushMessage: Codable, Equatable {
     var v: Int
@@ -82,6 +109,7 @@ struct PushContent: Equatable {
     var timeSensitive = false
 
     static func of(_ m: PushMessage) -> PushContent? {
+        if let kind = ExtraPush(rawValue: m.k) { return kind.content }
         let from = nonEmpty(m.a)
         let pc = nonEmpty(m.pn) ?? "Your PC"
         switch m.k {
@@ -188,12 +216,14 @@ struct PushRegisterRequest: Codable {
     var relay: String
     var key: String
     var box: String
+    var kinds: [String] = []
 }
 
 struct PushRegisterReply: Codable {
     var to: String
     /// The PC's switch (Settings → Labs → iPhone push).
     var on: Bool?
+    var extraKinds: Bool?
 }
 
 enum APNsEnvironment {

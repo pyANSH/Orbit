@@ -70,7 +70,7 @@ struct InboxState: Equatable {
     static let ringFor: TimeInterval = 30
 
     /// Applies new messages (several PCs may deliver the same one: deduplicated by id).
-    mutating func apply(_ msgs: [Msg], now: Date) {
+    mutating func apply(_ msgs: [Msg], now: Date, pc: String? = nil) {
         for m in msgs where !seen.contains(m.id) && !history.has(m.id) {
             seen.append(m.id)
             if seen.count > 500 { seen.removeFirst(seen.count - 500) }
@@ -115,6 +115,16 @@ struct InboxState: Equatable {
                 default:
                     continue
                 }
+            case "left_behind":
+                guard !OrbitOff.isOff, Features.isOn("alerts"), b.on == true, let item = b.item, !item.isEmpty else { continue }
+                history.add(Received(id: m.id, kind: .alert, from: from, title: "Left behind", text: String(item.prefix(80)),
+                                     sensitive: false, time: time, fromId: m.from), now: now)
+            case "notification":
+                // A PC notification, never another phone's notification mirror.
+                guard !OrbitOff.isOff, let pc, pc == m.from, m.relayedBy?.isEmpty != false, b.live != true,
+                      b.title != nil || b.text != nil else { continue }
+                history.add(Received(id: m.id, kind: .alert, from: from, title: b.title ?? "PC notification", text: b.text ?? "",
+                                     sensitive: b.sensitive ?? false, time: time, fromId: m.from), now: now)
             case "alert":
                 let title = b.title ?? "Alert"
                 history.add(Received(id: m.id, kind: .alert, from: from, title: title, text: b.text ?? "", sensitive: false, time: time, fromId: m.from), now: now)
@@ -204,5 +214,16 @@ struct InboxState: Equatable {
             return outgoing(type: "share", to: to, body: MsgBody(kind: "url", url: t), from: from, now: now)
         }
         return outgoing(type: "clipboard", to: to, body: MsgBody(text: text), from: from, now: now)
+    }
+}
+
+extension Msg {
+    var extraPush: ExtraPush? {
+        switch type {
+        case "alert": return body?.kind == "app" ? .notification : .alert
+        case "left_behind": return body?.on == true ? .leftBehind : nil
+        case "notification": return body?.live == true ? nil : .notification
+        default: return nil
+        }
     }
 }

@@ -31,7 +31,7 @@ this PC's own words, keys and paths).
 | `PhoneControl` | `server/phonecontrol.go` `controlPhones` | This PC controls the phone (Orbithread app or Wireless debugging): Phone screen, the shared mouse's phone. |
 | `Files.WindowsNames` | `server/crossfs.go` `crossNameTo`, `server/sharefiles.go` | Characters Windows forbids become full-width twins; a last dot a full-width one. |
 | `Files.LinkExt` | `server/crossfs.go` `crossLink` | The peer's web link file (`.url` / `.webloc`); the other kind is converted. |
-| `Push.Relay` | `server/iospush.go` `pushTargets` | A non-PC peer that registered a push target gets agents' questions and calls through its relay. |
+| `Push.Relay` | `server/iospush.go` `pushTargets` | A non-PC peer that registered a push target gets questions, calls, shares and rings through its relay. Extra alerts require the iPhone's opt-in list (PROTOCOL 44.6). |
 | `Clipboard.Text` | `server/clippair.go` `clipTaker`, `server/msg.go` `deliverFor` | Copied text goes to the peer, by itself or sent on purpose (to "*" too). |
 | `Clipboard.Images`, `Clipboard.ImageMax` | `server/clippair.go` `clipImageTakers`, `server/clipimages.go` | Copied images go to the peer, up to that many bytes of PNG (8 MiB for every peer that takes them). New PC screenshots go the same way. |
 | `Clipboard.Mouse` | `server/clippair.go` `shareClipOn` | Copied text goes along with the shared mouse, there and back. |
