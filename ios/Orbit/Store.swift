@@ -79,6 +79,7 @@ final class Store: ObservableObject {
     let home = HomeNetwork()
     let live = LiveUpdates()
     let formDrafts = FormDrafts()
+    let mornings = MorningSummaries()
     /// The first page (permissions and privacy) has been seen.
     @Published var welcomeDone: Bool {
         didSet { defaults.set(welcomeDone, forKey: "welcomeDone") }
@@ -285,6 +286,7 @@ final class Store: ObservableObject {
         devices.removeAll { via[$0.id] == a.id || $0.id == a.id }
         scenes.removeAll { $0.agentId == a.id }
         agentItems.removeAll { $0.agentId == a.id }
+        mornings.prune(agents)
         health.forget(a.id)
         pairing[a.id, default: 0] += 1
         home.forget(a.id)
@@ -371,7 +373,7 @@ final class Store: ObservableObject {
         let now = Date()
         if now.timeIntervalSince(checkedAt) > 60 { checked = false }
         // Every turn while a question waits, so an answer given elsewhere closes it here.
-        let wantAgentMsgs = force || urgent || openQuestions > 0 || now.timeIntervalSince(agentMsgsAt) >= 30
+        let wantAgentMsgs = Features.isOn("agents") && (force || urgent || openQuestions > 0 || now.timeIntervalSince(agentMsgsAt) >= 30)
         if wantAgentMsgs { agentMsgsAt = now }
         let rep = currentReport()
         let pairedAs = pairing
@@ -442,7 +444,10 @@ final class Store: ObservableObject {
                     // Reading the inbox takes the messages off the PC: once asked, the answer is waited for even when
                     // Orbithread leaves the screen (a task of its own isn't cancelled with this one).
                     let asked = c
-                    f.msgs = await Task { (try? await asked.inbox()) ?? [] }.value
+                    f.msgs = await Task { @MainActor in
+                        let active = UIApplication.shared.applicationState == .active && Features.isOn("agents")
+                        return (try? await asked.inbox(screen: active)) ?? []
+                    }.value
                     do { f.scenes = try await c.scenes() } catch {
                         // Refused: this iPhone gets none. Anything else says nothing about them.
                         if [401, 403, 404].contains((error as? APIError)?.status) { f.scenes = [] }
@@ -543,6 +548,7 @@ final class Store: ObservableObject {
                     }
                 }
                 inbox.apply(f.msgs, now: now)
+                mornings.receive(f.msgs, from: agent.id, now: now)
                 for s in f.scenes ?? [] where !sceneList.contains(where: { $0.scene.id == s.id }) {
                     sceneList.append(SceneItem(scene: s, agentId: agent.id))
                 }
@@ -562,6 +568,7 @@ final class Store: ObservableObject {
             listDevices(order.compactMap { id in byId[id].map { Reach.Listed(device: $0, via: newVia[id] ?? "") } },
                         silent: silent, answered: answered, now: now)
         }
+        mornings.prune(agents)
         inbox.history.trim(now)
         if inbox.history != history { saveInbox() }
         // A PC that didn't list its scenes this time keeps the ones it had.

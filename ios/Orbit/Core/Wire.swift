@@ -377,6 +377,10 @@ struct MsgBody: Codable, Hashable {
     var op: String?
     var ticket: String?
     var facing: String?
+    // Morning summary (PROTOCOL 63).
+    var pc: String?
+    var until: String?
+    var lines: MorningLines?
 }
 
 /// A message envelope (PROTOCOL 10). The agent sets `from`/`fromName` itself for messages a device posts.
