@@ -279,6 +279,7 @@ final class Store: ObservableObject {
         // While the token is still here: the PC forgets where to push, the relay forgets the pair's address.
         PushCenter.shared.forget(a, client: client(a))
         TokenStore.delete(a.id)
+        VaultDisk.retire(a.id)
         agents.removeAll { $0.id == a.id }
         devices.removeAll { via[$0.id] == a.id || $0.id == a.id }
         scenes.removeAll { $0.agentId == a.id }

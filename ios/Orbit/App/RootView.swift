@@ -137,6 +137,7 @@ struct MainTabs: View {
                 .dynamicTypeSize(...DynamicTypeSize.xLarge) }
         }
         .environment(notes)
+        .modifier(NotesSyncModifier(model: notes))
         .onChange(of: store.agents, initial: true) { notes.attach(store) }
         .onReceive(TransferCenter.shared.$jobs.map { _ in }.receive(on: RunLoop.main)) {
             let n = Arriving.rows(TransferCenter.shared.arriving, saved: []).filter(\.needsUser).count

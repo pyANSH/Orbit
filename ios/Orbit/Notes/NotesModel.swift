@@ -2,10 +2,7 @@
 import Foundation
 import Observation
 
-/// Notes on the PCs (docs/NOTES.md): which PC serves them, what was read from it, and the requests. Every paired PC
-/// holds the same vault (they sync), so one PC serves it; the PC must allow Files for this iPhone. Notes are read from
-/// the PC each time: without a PC in reach there is nothing to show (no offline copy on iPhone yet). One for the Notes
-/// tab and Search, so a page opened from either knows the vault already.
+/// Notes and Search share one offline copy. Paired PCs sync the same vault.
 @MainActor
 @Observable
 final class NotesModel {
@@ -14,25 +11,43 @@ final class NotesModel {
     /// The thought being written at the top of Notes. Here, so it stays whatever else opens.
     var thought = ""
     /// The notes and files changed last.
-    private(set) var recent: [VaultHit] = []
-    private(set) var hits: [VaultHit] = []
-    private(set) var entries: [VaultEntry] = []
-    private(set) var error: String?
-    private(set) var searchError: String?
-    private(set) var loading = false
+    var recent: [VaultHit] = []
+    var hits: [VaultHit] = []
+    var entries: [VaultEntry] = []
+    var error: String?
+    var searchError: String?
+    var loading = false
     /// The vault was read at least once.
-    private(set) var loaded = false
-    private(set) var searching = false
-    private(set) var pcId: String?
+    var loaded = false
+    var searching = false
+    var pcId: String?
     private var allMeetings: [Meetings.Meeting] = []
-    @ObservationIgnored private var meetingFiles: [VaultEntry] = []
-    @ObservationIgnored private var meetingProps: [String: Meetings.Props] = [:]
-    @ObservationIgnored private var loads = LatestRequest()
-    @ObservationIgnored private var searches = LatestRequest()
-    @ObservationIgnored private weak var store: Store?
+    @ObservationIgnored var meetingFiles: [VaultEntry] = []
+    @ObservationIgnored var meetingProps: [String: Meetings.Props] = [:]
+    @ObservationIgnored var loads = LatestRequest()
+    @ObservationIgnored var searches = LatestRequest()
+    @ObservationIgnored weak var store: Store?
+
+    @ObservationIgnored let disk = VaultDisk.shared
+    @ObservationIgnored var tree = [VaultEntry]()
+    @ObservationIgnored var syncTask: Task<Void, Never>?
+    @ObservationIgnored var restoreTask: Task<VaultDisk.Index, Error>?
+    @ObservationIgnored var restored = false
+    @ObservationIgnored var again = false
+    @ObservationIgnored var mutating = Set<String>()
+    @ObservationIgnored private var attached = Set<String>()
+    var slots = [String: VaultSlot]()
+    var detached = [VaultSlot]()
+    var drafts = [NoteDraft]()
+    var checklists = [VaultEntry]()
+    var pending = 0
 
     func attach(_ store: Store) {
         self.store = store
+        if paired != attached {
+            attached = paired
+            resetCopy()
+        }
         if pcId == nil { pcId = UserDefaults.standard.string(forKey: "notesPC") }
         if pcId.flatMap({ store.agent($0) }) == nil {
             pcId = store.agents.first { !store.health.needsPair.contains($0.id) }?.id ?? store.agents.first?.id
@@ -40,6 +55,7 @@ final class NotesModel {
     }
 
     func choose(_ id: String) {
+        resetCopy()
         pcId = id
         UserDefaults.standard.set(id, forKey: "notesPC")
         Task { await load() }
@@ -48,6 +64,7 @@ final class NotesModel {
     var pc: PairedAgent? { pcId.flatMap { store?.agent($0) } }
 
     func client() throws -> AgentClient {
+        try Vault.requireNotes()
         guard let store, let pc else { throw APIError(message: "Pair a PC first.", kind: .badAddress) }
         return store.client(pc)
     }
@@ -75,39 +92,13 @@ final class NotesModel {
         if !loaded, !loading { await load() }
     }
 
-    /// Reads the vault. Pages share the answer, so it isn't cancelled with the page that asked.
-    func load() async {
-        await Task { await read() }.value
-    }
-
-    private func read() async {
-        let request = loads.start()
-        loading = true
-        defer { if loads.isLatest(request) { loading = false } }
-        do {
-            let c = try client()
-            async let r = c.vaultRecent(limit: 20)
-            async let t = c.vaultTree()
-            let (newRecent, tree) = (try await r, try await t)
-            guard loads.isLatest(request) else { return }
-            recent = newRecent
-            entries = tree.entries
-            listMeetings()
-            loaded = true
-            error = nil
-            await readMeetings(c, request)
-        } catch {
-            if loads.isLatest(request) { self.error = text(error) }
-        }
-    }
-
-    private func listMeetings() {
+    func listMeetings() {
         allMeetings = Meetings.list(entries, props: meetingProps, now: Int64(Date().timeIntervalSince1970 * 1000))
     }
 
     /// The meetings' dates, people and summaries, in one more request when their files changed. Without them the list
     /// still shows every meeting, from its names.
-    private func readMeetings(_ c: AgentClient, _ request: Int) async {
+    func readMeetings(_ c: AgentClient, _ request: Int) async {
         guard Meetings.canOpen(meetingsOn: Features.isOn("meetings"), notesOn: Features.isOn("notes")) else { return }
         UserDefaults.standard.set(allMeetings.count, forKey: Meetings.seenKey)
         let files = entries.filter { $0.path.hasPrefix(Meetings.folder + "/") }
@@ -130,7 +121,7 @@ final class NotesModel {
         try? await Task.sleep(for: .milliseconds(300))
         guard searches.isLatest(request), !Task.isCancelled else { return }
         do {
-            let found = try await client().vaultSearch(q)
+            let found = try await find(q)
             guard searches.isLatest(request) else { return }
             hits = found
         } catch {
@@ -141,107 +132,156 @@ final class NotesModel {
         searching = false
     }
 
-    /// Adds the thought as a line to today's note in Inbox. It stays in its field until it got there.
+    func find(_ query: String, limit: Int = 40) async throws -> [VaultHit] {
+        try await restore()
+        let scope = paired
+        let local = try await VaultSearch(query).search(entries, slots: slots, disk: disk, limit: limit)
+        try Vault.requireNotes()
+        guard scope == paired else { throw CancellationError() }
+        if !entries.isEmpty && !entries.contains(where: { $0.isNote && slots[$0.path] == nil }) { return local }
+        do {
+            let more = try await client().vaultSearch(query, limit: limit)
+            try Vault.requireNotes()
+            guard scope == paired else { throw CancellationError() }
+            return Array((local + more.filter { slots[$0.path] == nil }).prefix(limit))
+        } catch {
+            if !entries.isEmpty && scope == paired { return local }
+            throw error
+        }
+    }
+
     func capture() async {
-        let text = thought
+        let typed = thought
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "HH:mm"
         let now = Date()
         let path = Vault.inboxPath(now)
         do {
-            _ = try await client().vaultAppend(path, text: Vault.captureLine(text, time: f.string(from: now)))
+            try await restore()
+            let line = Vault.captureLine(typed, time: f.string(from: now))
+            if let old = try local(path) {
+                _ = try await save(path, content: Vault.appended(line, to: old.note.text), ifHash: old.note.hash ?? "")
+            } else if tree.contains(where: { $0.path == path }) {
+                let old = try await note(path)
+                _ = try await save(path, content: Vault.appended(line, to: old.text), ifHash: old.hash ?? "")
+            } else {
+                _ = try await save(path, content: line + "\n", ifHash: Vault.ifNew)
+            }
             store?.toast = "Added to \(String(path.dropLast(3)))"
-            if thought == text { thought = "" }
-            await load()
-        } catch {
-            store?.toast = self.text(error)
-        }
+            if thought == typed { thought = "" }
+        } catch { store?.toast = text(error) }
     }
 
-    /// Creates an empty note `name` in `folder`; its path, or nil (and why, as a toast).
     func create(_ name: String, in folder: String) async -> String? {
         guard let path = Vault.notePath(name, in: folder) else {
             store?.toast = "Give the note a name without / \\ : * ? \" < > |"
             return nil
         }
         do {
-            _ = try await client().vaultWrite(path, content: "", ifHash: Vault.ifNew)
-            await load()
+            _ = try await save(path, content: "", ifHash: Vault.ifNew)
             return path
         } catch let e as APIError where e.status == 409 {
             store?.toast = "There's already a note with that name here"
-        } catch {
-            store?.toast = text(error)
-        }
+        } catch { store?.toast = text(error) }
         return nil
     }
 
-    func note(_ path: String) async throws -> VaultNote {
-        try await client().vaultNote(path)
-    }
-
-    func save(_ path: String, content: String, ifHash: String) async throws -> VaultNote {
-        let c = try client()
-        let n: VaultNote
+    func note(_ path: String, refresh: Bool = false) async throws -> VaultNote {
+        try await restore()
+        let old = try local(path)
+        if let old, old.pending || !refresh { return old.note }
+        guard let id = pcId else { throw VaultSync.changed }
+        let peer = VaultDisk.peer(id)
         do {
-            n = try await c.vaultWrite(path, content: content, ifHash: ifHash)
-        } catch let e as APIError where e.status == 409 {
-            // The PC has this very text: an earlier try got there and its answer was lost.
-            guard let there = try? await c.vaultNote(path), there.text == content else { throw e }
-            n = there
-        }
-        Task { await load() } // the list; the note itself is saved
-        return n
-    }
-
-    /// Saves `content` as a new note next to the one at `path`; its path.
-    func saveCopy(_ path: String, content: String) async throws -> String {
-        let c = try client()
-        for i in 1...20 {
-            let to = Vault.copyPath(path, i)
-            do {
-                _ = try await c.vaultWrite(to, content: content, ifHash: Vault.ifNew)
-                Task { await load() }
-                return to
-            } catch let e as APIError where e.status == 409 {
-                continue
+            let answer = try await client().vaultNote(path)
+            try check(peer)
+            guard slots[path]?.version == old?.note.hash, !mutating.contains(path) else {
+                if let current = try local(path) { return current.note }
+                throw VaultSync.changed
             }
-        }
-        throw APIError(message: "There are too many copies of this note.", kind: .badAnswer)
-    }
-
-    func delete(_ path: String) async -> Bool {
-        do {
-            try await client().vaultDelete(path)
-            NoteDrafts.shared.remove(path)
-            store?.toast = "Deleted. It is in the vault's trash on your PCs."
-            await load()
-            return true
+            try cache(answer, at: path, peer: peer)
+            return answer
         } catch {
-            store?.toast = text(error)
-            return false
+            try check(peer)
+            if let old, (error as? APIError)?.status == nil { return old.note }
+            throw error
         }
     }
 
-    /// Renames a note in its folder; the new path, or nil.
-    func rename(_ path: String, to name: String) async -> String? {
-        let folder = path.lastIndex(of: "/").map { String(path[..<$0]) } ?? ""
-        guard let to = Vault.notePath(name, in: folder) else {
+    func save(_ path: String, content: String, ifHash: String, edit: Checklist.Edit? = nil) async throws -> VaultNote {
+        try await restore()
+        guard !mutating.contains(path) else { throw VaultSync.changed }
+        let old: VaultRecord
+        if ifHash == Vault.ifNew {
+            guard !entries.contains(where: { $0.path.lowercased() == path.lowercased() }), slots[path] == nil else {
+                throw VaultSync.changed
+            }
+            old = VaultRecord(note: VaultNote(path: path, hash: Vault.ifNew), peers: paired)
+        } else {
+            guard let cached = try local(path), cached.note.hash == ifHash else { throw VaultSync.changed }
+            old = cached
+        }
+        var tick: Checklist.Step?
+        if case .tick(let step) = edit { tick = step }
+        let next = try old.editing(content, tick: tick, now: Date(), paired: paired)
+        try put(next)
+        publish()
+        requestSync()
+        return next.note
+    }
+
+    func saveCopy(_ path: String, content: String) async throws -> String {
+        try await restore()
+        let to = VaultSync.copyPath(path, occupied: Set(entries.map(\.path)).union(slots.keys))
+        _ = try await save(to, content: content, ifHash: Vault.ifNew)
+        return to
+    }
+
+    private func checkedClient(_ note: VaultNote) async throws -> AgentClient {
+        guard slots[note.path]?.pending == false, NoteDrafts.shared.draft(note.path) == nil,
+              let id = pcId, let hash = note.hash, !hash.isEmpty else {
+            throw APIError(message: "Finish editing and sync this note first.", kind: .badAnswer)
+        }
+        let peer = VaultDisk.peer(id)
+        let c = try client()
+        let fresh = try await c.vaultNote(note.path)
+        try check(peer)
+        guard fresh.hash == hash, slots[note.path]?.version == hash else { throw VaultSync.changed }
+        return c
+    }
+
+    func delete(_ note: VaultNote) async -> Bool {
+        guard mutating.insert(note.path).inserted else { return false }
+        defer { mutating.remove(note.path) }
+        do {
+            let client = try await checkedClient(note)
+            try await client.vaultDelete(note.path)
+            try forget(note.path)
+            publish()
+            store?.toast = "Moved to the vault's trash."
+            requestSync()
+            return true
+        } catch { store?.toast = text(error); return false }
+    }
+
+    func rename(_ note: VaultNote, to name: String) async -> String? {
+        let path = note.path
+        let folder = VaultEntry(path: path).parent
+        guard let to = Vault.notePath(name, in: folder), slots[to] == nil, NoteDrafts.shared.draft(to) == nil else {
             store?.toast = "That name can't be used"
             return nil
         }
+        guard mutating.insert(path).inserted else { return nil }
+        defer { mutating.remove(path) }
         do {
-            try await client().vaultMove(from: path, to: to)
-            NoteDrafts.shared.move(from: path, to: to)
-            await load()
+            let client = try await checkedClient(note)
+            try await client.vaultMove(from: path, to: to)
+            try forget(path)
+            publish()
+            requestSync()
             return to
-        } catch let e as APIError where e.status == 409 {
-            store?.toast = "That name is taken here"
-        } catch {
-            store?.toast = text(error)
-        }
-        return nil
+        } catch { store?.toast = text(error); return nil }
     }
 
     /// Fetches a vault file into a temporary file to open it (QuickLook).

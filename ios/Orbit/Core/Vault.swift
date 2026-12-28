@@ -47,6 +47,7 @@ enum JSONValue: Codable, Hashable {
 struct VaultEntry: Codable, Hashable, Identifiable {
     var path: String
     var kind: String? // note | file | folder
+    var checklist: ChecklistInfo? = nil
     var size: Int64?
     var mtime: Int64? // milliseconds since 1970
     var title: String?
@@ -63,8 +64,17 @@ struct VaultEntry: Codable, Hashable, Identifiable {
     }
 }
 
-struct VaultTree: Codable {
-    var entries: [VaultEntry]
+struct VaultTree: Decodable {
+    let entries: [VaultEntry]
+    let complete: Bool
+
+    private enum CodingKeys: CodingKey { case entries }
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let raw = try container.nestedUnkeyedContainer(forKey: .entries)
+        entries = try container.list(VaultEntry.self, .entries)
+        complete = raw.count == entries.count && entries.allSatisfy { $0.kind != nil && !$0.path.isEmpty }
+    }
 }
 
 struct VaultLink: Codable, Hashable {
@@ -122,8 +132,8 @@ struct VaultHit: Codable, Hashable, Identifiable {
     }
 }
 
-struct VaultHits: Codable {
-    var hits: [VaultHit]
+struct VaultHits: Decodable {
+    var hits: Lenient<VaultHit>?
 }
 
 struct VaultWriteRequest: Codable {
@@ -148,8 +158,8 @@ struct VaultRow: Codable, Hashable {
     var mtime: Int64?
 }
 
-struct VaultQueryResult: Codable {
-    var rows: [VaultRow]?
+struct VaultQueryResult: Decodable {
+    var rows: Lenient<VaultRow>?
 }
 
 struct VaultMoveRequest: Codable {

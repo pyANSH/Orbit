@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import XCTest
+#if canImport(OrbitCore)
+@testable import OrbitCore
+#else
+@testable import Orbit
+#endif
+
+final class VaultSyncTests: XCTestCase {
+    let now = Date(timeIntervalSince1970: 10)
+    let peers: Set<String> = ["pc1", "pc2"]
+
+    func record(_ text: String = "original") -> VaultRecord {
+        VaultRecord(note: VaultNote(path: "Plan.md", content: text, hash: "base", size: 8, mtime: 10), peers: peers, source: "pc1")
+    }
+
+    func testAtomicWriteRestoresAndIsolatesPairings() async throws {
+        let disk = VaultDisk(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: disk.root) }
+        let edit = try record().editing("offline", now: now, paired: peers)
+        try disk.save(edit)
+        let index = try await disk.index(paired: ["pc2"])
+        XCTAssertTrue(try XCTUnwrap(index.slots["Plan.md"]).pending)
+        XCTAssertEqual(try disk.read(edit.id).note.text, "offline")
+        let retired = try await disk.index(paired: ["pc3"])
+        XCTAssertTrue(retired.slots.isEmpty)
+        XCTAssertEqual(retired.detached.first?.id, edit.id)
+        let moved = edit.copy(to: "Copy.md")
+        try disk.save(moved)
+        let updated = try await disk.index(paired: peers)
+        XCTAssertEqual(Set(updated.slots.keys), ["Copy.md"])
+        XCTAssertEqual(try disk.read(edit.id).base, Vault.ifNew)
+        let blocked = VaultDisk(root: disk.root.appendingPathComponent(edit.id.uuidString))
+        XCTAssertThrowsError(try blocked.save(edit))
+        XCTAssertEqual(try disk.read(edit.id).note.path, "Copy.md")
+    }
+
+    func testConcurrentEditAndLostReply() throws {
+        let sent = try record().editing("first", now: now, paired: peers)
+        let latest = try sent.editing("second", now: now, paired: peers)
+        XCTAssertEqual(latest.base, "base")
+        let answer = VaultNote(path: "Plan.md", content: "first", hash: "changed")
+        let next = try XCTUnwrap(VaultSync.settled(sent, latest: latest, answer: answer, peer: "pc2"))
+        XCTAssertEqual(next.base, "changed")
+        XCTAssertEqual(next.note.text, "second")
+        XCTAssertNil(VaultSync.settled(sent, latest: latest, answer: record().note, peer: "pc2"))
+        guard case .accepted = VaultSync.conflict(sent, remote: answer, now: now) else { return XCTFail() }
+        XCTAssertFalse(try XCTUnwrap(VaultSync.settled(sent, latest: sent, answer: answer, peer: "pc2")).pending)
+        for remote in [nil, record().note] {
+            guard case .copy = VaultSync.conflict(sent, remote: remote, now: now) else { return XCTFail() }
+        }
+        XCTAssertEqual(VaultSync.copyPath("Plan.md", occupied: ["Plan (iPhone).md"]), "Plan (iPhone 2).md")
+    }
+
+    func testTickReappliedOnlyToSameStep() throws {
+        let source = "---\ntype: checklist\n---\n- [ ] Target"
+        let list = try XCTUnwrap(Checklist(source))
+        let step = try XCTUnwrap(list.steps.first)
+        let edited = try record(source).editing(try XCTUnwrap(list.applying(.tick(step))), tick: step, now: now, paired: peers)
+        let changed = source.replacingOccurrences(of: "- [ ] Target", with: "- [x] New\n- [ ] Target\nAgent text")
+        let remote = VaultNote(path: "Plan.md", content: changed, hash: "other")
+        guard case .reapply(let result) = VaultSync.conflict(edited, remote: remote, now: now) else { return XCTFail() }
+        XCTAssertEqual(result.base, "other")
+        XCTAssertEqual(result.note.text, changed.replacingOccurrences(of: "[ ]", with: "[x]"))
+        for text in [source + "\n- [ ] Target", source + " changed", source + "\n  new detail"] {
+            guard case .copy = VaultSync.conflict(edited, remote: record(text).note, now: now) else { return XCTFail() }
+        }
+        guard case .accepted = VaultSync.conflict(edited, remote: record(result.note.text).note, now: now) else { return XCTFail() }
+    }
+
+    func testDeletionAndIncompleteResponses() throws {
+        let old = record()
+        let local = ["Plan.md": VaultSlot(old)]
+        let partial = try JSONDecoder().decode(VaultTree.self, from: Data(#"{"entries":[{"path":"Other.md","kind":"note"},42]}"#.utf8))
+        XCTAssertFalse(partial.complete)
+        XCTAssertEqual(VaultSync.plan(local: local, remote: partial.entries, peer: "pc1", complete: partial.complete),
+                       VaultSync.Plan(fetch: ["Other.md"]))
+        XCTAssertEqual(VaultSync.plan(local: local, remote: [], peer: "pc1", complete: true).drop, ["Plan.md"])
+        XCTAssertTrue(VaultSync.plan(local: local, remote: [], peer: "pc2", complete: true).drop.isEmpty)
+        XCTAssertTrue(VaultSync.plan(local: local, remote: [old.entry], peer: "pc1", complete: true).fetch.isEmpty)
+        XCTAssertEqual(VaultSync.plan(local: local, remote: [old.entry], peer: "pc2", complete: true).fetch, ["Plan.md"])
+        let edit = try old.editing("pending", now: now, paired: peers)
+        for remote in [[], [old.entry]] {
+            XCTAssertEqual(VaultSync.plan(local: ["Plan.md": VaultSlot(edit)], remote: remote, peer: "pc1", complete: true), VaultSync.Plan())
+        }
+    }
+
+    func testDraftRecoveryAndUnreadableFile() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let drafts = NoteDrafts(file: file)
+        let legacy = NoteDraft(path: "old.md", base: "old", text: "draft", at: now)
+        try JSONEncoder().encode([legacy]).write(to: file)
+        for i in 1...51 { try drafts.put(NoteDraft(path: "\(i).md", base: "h", text: "", at: now)) }
+        XCTAssertEqual(drafts.draft("old.md"), legacy)
+        try Data("unreadable".utf8).write(to: file)
+        XCTAssertThrowsError(try drafts.put(legacy))
+        XCTAssertEqual(try Data(contentsOf: file), Data("unreadable".utf8))
+    }
+
+    func testLocalSearchAndLimits() throws {
+        let entry = VaultEntry(path: "Work/Plan.md", kind: "note", tags: ["project/mobile"])
+        XCTAssertNotNil(VaultSearch("in:work tag:project \"two words\" -none").hit(entry, text: "Two words here"))
+        XCTAssertNil(VaultSearch("#project -draft").hit(entry, text: "a draft"))
+        let client = AgentClient(host: "100.64.0.1", port: 1234, tailscaleUp: { true })
+        let req = try client.vaultUploadRequest(name: "two words.jpg", size: Vault.maxFile, unpack: false, folder: "")
+        XCTAssertEqual(req.value(forHTTPHeaderField: "X-Orbit-Name"), "two%20words.jpg")
+        XCTAssertEqual(req.url?.path, "/api/vault/upload")
+        XCTAssertThrowsError(try client.vaultUploadRequest(name: "big", size: Vault.maxFile + 1, unpack: true, folder: ""))
+        XCTAssertEqual(Vault.attachment("Files/pic.jpg"), "![[Files/pic.jpg]]")
+        XCTAssertEqual(Vault.appended("link", to: "before"), "before\nlink\n")
+    }
+}

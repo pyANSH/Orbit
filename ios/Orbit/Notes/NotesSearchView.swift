@@ -27,7 +27,7 @@ struct NotesSearchView: View {
 
     private func load() async {
         do {
-            hits = try await model.client().vaultSearch(query)
+            hits = try await model.find(query)
             error = nil
         } catch {
             if !Task.isCancelled { self.error = model.text(error) }
