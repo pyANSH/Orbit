@@ -34,14 +34,14 @@ func clipMatrix(t *testing.T, f *feat) map[compat.OS]clipGoes {
 		raw, _ := json.Marshal(b)
 		return model.Msg{Type: model.MsgClipboard, To: model.MsgToAll, Body: raw}
 	}
-	text := clipTaker(msg(model.ClipboardBody{Text: "hi"}))
-	image := clipTaker(msg(model.ClipboardBody{Image: &model.ClipImage{Size: 1000}}))
-	big := clipTaker(msg(model.ClipboardBody{Image: &model.ClipImage{Size: clipImageMax}}))
+	text := f.srv.clipTaker(msg(model.ClipboardBody{Text: "hi"}))
+	image := f.srv.clipTaker(msg(model.ClipboardBody{Image: &model.ClipImage{Size: 1000}}))
+	big := f.srv.clipTaker(msg(model.ClipboardBody{Image: &model.ClipImage{Size: clipImageMax}}))
 	out := map[compat.OS]clipGoes{}
 	for os, d := range map[compat.OS]model.Device{
 		compat.Windows: {Kind: "pc", OS: "windows"}, compat.Mac: {Kind: "laptop", OS: "darwin"},
 		compat.Linux: {Kind: "pc", OS: "linux"}, compat.Android: {Kind: "phone", OS: "android"},
-		compat.IOS: {Kind: "phone", OS: "ios"}, compat.Unknown: {Kind: "pc"},
+		compat.IOS: {ID: "ios1", Kind: "phone", OS: "ios"}, compat.Unknown: {Kind: "pc"},
 	} {
 		out[os] = clipGoes{text(d), image(d), big(d), f.srv.shareClipOn(d, false), f.srv.shareClipOn(d, true)}
 	}
@@ -52,6 +52,7 @@ func clipMatrix(t *testing.T, f *feat) map[compat.OS]clipGoes {
 func TestClipboardPerPair(t *testing.T) {
 	f := newFeat(t, nil)
 	f.cfg.Update(func(c *config.Config) error { c.ShareMouse.Clipboard = true; return nil })
+	f.srv.reg.AddReport(model.Report{ID: "ios1", OS: "ios", ClipImages: true})
 	old := goos
 	t.Cleanup(func() { goos = old })
 	hosts := map[string]compat.OS{"windows": compat.Windows, "darwin": compat.Mac, "linux": compat.Linux}
@@ -60,7 +61,7 @@ func TestClipboardPerPair(t *testing.T) {
 		goos = name
 		before[name] = clipMatrix(t, f)
 		for os, g := range before[name] {
-			want := clipGoes{true, os != compat.IOS, os != compat.IOS, os != compat.IOS, os.PC() || os == compat.Unknown}
+			want := clipGoes{true, true, true, os != compat.IOS, os.PC() || os == compat.Unknown}
 			if g != want {
 				t.Errorf("%s with %s: %+v, want %+v", name, os, g, want)
 			}

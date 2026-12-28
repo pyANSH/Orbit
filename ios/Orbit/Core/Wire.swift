@@ -245,6 +245,8 @@ struct Report: Codable {
     /// Turn Orbit off (PROTOCOL 11.1): true only in the one goodbye report sent while going off; never sent otherwise.
     var off: Bool? = nil
     var network: Network? = nil
+    var clipImages: Bool? = SharedPicture.clipsOn ? true : nil
+    var pcShots: Bool? = SharedPicture.shotsOn ? true : nil
 }
 
 /// Scenes (PROTOCOL 16): named lists of actions, merged from every online agent.
@@ -361,6 +363,8 @@ struct MsgBody: Codable, Hashable {
     // Automatic clipboard sync (PROTOCOL 15): sent without a tap, and the hex SHA-256 of the text (echo suppression).
     var auto: Bool?
     var hash: String?
+    var image: ClipImage?
+    var mime: String?
     // `dnd_sync` (docs/SYNC.md 3) and `calendar_sync` (PROTOCOL 25.1): the switch, the device and when.
     var on: Bool?
     var device: String?

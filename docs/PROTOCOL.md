@@ -2708,6 +2708,15 @@ where `targets` and `devices` are now simply the devices it goes to and `status`
 `POST /api/shots/in` (31.4) from older PCs still work. How new screenshots are found is as below; what 31.1 and 31.4 say
 about picking devices and delivering to them is how it was before 5.2.
 
+**iPhone exception.** For saved screenshots the PC checks the last iPhone report for both `clipImages:true`
+and `pcShots:true`, and requires both clipboard and files permission set to allow. It stages the original PNG
+or JPEG (at most 25 MiB and 16 Mi pixels) for those iPhones for 15 minutes with the access checks of 41.
+It sends each one the `pc_shot` reference below, with no second `share` or clipboard message. A picture
+actually copied by the OS still goes through 41. The iPhone fetches only from the paired sender, checks
+the size, type, dimensions and SHA-256 and saves to Photos with add access, or to Files with an Inbox entry
+if it can't add to Photos. Receive PC screenshots starts off under Clipboard sync and also requires Files.
+An absent flag means off, including for queued pictures when the phone reports an older build.
+
 ### 31.1 PC screenshots → phone (auto)
 - PC setting `pcShots: {"on":false,"phone":"<phone id>"|""}` (GET|PUT `/api/pc/screenshots`, local only; `phone` must be
   a paired phone — 400 otherwise, and `on:true` without a phone is 400). GET (and PUT's answer) →
@@ -3219,7 +3228,14 @@ way shared files do (10, 27.3): staged in an agent's uploads and fetched with `G
   Each gets its own Msg (`to` = its id, so PCs never forward it elsewhere), and `GET /api/files/{fileId}` of that
   staged file answers 404 to every other device — a device with `files` allowed but `clipboard` denied included —
   and to everyone once the 15 min are over. Nobody allowed → nothing is staged (a manual send answers an error).
-- **Sender (phone)**: never automatic. The Quick Settings tile, the notification / Messages "Clipboard" buttons and
+- **iPhone**: only while Clipboard sync is on and the app is in front. The iPhone reports `clipImages:true`
+  with `POST /api/report` to opt in. An absent or false flag leaves it text only. iOS asks before reading
+  a copy from another app. Text wins. With an image alone the iPhone makes a bounded PNG, uploads as below,
+  then posts `clipboard` with `auto:true` to `*` through the same PC. It omits the optional pixel hash and
+  uses the PNG digest and pasteboard change count for local echo suppression. An incoming reference from
+  a paired PC must name it as `via`. The app checks size, SHA-256 and PNG dimensions before copying locally
+  for 15 minutes. A newer copy wins over an unfinished download.
+- **Sender (Android)**: never automatic. The Quick Settings tile, the notification / Messages "Clipboard" buttons and
   the app shortcut send the image when the clip's first item is a `content://` URI with an `image/*` type and no
   text; the share sheet offers **Copy to clipboards** for a single shared image. The phone converts it to PNG
   (sampled down to 16 MP, halved until ≤ 8 MB), uploads it with `POST /api/files` (`X-Orbit-Name: Clipboard.png`) to

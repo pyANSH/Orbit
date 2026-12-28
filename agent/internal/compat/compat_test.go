@@ -43,7 +43,7 @@ func TestProfiles(t *testing.T) {
 		around                    bool // ShareMouse: Windows to Windows only
 		clip                      Clipboard
 	}
-	clipIOS := Clipboard{Text: true}
+	clipIOS := Clipboard{Text: true, Images: true, ImageMax: 8 << 20}
 	clipAndroid := Clipboard{Text: true, Images: true, ImageMax: 8 << 20, Mouse: true}
 	clipPC := Clipboard{Text: true, Images: true, ImageMax: 8 << 20, Mouse: true, MouseFiles: true}
 	want := map[Pair]row{}

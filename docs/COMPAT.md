@@ -67,7 +67,7 @@ The clipboard, the same from every host (text = `Clipboard.Text`, and so on):
 |---|---|---|---|---|
 | Windows, Mac, Linux PC | yes | yes, 8 MiB | yes | yes |
 | Android | yes | yes, 8 MiB | yes | |
-| iPhone | yes, while its app is open | | | |
+| iPhone | yes, while its app is open | yes, 8 MiB with `clipImages` | | |
 | unknown | yes | yes, 8 MiB | yes | yes |
 
 PC ↔ PC rows are per direction ("Mac → Windows": what this Mac does for a Windows peer); one file holds both.
@@ -83,12 +83,12 @@ PC: `dev.Agent` / `auth.IsPC`; a phone: `isPhoneKind`), never which system it ru
 |---|---|---|
 | Screen sharing (view, control, screenshots, screen clipboard) | Role: any Orbithread PC views and controls any other; phones view, never shared. Codec and capture are this PC's (`video.go` `VideoOK`, `platform` h264/dxgi/capture); input arrives in one form from every viewer (Windows virtual keys) and this PC's `platform` code maps it; paste is this PC's Ctrl+V / Command-V. Files over the screen clipboard keep their names; a Mac turns full-width twins back (`crossNameHere`). | `server/screen*.go`, `video.go` |
 | Phone screen (mirror) | Android only, through `PhoneControl` (`controlPhones`) and adb (`peer_android_phone.go` `adbPhone`, `phoneHost`). | `server/mirror*.go` |
-| Clipboard (text, images, OTP, history) | `Clipboard`, for the paired PCs and phones with clipboard permission (`clipRecipients`). An iPhone takes text only, and only while its app is open; its clips wait in its inbox like any phone's. | `server/clippair.go`, `clipsync.go`, `clipimages.go`, `cliphistory.go`, `otp*.go` |
+| Clipboard (text, images, OTP, history) | `Clipboard`, for the paired PCs and phones with clipboard permission (`clipRecipients`). An iPhone takes text and, with `clipImages` in its report, PNGs while open; its clips wait in its inbox like any phone's. | `server/clippair.go`, `clipsync.go`, `clipimages.go`, `cliphistory.go`, `otp*.go` |
 | Shared mouse between PCs | Keys per pair (`ShareMouse.CtrlForCommand`, `WindowsShortcuts`, a Mac host only); its clipboard by `Clipboard.Mouse` and `MouseFiles`. Brightness, sound, wake and dragged files go by the peer's Orbithread version (`peerV`), not its system. | `server/sharemouse*.go`, `peer_pc.go`, `sharebright.go` |
 | Shared mouse phone tile | `ShareMouse.PhoneTarget`, `PhoneControl`. | `server/sharemouse_phone.go`, `sharemouse_app.go` |
 | Push while closed | `Push.Relay`. | `server/iospush.go`, `peer_ios_phone.go` |
 | Files and folders | `Files`. | `server/crossfs.go`, `sharefiles.go` |
-| PC screenshots | `Clipboard.Images`: a new one goes as a copied image, to every device that takes those (so never an iPhone). | `server/pcshots*.go`, `clipsync.go` |
+| PC screenshots | `Clipboard.Images`: a new one goes as a copied image. iPhones opt in with `clipImages` and `pcShots` and get the saved file instead (PROTOCOL 31). | `server/pcshots*.go`, `clipsync.go` |
 | Media island, phone link (calls, mic, camera), cable hint, voice | Role or this PC alone (`goos`): none asks the peer's system. | `media_island.go`, `phonelink.go`, `cablehint.go`, `voice*.go` |
 
 The server code that is about one kind of peer sits in its own file (package `server`):

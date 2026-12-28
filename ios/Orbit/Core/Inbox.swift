@@ -53,6 +53,13 @@ struct InboxState: Equatable {
     private var seen: [String] = []
     /// The newest automatic clip not yet put on the clipboard (ClipSync); Store takes it.
     private(set) var autoClip: AutoClip?
+    private var picture: SharedPicture?
+    private var screenshots: [SharedPicture] = []
+
+    mutating func takePictures() -> (clip: SharedPicture?, shots: [SharedPicture]) {
+        defer { picture = nil; screenshots.removeAll() }
+        return (picture, screenshots)
+    }
 
     init(history: InboxHistory = InboxHistory()) {
         self.history = history
@@ -71,10 +78,21 @@ struct InboxState: Equatable {
             let time = min(IDs.parseDate(m.time) ?? now, now) // a PC whose clock is ahead doesn't stay on top
             let b = m.body ?? MsgBody()
             switch m.type {
+            case "pc_shot",
+                 "clipboard" where b.image != nil:
+                guard let p = SharedPicture(m, now: now), p.enabled else { continue }
+                history.handled(m.id, now: now)
+                if p.screenshot {
+                    screenshots.append(p)
+                } else {
+                    autoClip = nil
+                    picture = p
+                }
             case "clipboard":
                 guard let t = b.text, !t.isEmpty else { continue }
                 // Clipboard sync on: a device's automatic clip goes on the clipboard by itself (no item, no toast).
                 if b.auto == true, b.sensitive != true, Features.isOn("clipboard"), !OrbitOff.isOff {
+                    picture = nil
                     autoClip = AutoClip(text: t, hash: b.hash, msg: m, arrived: now)
                     history.handled(m.id, now: now)
                     continue

@@ -38,6 +38,16 @@ final class PhoneSyncCenter: NSObject, ObservableObject, PHPhotoLibraryChangeObs
     private var shotError: String?
     private var watchingPhotos = false
     private var sendingShots = false
+    var incomingClip: Task<Void, Never>?
+    var outgoingClip: Task<Void, Never>?
+    var savingShots = false
+    var pendingShots: [SharedPicture] = []
+    @Published var shotFailure: String?
+
+    func imported(_ id: String) {
+        shots.done(id)
+        saveShots()
+    }
     private var battery = BatteryWatch()
     private var observers: [NSObjectProtocol] = []
 
@@ -45,6 +55,16 @@ final class PhoneSyncCenter: NSObject, ObservableObject, PHPhotoLibraryChangeObs
         screenshotPC = UserDefaults.standard.string(forKey: "screenshotPC")
         super.init()
         Features.changed.append { [weak self] id in
+            if id == "clipboard" {
+                Task { @MainActor in
+                    self?.incomingClip?.cancel()
+                    self?.outgoingClip?.cancel()
+                    if let store = self?.store {
+                        _ = store.clip.changed(UIPasteboard.general.changeCount)
+                        UserDefaults.standard.set(store.clip.lastChange, forKey: "clipChange")
+                    }
+                }
+            }
             guard id == "screenshots" else { return }
             Task { @MainActor in self?.skipShots() }
         }
@@ -61,6 +81,7 @@ final class PhoneSyncCenter: NSObject, ObservableObject, PHPhotoLibraryChangeObs
     func tick(_ store: Store) async {
         self.store = store
         store.checkClipboard()
+        if shotFailure == nil { resumeShots(store) }
         await syncCalendar(force: false)
         startPhotos()
         alertLowBatteries(store)

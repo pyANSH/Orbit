@@ -15,11 +15,12 @@ struct FeatureExtras: View {
         switch id {
         case "clipboard":
             Section {
-                Text("What you copy goes to your devices when you come back to Orbithread, and while it’s open. What your devices copy lands on this iPhone’s clipboard while Orbithread is open.")
+                Text("Text and pictures you copy go to your devices when you come back to Orbithread, and while it’s open. What your devices copy lands on this iPhone’s clipboard while Orbithread is open.")
                 Button("Open iOS Settings") { openSettings() }
             } footer: {
                 Text("So that iOS doesn’t ask each time: Settings → Orbithread → Paste from Other Apps → Allow. Passwords from password managers are never sent.")
             }
+            PCShotSettings()
         case "remote", "commands", "home":
             Section {
                 Text(id == "remote" ? "Open a PC’s page and tap Trackpad and keyboard: drag to move its pointer, tap to click, two fingers to scroll, and type with this iPhone’s keyboard."

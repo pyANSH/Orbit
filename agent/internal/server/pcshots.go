@@ -5,6 +5,8 @@ package server
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"image"
 	"image/jpeg"
@@ -20,6 +22,7 @@ import (
 	"time"
 
 	"orbit/internal/auth"
+	"orbit/internal/compat"
 	"orbit/internal/config"
 	"orbit/internal/model"
 	"orbit/internal/platform"
@@ -209,7 +212,14 @@ func (s *Server) sendShotFile(path string) {
 		return
 	}
 	cfg, key := s.cfg.Get(), pixelKey(img)
-	if !pcShotsGo(cfg) || !s.pcs().dedupe.first(key, s.opt.Now(), pcShotDedupe) || s.clip.isLast(key) {
+	if !pcShotsGo(cfg) || !s.pcs().dedupe.first(key, s.opt.Now(), pcShotDedupe) {
+		return
+	}
+	clips, phones := s.shotRecipients(cfg)
+	if len(phones) > 0 {
+		s.sendPhoneShot(phones, data)
+	}
+	if s.clip.isLast(key) {
 		return
 	}
 	if _, err := decodeClipImage(data); err != nil { // a JPEG, or a PNG deeper than a clip may be: as a plain PNG
@@ -225,10 +235,48 @@ func (s *Server) sendShotFile(path string) {
 	if err == nil {
 		s.clip.remember(key) // the same picture coming back from a device, or copied here next, isn't new
 		s.recordClipImage(data, fit, cfg.ID, cfg.Name)
-		err = s.sendClipImage(model.OriginLocal, []string{model.MsgToAll}, data, fit, true)
+		if len(clips) > 0 {
+			err = s.sendClipImage(model.OriginLocal, clips, data, fit, true)
+		}
 	}
 	if err != nil {
 		logf("pc screenshots: one not sent: %v", err)
+	}
+}
+
+// iPhones save a screenshot separately, even if the same snip was also copied.
+func (s *Server) shotRecipients(c config.Config) (clips, phones []string) {
+	for _, id := range s.clipImageTakers(c, 0) {
+		rep, ok := s.reg.Report(id)
+		if !ok || compat.PeerOS(rep.Kind, rep.OS) != compat.IOS {
+			clips = append(clips, id)
+			continue
+		}
+		if d, ok := c.Device(id); ok && rep.PCShots && peerFor(d).Can(auth.PermFiles) == auth.Allow {
+			phones = append(phones, id)
+		}
+	}
+	return
+}
+
+func (s *Server) sendPhoneShot(to []string, data []byte) {
+	ext := sniffImage(data)
+	mime := "image/png"
+	if ext == "jpg" {
+		mime = "image/jpeg"
+	}
+	name := "Screenshot " + s.now().Format("2006-01-02 150405") + "." + ext
+	id, n, err := s.stageBytes(name, data)
+	if err != nil {
+		logf("pc screenshots: %v", err)
+		return
+	}
+	s.grantClip(id, to)
+	s.opt.After(clipImageTTL, func() { s.dropStaged(id) })
+	sum := sha256.Sum256(data)
+	b := model.PCShotBody{Name: name, Size: n, SHA256: hex.EncodeToString(sum[:]), Mime: mime, FileID: id, Via: s.cfg.ID()}
+	for _, phone := range to {
+		s.send(withOrigin(s.newMsg(model.MsgPCShot, phone, b), model.OriginLocal))
 	}
 }
 
@@ -303,7 +351,8 @@ type pcShotsView struct {
 func (s *Server) pcShotsView(c config.Config) pcShotsView {
 	v := pcShotsView{On: pcShotsOn(c), Targets: []string{}, Devices: []pcShotDevJSON{}, Clipboard: runtime.GOOS == "windows",
 		Folders: []string{}}
-	for _, id := range s.clipImageTakers(c, 0) {
+	clips, phones := s.shotRecipients(c)
+	for _, id := range append(clips, phones...) {
 		d, _ := c.Device(id)
 		kind := "phone"
 		if d.Agent() {
