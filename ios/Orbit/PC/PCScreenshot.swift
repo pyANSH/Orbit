@@ -71,6 +71,7 @@ struct PCScreenshot: View {
         .onChange(of: phase) { _, phase in
             if phase == .background, case .waiting = shot {
                 shot = .failed("The screenshot was interrupted.")
+                attempt += 1 // cancel the open request without starting another
             }
         }
     }

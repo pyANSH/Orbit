@@ -25,6 +25,11 @@ final class PlaybackTests: XCTestCase {
         song.positionMs = 2000
         clock.heard(song, now: now.addingTimeInterval(1))
         XCTAssertEqual(clock.milliseconds(now: now.addingTimeInterval(2), duration: 150000), 62000)
+        // A new sample can still describe the old position while the PC player catches up.
+        song.at = IDs.iso(now.addingTimeInterval(1))
+        song.positionMs = 5000
+        clock.heard(song, now: now.addingTimeInterval(1))
+        XCTAssertEqual(clock.milliseconds(now: now.addingTimeInterval(2), duration: 150000), 62000)
         song.at = IDs.iso(now.addingTimeInterval(2))
         song.state = "paused"
         song.positionMs = 61900

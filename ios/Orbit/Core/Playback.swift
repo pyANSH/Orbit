@@ -44,9 +44,14 @@ struct Playback {
         let stamp = IDs.parseDate(media.at)
         if let stamp, stamp < sampled { return }
         if let seek, !sending {
-            // Old versions without a timestamp can confirm only by changing their reading.
-            let fresh = stamp.map { $0 > seek.time } ?? ((media.positionMs ?? 0) != position)
-            if fresh { self.seek = nil }
+            // The PC can sample the player before it has applied the seek. Give it one media
+            // cache interval to catch up, then accept a fresh reading even if another device sought.
+            let age = (stamp ?? now).timeIntervalSince(seek.time)
+            let expected = Double(seek.position) + (playing ? age * 1000 : 0)
+            let nearTarget = abs(Double(media.positionMs ?? 0) - expected) <= 1000
+            let fresh = stamp != nil ? age > 0 : (media.positionMs ?? 0) != position
+            guard fresh && (nearTarget || age >= 2) else { return }
+            self.seek = nil
         }
         position = media.positionMs ?? 0
         sampled = stamp ?? now

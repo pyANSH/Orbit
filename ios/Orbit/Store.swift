@@ -673,7 +673,8 @@ final class Store: ObservableObject {
             while let next = nextValue.removeValue(forKey: key) {
                 res = try await client(target).action(action, device: device, value: next)
             }
-            if action != "volume_set" && !undo { toast = res.message ?? "\(Actions.label(action, custom: d.customActions)) sent" }
+            if until == "auto" { toast = "Coding mode follows its schedule again" }
+            else if action != "volume_set" && !undo { toast = res.message ?? "\(Actions.label(action, custom: d.customActions)) sent" }
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         } catch {
             show(error, from: target)
