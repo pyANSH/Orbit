@@ -26,7 +26,7 @@ struct SmartHomeView: View {
             if view == nil && error == nil { ProgressView() }
             Section {
                 if device.features?.off?.contains("automation") != true {
-                    NavigationLink { HomeRoutinesView(device: device) } label: { Label("Routines", systemImage: "clock.arrow.circlepath") }
+                    NavigationLink { HomeRoutinesView(device: device, home: view) } label: { Label("Routines", systemImage: "clock.arrow.circlepath") }
                 }
                 NavigationLink { HomeClipsView(device: device) } label: { Label("Camera clips", systemImage: "film") }
             }

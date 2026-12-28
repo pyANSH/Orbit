@@ -3,6 +3,8 @@ import SwiftUI
 
 struct HomeRoutinesView: View {
     let device: Device
+    let home: HomeState?
+    @State private var editing: RoutineDraft?
     @EnvironmentObject private var store: Store
     @State private var rules: HomeRules?
     @State private var runs: [HomeRun]?
@@ -17,16 +19,23 @@ struct HomeRoutinesView: View {
                     Text(error)
                     Button("Reload routines") { Task { await load() } }
                 } else if let rules {
-                    if rules.rows.isEmpty { Text("No routines yet. Add one on \(device.name).") }
-                    ForEach(rules.rows, id: \.id) { rule in
-                        Toggle(isOn: Binding(get: { rule.enabled }, set: { on in
-                            Task { await save(rule.id, on, rules) }
-                        })) {
-                            VStack(alignment: .leading) {
-                                Text(rule.name)
-                                if !rule.trigger.isEmpty { Text(rule.trigger).font(.caption).foregroundStyle(.secondary) }
+                    Button { editing = RoutineDraft() } label: { Label("New routine", systemImage: "plus") }
+                    ForEach(rules.rows) { rule in
+                        HStack {
+                            Button {
+                                do { editing = try rules.draft(rule.id) }
+                                catch { self.error = HomeRules.explain(error, pc: device.name) }
+                            } label: {
+                                RowLabel(rule.name, icon: "pencil", detail: rule.trigger)
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Edit \(rule.name)")
+                            Toggle(rule.name, isOn: Binding(get: { rule.enabled }, set: { on in
+                                Task { await save(rule.id, on, rules) }
+                            })).labelsHidden()
+                            .padding(.trailing, Metrics.margin)
                         }
+                        .listRowInsets(EdgeInsets())
                     }
                 }
                 if busy { ProgressView() }
@@ -49,7 +58,7 @@ struct HomeRoutinesView: View {
                             if run.ok {
                                 Text(run.message ?? "Done").foregroundStyle(.secondary)
                             } else {
-                                Text("Failed: \(run.message ?? "Check the routine on the PC.")").foregroundStyle(.red)
+                                Text("Failed: \(run.message ?? "Check the routine on the PC.")").foregroundStyle(Palette.danger)
                             }
                         }
                     }
@@ -57,6 +66,14 @@ struct HomeRoutinesView: View {
             }
         }
         .navigationTitle("Routines")
+        .sheet(item: $editing) { draft in
+            if let before = rules {
+                RoutineEditor(draft: draft, home: home, pc: device.name) { change in
+                    guard let client else { throw APIError(message: "Pair \(device.name) with this iPhone first.", kind: .unreachable) }
+                    rules = try await client.changeHomeRules(change, in: before)
+                }
+            }
+        }
         .task { await load() }
         .refreshable { await load() }
     }

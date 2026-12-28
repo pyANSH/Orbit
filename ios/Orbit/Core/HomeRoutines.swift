@@ -58,15 +58,48 @@ struct HomeRules {
         rows = (root["rules"] as? [Any] ?? []).compactMap(HomeRoutine.init)
     }
 
-    func setting(_ id: String, enabled: Bool, current: Data) throws -> Data {
+    enum Change {
+        case toggle(String, Bool)
+        case save(RoutineDraft)
+        case delete(String)
+    }
+
+    private func index(_ id: String, in rules: [Any]) throws -> Int {
+        guard !id.isEmpty, rows.filter({ $0.id == id }).count == 1,
+              let index = rules.firstIndex(where: { ($0 as? [String: Any])?["id"] as? String == id }) else { throw Self.changed }
+        return index
+    }
+
+    func draft(_ id: String) throws -> RoutineDraft {
+        guard let list = try Self.document(data)["rules"] as? [Any],
+              let rule = list[try index(id, in: list)] as? [String: Any] else { throw Self.changed }
+        return RoutineDraft(rule)
+    }
+
+    func applying(_ change: Change, current: Data) throws -> Data {
         // The agent emits a stable list. It checks for changes inside PUT but offers no ETag or revision.
         guard current == data else { throw Self.changed }
         var root = try Self.document(current)
-        guard var rules = root["rules"] as? [Any], rows.filter({ $0.id == id }).count == 1,
-              let index = rules.firstIndex(where: { HomeRoutine($0)?.id == id }),
-              var rule = rules[index] as? [String: Any] else { throw Self.changed }
-        rule["enabled"] = enabled
-        rules[index] = rule
+        guard var rules = root["rules"] as? [Any] else { throw Self.changed }
+        switch change {
+        case .toggle(let id, let enabled):
+            let i = try index(id, in: rules)
+            guard var rule = rules[i] as? [String: Any] else { throw Self.changed }
+            rule["enabled"] = enabled
+            rules[i] = rule
+        case .save(let draft):
+            if draft.isNew {
+                guard rules.count < 32 else { throw APIError(message: "This PC already has 32 routines.", kind: .badAnswer) }
+                rules.append(try draft.saved())
+            } else {
+                let i = try index(draft.id, in: rules)
+                guard draft.matches(rules[i]) else { throw Self.changed }
+                rules[i] = try draft.saved()
+            }
+        case .delete(let id):
+            let i = try index(id, in: rules)
+            rules.remove(at: i)
+        }
         root["rules"] = rules
         return try JSONSerialization.data(withJSONObject: root)
     }
@@ -100,9 +133,13 @@ extension AgentClient {
     }
 
     func setHomeRule(_ id: String, enabled: Bool, in rules: HomeRules) async throws -> HomeRules {
+        try await changeHomeRules(.toggle(id, enabled), in: rules)
+    }
+
+    func changeHomeRules(_ change: HomeRules.Change, in rules: HomeRules) async throws -> HomeRules {
         let client = forPrompt
         let current = try await client.raw("GET", "/api/rules")
-        let body = try rules.setting(id, enabled: enabled, current: current)
+        let body = try rules.applying(change, current: current)
         try Task.checkCancellation()
         return try HomeRules(await client.raw("PUT", "/api/rules", body: body, headers: ["Content-Type": "application/json"]))
     }
