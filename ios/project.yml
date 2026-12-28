@@ -69,6 +69,8 @@ targets:
           - CFBundleURLName: dev.orbit.pair
             CFBundleURLSchemes: [orbit]
         UIBackgroundModes: [audio]
+        # Animations at 120 frames a second on the iPhones that have it; without this iOS holds them at 60.
+        CADisableMinimumFrameDurationOnPhone: true
         NSCameraUsageDescription: Orbithread scans pairing codes, takes photos you add to meetings and shares the camera with your PC when you allow it.
         # The app group the widgets and the share extension read the paired PCs from (Shared/AppGroup.swift).
         OrbitAppGroup: group.$(ORBIT_BUNDLE_ID)

@@ -17,7 +17,7 @@ private extension DeviceFinish {
     var ink: Color { self == .silver ? Color(white: 0.22) : Color(white: 0.04) }
 }
 
-struct DeviceArt: View {
+struct DeviceArt: View, Equatable {
     let form: DeviceForm
     var finish: DeviceFinish = .graphite
     var wallpaper: Image?
@@ -31,8 +31,8 @@ struct DeviceArt: View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height
             ZStack(alignment: .bottom) {
-                Ellipse().fill(.black.opacity(0.38)).frame(width: w * ground, height: h * 0.045)
-                    .blur(radius: w * 0.018).offset(y: h * 0.012)
+                Soft(shape: Ellipse(), color: .black.opacity(0.38), blur: w * 0.018)
+                    .frame(width: w * ground, height: h * 0.045).offset(y: h * 0.012)
                 switch form {
                 case .laptop: laptop(w, h)
                 case .gamingLaptop: gamingLaptop(w, h)
@@ -48,6 +48,10 @@ struct DeviceArt: View {
         }
         .aspectRatio(Self.ratio, contentMode: .fit)
         .accessibilityHidden(true)
+    }
+
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.form == b.form && a.finish == b.finish && a.wallpaper == b.wallpaper && a.on == b.on
     }
 
     /// How wide the shadow on the ground is.
@@ -104,7 +108,6 @@ struct DeviceArt: View {
         let lid = CGSize(width: w * 0.78, height: w * 0.78 / 1.55), deck = h * 0.05
         return VStack(spacing: 0) {
             panel(lid.width, lid.height, radius: w * 0.026, bezel: w * 0.012)
-                .mask { VStack(spacing: 0) { Rectangle(); Rectangle().frame(height: 1) } }
             ZStack(alignment: .top) {
                 UnevenRoundedRectangle(topLeadingRadius: deck * 0.12, bottomLeadingRadius: deck * 0.85, bottomTrailingRadius: deck * 0.85, topTrailingRadius: deck * 0.12, style: .continuous)
                     .fill(metal)
@@ -284,7 +287,7 @@ struct DeviceArt: View {
             }
             .overlay { shape.strokeBorder(LinearGradient(colors: [.white.opacity(finish == .silver ? 0.8 : 0.35), .clear], startPoint: .top, endPoint: .center), lineWidth: max(0.5, h * 0.03)) }
             .frame(width: w, height: h)
-            .shadow(color: .black.opacity(0.4), radius: w * 0.03, y: h * 0.04)
+            .background { Soft(shape: shape, color: .black.opacity(0.4), blur: w * 0.03).offset(y: h * 0.04) }
     }
 
     private func slab(_ w: CGFloat, _ h: CGFloat, radius: CGFloat, bezel: CGFloat) -> some View {
@@ -292,4 +295,21 @@ struct DeviceArt: View {
     }
 
     private var light: some View { Circle().fill(Color.white.opacity(on ? 0.95 : 0.18)) }
+}
+
+/// A blurred shape, for a shadow. Drawn once: a blurred or shadowed view is worked out again for every frame of a scroll.
+private struct Soft<S: Shape>: View {
+    let shape: S
+    let color: Color
+    let blur: CGFloat
+
+    var body: some View {
+        let room = blur * 3
+        Canvas { context, size in
+            var c = context
+            c.addFilter(.blur(radius: blur))
+            c.fill(shape.path(in: CGRect(origin: .zero, size: size).insetBy(dx: room, dy: room)), with: .color(color))
+        }
+        .padding(-room)
+    }
 }

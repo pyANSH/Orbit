@@ -35,6 +35,8 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
     too, each with its own switch. They need this version on the PC.
   - Text shared from another app arrives as a message, and you can name your iPhone.
   - With Clipboard sync on, the Devices tab notices when iOS asks before each paste and opens the setting that stops it.
+  - Buttons have an outline, so they stand out from a card in the colours of your wallpaper. The Devices tab and a PC's page
+    do less work while you scroll.
 - **Your devices look like themselves on the iPhone.** Each PC is drawn as what it is (a laptop, a gaming laptop, a tower, an
   all-in-one, a mini PC or a server) with its wallpaper on the screen. Pick another drawing or your own photo on its page or in its
   Settings, or ask an AI agent on that PC to set one. The wallpaper goes only to devices paired with that PC. To stop

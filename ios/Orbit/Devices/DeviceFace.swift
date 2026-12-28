@@ -49,16 +49,17 @@ struct MainPCFace: View {
     }
 }
 
-/// The light a device's wallpaper throws on its panel. Nothing while the device is off: its screen is dark.
+/// The light a device's wallpaper throws on its card, fading into the card's own colour. Nothing while the device is off:
+/// its screen is dark.
 struct WallpaperGlow: View {
     let device: Device
 
     var body: some View {
-        if DeviceStatus.here(device), let wallpaper = DeviceLooks.shared.image(.wallpaper, of: device) {
+        if DeviceStatus.here(device), let glow = DeviceLooks.shared.image(.wallpaper, of: device)?.glow {
             Color.clear
-                .overlay { Image(uiImage: wallpaper.image).resizable().scaledToFill().blur(radius: 44, opaque: true) }
-                .clipped()
-                .mask { LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom) }
+                .overlay { Image(uiImage: glow).resizable().scaledToFill() }
+                // Over the light, not a mask on it: a mask is worked out again for every frame of a scroll.
+                .overlay { LinearGradient(colors: [Palette.surface.opacity(0.45), Palette.surface], startPoint: .top, endPoint: .bottom) }
                 .accessibilityHidden(true)
         }
     }

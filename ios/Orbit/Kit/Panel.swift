@@ -194,9 +194,7 @@ struct TileGrid<Content: View>: View {
 
     var body: some View {
         let perRow = typeSize.isAccessibilitySize ? min(count, 2) : count
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: max(perRow, 1)), spacing: 12) {
-            content
-        }
+        Columns(count: max(perRow, 1), rowSpacing: 12) { content }
     }
 }
 

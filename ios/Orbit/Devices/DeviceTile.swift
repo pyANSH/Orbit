@@ -67,8 +67,7 @@ struct DeviceGrid: View {
         let rows = groups.map(\.device).filter { !tiles.contains($0) }
         let accessories = groups.flatMap(\.accessories)
         if !tiles.isEmpty {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Metrics.gap), count: typeSize.isAccessibilitySize ? 1 : 2),
-                      spacing: Metrics.gap) {
+            Columns(count: typeSize.isAccessibilitySize ? 1 : 2, spacing: Metrics.gap, rowSpacing: Metrics.gap) {
                 ForEach(tiles) { DeviceTile(device: $0) }
             }
         }

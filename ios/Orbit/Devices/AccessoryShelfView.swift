@@ -30,7 +30,7 @@ struct AccessoryShelfView: View {
             DeviceListRow(device: items[0].device)
         } else if !items.isEmpty {
             let perRow = items.count == 2 || items.count == 4 ? 2 : 3
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: perRow), spacing: 16) {
+            Columns(count: perRow, rowSpacing: 16) {
                 ForEach(items) { AccessoryTile(item: $0) }
             }
             .padding(.horizontal, 12)

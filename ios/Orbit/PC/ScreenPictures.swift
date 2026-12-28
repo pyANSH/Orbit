@@ -14,13 +14,13 @@ final class ScreenPictures {
 
     struct Picture {
         let image: UIImage
+        /// It blurred, behind the page.
+        let backdrop: UIImage?
         let taken: Date
     }
 
-    /// What was read or saved since the app started. Views follow `changes`, so reading a file while a view draws
-    /// doesn't count as one.
-    @ObservationIgnored private var kept: [String: Picture] = [:]
-    private var changes = 0
+    /// What was read or saved since the app started.
+    private var kept: [String: Picture] = [:]
     @ObservationIgnored private let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("ScreenPictures", isDirectory: true)
 
@@ -37,35 +37,30 @@ final class ScreenPictures {
         do {
             try prepareFolder()
             try jpeg.write(to: file(deviceId), options: [.atomic, .completeFileProtection])
-            kept[deviceId] = Picture(image: UIImage(cgImage: small), taken: Date())
-            changes += 1
+            kept[deviceId] = Self.picture(UIImage(cgImage: small), taken: Date())
         } catch {
             remove(for: deviceId) // an old picture with a new session behind it would be a wrong one
         }
     }
 
     func picture(for deviceId: String) -> Picture? {
-        _ = changes
-        guard Features.isOn("screen"), !OrbitOff.isOff, let p = kept[deviceId] ?? read(deviceId),
+        guard Features.isOn("screen"), !OrbitOff.isOff, let p = kept[deviceId],
               ScreenPictureRules.isCurrent(p.taken, now: Date()) else { return nil }
-        kept[deviceId] = p
         return p
     }
 
     func remove(for deviceId: String) {
         kept[deviceId] = nil
         try? FileManager.default.removeItem(at: file(deviceId))
-        changes += 1
     }
 
     func removeAll() {
         kept = [:]
         try? FileManager.default.removeItem(at: folder)
-        changes += 1
     }
 
-    /// Deletes what is too old, and pictures of PCs that are gone. Orbithread runs only while it is open, so this
-    /// happens each time it comes to the front.
+    /// Deletes what is too old, and pictures of PCs that are gone, and reads the others. Orbithread runs only while it
+    /// is open, so this happens each time it comes to the front.
     func sweep(paired: Set<String>) {
         guard Features.isOn("screen"), !OrbitOff.isOff else { return removeAll() }
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
@@ -74,7 +69,17 @@ final class ScreenPictures {
             try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
         }
         kept = kept.filter { paired.contains($0.key) && ScreenPictureRules.isCurrent($0.value.taken, now: Date()) }
-        changes += 1
+        for id in paired where kept[id] == nil { load(id) }
+    }
+
+    /// Away from the main thread: a page that waits for a file stutters.
+    private func load(_ deviceId: String) {
+        let url = file(deviceId)
+        Task {
+            // Saved or removed in the meantime: what was read is old.
+            guard let found = await Self.read(url), kept[deviceId] == nil, FileManager.default.fileExists(atPath: url.path) else { return }
+            kept[deviceId] = found
+        }
     }
 
     // MARK: files
@@ -90,13 +95,17 @@ final class ScreenPictures {
         try url.setResourceValues(values)
     }
 
-    private func read(_ deviceId: String) -> Picture? {
-        let url = file(deviceId)
-        guard let taken = Self.date(url), let data = try? Data(contentsOf: url), let image = UIImage(data: data) else { return nil }
-        return Picture(image: image, taken: taken)
+    private nonisolated static func read(_ url: URL) async -> Picture? {
+        guard let taken = date(url), let data = try? Data(contentsOf: url),
+              let image = await UIImage(data: data)?.byPreparingForDisplay() else { return nil }
+        return picture(image, taken: taken)
     }
 
-    private static func date(_ url: URL) -> Date? {
+    private nonisolated static func picture(_ image: UIImage, taken: Date) -> Picture {
+        Picture(image: image, backdrop: PictureBake.blurred(image, spread: PictureBake.backdrop), taken: taken)
+    }
+
+    private nonisolated static func date(_ url: URL) -> Date? {
         try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
     }
 

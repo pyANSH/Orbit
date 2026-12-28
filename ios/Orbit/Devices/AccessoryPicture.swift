@@ -4,6 +4,8 @@ import SwiftUI
 /// An accessory's picture in a square: the photo chosen for it, else its drawing, else its symbol.
 struct AccessoryPicture: View {
     let device: Device
+    /// On the accessory's own page.
+    var large = false
 
     var body: some View {
         let looks = DeviceLooks.shared
@@ -12,9 +14,9 @@ struct AccessoryPicture: View {
             .overlay {
                 if let photo = looks.image(.picture, of: device) {
                     if photo.cutOut {
-                        Image(uiImage: photo.image).resizable().scaledToFit().shadow(color: .black.opacity(0.2), radius: 2, y: 1)
+                        CutOutPicture(image: large ? photo.image : photo.small)
                     } else {
-                        Color.clear.overlay { Image(uiImage: photo.image).resizable().scaledToFill() }.clipShape(.rect(cornerRadius: 8))
+                        Color.clear.overlay { Image(uiImage: large ? photo.image : photo.small).resizable().scaledToFill() }.clipShape(.rect(cornerRadius: 8))
                     }
                 } else if let form = looks.form(of: device) {
                     AccessoryArt(form: form)

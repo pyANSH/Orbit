@@ -10,7 +10,7 @@ struct ScenesSection: View {
 
     var body: some View {
         SectionHeading("Scenes")
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 8) {
+        Columns(count: typeSize.isAccessibilitySize ? 1 : 2) {
             ForEach(scenes) { s in
                 Button {
                     if s.scene.isDestructive { asking = s } else { Task { await store.runScene(s) } }

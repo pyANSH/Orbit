@@ -20,7 +20,7 @@ struct PCPage: View {
         }
         .contentMargins(.bottom, controlsHeight + 16, for: .scrollContent)
         .background { backdrop(device.flatMap { d in
-            DeviceStatus.here(d) ? picture?.image ?? DeviceLooks.shared.image(.wallpaper, of: d)?.image : nil
+            DeviceStatus.here(d) ? picture?.backdrop ?? DeviceLooks.shared.image(.wallpaper, of: d)?.backdrop : nil
         }) }
         .navigationTitle(device?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
@@ -43,6 +43,7 @@ struct PCPage: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// `picture` is blurred already (PictureBake).
     private func backdrop(_ picture: UIImage?) -> some View {
         Palette.page
             .overlay {
@@ -50,7 +51,6 @@ struct PCPage: View {
                     Image(uiImage: picture)
                         .resizable()
                         .scaledToFill()
-                        .blur(radius: 40, opaque: true)
                         .overlay(Palette.page.opacity(0.6)) // the text over it stays readable
                 }
             }

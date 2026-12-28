@@ -7,12 +7,15 @@ struct AccessoryArt: View {
 
     var body: some View {
         Canvas { context, size in
-            var c = context
-            c.scaleBy(x: size.width / 100, y: size.height / 100)
-            AccessoryPen(c: c).draw(form)
+            // The shadow is part of the drawing: around the view, iOS would work it out for every frame of a scroll.
+            var shaded = context
+            shaded.addFilter(.shadow(color: .black.opacity(0.12), radius: 1, y: 0.8))
+            shaded.drawLayer { layer in
+                layer.scaleBy(x: size.width / 100, y: size.height / 100)
+                AccessoryPen(c: layer).draw(form)
+            }
         }
         .aspectRatio(1, contentMode: .fit)
-        .shadow(color: .black.opacity(0.12), radius: 1, y: 0.8)
         .accessibilityHidden(true)
     }
 }

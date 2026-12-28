@@ -54,18 +54,21 @@ enum TokenStore {
 /// App state: paired agents, the merged device list, scenes, agent messages and what PCs sent this iPhone.
 @MainActor
 final class Store: ObservableObject {
-    @Published private(set) var agents: [PairedAgent] = []
-    @Published private(set) var devices: [Device] = []
-    @Published private(set) var lastError: String?
-    @Published private(set) var refreshing = false
-    @Published private(set) var tailscaleUp = true
-    @Published private(set) var health = AgentHealth()
+    @PublishedChange private(set) var agents: [PairedAgent] = []
+    @PublishedChange private(set) var devices: [Device] = []
+    @PublishedChange private(set) var lastError: String?
+    /// The devices are being asked for.
+    @PublishedChange private(set) var refreshing = false
+    /// A PC is being asked, for its devices or only for its messages: one at a time.
+    private var asking = false
+    @PublishedChange private(set) var tailscaleUp = true
+    @PublishedChange private(set) var health = AgentHealth()
     /// Kept between starts, so a scene's quick action, widget and shortcut last while its PC is off.
-    @Published private(set) var scenes: [SceneItem] = []
-    @Published private(set) var agentItems: [AgentItem] = []
+    @PublishedChange private(set) var scenes: [SceneItem] = []
+    @PublishedChange private(set) var agentItems: [AgentItem] = []
     /// Turn Orbit off (OrbitPower.swift): mirrors OrbitOff, read at start.
     @Published var orbitOff = false
-    @Published private(set) var inbox = InboxState()
+    @PublishedChange private(set) var inbox = InboxState()
     /// The Inbox's stored history is in `inbox`. Until it could be read, nothing is written over it.
     private var inboxRead = false
     /// The newest value of an action whose last one is still being sent, by its key in `busy`.
@@ -87,11 +90,11 @@ final class Store: ObservableObject {
     }
 
     /// Paired PCs that didn't answer the last time they were asked, and what that try ended with.
-    @Published private(set) var unreached: [String: String] = [:]
+    @PublishedChange private(set) var unreached: [String: String] = [:]
     /// PCs that answer but don't let this iPhone read agent messages, and what they said.
-    @Published private(set) var agentsRefused: [String: String] = [:]
+    @PublishedChange private(set) var agentsRefused: [String: String] = [:]
     /// The device list is current: some PC was asked in the last minute. Until then Home says it is checking.
-    @Published private(set) var checked = false
+    @PublishedChange private(set) var checked = false
     private var checkedAt = Date.distantPast
     /// PC id → when it last answered (seconds since 1970).
     private(set) var seenAt: [String: Double] = [:]
@@ -356,7 +359,7 @@ final class Store: ObservableObject {
         if OrbitOff.isOff { return } // Turn Orbit off: nothing is fetched or reported
         checkTailscale()
         guard !agents.isEmpty else { return }
-        while refreshing {
+        while asking {
             guard force || urgent else { return }
             try? await Task.sleep(nanoseconds: 100_000_000)
             if Task.isCancelled { return }
@@ -370,8 +373,12 @@ final class Store: ObservableObject {
             listDevices([], silent: Set(agents.map(\.id)), answered: [], now: Date())
             return
         }
+        asking = true
         refreshing = true
-        defer { refreshing = false }
+        defer {
+            asking = false
+            refreshing = false
+        }
         if force { health.clearBackoff() }
         let now = Date()
         if now.timeIntervalSince(checkedAt) > 60 { checked = false }
@@ -476,9 +483,9 @@ final class Store: ObservableObject {
     }
 
     func refreshInbox() async {
-        guard !refreshing, !OrbitOff.isOff, !agents.isEmpty else { return }
-        refreshing = true
-        defer { refreshing = false }
+        guard !asking, !OrbitOff.isOff, !agents.isEmpty else { return }
+        asking = true
+        defer { asking = false }
         checkTailscale()
         let now = Date()
         let pairedAs = pairing

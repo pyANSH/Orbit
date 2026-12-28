@@ -3,9 +3,15 @@ import Observation
 import UIKit
 
 struct LookImage {
+    /// A cut out one has its shadow drawn in, with room around it (CutOutPicture).
     let image: UIImage
     /// It has transparent parts: a device cut out of its background.
     let cutOut: Bool
+    /// The same picture for a row or a tile.
+    let small: UIImage
+    /// A wallpaper's light on a card, and the backdrop of its device's page (PictureBake).
+    var glow: UIImage?
+    var backdrop: UIImage?
 }
 
 /// How each paired PC looks, and its wallpaper and picture (PROTOCOL 69), and the pictures and drawings chosen for other
@@ -75,9 +81,9 @@ final class DeviceLooks {
         asking.insert(name)
         let url = folder.appendingPathComponent(name)
         Task {
-            var found = await Self.read(url)
+            var found = await Self.read(url, as: image)
             if found == nil, let pc, let data = try? await pc.client.lookImage(image, of: pc.id) {
-                found = await Self.decode(data)
+                found = await Self.decode(data, as: image)
                 if found != nil { try? keep(data, at: url) }
             }
             asking.remove(name)
@@ -96,18 +102,24 @@ final class DeviceLooks {
         try data.write(to: url, options: [.atomic, .completeFileProtection])
     }
 
-    private nonisolated static func read(_ url: URL) async -> LookImage? {
+    private nonisolated static func read(_ url: URL, as kind: DeviceLook.Image) async -> LookImage? {
         guard let data = try? Data(contentsOf: url) else { return nil }
-        return await decode(data)
+        return await decode(data, as: kind)
     }
 
-    /// Decoded here, away from the main thread, and no bigger than it can be shown.
-    private nonisolated static func decode(_ data: Data) async -> LookImage? {
+    /// Decoded here, away from the main thread, no bigger than it can be shown and with its blurs and shadow made.
+    private nonisolated static func decode(_ data: Data, as kind: DeviceLook.Image) async -> LookImage? {
         guard let full = UIImage(data: data), full.size.width > 0, full.size.height > 0 else { return nil }
         let scale = min(1, 1600 / max(full.size.width, full.size.height))
         let size = CGSize(width: max(1, full.size.width * scale), height: max(1, full.size.height * scale))
-        guard let small = await full.byPreparingThumbnail(ofSize: size) else { return nil }
-        return LookImage(image: small, cutOut: LookPhoto.hasAlpha(full.cgImage))
+        guard let shown = await full.byPreparingThumbnail(ofSize: size) else { return nil }
+        if kind == .wallpaper {
+            return LookImage(image: shown, cutOut: false, small: shown, glow: PictureBake.blurred(shown, spread: PictureBake.glow),
+                             backdrop: PictureBake.blurred(shown, spread: PictureBake.backdrop))
+        }
+        let cutOut = LookPhoto.hasAlpha(full.cgImage)
+        let picture = cutOut ? PictureBake.shaded(shown) : shown
+        return LookImage(image: picture, cutOut: cutOut, small: PictureBake.small(picture, side: 320))
     }
 
     private func clean() {

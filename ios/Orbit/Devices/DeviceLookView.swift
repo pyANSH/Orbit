@@ -84,6 +84,7 @@ struct DeviceLookView: View {
         tile(form.label, on: DeviceForm.of(kind: device.kind, look: look) == form, padding: 6) { try await $0.setLook(form: form.rawValue, of: nil) } art: {
             DeviceArt(form: form, finish: .of(os: device.os, look: look),
                       wallpaper: DeviceLooks.shared.image(.wallpaper, of: device).map { Image(uiImage: $0.image) })
+                .equatable()
         }
     }
 

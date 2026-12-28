@@ -16,10 +16,11 @@ struct DevicePicture: View {
             if let picture = looks.image(.picture, of: device) {
                 ChosenPicture(image: picture).saturation(here ? 1 : 0).opacity(here ? 1 : 0.6)
             } else if device.isAccessory {
-                AccessoryPicture(device: device).frame(maxWidth: .infinity, maxHeight: .infinity)
+                AccessoryPicture(device: device, large: true).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let form = DeviceForm.of(kind: device.kind, look: look) {
                 DeviceArt(form: form, finish: .of(os: device.os, look: look),
                           wallpaper: (screen ?? looks.image(.wallpaper, of: device)?.image).map(Image.init), on: here)
+                    .equatable()
             } else {
                 Color.clear.overlay { Image(systemName: device.symbol).resizable().scaledToFit().fontWeight(.ultraLight).padding(.vertical, 24) }
                     .foregroundStyle(here ? Palette.text : Palette.muted)
@@ -36,10 +37,19 @@ struct ChosenPicture: View {
 
     var body: some View {
         if image.cutOut {
-            Image(uiImage: image.image).resizable().scaledToFit().shadow(color: .black.opacity(0.3), radius: 6, y: 4)
+            CutOutPicture(image: image.image)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         } else {
             Color.clear.overlay { Image(uiImage: image.image).resizable().scaledToFill() }.clipShape(.rect(cornerRadius: Metrics.tileRadius))
         }
+    }
+}
+
+/// A cut out picture with the shadow drawn into it: the device itself fills the frame, its shadow falls outside.
+struct CutOutPicture: View {
+    let image: UIImage
+
+    var body: some View {
+        Image(uiImage: image).resizable().scaledToFit().scaleEffect(1 + 2 * PictureBake.shadowRoom)
     }
 }
