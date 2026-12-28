@@ -161,8 +161,9 @@ struct SearchView: View {
         case .setting:
             store.recents.add(item.target)
             router.sheet = .settings(feature: nil)
-        case .action(_, let a):
-            if Actions.destructive.contains(a) { confirming = item } else { start(item) }
+        case .action(let id, let a):
+            guard let d = store.devices.first(where: { $0.id == id }) else { return }
+            if Actions.asksFirst(a, on: d, paired: store.isPaired(d)) { confirming = item } else { start(item) }
         case .scene:
             if scene(item)?.scene.isDestructive == true { confirming = item } else { start(item) }
         case .command:

@@ -5,6 +5,7 @@ import SwiftUI
 struct PlayerSheet: View {
     @EnvironmentObject private var store: Store
     @Environment(AppRouter.self) private var router
+    @State private var outputs: Device?
     @State private var height: CGFloat = 560
 
     var body: some View {
@@ -18,6 +19,12 @@ struct PlayerSheet: View {
             }
         }
         .scrollBounceBehavior(.basedOnSize)
+        .sheet(item: $outputs) { pc in
+            NavigationStack {
+                SoundOutputs(device: pc)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { outputs = nil } } }
+            }
+        }
         .environment(\.panelGround, .glass)
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.visible)
@@ -35,12 +42,23 @@ struct PlayerSheet: View {
             }
             .multilineTextAlignment(.center)
             .accessibilityElement(children: .combine)
+            if let duration = m.durationMs, duration > 0 {
+                SongProgress(device: d, media: m, duration: duration)
+                    .id(m.track)
+            }
             HStack(spacing: 32) {
                 MediaButton(key: .previous, device: d, font: .title)
                 MediaButton(key: .playPause, device: d, font: .largeTitle)
                 MediaButton(key: .next, device: d, font: .title)
             }
             if let v = VolumeSlider.volume(of: d, paired: store.isPaired(d)) { VolumeSlider(device: d, volume: v) }
+            Button {
+                outputs = d
+            } label: {
+                Label(m.output ?? "Sound output", systemImage: "hifispeaker")
+                    .frame(minHeight: 44)
+            }
+            .accessibilityHint("Choose sound output on \(d.name)")
             Label(source(d, m), systemImage: d.symbol)
                 .font(.subheadline)
                 .foregroundStyle(Palette.muted)

@@ -73,6 +73,7 @@ final class Store: ObservableObject {
     private var inboxSaving: Task<Void, Never>?
     /// What was opened or run last, for Search.
     let recents = SearchHistory()
+    let powerUndo = PowerUndo()
     @Published var toast: String?
     @Published var busy: Set<String> = [] // "<deviceId>/<action>"
     /// The home network link (PROTOCOL 20.1): its switch, each PC's address and key, where PCs answered.
@@ -144,7 +145,7 @@ final class Store: ObservableObject {
         defaults.removeObject(forKey: "settingsAdvanced") // Settings' Simple / Advanced view is gone
     }
 
-    var phoneName: String { UIDevice.current.name }
+    var phoneName: String { PhoneName.read(OrbitOff.store, fallback: UIDevice.current.name) }
 
     /// The version and build number from the app bundle (MARKETING_VERSION / CURRENT_PROJECT_VERSION in project.yml).
     static var version: String {
@@ -649,7 +650,7 @@ final class Store: ObservableObject {
     func run(_ action: String, on d: Device, value: Int? = nil, delaySec: Int? = nil, until: String? = nil) async {
         let key = "\(d.id)/\(action)"
         guard !busy.contains(key) else {
-            if let value { nextValue[key] = value } // the volume moved again: sent after the one on its way
+            if action == "volume_set", let value { nextValue[key] = value } // the volume moved again: sent after the one on its way
             return
         }
         busy.insert(key)
@@ -664,11 +665,16 @@ final class Store: ObservableObject {
         if value == nil { recents.add(.action(device: d.id, action: action)) }
         let (target, device) = r
         do {
-            var res = try await client(target).action(action, device: device, value: value, delaySec: delaySec, until: until)
+            let undo = delaySec == nil && device == nil && ActionTimes.undoable(action, on: d)
+            let started = Date()
+            var res = try await client(target).action(action, device: device, value: value,
+                                                      delaySec: undo ? ActionTimes.undoDelay : delaySec, until: until)
+            powerUndo.accepted(action, on: d, undo: undo, started: started)
             while let next = nextValue.removeValue(forKey: key) {
                 res = try await client(target).action(action, device: device, value: next)
             }
-            if value == nil { toast = res.message ?? "\(Actions.label(action, custom: d.customActions)) sent" }
+            if until == "auto" { toast = "Coding mode follows its schedule again" }
+            else if action != "volume_set" && !undo { toast = res.message ?? "\(Actions.label(action, custom: d.customActions)) sent" }
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         } catch {
             show(error, from: target)
@@ -728,12 +734,12 @@ final class Store: ObservableObject {
         }
     }
 
-    /// Sends text to one PC (`to` = its id) or to every device ("*"), as clipboard text or, for a web link, as a
+    /// Sends text to one PC (`to` = its id) or to every device ("*"), as a message or, for a web link, as a
     /// link the PC offers to open (PROTOCOL 10). "*" goes through the first paired PC that answers, which passes it
     /// on to your other devices.
-    func send(_ text: String, to: String) async -> Bool {
+    func send(_ text: String, to: String, clipboard: Bool = false) async -> Bool {
         guard !text.isEmpty else { return false }
-        let m = InboxState.outgoingText(text, to: to, from: phoneId, now: Date())
+        let m = InboxState.outgoingText(text, to: to, from: phoneId, now: Date(), clipboard: clipboard)
         let targets = to == "*" ? agents.filter { !health.needsPair.contains($0.id) } : agents.filter { $0.id == to }
         var last: Error?
         for a in targets {

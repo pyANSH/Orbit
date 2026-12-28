@@ -27,6 +27,7 @@ struct Media: Codable, Hashable {
     var state: String?
     var positionMs: Int?
     var durationMs: Int?
+    var at: String?
     var canPrev: Bool?
     var canNext: Bool?
     var canSeek: Bool?
@@ -73,6 +74,9 @@ struct CodingMode: Codable, Hashable {
     var costToday: Double?
     var currency: String?
     var needsAdmin: Bool?
+    var hand: String?
+    var handUntil: String?
+    var autoAt: String?
 
     var isOn: Bool { on ?? false }
 
@@ -141,6 +145,7 @@ struct Device: Codable, Hashable, Identifiable {
     var hidden: Bool?
     var pending: Pending?
     var keepAwake: Bool?
+    var orbitSaver: Bool?
     var powerSaver: Bool?
     var gaming: Bool? // gaming mode is on (PROTOCOL 18.1)
     var volume: Volume?

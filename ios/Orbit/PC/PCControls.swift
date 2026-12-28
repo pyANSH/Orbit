@@ -42,6 +42,7 @@ struct PCControls: View {
                 if let d = store.devices.first(where: { $0.id == id }) { page(link, d) }
             }
         }
+        .safeAreaInset(edge: .bottom) { PowerUndoBar() }
         .environment(\.panelGround, .glass)
         .presentationDetents(path.isEmpty ? [.height(height), .large] : [.large], selection: detent)
         .presentationBackgroundInteraction(.enabled(upThrough: .height(height)))
@@ -67,8 +68,10 @@ struct PCControls: View {
         case .files: FilesView(device: d)
         case .commands: CommandsView(device: d)
         case .smartHome: SmartHomeView(device: d)
+        case .audio: SoundOutputs(device: d)
         case .microphone: PhoneMicView(device: d)
         case .look: DeviceLookView(device: d)
+        case .screenshot: PCScreenshot(device: d)
         case .remote: EmptyView() // a cover: PCMoreControls
         }
     }
