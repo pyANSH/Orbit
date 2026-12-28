@@ -15,7 +15,7 @@ final class PlaybackTests: XCTestCase {
         var song = try JSONDecoder().decode(Media.self, from: Data(#"{"title":"Trees","durationMs":150000,"state":"playing","at":"2026-10-12T02:33:04Z"}"#.utf8))
         let start = try XCTUnwrap(IDs.parseDate(song.at))
         let now = start.addingTimeInterval(4)
-        var clock = Playback(song, now: now)
+        var clock = Playback(song, now: start)
         XCTAssertEqual(clock.milliseconds(now: now, duration: 150000), 4000)
         clock.begin(60000, now: now)
         clock.heard(song, now: now)
@@ -38,6 +38,49 @@ final class PlaybackTests: XCTestCase {
         clock.begin(400, now: now.addingTimeInterval(6))
         clock.finish(success: false)
         XCTAssertEqual(clock.milliseconds(now: now.addingTimeInterval(8), duration: 150000), 61900)
+    }
+
+    func testPlaybackAndSeekWithDifferentPCClocks() {
+        let phone = Date(timeIntervalSince1970: 1_800_000_000)
+        for skew in [-300.0, 300.0] {
+            let pc = phone.addingTimeInterval(skew)
+            var song = Media(state: "playing", positionMs: 12000, at: IDs.iso(pc))
+            var clock = Playback(song, now: phone)
+            func position(_ seconds: Double) -> Int {
+                clock.milliseconds(now: phone.addingTimeInterval(seconds), duration: 150000)
+            }
+            XCTAssertEqual(position(0), 12000)
+            XCTAssertEqual(position(4), 16000)
+            clock.heard(song, now: phone.addingTimeInterval(4))
+            XCTAssertEqual(position(5), 17000, "A repeated PC reading must not rewind progress")
+            clock.begin(60000, now: phone.addingTimeInterval(5))
+            clock.finish(success: true)
+
+            // This PC sample is newer than the first but older than the seek.
+            song.at = IDs.iso(pc.addingTimeInterval(4))
+            song.positionMs = 16000
+            song.state = "paused"
+            clock.heard(song, now: phone.addingTimeInterval(6))
+            XCTAssertEqual(position(6), 61000)
+            XCTAssertEqual(position(8), 61000, "A stale position must not hide a pause")
+            song.at = IDs.iso(pc.addingTimeInterval(7))
+            song.positionMs = 60800
+            clock.heard(song, now: phone.addingTimeInterval(9))
+            XCTAssertEqual(position(10), 60800, "The PC confirmed the paused position")
+            song.state = "playing"
+            clock.heard(song, now: phone.addingTimeInterval(11))
+            XCTAssertEqual(position(12), 61800, "Resume even with an unchanged stamp")
+
+            clock.begin(10000, now: phone.addingTimeInterval(13))
+            song.state = "paused"
+            clock.heard(song, now: phone.addingTimeInterval(14))
+            clock.finish(success: true)
+            XCTAssertEqual(position(16), 11000, "A pause during the request freezes the seek target")
+            song.at = IDs.iso(pc.addingTimeInterval(16))
+            song.positionMs = 35000
+            clock.heard(song, now: phone.addingTimeInterval(17))
+            XCTAssertEqual(position(20), 35000, "A later external seek wins")
+        }
     }
 
     func testMissingTimeAndBounds() {

@@ -30,6 +30,10 @@ enum Actions {
     ]
     /// Destructive actions require confirmation or a chance to undo.
     static let destructive: Set<String> = ["shutdown", "restart", "hibernate", "logoff"]
+    static func asksFirst(_ action: String, on device: Device, paired: Bool) -> Bool {
+        destructive.contains(action) && !(paired && ActionTimes.undoable(action, on: device))
+    }
+
     /// Ids the client handles itself (screen viewer, dialer, Find), or that need a value (`volume_set`, shown as
     /// a slider): never sent as a plain button press.
     static let notButtons: Set<String> = ["screen", "call", "sms", "find", "volume_set"]

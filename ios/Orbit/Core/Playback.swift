@@ -12,26 +12,36 @@ extension Media {
 
 /// One track. The PC can still return the old position after accepting a seek.
 struct Playback {
-    private var position: Int
-    private var sampled: Date
+    private struct Position {
+        var ms: Double
+        var since: Date
+
+        func value(at now: Date, playing: Bool) -> Double {
+            ms + (playing ? max(0, now.timeIntervalSince(since)) * 1000 : 0)
+        }
+    }
+
+    private var position: Position
     private var playing: Bool
-    private var seek: (position: Int, time: Date)?
+    private var pcStamp: Date?
+    private var received: Date
+    private var seek: (target: Position, started: Date)?
     private(set) var sending = false
 
     init(_ media: Media, now: Date) {
-        position = media.positionMs ?? 0 // zero is omitted on the wire
-        sampled = IDs.parseDate(media.at) ?? now
+        position = Position(ms: Double(media.positionMs ?? 0), since: now)
+        received = now
+        pcStamp = IDs.parseDate(media.at)
         playing = media.isPlaying
     }
 
     func milliseconds(now: Date, duration: Int) -> Int {
-        let elapsed = playing ? max(0, now.timeIntervalSince(seek?.time ?? sampled)) : 0
-        let ms = Double(seek?.position ?? position) + elapsed * 1000
+        let ms = (seek?.target ?? position).value(at: now, playing: playing)
         return Int(min(Double(duration), max(0, ms)))
     }
 
     mutating func begin(_ target: Int, now: Date) {
-        seek = (target, now)
+        seek = (Position(ms: Double(target), since: now), now)
         sending = true
     }
 
@@ -41,21 +51,35 @@ struct Playback {
     }
 
     mutating func heard(_ media: Media, now: Date) {
+        // A pause or resume applies even when the PC repeats an old position.
+        if playing != media.isPlaying {
+            position = Position(ms: position.value(at: now, playing: playing), since: now)
+            if let target = seek?.target {
+                seek?.target = Position(ms: target.value(at: now, playing: playing), since: now)
+            }
+            playing = media.isPlaying
+        }
+
         let stamp = IDs.parseDate(media.at)
-        if let stamp, stamp < sampled { return }
-        if let seek, !sending {
-            // The PC can sample the player before it has applied the seek. Give it one media
-            // cache interval to catch up, then accept a fresh reading even if another device sought.
-            let age = (stamp ?? now).timeIntervalSince(seek.time)
-            let expected = Double(seek.position) + (playing ? age * 1000 : 0)
-            let nearTarget = abs(Double(media.positionMs ?? 0) - expected) <= 1000
-            let fresh = stamp != nil ? age > 0 : (media.positionMs ?? 0) != position
-            guard fresh && (nearTarget || age >= 2) else { return }
+        let ms = Double(media.positionMs ?? 0)
+        if let stamp, let pcStamp, stamp <= pcStamp { return }
+        if let seek {
+            // Compare intervals, never the clocks. A newer sample can still predate the seek
+            // or describe the old position for one PC media cache interval.
+            let age: TimeInterval
+            if let stamp, let pcStamp {
+                age = stamp.timeIntervalSince(pcStamp) - seek.started.timeIntervalSince(received)
+            } else {
+                guard ms != position.ms else { return }
+                age = now.timeIntervalSince(seek.started)
+            }
+            let expected = seek.target.value(at: now, playing: playing)
+            guard abs(ms - expected) <= 1000 || (!sending && age >= 2) else { return }
             self.seek = nil
         }
-        position = media.positionMs ?? 0
-        sampled = stamp ?? now
-        playing = media.isPlaying
+        position = Position(ms: ms, since: now)
+        received = now
+        pcStamp = stamp
     }
 }
 

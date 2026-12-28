@@ -13,7 +13,7 @@ extension Store {
     /// Runs `action`, or puts it in `asking` for the question of `asksFirst`.
     func start(_ action: String, on d: Device, asking: Binding<AskedAction?>) {
         if action == "coding_on" || action == "coding_off" ||
-            (Actions.destructive.contains(action) && !(isPaired(d) && ActionTimes.undoable(action, on: d))) {
+            Actions.asksFirst(action, on: d, paired: isPaired(d)) {
             asking.wrappedValue = AskedAction(action: action, device: d)
         } else {
             Task { await run(action, on: d) }

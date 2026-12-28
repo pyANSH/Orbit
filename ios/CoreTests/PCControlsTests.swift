@@ -30,6 +30,20 @@ final class PCControlsTests: XCTestCase {
         XCTAssertTrue(DeviceOffer.links(d, paired: true, reachable: true).contains(.audio))
     }
 
+    func testConfirmationOnlySkippedForCancellablePowerActionsOnPairedPCs() {
+        var pc = Device(id: "pc", name: "Studio", actions: ["shutdown", "restart", "cancel"])
+        for action in ["shutdown", "restart"] {
+            XCTAssertFalse(Actions.asksFirst(action, on: pc, paired: true))
+            XCTAssertTrue(Actions.asksFirst(action, on: pc, paired: false))
+        }
+        XCTAssertTrue(Actions.asksFirst("logoff", on: pc, paired: true))
+        XCTAssertTrue(Actions.asksFirst("hibernate", on: pc, paired: true))
+        XCTAssertFalse(Actions.asksFirst("sleep", on: pc, paired: true))
+        pc.actions = ["shutdown", "restart"]
+        XCTAssertTrue(Actions.asksFirst("shutdown", on: pc, paired: true))
+        XCTAssertTrue(Actions.asksFirst("restart", on: pc, paired: true))
+    }
+
     func testPowerTimers() throws {
         let now = try XCTUnwrap(IDs.parseDate("2026-10-15T08:00:00Z"))
         var d = Device(id: "pc", name: "Studio", actions: ["shutdown", "cancel"],
