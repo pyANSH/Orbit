@@ -9,6 +9,7 @@ struct SmartHomeView: View {
     @Environment(\.scenePhase) private var phase
     @State private var view: HomeState?
     @State private var error: String?
+    @State private var reads = LatestRequest()
     @State private var busy: Set<String> = []
     /// A protected device being turned off, and the command: the warning shows until answered (PROTOCOL 54.13).
     @State private var askOff: ProtectedAsk?
@@ -68,6 +69,10 @@ struct SmartHomeView: View {
         .navigationTitle("Home")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
+        // A lamp switched at the wall shows at once; the timer below stays for a PC without live updates.
+        .onReceive(store.live.events) { update in
+            if update.pc == device.id && update.event.kind == .home && Features.isOn(SmartHome.feature) { Task { await load() } }
+        }
         .task(id: phase) {
             guard phase == .active else { return }
             while !Task.isCancelled && Features.isOn(SmartHome.feature) && !OrbitOff.isOff {
@@ -81,10 +86,14 @@ struct SmartHomeView: View {
 
     private func load() async {
         guard let client else { error = "Pair \(device.name) with this iPhone first."; return }
+        let request = reads.start()
         do {
-            view = try await client.homeState()
+            let state = try await client.homeState()
+            guard reads.isLatest(request) else { return }
+            view = state
             error = nil
         } catch {
+            guard reads.isLatest(request), !Task.isCancelled else { return }
             self.error = SmartHome.explain(error, pc: device.name)
         }
     }
