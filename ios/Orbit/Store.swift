@@ -77,6 +77,7 @@ final class Store: ObservableObject {
     @Published var busy: Set<String> = [] // "<deviceId>/<action>"
     /// The home network link (PROTOCOL 20.1): its switch, each PC's address and key, where PCs answered.
     let home = HomeNetwork()
+    let live = LiveUpdates()
     /// The first page (permissions and privacy) has been seen.
     @Published var welcomeDone: Bool {
         didSet { defaults.set(welcomeDone, forKey: "welcomeDone") }
@@ -590,6 +591,14 @@ final class Store: ObservableObject {
                 CameraCenter.shared.handle(a)
             }
         }
+    }
+
+    func liveDevices(_ list: [Device], from pc: String) {
+        let old = devices.map { Reach.Listed(device: $0, via: via[$0.id] ?? "") }
+        let rows = Reach.snapshot(list, from: pc, phone: phoneId, old: old)
+        guard rows != old else { return }
+        devices = rows.map(\.device)
+        via = Dictionary(rows.map { ($0.device.id, $0.via) }, uniquingKeysWith: { a, _ in a })
     }
 
     private func listDevices(_ fresh: [Reach.Listed], silent: Set<String>, answered: Set<String>, now: Date) {
