@@ -16,6 +16,19 @@ struct HomeState: Codable, Equatable {
     var scenes: [HomeScene]?
 }
 
+extension HomeState {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        on = try c.decodeIfPresent(Bool.self, forKey: .on)
+        running = try c.decodeIfPresent(Bool.self, forKey: .running)
+        pc = try c.decodeIfPresent(String.self, forKey: .pc)
+        error = try c.decodeIfPresent(String.self, forKey: .error)
+        devices = try c.list(HomeDevice.self, .devices)
+        cameras = try c.list(HomeCamera.self, .cameras)
+        scenes = try c.list(HomeScene.self, .scenes)
+    }
+}
+
 struct HomeDevice: Codable, Hashable, Identifiable {
     var id: String
     var name: String?
@@ -64,6 +77,7 @@ struct HomeCommand: Codable, Equatable {
     var on: Bool?
     var toggle: Bool?
     var brightness: Int?
+    var temp: Int?
     var position: Int?
     var locked: Bool?
     var target: Double?
@@ -81,6 +95,7 @@ struct HomeCamera: Codable, Hashable, Identifiable {
     var id: String
     var name: String?
     var armed: Bool?
+    var ptz: Bool?
     var snapshot: Bool?
     var motion: HomeMotion?
 
@@ -264,5 +279,33 @@ extension AgentClient {
     /// A camera's still picture (JPEG).
     func homeSnapshot(_ id: String) async throws -> Data {
         try await raw("GET", SmartHome.snapshotPath(id), retry: true)
+    }
+}
+
+extension SmartHome {
+    static func presence(home: Bool, phoneID: String, now: Date) -> Msg {
+        InboxState.outgoing(type: "home_state", to: "*", body: MsgBody(home: home, since: IDs.iso(now)), from: phoneID, now: now)
+    }
+}
+
+enum HomeLevel: String, CaseIterable {
+    case brightness = "Brightness", temperature = "Colour temperature", position = "Position"
+
+    var minimum: Int { self == .brightness ? 1 : 0 }
+
+    func value(_ device: HomeDevice) -> Int? {
+        guard device.readOnly != true, let state = device.state else { return nil }
+        if self == .position { return device.kind == SmartHome.cover ? state.position : nil }
+        guard device.kind == SmartHome.light, state.on == true else { return nil }
+        return self == .brightness ? state.brightness : state.temp
+    }
+
+    func command(_ value: Int) -> HomeCommand {
+        let level = min(100, max(minimum, value))
+        switch self {
+        case .brightness: return HomeCommand(brightness: level)
+        case .temperature: return HomeCommand(temp: level)
+        case .position: return HomeCommand(position: level)
+        }
     }
 }

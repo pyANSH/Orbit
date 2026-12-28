@@ -370,6 +370,9 @@ struct MsgBody: Codable, Hashable {
     var op: String?
     var ticket: String?
     var facing: String?
+    // home_state (PROTOCOL 26.2)
+    var home: Bool?
+    var since: String?
 }
 
 /// A message envelope (PROTOCOL 10). The agent sets `from`/`fromName` itself for messages a device posts.

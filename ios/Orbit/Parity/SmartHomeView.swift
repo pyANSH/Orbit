@@ -2,10 +2,11 @@
 import SwiftUI
 
 /// Home (PROTOCOL 54) through a paired PC: its smart devices by kind with their switches, its scenes, and its cameras
-/// with a still picture and Arm. Asked again every 5 s while open. The PC decides (permission `home`).
+/// with live video and clips. Asked again every 5 s while open. The PC decides (permission `home`).
 struct SmartHomeView: View {
     let device: Device
     @EnvironmentObject var store: Store
+    @Environment(\.scenePhase) private var phase
     @State private var view: HomeState?
     @State private var error: String?
     @State private var busy: Set<String> = []
@@ -15,11 +16,24 @@ struct SmartHomeView: View {
     var body: some View {
         List {
             if let error {
-                Section { Text(error).foregroundStyle(.secondary) }
+                Section {
+                    Text(error).foregroundStyle(.secondary)
+                    Button("Try again") { Task { await load() } }
+                }
             } else if let v = view, v.running != true {
                 Section { Text(v.error ?? "Home isn’t running on \(device.name).").foregroundStyle(.secondary) }
             }
+            if view == nil && error == nil { ProgressView() }
+            Section {
+                if device.features?.off?.contains("automation") != true {
+                    NavigationLink { HomeRoutinesView(device: device) } label: { Label("Routines", systemImage: "clock.arrow.circlepath") }
+                }
+                NavigationLink { HomeClipsView(device: device) } label: { Label("Camera clips", systemImage: "film") }
+            }
             if let v = view {
+                if v.running == true, v.scenes?.isEmpty != false, v.devices?.isEmpty != false, v.cameras?.isEmpty != false {
+                    Text("Add devices and cameras in Orbithread on \(device.name).")
+                }
                 if let scenes = v.scenes, !scenes.isEmpty {
                     Section("Scenes") {
                         ForEach(scenes) { s in
@@ -37,7 +51,7 @@ struct SmartHomeView: View {
                 }
                 if let cams = v.cameras, !cams.isEmpty {
                     Section("Cameras") {
-                        ForEach(cams) { c in SmartCameraLine(camera: c, client: client, arm: { on in await arm(c, on) }) }
+                        ForEach(cams) { c in SmartCameraLine(device: device, camera: c, client: client, arm: { on in await arm(c, on) }) }
                     }
                 }
             }
@@ -54,8 +68,9 @@ struct SmartHomeView: View {
         .navigationTitle("Home")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
-        .task {
-            while !Task.isCancelled {
+        .task(id: phase) {
+            guard phase == .active else { return }
+            while !Task.isCancelled && Features.isOn(SmartHome.feature) && !OrbitOff.isOff {
                 await load()
                 try? await Task.sleep(nanoseconds: SmartHome.pollSeconds * 1_000_000_000)
             }
@@ -121,7 +136,6 @@ private struct SmartDeviceLine: View {
     let d: HomeDevice
     let busy: Bool
     let send: (HomeCommand) async -> Void
-    @State private var level: Double = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -142,11 +156,11 @@ private struct SmartDeviceLine: View {
                     Button("Run") { Task { await send(HomeCommand(on: true)) } }.buttonStyle(.bordered)
                 }
             }
-            if d.kind == SmartHome.light, d.state?.on == true, d.state?.brightness != nil {
-                Slider(value: $level, in: 1...100, step: 1, onEditingChanged: { editing in
-                    if !editing { Task { await send(HomeCommand(brightness: Int(level))) } }
-                })
-                .onAppear { level = Double(d.state?.brightness ?? 50) }
+            ForEach(HomeLevel.allCases, id: \.self) { level in
+                if let value = level.value(d) {
+                    DeviceSlider(device: d.title, level: level, value: value, send: send)
+                        .disabled(d.state?.online != true || busy)
+                }
             }
             if d.kind == SmartHome.cover, d.readOnly != true {
                 HStack {
@@ -168,8 +182,46 @@ private struct SmartDeviceLine: View {
     }
 }
 
-/// A camera: its motion line, Arm, and a still picture on request.
+/// Track the drag locally so polling cannot move the thumb. Send one command on release.
+private struct DeviceSlider: View {
+    let device: String
+    let level: HomeLevel
+    let value: Int
+    let send: (HomeCommand) async -> Void
+    @State private var drag: Double?
+
+    var body: some View {
+        let current = drag ?? Double(max(level.minimum, min(value, 100)))
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(level.rawValue)
+                Spacer()
+                Text("\(Int(current))%").monospacedDigit()
+            }
+            .font(.caption)
+            .accessibilityHidden(true)
+            Slider(value: Binding(get: { current }, set: { drag = $0 }),
+                   in: Double(level.minimum)...100, step: 1, onEditingChanged: { editing in
+                if !editing, let drag { commit(Int(drag)) }
+            })
+            .accessibilityLabel("\(level.rawValue) for \(device)")
+            .accessibilityValue("\(Int(current)) percent")
+            .accessibilityAdjustableAction { direction in
+                commit(Int(current) + (direction == .increment ? 5 : -5))
+            }
+        }
+    }
+
+    private func commit(_ newValue: Int) {
+        Task {
+            await send(level.command(newValue))
+            drag = nil
+        }
+    }
+}
+
 private struct SmartCameraLine: View {
+    let device: Device
     let camera: HomeCamera
     let client: AgentClient?
     let arm: (Bool) async -> Void
@@ -189,6 +241,14 @@ private struct SmartCameraLine: View {
                 Toggle("Armed", isOn: Binding(get: { camera.armed ?? false }, set: { on in Task { await arm(on) } }))
                     .fixedSize()
             }
+            NavigationLink {
+                CameraView(device: device, camera: camera)
+            } label: {
+                Label("Watch live", systemImage: "video")
+                    .frame(minHeight: 44)
+                    .accessibilityLabel("Watch \(camera.title) live")
+            }
+            .buttonStyle(.borderless)
             if let picture {
                 Image(uiImage: picture).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 8))
                 if let takenAt {
