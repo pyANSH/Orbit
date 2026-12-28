@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import AVFoundation
 import UIKit
 
 /// What a stream's reader hands to the main thread.
@@ -19,14 +20,15 @@ final class StreamPipe: @unchecked Sendable {
     private let video: VideoParser?
     private let mjpeg: MjpegParser?
     private let renderer: H264Renderer?
-    private let sender: InputSender
+    private let sender: InputSender?
     private let post: (StreamEvent) -> Void
     /// The stream's first picture was told, or the first one after its last config (another window or size).
     private var shownOnce = false
+    private var lastPicture = ContinuousClock.now
     /// Remote control: the keep-alive stream's pictures are read and thrown away, never decoded.
     private let discard: Bool
 
-    init(renderer: H264Renderer?, sender: InputSender, discard: Bool = false, post: @escaping (StreamEvent) -> Void) {
+    init(renderer: H264Renderer?, sender: InputSender?, discard: Bool = false, post: @escaping (StreamEvent) -> Void) {
         self.renderer = renderer
         self.sender = sender
         self.discard = discard
@@ -42,19 +44,36 @@ final class StreamPipe: @unchecked Sendable {
                 for r in try video.feed(data) {
                     switch r {
                     case .frame(let key, let ms, let au):
-                        sender.send([ScreenEvents.ack(ms)]) // on arrival, before decoding: the PC paces itself by it
+                        sender?.send([ScreenEvents.ack(ms)]) // on arrival, before decoding: the PC paces itself by it
+                        if sender == nil, renderer.layer.sampleBufferRenderer.status == .failed {
+                            post(.videoFailed)
+                            return false
+                        }
                         switch renderer.frame(key: key, accessUnit: au) {
                         case .shown:
+                            if sender == nil { lastPicture = .now }
                             if !shownOnce { shownOnce = true; post(.shown) }
                         case .empty: break
                         case .needKey: post(.needKey)
                         case .failed: post(.videoFailed); return false
                         }
-                    case .config(let c): shownOnce = false; post(.config(c))
+                    case .config(let c):
+                        // Cameras have no input channel and can change codec at a key frame.
+                        if sender == nil {
+                            guard let codec = CameraCodec(c.codec) else { post(.videoFailed); return false }
+                            renderer.configure(codec)
+                        }
+                        shownOnce = false
+                        post(.config(c))
                     case .cursor(let c): post(.cursor(c))
                     case .info(let i): post(.info(i))
                     case .keepAlive: break
                     }
+                }
+                // A disconnected camera can keep sending keep-alives through the PC indefinitely.
+                if sender == nil, lastPicture.duration(to: .now) > .seconds(12) {
+                    post(.broken)
+                    return false
                 }
             } else if let mjpeg, discard {
                 // Its first picture says the stream runs, though nobody sees it (ScreenModel: one renewal per stream).
