@@ -193,16 +193,40 @@ struct SessionContent: Decodable, Identifiable {
         return text ?? ""
     }
 
-    // Bound layout even for a command that prints thousands of characters without a newline.
-    var blocks: [String] {
+    struct Block {
+        enum Style { case plain, hunk, added, removed }
+        let style: Style
+        var text: String
+
+        // The next block starts on a new row already.
+        var display: String { text.last == "\n" ? String(text.dropLast()) : text }
+    }
+
+    // Keep each layout bounded even for a command with no line breaks.
+    // Determine the style before splitting so long lines keep their tint.
+    var blocks: [Block] {
         var remaining = body[...]
-        var result = [String]()
+        var result = [Block]()
         while !remaining.isEmpty {
-            let prefix = remaining.prefix(1024)
-            let end = prefix.endIndex == remaining.endIndex ? prefix.endIndex : prefix.lastIndex(of: "\n") ?? prefix.endIndex
-            let cut = end == prefix.endIndex ? end : remaining.index(after: end)
-            result.append(String(remaining[..<cut]))
-            remaining = remaining[cut...]
+            let end = remaining.firstIndex(of: "\n").map { remaining.index(after: $0) } ?? remaining.endIndex
+            var line = remaining[..<end]
+            remaining = remaining[end...]
+            let style: Block.Style
+            if kind != "diff" { style = .plain }
+            else if line.hasPrefix("+") { style = .added }
+            else if line.hasPrefix("-") { style = .removed }
+            else if line.hasPrefix("@@") { style = .hunk }
+            else { style = .plain }
+
+            if let last = result.indices.last, result[last].style == style, result[last].text.count + line.count <= 1024 {
+                result[last].text.append(contentsOf: line)
+                continue
+            }
+            while !line.isEmpty {
+                let part = line.prefix(1024)
+                result.append(Block(style: style, text: String(part)))
+                line = line[part.endIndex...]
+            }
         }
         return result
     }

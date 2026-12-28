@@ -204,8 +204,12 @@ private struct SessionReader: View {
                     }
                     let blocks = item.blocks
                     ForEach(blocks.indices, id: \.self) { i in
-                        Text(verbatim: blocks[i])
+                        let block = blocks[i]
+                        Text(verbatim: block.display)
                             .font(item.kind == "reply" ? .body : .callout.monospaced())
+                            .foregroundStyle(block.style == .hunk ? Palette.muted : Palette.text)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(tint(block.style))
                             .textSelection(.enabled)
                     }
                     if let cut = item.cut, cut > 0 { Text("\(cut) characters omitted.").foregroundStyle(Palette.muted) }
@@ -216,5 +220,13 @@ private struct SessionReader: View {
         .background(Palette.page)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func tint(_ style: SessionContent.Block.Style) -> Color {
+        switch style {
+        case .added: return Palette.live.opacity(0.16)
+        case .removed: return Palette.warn.opacity(0.16)
+        default: return .clear
+        }
     }
 }

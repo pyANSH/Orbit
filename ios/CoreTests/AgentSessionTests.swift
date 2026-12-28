@@ -81,8 +81,19 @@ final class AgentSessionTests: XCTestCase {
         let body = "\n" + String(repeating: "long", count: 4100) + "\nend"
         let data = try JSONEncoder().encode(["id": "o", "kind": "output", "text": body])
         let blocks = try JSONDecoder().decode(SessionContent.self, from: data).blocks
-        XCTAssertEqual(blocks.joined(), body)
-        XCTAssertTrue(blocks.allSatisfy { $0.count <= 1024 })
+        XCTAssertEqual(blocks.map(\.text).joined(), body)
+        XCTAssertTrue(blocks.allSatisfy { $0.text.count <= 1024 && $0.style == .plain })
+    }
+
+    func testDiffKeepsSignsAndStyleAcrossLongLines() throws {
+        let body = "@@ -1 +1 @@\n-before\n+" + String(repeating: "a", count: 1024) + "\n context"
+        let data = try JSONEncoder().encode(["id": "d", "kind": "diff", "text": body])
+        let blocks = try JSONDecoder().decode(SessionContent.self, from: data).blocks
+        XCTAssertEqual(blocks.map(\.style), [.hunk, .removed, .added, .added, .plain])
+        XCTAssertEqual(blocks.map(\.text).joined(), body)
+        XCTAssertEqual(blocks[1].display, "-before")
+        XCTAssertTrue(blocks[2].display.hasPrefix("+"))
+        XCTAssertTrue(blocks.allSatisfy { $0.text.count <= 1024 })
     }
 
     func testSessionEventTargetsOnePage() {
