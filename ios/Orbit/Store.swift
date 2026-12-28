@@ -646,7 +646,7 @@ final class Store: ObservableObject {
         return (a, d.id)
     }
 
-    func run(_ action: String, on d: Device, value: Int? = nil) async {
+    func run(_ action: String, on d: Device, value: Int? = nil, delaySec: Int? = nil, until: String? = nil) async {
         let key = "\(d.id)/\(action)"
         guard !busy.contains(key) else {
             if let value { nextValue[key] = value } // the volume moved again: sent after the one on its way
@@ -664,7 +664,7 @@ final class Store: ObservableObject {
         if value == nil { recents.add(.action(device: d.id, action: action)) }
         let (target, device) = r
         do {
-            var res = try await client(target).action(action, device: device, value: value)
+            var res = try await client(target).action(action, device: device, value: value, delaySec: delaySec, until: until)
             while let next = nextValue.removeValue(forKey: key) {
                 res = try await client(target).action(action, device: device, value: next)
             }
@@ -1014,7 +1014,8 @@ final class Store: ObservableObject {
         }
     }
 
-    private func show(_ error: Error, from a: PairedAgent) {
+    /// Says what went wrong with a request to `a`, and notes when it no longer knows this iPhone.
+    func show(_ error: Error, from a: PairedAgent) {
         if let e = error as? APIError, e.kind == .http(401) {
             health.record(a.id, e, now: Date())
             save()

@@ -126,9 +126,17 @@ struct AgentClient {
     /// `POST /api/action` runs on this agent itself; `POST /api/devices/{id}/action` reaches its phones,
     /// accessories and Wake-on-LAN targets. The action id makes a repeated request harmless (docs/V3-API.md 2), so it
     /// is retried once when the connection dropped.
-    func action(_ action: String, device: String? = nil, value: Int? = nil) async throws -> ActionResponse {
+    func action(_ action: String, device: String? = nil, value: Int? = nil, delaySec: Int? = nil,
+                until: String? = nil) async throws -> ActionResponse {
         let path = device.map { "/api/devices/\(Self.segment($0))/action" } ?? "/api/action"
-        return try await send("POST", path, body: ActionRequest(action: action, value: value, actionId: IDs.hex(12)), retry: true)
+        return try await send("POST", path, body: ActionRequest(action: action, value: value, actionId: IDs.hex(12),
+                                                                delaySec: delaySec, until: until), retry: true)
+    }
+
+    /// A picture (PNG) of this PC's main display (PROTOCOL 31.2, perm screen_view). The PC may ask its user first, and
+    /// refuses while it is locked. Not retried: a second request could ask again.
+    func screenshot() async throws -> Data {
+        try await forPrompt.raw("POST", "/api/screen/shot")
     }
 
     /// Play / pause, next, previous on this PC's media (PROTOCOL 22.2, perm media).

@@ -217,6 +217,10 @@ struct ActionRequest: Codable {
     var action: String
     var value: Int?
     var actionId: String
+    /// Runs it this many seconds from now (0 to 3600); `cancel` stops it until then.
+    var delaySec: Int? = nil
+    /// coding_on: "HH:MM", the PC's local time.
+    var until: String? = nil
 }
 
 struct ActionResponse: Codable {
