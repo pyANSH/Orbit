@@ -22,13 +22,43 @@ final class LiveEventTests: XCTestCase {
         XCTAssertEqual(parser.feed(Data("\n\n".utf8)).map(\.kind), [.devices])
     }
 
-    func testBackoffAndPartialCoverage() {
+    func testBackoff() {
         var retry = LiveRetry()
         XCTAssertEqual((0..<5).map { _ in retry.delay(status: nil, connected: false) }, [1, 2, 5, 10, 10])
         XCTAssertEqual(retry.delay(status: nil, connected: true), 1)
         XCTAssertEqual(retry.delay(status: 429, connected: false), 60)
-        XCTAssertEqual(LiveRetry.refreshSeconds(paired: ["a", "b"], connected: ["a"]), 10)
-        XCTAssertEqual(LiveRetry.refreshSeconds(paired: ["a"], connected: ["a"]), 30)
+    }
+
+    func testStreamEndAndRefusalsRestorePolling() {
+        var state = LiveConnectionsState()
+        state.follow(["a", "b"])
+        state.hello("a")
+        XCTAssertEqual(state.refreshSeconds, 10)
+        for status in [nil, 401, 403, 404, 429] {
+            state.hello("b")
+            XCTAssertEqual(state.refreshSeconds, 30)
+            XCTAssertEqual(state.ended("b", status: status), status == nil ? 1 : 60)
+            XCTAssertEqual(state.connected, ["a"])
+            XCTAssertEqual(state.refreshSeconds, 10)
+        }
+        state.follow(["a"])
+        XCTAssertEqual(state.refreshSeconds, 30)
+        state.hello("b")
+        XCTAssertEqual(state.connected, ["a"])
+        state.follow([])
+        XCTAssertTrue(state.connected.isEmpty)
+        XCTAssertEqual(state.refreshSeconds, 10)
+    }
+
+    func testFullAndInboxCadence() {
+        var schedule = ForegroundSchedule()
+        let start = ContinuousClock.now
+        XCTAssertEqual(schedule.due(at: start, refreshSeconds: 30), .full)
+        XCTAssertEqual(schedule.due(at: start + .seconds(9), refreshSeconds: 30), .none)
+        XCTAssertEqual(schedule.due(at: start + .seconds(10), refreshSeconds: 30), .inbox)
+        XCTAssertEqual(schedule.due(at: start + .seconds(20), refreshSeconds: 30), .inbox)
+        XCTAssertEqual(schedule.due(at: start + .seconds(30), refreshSeconds: 30), .full)
+        XCTAssertEqual(schedule.due(at: start + .seconds(40), refreshSeconds: 10), .full)
     }
 
     func testSnapshotKeepsOtherPCsAndRoutes() {

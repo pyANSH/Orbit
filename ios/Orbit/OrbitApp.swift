@@ -38,18 +38,22 @@ struct OrbitApp: App {
                     PushNotification.clearRingRepeats() // Orbit is open: it rings itself from here (RingView)
                     // iPhone push, when turned on (Push/PushCenter.swift): beside the refresh, a slow relay holds up nothing.
                     Task { await PushCenter.shared.sync(force: false) }
-                    var elapsed = 0
+                    let clock = ContinuousClock()
+                    var schedule = ForegroundSchedule()
                     var opened = true
                     while !Task.isCancelled {
-                        if opened || elapsed >= store.live.refreshSeconds {
+                        let start = clock.now
+                        switch schedule.due(at: start, refreshSeconds: store.live.refreshSeconds) {
+                        case .full:
                             await store.refresh(now: opened)
-                            elapsed = 0
                             opened = false
+                        case .inbox:
+                            await store.refreshInbox()
+                        case .none: break
                         }
                         guard !Task.isCancelled else { return }
                         await PhoneSyncCenter.shared.tick(store) // clipboard, calendar, screenshots, battery alerts
-                        try? await Task.sleep(for: .seconds(10))
-                        elapsed += 10
+                        try? await clock.sleep(until: start + ForegroundSchedule.interval)
                     }
                 }
         }

@@ -16,20 +16,21 @@ final class LiveUpdates {
     private let changes = PassthroughSubject<Update, Never>()
     var events: AnyPublisher<Update, Never> { changes.eraseToAnyPublisher() }
     private var streams: [String: Task<Void, Never>] = [:]
-    private var connected = Set<String>()
+    private var state = LiveConnectionsState()
     private var messages: Task<Void, Never>?
     private var homeEnabled: Bool?
 
     var refreshSeconds: Int {
-        LiveRetry.refreshSeconds(paired: Set(streams.keys), connected: connected)
+        state.refreshSeconds
     }
 
     func follow(_ pcs: [PairedAgent], home: Bool, store: Store) {
         let ids = Set(pcs.map(\.id))
         for id in streams.keys where !ids.contains(id) || homeEnabled != home {
             streams.removeValue(forKey: id)?.cancel()
-            connected.remove(id)
         }
+        if homeEnabled != home { state = LiveConnectionsState() }
+        state.follow(ids)
         homeEnabled = home
         if ids.isEmpty { messages?.cancel(); messages = nil }
         for id in ids where streams[id] == nil {
@@ -38,7 +39,6 @@ final class LiveUpdates {
     }
 
     private func listen(_ id: String, store: Store) async {
-        var retry = LiveRetry()
         while !Task.isCancelled, !OrbitOff.isOff, let pc = store.agent(id) {
             var status: Int?
             if store.health.shouldAsk(id, now: Date()) {
@@ -59,14 +59,14 @@ final class LiveUpdates {
                         switch packet {
                         case .status(let code): status = code
                         case .event(let event):
-                            if event.kind == .hello { connected.insert(id) }
+                            if event.kind == .hello { state.hello(id) }
                             receive(event, pc: id, store: store)
                         }
                     }
                 }
             }
             guard !Task.isCancelled else { return }
-            let delay = retry.delay(status: status, connected: connected.remove(id) != nil)
+            let delay = state.ended(id, status: status)
             try? await Task.sleep(for: .seconds(delay))
         }
     }

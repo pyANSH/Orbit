@@ -441,13 +441,7 @@ final class Store: ObservableObject {
                         f.connect = (try? await c.connectInfo())?.connect
                     }
                     // Optional parts: a PC that denies this iPhone "scenes" or "notify" just has none.
-                    // Reading the inbox takes the messages off the PC: once asked, the answer is waited for even when
-                    // Orbithread leaves the screen (a task of its own isn't cancelled with this one).
-                    let asked = c
-                    f.msgs = await Task { @MainActor in
-                        let active = UIApplication.shared.applicationState == .active && Features.isOn("agents")
-                        return (try? await asked.inbox(screen: active)) ?? []
-                    }.value
+                    f.msgs = await Self.takeInbox(c)
                     do { f.scenes = try await c.scenes() } catch {
                         // Refused: this iPhone gets none. Anything else says nothing about them.
                         if [401, 403, 404].contains((error as? APIError)?.status) { f.scenes = [] }
@@ -467,6 +461,35 @@ final class Store: ObservableObject {
         // Removed or paired again while it was asked: its answer is about the old pairing.
         results.removeAll { agent($0.agent.id) == nil || pairing[$0.agent.id] != pairedAs[$0.agent.id] }
         merge(results, now: now)
+    }
+
+    // Full and inbox-only reads share the main actor's refresh gate. Taking
+    // the queue consumes it, so finish an issued read even on backgrounding.
+    private static func takeInbox(_ client: AgentClient) async -> [Msg] {
+        await Task {
+            let active = UIApplication.shared.applicationState == .active && Features.isOn("agents")
+            return (try? await client.inbox(screen: active)) ?? []
+        }.value
+    }
+
+    func refreshInbox() async {
+        guard !refreshing, !OrbitOff.isOff, !agents.isEmpty else { return }
+        refreshing = true
+        defer { refreshing = false }
+        checkTailscale()
+        let now = Date()
+        let pairedAs = pairing
+        await withTaskGroup(of: (String, [Msg]).self) { group in
+            for pc in agents where health.shouldAsk(pc.id, now: now) {
+                let client = client(pc)
+                group.addTask { (pc.id, await Self.takeInbox(client)) }
+            }
+            for await (id, messages) in group {
+                guard agent(id) != nil, pairedAs[id] == pairing[id] else { continue }
+                receiveInbox(messages, from: id, now: now)
+            }
+        }
+        finishInbox(now)
     }
 
     /// HOMEFIRST: asks both clients at once (report, then devices: both harmless twice) and returns the first that
@@ -503,8 +526,6 @@ final class Store: ObservableObject {
     }
 
     private func merge(_ results: [Fetched], now: Date) {
-        readInbox() // before new messages: it knows which ones were here already
-        let history = inbox.history
         var byId: [String: Device] = [:]
         var order: [String] = []
         var newVia: [String: String] = [:]
@@ -547,8 +568,7 @@ final class Store: ObservableObject {
                         byId[d.id] = d; order.append(d.id); newVia[d.id] = agent.id
                     }
                 }
-                inbox.apply(f.msgs, now: now)
-                mornings.receive(f.msgs, from: agent.id, now: now)
+                receiveInbox(f.msgs, from: agent.id, now: now)
                 for s in f.scenes ?? [] where !sceneList.contains(where: { $0.scene.id == s.id }) {
                     sceneList.append(SceneItem(scene: s, agentId: agent.id))
                 }
@@ -568,9 +588,6 @@ final class Store: ObservableObject {
             listDevices(order.compactMap { id in byId[id].map { Reach.Listed(device: $0, via: newVia[id] ?? "") } },
                         silent: silent, answered: answered, now: now)
         }
-        mornings.prune(agents)
-        inbox.history.trim(now)
-        if inbox.history != history { saveInbox() }
         // A PC that didn't list its scenes this time keeps the ones it had.
         let listed = Set(ranked.filter { $0.scenes != nil }.map(\.agent.id))
         for s in scenes where !listed.contains(s.agentId) && agent(s.agentId) != nil && !sceneList.contains(where: { $0.id == s.id }) {
@@ -589,6 +606,24 @@ final class Store: ObservableObject {
         tellRead()
         lastError = errors.isEmpty ? nil : errors.joined(separator: "\n")
         save()
+        finishInbox(now)
+    }
+
+    private func receiveInbox(_ messages: [Msg], from id: String, now: Date) {
+        guard !messages.isEmpty else { return }
+        readInbox() // before new messages: it knows which ones were here already
+        let history = inbox.history
+        inbox.apply(messages, now: now)
+        mornings.receive(messages, from: id, now: now)
+        if inbox.history != history { saveInbox() }
+    }
+
+    private func finishInbox(_ now: Date) {
+        mornings.prune(agents)
+        readInbox()
+        let history = inbox.history
+        inbox.history.trim(now)
+        if inbox.history != history { saveInbox() }
         if inbox.takeAgentCallChange() { Task { await loadAgentMessages() } }
         ringForAgent(now)
         applyAutoClip()

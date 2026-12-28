@@ -71,9 +71,45 @@ struct LiveRetry {
         defer { index = min(index + 1, seconds.count - 1) }
         return seconds[index]
     }
+}
 
-    static func refreshSeconds(paired: Set<String>, connected: Set<String>) -> Int {
-        !paired.isEmpty && paired.isSubset(of: connected) ? 30 : 10
+struct LiveConnectionsState {
+    private var paired = Set<String>()
+    private(set) var connected = Set<String>()
+    private var retries = [String: LiveRetry]()
+
+    var refreshSeconds: Int { !paired.isEmpty && connected == paired ? 30 : 10 }
+
+    mutating func follow(_ ids: Set<String>) {
+        paired = ids
+        connected.formIntersection(ids)
+        retries = retries.filter { ids.contains($0.key) }
+    }
+
+    mutating func hello(_ pc: String) {
+        if paired.contains(pc) { connected.insert(pc) }
+    }
+
+    mutating func ended(_ pc: String, status: Int?) -> Int {
+        retries[pc, default: LiveRetry()].delay(status: status, connected: connected.remove(pc) != nil)
+    }
+}
+
+/// No event announces clipboard, files or Find my phone. The full refresh
+/// includes the same inbox read, so only poll separately between full reads.
+struct ForegroundSchedule {
+    enum Work { case full, inbox, none }
+
+    static let interval: Duration = .seconds(10)
+    private var lastFull: ContinuousClock.Instant?
+    private var lastInbox: ContinuousClock.Instant?
+
+    mutating func due(at now: ContinuousClock.Instant, refreshSeconds: Int) -> Work {
+        if let lastInbox, now - lastInbox < Self.interval { return .none }
+        lastInbox = now
+        if let lastFull, now - lastFull < .seconds(refreshSeconds) { return .inbox }
+        lastFull = now
+        return .full
     }
 }
 
