@@ -314,6 +314,10 @@ struct AgentMsg: Codable, Hashable, Identifiable {
     var app: String?
     var fallback: String?
 
+    var questions: [AgentQuestion]?
+    var details: String?
+    var answers: [String]?
+
     var isQuestion: Bool { kind == "question" }
     var isOpen: Bool { isQuestion && state == "open" }
     /// A text box is offered when the agent allows it, and always for a question without answer buttons.

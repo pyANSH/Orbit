@@ -36,7 +36,7 @@ struct QuestionCard: View {
                 }
                 .disabled(sending)
             } else {
-                AnswerButton(item.msg.takesText && (item.msg.options ?? []).isEmpty ? "Write an answer" : "Read and answer") {
+                AnswerButton(!item.msg.isForm && item.msg.takesText && (item.msg.options ?? []).isEmpty ? "Write an answer" : "Read and answer") {
                     router.showAgentMessage(item.id)
                 }
             }
@@ -51,6 +51,7 @@ struct QuestionCard: View {
     }
 
     private var text: String? {
+        if item.msg.isForm { return item.msg.details ?? item.msg.questions?.first?.question }
         for s in [item.msg.summary, item.msg.body] { if let s, !s.isEmpty, s != item.msg.heading { return s } }
         return nil
     }

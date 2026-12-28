@@ -78,6 +78,7 @@ final class Store: ObservableObject {
     /// The home network link (PROTOCOL 20.1): its switch, each PC's address and key, where PCs answered.
     let home = HomeNetwork()
     let live = LiveUpdates()
+    let formDrafts = FormDrafts()
     /// The first page (permissions and privacy) has been seen.
     @Published var welcomeDone: Bool {
         didSet { defaults.set(welcomeDone, forKey: "welcomeDone") }
@@ -314,6 +315,7 @@ final class Store: ObservableObject {
 
     /// The newest messages stay for the next start, so a question is there before the first PC answers.
     private func saveAgentItems() {
+        formDrafts.keepOpen(agentItems)
         InboxFile.save(messages: Array(agentItems.prefix(50)))
     }
 
@@ -761,10 +763,15 @@ final class Store: ObservableObject {
     }
 
     /// Sends the answer; nil when the PC took it, else what went wrong.
-    func answer(_ item: AgentItem, _ text: String) async -> AnswerFailure? {
+    func answer(_ item: AgentItem, _ text: String, form: [String]? = nil) async -> AnswerFailure? {
         guard let a = agent(item.agentId) else { return .gone }
         do {
-            replace(item, with: try await client(a).answer(item.msg.id, text))
+            if item.msg.isForm {
+                guard let answers = item.msg.validAnswers(form ?? [], now: Date()) else { return .notSent("Check each answer.") }
+                replace(item, with: try await client(a).answerForm(item.msg.id, answers))
+            } else {
+                replace(item, with: try await client(a).answer(item.msg.id, text))
+            }
             toast = "Answer sent"
             return nil
         } catch {
