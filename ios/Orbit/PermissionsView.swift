@@ -52,7 +52,7 @@ struct PermissionsView: View {
                                   action: away ? nil : ("Get Tailscale", { openURL(Self.tailscaleURL) }))
                 }
                 Section {
-                    Text("Orbithread for iPhone doesn’t ask for location, contacts or Bluetooth. It asks for your calendar and photos only if you turn on Calendar or Screenshots to your PCs, and reads your clipboard only when you tap Paste or turn on Clipboard sync.")
+                    Text("Orbithread for iPhone doesn’t ask for location, contacts or Bluetooth. It asks for your calendar only if you turn on Calendar, for photos only if you send screenshots to your PCs or save theirs, and for Face ID only if you lock actions. It reads your clipboard only when you tap Paste or turn on Clipboard sync.")
                         .font(.subheadline)
                     if !firstRun { Button("Open Orbithread in iPhone Settings") { openSettings() } }
                 } header: {

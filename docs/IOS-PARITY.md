@@ -1,10 +1,12 @@
 # iPhone and Android: what is missing and the order to add it
 
-Status: plan only, nothing implemented yet. Written 2026-12-28 from the code at `6ca0de8d` (version 5.1.7, PR 80).
+Status: all seven stages are implemented on `feat/ios-parity-integration` (28 December 2026). The core tests and builds
+passed. Nothing has run on a real iPhone against a real PC yet; see "Still to check on an iPhone" below. The tables keep
+the plan as it was written, from the code at `6ca0de8d` (version 5.1.7, PR 80).
 
 Two reviews compared the apps separately, one from the Android source and one from the PC's API and Apple's
 documentation. They split features differently, so their totals differ: 95 gaps and 88 gaps. Both found that most gaps
-can work the same way on iOS, and that the PC already supports most of them. Nothing was built or run for this plan.
+can work the same way on iOS, and that the PC already supports most of them. 
 
 Sizes compare the work, they are not dates: S is one screen or less, M is a few files with new states, L is a new
 subsystem.
@@ -91,6 +93,25 @@ The normal build has no background mode; only `ios/project-push.yml` has `audio`
 | Record a meeting on the iPhone, send it, get the notes | The PC side is finished (`server/meet_phone.go`) and takes 16-bit WAV. Files are large, so sending must survive leaving the app. | L |
 | Listen to a PC on the iPhone | Works for AirPods. | M to L |
 | PC screen in picture in picture | View only: iOS has no input in that window. | M |
+
+## Still to check on an iPhone
+
+- Meeting recording with the iPhone locked, through a headphone change and a phone call; a long upload that is interrupted.
+- Listening to a PC and the background microphone with AirPods; picture in picture over other apps, also with the screen
+  lock on.
+- Widgets, Control Center, the Action button and Siri from a locked and an unlocked iPhone; Face ID started from a widget.
+- A live camera, pan and zoom, and playing a long clip.
+- Notes edited without a PC and then on two PCs; sharing large files into a note.
+- The three new push kinds, with a relay and a build signed for push.
+
+## Known gaps
+
+- Copied pictures and PC screenshots arrive only while Orbithread is open. A PC keeps a screenshot for 15 minutes.
+- The PC checks routines for changes only while it saves, and has no conditional request. The iPhone reads them right
+  before saving, so a change in that moment can still be overwritten.
+- Renaming or deleting a note needs a PC, because it has no conditional rename or delete.
+- The PC also puts a shared text on its own clipboard (`server/msg.go`), for Android and the iPhone alike.
+- Cameras that send only H.265 show still pictures.
 
 ## Later, or only if asked for
 

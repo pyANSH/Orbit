@@ -13,10 +13,10 @@ struct MicPushPermissionRows: View {
     var body: some View {
         Group {
             PermissionRow(icon: "mic", title: "Microphone",
-                          why: "Only while you use this iPhone as a PC’s microphone, on that PC’s page.",
+                          why: "To use this iPhone as a PC’s microphone, and to record meetings.",
                           state: mic == .granted ? .allowed : mic == .denied ? .refused : .notAsked)
             PermissionRow(icon: "bell", title: "Notifications",
-                          why: "Only for Notifications while closed (a preview, in Settings): agent questions and calls, links, text, files and Find my phone from your PCs.",
+                          why: "Only for Notifications while closed (a preview, in Settings): agent questions and calls, links, text, files, Find my phone and the alerts you choose from your PCs.",
                           state: notify == .authorized || notify == .provisional ? .allowed : notify == .denied ? .refused : .notAsked)
         }
         .task(id: phase) {

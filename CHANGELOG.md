@@ -14,6 +14,26 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   page shows its state first, with its controls in a sheet that pulls up, and what a PC plays stays above the tab bar.
   Inbox keeps what your PCs sent for 30 days, on the iPhone only. Search runs actions too: type “lock” and a PC's name.
   The six Home looks are gone from the iPhone; you can still reorder and hide devices. It needs iOS 26.1.
+- **The iPhone app catches up with Android.** Most of what only the Android app could do now works on the iPhone too:
+  - **Notes** work without a PC: read, search and edit them anywhere, and your edits go to a PC when one answers. When a
+    note changed in both places, both versions stay. Tick checklists, format with a bar over the keyboard, add photos
+    and files, import folders and ZIP files, share into a note from any app, and open databases and Bases to read.
+  - **Meetings**: record one on the iPhone with marks and photos. It is sent to the PC you choose, which writes the notes.
+    It keeps recording when you leave Orbithread, lock the iPhone or change headphones, and goes on after a call.
+  - **AI agents**: read their sessions with steps, changed files and output, and write to one, continue it or stop it once
+    the PC allows it. Questions in a form are answered together, with one Send.
+  - **Home**: live cameras with pan and zoom, recorded clips, colour and cover sliders, and routines you can switch, make
+    and change. "I'm home" and "I left" are Shortcuts actions for your own automations.
+  - **Outside the app**: Siri, Shortcuts and Action button actions, Control Center controls, widgets where you choose the
+    PC and the buttons, battery on the lock screen, and your own shortcuts on the Devices tab and the app icon.
+  - **On a PC's page**: choose where its sound plays, seek in a song, listen to the PC on the iPhone, take a screenshot,
+    float its screen over other apps, shut it down later, and Undo for five seconds after Shut down or Restart.
+  - **Pictures you copy** on a PC or the iPhone arrive on the other while Orbithread is open. PC screenshots can be saved to
+    Photos; that is off until you turn it on. This needs this version on the PC too.
+  - **Face ID before chosen actions**: Settings → *Action lock*. Off until you choose some.
+  - With *Notifications while closed*, device alerts, left-behind alerts and news from agents, jobs and downloads can come
+    too, each with its own switch. They need this version on the PC.
+  - Text shared from another app arrives as a message, and you can name your iPhone.
 - **Your devices look like themselves on the iPhone.** Each PC is drawn as what it is (a laptop, a gaming laptop, a tower, an
   all-in-one, a mini PC or a server) with its wallpaper on the screen. Pick another drawing or your own photo on its page or in its
   Settings, or ask an AI agent on that PC to set one. The wallpaper goes only to devices paired with that PC. To stop
@@ -103,7 +123,7 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   Orbithread still reach you.
 - **An agent's questions in one form.** When an agent has several open questions, Orbithread shows them together:
   each question with its own answer buttons (and a box to type your own), sent with one **Send**. The dashboard and
-  the Android app show the whole form; the island's card opens it. Older apps and the iPhone show the first question
+  the phone apps show the whole form; the island's card opens it. Older apps show the first question
   and say where to answer the rest.
 - **Meetings that turn into work.** On the Meetings page, **Add a recording** turns an audio or video file into a
   meeting with its transcript and notes. **Start a test session** (or "Orbit, start testing") records you while you

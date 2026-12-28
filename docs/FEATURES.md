@@ -872,8 +872,43 @@ Features (those that need an iOS permission start off).
   scrolling speed, natural scrolling, mouse buttons, and connection details while the PC sends video [iPhone]
 - Commands: a PC's page → Commands when that PC saved some for phones; one tap for those marked safe, a confirm for
   the others, the output and Stop ([PROTOCOL 57](PROTOCOL.md)) [iPhone]
-- Home: a PC's page → Home, its smart devices by kind with switches, brightness, covers, locks and thermostats, its
-  scenes, and its cameras with Arm and a still picture ([PROTOCOL 54](PROTOCOL.md)) [iPhone]
+- Live updates: while Orbithread is open each PC sends its changes at once (`GET /api/events`); the Inbox is still checked every
+  10 s, because copied text, files and Find my phone have no event [iPhone]
+- AI agent sessions, in the Inbox: what each agent does, its replies, steps, changed files and output. Writing to one,
+  continuing or stopping it needs *Write to AI agents* allowed on that PC, and Claude Code. A form with several questions is
+  answered together, with one Send. The Morning summary shows here too [iPhone]
+- Notes offline: a protected copy of the vault on the iPhone, left out of its backup, to read, search and edit without a
+  PC. Edits go out when a PC answers while Orbithread is open. Ticks and quick captures are applied again on the newest
+  text; when text you typed clashes with a change on the PC, both versions stay. Rename and delete need a PC [iPhone]
+- Notes, more: checklists with whole-row ticks, a formatting bar over the keyboard, photos and files, import of files,
+  folders and ZIP archives, Share → a note, and databases and Bases as a table, board, cards or a calendar list, to
+  read [iPhone]
+- Record a meeting (Notes → Meetings): marks, photos, a title and a routine. It goes on with the iPhone locked, through a
+  headphone change and after a call; a bar at the top leads back to it. The recording stays on the iPhone until the PC
+  you chose has it, and a dropped upload continues where it stopped [iPhone]
+- Home: a PC's page → Home, its smart devices by kind with switches, brightness, colour temperature, covers, locks and
+  thermostats, its scenes, and its cameras with Arm, live video, pan and zoom (H.264; a camera that sends only H.265
+  shows a still picture), and its recorded clips to play and delete. Routines: switch, make, change and delete them and
+  see what ran; a part the iPhone can't edit shows as "Set on the PC" and stays as it is
+  ([PROTOCOL 54](PROTOCOL.md)) [iPhone]
+- Siri, Shortcuts and the Action button: lock, mute, any action a PC offers, volume, wake, screenshot, send text, add to a
+  note, run a saved command or a scene, "I'm home" and "I left" for Home's routines, and Report battery. Lock and Mute work
+  from a locked iPhone, the others need it unlocked [iPhone]
+- Control Center and lock-screen controls; widgets where you choose the PC, what it shows and its buttons, also battery on
+  the lock screen; pinned shortcuts on the Devices tab, the first four also on the app icon. A power action from outside
+  the app opens it to confirm [iPhone]
+- Action lock (off by default): Face ID or the passcode before the power actions, screen control and saved commands you
+  pick, wherever they are started from [iPhone]
+- Power, on a PC's page: Undo for 5 s after Shut down or Restart, both and Sleep in 30 or 60 minutes, and Coding mode until
+  a time. Sound output, seeking in a song, and a PC screenshot to share or save [iPhone]
+- Listen to a PC on the iPhone, also with the iPhone locked, and the iPhone as a PC's microphone in the background
+  (opt-in). A PC's screen in picture in picture, to watch only (PCs that send video) [iPhone]
+- Pictures on the shared clipboard, both ways, while Orbithread is open. *Receive PC screenshots* (off by default) saves a PC's
+  new screenshots to Photos, or to the Inbox without Photos access; one waits 15 minutes on the PC for the iPhone
+  ([PROTOCOL 31](PROTOCOL.md)) [PC/iPhone]
+- With Notifications while closed on: device alerts, left-behind alerts, and agent, job and download alerts, each with its own
+  switch, off by default. They say what kind of alert it is and nothing more; the Inbox has the rest
+  ([PROTOCOL 44](PROTOCOL.md)) [PC/iPhone]
 - Calendar (opt-in, EventKit): the next 24 h of events go to the PCs' island while Orbithread is open (on a change and
   every 15 min); turning it off makes the PCs forget them ([PROTOCOL 25.1](PROTOCOL.md)) [iPhone]
 - Battery alerts: a notification when one of your devices drops to 15 % while Orbithread is open; the Shortcuts action
@@ -892,10 +927,10 @@ Features (those that need an iOS permission start off).
 
 Not on the iPhone, because iOS doesn't let an app do it: mirroring other apps' notifications to the PCs, calls and
 texts, letting a PC see or control the iPhone's screen (phone screen, shared mouse onto the phone), sending the
-clipboard or screenshots while Orbithread is closed, blocking screenshots of a PC's screen (it is hidden from recordings
+clipboard, pictures or screenshots while Orbithread is closed, blocking screenshots of a PC's screen (it is hidden from recordings
 only), left-behind alerts for earbuds (iOS doesn't tell apps when a
 Bluetooth audio device disconnects, and CoreBluetooth state restoration only covers Bluetooth LE devices an app
-connected to itself), switching Do Not Disturb from a PC, and the camera or microphone while Orbithread is closed.
+connected to itself), switching Do Not Disturb from a PC, and the camera while Orbithread is closed.
 
 ## Orbithread Launcher (Android, optional)
 

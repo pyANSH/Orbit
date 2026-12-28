@@ -317,7 +317,11 @@ The iPhone app's **What leaves this device** page (Permissions and privacy) list
 | The camera's video | Only when a PC asks for the iPhone's camera and you allow it, while Orbithread is open, until Stop | That PC (PROTOCOL 29) |
 | Calendar: your next 24 hours of events | Only with Calendar on (off by default) and calendar access allowed, while Orbithread is open | Your paired PCs (PROTOCOL 25.1) |
 | New screenshots | Only with *Screenshots to your PCs* on (off by default) and photo access allowed, while Orbithread is open | The one PC you chose (PROTOCOL 29.2) |
-| Clipboard text | Only with clipboard sync on, while Orbithread is open, when the clipboard changed; never text another app marked concealed | Your paired PCs (PROTOCOL 15). iOS asks before Orbithread reads it, unless you allowed pasting from other apps |
+| Edits to your notes, photos and files you add to them | When you save them and a PC answers, while Orbithread is open; from the share sheet when you send them | A paired PC (docs/NOTES.md). An edit made before you paired a PC never goes to that PC by itself |
+| A meeting you record: sound, marks, photos, title | Only after you tap Stop (or on Retry after Orbithread was turned off) | The one PC you chose |
+| Answers and messages to AI agents | When you send them | The PC the agent runs on |
+| Home or away, and the time | Only when you run the Shortcuts actions "I'm home" or "I left", also in your own automations. The app has no location permission | Your paired PCs |
+| Clipboard text and pictures | Only with clipboard sync on, while Orbithread is open, when the clipboard changed; never what another app marked concealed | Your paired PCs (PROTOCOL 15). iOS asks before Orbithread reads it, unless you allowed pasting from other apps |
 | Crash reports | Only if you share analytics with app developers, or in TestFlight | Apple passes them to the developer; Orbithread adds nothing |
 | Links | Only when tapped | Your browser |
 
@@ -332,16 +336,20 @@ storage for a day, and so does the list of files still to come. The Inbox keeps 
 newest agents' messages (never a one-time code or another clip marked secret: those are only in memory). Search keeps
 the ids of what you opened last for 30 days. After you control a PC's screen, its last picture stays for a week, shown
 on that PC's page; never one of a shared window, Admin mode or a locked PC. The Inbox and these
-pictures are in no backup, and removing a PC deletes what it sent and its picture. Notes are
-read from and written to a PC each time; the iPhone keeps only edits that aren't saved on a PC yet, until you save or
-discard them. Nothing else leaves the iPhone, and nothing goes anywhere but your paired PCs.
+pictures are in no backup, and removing a PC deletes what it sent and its picture. The iPhone keeps a copy
+of your notes and the edits that aren't on a PC yet, meetings you recorded until the PC has them, answers and messages to
+agents you haven't sent, and references to PC screenshots still to fetch. All of these are in protected files and in no
+backup. Removing a PC deletes what came from it, but keeps unsent note edits for you to copy. The widgets also get your
+pinned shortcuts (names and device ids), when each PC last answered, the iPhone's name and which actions you locked.
+Pictures of a PC's screen you take with *Take screenshot* are only in memory unless you save or share them. Nothing else leaves the iPhone, and nothing goes anywhere but your paired PCs.
 
 ## iPhone app: microphone and push
 
 | What | When | Where it goes |
 |---|---|---|
-| The microphone's sound (16 kHz mono) | Only while you use the iPhone as a PC's microphone, on that screen; leaving the screen or Orbithread stops it | That PC, over your Wi-Fi (pinned key) or Tailscale (PROTOCOL 29) |
+| The microphone's sound (16 kHz mono) | Only while you use the iPhone as a PC's microphone, on that screen; leaving the screen stops it, and so does leaving Orbithread unless you turned on its background switch | That PC, over your Wi-Fi (pinned key) or Tailscale (PROTOCOL 29) |
 | The APNs push token, a second one for calls if you turned on *Agent calls ring like a phone call*, and a per-PC public key | Only with Settings → *Notifications while closed* on (off by default) | The relay address you typed (`PUT /v1/devices`, signed), which passes pushes to Apple. Each PC gets its pair key and this iPhone's public box key (`PUT /api/push`). Turning it off removes them; removing a PC removes that PC's |
+| Which extra alerts you want (device, left-behind, agent and job alerts) | With push on, when you turn one on (off by default) | Your paired PCs. Such a push says only what kind of alert it is, never a name, text or place |
 | Notifications from your PCs | With push on | Sealed on the PC to a key only this iPhone holds; the relay and Apple see ciphertext and “Orbithread / New message”. The Notification Service Extension opens it on the iPhone |
 | Agent calls | With push and *Agent calls ring like a phone call* on | The same way, as a VoIP push with nothing readable in it. The app opens it on the iPhone, shows it as a call (CallKit, not kept in Recents) and speaks the question with iOS's own voice; no sound is recorded or sent |
 | Answers from a notification | You tap an answer button or Reply | The PC that asked, over your home network (pinned key) or Tailscale; never the relay |

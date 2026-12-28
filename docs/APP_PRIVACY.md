@@ -24,10 +24,14 @@ packages. It has no analytics, ads or crash reporting of its own.
 | Data | What happens | Collected? |
 |---|---|---|
 | Camera | Pairing QR code read on the iPhone; with the user's OK, video to one paired PC while Orbithread is open | No: on the iPhone, or to the user's own PC |
-| Microphone (audio) | Sent to one paired PC while the user uses the iPhone as its microphone | No: to the user's own PC |
+| Microphone (audio) | Sent to one paired PC while the user uses the iPhone as its microphone; a meeting the user records stays on the iPhone until the PC they chose has it | No: to the user's own PC |
 | Calendar | With Calendar on: the next 24 hours of events go to the user's paired PCs | No: to the user's own PCs |
 | Photos (screenshots) | With *Screenshots to your PCs* on: new screenshots go to the PC the user chose | No: to the user's own PC |
-| Clipboard text | With clipboard sync on, while Orbithread is open | No: to the user's own PCs |
+| Photos taken for a meeting, photos and files added to notes | To the user's paired PC | No: to the user's own PC |
+| Notes | An offline copy on the iPhone, outside its backup; edits go to the user's paired PCs | No: to the user's own PCs |
+| Clipboard text and pictures | With clipboard sync on, while Orbithread is open | No: to the user's own PCs |
+| Text written to AI agents, home or away (Shortcuts actions) | To the user's paired PCs | No: to the user's own PCs |
+| Face ID | iOS does the check and tells the app only whether it passed | No: on the iPhone |
 | A photo chosen as a device's picture | Its background is removed on the iPhone, then it goes to that PC | No: to the user's own PC |
 | Files and links the user sends | To the PC the user picks | No: to the user's own PC |
 | What the PCs sent (Inbox, 30 days), what was opened from Search (30 days), the last picture of a PC's screen (7 days), a small copy of each PC's wallpaper and picture | Kept on the iPhone only | No: on the iPhone |

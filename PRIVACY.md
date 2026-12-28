@@ -48,8 +48,10 @@ chats, the words Dictation learned from you, daily numbers on meetings, speech m
 never a word or a name), your presence benchmark, and, with
 *Home* on, your Home settings, camera clips and the keys for your devices (sealed with your user's key: DPAPI on
 Windows, the Keychain on a Mac, the Secret Service keyring on Linux). An Android phone keeps an offline copy of your
-Orbithread Notes in the app's own storage. The iPhone keeps no copy of your notes: it reads and writes them on a PC each
-time, and keeps only a size-limited cache of the pictures in notes you opened.
+Orbithread Notes in the app's own storage. So does the iPhone, in protected files that are left out of its backup, with a
+size-limited cache of the pictures in notes you opened. Edits that aren't on a PC yet stay on the iPhone after you remove
+that PC, so you can copy them. A meeting you record on the iPhone, with its marks and photos, stays there, also outside
+the backup, until the PC you chose has saved it or you delete it.
 
 The music screen (Windows, off until you turn it on) listens to what your PC plays, to put moving bars and a mood on
 your screens. It keeps nothing: the sound is looked at a fraction of a second at a time, nothing is written to disk
@@ -68,7 +70,10 @@ that PC. One you choose for a phone, a tablet or an accessory goes to one of you
 it with each other and with the devices paired with them. The iPhone sends none of the rest anywhere. The Inbox and
 the pictures are left out of its backup; the short list for Search is in it. Removing a PC deletes its pictures and
 what it sent from the Inbox; files you saved stay in Files. A PC shows its wallpaper only to devices you paired with
-it, and you can turn that off on the PC.
+it, and you can turn that off on the PC. Answers and messages to AI agents you haven't sent yet, a Morning summary you
+haven't closed and references to PC screenshots still to fetch are kept in the same protected way. Your pinned shortcuts,
+which actions you locked and the iPhone's name are shared with its widgets. The name goes to your PCs. iOS checks Face ID
+itself: the app learns only whether it passed.
 
 What one of your devices shares with another goes only to the devices you paired yourself, and only for the
 features you turned on: notifications, texts, calls, contacts' names, files, clipboard, notes, photos and videos,
@@ -155,9 +160,11 @@ that needs it stays off. You can take any of them back in Android's settings.
 The iPhone app asks for the camera when you open its pairing scanner (the Camera app scans the code too) or when a
 PC asks to use the iPhone's camera and you allow it (the video goes only to that PC, while Orbithread is open), for Local
 Network only when you turn on Home network or scan a code from a PC without Tailscale, for the microphone only when
-you use the iPhone as a PC's microphone (the sound goes only to that PC, and only while that screen is open), for the
+you use the iPhone as a PC's microphone (the sound goes only to that PC, and only while that screen is open, unless you
+allow it in the background) or record a meeting (it goes only to the PC you chose), for the
 calendar only when you turn on Calendar (your next 24 hours of meetings go to your PCs), for photos only when you
-turn on *Screenshots to your PCs* (new screenshots go to the PC you chose), and for notifications only when you turn
+turn on *Screenshots to your PCs* (new screenshots go to the PC you chose) or, to add pictures only, when you save a PC's
+screenshot or turn on *Receive PC screenshots*, for Face ID only when you lock actions, and for notifications only when you turn
 on *Notifications while closed*. With clipboard sync on, text you copy goes to your PCs while Orbithread is open; iOS asks
 before Orbithread reads it, unless you allowed pasting in Settings. On a PC, what Orbithread asks
 for (microphone for voice, Accessibility and Screen Recording on a Mac, one firewall rule on Windows) and why is in
