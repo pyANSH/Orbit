@@ -53,6 +53,7 @@ struct PCControls: View {
             path = []
             raised = false
         }
+        .modifier(RecordingControls(onDevice: true))
         .sheet(item: modal(cover: false), onDismiss: modalGone) { shown($0) }
         .fullScreenCover(item: modal(cover: true), onDismiss: modalGone) { shown($0) }
     }

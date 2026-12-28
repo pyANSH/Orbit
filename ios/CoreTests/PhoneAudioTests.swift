@@ -120,6 +120,51 @@ final class PhoneAudioTests: XCTestCase {
         } catch { XCTAssertEqual((error as? APIError)?.kind, .badAnswer) }
     }
 
+    func testForegroundAndOnlineWakeOnlyWaitingJobs() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var job = sample
+        job.finish(milliseconds: 100)
+        job.upload = "partial"
+        for _ in 0..<8 { job.failed(APIError(message: "Offline", kind: .unreachable), now: now) }
+        XCTAssertEqual(job.next, now.addingTimeInterval(1800))
+        job.reconnected(pcIDs: ["other"], now: now)
+        XCTAssertFalse(job.due(now))
+        job.reconnected(pcIDs: [job.pc], now: now)
+        XCTAssertTrue(job.due(now))
+        XCTAssertEqual(job.upload, "partial")
+        job.failed(APIError(message: "Offline", kind: .unreachable), now: now)
+        job.reconnected(pcIDs: nil, now: now)
+        XCTAssertTrue(job.due(now))
+        job.failed(APIError(message: "Forbidden", kind: .http(403)), now: now)
+        job.reconnected(pcIDs: nil, now: now)
+        XCTAssertFalse(job.due(now))
+        job.accepted("receipt")
+        job.update(PhoneMeetingStatus(state: "reading"), now: now)
+        job.reconnected(pcIDs: nil, now: now)
+        XCTAssertFalse(job.due(now))
+        job.failed(APIError(message: "Offline", kind: .unreachable), now: now)
+        job.reconnected(pcIDs: [job.pc], now: now)
+        XCTAssertTrue(job.due(now))
+        XCTAssertEqual(job.receipt, "receipt")
+    }
+
+    func testOffKeepsRecordingUntilExplicitRetryEvenAcrossLaunch() throws {
+        let files = MeetingFiles(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: files.root) }
+        var job = sample
+        try files.create(job)
+        let audio = files.folder(job).appendingPathComponent(PhoneMeeting.audio)
+        try (MeetingAudio.header(0) + Data(count: 32000)).write(to: audio)
+        try files.recover(&job, keepLocal: true)
+        var kept = try XCTUnwrap(files.load().jobs.first)
+        kept.reconnected(pcIDs: nil, now: .now)
+        XCTAssertFalse(kept.due(.distantFuture))
+        XCTAssertEqual(kept.duration, 1000)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: audio.path))
+        kept.retry()
+        XCTAssertTrue(kept.due(.now))
+    }
+
     func testListenWireAndRoute() async throws {
         let t = FakeTransport([.success((200, #"{"stream":"one"}"#)), .success((200, #"{"muted":false}"#))])
         var c = client(t)

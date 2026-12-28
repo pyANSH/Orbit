@@ -107,6 +107,19 @@ struct PhoneMeeting: Codable, Identifiable {
 
     func due(_ now: Date) -> Bool { scheduled && next <= now }
 
+    /// A foreground transition or the destination coming online ends an offline backoff.
+    /// Leave refusals, retained recordings, other PCs and ordinary status polling alone.
+    mutating func reconnected(pcIDs: Set<String>?, now: Date) {
+        guard state == .waiting || (state == .reading && tries > 0),
+              pcIDs?.contains(pc) != false else { return }
+        next = now
+    }
+
+    mutating func keepOnPhone() {
+        state = .failed
+        error = "Saved on this iPhone. Tap Retry to send to \(pcName)."
+    }
+
     mutating func retry() {
         guard duration > 0 else { return }
         state = receipt == nil ? .queued : .reading

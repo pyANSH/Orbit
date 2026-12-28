@@ -6,7 +6,7 @@ struct MeetingRecordView: View {
     @EnvironmentObject private var queue: MeetingQueue
     @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
-    @StateObject private var recorder = MeetingRecorder()
+    @EnvironmentObject private var recorder: MeetingRecorder
     @AppStorage("meetingPC") private var pcID = ""
     @State private var title = ""
     @State private var routine = ""
@@ -30,11 +30,14 @@ struct MeetingRecordView: View {
             .navigationTitle(recorder.job?.label ?? "Record a meeting")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if recorder.job == nil { Button("Cancel") { recorder.stop(); dismiss() } }
+                Button(recorder.job == nil ? "Cancel" : "Close") {
+                    recorder.cancelStart()
+                    dismiss()
+                }
             }
         }
-        .interactiveDismissDisabled(recorder.job != nil || recorder.starting)
-        .onDisappear { if !camera { recorder.stop() } }
+        .interactiveDismissDisabled(recorder.starting)
+        .onDisappear { recorder.cancelStart() }
         .onChange(of: recorder.job?.id) { previous, now in
             if previous != nil && now == nil { camera = false; dismiss() }
         }
@@ -93,11 +96,7 @@ struct MeetingRecordView: View {
 
     @ViewBuilder private func recording(_ job: PhoneMeeting) -> some View {
         Section {
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                let time = Duration.milliseconds(recorder.elapsed).formatted(.time(pattern: .hourMinuteSecond))
-                Label("\(recorder.paused ? "Paused" : "Recording") \(time)", systemImage: recorder.paused ? "pause.circle" : "record.circle")
-                    .font(.title2.monospacedDigit()).foregroundStyle(recorder.paused ? Color.primary : .red)
-            }
+            RecordingTime(recorder: recorder).font(.title2.monospacedDigit())
             Button(recorder.paused ? "Resume" : "Pause", systemImage: recorder.paused ? "play" : "pause") {
                 if recorder.paused { recorder.resume() } else { recorder.pause() }
             }
@@ -144,6 +143,19 @@ private struct MeetingCamera: UIViewControllerRepresentable {
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { finish(nil) }
         func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
             finish(info[.originalImage] as? UIImage)
+        }
+    }
+}
+
+
+struct RecordingTime: View {
+    @ObservedObject var recorder: MeetingRecorder
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            let time = Duration.milliseconds(recorder.elapsed).formatted(.time(pattern: .hourMinuteSecond))
+            Label("\(recorder.paused ? "Paused" : "Recording") \(time)", systemImage: recorder.paused ? "pause.circle" : "record.circle")
+                .foregroundStyle(recorder.paused ? Color.primary : .red)
         }
     }
 }

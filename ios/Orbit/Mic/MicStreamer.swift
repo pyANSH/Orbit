@@ -25,7 +25,7 @@ final class MicStreamer: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     private var pin: String?
 
     /// Starts the audio session, the capture and the upload. Throws when the microphone can't start.
-    func start(_ req: URLRequest, pin: String? = nil) throws {
+    @MainActor func start(_ req: URLRequest, pin: String? = nil) throws {
         self.pin = pin
         microphone.receive = { [weak self] in self?.capture($0, $1) }
         microphone.interrupted = { [weak self] in self?.onEnd?(nil) }
@@ -56,7 +56,7 @@ final class MicStreamer: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     }
 
     /// Ends everything; the PC sees the body end.
-    func stop() {
+    @MainActor func stop() {
         queue.sync {
             guard !stopped else { return }
             stopped = true

@@ -27,9 +27,10 @@ struct MeetingFiles {
         for name in job.names { try? FileManager.default.removeItem(at: folder(job).appendingPathComponent(name)) }
     }
 
-    func recover(_ job: inout PhoneMeeting) throws {
+    func recover(_ job: inout PhoneMeeting, keepLocal: Bool = false) throws {
         let duration = try MeetingAudio.repair(folder(job).appendingPathComponent(PhoneMeeting.audio))
         job.finish(milliseconds: duration)
+        if keepLocal { job.keepOnPhone() }
         try save(job)
     }
 

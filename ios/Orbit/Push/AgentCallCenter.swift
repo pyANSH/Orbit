@@ -246,7 +246,7 @@ extension AgentCallCenter: PKPushRegistryDelegate {
 
 extension AgentCallCenter: CXProviderDelegate {
     nonisolated func providerDidReset(_ provider: CXProvider) {
-        MainActor.assumeIsolated { clear() }
+        MainActor.assumeIsolated { clear(); PhoneAudio.shared.callAudio(active: false) }
     }
 
     nonisolated func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
@@ -260,11 +260,11 @@ extension AgentCallCenter: CXProviderDelegate {
     }
 
     nonisolated func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
-        MainActor.assumeIsolated { speak() }
+        MainActor.assumeIsolated { PhoneAudio.shared.callAudio(active: true); speak() }
     }
 
     nonisolated func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {
-        MainActor.assumeIsolated { silence() }
+        MainActor.assumeIsolated { silence(); PhoneAudio.shared.callAudio(active: false) }
     }
 }
 

@@ -5,14 +5,16 @@ struct RecordingRows: View {
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var queue: MeetingQueue
     @Environment(NotesModel.self) private var notes
-    @State private var record = false
+    @EnvironmentObject private var recorder: MeetingRecorder
     @State private var deleting: PhoneMeeting?
 
     var body: some View {
         Section {
-            Button { record = true } label: {
-                RowLabel("Record a meeting", icon: "record.circle") { RowChevron() }
-            }.panelRow()
+            if recorder.job == nil {
+                Button { recorder.showingControls = true } label: {
+                    RowLabel("Record a meeting", icon: "record.circle") { RowChevron() }
+                }.panelRow()
+            }
             if let problem = queue.problem { NoticeRow(problem).panelRow() }
             ForEach(queue.jobs) { job in
                 VStack(alignment: .leading, spacing: 8) {
@@ -42,7 +44,6 @@ struct RecordingRows: View {
                 .panelRow()
             }
         } header: { ListHeading("On this iPhone") }
-        .sheet(isPresented: $record) { MeetingRecordView() }
         .confirmationDialog("Delete this recording?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             presenting: deleting) { job in
             Button(job.receipt == nil ? "Delete recording" : "Remove from list", role: .destructive) { queue.delete(job) }

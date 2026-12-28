@@ -31,6 +31,7 @@ final class MeetingQueue: ObservableObject {
 
     func configure(_ store: Store, active: Bool) {
         self.store = store
+        let foreground = active && !self.active
         self.active = active && Self.enabled
         wake?.cancel()
         wake = nil
@@ -49,7 +50,7 @@ final class MeetingQueue: ObservableObject {
                     loaded = true
                 } catch { problem = error.localizedDescription }
             }
-            start()
+            if foreground { reconnected(nil) } else { start() }
         } else if worker != nil, background == .invalid {
             background = UIApplication.shared.beginBackgroundTask(withName: "Send meeting") { [weak self] in
                 Task { @MainActor in
@@ -58,6 +59,15 @@ final class MeetingQueue: ObservableObject {
                 }
             }
         }
+    }
+
+    func reconnected(_ pcIDs: Set<String>?) {
+        guard active, Self.enabled else { return }
+        let now = Date()
+        for index in jobs.indices where jobs[index].next > now {
+            jobs[index].reconnected(pcIDs: pcIDs, now: now)
+        }
+        start()
     }
 
     private func endBackground() {
@@ -181,13 +191,59 @@ struct MeetingLifecycle: ViewModifier {
     @EnvironmentObject var store: Store
     @Environment(\.scenePhase) private var phase
     @StateObject private var queue = MeetingQueue()
+    @StateObject private var recorder = MeetingRecorder()
 
     func body(content: Content) -> some View {
         let enabled = !store.orbitOff && MeetingQueue.enabled
-        content.environmentObject(queue)
-            .onChange(of: enabled, initial: true) { _, _ in queue.configure(store, active: phase == .active) }
+        let online = Set(store.devices.filter(\.isOnline).map(\.id))
+        content
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if enabled && recorder.job != nil {
+                    Button { recorder.showingControls = true } label: {
+                        RecordingTime(recorder: recorder)
+                            .font(.headline.monospacedDigit())
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityHint("Opens recording controls")
+                    .background(.bar)
+                }
+            }
+            .modifier(RecordingControls(onDevice: false))
+            .environmentObject(queue)
+            .environmentObject(recorder)
+            .onReceive(store.$orbitOff.removeDuplicates()) { off in
+                if off {
+                    queue.configure(store, active: false)
+                    recorder.stop(keepLocal: true)
+                    PhoneAudio.shared.turnOff()
+                }
+            }
+            .onChange(of: enabled, initial: true) { _, enabled in
+                queue.configure(store, active: phase == .active)
+                if !enabled { recorder.stop(keepLocal: true) }
+            }
+            .onChange(of: online) { previous, current in
+                let gained = current.subtracting(previous)
+                if !gained.isEmpty { queue.reconnected(gained) }
+            }
             .onChange(of: phase) { _, phase in
                 if phase != .inactive { queue.configure(store, active: phase == .active) }
+                if phase == .background { recorder.notifyIfAway() }
             }
+    }
+}
+
+/// A PC's controls already occupy the sheet presenter, so open over them when that page is up.
+struct RecordingControls: ViewModifier {
+    @Environment(AppRouter.self) private var router
+    @EnvironmentObject private var recorder: MeetingRecorder
+    let onDevice: Bool
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: Binding(
+            get: { router.showsControls == onDevice && recorder.showingControls },
+            set: { recorder.showingControls = $0 }
+        )) { MeetingRecordView() }
     }
 }

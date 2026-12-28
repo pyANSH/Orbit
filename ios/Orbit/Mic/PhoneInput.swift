@@ -3,33 +3,66 @@ import AVFAudio
 import Foundation
 
 /// One converter for both the live link and the meeting WAV. The consumer takes a copy off the audio thread.
-final class PhoneInput {
+// The main actor owns engine changes. The tap only reads the format and callbacks set before start.
+final class PhoneInput: @unchecked Sendable {
     private let engine = AVAudioEngine()
-    private var observer: NSObjectProtocol?
+    private var observers: [NSObjectProtocol] = []
+    private var reconnect: Task<Void, Never>?
+    private var inputFormat: AVAudioFormat?
     private var tapped = false
     var receive: ((Data, Float) -> Void)?
     var interrupted: (@MainActor () -> Void)?
     private let outFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(MicLink.rate), channels: 1, interleaved: false)!
 
     /// Captures from the microphone in use now.
-    func start() throws {
+    @MainActor func start() throws {
+        try connect()
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh() }
+        })
+        observers.append(center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
+            guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                  let reason = AVAudioSession.RouteChangeReason(rawValue: raw),
+                  reason == .oldDeviceUnavailable || reason == .newDeviceAvailable else { return }
+            MainActor.assumeIsolated { self?.refresh() }
+        })
+    }
+
+    /// Bluetooth can issue several notifications while it negotiates a sample rate. A call may
+    /// interrupt the session in the same turn. Stop cancels this work before it can reopen the mic.
+    @MainActor private func refresh(force: Bool = false) {
+        reconnect?.cancel()
+        reconnect = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled, let self, !observers.isEmpty, !OrbitOff.isOff else { return }
+            if !force, engine.isRunning, engine.inputNode.outputFormat(forBus: 0) == inputFormat { return }
+            disconnect()
+            do { try connect() } catch { interrupted?() }
+        }
+    }
+
+    @MainActor private func connect() throws {
         let node = engine.inputNode
         let inFormat = node.outputFormat(forBus: 0)
         guard inFormat.sampleRate > 0, inFormat.channelCount > 0, let conv = AVAudioConverter(from: inFormat, to: outFormat) else {
             throw APIError(message: "This iPhone's microphone isn't available.", kind: .badAnswer)
         }
-        node.installTap(onBus: 0, bufferSize: 1024, format: inFormat) { [weak self] buf, _ in self?.capture(buf, conv) }
+        inputFormat = inFormat
+        node.installTap(onBus: 0, bufferSize: 1024, format: inFormat) { @Sendable [weak self] buf, _ in self?.capture(buf, conv) }
         tapped = true
         engine.prepare()
         try engine.start()
-        observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.interrupted?() }
-        }
     }
 
-    func stop() {
-        if let observer { NotificationCenter.default.removeObserver(observer) }
-        observer = nil
+    @MainActor func stop() {
+        reconnect?.cancel()
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers.removeAll()
+        disconnect()
+    }
+
+    @MainActor private func disconnect() {
         if tapped { engine.inputNode.removeTap(onBus: 0); tapped = false }
         engine.stop()
     }
@@ -49,7 +82,7 @@ final class PhoneInput {
             return buf
         }
         if err != nil {
-            Task { @MainActor [weak self] in self?.interrupted?() }
+            Task { @MainActor [weak self] in self?.refresh(force: true) }
             return
         }
         guard let ch = out.floatChannelData, out.frameLength > 0 else { return }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import AVFoundation
 import SwiftUI
+import UserNotifications
 
 /// File writes and fsync run off the audio thread. Marks and pauses use the sample count, never wall time.
 private final class RecordingSink: @unchecked Sendable {
@@ -47,6 +48,10 @@ final class MeetingRecorder: ObservableObject {
     @Published private(set) var paused = false
     @Published private(set) var starting = false
     @Published var problem: String?
+    @Published var showingControls = false
+    private var unexpectedPause = false
+    private var alert: Task<Void, Never>?
+    private let alertID = "meeting-paused"
     private var input: PhoneInput?
     private var sink: RecordingSink?
     private var queue: MeetingQueue?
@@ -91,10 +96,9 @@ final class MeetingRecorder: ObservableObject {
         let mic = PhoneInput()
         let interruption = { [weak self, weak mic] in
             guard let self, let mic, self.input === mic else { return }
-            self.pause()
-            self.problem = "Recording paused. Check the microphone before you resume."
+            self.pause(interrupted: true)
         }
-        try PhoneAudio.shared.begin(.meeting, interrupted: interruption)
+        try PhoneAudio.shared.begin(.meeting, resume: { [weak self] in self?.resume() }, interrupted: interruption)
         mic.interrupted = interruption
         mic.receive = { data, _ in sink.write(data) }
         do { try mic.start() }
@@ -104,11 +108,24 @@ final class MeetingRecorder: ObservableObject {
             throw error
         }
         input = mic
+        unexpectedPause = false
+        clearAlert()
         problem = nil
         paused = false
     }
 
-    func pause() {
+    func pause(interrupted: Bool = false) {
+        guard input != nil else { return }
+        stopInput()
+        unexpectedPause = interrupted
+        mark(interrupted ? "Recording interrupted" : "Recording paused")
+        if interrupted {
+            problem = "Recording paused. Check the microphone before you resume."
+            notifyIfAway()
+        }
+    }
+
+    private func stopInput() {
         guard let input else { return }
         self.input = nil
         input.stop()
@@ -117,8 +134,37 @@ final class MeetingRecorder: ObservableObject {
     }
 
     func resume() {
-        guard paused, job != nil else { return }
-        do { try capture() } catch { problem = error.localizedDescription }
+        guard paused, job != nil, MeetingQueue.enabled else { return }
+        do { try capture() } catch {
+            problem = error.localizedDescription
+            notifyIfAway()
+        }
+    }
+
+    private func clearAlert() {
+        alert?.cancel()
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [alertID])
+        center.removeDeliveredNotifications(withIdentifiers: [alertID])
+    }
+
+    func notifyIfAway() {
+        guard paused, job != nil, unexpectedPause, MeetingQueue.enabled,
+              UIApplication.shared.applicationState != .active else { return }
+        alert?.cancel()
+        alert = Task {
+            let center = UNUserNotificationCenter.current()
+            let status = await center.notificationSettings().authorizationStatus
+            guard [.authorized, .provisional, .ephemeral].contains(status), !Task.isCancelled, paused,
+                  job != nil, MeetingQueue.enabled, UIApplication.shared.applicationState != .active else { return }
+            let content = UNMutableNotificationContent()
+            content.title = "Recording paused"
+            content.body = "Open Orbithread to check your meeting recording."
+            content.sound = .default
+            // Let the system deliver even if iOS suspends the app after the input stops.
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 4, repeats: false)
+            try? await center.add(UNNotificationRequest(identifier: alertID, content: content, trigger: trigger))
+        }
     }
 
     func mark(_ note: String) {
@@ -143,15 +189,21 @@ final class MeetingRecorder: ObservableObject {
         catch { problem = error.localizedDescription }
     }
 
-    func stop() {
-        starting = false
+    func cancelStart() { if starting { starting = false } }
+
+    func stop(keepLocal: Bool = false) {
+        cancelStart()
+        if showingControls { showingControls = false }
         guard var finished = job, let queue, let sink else { return }
-        pause()
+        PhoneAudio.shared.cancelResume()
+        clearAlert()
+        stopInput()
         job = nil
+        problem = nil
         self.sink = nil
         do {
             try sink.close()
-            try queue.files.recover(&finished)
+            try queue.files.recover(&finished, keepLocal: keepLocal)
         } catch {
             finished.state = .failed
             finished.error = error.localizedDescription

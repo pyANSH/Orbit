@@ -5,7 +5,7 @@ import SwiftUI
 
 struct ListenView: View {
     @EnvironmentObject private var store: Store
-    @StateObject private var player = PCListener()
+    @ObservedObject private var player = PCListener.shared
     @AppStorage("listenLow") private var low = false
     @AppStorage private var noMute: Bool
     let device: Device
@@ -52,6 +52,7 @@ private final class ListenStream: @unchecked Sendable {
 
 @MainActor
 private final class PCListener: ObservableObject {
+    static let shared = PCListener()
     @Published private(set) var playing = false
     @Published private(set) var starting = false
     @Published private(set) var muted = false
@@ -64,7 +65,9 @@ private final class PCListener: ObservableObject {
     private var pc = ""
     private var commands: [(MPRemoteCommand, Any)] = []
     private var route: NSObjectProtocol?
-    private var disconnect: Task<Void, Never>?
+    // DELETE addresses a phone and kind, not an individual grant. A late approval must
+    // be released before another start, including after closing and reopening this page.
+    private var handover: Task<Void, Never>?
     private var manual = false
 
     func start(_ client: AgentClient, device: Device, low: Bool) {
@@ -76,18 +79,22 @@ private final class PCListener: ObservableObject {
         pc = device.id
         manual = false
         let mute = !UserDefaults.standard.bool(forKey: "listenNoMute.\(pc)")
-        Task { [weak self] in
+        let previous = handover
+        handover = Task { [weak self] in
             guard let self else { return }
             do {
-                await disconnect?.value
+                await previous?.value
                 guard current == generation else { return }
                 guard Features.isOn("phone-mic") else { stop(); return }
                 let stream = try await client.startListening(low: low, mute: mute)
-                guard current == generation else { return }
+                guard current == generation else {
+                    try? await client.stopListening()
+                    return
+                }
+                self.client = client
                 guard Features.isOn("phone-mic") else { stop(); return }
                 let request = try client.listenRequest(stream.stream)
                 try PhoneAudio.shared.begin(.listen) { [weak self] in self?.stop("Listening was interrupted.") }
-                self.client = client
                 let pipe = ListenStream()
                 reader = StreamReader(request: request, pin: client.pin, idle: 10, onResponse: { [weak self] response in
                     let format = ListenFormat(stream, low: low, header: response.value(forHTTPHeaderField: "Content-Type"))
@@ -201,6 +208,7 @@ private final class PCListener: ObservableObject {
         problem = message
         if let route { NotificationCenter.default.removeObserver(route) }
         route = nil
+        let ownsAudio = reader != nil
         reader?.cancel()
         reader = nil
         engine?.stop()
@@ -208,10 +216,12 @@ private final class PCListener: ObservableObject {
         if let client {
             for (command, target) in commands { command.removeTarget(target) }
             commands = []
-            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
-            PhoneAudio.shared.end(.listen)
+            if ownsAudio {
+                MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+                PhoneAudio.shared.end(.listen)
+            }
             self.client = nil
-            disconnect = Task { try? await client.stopListening() }
+            handover = Task { try? await client.stopListening() }
         }
     }
 }
