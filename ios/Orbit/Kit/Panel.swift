@@ -21,6 +21,7 @@ enum PanelGround {
 
     var panel: Color { self == .page ? Palette.surface : Palette.onGlass }
     var tile: Color { self == .page ? Palette.raised : Palette.onGlass }
+    var action: Color { self == .page ? Palette.action : Palette.onGlass }
 }
 
 extension EnvironmentValues {
@@ -147,8 +148,9 @@ struct ActionTileFace: View {
                 if busy { ProgressView() } else { Image(systemName: icon).font(.title3) }
             }
             .frame(maxWidth: .infinity, minHeight: 56)
-            .background(ground.tile, in: .rect(cornerRadius: Metrics.tileRadius))
-            Text(label).font(.footnote).lineLimit(2).multilineTextAlignment(.center)
+            .background(ground.action, in: .rect(cornerRadius: Metrics.tileRadius))
+            .overlay { RoundedRectangle(cornerRadius: Metrics.tileRadius).strokeBorder(Palette.actionEdge) }
+            Text(label).font(.footnote.weight(.medium)).lineLimit(2).multilineTextAlignment(.center)
         }
         .opacity(enabled ? 1 : 0.5)
         .contentShape(.rect)

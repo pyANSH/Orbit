@@ -27,6 +27,10 @@ enum Palette {
     static let raised = Color(uiColor: UIColor { UIColor($0.userInterfaceStyle == .dark ? Tokens.raised : Tokens.raisedHover).resolvedColor(with: $0) })
     /// The same inside a glass sheet, where a solid fill would hide the glass.
     static let onGlass = Color.primary.opacity(0.08)
+    /// An action tile and its outline. A wallpaper tints the card behind it, so it can't rely on its fill to stand out:
+    /// the outline has 3:1 against the fill.
+    static let action = Color(dark: 0x242428, light: 0xFFFFFF)
+    static let actionEdge = Color(dark: 0x74747C, light: 0x909097)
     static let line = Tokens.line
     /// The edge of a card on the page: just enough to end one whose colour comes close to the page's.
     static let edge = Color.primary.opacity(0.07)
