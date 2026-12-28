@@ -49,6 +49,10 @@ struct VaultRecord: Codable {
         copy.note.path = path
         copy.note.hash = "local-" + UUID().uuidString
         copy.note.backlinks = nil
+        if let checklist = Checklist(note.text), let kept = checklist.applying(.keep(0)) {
+            copy.note.content = kept
+            copy.note.size = Int64(kept.utf8.count)
+        }
         copy.base = Vault.ifNew
         copy.ticks = []
         return copy
@@ -129,6 +133,12 @@ enum VaultSync {
         return result
     }
 
+    static func order(_ ids: [String], selected: String?, pending: [Set<String>]) -> [String] {
+        let preferred = ids.filter { $0 == selected } + ids.filter { $0 != selected }
+        let eligible = Set(pending.flatMap { $0 })
+        return preferred.filter(eligible.contains) + preferred.filter { !eligible.contains($0) }
+    }
+
     static func copyPath(_ path: String, occupied: Set<String>) -> String {
         var n = 1
         while occupied.contains(Vault.copyPath(path, n)) { n += 1 }
@@ -188,12 +198,14 @@ struct VaultDisk {
             if file.lastPathComponent == "tree.json" {
                 let tree = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: file))
                 if paired.contains(tree.peer) { index.entries = tree.entries }
+                else { try? FileManager.default.removeItem(at: file) }
                 continue
             }
             guard let id = UUID(uuidString: file.lastPathComponent) else { continue }
             let slot = VaultSlot(try read(id))
             if slot.peers.isDisjoint(with: paired) {
                 if slot.pending { index.detached.append(slot) }
+                else { try? remove(id) }
                 continue
             }
             guard index.slots[slot.entry.path] == nil else { throw CocoaError(.fileReadCorruptFile) }

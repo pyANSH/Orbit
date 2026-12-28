@@ -10,10 +10,12 @@ struct NotesSyncModifier: ViewModifier {
     func body(content: Content) -> some View {
         content.task(id: "\(phase)-\(Features.isOn("notes"))-\(store.agents.map(\.id))") {
             guard phase == .active, Features.isOn("notes"), !store.orbitOff else {
+                model.again = false
                 model.syncTask?.cancel()
                 return
             }
             model.attach(store)
+            if model.syncTask?.isCancelled == true { await model.syncTask?.value }
             await model.load()
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(30)) } catch { return }

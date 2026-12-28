@@ -112,3 +112,18 @@ final class VaultSyncTests: XCTestCase {
         XCTAssertEqual(Vault.appended("link", to: "before"), "before\nlink\n")
     }
 }
+
+extension VaultSyncTests {
+    func testPendingPairingsAndChecklistCopy() throws {
+        XCTAssertEqual(VaultSync.order(["new", "old"], selected: "new", pending: [["old"]]), ["old", "new"])
+        XCTAssertEqual(VaultSync.order(["a", "b"], selected: "b", pending: []), ["b", "a"])
+        let expired = "---\ntype: checklist\nmade: 2020-01-01\nkeep: 1\n---\n- [x] Done"
+        let copy = record(expired).copy(to: "Plan (iPhone).md")
+        XCTAssertEqual(Checklist(copy.note.text)?.info.keep, 0)
+        XCTAssertEqual(copy.base, Vault.ifNew)
+        XCTAssertThrowsError(try record().editing("unsent", now: now, paired: []))
+        var invalid = record()
+        invalid.note.hash = ""
+        XCTAssertThrowsError(try invalid.editing("unsafe", now: now, paired: peers))
+    }
+}

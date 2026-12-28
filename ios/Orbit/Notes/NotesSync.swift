@@ -115,10 +115,11 @@ extension NotesModel {
 
     private func reach() async throws -> (String, AgentClient, VaultTree) {
         guard let store else { throw CancellationError() }
-        let candidates = store.agents.filter { $0.id == pcId } + store.agents.filter { $0.id != pcId }
+        let peers = store.agents.map { VaultDisk.peer($0.id) }
+        let candidates = VaultSync.order(peers, selected: pcId.map(VaultDisk.peer), pending: slots.values.filter(\.pending).map(\.peers))
         var failure: Error?
-        for agent in candidates {
-            let peer = VaultDisk.peer(agent.id)
+        for peer in candidates {
+            guard let agent = store.agents.first(where: { VaultDisk.peer($0.id) == peer }) else { continue }
             try check(peer)
             let client = store.client(agent)
             do {
@@ -138,6 +139,7 @@ extension NotesModel {
         var remote = initial
         var problem: String?
         let waiting = slots.values.filter(\.pending)
+        let occupied = Set(initial.entries.map(\.path))
         for slot in waiting {
             try check(peer)
             guard slot.peers.contains(peer) else {
@@ -145,7 +147,7 @@ extension NotesModel {
                 continue
             }
             do {
-                try await flush(slot.entry.path, client: client, peer: peer, occupied: Set(initial.entries.map(\.path)))
+                try await flush(slot.entry.path, client: client, peer: peer, occupied: occupied)
             } catch let e as APIError where e.status != nil {
                 problem = text(e)
             }
@@ -164,7 +166,12 @@ extension NotesModel {
         let plan = VaultSync.plan(local: slots, remote: tree, peer: peer, complete: remote.complete)
         if remote.complete {
             try disk.save(VaultDisk.Snapshot(peer: peer, entries: tree))
-            for path in plan.drop { try forget(path) }
+            for path in plan.drop {
+                if let slot = slots[path], !slot.pending {
+                    try disk.remove(slot.id)
+                    slots[path] = nil
+                }
+            }
         }
         loaded = true
         error = problem

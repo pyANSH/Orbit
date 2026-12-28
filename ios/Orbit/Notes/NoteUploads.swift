@@ -35,7 +35,9 @@ struct NoteUploads: View {
             if busy {
                 Button { task?.cancel() } label: {
                     ZStack {
-                        ProgressView(value: progress).progressViewStyle(.circular)
+                        Circle().stroke(.secondary.opacity(0.3), lineWidth: 2).frame(width: 28, height: 28)
+                        Circle().trim(from: 0, to: progress).stroke(lineWidth: 2).rotationEffect(.degrees(-90))
+                            .frame(width: 28, height: 28)
                         Image(systemName: "stop.fill").font(.caption)
                     }.frame(width: 44, height: 44)
                 }
@@ -90,7 +92,7 @@ struct NoteUploads: View {
             } catch {
                 problem = (Task.isCancelled ? "Upload canceled." : model.text(error)) + " Files already sent stay on the PC."
             }
-            Task { await model.load() }
+            if phase == .active { model.requestSync() }
         }
     }
 
@@ -109,7 +111,8 @@ struct NoteUploads: View {
                 let total = Double(max(1, try FileSender.size(of: file)))
                 let n = type == .folder ? files.count : urls.count
                 let index = type == .folder ? i : count
-                let result = try await client.uploadToVault(file, name: name, unpack: type == .zip) { bytes in
+                let result = try await client.uploadToVault(file, name: name, unpack: type == .zip,
+                                                            folder: type == .folder ? "Imported" : "") { bytes in
                     Task { @MainActor in progress = (Double(index) + Double(bytes) / total) / Double(n) }
                 }
                 switch result {

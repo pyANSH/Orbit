@@ -69,7 +69,7 @@ final class ShareModel: ObservableObject {
         do {
             try checkAccess()
             let client = try await snapshot.reach(target)
-            try Vault.requireNotes()
+            try checkAccess()
             let tree = try await client.vaultTree()
             try Task.checkCancellation()
             notes = tree.entries.filter { $0.isNote && $0.checklist?.expired(Date()) != true }
@@ -110,7 +110,7 @@ final class ShareModel: ObservableObject {
                 if uploaded[i] == nil {
                     status = "Adding \(name)…"
                     let offset = before
-                    let result = try await client.uploadToVault(url, name: name) { n in
+                    let result = try await client.uploadToVault(url, name: name) { [weak self] n in
                         Task { @MainActor [weak self] in self?.sent = offset + n }
                     }
                     if case .file(let entry) = result { uploaded[i] = Vault.attachment(entry.path) }
@@ -127,12 +127,12 @@ final class ShareModel: ObservableObject {
         }
         if prepared == nil { prepared = VaultWriteRequest(content: content, ifHash: existing?.hash ?? Vault.ifNew) }
         guard let prepared else { return }
-        if existing?.text == prepared.content { return }
+        if existing?.content?.utf8.elementsEqual(prepared.content.utf8) == true { return }
         do {
             _ = try await client.vaultWrite(to, content: prepared.content, ifHash: prepared.ifHash)
         } catch let e as APIError where e.status == 409 {
             try checkAccess()
-            if try await client.vaultNote(to).text == prepared.content { return }
+            if try await client.vaultNote(to).text.utf8.elementsEqual(prepared.content.utf8) { return }
             self.prepared = nil
             throw APIError(message: destination == .append ? "The note changed. Try again to append to the latest version." :
                 "That name is taken. Choose another name.", kind: .badAnswer)
@@ -211,10 +211,11 @@ final class ShareModel: ObservableObject {
 
     /// Copies the attachment's file into this extension's own folder (the system's copy goes away after the call).
     private static func copy(_ p: NSItemProvider, type: String, index: Int) async -> SharedItem? {
-        await withCheckedContinuation { (done: CheckedContinuation<SharedItem?, Never>) in
+        let suggestedName = p.suggestedName
+        return await withCheckedContinuation { (done: CheckedContinuation<SharedItem?, Never>) in
             _ = p.loadFileRepresentation(forTypeIdentifier: type) { url, _ in
                 guard let url else { return done.resume(returning: nil) }
-                let name = Transfers.safeFileName(p.suggestedName.map { n in
+                let name = Transfers.safeFileName(suggestedName.map { n in
                     n.contains(".") || url.pathExtension.isEmpty ? n : n + "." + url.pathExtension
                 } ?? url.lastPathComponent)
                 // One folder per item, so two shared files with the same name don't collide.
@@ -246,6 +247,7 @@ final class ShareModel: ObservableObject {
         // Turn Orbit off, and Files and sending off in Features: the share target says so and sends nothing.
         if AppGroup.readSwitches() { error = "\(OrbitOff.message). Turn it on in Orbithread to send."; return }
         if !Features.isOn("files") { error = "Files and sending is turned off in Features."; return }
+        if destination != .inbox && !notesOn { error = "Notes is turned off in Features."; return }
         guard let snap = snapshot, let pc = snap.agent(target) else { return }
         AppGroup.lastShareTarget = pc.id
         sending = true
@@ -271,7 +273,7 @@ final class ShareModel: ObservableObject {
                     case .file(let u, let name):
                         status = "Sending \(name)…"
                         let base = before
-                        try await sender.send(u, name: name) { n in
+                        try await sender.send(u, name: name) { [weak self] n in
                             Task { @MainActor [weak self] in self?.sent = base + n }
                         }
                         before += (try? FileSender.size(of: u)) ?? 0

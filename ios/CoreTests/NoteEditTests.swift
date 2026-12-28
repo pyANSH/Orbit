@@ -45,3 +45,46 @@ final class NoteEditTests: XCTestCase {
         XCTAssertEqual(list.applying(.add("Next")), note.replacingOccurrences(of: "Tail", with: "* [ ] Next\r\nTail"))
     }
 }
+
+extension NoteEditTests {
+    func testSharedChecklistCases() throws {
+        struct Fixture: Decodable {
+            struct Example: Decodable {
+                struct Expected: Decodable {
+                    struct Step: Decodable { let text: String; let note: String; let done: Bool }
+                    let checklist: Bool
+                    let by: String?
+                    let expired: Bool?
+                    let intro: String?
+                    let steps: [Step]?
+                }
+                let name: String
+                let text: String
+                let now: String
+                let expect: Expected
+            }
+            let cases: [Example]
+        }
+        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let url = repo.appendingPathComponent("agent/web/ui/src/lib/shared/checklist-cases.json")
+        #if os(iOS)
+        guard FileManager.default.fileExists(atPath: url.path) else { throw XCTSkip("The shared cases are in the source checkout.") }
+        #endif
+        let fixture = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
+        for example in fixture.cases {
+            let expected = example.expect
+            let parsed = Checklist(example.text)
+            XCTAssertEqual(parsed != nil, expected.checklist, example.name)
+            guard let parsed else { continue }
+            let now = try XCTUnwrap(IDs.parseDate(example.now))
+            XCTAssertEqual(parsed.info.by ?? "", expected.by, example.name)
+            XCTAssertEqual(parsed.info.expired(now), expected.expired, example.name)
+            var intro = ""
+            if case .text(let text) = parsed.parts.first { intro = text }
+            XCTAssertEqual(intro, expected.intro, example.name)
+            XCTAssertEqual(parsed.steps.map(\.text), expected.steps?.map(\.text), example.name)
+            XCTAssertEqual(parsed.steps.map(\.done), expected.steps?.map(\.done), example.name)
+            XCTAssertEqual(parsed.steps.map(\.detail), expected.steps?.map(\.note), example.name)
+        }
+    }
+}
