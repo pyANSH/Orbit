@@ -21,6 +21,15 @@ final class PCControlsTests: XCTestCase {
         XCTAssertEqual(Actions.buttons(for: d), ["power_saver_on"])
     }
 
+    func testScreenshotFollowsScreenControl() {
+        var d = Device(id: "pc", name: "Studio", agent: true, online: true, actions: ["screen"])
+        XCTAssertTrue(DeviceOffer.links(d, paired: true, reachable: true).contains(.screenshot))
+        XCTAssertFalse(DeviceOffer.links(d, paired: false, reachable: true).contains(.screenshot))
+        d.actions = []
+        XCTAssertFalse(DeviceOffer.links(d, paired: true, reachable: true).contains(.screenshot))
+        XCTAssertTrue(DeviceOffer.links(d, paired: true, reachable: true).contains(.audio))
+    }
+
     func testPowerTimers() throws {
         let now = try XCTUnwrap(IDs.parseDate("2026-10-15T08:00:00Z"))
         var d = Device(id: "pc", name: "Studio", actions: ["shutdown", "cancel"],

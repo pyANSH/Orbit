@@ -71,6 +71,7 @@ struct PCControls: View {
         case .audio: SoundOutputs(device: d)
         case .microphone: PhoneMicView(device: d)
         case .look: DeviceLookView(device: d)
+        case .screenshot: PCScreenshot(device: d)
         case .remote: EmptyView() // a cover: PCMoreControls
         }
     }
