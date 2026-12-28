@@ -28,6 +28,7 @@ struct PCActionQuery: EntityQuery {
 }
 
 struct PCActionIntent: AppIntent {
+    static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
     static var title: LocalizedStringResource = "Run a PC action"
     static var authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
     @Parameter(title: "PC") var pc: PCEntity
@@ -43,7 +44,8 @@ struct PCActionIntent: AppIntent {
             throw IntentFailure("Open Orbithread to check which actions this PC offers.")
         }
         let label = Actions.label(id, custom: snap.device(pc.id)?.customActions)
-        if Actions.destructive.contains(id) || id.hasPrefix("custom:") {
+        if ActionGate.requiresApp(id, protected: ActionAuthentication.selection) { try await foregroundForAction() }
+        if ActionGate.needsConfirmation(id) {
             try await requestConfirmation(dialog: "\(label) on \(pc.name)?")
         }
         try await PCActions.run(id, on: pc.id, confirmed: true)
@@ -79,14 +81,14 @@ struct PCTextIntent: AppIntent {
 }
 
 struct PCScreenshotIntent: AppIntent {
+    static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
     static var title: LocalizedStringResource = "Take a PC screenshot"
     static var authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
     @Parameter(title: "PC") var pc: PCEntity
 
     func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
         let png = try await PCActions.perform(on: pc.id, feature: "screen") { client, _ in
-            try await ActionAuthentication.authorize(["screen"])
-            return try await client.screenshot()
+            try await intentGate.screenshot(on: client)
         }
         return .result(value: IntentFile(data: png, filename: "Screenshot.png", type: .png))
     }
@@ -134,6 +136,7 @@ struct CommandQuery: EntityQuery {
 }
 
 struct PCCommandIntent: AppIntent {
+    static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
     static var title: LocalizedStringResource = "Run a saved command"
     static var authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
     @Parameter(title: "Command") var command: CommandEntity
@@ -147,8 +150,7 @@ struct PCCommandIntent: AppIntent {
             if current.oneTap != true {
                 try await requestConfirmation(dialog: "Run \(current.title) on \(pc.name)?")
             }
-            try await ActionAuthentication.authorize(["commands"])
-            _ = try await client.startCommand(current.id)
+            _ = try await intentGate.startCommand(current.id, on: client)
         }
         return .result(dialog: "Started \(command.name) on \(pc.name).")
     }

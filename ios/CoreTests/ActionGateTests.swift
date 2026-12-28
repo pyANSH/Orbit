@@ -90,3 +90,47 @@ extension ActionGateTests {
         XCTAssertNil(router.openDevice)
     }
 }
+
+extension ActionGateTests {
+    func testWidgetAndAppAgreeOnActionsNeedingForeground() {
+        let protected: Set<String> = ["commands", "sleep"]
+        for action in ["shutdown", "hibernate", "restart", "logoff", "custom:build", "sleep"] {
+            XCTAssertTrue(ActionGate.requiresApp(action, protected: protected))
+            XCTAssertEqual(QuickMenu.Request("power:\(action):pc:desk", pins: [], protected: protected),
+                           .run(.action(device: "pc:desk", action: action)))
+        }
+        XCTAssertTrue(ActionGate.requiresApp("custom:build", protected: []))
+        XCTAssertTrue(ActionGate.requiresApp("touchpad", protected: ["screen"]))
+        XCTAssertFalse(ActionGate.requiresApp("sleep", protected: []))
+        XCTAssertNil(QuickMenu.Request("power:mute:desk", pins: [], protected: protected))
+        XCTAssertNil(QuickMenu.Request("power:custom::desk", pins: [], protected: protected))
+    }
+
+    func testRejectedAuthenticationSendsNoCommandSceneOrScreenshot() async {
+        let t = FakeTransport([])
+        var client = AgentClient(host: "100.100.100.12", port: 17800, token: "test", transport: t)
+        client.tailscaleUp = { true }
+        var checks = 0
+        let gate = ActionGate(protected: ["commands", "sleep", "screen"]) {
+            checks += 1
+            throw CancellationError()
+        }
+        let scene = SceneInfo(id: "one", name: "Night", steps: [SceneStep(deviceId: "desk", action: "sleep")])
+        do { _ = try await gate.startCommand("build", on: client); XCTFail() } catch { XCTAssertTrue(error is CancellationError) }
+        do { try await gate.runScene(scene, on: client); XCTFail() } catch { XCTAssertTrue(error is CancellationError) }
+        do { _ = try await gate.screenshot(on: client); XCTFail() } catch { XCTAssertTrue(error is CancellationError) }
+        XCTAssertEqual(checks, 3)
+        XCTAssertEqual(t.count, 0)
+    }
+
+    func testOnlyOldReportsShowAnAgeAndCacheWriteDoesNotRefreshIt() {
+        let now = Date(timeIntervalSince1970: 200000)
+        let devices = [Device(id: "desk", name: "Desk"), Device(id: "lap", name: "Laptop")]
+        let report = WidgetReport.updated(devices: devices, seenAt: ["desk": 199999, "lap": 198200, "other": 1], fallback: now)
+        XCTAssertEqual(WidgetReport.age(since: report, now: now), "30m")
+        XCTAssertNil(WidgetReport.age(since: report, now: now.addingTimeInterval(-1)))
+        XCTAssertEqual(WidgetReport.age(since: report, now: report.addingTimeInterval(7200)), "2h")
+        XCTAssertEqual(WidgetReport.age(since: report, now: report.addingTimeInterval(86400)), "1d")
+        XCTAssertEqual(WidgetReport.updated(devices: devices, seenAt: nil, fallback: now), now)
+    }
+}

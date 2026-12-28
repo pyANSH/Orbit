@@ -3,6 +3,7 @@ import AppIntents
 
 /// Orbit's actions in Shortcuts, Siri and Spotlight (the intents are in Shared/OrbitIntents.swift).
 struct OrbitShortcuts: AppShortcutsProvider {
+    // iOS allows ten App Shortcuts. This list uses all ten.
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: LockPCIntent(), phrases: ["Lock my PC with \(.applicationName)"],
                     shortTitle: "Lock a PC", systemImageName: "lock.fill")

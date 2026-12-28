@@ -133,20 +133,27 @@ private struct PCWidgetView: View {
     var body: some View {
         if entry.off { Text(OrbitOff.message).font(.caption) }
         else if let pc = entry.pc, let d = entry.device, let at = entry.updated {
+            let age = ReportAge(updated: at, now: entry.date)
             if family == .accessoryInline {
-                Text("\(pc.name) \(level(d)), \(at, style: .relative) ago")
+                age.inline("\(pc.name) \(level(d))")
             } else if family == .accessoryCircular {
-                VStack(spacing: 0) {
-                    Text(level(d)).font(.headline.monospacedDigit())
-                    Text("\(at, style: .relative) ago").font(.caption2)
-                }.lineLimit(1).minimumScaleFactor(0.65).accessibilityLabel("\(pc.name), \(level(d)), updated \(at, style: .relative) ago")
+                if let charge = d.battery?.level {
+                    Gauge(value: Double(charge), in: 0...100) {
+                        age
+                    } currentValueLabel: {
+                        Text("\(charge)%").monospacedDigit().minimumScaleFactor(0.65)
+                    }
+                    .gaugeStyle(.accessoryCircular)
+                    .accessibilityLabel("\(pc.name) battery")
+                } else {
+                    VStack(spacing: 0) { Text(level(d)).font(.caption2); age }
+                }
             } else {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text(pc.name).font(.caption.weight(.semibold))
                         Spacer(minLength: 2)
-                        Text("\(at, style: .relative) ago").font(.caption2).foregroundStyle(.secondary)
-                            .accessibilityLabel("Updated \(at, style: .relative) ago")
+                        age.layoutPriority(1)
                     }.lineLimit(1).minimumScaleFactor(0.75)
                     switch kind {
                     case .battery:
@@ -171,7 +178,7 @@ private struct PCWidgetView: View {
     }
 
     private func level(_ d: Device) -> String {
-        d.battery?.level.map { "\($0)%" } ?? (d.kind == "pc" ? "AC" : "Unknown")
+        d.battery?.level.map { "\($0)%" } ?? (d.kind == "pc" ? "No battery" : "Unknown")
     }
 
     private func buttons(_ ids: [String], _ pc: PCEntity, _ d: Device) -> some View {
@@ -183,8 +190,10 @@ private struct PCWidgetView: View {
                 ForEach(Array(actions.enumerated()), id: \.offset) { _, id in
                     let title = Actions.label(id, custom: d.customActions)
                     let icon = Actions.symbol(id)
-                    if Actions.destructive.contains(id) || ActionAuthentication.selection.contains(id) {
+                    if ActionGate.requiresApp(id, protected: ActionAuthentication.selection) {
                         Button(intent: OpenShortcutIntent("power:\(id):\(pc.id)")) { tile(title, icon) }
+                    } else if id == "lock" {
+                        Button(intent: LockPCIntent(pc: pc)) { tile(title, icon) }
                     } else if id == "mute" {
                         Button(intent: MutePCIntent(pc: pc)) { tile(d.volume?.muted == true ? "Unmute" : "Mute", icon) }
                     } else {

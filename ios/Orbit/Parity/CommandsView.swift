@@ -91,8 +91,7 @@ struct CommandsView: View {
         guard let client else { return }
         Task {
             do {
-                try await ActionAuthentication.authorize(["commands"])
-                run = try await client.startCommand(c.id)
+                run = try await ActionAuthentication.gate.startCommand(c.id, on: client)
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
             } catch {
                 store.toast = RunCommands.explain(error, pc: device.name)

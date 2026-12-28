@@ -65,6 +65,9 @@ struct OrbitProvider: TimelineProvider {
             if var snap = entry.snapshot, let devices = await Self.fetch(snap) {
                 snap.devices = devices
                 snap.at = Date()
+                for d in devices where d.isAgent && d.isOnline {
+                    snap.seenAt?[d.id] = snap.at.timeIntervalSince1970
+                }
                 entry.snapshot = snap
             }
             completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(15 * 60))))
@@ -133,8 +136,8 @@ struct DevicesWidgetView: View {
                 ForEach(devices) { d in DeviceLine(device: d, compact: family == .systemSmall) }
             }
             Spacer(minLength: 0)
-            if let at = entry.snapshot?.at {
-                Text("Updated \(at, style: .relative) ago").font(.caption2).foregroundStyle(.secondary)
+            if let snap = entry.snapshot, !devices.isEmpty {
+                ReportAge(updated: WidgetReport.updated(devices: devices, seenAt: snap.seenAt, fallback: snap.at), now: entry.date)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

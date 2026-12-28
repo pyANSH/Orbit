@@ -184,8 +184,7 @@ struct SearchView: View {
         case .command(let pc, let id):
             store.recents.add(item.target)
             withClient(pc) { client in
-                try await ActionAuthentication.authorize(["commands"])
-                let r = try await client.startCommand(id)
+                let r = try await ActionAuthentication.gate.startCommand(id, on: client)
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 return r
             }

@@ -22,3 +22,28 @@ struct ActionGate {
         try Task.checkCancellation()
     }
 }
+
+extension ActionGate {
+    static func needsConfirmation(_ action: String) -> Bool {
+        Actions.destructive.contains(action) || action.hasPrefix("custom:")
+    }
+
+    static func requiresApp(_ action: String, protected: Set<String>) -> Bool {
+        needsConfirmation(action) || protected.contains(category(action))
+    }
+
+    func startCommand(_ id: String, on client: AgentClient) async throws -> CommandRun {
+        try await authorize(["commands"])
+        return try await client.startCommand(id)
+    }
+
+    func runScene(_ scene: SceneInfo, on client: AgentClient, confirmed: Bool = false) async throws {
+        try await authorize(scene.steps.map(\.action))
+        try await client.runScene(scene.id, known: scene.steps, confirmed: confirmed)
+    }
+
+    func screenshot(on client: AgentClient) async throws -> Data {
+        try await authorize(["screen"])
+        return try await client.screenshot()
+    }
+}

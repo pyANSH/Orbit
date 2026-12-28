@@ -24,7 +24,7 @@ struct PinnedShortcuts: View {
                     }
                     .buttonStyle(.plain)
                 }
-                Button(pins.isEmpty ? "Add a shortcut" : "Edit shortcuts", systemImage: "plus") { editing = true }
+                Button(pins.isEmpty ? "Add a shortcut" : "Edit shortcuts", systemImage: pins.isEmpty ? "plus" : "pencil") { editing = true }
                     .frame(minHeight: 44)
             }
         }

@@ -83,8 +83,9 @@ enum PCActions {
         guard QuickMenu.enabled(action), !Actions.notButtons.contains(action) || action == "volume_set" else {
             throw IntentFailure("This action is unavailable.")
         }
-        guard confirmed || !Actions.destructive.contains(action) else { throw IntentFailure("Confirm this action first.") }
-        try await ActionAuthentication.authorize([action])
+        guard confirmed || !ActionGate.needsConfirmation(action) else { throw IntentFailure("Confirm this action first.") }
+        do { try await ActionAuthentication.gate.authorize([action]) }
+        catch { throw IntentFailure("Authentication failed. Run this action in Orbithread to try again.") }
         // Wake the display directly when possible. Otherwise only ask a reachable peer that lists this target.
         if action == "wake" {
             if let direct = await PCRoute.reach(snap.ways(pcId)) {
@@ -110,7 +111,7 @@ enum PCActions {
         if result.ok == false { throw IntentFailure(result.message ?? "The PC refused the action.") }
     }
 
-    static func runScene(_ id: String) async throws {
+    static func runScene(_ id: String, gate: ActionGate) async throws {
         guard !AppGroup.readSwitches(), let s = AppGroup.load()?.scenes.first(where: { $0.id == id }) else {
             throw IntentFailure("Open Orbithread to load your scenes.")
         }
@@ -118,14 +119,13 @@ enum PCActions {
             guard let scene = try await client.scenes().first(where: { $0.id == id }), !scene.isDestructive else {
                 throw IntentFailure("Check this scene in Orbithread and confirm it there.")
             }
-            try await ActionAuthentication.authorize(scene.steps.map(\.action))
-            try await client.runScene(id, known: scene.steps)
+            try await gate.runScene(scene, on: client)
         }
     }
 }
 
 struct LockPCIntent: AppIntent {
-    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
+    static var authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
     static var title: LocalizedStringResource = "Lock a PC"
     static var description = IntentDescription("Locks one of your paired PCs.")
 
@@ -142,7 +142,7 @@ struct LockPCIntent: AppIntent {
 }
 
 struct MutePCIntent: AppIntent {
-    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
+    static var authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
     static var title: LocalizedStringResource = "Mute or unmute a PC"
     static var description = IntentDescription("Mutes a paired PC's sound, or turns it back on.")
 
@@ -168,6 +168,7 @@ struct MutePCIntent: AppIntent {
 }
 
 struct RunSceneIntent: AppIntent {
+    static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
     static var authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
     static var title: LocalizedStringResource = "Run a scene"
     static var description = IntentDescription("Runs one of your Orbithread scenes.")
@@ -179,7 +180,8 @@ struct RunSceneIntent: AppIntent {
     init(scene: SceneEntity) { self.scene = scene }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        try await PCActions.runScene(scene.id)
+        guard !AppGroup.readSwitches() else { throw IntentFailure(OrbitOff.message) }
+        try await PCActions.runScene(scene.id, gate: intentGate)
         return .result(dialog: "\(scene.name) started.")
     }
 }

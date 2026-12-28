@@ -16,6 +16,7 @@ struct AppExtras: ViewModifier {
 
     func body(content: Content) -> some View {
         let choice = router.canPresentShortcut ? shortcuts.confirmation : nil
+        let obstructed = !router.canPresentShortcut && (shortcuts.confirmation != nil || shortcuts.picture != nil)
         return content
             .onAppear {
                 TransferCenter.shared.attach(store)
@@ -37,6 +38,13 @@ struct AppExtras: ViewModifier {
             .onChange(of: phase) {
                 if phase == .background { shortcuts.stop() }
                 else { consume() }
+            }
+            .task(id: obstructed) {
+                guard obstructed else { return }
+                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                guard !Task.isCancelled, !router.canPresentShortcut else { return }
+                shortcuts.stop()
+                store.toast = "Close the open sheet and try the shortcut again"
             }
             .confirmationDialog(choice?.question ?? "", isPresented: Binding(
                 get: { choice != nil }, set: { if !$0 { shortcuts.confirmation = nil } }
@@ -60,7 +68,7 @@ struct AppExtras: ViewModifier {
         guard phase == .active, let type = quick.pending else { return }
         quick.pending = nil
         guard !store.orbitOff else { return }
-        guard let request = QuickMenu.Request(type, pins: QuickPin.load(OrbitOff.store) ?? []) else {
+        guard let request = QuickMenu.Request(type, pins: QuickPin.load(OrbitOff.store) ?? [], protected: ActionAuthentication.selection) else {
             store.toast = "Shortcut unavailable"
             return
         }
@@ -108,8 +116,7 @@ private final class ForegroundShortcuts {
         case .screenshot(let id):
             guard let pc = store.agent(id), Features.isOn("screen") else { return }
             do {
-                try await ActionAuthentication.authorize(["screen"])
-                let data = try await store.client(pc).screenshot()
+                let data = try await ActionAuthentication.gate.screenshot(on: store.client(pc))
                 try Task.checkCancellation()
                 guard let image = UIImage(data: data) else { store.toast = "Couldn’t read the screenshot"; return }
                 picture = ShortcutPicture(value: image)
@@ -152,7 +159,7 @@ private final class ForegroundShortcuts {
                 store.toast = "Action unavailable. Check your devices."
                 return
             }
-            if Actions.destructive.contains(action) || action.hasPrefix("custom:") {
+            if ActionGate.needsConfirmation(action) {
                 let label = Actions.label(action, custom: d.customActions)
                 confirmation = ShortcutConfirmation(label: label, question: "\(label) on \(d.name)?") { await store.run(action, on: d) }
             } else { await store.run(action, on: d) }
@@ -166,8 +173,7 @@ private final class ForegroundShortcuts {
                 }
                 let choice = ShortcutConfirmation(label: "Run \(c.title)", question: "Run \(c.title) on \(pc.name)?") {
                     do {
-                        try await ActionAuthentication.authorize(["commands"])
-                        _ = try await client.startCommand(command)
+                        _ = try await ActionAuthentication.gate.startCommand(command, on: client)
                         store.toast = "Started \(c.title)"
                     } catch { store.toast = RunCommands.explain(error, pc: pc.name) }
                 }

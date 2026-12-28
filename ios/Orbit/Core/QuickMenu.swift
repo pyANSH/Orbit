@@ -108,14 +108,14 @@ extension QuickMenu {
 }
 
 extension QuickMenu {
-    /// Identifiers can contain colons. Only split the prefix, and for power only the known action.
+    /// Identifiers can contain colons. Split off the action before reading the entire device ID.
     enum Request: Equatable {
         case notes, send
         case scene(String)
         case run(QuickPin.Target)
         case screenshot(String)
 
-        init?(_ string: String, pins: [QuickPin]) {
+        init?(_ string: String, pins: [QuickPin], protected: Set<String> = []) {
             let parts = string.split(separator: ":", maxSplits: 1).map(String.init)
             if string == "notes" { self = .notes; return }
             if string == "send" { self = .send; return }
@@ -127,9 +127,12 @@ extension QuickMenu {
             case "clipboard": self = .run(.clipboard(pc: id))
             case "shot": self = .screenshot(id)
             case "power":
-                let pair = id.split(separator: ":", maxSplits: 1).map(String.init)
-                guard pair.count == 2, Actions.destructive.contains(pair[0]) || pair[0] == "sleep" else { return nil }
-                self = .run(.action(device: pair[1], action: pair[0]))
+                let custom = id.hasPrefix("custom:")
+                let pair = id.split(separator: ":", maxSplits: custom ? 2 : 1, omittingEmptySubsequences: false)
+                guard pair.count == (custom ? 3 : 2), pair.allSatisfy({ !$0.isEmpty }), let device = pair.last else { return nil }
+                let action = pair.dropLast().joined(separator: ":")
+                guard ActionGate.requiresApp(action, protected: protected) else { return nil }
+                self = .run(.action(device: String(device), action: action))
             case "pin":
                 guard let pin = pins.first(where: { $0.id.uuidString == id }), pin.enabled else { return nil }
                 self = .run(pin.target)

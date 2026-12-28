@@ -64,7 +64,7 @@ struct ScreenAccess: View {
                 ProgressView().task {
                     guard phase != .background else { return }
                     do {
-                        try await ActionAuthentication.authorize(["screen"])
+                        try await ActionAuthentication.gate.authorize(["screen"])
                         if phase != .background { authorized = true }
                     } catch { self.error = error.localizedDescription }
                 }

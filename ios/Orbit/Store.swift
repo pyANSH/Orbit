@@ -664,7 +664,7 @@ final class Store: ObservableObject {
         if value == nil { recents.add(.action(device: d.id, action: action)) }
         let (target, device) = r
         do {
-            try await ActionAuthentication.authorize([action])
+            try await ActionAuthentication.gate.authorize([action])
             var res = try await client(target).action(action, device: device, value: value, delaySec: delaySec, until: until)
             while let next = nextValue.removeValue(forKey: key) {
                 res = try await client(target).action(action, device: device, value: next)
@@ -720,8 +720,7 @@ final class Store: ObservableObject {
         recents.add(.scene(pc: a.id, id: s.scene.id))
         do {
             // A scene that powers a PC off was agreed to before this (Home asks), as this iPhone knew it.
-            try await ActionAuthentication.authorize(s.scene.steps.map(\.action))
-            try await client(a).runScene(s.scene.id, known: s.scene.steps, confirmed: s.scene.isDestructive)
+            try await ActionAuthentication.gate.runScene(s.scene, on: client(a), confirmed: s.scene.isDestructive)
             toast = "\(s.scene.name) started"
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         } catch {
