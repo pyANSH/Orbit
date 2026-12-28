@@ -169,7 +169,7 @@ struct CameraView: View {
                         control("Tilt down", "chevron.down", .down)
                     }
                 }
-                if let message = model.movingError { Text(message).foregroundStyle(.red) }
+                if let message = model.movingError { Text(message).foregroundStyle(Palette.danger) }
             }
             .padding()
         }

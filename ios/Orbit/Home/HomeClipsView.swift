@@ -7,6 +7,7 @@ struct HomeClipsView: View {
     let device: Device
     @EnvironmentObject private var store: Store
     @State private var clips: [HomeClip]?
+    @State private var selection: ClipLoader?
     @State private var deleting: HomeClip?
     @State private var busy = false
     @State private var error: String?
@@ -23,16 +24,11 @@ struct HomeClipsView: View {
             if let clips {
                 if clips.isEmpty { Text("No clips on \(device.name).") }
                 ForEach(clips) { clip in
-                    NavigationLink {
-                        ClipPlayer(device: device, clip: clip)
-                    } label: {
-                        Label {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(clip.title)
-                                Text(clip.details).font(.caption).foregroundStyle(.secondary)
-                            }
-                        } icon: { Image(systemName: "play.circle") }
+                    Button { selection = ClipLoader(clip: clip) } label: {
+                        RowLabel(clip.title, icon: "play.circle", detail: clip.details) { RowChevron() }
                     }
+                    .buttonStyle(.plain)
+                    .listRowInsets(EdgeInsets())
                     .swipeActions(allowsFullSwipe: false) {
                         if clip.live != true {
                             Button("Delete", systemImage: "trash", role: .destructive) { deleting = clip }
@@ -43,6 +39,13 @@ struct HomeClipsView: View {
         }
         .disabled(busy)
         .navigationTitle("Camera clips")
+        // Full screen can hide the inline view without popping its navigation destination.
+        .navigationDestination(item: Binding(get: { selection }, set: { next in
+            if next == nil { selection?.stop() }
+            selection = next
+        })) { loader in
+            ClipPlayer(device: device, loader: loader)
+        }
         .task { await load() }
         .refreshable { await load() }
         .confirmationDialog("Delete this clip from \(device.name)?", isPresented: Binding(
@@ -91,32 +94,73 @@ private final class ClipLoader: NSObject, @preconcurrency AVAssetResourceLoaderD
     private var requests: [ObjectIdentifier: Task<Void, Never>] = [:]
     private var status: NSKeyValueObservation?
     private var client: AgentClient?
-    private let clip: HomeClip
+    let clip: HomeClip
+    private var position = CMTime.zero
+    private var shouldPlay = true
+    private var suspended = false
+    private var restoring = false
+    private var observer: Any?
 
     init(clip: HomeClip) { self.clip = clip }
 
-    func start(_ client: AgentClient) {
-        stop()
+    func resume(_ client: AgentClient) {
+        let wasSuspended = suspended
+        suspended = false
+        if let player {
+            if wasSuspended && shouldPlay && !restoring { player.play() }
+            return
+        }
         self.client = client
         problem = nil
         guard (clip.bytes ?? 0) > 0 else { problem = "This clip has no video yet. Refresh the list."; return }
         let asset = AVURLAsset(url: URL(string: "orbit-clip://local/video.mp4")!)
         asset.resourceLoader.setDelegate(self, queue: .main)
         let item = AVPlayerItem(asset: asset)
+        restoring = true
         status = item.observe(\.status, options: [.new]) { [weak self] item, _ in
-            guard item.status == .failed else { return }
             Task { @MainActor in
-                guard let self, self.player?.currentItem === item, self.problem == nil else { return }
-                self.problem = "This iPhone couldn't play the clip."
-                self.stop()
+                guard let self, let player = self.player, player.currentItem === item else { return }
+                if item.status == .failed {
+                    self.problem = "This iPhone couldn't play the clip."
+                    self.stop()
+                } else if item.status == .readyToPlay && self.restoring {
+                    if self.position > .zero {
+                        _ = await player.seek(to: self.position, toleranceBefore: .zero, toleranceAfter: .zero)
+                    }
+                    guard self.player === player else { return }
+                    self.restoring = false
+                    if self.shouldPlay && !self.suspended { player.play() }
+                }
             }
         }
-        player = AVPlayer(playerItem: item)
-        player?.play()
+        let player = AVPlayer(playerItem: item)
+        self.player = player
+        // A failed item can already have lost its timeline by the time its status changes.
+        observer = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 2), queue: .main) { [weak self, weak player] _ in
+            MainActor.assumeIsolated {
+                guard self?.player === player else { return }
+                self?.remember()
+            }
+        }
+    }
+
+    private func remember() {
+        guard !restoring, !suspended, let player, player.currentItem?.status == .readyToPlay else { return }
+        let time = player.currentTime()
+        if time.isNumeric { position = time }
+        shouldPlay = player.timeControlStatus != .paused
+    }
+
+    func pause() {
+        remember()
+        suspended = true
+        player?.pause()
     }
 
     func stop() {
+        remember()
         status = nil
+        if let observer { player?.removeTimeObserver(observer); self.observer = nil }
         player?.pause()
         player?.replaceCurrentItem(with: nil)
         player = nil
@@ -126,7 +170,7 @@ private final class ClipLoader: NSObject, @preconcurrency AVAssetResourceLoaderD
     }
 
     func resourceLoader(_ resourceLoader: AVAssetResourceLoader, shouldWaitForLoadingOfRequestedResource request: AVAssetResourceLoadingRequest) -> Bool {
-        guard let client, let size = clip.bytes else { return false }
+        guard let client, let size = clip.bytes, (player?.currentItem?.asset as? AVURLAsset)?.resourceLoader === resourceLoader else { return false }
         if let info = request.contentInformationRequest {
             info.contentType = UTType.mpeg4Movie.identifier
             info.contentLength = size
@@ -168,14 +212,7 @@ private struct ClipPlayer: View {
     let device: Device
     @EnvironmentObject private var store: Store
     @Environment(\.scenePhase) private var phase
-    @StateObject private var loader: ClipLoader
-    let clip: HomeClip
-
-    init(device: Device, clip: HomeClip) {
-        self.device = device
-        self.clip = clip
-        _loader = StateObject(wrappedValue: ClipLoader(clip: clip))
-    }
+    @ObservedObject var loader: ClipLoader
 
     var body: some View {
         VStack {
@@ -185,19 +222,21 @@ private struct ClipPlayer: View {
                 Text(problem)
                 Button("Try again", action: start).buttonStyle(.bordered)
             } else { ProgressView() }
-            Text(clip.recorded).foregroundStyle(.secondary)
+            Text(loader.clip.recorded).foregroundStyle(.secondary)
         }
-        .navigationTitle(clip.title)
-        .onAppear { start() }
-        .onChange(of: phase) { _, now in
-            if now == .active { start() } else { loader.stop() }
+        .navigationTitle(loader.clip.title)
+        .onChange(of: phase, initial: true) { _, now in
+            switch now {
+            case .active: if loader.problem == nil { start() }
+            case .background: loader.stop()
+            default: loader.pause()
+            }
         }
-        .onDisappear { loader.stop() }
     }
 
     private func start() {
         guard phase == .active, Features.isOn(SmartHome.feature), !OrbitOff.isOff else { return }
         guard let agent = store.agent(device.id) else { loader.problem = "Pair \(device.name) with this iPhone first."; return }
-        loader.start(store.client(agent))
+        loader.resume(store.client(agent))
     }
 }

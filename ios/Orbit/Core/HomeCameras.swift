@@ -97,7 +97,7 @@ struct HomeClip: Decodable, Identifiable {
         }
         if let bytes, bytes > 0 { parts.append(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)) }
         if live == true { parts.append("Recording") }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: ", ")
     }
 
     static func explain(_ error: Error, pc: String) -> String {
