@@ -27,6 +27,7 @@ struct Media: Codable, Hashable {
     var state: String?
     var positionMs: Int?
     var durationMs: Int?
+    var at: String?
     var canPrev: Bool?
     var canNext: Bool?
     var canSeek: Bool?

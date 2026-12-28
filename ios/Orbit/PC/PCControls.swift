@@ -68,6 +68,7 @@ struct PCControls: View {
         case .files: FilesView(device: d)
         case .commands: CommandsView(device: d)
         case .smartHome: SmartHomeView(device: d)
+        case .audio: SoundOutputs(device: d)
         case .microphone: PhoneMicView(device: d)
         case .look: DeviceLookView(device: d)
         case .remote: EmptyView() // a cover: PCMoreControls

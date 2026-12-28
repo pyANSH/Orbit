@@ -65,7 +65,7 @@ enum DeviceOffer {
 
     /// What else a device does from its page.
     enum Link: String, CaseIterable, Identifiable {
-        case files, commands, smartHome, microphone, remote, look
+        case files, commands, smartHome, audio, microphone, remote, look
         var id: String { rawValue }
     }
 
@@ -78,6 +78,7 @@ enum DeviceOffer {
             case .files: return Features.isOn("files")
             case .commands: return Features.isOn("commands") && RunCommands.offered(d.features)
             case .smartHome: return Features.isOn("home") && SmartHome.offered(d.features)
+            case .audio: return Features.isOn("media")
             case .microphone: return Features.isOn("phone-mic")
             // The trackpad rides on a screen session.
             case .remote: return Features.isOn("remote") && listsScreen(d)
