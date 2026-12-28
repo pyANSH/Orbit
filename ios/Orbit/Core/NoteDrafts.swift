@@ -12,34 +12,33 @@ struct NoteDraft: Codable, Equatable {
 }
 
 struct NoteDrafts {
-    static let keep = 50
     let file: URL
 
     static let shared = NoteDrafts(file: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("note-drafts.json"))
 
-    private func all() -> [NoteDraft] {
-        (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([NoteDraft].self, from: $0) } ?? []
+    func all() throws -> [NoteDraft] {
+        do { return try JSONDecoder().decode([NoteDraft].self, from: Data(contentsOf: file)) }
+        catch let error as CocoaError where error.code == .fileReadNoSuchFile { return [] }
     }
 
     private func write(_ list: [NoteDraft]) throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(Array(list.prefix(Self.keep))).write(to: file, options: .atomic)
+        try JSONEncoder().encode(list).write(to: file, options: VaultDisk.protection)
     }
 
-    func draft(_ path: String) -> NoteDraft? { all().first { $0.path == path } }
+    func draft(_ path: String) -> NoteDraft? { try? all().first { $0.path == path } }
 
-    /// Newest first; the oldest go over `keep`.
     func put(_ d: NoteDraft) throws { try write([d] + all().filter { $0.path != d.path }) }
 
     func remove(_ path: String) {
-        let list = all()
+        guard let list = try? all() else { return }
         guard list.contains(where: { $0.path == path }) else { return }
         try? write(list.filter { $0.path != path })
     }
 
     func move(from: String, to: String) {
-        guard var d = draft(from) else { return }
+        guard var d = draft(from), draft(to) == nil else { return }
         d.path = to
         try? write([d] + all().filter { $0.path != from && $0.path != to })
     }

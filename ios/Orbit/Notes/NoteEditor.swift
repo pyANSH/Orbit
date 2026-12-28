@@ -11,9 +11,11 @@ struct NoteEditor: View {
     let note: VaultNote
     let saved: (VaultNote) -> Void
     private let drafts = NoteDrafts.shared
+    @State private var editor = MarkdownEditor.Editing()
     @State private var text: String
     /// The version the text started from: the note's, or an earlier one when a draft goes on.
     @State private var base: String
+    @State private var uploading = false
     @State private var saving = false
     @State private var error: String?
     @State private var conflict = false
@@ -27,7 +29,7 @@ struct NoteEditor: View {
         _base = State(initialValue: d?.base ?? note.hash ?? "")
     }
 
-    private var dirty: Bool { text != note.text }
+    private var dirty: Bool { note.content == nil || text != note.text }
 
     var body: some View {
         NavigationStack {
@@ -35,14 +37,14 @@ struct NoteEditor: View {
                 if let error {
                     Label(error, systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(Palette.warn)
                 }
-                if conflict {
+                if conflict || note.content == nil {
                     Button("Save as a separate note") { save(copy: true) }.disabled(saving)
                 }
-                TextEditor(text: $text)
-                    .font(.body)
-                    .disabled(saving) // what is typed now wouldn't be in what is saved
-                Text("Write in Markdown: # heading, - list, [[link]], #tag")
-                    .font(.subheadline).foregroundStyle(Palette.muted)
+                MarkdownEditor(text: $text, editor: editor, enabled: !saving)
+                HStack(spacing: 4) {
+                    NoteUploads(busy: $uploading, insert: editor.insert)
+                    FormatBar(editor: editor)
+                }.disabled(saving)
             }
             .padding(.horizontal)
             .navigationTitle(note.displayTitle)
@@ -50,7 +52,7 @@ struct NoteEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { if dirty { confirmDiscard = true } else { discard() } }
-                        .disabled(saving)
+                        .disabled(saving || uploading)
                         .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                             Button("Discard changes", role: .destructive) { discard() }
                             Button("Keep editing", role: .cancel) {}
@@ -60,7 +62,7 @@ struct NoteEditor: View {
                     if saving {
                         ProgressView()
                     } else {
-                        Button("Save") { save(copy: false) }.disabled(!dirty)
+                        Button("Save") { save(copy: false) }.disabled(!dirty || uploading || note.content == nil)
                     }
                 }
             }
@@ -70,7 +72,7 @@ struct NoteEditor: View {
             }
             .onChange(of: scenePhase) { _, p in if p != .active { keep() } }
             .onDisappear { keep() } // closed from outside: a notification or a link opened another page
-            .interactiveDismissDisabled(dirty || saving)
+            .interactiveDismissDisabled(dirty || saving || uploading)
         }
     }
 
@@ -100,7 +102,7 @@ struct NoteEditor: View {
                     store.toast = "Saved as \(to.split(separator: "/").last.map { String($0.dropLast(3)) } ?? to)"
                 } else {
                     saved(try await model.save(note.path, content: text, ifHash: base))
-                    store.toast = "Saved on your PCs"
+                    store.toast = "Saved on this iPhone"
                 }
                 drafts.remove(note.path)
                 dismiss() // still `saving`: nothing is kept again on the way out

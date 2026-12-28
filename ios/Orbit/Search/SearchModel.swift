@@ -53,7 +53,7 @@ final class SearchModel {
         try? await Task.sleep(for: .milliseconds(300))
         guard asked.isLatest(request), !Task.isCancelled else { return }
         do {
-            let found = try await notes.client().vaultSearch(q, limit: 20)
+            let found = try await notes.find(q, limit: 20)
             guard asked.isLatest(request) else { return }
             hits = found
         } catch {

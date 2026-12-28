@@ -142,6 +142,7 @@ struct MainTabs: View {
                 .dynamicTypeSize(...DynamicTypeSize.xLarge) }
         }
         .environment(notes)
+        .modifier(NotesSyncModifier(model: notes))
         .onChange(of: store.agents, initial: true) { notes.attach(store) }
         .onReceive(TransferCenter.shared.$jobs.map { _ in }.receive(on: RunLoop.main)) {
             let n = Arriving.rows(TransferCenter.shared.arriving, saved: []).filter(\.needsUser).count
@@ -158,7 +159,7 @@ private extension MainTabs {
         switch page {
         case .note(let path): store.recents.add(.note(path))
         case .meeting(let id): store.recents.add(.meeting(id))
-        case .folder, .search, .meetings, nil: break
+        case .folder, .search, .meetings, .collections, .collection, nil: break
         }
     }
 }

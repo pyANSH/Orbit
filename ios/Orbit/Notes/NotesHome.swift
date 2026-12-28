@@ -5,6 +5,7 @@ import SwiftUI
 struct NotesHome: View {
     @EnvironmentObject private var store: Store
     @Environment(NotesModel.self) private var model
+    @State private var importing = false
     @State private var adding = false
     @State private var naming = false
 
@@ -19,6 +20,7 @@ struct NotesHome: View {
         .searchable(text: $model.query, prompt: "Search notes and files")
         .refreshable { await model.load() }
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { NoteUploads(busy: $importing) }
             if store.agents.count > 1 {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("Notes from", systemImage: "desktopcomputer") {
@@ -61,8 +63,26 @@ struct NotesHome: View {
             .padding(Metrics.margin)
             .panelRow()
         }
-        if let err = model.error {
-            Section { NoticeRow(err).panelRow() }
+        NoteRecovery()
+        if model.pending > 0 || model.error != nil {
+            Section {
+                if model.pending > 0 {
+                    Text(model.pending == 1 ? "1 edit waiting to sync" : "\(model.pending) edits waiting to sync")
+                        .padding(Metrics.margin).panelRow()
+                }
+                if let err = model.error { NoticeRow(err).panelRow() }
+                Button("Sync now") { Task { await model.load() } }
+                    .disabled(model.loading).padding(Metrics.margin).panelRow()
+            }
+        }
+        if !model.checklists.isEmpty {
+            Section {
+                ForEach(model.checklists) { item in
+                    NotesLink(route: .note(item.path)) {
+                        RowLabel(item.label, icon: "checklist", detail: item.checklist?.progress) { RowChevron() }
+                    }.panelRow()
+                }
+            } header: { ListHeading("Checklists") }
         }
         Section {
             let recent = NotesList.recent(model.recent, meetings: model.meetings)
@@ -82,6 +102,8 @@ struct NotesHome: View {
                 RowLabel("All notes and files", icon: "folder", detail: model.pc.map { "On \($0.name)" }) { RowChevron() }
             }
             .panelRow()
+            NotesLink(route: .collections(.databases)) { RowLabel("Databases", icon: "tablecells") { RowChevron() } }.panelRow()
+            NotesLink(route: .collections(.bases)) { RowLabel("Bases", icon: "rectangle.3.group") { RowChevron() } }.panelRow()
             if model.offersMeetings {
                 NotesLink(route: .meetings) { RowLabel("All meetings", icon: "person.2") { RowChevron() } }.panelRow()
             }

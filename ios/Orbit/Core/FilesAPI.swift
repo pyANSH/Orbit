@@ -77,12 +77,12 @@ extension AgentClient {
 
     func vaultSearch(_ q: String, limit: Int = 40) async throws -> [VaultHit] {
         let r: VaultHits = try await send("GET", "/api/vault/search?limit=\(limit)&q=\(Self.query(q))")
-        return r.hits
+        return r.hits?.items ?? []
     }
 
     func vaultRecent(limit: Int = 20) async throws -> [VaultHit] {
         let r: VaultHits = try await send("GET", "/api/vault/recent?limit=\(limit)")
-        return r.hits
+        return r.hits?.items ?? []
     }
 
     /// Moves a note, file or folder to the vault's trash on the PCs.
@@ -96,9 +96,9 @@ extension AgentClient {
     }
 
     /// The notes of folder `path` with their properties (a database's rows; any folder works), newest first.
-    func vaultQuery(_ path: String, limit: Int = 1000) async throws -> [VaultRow] {
-        let r: VaultQueryResult = try await send("POST", "/api/vault/query", body: VaultQueryRequest(path: path, limit: limit), retry: true)
-        return r.rows ?? []
+    func vaultQuery(_ path: String, text: String? = nil, limit: Int = 1000) async throws -> [VaultRow] {
+        let r: VaultQueryResult = try await send("POST", "/api/vault/query", body: VaultQueryRequest(text: text, path: path, limit: limit), retry: true)
+        return r.rows?.items ?? []
     }
 
     /// `length` bytes of a vault file from `from` on.

@@ -20,6 +20,8 @@ final class AppRouter {
     enum NotesRoute: Hashable {
         /// A folder of the vault ("" is its top).
         case folder(String)
+        case collections(VaultCollectionKind)
+        case collection(VaultCollectionKind, VaultCollection)
         case note(String)
         /// What a search for this finds (a tag tapped in a note).
         case search(String)
@@ -31,7 +33,7 @@ final class AppRouter {
         var isOn: Bool {
             switch self {
             case .meetings, .meeting: return Meetings.canOpen(meetingsOn: Features.isOn("meetings"), notesOn: Features.isOn("notes"))
-            case .folder, .note, .search: return Features.isOn("notes")
+            case .folder, .note, .search, .collections, .collection: return Features.isOn("notes")
             }
         }
     }
@@ -218,7 +220,7 @@ final class AppRouter {
         Array(path.prefix { r in
             switch r {
             case .meetings, .meeting: return false
-            case .folder, .note, .search: return true
+            case .folder, .note, .search, .collections, .collection: return true
             }
         })
     }

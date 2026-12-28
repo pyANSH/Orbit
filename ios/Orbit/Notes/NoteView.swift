@@ -37,8 +37,13 @@ struct NoteView: View {
         .panelList()
         .navigationTitle(note?.displayTitle ?? "Note")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await load() }
-        .task { await load() }
+        .refreshable { await load(refresh: true) }
+        .onChange(of: model.slots[path]?.version) { old, version in
+            guard !editing, !savingTicks else { return }
+            if version != nil { note = try? model.local(path)?.note }
+            else if old != nil { note = nil; error = "This note moved or was deleted." }
+        }
+        .task(id: path) { await load(refresh: true) }
         .task { await model.ensureLoaded() } // its pictures and links are found in the list of files
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -73,10 +78,9 @@ struct NoteView: View {
             TextField("Name", text: $newName)
             Button("Rename") {
                 Task {
-                    if let to = await model.rename(path, to: newName) {
+                    if let note, let to = await model.rename(note, to: newName) {
                         store.toast = "Renamed"
                         renamedTo = to
-                        await load()
                     }
                 }
             }
@@ -84,7 +88,7 @@ struct NoteView: View {
         }
         .confirmationDialog("Delete “\(note?.displayTitle ?? "")”?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
-                Task { if await model.delete(path) { dismiss() } }
+                Task { if let note, await model.delete(note) { dismiss() } }
             }
         } message: {
             Text("To the vault's trash on your PCs")
@@ -98,6 +102,9 @@ struct NoteView: View {
 
     @ViewBuilder private var content: some View {
         if let note {
+            if model.slots[path]?.pending == true {
+                Text("Saved on this iPhone. Waiting to sync.").font(.subheadline).foregroundStyle(.secondary)
+            }
             if draft != nil {
                 Section {
                     Label("Your last changes to this note aren’t saved yet.", systemImage: "exclamationmark.triangle")
@@ -105,49 +112,80 @@ struct NoteView: View {
                     Button("Go on editing") { editing = true }
                 }
             }
-            let props = note.orderedProps
-            if !props.isEmpty {
-                Section {
-                    ForEach(props.indices, id: \.self) { i in
-                        LabeledContent(props[i].0, value: Vault.propText(props[i].1))
-                    }
-                }
+            if let list = Checklist(note.text) {
+                ChecklistPage(list: list, busy: savingTicks, change: change, remove: {
+                    Task { if await model.delete(note) { dismiss() } }
+                }, picture: { t, alt, wiki in
+                    AnyView(NotePictureView(path: picturePath(t, wiki: wiki), alt: alt))
+                })
+                .environment(\.openURL, OpenURLAction { url in open(url) })
+            } else {
+                ordinary(note)
             }
-            Section {
-                if Markdown.body(note.text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text("This note is empty. Tap the pencil to write.").foregroundStyle(.secondary)
-                } else {
-                    MarkdownView(blocks: Markdown.parse(note.text), toggle: { i in toggle(i) }, image: { t, alt, wiki in
-                        AnyView(NotePictureView(path: picturePath(t, wiki: wiki), alt: alt))
-                    })
-                        .environment(\.openURL, OpenURLAction { url in open(url) })
-                }
-            } footer: {
-                if let ms = note.mtime {
-                    Text("Changed \(Date(timeIntervalSince1970: Double(ms) / 1000).formatted(.relative(presentation: .named)))")
-                }
-            }
-            let backlinks = note.backlinks ?? []
-            if !backlinks.isEmpty {
-                Section {
-                    ForEach(backlinks, id: \.path) { b in
-                        NotesLink(route: .note(b.path)) {
-                            HStack {
-                                Text(b.title?.isEmpty == false ? b.title! : b.path)
-                                Spacer(minLength: 8)
-                                RowChevron()
-                            }
-                            .contentShape(.rect)
-                        }
-                    }
-                } header: {
-                    ListHeading("Linked from")
-                }
-            }
+            backlinks(note)
         } else if let error {
             NoticeRow(error).panelRow()
+            Button("Try again") { Task { await load() } }
         } else {
             WaitingRow("Getting the note…").panelRow()
+        }
+    }
+
+    @ViewBuilder private func ordinary(_ note: VaultNote) -> some View {
+        let props = note.orderedProps
+        if !props.isEmpty {
+            Section {
+                ForEach(props.indices, id: \.self) { i in
+                    LabeledContent(props[i].0, value: Vault.propText(props[i].1))
+                }
+            }
+        }
+        Section {
+            if Markdown.body(note.text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text("This note is empty. Tap the pencil to write.").foregroundStyle(.secondary)
+            } else {
+                MarkdownView(blocks: Markdown.parse(note.text), toggle: { i in toggle(i) }, image: { t, alt, wiki in
+                    AnyView(NotePictureView(path: picturePath(t, wiki: wiki), alt: alt))
+                })
+                    .environment(\.openURL, OpenURLAction { url in open(url) })
+            }
+        } footer: {
+            if let ms = note.mtime {
+                Text("Changed \(Date(timeIntervalSince1970: Double(ms) / 1000).formatted(.relative(presentation: .named)))")
+            }
+        }
+    }
+
+    @ViewBuilder private func backlinks(_ note: VaultNote) -> some View {
+        let backlinks = note.backlinks ?? []
+        if !backlinks.isEmpty {
+            Section {
+                ForEach(backlinks, id: \.path) { b in
+                    NotesLink(route: .note(b.path)) {
+                        HStack {
+                            Text(b.title?.isEmpty == false ? b.title! : b.path)
+                            Spacer(minLength: 8)
+                            RowChevron()
+                        }
+                        .contentShape(.rect)
+                    }
+                }
+            } header: {
+                ListHeading("Linked from")
+            }
+        }
+    }
+
+    private func change(_ edit: VaultOperation) async -> Bool {
+        guard let note, !savingTicks, let text = Checklist(note.text)?.applying(edit) else { return false }
+        savingTicks = true
+        defer { savingTicks = false }
+        do {
+            self.note = try await model.save(path, content: text, ifHash: note.hash ?? "", edit: edit)
+            return true
+        } catch {
+            store.toast = model.text(error)
+            return false
         }
     }
 
@@ -185,42 +223,37 @@ struct NoteView: View {
         }
     }
 
-    private func load() async {
+    private func load(refresh: Bool = false) async {
         draft = NoteDrafts.shared.draft(path)
-        guard !savingTicks else { return }
+        model.drafts = (try? NoteDrafts.shared.all()) ?? []
+        let openedPath = path
+        guard !savingTicks, !editing else { return }
         do {
-            let n = try await model.note(path)
-            guard !savingTicks else { return } // ticked meanwhile: this is the text before it
+            try await model.restore()
+            guard !editing, !savingTicks, path == openedPath else { return }
+            if let cached = try model.local(openedPath) {
+                note = cached.note
+                error = nil
+            }
+            let n = try await model.note(openedPath, refresh: refresh)
+            guard !editing, !savingTicks, path == openedPath, !Task.isCancelled else { return }
             note = n
             error = nil
         } catch {
-            if Task.isCancelled { return }
+            if Task.isCancelled || editing || path != openedPath { return }
             self.error = model.text(error)
             if note != nil { store.toast = model.text(error) }
         }
     }
 
-    /// Ticks or unticks the `index`-th to-do and saves it with the version read. Ticks made while one is on its way
-    /// go after it, with the version that save made.
     private func toggle(_ index: Int) {
-        guard let n = note, let changed = Markdown.toggleTask(n.text, index: index) else { return }
-        note?.content = changed // at once; put back if the PC refuses
-        guard !savingTicks else { return }
+        guard !savingTicks, let n = note, let edit = Markdown.taskEdit(n.text, index: index) else { return }
         savingTicks = true
         Task {
-            var saved = n
+            defer { savingTicks = false }
             do {
-                while let text = note?.text, text != saved.text {
-                    saved = try await model.save(n.path, content: text, ifHash: saved.hash ?? "")
-                }
-                note = saved
-                savingTicks = false
-            } catch {
-                note = saved
-                savingTicks = false
-                store.toast = model.text(error)
-                if (error as? APIError)?.status == 409 { await load() } // changed elsewhere: show that version
-            }
+                note = try await model.save(n.path, content: edit.text, ifHash: n.hash ?? "", edit: edit.operation)
+            } catch { store.toast = model.text(error) }
         }
     }
 
