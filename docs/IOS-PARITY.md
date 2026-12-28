@@ -1,7 +1,7 @@
 # iPhone and Android: what is missing and the order to add it
 
 Status: all seven stages are implemented on `feat/ios-parity-integration` (28 December 2026). The core tests and builds
-passed. Nothing has run on a real iPhone against a real PC yet; see "Still to check on an iPhone" below. The tables keep
+passed. It is installed on an iPhone, a Mac and a Windows PC, but what "Still to check on an iPhone" lists below hasn't been tried there. The tables keep
 the plan as it was written, from the code at `6ca0de8d` (version 5.1.7, PR 80).
 
 Two reviews compared the apps separately, one from the Android source and one from the PC's API and Apple's
