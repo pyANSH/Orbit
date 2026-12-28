@@ -17,6 +17,7 @@ struct PCControlsPresenter: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .safeAreaInset(edge: .bottom) { if !router.showsControls { PowerUndoBar() } }
             .environment(\.controlsHeight, height)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { screen = $0 }
             // Only the router closes it. The person can't.

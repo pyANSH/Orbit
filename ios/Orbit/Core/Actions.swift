@@ -5,7 +5,7 @@ import Foundation
 enum Actions {
     static let labels: [String: String] = [
         "lock": "Lock", "sleep": "Sleep", "screen_off": "Screen off", "shutdown": "Shut down",
-        "restart": "Restart", "hibernate": "Hibernate", "logoff": "Sign out", "cancel": "Cancel shutdown",
+        "restart": "Restart", "hibernate": "Hibernate", "logoff": "Sign out", "cancel": "Cancel timer",
         "play_pause": "Play / Pause", "next": "Next", "previous": "Previous", "mute": "Mute",
         "volume_up": "Volume up", "volume_down": "Volume down", "wake": "Wake", "ring": "Ring",
         "ring_stop": "Stop ringing", "pause_media": "Pause media", "keep_awake_on": "Keep awake",
@@ -28,7 +28,7 @@ enum Actions {
         "gaming_on": "gamecontroller.fill", "gaming_off": "gamecontroller",
         "coding_on": "chevron.left.forwardslash.chevron.right", "coding_off": "chevron.left.forwardslash.chevron.right",
     ]
-    /// Destructive actions need a confirmation first (PROTOCOL 4.1).
+    /// Destructive actions require confirmation or a chance to undo.
     static let destructive: Set<String> = ["shutdown", "restart", "hibernate", "logoff"]
     /// Ids the client handles itself (screen viewer, dialer, Find), or that need a value (`volume_set`, shown as
     /// a slider): never sent as a plain button press.
@@ -69,7 +69,7 @@ enum Actions {
         hide.formUnion(["orbit_saver_on", "orbit_saver_off", "power_saver_on", "power_saver_off"])
         hide.remove(list.contains(current) ? current : "power_saver_" + suffix)
         hide.insert((d.gaming ?? false) ? "gaming_on" : "gaming_off")
-        // Coding mode: only while the PC reports it (its feature on); on with no time limit, off.
+        // The PC only reports Coding mode while its feature is on.
         if let c = d.codingMode {
             hide.insert(c.isOn ? "coding_on" : "coding_off")
         } else {

@@ -73,6 +73,9 @@ struct CodingMode: Codable, Hashable {
     var costToday: Double?
     var currency: String?
     var needsAdmin: Bool?
+    var hand: String?
+    var handUntil: String?
+    var autoAt: String?
 
     var isOn: Bool { on ?? false }
 

@@ -11,11 +11,14 @@ struct AttentionPanel: View {
         switch item {
         case .pending(let d):
             let cancels = store.actions(for: d).contains("cancel")
-            panel("power", "\(d.name) is \(DeviceStatus.pending(d)?.lowercasedFirst ?? "")") {
-                if cancels {
-                    Button("Cancel") { Task { await store.run("cancel", on: d) } }
-                        .disabled(store.isBusy("cancel", on: d))
-                        .accessibilityLabel("Cancel on \(d.name)")
+            TimelineView(.periodic(from: .now, by: 1)) { tick in
+                let pending = ActionTimes.pending(d, now: tick.date)
+                panel("power", "\(d.name) is \(pending?.lowercasedFirst ?? "")") {
+                    if cancels {
+                        Button("Cancel") { Task { await store.run("cancel", on: d) } }
+                            .disabled(store.isBusy("cancel", on: d) || !store.reachable(d))
+                            .accessibilityLabel("Cancel on \(d.name)")
+                    }
                 }
             }
         case .lowBattery(let d, let level):

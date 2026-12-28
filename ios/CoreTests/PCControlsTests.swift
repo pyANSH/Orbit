@@ -21,6 +21,44 @@ final class PCControlsTests: XCTestCase {
         XCTAssertEqual(Actions.buttons(for: d), ["power_saver_on"])
     }
 
+    func testPowerTimers() throws {
+        let now = try XCTUnwrap(IDs.parseDate("2026-10-15T08:00:00Z"))
+        var d = Device(id: "pc", name: "Studio", actions: ["shutdown", "cancel"],
+                       pending: Pending(action: "shutdown", at: "2026-10-15T09:00:00Z"))
+        XCTAssertTrue(ActionTimes.undoable("shutdown", on: d))
+        XCTAssertTrue(ActionTimes.undoable("restart", on: d))
+        XCTAssertFalse(ActionTimes.undoable("sleep", on: d))
+        d.actions = ["shutdown"]
+        XCTAssertFalse(ActionTimes.undoable("shutdown", on: d))
+        XCTAssertEqual(ActionTimes.pending(d, now: now), "Shutting down in 1:00:00")
+        XCTAssertEqual(ActionTimes.pending(d, now: now.addingTimeInterval(3599.5)), "Shutting down in 0:01")
+        XCTAssertEqual(ActionTimes.pending(d, now: now.addingTimeInterval(3600)), "Shutting down")
+    }
+
+    func testCodingSchedule() throws {
+        let stamp = "2026-10-15T08:05:00Z"
+        let now = try XCTUnwrap(IDs.parseDate(stamp)).addingTimeInterval(-300)
+        var mode = try JSONDecoder().decode(CodingMode.self, from: Data(#"{"schedule":"auto","hand":"off","handUntil":"2026-10-15T08:05:00Z"}"#.utf8))
+        XCTAssertTrue(mode.canGoAuto)
+        XCTAssertEqual(mode.status(now: now), "Off for 5:00")
+        mode.hand = nil
+        mode.autoAt = stamp
+        XCTAssertFalse(mode.canGoAuto)
+        XCTAssertEqual(mode.status(now: now), "On in 5:00")
+        mode.on = true
+        mode.until = stamp
+        mode.hand = "on"
+        XCTAssertTrue(mode.canGoAuto)
+        XCTAssertEqual(mode.status(now: now), "On, 5:00 left")
+        mode.schedule = "manual"
+        XCTAssertFalse(mode.canGoAuto)
+        mode.pausedUntil = stamp
+        XCTAssertEqual(mode.status(now: now), "Paused for 5:00")
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 3600))
+        XCTAssertEqual(CodingMode.clockTime(now, calendar: calendar), "09:00")
+    }
+
     func testNameForPairingAndReports() throws {
         let suite = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

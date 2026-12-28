@@ -73,6 +73,7 @@ final class Store: ObservableObject {
     private var inboxSaving: Task<Void, Never>?
     /// What was opened or run last, for Search.
     let recents = SearchHistory()
+    let powerUndo = PowerUndo()
     @Published var toast: String?
     @Published var busy: Set<String> = [] // "<deviceId>/<action>"
     /// The home network link (PROTOCOL 20.1): its switch, each PC's address and key, where PCs answered.
@@ -649,7 +650,7 @@ final class Store: ObservableObject {
     func run(_ action: String, on d: Device, value: Int? = nil, delaySec: Int? = nil, until: String? = nil) async {
         let key = "\(d.id)/\(action)"
         guard !busy.contains(key) else {
-            if let value { nextValue[key] = value } // the volume moved again: sent after the one on its way
+            if action == "volume_set", let value { nextValue[key] = value } // the volume moved again: sent after the one on its way
             return
         }
         busy.insert(key)
@@ -664,11 +665,15 @@ final class Store: ObservableObject {
         if value == nil { recents.add(.action(device: d.id, action: action)) }
         let (target, device) = r
         do {
-            var res = try await client(target).action(action, device: device, value: value, delaySec: delaySec, until: until)
+            let undo = delaySec == nil && device == nil && ActionTimes.undoable(action, on: d)
+            let started = Date()
+            var res = try await client(target).action(action, device: device, value: value,
+                                                      delaySec: undo ? ActionTimes.undoDelay : delaySec, until: until)
+            powerUndo.accepted(action, on: d, undo: undo, started: started)
             while let next = nextValue.removeValue(forKey: key) {
                 res = try await client(target).action(action, device: device, value: next)
             }
-            if value == nil { toast = res.message ?? "\(Actions.label(action, custom: d.customActions)) sent" }
+            if action != "volume_set" && !undo { toast = res.message ?? "\(Actions.label(action, custom: d.customActions)) sent" }
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         } catch {
             show(error, from: target)

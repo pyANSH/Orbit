@@ -42,6 +42,7 @@ struct PCControls: View {
                 if let d = store.devices.first(where: { $0.id == id }) { page(link, d) }
             }
         }
+        .safeAreaInset(edge: .bottom) { PowerUndoBar() }
         .environment(\.panelGround, .glass)
         .presentationDetents(path.isEmpty ? [.height(height), .large] : [.large], selection: detent)
         .presentationBackgroundInteraction(.enabled(upThrough: .height(height)))
