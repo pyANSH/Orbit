@@ -29,6 +29,10 @@ func (s *Server) clipPair(id string) compat.Clipboard {
 func (s *Server) clipboardFor(d model.Device) compat.Clipboard {
 	c := peerProfile(d.Kind, d.OS).Clipboard
 	if compat.PeerOS(d.Kind, d.OS) == compat.IOS {
+		if s.reg == nil {
+			c.Images = false
+			return c
+		}
 		rep, ok := s.reg.Report(d.ID)
 		c.Images = c.Images && ok && !rep.Off && rep.ClipImages
 	}

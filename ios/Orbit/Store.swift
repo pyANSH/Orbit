@@ -931,6 +931,16 @@ final class Store: ObservableObject {
         if Features.isOn("agents") { markRead(agentItems) }
     }
 
+    func finishShot(_ id: String) {
+        inbox.history.finishShot(id)
+        saveInbox()
+    }
+
+    func clearPendingShots() {
+        inbox.history.clearShots()
+        saveInbox()
+    }
+
     /// TransferCenter saved a file, at `path` in Orbithread's folder in Files.
     func saved(_ s: IncomingShare, path: String) {
         inbox.history.saved(s, path: path, now: Date())
@@ -969,7 +979,7 @@ final class Store: ObservableObject {
 
     /// A device's automatic clip: on the clipboard at once, never sent back, confirmed to the PC (PROTOCOL 50).
     private func applyAutoClip() {
-        PhoneSyncCenter.shared.receive(inbox.takePictures(), store: self)
+        PhoneSyncCenter.shared.receive(inbox.takePicture(), store: self)
         guard let a = inbox.takeAutoClip() else { return }
         UIPasteboard.general.string = a.text
         let pb = UIPasteboard.general

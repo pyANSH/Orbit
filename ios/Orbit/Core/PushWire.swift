@@ -15,7 +15,7 @@ enum ExtraPush: String, CaseIterable {
         switch self {
         case .alert: return "Device alerts"
         case .leftBehind: return "Left-behind alerts"
-        case .notification: return "PC notifications"
+        case .notification: return "Agent, job and download alerts"
         }
     }
 
@@ -24,7 +24,7 @@ enum ExtraPush: String, CaseIterable {
         switch self {
         case .alert: title = "Device alert"
         case .leftBehind: title = "You may have left a device behind"
-        case .notification: title = "New PC notification"
+        case .notification: title = "Activity in Orbithread on your PC"
         }
         return PushContent(title: title, subtitle: "", body: "Open Orbithread to check your Inbox.", timeSensitive: self == .leftBehind)
     }
@@ -53,6 +53,11 @@ struct PushMessage: Codable, Equatable {
     var e: Int64?
     var s: Int64
     var n: Int?
+    /// A form carries the first question's answer fields for older apps. Only the full form can answer it here.
+    var f: Bool?
+    var answerOptions: [String] { f == true ? [] : o ?? [] }
+    var allowsReply: Bool { f != true && (x == true || answerOptions.isEmpty) }
+    var questionBody: String? { f == true ? "Open Orbithread to answer the form." : b }
 
     /// What a repeat of the same push has in common (APNs or the relay may deliver twice; two PCs may push the
     /// same message).
@@ -114,14 +119,14 @@ struct PushContent: Equatable {
         let pc = nonEmpty(m.pn) ?? "Your PC"
         switch m.k {
         case "question":
-            let body = [m.t, m.b].compactMap(nonEmpty).joined(separator: "\n")
+            let body = [m.t, m.questionBody].compactMap(nonEmpty).joined(separator: "\n")
             return PushContent(title: from.map { "\($0) asks" } ?? "A question from your AI agent", subtitle: "on \(pc)", body: body,
-                               options: Array((m.o ?? []).prefix(4)), allowText: (m.x ?? false) || (m.o ?? []).isEmpty,
+                               options: Array(m.answerOptions.prefix(4)), allowText: m.allowsReply,
                                timeSensitive: true)
         case "call":
             let body = [m.t, m.r].compactMap(nonEmpty).joined(separator: "\n")
             return PushContent(title: from.map { "\($0) is calling" } ?? "Your AI agent is calling", subtitle: "on \(pc)", body: body,
-                               options: Array((m.o ?? []).prefix(4)), allowText: (m.x ?? false) || (m.o ?? []).isEmpty,
+                               options: Array(m.answerOptions.prefix(4)), allowText: m.allowsReply,
                                ring: m.p ?? false, timeSensitive: true)
         case "text":
             guard let b = nonEmpty(m.b) else { return nil }

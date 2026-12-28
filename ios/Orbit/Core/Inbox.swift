@@ -54,11 +54,10 @@ struct InboxState: Equatable {
     /// The newest automatic clip not yet put on the clipboard (ClipSync); Store takes it.
     private(set) var autoClip: AutoClip?
     private var picture: SharedPicture?
-    private var screenshots: [SharedPicture] = []
 
-    mutating func takePictures() -> (clip: SharedPicture?, shots: [SharedPicture]) {
-        defer { picture = nil; screenshots.removeAll() }
-        return (picture, screenshots)
+    mutating func takePicture() -> SharedPicture? {
+        defer { picture = nil }
+        return picture
     }
 
     init(history: InboxHistory = InboxHistory()) {
@@ -81,10 +80,10 @@ struct InboxState: Equatable {
             case "pc_shot",
                  "clipboard" where b.image != nil:
                 guard let p = SharedPicture(m, now: now), p.enabled else { continue }
-                history.handled(m.id, now: now)
                 if p.screenshot {
-                    screenshots.append(p)
+                    history.queueShot(p, now: now)
                 } else {
+                    history.handled(m.id, now: now)
                     autoClip = nil
                     picture = p
                 }
@@ -123,7 +122,7 @@ struct InboxState: Equatable {
                 // A PC notification, never another phone's notification mirror.
                 guard !OrbitOff.isOff, let pc, pc == m.from, m.relayedBy?.isEmpty != false, b.live != true,
                       b.title != nil || b.text != nil else { continue }
-                history.add(Received(id: m.id, kind: .alert, from: from, title: b.title ?? "PC notification", text: b.text ?? "",
+                history.add(Received(id: m.id, kind: .alert, from: from, title: b.title ?? "Orbithread activity", text: b.text ?? "",
                                      sensitive: b.sensitive ?? false, time: time, fromId: m.from), now: now)
             case "alert":
                 let title = b.title ?? "Alert"

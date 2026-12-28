@@ -71,6 +71,31 @@ struct SharedPicture: Equatable, Codable {
         arrived = now
     }
 
+    /// The PC stages the file for 15 minutes starting at send time. A fast PC clock can't extend the window.
+    func expired(_ now: Date) -> Bool {
+        now.timeIntervalSince(min(arrived, IDs.parseDate(msg.time) ?? arrived)) >= 15 * 60
+    }
+
+    // Only screenshot references go to disk. Do not keep arbitrary message fields or a second copy of the file data.
+    private enum CodingKeys: CodingKey { case msg, arrived }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        var reference = msg
+        reference.body = MsgBody(size: file.size, fileId: file.fileId, via: file.via, sha256: file.sha256, mime: msg.body?.mime)
+        try c.encode(reference, forKey: .msg)
+        try c.encode(arrived, forKey: .arrived)
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let m = try c.decode(Msg.self, forKey: .msg)
+        guard m.type == "pc_shot", let shot = SharedPicture(m, now: try c.decode(Date.self, forKey: .arrived)) else {
+            throw DecodingError.dataCorruptedError(forKey: .msg, in: c, debugDescription: "Invalid screenshot reference")
+        }
+        self = shot
+    }
+
     func matches(bytes: Int, digest: String, width: Int, height: Int, mime: String, depth: Int) -> Bool {
         guard bytes == file.size, digest == file.sha256, ClipImage.fits(width, height) else { return false }
         if screenshot { return mime == msg.body?.mime }

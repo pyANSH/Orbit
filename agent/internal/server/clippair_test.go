@@ -130,3 +130,10 @@ func TestClipboardPairBroadcast(t *testing.T) {
 		t.Fatalf("iPhone: %d clips", i)
 	}
 }
+
+func TestIOSClipboardWithoutRegistry(t *testing.T) {
+	c := new(Server).clipboardFor(model.Device{Kind: "phone", OS: "ios"})
+	if c.Images || !c.Text {
+		t.Fatalf("without a report, only text should be available: %+v", c)
+	}
+}

@@ -18,7 +18,7 @@ struct PCShotSettings: View {
                     if on {
                         Task { _ = await PHPhotoLibrary.requestAuthorization(for: .addOnly) }
                     } else {
-                        sync.pendingShots.removeAll()
+                        store.clearPendingShots()
                         sync.shotFailure = nil
                     }
                 }
@@ -127,12 +127,8 @@ extension PhoneSyncCenter {
         }
     }
 
-    func receive(_ batch: (clip: SharedPicture?, shots: [SharedPicture]), store: Store) {
-        if !batch.shots.isEmpty {
-            pendingShots.append(contentsOf: batch.shots)
-            resumeShots(store)
-        }
-        guard let p = batch.clip, let pc = store.agent(p.file.via), p.enabled else { return }
+    func receive(_ clip: SharedPicture?, store: Store) {
+        guard let p = clip, let pc = store.agent(p.file.via), p.enabled else { return }
         incomingClip?.cancel()
         let pb = UIPasteboard.general
         let change = pb.changeCount
@@ -153,20 +149,20 @@ extension PhoneSyncCenter {
     }
 
     func resumeShots(_ store: Store) {
-        guard !savingShots, !pendingShots.isEmpty else { return }
+        guard !savingShots, !store.inbox.history.pendingShots.isEmpty else { return }
         savingShots = true
         Task {
             defer { savingShots = false }
             shotFailure = nil
-            while let p = pendingShots.first {
-                guard p.enabled, let pc = store.agent(p.file.via), Date().timeIntervalSince(p.arrived) < 900 else {
-                    pendingShots.removeFirst()
+            while let p = store.inbox.history.pendingShots.first {
+                guard p.enabled, let pc = store.agent(p.file.via), !p.expired(Date()) else {
+                    store.finishShot(p.msg.id)
                     continue
                 }
                 guard UIApplication.shared.applicationState == .active else { return }
                 do {
                     let data = try await store.client(pc).picture(p)
-                    guard p.enabled, store.agent(pc.id) != nil, pendingShots.first == p,
+                    guard p.enabled, store.agent(pc.id) != nil, store.inbox.history.pendingShots.first == p,
                           UIApplication.shared.applicationState == .active else { return }
                     if await saveToPhotos(data) {
                         store.toast = "Screenshot saved to Photos"
@@ -177,12 +173,13 @@ extension PhoneSyncCenter {
                         store.saved(p.file, path: name)
                         store.toast = "Screenshot saved to the Inbox"
                     }
-                    if pendingShots.first == p { pendingShots.removeFirst() }
+                    store.finishShot(p.msg.id)
                 } catch {
-                    guard p.enabled else { return }
+                    guard p.enabled, store.inbox.history.pendingShots.first == p,
+                          UIApplication.shared.applicationState == .active else { return }
                     store.show(error, from: pc)
                     if (error as? APIError)?.kind == .badAnswer || (error as? APIError)?.status == 404 {
-                        if pendingShots.first == p { pendingShots.removeFirst() }
+                        store.finishShot(p.msg.id)
                         continue
                     }
                     shotFailure = error.localizedDescription

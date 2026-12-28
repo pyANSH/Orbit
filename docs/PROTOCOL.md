@@ -2714,7 +2714,9 @@ or JPEG (at most 25 MiB and 16 Mi pixels) for those iPhones for 15 minutes with 
 It sends each one the `pc_shot` reference below, with no second `share` or clipboard message. A picture
 actually copied by the OS still goes through 41. The iPhone fetches only from the paired sender, checks
 the size, type, dimensions and SHA-256 and saves to Photos with add access, or to Files with an Inbox entry
-if it can't add to Photos. Receive PC screenshots starts off under Clipboard sync and also requires Files.
+if it can't add to Photos. The protected Inbox file holds pending references without image bytes so
+the app can resume after a restart. Saving, expiry, unpairing or switching off clears the reference.
+Receive PC screenshots starts off under Clipboard sync and also requires Files.
 An absent flag means off, including for queued pictures when the phone reports an older build.
 
 ### 31.1 PC screenshots → phone (auto)
@@ -3780,10 +3782,15 @@ them first).
 
 ### 44.5 Message (the plaintext)
 
-JSON with short keys: `{v: 1, k: question|call|ring|link|text|file|alert|left_behind|notification, id, pc, pn, a, t, b?, cut?, o?, x?, r?, p?, e?, s, n?}` = version,
+JSON with short keys: `{v: 1, k: question|call|ring|link|text|file|alert|left_behind|notification, id, pc, pn, a, t, b?, cut?, o?, x?, r?, p?, e?, s, n?, f?}` = version,
 kind, agent message id (for `ring|link|text|file`: the id of the Msg the PC sent, and `b` = the URL, the text or the file name), PC device id, PC name, agent, title, body (cut to fit, `cut: true`; the full text is on the
 PC), options, allowText, call reason, priority call, expires (unix s), sent (unix s), ring number (calls). The
 phone answers with `POST /api/agent/messages/{id}/answer` on PC `pc` over Tailscale, as today (docs/NOTES.md 6).
+
+For a question or call, `f:true` marks a form (67). Older apps still get the first question's options and
+text flag. A form-aware iPhone ignores those fields, shows no answer buttons or Reply field, and opens the
+question on tap. A call omits the first question's answer choices and fallback instructions when spoken.
+Absent or false keeps the ordinary question behavior.
 
 The phone must check, before showing anything: `pc` is the PC of the pair whose address is `t` (a PC can't speak
 for another); `e` hasn't passed and `s` is neither in the future (beyond a few minutes of clock skew) nor older
@@ -3820,8 +3827,9 @@ message, so a later push replaces the shown one, but not linkable to the message
   a broadcast or a message for this iPhone and requires `notify` allowed. The agent limits each kind to
   three per minute per iPhone and expires it after 10 minutes, like the Inbox.
   - `alert` for this PC's device alerts (Msg `alert` without kind `app`).
-  - `notification` for this PC's app notifications (33, Msg `alert` of kind `app`) and non-live
-    `notification` messages from this PC. Phone notification mirrors stay out.
+  - `notification` for Agent, job and download alerts from Orbithread on this PC (33, Msg `alert` of
+    kind `app`). The receiver also accepts a non-live `notification` from the PC itself. Orbithread does
+    not mirror Windows or Mac notification centers or forward another phone's notifications as these alerts.
   - `left_behind` for an active `left_behind` (32), including one received over a paired route.
     Dismissals and snoozes produce no push.
   - The relay kind is always `alert`. The box carries the kind, Msg id, PC id and times, with an empty

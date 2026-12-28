@@ -40,6 +40,32 @@ final class ExtraPushTests: XCTestCase {
         }
     }
 
+    func testFormPushOpensWithoutPartialAnswers() throws {
+        for kind in ["question", "call"] {
+            var push = PushMessage(v: 1, k: kind, id: "q", pc: "pc", t: "Release plan",
+                                   b: "Legacy first question instructions", o: ["Ship", "Wait"], x: true, s: 1)
+            XCTAssertEqual(PushContent.of(push)?.options, ["Ship", "Wait"])
+            XCTAssertEqual(PushContent.of(push)?.allowText, true)
+            push.f = true
+            let decoded = try XCTUnwrap(PushRules.decode(JSONEncoder().encode(push)))
+            let content = try XCTUnwrap(PushContent.of(decoded))
+            XCTAssertTrue(content.options.isEmpty)
+            XCTAssertFalse(content.allowText)
+            XCTAssertEqual(content.category, "")
+            XCTAssertFalse(content.body.contains("Legacy"))
+            if kind == "call" {
+                let call = try XCTUnwrap(AgentCall(push: decoded))
+                let script = AgentCalls.script(call)
+                XCTAssertFalse(script.contains("You can answer"))
+                XCTAssertFalse(script.contains("Legacy"))
+                XCTAssertTrue(script.contains("Open Orbithread"))
+            }
+            push.o = nil
+            push.x = nil
+            XCTAssertEqual(PushContent.of(push)?.allowText, false)
+        }
+    }
+
     func testNoPhoneMirrorsOngoingProgressOrDismissals() {
         let now = Date()
         var inbox = InboxState()

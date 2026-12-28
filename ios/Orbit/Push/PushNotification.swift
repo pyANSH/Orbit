@@ -80,6 +80,7 @@ enum PushNotification {
     /// tap or a dismissal.
     static func answer(_ r: UNNotificationResponse, to p: PushContent) -> String? {
         if let t = r as? UNTextInputNotificationResponse {
+            guard p.allowText else { return nil }
             let s = t.userText.trimmingCharacters(in: .whitespacesAndNewlines)
             return s.isEmpty ? nil : s
         }

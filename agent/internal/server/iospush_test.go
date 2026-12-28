@@ -189,11 +189,26 @@ func TestIOSPush(t *testing.T) {
 	}
 	var m pushrelay.Message
 	json.Unmarshal(pt, &m)
-	if m.Kind != "question" || m.ID != q.ID || m.PC != "self1" || m.PCName != "Desk" || m.Agent != "Claude Code" ||
+	if m.Form || m.Kind != "question" || m.ID != q.ID || m.PC != "self1" || m.PCName != "Desk" || m.Agent != "Claude Code" ||
 		m.Title != "Roll back prod?" || m.Body != "The deploy broke checkout." || len(m.Options) != 2 || m.Expires != q.Expires.Unix() {
 		t.Fatalf("message: %+v", m)
 	}
 	relay.none(t) // one push: the Android phone got none
+
+	// A form keeps its first question for older apps. New apps open the whole form instead.
+	form := ask(`{"kind":"question","title":"Release plan","questions":[
+        {"question":"Ship today?","options":["Yes","No"]},{"question":"Which region?"}]}`)
+	for _, kind := range []string{"question", "call"} {
+		if kind == "call" {
+			e.srv.agentPush(kind, form)
+		}
+		p := relay.wait(t)
+		plain, err := pushrelay.Open(box, p.Kind, to, p.Box)
+		var got pushrelay.Message
+		if err != nil || json.Unmarshal(plain, &got) != nil || !got.Form || got.ID != form.ID || got.Kind != kind || len(got.Options) != 2 || !got.AllowText {
+			t.Fatalf("form %s: %+v, %v", kind, got, err)
+		}
+	}
 
 	// a call: one "call" push (not a question push too), even at the PC
 	idle = 10 * time.Second

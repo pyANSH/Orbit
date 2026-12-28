@@ -41,7 +41,6 @@ final class PhoneSyncCenter: NSObject, ObservableObject, PHPhotoLibraryChangeObs
     var incomingClip: Task<Void, Never>?
     var outgoingClip: Task<Void, Never>?
     var savingShots = false
-    var pendingShots: [SharedPicture] = []
     @Published var shotFailure: String?
 
     func imported(_ id: String) {
@@ -55,6 +54,12 @@ final class PhoneSyncCenter: NSObject, ObservableObject, PHPhotoLibraryChangeObs
         screenshotPC = UserDefaults.standard.string(forKey: "screenshotPC")
         super.init()
         Features.changed.append { [weak self] id in
+            if (id == "clipboard" || id == "files") && !Features.isOn(id) {
+                Task { @MainActor in
+                    self?.store?.clearPendingShots()
+                    self?.shotFailure = nil
+                }
+            }
             if id == "clipboard" {
                 Task { @MainActor in
                     self?.incomingClip?.cancel()
@@ -81,6 +86,7 @@ final class PhoneSyncCenter: NSObject, ObservableObject, PHPhotoLibraryChangeObs
     func tick(_ store: Store) async {
         self.store = store
         store.checkClipboard()
+        if store.inbox.history.pendingShots.isEmpty { shotFailure = nil }
         if shotFailure == nil { resumeShots(store) }
         await syncCalendar(force: false)
         startPhotos()

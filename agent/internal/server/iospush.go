@@ -211,7 +211,7 @@ func (s *Server) agentPush(kind string, m AgentMsg) {
 	}
 	cfg, now := s.cfg.Get(), s.now()
 	msg := pushrelay.Message{V: 1, Kind: kind, ID: m.ID, PC: cfg.ID, PCName: cfg.Name, Agent: m.Agent, Title: m.Title,
-		Body: m.Body, Options: m.Options, AllowText: m.AllowText, Reason: m.CallReason, Priority: m.Call == "priority",
+		Body: m.Body, Form: len(m.Questions) > 0, Options: m.Options, AllowText: m.AllowText, Reason: m.CallReason, Priority: m.Call == "priority",
 		Sent: now.Unix()}
 	ttl := 0
 	if !m.Expires.IsZero() {
