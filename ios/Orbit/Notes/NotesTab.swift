@@ -22,6 +22,8 @@ extension View {
             case .folder(let path): NotesFolderView(folder: path)
             case .note(let path): NoteView(path: path)
             case .search(let query): NotesSearchView(query: query)
+            case .collections(let kind): CollectionsPage(kind: kind)
+            case .collection(let kind, let item): CollectionPage(kind: kind, item: item)
             case .meetings: MeetingsView()
             case .meeting(let id): MeetingPage(id: id)
             }

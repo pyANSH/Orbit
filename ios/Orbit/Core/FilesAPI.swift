@@ -96,8 +96,8 @@ extension AgentClient {
     }
 
     /// The notes of folder `path` with their properties (a database's rows; any folder works), newest first.
-    func vaultQuery(_ path: String, limit: Int = 1000) async throws -> [VaultRow] {
-        let r: VaultQueryResult = try await send("POST", "/api/vault/query", body: VaultQueryRequest(path: path, limit: limit), retry: true)
+    func vaultQuery(_ path: String, text: String? = nil, limit: Int = 1000) async throws -> [VaultRow] {
+        let r: VaultQueryResult = try await send("POST", "/api/vault/query", body: VaultQueryRequest(text: text, path: path, limit: limit), retry: true)
         return r.rows?.items ?? []
     }
 

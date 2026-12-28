@@ -147,11 +147,13 @@ struct VaultAppendRequest: Codable {
 
 /// `POST /api/vault/query` (docs/NOTES.md 2): a folder's notes with their properties (Meetings reads its database so).
 struct VaultQueryRequest: Codable {
+    var text: String? = nil
     var path: String
     var limit: Int
 }
 
 struct VaultRow: Codable, Hashable {
+    var values: [String: JSONValue]? = nil
     var path: String
     var title: String?
     var props: [String: JSONValue]?

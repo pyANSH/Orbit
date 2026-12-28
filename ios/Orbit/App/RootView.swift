@@ -154,7 +154,7 @@ private extension MainTabs {
         switch page {
         case .note(let path): store.recents.add(.note(path))
         case .meeting(let id): store.recents.add(.meeting(id))
-        case .folder, .search, .meetings, nil: break
+        case .folder, .search, .meetings, .collections, .collection, nil: break
         }
     }
 }

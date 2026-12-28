@@ -102,6 +102,8 @@ struct NotesHome: View {
                 RowLabel("All notes and files", icon: "folder", detail: model.pc.map { "On \($0.name)" }) { RowChevron() }
             }
             .panelRow()
+            NotesLink(route: .collections(.databases)) { RowLabel("Databases", icon: "tablecells") { RowChevron() } }.panelRow()
+            NotesLink(route: .collections(.bases)) { RowLabel("Bases", icon: "rectangle.3.group") { RowChevron() } }.panelRow()
             if model.offersMeetings {
                 NotesLink(route: .meetings) { RowLabel("All meetings", icon: "person.2") { RowChevron() } }.panelRow()
             }

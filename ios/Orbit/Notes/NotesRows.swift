@@ -64,6 +64,14 @@ struct VaultFileRow: View {
     @State private var preview: URL?
 
     var body: some View {
+        if entry.path.lowercased().hasSuffix(".base") {
+            NotesLink(route: .collection(.bases, VaultCollection(path: entry.path))) {
+                RowLabel(entry.name, icon: "rectangle.3.group") { RowChevron() }
+            }
+        } else { fileRow }
+    }
+
+    private var fileRow: some View {
         Button { fetch { preview = $0 } } label: {
             RowLabel(entry.name, icon: Vault.isImage(entry.path) ? "photo" : "doc", detail: detail) {
                 if let progress { ProgressView(value: progress).frame(width: 60).padding(.trailing, 44) } else { Color.clear.frame(width: 44, height: 1) }
