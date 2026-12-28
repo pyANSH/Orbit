@@ -63,6 +63,7 @@ targets:
         # they speak HTTPS with a self-signed key that Orbit pins itself (PROTOCOL 20.1, Orbit/HomeNetwork.swift).
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
+        NSFaceIDUsageDescription: Orbithread uses Face ID to confirm the actions you lock.
         NSLocalNetworkUsageDescription: Orbithread talks to your own PCs and Macs over Tailscale or, with Home network on, over your Wi-Fi.
         CFBundleURLTypes:
           - CFBundleURLName: dev.orbit.pair
@@ -119,6 +120,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
+        NSFaceIDUsageDescription: Orbithread uses Face ID to confirm the actions you lock.
         NSLocalNetworkUsageDescription: Orbithread talks to your own PCs and Macs over Tailscale or, with Home network on, over your Wi-Fi.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension

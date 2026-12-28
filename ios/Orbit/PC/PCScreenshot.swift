@@ -56,7 +56,7 @@ struct PCScreenshot: View {
                 return
             }
             do {
-                let data = try await store.client(a).screenshot()
+                let data = try await ActionAuthentication.gate.screenshot(on: store.client(a))
                 guard !Task.isCancelled, case .waiting = shot else { return }
                 guard let image = UIImage(data: data) else {
                     shot = .failed("Couldn't read the screenshot from \(device.name).")

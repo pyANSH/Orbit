@@ -63,7 +63,7 @@ struct RootView: View {
         case .player: PlayerSheet()
         case .arrangeDevices: ArrangeDevicesView()
         case .screen(let id):
-            if let d = store.devices.first(where: { $0.id == id }) { PCScreenView(device: d) }
+            if let d = store.devices.first(where: { $0.id == id }) { ScreenAccess(device: d) }
         case .confirmPair(let link): ConfirmPairView(link: link)
         }
     }

@@ -37,6 +37,7 @@ struct SettingsView: View {
                 }
                 HomeNetworkSection(home: store.home)
                 Section {
+                    NavigationLink("Action lock") { ActionLockView() }
                     Button { showPermissions = true } label: { Label("Permissions and privacy", systemImage: "hand.raised") }
                 } header: {
                     Text("Privacy")

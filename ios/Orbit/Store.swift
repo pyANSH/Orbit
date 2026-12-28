@@ -94,7 +94,7 @@ final class Store: ObservableObject {
     @Published private(set) var checked = false
     private var checkedAt = Date.distantPast
     /// PC id → when it last answered (seconds since 1970).
-    private var seenAt: [String: Double] = [:]
+    private(set) var seenAt: [String: Double] = [:]
     /// An agent is calling and Orbit is open: AgentRingView. Its question, and the rings already heard.
     @Published var agentRing: AgentItem?
     private var rung = AgentCalls.Rung()
@@ -682,7 +682,7 @@ final class Store: ObservableObject {
     /// The actions this app offers for a device. PCs the iPhone isn't paired with get only wake (any paired PC
     /// sends the magic packet); everything else is what the device itself lists.
     func actions(for d: Device) -> [String] {
-        let list = Actions.buttons(for: d).filter { $0 != "wake" || d.isOnline || waker(of: d) != nil }
+        let list = Actions.buttons(for: d).filter { QuickMenu.enabled($0) && ($0 != "wake" || d.isOnline || waker(of: d) != nil) }
         if d.isAgent && !isPaired(d) { return list.filter { $0 == "wake" } }
         return list.filter { $0 != "cancel" || isPaired(d) }
     }
@@ -719,6 +719,7 @@ final class Store: ObservableObject {
         if value == nil { recents.add(.action(device: d.id, action: action)) }
         let (target, device) = r
         do {
+            try await ActionAuthentication.gate.authorize([action])
             let undo = delaySec == nil && device == nil && ActionTimes.undoable(action, on: d)
             let started = Date()
             var res = try await client(target).action(action, device: device, value: value,
@@ -779,7 +780,7 @@ final class Store: ObservableObject {
         recents.add(.scene(pc: a.id, id: s.scene.id))
         do {
             // A scene that powers a PC off was agreed to before this (Home asks), as this iPhone knew it.
-            try await client(a).runScene(s.scene.id, known: s.scene.steps, confirmed: s.scene.isDestructive)
+            try await ActionAuthentication.gate.runScene(s.scene, on: client(a), confirmed: s.scene.isDestructive)
             toast = "\(s.scene.name) started"
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         } catch {
