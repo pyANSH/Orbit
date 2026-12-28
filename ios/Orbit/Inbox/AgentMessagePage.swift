@@ -49,6 +49,7 @@ struct AgentMessageView: View {
         TimelineView(.periodic(from: .now, by: 5)) { t in
             PanelPage {
                 about
+                if !gone { AgentMessageLinks(item: item) }
                 if let c = msg.command, !c.isEmpty {
                     SectionHeading("It wants to run")
                     Panel { Text(c).font(.callout.monospaced()).textSelection(.enabled).padding(Metrics.margin) }

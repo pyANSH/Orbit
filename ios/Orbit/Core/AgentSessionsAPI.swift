@@ -219,3 +219,26 @@ extension LiveEvent {
         }
     }
 }
+
+struct AgentOpen: Codable, Hashable {
+    let kind: String?
+    var supported: Bool { kind == "t3code" }
+}
+
+struct AgentOpened: Decodable {
+    let ok: Bool
+    let text: String?
+    let locked: Bool?
+
+    func description(pc: String) -> String {
+        if let text, !text.isEmpty { return text }
+        if !ok { return "Could not open the session on \(pc)." }
+        return locked == true ? "Opens on \(pc) after you sign in." : "Opened on \(pc)."
+    }
+}
+
+extension AgentClient {
+    func openAgentMessage(_ id: String) async throws -> AgentOpened {
+        try await send("POST", "/api/agent/messages/\(Self.segment(id))/open", body: [String: String]())
+    }
+}

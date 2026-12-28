@@ -317,6 +317,9 @@ struct AgentMsg: Codable, Hashable, Identifiable {
     var questions: [AgentQuestion]?
     var details: String?
     var answers: [String]?
+    var session: String?
+    var note: String?
+    var open: AgentOpen?
 
     var isQuestion: Bool { kind == "question" }
     var isOpen: Bool { isQuestion && state == "open" }
