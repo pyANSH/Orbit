@@ -18,6 +18,11 @@ struct InboxView: View {
             ForEach(list.questions) { q in
                 Section { QuestionCard(item: q).panelRow() }
             }
+            if Features.isOn("agents"), filter == .everything || filter == .agents {
+                Section {
+                    NavigationLink { AgentSessionsView() } label: { RowLabel("Agent sessions", icon: "terminal") }.panelRow()
+                }
+            }
             gaps
             if list.isEmpty { empty }
             ForEach(list.days) { day in

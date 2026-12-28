@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import XCTest
+#if canImport(OrbitCore)
+@testable import OrbitCore
+#else
+@testable import Orbit
+#endif
+
+final class AgentSessionTests: XCTestCase {
+    private let page = #"{"session":{"id":"a/b","steps":[{},{"kind":"prompt"}]},"ended":true,"talk":{"can":true,"how":"resume"},"prompts":[null,{"id":"p","state":"waiting"},{"id":"q","state":"delivered","running":true}],"items":[{"id":"1","kind":"diff","title":"f","added":2},{"id":"2","kind":"diff","title":"g"},{"id":"3","kind":"diff","title":"f","removed":1},{"id":"4","kind":"reply"},{"id":"5","kind":"output","hidden":"secret","text":"hidden text"},{}]}"#
+
+    func testListSortsByStateAndDateAcrossPCs() throws {
+        let a = PairedAgent(id: "a", name: "A", host: "", port: 80)
+        let b = PairedAgent(id: "b", name: "B", host: "", port: 80)
+        let first = #"{"sessions":[false,{"id":"x","state":"working","updated":"2026-01-01T00:00:00Z"}],"ended":[{"id":"x"},{"id":"z"}]}"#
+        let second = #"{"sessions":[{"id":"x","state":"working","updated":"2026-01-02T00:00:00Z"},{"id":"y","state":"needs"}]}"#
+        let lists = try [first, second].map { try JSONDecoder().decode(SessionList.self, from: Data($0.utf8)) }
+        let groups = SessionRow.groups(["a": lists[0], "b": lists[1]], paired: [a, b])
+        XCTAssertEqual(groups.map(\.state), [.needs, .working, .ended])
+        XCTAssertEqual(groups.flatMap(\.rows).map(\.id), ["b/y", "b/x", "a/x", "a/z"])
+    }
+
+    func testContentAndPromptControls() async throws {
+        let t = FakeTransport([.success((200, page))])
+        let c = AgentClient(host: "100.64.0.1", port: 80, transport: t, tailscaleUp: { true })
+        let view = try await c.agentSession("a/b")
+        XCTAssertEqual(t.sent.first?.url?.absoluteString, "http://100.64.0.1:80/api/agent/sessions/a%2Fb")
+        XCTAssertEqual(view.session.steps?.items.count, 1)
+        XCTAssertEqual(view.changes.map(\.id), ["f", "g"])
+        XCTAssertEqual(view.changes.first?.summary, "+2 −1")
+        XCTAssertEqual(view.changes.first?.edits.map(\.id), ["1", "3"])
+        XCTAssertEqual(view.output.map(\.id), ["5", "4"])
+        XCTAssertFalse(view.output[0].body.contains("hidden text"))
+        XCTAssertEqual(view.prompts?.items.compactMap(\.stopLabel), ["Take back", "Stop"])
+        XCTAssertNil(SessionMessage(page: view, text: "   "))
+        XCTAssertNotNil(SessionMessage.problem(String(repeating: "e\u{301}", count: 4001)))
+    }
+
+    func testNoWriteRetryOnDrop() async throws {
+        let t = FakeTransport([.failure(URLError(.networkConnectionLost)), .success((200, #"{"ok":true}"#))])
+        let c = AgentClient(host: "100.64.0.1", port: 80, transport: t, tailscaleUp: { true })
+        let view = try JSONDecoder().decode(SessionPage.self, from: Data(page.utf8))
+        let m = try XCTUnwrap(SessionMessage(page: view, text: " Continue "))
+        XCTAssertTrue(m.resume)
+        XCTAssertEqual(m.text, "Continue")
+        do { _ = try await c.prompt(m); XCTFail("A dropped write must fail") } catch {}
+        XCTAssertEqual(t.count, 1)
+        try await c.stopPrompt("p")
+        XCTAssertEqual(t.sent.map(\.httpMethod), ["POST", "DELETE"])
+        XCTAssertEqual(t.sent.last?.url?.path, "/api/agent/prompts/p")
+    }
+
+    func testContentBlocksKeepLongLines() throws {
+        let body = "\n" + String(repeating: "long", count: 4100) + "\nend"
+        let data = try JSONEncoder().encode(["id": "o", "kind": "output", "text": body])
+        let blocks = try JSONDecoder().decode(SessionContent.self, from: data).blocks
+        XCTAssertEqual(blocks.joined(), body)
+        XCTAssertTrue(blocks.allSatisfy { $0.count <= 1024 })
+    }
+
+    func testSessionEventTargetsOnePage() {
+        let event = LiveEvent(kind: .agenttalk, data: Data(#"{"session":"a"}"#.utf8))
+        XCTAssertTrue(event.changesSession("a"))
+        XCTAssertFalse(event.changesSession("b"))
+    }
+}
