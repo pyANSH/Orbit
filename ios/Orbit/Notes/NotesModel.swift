@@ -64,11 +64,11 @@ final class NotesModel {
         Meetings.canOpen(meetingsOn: Features.isOn("meetings"), notesOn: Features.isOn("notes")) ? allMeetings : []
     }
 
-    /// Whether Notes leads to Meetings: also before the vault was read, when there were some last time.
+    /// A paired iPhone can record its first meeting even before the PC has answered.
     var offersMeetings: Bool {
         Meetings.offered(meetingsOn: Features.isOn("meetings"), notesOn: Features.isOn("notes"),
                          hasMeetings: !allMeetings.isEmpty || (!loaded && UserDefaults.standard.integer(forKey: Meetings.seenKey) > 0),
-                         pcRecords: Meetings.records(store?.devices ?? []))
+                         pcRecords: store?.agents.isEmpty == false || Meetings.records(store?.devices ?? []))
     }
 
     func ensureLoaded() async {

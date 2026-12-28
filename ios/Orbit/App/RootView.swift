@@ -21,6 +21,7 @@ struct RootView: View {
                 MainTabs()
             }
         }
+        .modifier(MeetingLifecycle())
         .modifier(PCControlsPresenter())
         .sheet(item: Binding(get: { router.presentedSheet }, set: { if $0 == nil { router.closed(shown) } }),
                onDismiss: { router.sheetOnScreen = false }) { sheet in
