@@ -3,7 +3,7 @@
 What changed in each Orbithread release (called Orbit up to 5.1.7). The same highlights show in the apps under **What's new**
 (`agent/web/ui/src/lib/shared/releases.json`); [docs/FEATURES.md](docs/FEATURES.md) lists everything Orbithread does.
 
-## Unreleased
+## 5.3.0
 
 Home: smart lights and plugs, cameras that record when something moves, and routines for them. It is off until
 you turn it on in Settings → Features. Your PC talks to the devices; your phone gets everything through your PC.

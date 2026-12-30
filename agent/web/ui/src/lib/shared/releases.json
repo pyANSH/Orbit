@@ -30,6 +30,18 @@
       {
         "icon": "list_checks",
         "text": "Which routines just ran, on the dashboard and the phone’s Home screen"
+      },
+      {
+        "icon": "laptop",
+        "text": "Agents’ messages show on the computer you used last, a laptop too; answer them there"
+      },
+      {
+        "icon": "monitor",
+        "text": "One Processing device for dictation, meetings and agents’ jobs, in Settings"
+      },
+      {
+        "icon": "phone",
+        "text": "iPhone: a new layout, and most of what only Android could do (needs iOS 26.1)"
       }
     ],
     "slides": [
