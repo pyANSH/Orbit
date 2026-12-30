@@ -259,7 +259,8 @@ stay one tap away. Nothing is ever answered by itself.
 Beyond `notify`, agents (through Orbithread's MCP server, docs/PROTOCOL.md 40) can:
 
 - **alert** — an important message (Markdown body, level info/success/warn/error): a toast, an island card with
-  Open, and with `devices: "all"` an alert on every paired device. The dashboard comes up over everything only with
+  Open, and with `devices: "all"` an alert on every paired phone and on the computer in use; the toast and card show here
+  only when this is that computer (docs/PRESENCE.md 5; the same for questions and reports). The dashboard comes up over everything only with
   "Open alerts and calls over everything" (off by default).
 - **question** — the same, with up to 6 answer buttons and/or a text box (`allowText`; always on without options).
   It never opens a window: an urgent sticky island card (the first two answers and Open) and a toast until it is
@@ -437,7 +438,7 @@ expired) or has gone unanswered for 90 seconds, the oldest waiting call rings. A
 waits the same way. Code: `agent/internal/server/agentbatch.go`.
 
 **Agents hear when the user steps away** (presence push; Settings → AI agents → *Tell agents when I step away*, on by
-default, config `agents.presencePushOff`). When this PC has had no input for 2 minutes, the next `tool_done` event of
+default, config `agents.presencePushOff`). When this PC and your other paired computers have had no input for 2 minutes, the next `tool_done` event of
 each session answers `presence` with a note for the agent ("the user stepped away from their PC at 14:02… group
 anything that can wait into one question"), and once more when the user is back. Each session hears each change
 once; a session that starts with the user at the PC hears nothing until they leave. The hook prints it where each
@@ -461,7 +462,7 @@ by an older Orbithread are brought to this shape when Orbithread starts (5.1).
 Once a day, at config `vault.digestAt` (`"HH:MM"` local time, default `08:00`; `"off"` = never), Orbithread reads the
 reports that reached `Agents/Reports/` in the last 24 hours and sends one summary: *"Daily digest: 4 reports, 2 need
 you"*. It is saved as `Agents/Digests/<YYYY-MM-DD>.md` (props `type: digest`, `reports`, `needs_you`, tag
-`agent-digest`) and posted to the agent inbox as a report from *Orbithread*, with an alert on every device; quiet hours,
+`agent-digest`) and posted to the agent inbox as a report from *Orbithread*, with an alert on your phones and the computer in use; quiet hours,
 a pause and gaming mode keep it in the inbox like any report. It lists **Needs you** first, then **Done**, newest
 first, each with a link to the report, who wrote it and the report's first line of prose (at most 20 per group).
 

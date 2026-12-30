@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -302,7 +303,52 @@ func (s *Server) deliver(m model.Msg, hop bool) { s.deliverFor(m, hop, 0) }
 
 // deliverFor is deliver with the time m waits in a phone's inbox (0 = by its type), here and at the agents it is
 // forwarded to.
-func (s *Server) deliverFor(m model.Msg, hop bool, ttl time.Duration) {
+func (s *Server) deliverFor(m model.Msg, hop bool, ttl time.Duration) { s.deliverTo(m, hop, ttl, true) }
+
+// sendToComputer sends m, which starts here, to every paired phone as send does, and to the paired computers of route
+// only: an agent's message for all devices goes to the computer in use, not to every one (computers.go). When none of
+// them takes it and route doesn't show it here already, lost shows it here: the message is never gone without a trace.
+// ask: what those computers need to answer it (askaway.go; nil: nothing); the phones don't get it.
+func (s *Server) sendToComputer(m model.Msg, route agentRoute, ask *model.AlertAsk, lost func()) {
+	s.seen.first(m.ID, s.now())
+	s.deliverTo(m, false, 0, false)
+	if len(route.to) == 0 || s.paused() || s.opt.Demo {
+		return
+	}
+	away := m
+	if ask != nil {
+		var b model.AlertBody
+		if json.Unmarshal(m.Body, &b) == nil {
+			b.Ask = ask
+			away.Body, _ = json.Marshal(b)
+		}
+	}
+	s.goBG(func() {
+		var took atomic.Bool
+		var wg sync.WaitGroup
+		for _, id := range route.to {
+			wg.Go(func() {
+				rec, paired := s.cfg.Get().Device(id)
+				d, ok := s.reg.Device(id)
+				if paired && rec.Agent() && ok && d.Online && s.forwardMsg(d, away, 0) {
+					if ask != nil {
+						s.askShown(ask.ID, id)
+					}
+					took.Store(true)
+					return
+				}
+				logf("agents: %s didn't take a message", cmp.Or(rec.Name, "a computer"))
+			})
+		}
+		wg.Wait()
+		if !took.Load() && !route.here {
+			lost()
+		}
+	})
+}
+
+// deliverTo is deliverFor; forward false: only here and to the phones, not to the other paired computers.
+func (s *Server) deliverTo(m model.Msg, hop bool, ttl time.Duration, forward bool) {
 	if s.paused() { // PROTOCOL 48: nothing goes out or is handled while Orbit is paused
 		return
 	}
@@ -364,7 +410,7 @@ func (s *Server) deliverFor(m model.Msg, hop bool, ttl time.Duration) {
 			s.inbox.pushFor(d.ID, m, now, ttl)
 		}
 	}
-	if hop || m.To == self || s.opt.Demo { // demo's paired agents are fake
+	if hop || !forward || m.To == self || s.opt.Demo { // demo's paired agents are fake
 		return
 	}
 	toAgent := byID[m.To].Source == "agent"
@@ -391,10 +437,10 @@ func withTarget(body json.RawMessage, target string) json.RawMessage {
 	return out
 }
 
-// forwardMsg relays to another agent once (X-Orbit-Hop: 1), with X-Orbit-TTL when ttl > 0; errors are ignored.
-func (s *Server) forwardMsg(dev model.Device, m model.Msg, ttl time.Duration) {
+// forwardMsg relays to another agent once (X-Orbit-Hop: 1), with X-Orbit-TTL when ttl > 0. false: it didn't take it.
+func (s *Server) forwardMsg(dev model.Device, m model.Msg, ttl time.Duration) bool {
 	if dev.Host == "" {
-		return
+		return false
 	}
 	port := cmp.Or(dev.Port, model.DefaultPort)
 	ctx, cancel := context.WithTimeout(context.Background(), fwdTimeout)
@@ -403,7 +449,7 @@ func (s *Server) forwardMsg(dev model.Device, m model.Msg, ttl time.Duration) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+net.JoinHostPort(dev.Host, strconv.Itoa(port))+"/api/msg",
 		bytes.NewReader(body))
 	if err != nil {
-		return
+		return false
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set(hopHeader, "1")
@@ -412,10 +458,11 @@ func (s *Server) forwardMsg(dev model.Device, m model.Msg, ttl time.Duration) {
 	}
 	resp, err := s.opt.Client.Do(req)
 	if err != nil {
-		return
+		return false
 	}
 	io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 	resp.Body.Close()
+	return resp.StatusCode/100 == 2
 }
 
 // ---- local handling ------------------------------------------------------------------------------------
@@ -549,7 +596,7 @@ func (s *Server) handle(m model.Msg) {
 		s.onLeftBehindMsg(m)
 	case model.MsgAlert:
 		var b model.AlertBody
-		if json.Unmarshal(m.Body, &b) == nil && (b.Title != "" || b.Text != "") {
+		if json.Unmarshal(m.Body, &b) == nil && !s.onAlertAsk(m, b.Ask, from) && (b.Title != "" || b.Text != "") {
 			s.notify(platform.Note{Device: from, Title: b.Title, Text: b.Text})
 		}
 	}

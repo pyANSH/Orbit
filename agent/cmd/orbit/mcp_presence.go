@@ -2,8 +2,8 @@
 
 package main
 
-// Presence tools of `Orbit mcp` (docs/PRESENCE.md): is the user at this computer, record the desk benchmark, and
-// reach_me, which picks the channel for the agent: on this screen when they're at the PC, a phone call when away.
+// Presence tools of `Orbit mcp` (docs/PRESENCE.md): is the user at one of their computers, record the desk benchmark, and
+// reach_me, which picks the channel for the agent: on the screen of the computer they're at, a phone call when away.
 
 import (
 	"context"
@@ -23,17 +23,17 @@ func init() {
 }
 
 var mcpPresenceTools = []map[string]any{
-	{"name": "presence", "description": "Is the user at this computer right now? Typing or using the mouse settles it; when the " +
-		"computer is idle Orbithread asks their phone (Wi-Fi signal against the benchmark taken next to the PC, Bluetooth reach, " +
+	{"name": "presence", "description": "Is the user at a computer right now, and at which one: this one or another of theirs (a laptop, " +
+		"another PC)? Typing or using the mouse settles it; when all of them are idle Orbithread asks their phone (Wi-Fi signal against the benchmark taken next to the PC, Bluetooth reach, " +
 		"home Wi-Fi). Takes up to 10 s while idle. reach_me already uses it.",
 		"inputSchema": schema(map[string]any{})},
 	{"name": "calibrate_presence", "description": "Record the desk benchmark: Orbithread's island asks the user to put their phone " +
 		"next to the PC and measures its Wi-Fi signal and Bluetooth reach for ~20 s. Run it when the user asks, or when presence " +
 		"says there's no benchmark and the user is at the PC.",
 		"inputSchema": schema(map[string]any{})},
-	{"name": "reach_me", "description": "Reach the user the right way, through Orbithread: if they're at this computer, a question shows " +
-		"as an urgent island card and notification here (and on their devices), no window; a message goes to the island plus a notification. If they're away from the " +
-		"PC, their phone rings: a question as a call (like call_me), a message alone as news, a normal call that Silent keeps quiet, " +
+	{"name": "reach_me", "description": "Reach the user the right way, through Orbithread: if they're at a computer, a question shows " +
+		"as an urgent island card and notification there (a notification when it's another computer than this one) and on their phones, no window; a message goes the same way. If they're away from their " +
+		"computers, their phone rings: a question as a call (like call_me), a message alone as news, a normal call that Silent keeps quiet, " +
 		"at most one every 30 minutes (more news arrives as a notification). Use it instead of only writing in the terminal whenever you " +
 		"need the user's input, a decision or approval, or to tell them a substantial task finished or failed. With a question it " +
 		"waits for the answer like ask. Orbithread limits calls; when nothing rings it still delivers the message or question as a " +
@@ -56,6 +56,29 @@ type presenceAnswer struct {
 	Reason     string `json:"reason"`
 	IdleSec    int    `json:"idleSec"`
 	Calibrated bool   `json:"calibrated"`
+	// the computer in use, this one or another (an older Orbithread doesn't tell)
+	ActiveComputer *struct {
+		Name string `json:"name"`
+		Kind string `json:"kind"`
+		Here bool   `json:"here"`
+	} `json:"activeComputer"`
+}
+
+// elsewhere: the user is at another of their computers.
+func (p presenceAnswer) elsewhere() bool {
+	return p.AtPC && p.ActiveComputer != nil && !p.ActiveComputer.Here
+}
+
+// at is the computer the user is at, in words.
+func (p presenceAnswer) at() string {
+	kind := "PC"
+	if a := p.ActiveComputer; a != nil && (a.Kind == "laptop" || a.Kind == "server") {
+		kind = a.Kind
+	}
+	if p.elsewhere() {
+		return "their " + kind + " “" + clip(p.ActiveComputer.Name, 60) + "”"
+	}
+	return "the " + kind
 }
 
 func (s *mcpServer) presenceNow(ctx context.Context, tool string) (presenceAnswer, error) {
@@ -79,7 +102,7 @@ func (s *mcpServer) presenceTool(ctx context.Context, _ json.RawMessage) (string
 	}
 	where := "away from the PC"
 	if p.AtPC {
-		where = "at the PC"
+		where = "at " + p.at()
 	}
 	sure := ""
 	if !p.Confident {
@@ -146,9 +169,11 @@ func (s *mcpServer) reachMe(ctx context.Context, raw json.RawMessage) (string, e
 			if err == nil && !shown {
 				return ans, nil
 			}
-			return fmt.Sprintf("User is at the PC (%s): asked on screen. %s", why, ans), err
+			return fmt.Sprintf("User is at %s (%s): asked on screen. %s", p.at(), why, ans), err
 		}
-		_, _, _ = s.orbit.island(ctx, s.title(""), s.title(a.Title), clip(a.Message, 160), 12)
+		if !p.elsewhere() { // the island is this computer's
+			_, _, _ = s.orbit.island(ctx, s.title(""), s.title(a.Title), clip(a.Message, 160), 12)
+		}
 		res, quiet, err := s.orbit.notify(ctx, s.title(""), s.title(a.Title), clip(a.Message, 300), "all")
 		if err != nil {
 			return "", err
@@ -156,10 +181,13 @@ func (s *mcpServer) reachMe(ctx context.Context, raw json.RawMessage) (string, e
 		if quiet {
 			return res, nil
 		}
-		if strings.HasPrefix(res, dndHere) {
-			return fmt.Sprintf("User is at the PC (%s): shown on the island. %s", why, res), nil
+		if p.elsewhere() {
+			return fmt.Sprintf("User is at %s (%s): notified there. %s", p.at(), why, res), nil
 		}
-		return fmt.Sprintf("User is at the PC (%s): shown on the island and notified. %s", why, res), nil
+		if strings.HasPrefix(res, dndHere) {
+			return fmt.Sprintf("User is at %s (%s): shown on the island. %s", p.at(), why, res), nil
+		}
+		return fmt.Sprintf("User is at %s (%s): shown on the island and notified. %s", p.at(), why, res), nil
 	}
 	q, opts := a.Question, a.Options
 	news := q == ""

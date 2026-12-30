@@ -23,7 +23,7 @@ import (
 // This computer's own model isn't loaded until it's needed.
 type workReader struct {
 	v    *voiceState
-	kind string // config.WorkDictation or WorkMeetings
+	kind string // config.WorkDictation, WorkMeetings or WorkPhoneMeetings (read as a meeting there, workAs)
 	// model is the speech model chosen here for this use ("" = the light one): a helper that has it reads with it, else
 	// with its own
 	model string
@@ -60,7 +60,7 @@ func (r *workReader) read(ctx context.Context, samples []float32, lang string) (
 	dev, plan := r.dev, r.plan
 	r.mu.Unlock()
 	ids := s.workCan(r.kind)
-	if plan != nil && s.cfg.Get().Voice.Work.Where(r.kind) == config.WorkAuto {
+	if plan != nil && s.cfg.Get().Voice.Work.Effective(r.kind) == config.WorkAuto {
 		ids = slices.DeleteFunc(slices.Clone(plan), func(id string) bool { p, _ := s.workKnown(id); return time.Now().Before(p.down) })
 	}
 	if dev != "" && slices.Contains(ids, dev) && ids[0] != dev && !s.workSwitch(r.kind, dev, ids[0]) { // stay with it
@@ -222,7 +222,7 @@ func (r *workReader) Close() {
 // here). Every stretch goes to the device that is best then; the recording stays on this computer, and what no device
 // answers for is read here.
 func (v *voiceState) workMeeting(c config.Voice) *workReader {
-	if v.s.opt.Demo || c.Work.Meetings == config.WorkHere {
+	if v.s.opt.Demo || c.Work.Effective(config.WorkMeetings) == config.WorkHere {
 		return nil
 	}
 	r := &workReader{v: v, kind: config.WorkMeetings, model: c.MeetSpeech(), use: useMeeting, lost: v.workMeetLost,
@@ -237,12 +237,13 @@ func (v *voiceState) workMeeting(c config.Voice) *workReader {
 }
 
 // workPass is workMeeting for a pass over a recording (voice_catchup.go): with the model the pass has, and here only
-// when nothing live needs the processor.
-func (v *voiceState) workPass(model string) *workReader {
-	if v.s.opt.Demo || v.s.cfg.Get().Voice.Work.Meetings == config.WorkHere {
+// when nothing live needs the processor. kind is config.WorkMeetings, or WorkPhoneMeetings for a recording a phone
+// sent (meet_phone.go): each goes where its own choice says.
+func (v *voiceState) workPass(model, kind string) *workReader {
+	if v.s.opt.Demo || v.s.cfg.Get().Voice.Work.Effective(kind) == config.WorkHere {
 		return nil
 	}
-	return &workReader{v: v, kind: config.WorkMeetings, model: model, use: useMeeting,
+	return &workReader{v: v, kind: kind, model: model, use: useMeeting,
 		local: func(ctx context.Context, eng voice.Transcriber, _ string, samples []float32) (text string, err error) {
 			if err := v.heavy.gate.enterBack(ctx, eng, !catchSide(eng), v.catchLive, v.catchSlots); err != nil {
 				return "", err

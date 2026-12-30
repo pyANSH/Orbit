@@ -69,9 +69,14 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 - **Cider on your Mac's island.** Songs played in Cider show with their cover, and pausing, skipping and seeking in
   Cider shows at once. Press *Connect* in Settings → Island and allow Orbithread in Cider to control it from the
   island, your phone and your other PCs. It needs Cider 4 or newer.
-- **Heavy work on your strongest PC.** Dictation, meetings and Claude's prompts can run on another of your PCs: one you
-  pick, or *Automatic*, which takes the strongest one that is free. Off until you choose it in Settings → Voice → *Heavy
-  work runs on* and allow it on the other PC (*Do heavy work for this device*). It goes over your home network or
+- **Agents' messages find the computer you're using.** Notifications, alerts, questions and reports from AI agents show on
+  the computer you used last, a laptop as well as a PC, and on your phones as before; the others stay quiet. When you
+  haven't touched any computer for 10 minutes, they go to your phones only. A question comes with
+  its answers: press one on the computer you're at. Update Orbithread on all your computers for it.
+- **One Processing device for all heavy work.** Dictation, meetings, Claude's prompts, agents' jobs and recordings from
+  your phone can run on another of your computers, a PC or a laptop: one you pick, or *Auto*, which takes the strongest
+  one that is free. Off until you choose it in Settings → *Processing device*, where *Advanced* lets each of them go its
+  own way, and allow it on the other PC (*Do heavy work for this device*). It goes over your home network or
   Tailscale only, the other PC keeps neither sound nor text, and when it can't be reached your PC does the work itself.
   Text for Claude still goes to Anthropic, whichever PC runs it; *Keep Claude out* stops that.
 - **Two Windows PCs: who may do what, and who does the work, in one place.** The other PC's page has *Permissions and
@@ -309,6 +314,7 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   "## Tasks" list as soon as it's done (`meeting_job_update` `tasks`), a task is ticked when every issue it names is
   fixed or skipped, and **Mark done** ticks them all. Only the box changes, so your own edits to the note stay. The
   agent's steps now say to report as it goes and always end with a final done or partial update.
+- **No scrollbar over another PC's screen.** The screen viewer showed one on its right edge. It still pans.
 - **Home header in a narrow window.** When the row of buttons doesn't fit beside the PC's name and "Live", it goes
   under them starting at the left, not pushed to the right.
 - **Meetings list: a meeting's length no longer runs over "Recording now".** "under a minute" was wider than its

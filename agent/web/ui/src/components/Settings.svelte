@@ -25,6 +25,7 @@
   import CommandsSettings from './CommandsSettings.svelte'; // Commands: saved commands a phone can run (PROTOCOL 57)
   import VoiceSettings from './VoiceSettings.svelte'; // voice commands (PROTOCOL 49)
   import MeetingSettings from './MeetingSettings.svelte';
+  import ProcessingDevice from './ProcessingDevice.svelte'; // where heavy work runs (PROTOCOL 61)
   import FilesSettings from './FilesSettings.svelte'; // where files are saved
   import KeySettings from './KeySettings.svelte'; // every keyboard shortcut
   import PcLook from './PcLook.svelte'; // how this computer looks on other devices
@@ -334,11 +335,13 @@
   });
 
   // a row of a part that is off opens its feature's page at the part's switch (lib/settings.ts offPlace)
+  let goal = $state(''); // the row asked for, for a page that keeps some folded away (ProcessingDevice)
   function go(id: string, anchor = '') {
     const it = anchor ? allItems.find((i) => i.anchor === anchor) : undefined;
     if (it && itemOff(it, off)) ({ page: id, anchor } = offPlace(it.feat!, here));
     const from = cat;
     cat = id;
+    goal = anchor;
     tick().then(async () => {
       applyNow();
       let el = anchor && anchor !== id ? document.getElementById(`s-${anchor}`) : null;
@@ -582,6 +585,7 @@
   {:else if k === 'NotesSettings'}<NotesSettings />
   {:else if k === 'AgentSettings'}<AgentSettings />
   {:else if k === 'connections'}{@render connections()}
+  {:else if k === 'ProcessingDevice'}<ProcessingDevice {goal} />
   {:else if k === 'VoiceSettings'}<VoiceSettings /><!-- voice commands (PROTOCOL 49) -->
   {:else if k === 'MeetingSettings'}<MeetingSettings />
   {:else if k === 'CodingSettings'}<CodingSettings /><!-- Coding mode (PROTOCOL 53) -->

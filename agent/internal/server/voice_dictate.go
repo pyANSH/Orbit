@@ -617,7 +617,7 @@ func (v *voiceState) dictLoad(m *dictModels, c config.Voice) error {
 func (v *voiceState) dictAway(m *dictModels, c config.Voice, model string) bool {
 	ids := v.s.workCan(config.WorkDictation)
 	if len(ids) == 0 {
-		if c.Work.Dictation == config.WorkAuto {
+		if c.Work.Effective(config.WorkDictation) == config.WorkAuto {
 			v.s.workRan(config.WorkDictation, "", 0, "")
 		}
 		if m.far != nil {

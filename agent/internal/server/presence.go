@@ -9,7 +9,8 @@ package server
 // the benchmark's band (weaker or stronger) means away; a matching phone means at the desk, unless the PC has been
 // idle so long that the phone was probably left there. Agents use it to choose between a quiet notification on this
 // screen and ringing the phone (MCP reach_me). Every inbox poll also carries the phone's signal, the fallback when
-// the phone doesn't answer a probe.
+// the phone doesn't answer a probe. Before any of that, the user's other computers (a laptop, another PC) are asked
+// how long they've been idle (computers.go): when one of them had input more recently, the user is at that computer.
 
 import (
 	"context"
@@ -21,6 +22,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -158,7 +160,17 @@ type Presence struct {
 	IdleSec    int            `json:"idleSec"`
 	Calibrated bool           `json:"calibrated"`
 	Phone      *PresencePhone `json:"phone,omitempty"`
+	// ActiveComputer is the computer with the most recent input (this one, a laptop, another PC); none had any for
+	// presenceIdleOnly: nil
+	ActiveComputer *ActiveComputer `json:"activeComputer,omitempty"`
+	unsure         []string        // computers that can't tell, while none is known to be in use (agentRoute)
 }
+
+// Elsewhere: the user is at another of their computers, not this one.
+func (p Presence) Elsewhere() bool { return p.ActiveComputer != nil && !p.ActiveComputer.Here }
+
+// AtThisPC: the user is at this computer (and not at another one).
+func (p Presence) AtThisPC() bool { return p.AtPC && !p.Elsewhere() }
 
 type PresencePhone struct {
 	Name     string   `json:"name,omitempty"`
@@ -391,11 +403,62 @@ func (s *Server) calibrate(ctx context.Context) (map[string]any, error) {
 	return saved, nil
 }
 
-// presence decides whether the user is at this PC now. While idle it probes the benchmarked phone (≤ 10 s).
+// presence decides whether the user is at one of their computers now, and at which (activeComputer): another computer
+// with more recent input settles it (≤ computersWait), else this one decides (presenceHere).
 func (s *Server) presence(ctx context.Context) Presence {
+	a, unsure := s.lastUsedWithin(ctx, computersFresh)
+	if a != nil && !a.Here {
+		p, unlock := s.presenceLocked()
+		calibrated := len(p.desk) > 0
+		unlock()
+		return decideElsewhere(*a, s.userIdle(), calibrated)
+	}
+	out := s.presenceHere(ctx)
+	desk := &s.computers().desk
+	switch {
+	case !out.AtPC:
+		if desk.Swap(0) != 0 { // the phone left since: a may be this computer only because it lay here
+			a, unsure = s.lastUsedWithin(ctx, computersFresh)
+		}
+	case out.IdleSec >= int(presenceIdleOnly/time.Second): // the phone alone tells it: messages show here too (lastUsedWithin)
+		desk.Store(time.Now().UnixNano())
+		a, unsure = s.selfInUse(), nil
+	}
+	out.ActiveComputer, out.unsure = a, unsure
+	return out
+}
+
+// decideElsewhere is presence while another computer (a) is the one in use (docs/PRESENCE.md 5); idle is this one's.
+func decideElsewhere(a ActiveComputer, idle time.Duration, calibrated bool) Presence {
+	return Presence{AtPC: true, Confident: true, IdleSec: int(idle / time.Second), Calibrated: calibrated, ActiveComputer: &a,
+		Reason: fmt.Sprintf("Using their %s %q (last input %s ago), not this computer.", computerWord(a.Kind), a.Name,
+			idleWords(time.Duration(a.IdleSec)*time.Second))}
+}
+
+// hereWords is decidePresence's reason on a computer that isn't a PC: a laptop is called a laptop.
+func hereWords(reason, kind string) string {
+	if w := computerWord(kind); w != "PC" {
+		return strings.ReplaceAll(reason, "PC", w)
+	}
+	return reason
+}
+
+// idleWords is an idle time as a reason says it.
+func idleWords(idle time.Duration) string {
+	if idle < time.Minute {
+		return idle.Round(time.Second).String()
+	}
+	return idle.Round(time.Minute).String()
+}
+
+// presenceHere decides whether the user is at this computer now, whatever the others say. While idle it probes the
+// benchmarked phone (≤ 10 s).
+func (s *Server) presenceHere(ctx context.Context) Presence {
 	idle := s.userIdle()
 	if idle < presenceTyping {
-		return decidePresence(idle, nil, nil, s.now())
+		out := decidePresence(idle, nil, nil, s.now())
+		out.Reason = hereWords(out.Reason, s.cfg.Get().Kind)
+		return out
 	}
 	p, unlock := s.presenceLocked()
 	var id string
@@ -431,6 +494,7 @@ func (s *Server) presence(ctx context.Context) Presence {
 		ph = last
 	}
 	out := decidePresence(idle, ph, desk, s.now())
+	out.Reason = hereWords(out.Reason, s.cfg.Get().Kind)
 	if out.Phone != nil && s.reg != nil {
 		if d, ok := s.reg.Device(id); ok {
 			out.Phone.Name = d.Name
@@ -442,10 +506,7 @@ func (s *Server) presence(ctx context.Context) Presence {
 // decidePresence is the rule (docs/PRESENCE.md 2); ph and desk may be nil.
 func decidePresence(idle time.Duration, ph *phoneReading, desk *deskPrint, now time.Time) Presence {
 	out := Presence{IdleSec: int(idle / time.Second), Calibrated: desk != nil}
-	idleText := idle.Round(time.Minute).String()
-	if idle < time.Minute {
-		idleText = idle.Round(time.Second).String()
-	}
+	idleText := idleWords(idle)
 	if ph != nil {
 		out.Phone = &PresencePhone{AgeSec: int(now.Sub(ph.At) / time.Second), Wifi: ph.Wifi, Dbm: math.Round(ph.Dbm*10) / 10,
 			BT: ph.BT, BLE: ph.BLE, ScreenOn: ph.Screen, Probed: ph.Probe}

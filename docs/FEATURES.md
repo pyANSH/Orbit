@@ -277,16 +277,16 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   later, or *Show the island in screen shares* on): no words, transcript or answers. The recording's consent card stays.
 - **Answers for all ages.** Claude is told to keep violence, sexual content, offensive language and drugs out of what it
   writes. Dictations and transcripts keep exactly what people said.
-- **Heavy work on another of your PCs** (off by default; Settings → Voice → *Heavy work runs on*). Dictation, meetings and
-  Claude's prompts can each run on this PC, on a paired PC you pick, or on *Automatic*: the strongest one that is free, by
-  measured speed, load, battery and connection. You can change the order and leave PCs out. The other PC must allow *Do
-  heavy work for this device*. Over your home network or Tailscale only; it deletes the sound and text when the job ends.
-  If it's off, slow or lost, this PC does the work and no words are lost. *Keep Claude out* stops everything that would
-  go to Claude ([PROTOCOL.md](PROTOCOL.md) 61).
+- **One Processing device for heavy work** (this computer by default; Settings → *Processing device*). Voice, dictation,
+  meetings, Claude's prompts, agents' jobs and recordings from your phone run on this computer, on a paired PC or laptop
+  you pick, or on *Auto (fastest reachable)*: the strongest one that is free, by measured speed, load, battery and
+  connection. Under *Advanced* each kind can have its own choice, you can change Auto's order and leave computers out, and
+  *Keep Claude out* stops everything that would go to Claude. The other computer must allow *Do heavy work for this
+  device*. Over your home network or Tailscale only; it deletes the sound and text when the job ends. If it's off, slow or
+  lost, this one does the work and no words are lost ([PROTOCOL.md](PROTOCOL.md) 61).
 - **Permissions and work, on another Windows PC's page** (between two Windows PCs). What that PC may do here, changed in
   place; what this PC may do there, with *Ask … to allow*, which shows the question on that PC for someone there to
-  answer; and which device does dictation, meetings and Claude's prompts. Voice and Meetings show the choice and link
-  there. A refusal names the PC and the permission, and offers to ask ([PROTOCOL.md](PROTOCOL.md) 65).
+  answer; and a way to *Processing device* in Settings, where you choose which device does the work. A refusal names the PC and the permission, and offers to ask ([PROTOCOL.md](PROTOCOL.md) 65).
 - **A model for each use.** Ask Claude, meetings, what Orbithread doesn't know and Dictation's cleanup each have their own
   Claude model (the quick ones default to the fastest, meetings keep the one you had). Meetings can be read by another
   speech model than commands, loaded only while a meeting is listened to, and so can Dictation (*Same as for commands*
@@ -618,8 +618,8 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   `ask`, `get_answer`, `report`, `call_me`, `presence`, `calibrate_presence`, `reach_me`, `usage`, `notifications`, `coding_mode`, `power_hogs`, `kill_process`, `pc_jobs`, `pc_job_run`, `pc_job_check`, `device_look`, `set_device_look`, and the Notes tools
   (`notes_*`, `db_*`, `files_put`, `files_get`, `checklist`). The first use asks you to Allow "Orbithread MCP" once; Settings → AI agents →
   *Orbithread MCP connection* shows it connected, with Revoke ([PROTOCOL.md](PROTOCOL.md) 40) [PC]
-- Agents' jobs on your strongest PC (`pc_jobs`, `pc_job_run`, `pc_job_check`): an agent starts a test suite or build on
-  another of your PCs, reads its output while it runs and can stop it. Only commands you saved there and marked for
+- Agents' jobs on another of your PCs (`pc_jobs`, `pc_job_run`, `pc_job_check`): an agent starts a test suite or build on
+  the one it names, else your Processing device, else the strongest that has the command, reads its output while it runs and can stop it. Only commands you saved there and marked for
   agents, in the project folder you chose; the PC needs the permission *Run its agents' jobs here*. Both are off until
   you turn them on. *Get the newest code first* runs `git pull --ff-only` before it. No files are sent; a job whose PC
   is lost is reported and never started again by itself ([PROTOCOL.md](PROTOCOL.md) 64) [PC]
@@ -650,8 +650,8 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   headset (or the speaker), with an offline voice only. Speak your answer, then say "yes, send" or tap; approving a
   command or a file edit always takes a tap. Settings → AI agents → Read questions aloud turns it off
   ([PROTOCOL 40.1](PROTOCOL.md)) [Android]
-- `orbit hook`: Claude Code hooks without MCP. A short status when Claude finishes or needs you (island at the PC,
-  phone when away), and tool permission prompts as Allow / Deny / Terminal on the island or a question on your phone;
+- `orbit hook`: Claude Code hooks without MCP. A short status when Claude finishes or needs you (island at this computer,
+  else your phones and the computer you're using), and tool permission prompts as Allow / Deny / Terminal on the island or a question on your phone;
   no answer in time = Claude asks in its terminal (Orbithread never allows by itself). Answering a tool prompt from
   another device needs its "Approve what AI agents ask to run" permission (phones allow, PCs ask first by default).
   `orbit hook install claude
@@ -693,7 +693,9 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
 - Gaming mode: by hand for a few hours, or by itself during full-screen games (Windows; on a Mac, an app of the
   Games category or from Steam covering a display). Agents stay quiet and only
   a call rings your phone; "Priority calls get through quiet time" off = nothing rings [PC]
-- Presence: whether you are at the PC, from input and your phone's Wi-Fi and Bluetooth reach [PC]
+- Presence: whether you are at a computer and at which one, from the input on each paired computer and your phone's Wi-Fi
+  and Bluetooth reach. Agents' messages show on the computer you used last (PC, laptop or server) and on your phones;
+  after 10 minutes without input anywhere, on the phones ([PRESENCE.md](PRESENCE.md) 5) [PC]
 - iPhone push (Labs, preview, off by default): questions while you're away and calls go to a paired iPhone through
   a push relay, end-to-end encrypted ([PROTOCOL 44](PROTOCOL.md), [spikes/IOS-PUSH.md](spikes/IOS-PUSH.md)). The
   iPhone side is built (`ios/Orbit/Push`, `ios/OrbitPush`; Settings → Features → Notifications while closed) [PC]

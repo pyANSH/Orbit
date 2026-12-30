@@ -361,7 +361,7 @@ func (s *Server) workLookAll(ctx context.Context) {
 		a.mu.Unlock()
 		c := s.cfg.Get().Voice
 		for _, kind := range workKindsOn { // how fast this one is, once
-			if m := workModelFor(c, kind); kind != config.WorkPrompts && c.Work.Where(kind) == config.WorkAuto && m != config.SpeechLight {
+			if m := workModelFor(c, kind); kind != config.WorkPrompts && kind != config.WorkJobs && c.Work.Effective(kind) == config.WorkAuto && m != config.SpeechLight {
 				s.workMeasure(m)
 			}
 		}
@@ -454,15 +454,16 @@ func (s *Server) workRan(kind, id string, ms int, why string) {
 	a.last[kind] = workLast{Device: id, Name: name, At: s.opt.Now().UTC(), Ms: ms, Why: why}
 }
 
-// workCan lists the devices to ask for kind now, the one to try first in front (none: it's done here). One chosen by hand is the only one:
-// the person didn't choose the others.
+// workCan lists the devices to ask for kind now, the one to try first in front (none: it's done here). Where kind runs
+// is the Processing device, or kind's own choice (config.VoiceWork.Effective). One chosen by hand is the only one: the
+// person didn't choose the others.
 func (s *Server) workCan(kind string) []string {
-	where := s.cfg.Get().Voice.Work.Where(kind)
+	where := s.cfg.Get().Voice.Work.Effective(kind)
 	if where == config.WorkHere || s.opt.Demo {
 		return nil
 	}
 	if where == config.WorkAuto {
-		return s.workAuto(kind)
+		return s.workAuto(workAs(kind))
 	}
 	a := s.workAsks()
 	a.mu.Lock()
@@ -493,12 +494,20 @@ func (s *Server) workWarm(id, model, lang, kind string) error {
 	return s.workDo(ctx, http.MethodPost, id, workPath+"/ready"+workQuery(model, lang, kind), "", []byte{}, 0, nil)
 }
 
+// workAs is the kind a device is asked for: a phone's recording is read as a meeting.
+func workAs(kind string) string {
+	if kind == config.WorkPhoneMeetings {
+		return config.WorkMeetings
+	}
+	return kind
+}
+
 // workRead has device id read samples.
 func (s *Server) workRead(ctx context.Context, id, model, lang, kind string, samples []float32) (workReading, error) {
 	pcm := workPCM(samples)
 	defer clear(pcm)
 	var out workReading
-	err := s.workDo(ctx, http.MethodPost, id, workPath+"/read"+workQuery(model, lang, kind), "application/octet-stream", pcm, workAnswer, &out)
+	err := s.workDo(ctx, http.MethodPost, id, workPath+"/read"+workQuery(model, lang, workAs(kind)), "application/octet-stream", pcm, workAnswer, &out)
 	return out, err
 }
 
@@ -531,7 +540,7 @@ func workWait(p workPeer, kind, model string, n int) time.Duration {
 	if time.Since(p.used) > workKeep-time.Minute {
 		d += workColdWait
 	}
-	if kind == config.WorkMeetings { // nobody waits for it: it may stand behind the device's own work
+	if workAs(kind) == config.WorkMeetings { // nobody waits for it: it may stand behind the device's own work
 		d = 2*d + 10*time.Second
 	}
 	return min(max(3*time.Second, d)+p.rtt, 60*time.Second)

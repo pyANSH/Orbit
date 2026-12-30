@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { ASK_WAIT, accessLine, accessOf, askAccess, askedText, bothWindows, canAsk, getAccess, noteRefusal, refusalIn, refusalOf, thereRows, waitFor } from '../src/lib/access';
 import { api } from '../src/lib/api';
 import { PERM_TEXT, permRows } from '../src/lib/perms';
-import { deviceLine, whereText, workOf, workPlace } from '../src/lib/work';
+import { canAskIt, deviceLine, whereText, workOf } from '../src/lib/work';
 
 const pc = (os: string, o = {}) => ({ os, agent: true, source: 'report', ...o });
 const all = (v: string) => Object.fromEntries(Object.keys(PERM_TEXT).map((p) => [p, v]));
@@ -95,11 +95,15 @@ describe('refusals', () => {
 
 describe('where work is done', () => {
   const w = (os: string, where = '') => workOf({ auto: true, kinds: [{ id: 'dictation', where }], devices: [{ id: 'd1', name: 'Desk', os, known: true, can: [], why: 'heavy work isn’t allowed there' }] })!;
-  test('chosen on a Windows PC’s page, else in Voice', () => {
-    expect(workPlace(w('windows'), true, () => pc('windows'))).toBe('d1');
-    expect(workPlace(w('darwin'), true, () => pc('darwin'))).toBe('');
-    expect(workPlace(w('windows'), false, () => pc('windows'))).toBe('');
-    expect(workPlace(w('windows'), true, () => undefined)).toBe(''); // no page to go to
+  // the choice itself is in Settings → Processing device; only a Windows PC that refuses can be asked, on its page here
+  test('a PC that refuses can be asked only between two Windows PCs', () => {
+    const d = (os: string) => w(os).devices[0];
+    expect(canAskIt(d('windows'), true, pc('windows'))).toBe(true);
+    expect(canAskIt(d('darwin'), true, pc('darwin'))).toBe(false);
+    expect(canAskIt(d('windows'), false, pc('windows'))).toBe(false);
+    expect(canAskIt(d('windows'), true, undefined)).toBe(false); // no page to go to
+    expect(canAskIt({ ...d('windows'), why: 'off or away' }, true, pc('windows'))).toBe(false);
+    expect(canAskIt({ ...d('windows'), can: ['jobs'] }, true, pc('windows'))).toBe(false);
   });
   test('the choice in words', () => {
     const say = (where: string) => { const x = w('windows', where); return whereText(x, x.kinds[0], 'this PC'); };
