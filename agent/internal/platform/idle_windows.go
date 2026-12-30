@@ -23,3 +23,6 @@ func UserIdle() time.Duration {
 	now, _, _ := procGetTickCount.Call()
 	return time.Duration(uint32(now)-li.Time) * time.Millisecond
 }
+
+// IdleKnown: UserIdle can tell here.
+func IdleKnown() bool { return true }

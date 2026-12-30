@@ -178,6 +178,7 @@ type pairResponse struct {
 	Token     string `json:"token"`
 	AgentID   string `json:"agentId"`
 	AgentName string `json:"agentName"`
+	AgentKind string `json:"agentKind,omitempty"` // pc | laptop | server (older agents: none, taken for a PC)
 }
 
 func validToken(t string) bool {
@@ -298,7 +299,7 @@ func (s *Server) postPair(w http.ResponseWriter, r *http.Request) {
 	if dev.Agent() && s.reg != nil {
 		go s.reg.RefreshNow(context.Background())
 	}
-	writeJSON(w, http.StatusOK, pairResponse{Token: tok, AgentID: cfg.ID, AgentName: cfg.Name})
+	writeJSON(w, http.StatusOK, pairResponse{Token: tok, AgentID: cfg.ID, AgentName: cfg.Name, AgentKind: cfg.Kind})
 }
 
 // validDeviceID: a device id is [A-Za-z0-9_-]{1,64} (PROTOCOL 19.2): Android "android-<hex>", agents 16 hex

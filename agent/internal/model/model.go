@@ -735,6 +735,20 @@ type ShareBody struct {
 	Total  int64  `json:"total,omitempty"` // a folder send's bytes in all (a phone asks before a big one)
 }
 
+// AlertAsk is a question in an alert: what the computer showing it needs to answer it on the one that sent it.
+type AlertAsk struct {
+	ID        string          `json:"id"`
+	Agent     string          `json:"agent,omitempty"`
+	Questions []AlertQuestion `json:"questions,omitempty"` // one, or a form's in order
+	Until     int64           `json:"until,omitempty"`     // Unix ms: open until then
+	Done      bool            `json:"done,omitempty"`      // closed: take its card away (nothing else is set)
+}
+
+type AlertQuestion struct {
+	Question string   `json:"question"`
+	Options  []string `json:"options,omitempty"`
+}
+
 type AlertBody struct {
 	Title    string `json:"title"`
 	Text     string `json:"text,omitempty"`
@@ -750,6 +764,8 @@ type AlertBody struct {
 	// Camera: a Home camera on DeviceID (a PC) the alert opens when tapped (PROTOCOL 54), live view from
 	// GET /api/home/cameras/{id}/live. Older phones ignore it.
 	Camera string `json:"camera,omitempty"`
+	// Ask: an agent's question another computer can answer (PROTOCOL 40). Only computers get it.
+	Ask *AlertAsk `json:"ask,omitempty"`
 	// Open: the AI agent's chat to go back to ("Open in T3 Code", PROTOCOL 42.6): the phone shows Label as a button
 	// and asks DeviceID to open it (POST /api/agent/open with kind, env, thread). Older phones ignore it.
 	Open *AgentOpen `json:"open,omitempty"`

@@ -48,6 +48,7 @@ export const CATS: SettingsCat[] = [
   { id: 'notes', label: 'Notes', icon: 'note', group: 'more', words: 'vault obsidian markdown files databases' },
   { id: 'ai', label: 'AI agents', icon: 'sparkles', group: 'more', words: 'mcp claude codex ai' },
   { id: 'conn', label: 'Connections', icon: 'wifi', group: 'devices', words: 'network' },
+  { id: 'work', label: 'Processing device', icon: 'server', group: 'devices', words: 'heavy work' }, // PROTOCOL 61
   { id: 'integrations', label: 'Integrations', icon: 'puzzle', group: 'more', words: 'developer voice speech microphone' },
   { id: 'about', label: 'About', icon: 'help', group: 'end', words: 'version' },
 ];
@@ -180,14 +181,16 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'conn', label: 'Away from home', anchor: 'c-ts', words: 'tailscale vpn tailnet anywhere remote outside' },
     { cat: 'conn', label: 'Bluetooth', anchor: 'c-bt', words: 'bluetooth rfcomm nearby offline' },
     { cat: 'conn', label: 'Is this your home network?', anchor: 'c-trust', words: 'lan wifi trusted home trust this network' },
+    // the one place for where heavy work runs (PROTOCOL 61, components/ProcessingDevice.svelte): no feature's row, so every
+    // computer has it whatever is on
+    { cat: 'work', label: 'Processing device', anchor: 'voice-work', words: 'processing device heavy work runs on another computer this pc laptop server offload remote voice dictation meetings claude prompts agent jobs phone meeting recordings speech model strongest fastest automatic auto helper tailscale home network' },
+    { cat: 'work', label: 'Keep Claude out', anchor: 'voice-work-claude', words: 'claude anthropic private privacy local only no ai cleanup answers notes heavy work processing device advanced' },
     { cat: 'integrations', label: 'Voice commands', anchor: 'voice', words: 'voice speech orbit say talk microphone mic wake word hey assistant offline listen listening live on demand speech model parakeet whisper download memory', feat: 'voice', always: true },
     { cat: 'integrations', label: 'Microphone for voice commands', anchor: 'voice-mic', words: 'mic microphone headset earbuds voice automatic', feat: 'voice', always: true },
     { cat: 'integrations', label: 'Languages you speak', anchor: 'voice-language', words: 'language languages hindi english hinglish mixed devanagari multilingual speech whisper claude question dictation voice', feat: 'voice', always: true },
     { cat: 'integrations', label: 'Dictation', anchor: 'voice-dictate', words: 'dictation dictate type typing speech to text model', feat: 'dictation', always: true },
     ...(names.has('meetings') ? [{ cat: 'integrations', label: 'Listen to meetings', anchor: 'voice-use-meet', words: 'meeting meetings listen speech model whisper parakeet transcript', feat: 'voice', always: true },
       { cat: 'integrations', label: 'Listen to meetings and record them', anchor: 'voice-record-on', words: 'record recording meeting audio notes notetaker minutes summary action items', feat: 'voice', always: true }] : []),
-    { cat: 'integrations', label: 'Heavy work runs on', anchor: 'voice-work', words: 'heavy work another device computer pc server offload remote dictation meetings speech model strongest automatic helper', feat: 'voice', always: true },
-    { cat: 'integrations', label: 'Keep Claude out', anchor: 'voice-work-claude', words: 'claude anthropic private privacy local only no ai cleanup answers notes heavy work', feat: 'voice', always: true },
     { cat: 'integrations', label: 'Your words', anchor: 'voice-dictate-words', words: 'dictation dictate words names spelling correction vocabulary', feat: 'dictation' },
     { cat: 'integrations', label: 'Ask Claude', anchor: 'voice-claude', words: 'claude code ai assistant question ask answer voice anthropic quick search resume terminal', feat: 'claude', always: true },
     { cat: 'integrations', label: 'Where Claude Code runs', anchor: 'voice-claude-where', words: 'claude code wsl linux ubuntu windows subsystem runs place', feat: 'claude' },
@@ -426,6 +429,7 @@ export const PARTS: SettingsPart[] = [
   { cat: 'notes', key: 'NotesSettings', feats: ['notes'] },
   { cat: 'ai', key: 'AgentSettings', feats: ['agents'] },
   { cat: 'conn', key: 'connections', feats: [''] },
+  { cat: 'work', key: 'ProcessingDevice', feats: [''] },
   { cat: 'integrations', key: 'VoiceSettings', feats: ['voice', 'claude', 'dictation'], always: true }, // its table turns each use on
   { cat: 'integrations', key: 'MeetingSettings', feats: ['meetings'] },
   { cat: 'integrations', key: 'CodingSettings', feats: ['coding'] },

@@ -1,19 +1,18 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
   // Permissions and work, on another Windows PC's page: what that PC may do here (set here), what this one may do there
-  // (that PC decides; this one can ask), and which device does each feature's work (PROTOCOL 65, 61). The one place for
-  // all three: Voice, Meetings and Permissions link here (openAccess).
+  // (that PC decides; this one can ask) (PROTOCOL 65). Permissions and refusals link here (openAccess). Which device does
+  // the work is chosen in one place, Settings → Processing device (PROTOCOL 61); a row leads there.
   import { onDestroy, onMount } from 'svelte';
   import { slide } from 'svelte/transition';
   import Icon from './Icon.svelte';
   import PermRows from './PermRows.svelte';
-  import WorkSettings from './WorkSettings.svelte';
   import { accessLine, askAccess, askedText, getAccess, thereRows, type Access } from '../lib/access';
   import { nameOf } from '../lib/devices';
   import { loadPaired, pairedState, setPerm } from '../lib/paired.svelte';
   import { permNames, permRows, permSummary } from '../lib/perms';
   import { host } from '../lib/session.svelte';
-  import { reduced, toast, ui } from '../lib/ui.svelte';
+  import { openSheet, reduced, toast, ui } from '../lib/ui.svelte';
   import type { Device } from '../lib/types';
 
   let { d }: { d: Device } = $props();
@@ -21,7 +20,7 @@
   const paired = $derived(pairedState.list?.find((p) => p.id === d.id));
   const mine = $derived(paired ? permRows(permNames(pairedState.perms, paired.perms), paired.perms, { pc: true, here: host.here, win: true }) : []);
   let a = $state<Access | null>(null), gone = $state(false), asking = $state(''), mark = $state('');
-  let open = $state({ here: false, there: false, work: true });
+  let open = $state({ here: false, there: false });
   let root = $state<HTMLElement>(), timer: ReturnType<typeof setInterval> | undefined;
 
   const load = () => {
@@ -32,16 +31,15 @@
   onMount(() => { if (!pairedState.list) loadPaired(); timer = setInterval(() => { if (open.there && !asking && !document.hidden) load(); }, 10000); });
   onDestroy(() => clearInterval(timer));
 
-  // asked for from elsewhere: a refusal (its permission), or a page that links here ('work', 'there')
+  // asked for from elsewhere: a refusal (its permission), or a page that links here ('there')
   $effect(() => {
     const to = ui.access;
     if (!to || !root) return;
-    if (to !== 'work' && to !== 'there' && !a && !gone) return; // its row comes with the list
+    if (to !== 'there' && !a && !gone) return; // its row comes with the list
     ui.access = '';
-    const part = to === 'work' ? 'work' : 'there';
-    open[part] = true;
-    mark = part === to ? '' : to;
-    setTimeout(() => (root?.querySelector(`[data-perm="${CSS.escape(to)}"]`) ?? root?.querySelector(`[data-part="${part}"]`))?.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }), 260);
+    open.there = true;
+    mark = to === 'there' ? '' : to;
+    setTimeout(() => (root?.querySelector(`[data-perm="${CSS.escape(to)}"]`) ?? root?.querySelector('[data-part="there"]'))?.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }), 260);
   });
 
   async function ask(perm: string) {
@@ -51,7 +49,7 @@
   }
 </script>
 
-{#snippet head(part: 'here' | 'there' | 'work', icon: string, title: string, sub: string)}
+{#snippet head(part: 'here' | 'there', icon: string, title: string, sub: string)}
   <button type="button" class="row head press" data-part={part} aria-expanded={open[part]} onclick={() => (open[part] = !open[part])}>
     <Icon name={icon} /><span class="grow"><b>{title}</b>{#if sub}<small>{sub}</small>{/if}</span>
     <span class="chev" class:on={open[part]}><Icon name="chevron_down" size={16} /></span>
@@ -78,8 +76,8 @@
       </div>
     {/if}
     {/if}
-    {@render head('work', 'server', 'Which device does the work', '')}
-    {#if open.work}<div class="body" transition:slide={{ duration: reduced() ? 0 : 220 }}><WorkSettings at="device" /></div>{/if}
+    <div class="row"><Icon name="server" /><span class="grow">Which device does the work<small>Dictation, meetings, Claude and agent jobs run on the Processing device.</small></span>
+      <button type="button" class="btn sm press" onclick={() => openSheet('settings', 'voice-work')}>Processing device</button></div>
   </div>
 </section>
 

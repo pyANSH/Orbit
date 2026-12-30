@@ -650,8 +650,8 @@ viewer → `429`, info `{"enabled":false,"monitors":[]}`. When the dashboard is 
 - **Away rule** (always on, no setting; `server/awaypower.go`): the agent holds the system awake (display may sleep;
   Windows ES_SYSTEM_REQUIRED on the same thread as keep awake, macOS `caffeinate -s`, Linux not yet) so the PC can be
   reached. Once a minute it reads: an AI agent at work (the deck's count), the screen in use (a remote viewer, or
-  media playing), Coding mode on, and — only when none of those and input stopped ≥ 2 min — presence (`!atPC`,
-  docs/PRESENCE.md). Away with nothing going on for 10 minutes releases the hold, so the OS's own sleep timer may
+  media playing), Coding mode on, and — only when none of those and input stopped ≥ 2 min — presence at this PC (not
+  at another computer, docs/PRESENCE.md 5). Away with nothing going on for 10 minutes releases the hold, so the OS's own sleep timer may
   sleep the PC; anything else holds it again and restarts the 10 minutes. Orbit never sleeps or shuts down the PC for
   it. Not in `Status.keepAwake` (that is the user's switch only).
 - **Volume**: `POST /api/action {"action":"volume_set","value":0..100}`, `mute_on`/`mute_off` (IAudioEndpointVolume on the
@@ -3032,6 +3032,22 @@ an event with a link, marked busy, or a work meeting; never all-day events. `age
   6); `GET /presence` (12 a minute) and `POST /presence/calibrate` (3 a minute) (docs/PRESENCE.md); `/vault/…`
   (docs/NOTES.md 3), among them `POST /vault/checklist` (counted with `/notify`, below); `GET /usage` (49.21); `GET
   /notifications` (20 a minute, below). Over a limit → 429 with `Retry-After`.
+- **The computer in use** (after v5.2; docs/PRESENCE.md 5): with `devices: "all"`, `/notify` and the agent messages reach
+  every paired phone and one computer, the one with the most recent input: this one shows them itself, another one
+  gets the `alert` (10, one hop) and nothing shows here. None in use (no input for 10 min anywhere): the phones only (here
+  too when no other computer or no phone is paired). A forward that fails shows here after all. While no computer is known
+  to be in use, one that answered `GET /idle` with `-1`, 404 or 405 (an older Orbithread) gets the `alert` too.
+- **`GET /api/x/v1/idle`** → `{idleSec, kind, name}`: how long this computer has had no keyboard or mouse input (`-1`: it
+  can't tell) and whether it is a `pc`, `laptop` or `server`. For paired computers only, with their pairing's token (19.3) and
+  not an agents' token, over the home network (20) or Tailscale; phones, this computer itself and Bluetooth get 403, a
+  missing or wrong token 401. 60 a minute for each.
+- **A question on the computer in use**: the `alert` a question goes to another computer with has `ask: {id, agent,
+  questions: [{question, options}], until}` (a form's questions in order; `until` in Unix ms); the phones' has none. That
+  computer shows an island card with the answers and sends the pressed ones to this one's `POST
+  /api/agent/messages/{id}/answer` (a form's together, as `answers`). Closed here (answered anywhere, dismissed, expired,
+  deleted), it gets an `alert` with only `ask: {id, done: true}` and takes the card away. Taken only from a paired
+  computer, not relayed. A question with a `tool` (a permission request) and a watchdog's go without `ask`. An older
+  Orbithread ignores `ask` and shows a notification.
 - **Coding mode** (5.2, 53.6–53.7): the tools `coding_mode` (status, pause for 1–60 min, resume), `power_hogs`
   and `kill_process` on `/api/x/v1/coding/*`, gated by the feature `coding` (`403 module off`).
 - **Jobs on another PC** (64): the tools `pc_jobs`, `pc_job_run` and `pc_job_check` on `/api/x/v1/jobs`.
@@ -3072,7 +3088,7 @@ an event with a link, marked busy, or a work meeting; never all-day events. `age
   error); the one for the switch says where the user turns it on.
 - **Notifications** go into the feed as `{from: "x:orbit-mcp", fromName: <agent>, app: <agent>}` and as the
   dashboard's `notify` event; the toast's click (`orbit:x:…`) opens the notification centre. With `devices: "all"`
-  every paired PC and phone also gets `alert` `{title: "<agent>: <title>", kind: "app", app: <agent>}` (33). Quiet
+  every paired phone and the computer in use (the toast only when that is this one, docs/PRESENCE.md 5) also get `alert` `{title: "<agent>: <title>", kind: "app", app: <agent>}` (33). Quiet
   hours, a pause, gaming mode and muting apply (docs/NOTES.md 6).
 - **Checklists** (5.1, docs/NOTES.md 8): the tool `checklist` `{title, items: [string | {text, note?}] (1–50),
   intro?, keep_days?: 1–30}` → `POST /api/x/v1/vault/checklist {title, items, intro?, keepDays?, agent}` → `{path,
@@ -3279,8 +3295,8 @@ permission questions that are still open (the agent went on, or asks again: one 
 
 **Status** (`needs`, `stop`): Orbithread decides where, using presence (docs/PRESENCE.md; one answer serves the events
 of 30 s while the PC is idle): at this PC an island card for 10 s (`agent-session:<id>`, title `<agent> · <folder>`);
-away, a toast here (not during Do Not Disturb, 25.3) and an `alert` to every paired device
-(`<agent>: <agent> · <folder>`, kind `app`). In quiet hours, a pause, gaming mode or for a muted agent
+else an `alert` (`<agent>: <agent> · <folder>`, kind `app`) to every paired phone and to the computer in use, if any
+(a toast here instead when that is this one; not during Do Not Disturb, 25.3). In quiet hours, a pause, gaming mode or for a muted agent
 (docs/NOTES.md 6) nothing is shown; the list still updates.
 
 Answer: `{session: AgentSession | absent after end, shown: island|devices|none, quiet?, until?, message?: AgentMsg}`.
@@ -3310,8 +3326,8 @@ Orbithread stores a **question** (docs/NOTES.md 6) from `agent` with `tool`, `se
   `Ask in terminal`; no text answer;
 - at most 8 permission questions open at once (not counting hushed ones): more answer 409 and the agent asks in its
   terminal;
-- at this PC (presence) it shows here only and stays open **90 s**; away it also goes to every device (the inbox
-  `alert`, so the phone's notification has Answer) and stays open **10 min**; `wait` lowers that (at least 15 s);
+- at this PC (presence) it shows here only and stays open **90 s**; away or at another computer it goes to the
+  phones and the computer in use (the inbox `alert`, so the phone's notification has Answer) and stays open **10 min**; `wait` lowers that (at least 15 s);
 - island card: `<agent> · permission`, the tool and summary, **Allow** (or **Review**), **Deny**, **Terminal**
   (answers `Ask in terminal`); × answers `Ask in terminal` too; the toast shows the full page with every option;
 - hushed (quiet time, gaming mode, muted agent) or `agents.finishedOnly` (Settings → AI agents → *Notify me about
@@ -8052,8 +8068,8 @@ Removed in 5.1.8 with the control screen (55).
 
 ## 61. Heavy work on another paired PC (off by default)
 
-A slow PC can hand its heavy work to a stronger one of the same person: reading a dictation, reading a meeting, and
-Claude's prompts. The PC that asks is "this PC" below, the other the helper. Code: `internal/server/work*.go`.
+A slow PC or laptop can hand its heavy work to a stronger one of the same person: reading a dictation, reading a meeting
+or a recording a phone sent, Claude's prompts, and agents' jobs (64). The PC that asks is "this PC" below, the other the helper. Code: `internal/server/work*.go`.
 
 ### 61.1 Rules
 
@@ -8078,13 +8094,21 @@ Claude's prompts. The PC that asks is "this PC" below, the other the helper. Cod
 
 ### 61.2 Settings
 
-Settings → Voice → *Heavy work runs on*, shown once a PC is paired; between two Windows PCs on the other PC's page (65). Config `voice.work` =
-`{dictation, meetings, prompts, order, out, noClaude}`: each kind `""` (this PC, the default), `"auto"` or a device's id.
+Settings → *Processing device*: one choice for all heavy work; between two Windows PCs also on the other PC's page (65).
+Config `voice.work` = `{device, dictation, meetings, prompts, jobs, phoneMeetings, order, out, noClaude, version}`:
 
-`GET /api/work/local` (this PC's dashboard) → `{kinds: [{id, where, last?}], devices: [{id, name, kind, os?, known, can[],
-why?, via?, rtt?, offer?, resting?, out?}], here, name, auto, noClaude}`; `last` is where a kind's last job ran and, when it
-ran here although a device was chosen, why. `PUT` `{where?: {kind: …}, order?, out?, noClaude?}` → the same; 400 for a device
-that can't do that kind now.
+- `device`, the Processing device: `""` (this computer, the default), `"auto"` or the id of a paired PC, laptop or server.
+- Each kind's own choice (*Advanced*): `""` the same as the Processing device (the default), `"here"` this computer, `"auto"`
+  or an id. `jobs` are agents' jobs started without a device (64); `phoneMeetings` are recordings a phone sends this computer.
+- `version` is 1. A config without it is from before the Processing device, when a kind's `""` meant this computer. It is
+  changed once: the same choice for dictation, meetings and prompts becomes `device`; different ones stay as they are,
+  and `phoneMeetings` gets the choice of `meetings`, which it followed.
+
+`GET /api/work/local` (this PC's dashboard) → `{device, kinds: [{id, where, effective, last?}], devices: [{id, name, kind, os?,
+known, can[], why?, via?, rtt?, offer?, resting?, out?}], here, name, auto, noClaude}`; `where` is the kind's own choice,
+`effective` where it runs (`""` this computer, `"auto"` or an id); `last` is where a kind's last job ran and, when it ran
+here although a device was chosen, why. `PUT` `{device?, where?: {kind: …}, order?, out?, noClaude?}` → the same; 400 with
+the reason for a device that isn't paired or can't do it now. Between two Windows PCs, 403 with the permission it needs (65).
 
 ### 61.3 Automatic
 
@@ -8099,6 +8123,8 @@ doesn't count: the models run on the processor. Devices put in order by hand com
 | Dictation | only the light model is here, or the chosen one needs more than 1.5 s for 10 s of sound and a helper is quicker, or this PC is short of battery or memory |
 | Meetings | only the light model is here, a helper is quicker, or this PC runs on battery. Moves between helpers only for one more than twice as quick, or put first by hand |
 | Prompts | Claude Code isn't here, this PC runs on battery, its processor is over 85 % busy, or less than 1 GB is free |
+| Phone recordings | as meetings |
+| Agents' jobs | always: the strongest that has the command (64.3) |
 
 A helper that failed isn't tried for a minute. While one reads, it's asked every second whether it's still there; three
 misses in a row end the wait. A helper with only the light speech model isn't used by Automatic for speech.
@@ -8336,7 +8362,7 @@ way between two PCs of 61. Code: `internal/server/work_jobs.go`, `cmd/orbit/mcp_
 | Route | Answer |
 |---|---|
 | `GET /api/x/v1/jobs` | `{devices: [{id, name, ready, why?, asks?, cores?, cpu, memFree?, battery?, commands[]}]}`, the one to use first in front (61.3's ranking; by processor cores where the PCs have no measured model in common) |
-| `POST /api/x/v1/jobs` `{command, device?, wait?}` | a job. `command` is a name or id. Without `device`: the strongest PC that has it; the next one only when a PC answered that it didn't start it, never after a no |
+| `POST /api/x/v1/jobs` `{command, device?, wait?}` | a job. `command` is a name or id. Without `device`: the Processing device for `jobs` (61.2) when that is a paired computer that is ready and has the command, else the strongest that has it; 409 when the user keeps jobs on this computer (`"here"`). The next one only when a PC answered that it didn't start it, never after a no |
 | `GET /api/x/v1/jobs/run?id=&wait=` | the job, once it ended or after `wait` seconds (50 at most) |
 | `POST /api/x/v1/jobs/stop?id=` | stops it |
 
@@ -8348,8 +8374,8 @@ other Orbithread restarted). At most 20 starts a minute. The MCP tools are `pc_j
 ## 65. Permissions and work between two Windows PCs
 
 The page of a paired Windows PC, on a Windows PC, has *Permissions and work*: what that PC may do here
-(`PATCH /api/paired/{id}`, as in Settings → Permissions), what this PC may do there, and which device does each feature's
-work (`/api/work/local`, 61.2; the same stored value as before). When either side is a Mac, Linux or a phone, nothing in
+(`PATCH /api/paired/{id}`, as in Settings → Permissions), what this PC may do there, and leads to Settings → *Processing
+device* (61.2), where the device that does the work is chosen. When either side is a Mac, Linux or a phone, nothing in
 this section applies: the routes answer 404 and every text and answer is as it was. Code: `internal/server/peerperms.go`,
 `web/ui/src/lib/access.ts`.
 

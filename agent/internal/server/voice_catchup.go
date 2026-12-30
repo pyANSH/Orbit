@@ -400,10 +400,15 @@ func (r *meetRun) keepLast(s voice.Stretch, text string, err error) {
 	}
 }
 
-// catchOpen loads model id for a pass that has none (after a restart, Read again): the light model, or the one by
-// id shared with whatever uses it already; when meetings are read on another device, the reader that asks it.
-func (v *voiceState) catchOpen(id string) (voice.Transcriber, func(), error) {
-	if far := v.workPass(id); far != nil {
+// catchOpen loads model id for a pass over the recording in dir that has none (after a restart, Read again): the light
+// model, or the one by id shared with whatever uses it already; when meetings (or, for a recording a phone sent,
+// phone recordings) are read on another device, the reader that asks it.
+func (v *voiceState) catchOpen(dir, id string) (voice.Transcriber, func(), error) {
+	kind := config.WorkMeetings
+	if phoneMeetDir(dir) {
+		kind = config.WorkPhoneMeetings
+	}
+	if far := v.workPass(id, kind); far != nil {
 		return far, far.Close, nil
 	}
 	if id == "" || id == config.SpeechLight {
@@ -573,7 +578,7 @@ func (v *voiceState) catchRead(j *catchJob) error {
 		j.work(1)
 		c.mu.Unlock()
 		v.catchShow()
-		eng, rel, err := v.catchOpen(j.model)
+		eng, rel, err := v.catchOpen(j.dir, j.model)
 		c.mu.Lock()
 		j.loading = false
 		j.work(-1)

@@ -569,7 +569,7 @@ func (c *workConv) Ask(ctx context.Context, q string, on func(claudecode.Line)) 
 // that runs here stays here until its process ends.
 func (v *voiceState) workConvNow(noWeb bool) claudeConv {
 	cfg := v.s.cfg.Get().Voice
-	where := cfg.Work.Prompts
+	where := cfg.Work.Effective(config.WorkPrompts)
 	if where == config.WorkHere || v.claudeOut() || v.s.opt.Demo {
 		return nil
 	}

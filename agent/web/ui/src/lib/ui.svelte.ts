@@ -21,7 +21,7 @@ export type Sheet = '' | 'settings' | 'shortcuts' | 'player' | 'onboarding' | 's
 
 export const ui = $state({
   device: '' as string, // device view open (id)
-  access: '' as string, // what its Permissions and work section opens at: 'work', 'there' or a permission (openAccess)
+  access: '' as string, // what its Permissions and work section opens at: 'there' or a permission (openAccess)
   sheet: '' as Sheet,
   sheetArg: '' as string,
   palette: false,
@@ -94,7 +94,7 @@ export async function morph(change: () => void, shared = '') {
 }
 
 export const openDevice = (id: string) => morph(() => { ui.device = id; ui.access = ''; }, ui.wide ? '' : id);
-// openAccess: a paired Windows PC's page at its Permissions and work section ('work', 'there', or a permission there)
+// openAccess: a paired Windows PC's page at its Permissions and work section ('there', or a permission there)
 export const openAccess = (id: string, at = 'there') => morph(() => { ui.sheet = ''; ui.sheetArg = ''; ui.device = id; ui.access = at; });
 export const closeDevice = () => { const id = ui.device; return morph(() => { ui.device = ''; }, ui.wide ? '' : id); };
 // 'claude' (the island's Reply, the "last answer" shortcut): Quick search's palette with Claude's last answer, no window of its own

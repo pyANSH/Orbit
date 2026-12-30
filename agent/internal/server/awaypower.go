@@ -60,7 +60,7 @@ func (s *Server) awaySignalsNow(ctx context.Context) awaySignals {
 	}
 	if s.userIdle() >= agentAwayAfter {
 		pctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		sig.Away = !s.presence(pctx).AtPC
+		sig.Away = !s.presenceHere(pctx).AtPC // away from this computer: at another one it still saves power
 		cancel()
 	}
 	return sig

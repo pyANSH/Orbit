@@ -10,7 +10,6 @@
   import HoldButton from './HoldButton.svelte';
   import VoiceSetup from './VoiceSetup.svelte';
   import ClaudeCodeSettings from './ClaudeCodeSettings.svelte';
-  import WorkSettings from './WorkSettings.svelte'; // where heavy work runs (PROTOCOL 61)
   import DictationSettings from './DictationSettings.svelte'; // Dictation (PROTOCOL 49.18)
   import { api } from '../lib/api';
   import { claudeKeysOf } from '../lib/claudekeys';
@@ -251,8 +250,6 @@
   </div>
 
   {#if d?.on}<DictationSettings bind:d />{/if}
-
-  <WorkSettings />
 
   <ClaudeCodeSettings bind:v {k} onkey={(x) => (k = x)} />
 

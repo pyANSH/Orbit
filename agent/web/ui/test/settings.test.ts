@@ -34,7 +34,7 @@ describe('the sidebar', () => {
   test('Windows: four groups and About, no More', () => {
     expect(sidebar(H)).toEqual([
       ['', ['Features']],
-      ['Devices', ['Add a phone or PC', 'Paired devices', 'Connections']],
+      ['Devices', ['Add a phone or PC', 'Paired devices', 'Connections', 'Processing device']],
       ['This PC', ['General', 'Appearance', 'Privacy mode', 'Permissions', 'Miscellaneous', 'Keyboard shortcuts', 'Settings file']],
       ['', ['About']],
     ]);

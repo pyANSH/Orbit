@@ -64,7 +64,7 @@ send to it are saved in Files › On My iPhone › Orbithread.
 What one of your devices shares with another goes only to the devices you paired yourself, and only for the
 features you turned on: notifications, texts, calls, contacts' names, files, clipboard, notes, photos and videos,
 battery, location, the Wi-Fi name, your accessories' names and batteries, calendar, what's playing, the phone's
-microphone and camera, screen and sound. If you choose another of your PCs under *Heavy work runs on* (below), that
+microphone and camera, screen and sound. If you choose another of your computers as *Processing device* (below), that
 also means the sound of dictations and meetings, and the text of questions for Claude. It travels:
 
 - **over Tailscale**, encrypted end to end (WireGuard). Orbithread accepts only devices on your own Tailscale account;
@@ -72,7 +72,7 @@ also means the sound of dictations and meetings, and the text of questions for C
   announces itself so your devices find each other; an unpaired device learns only that Orbithread is there;
 - **over Bluetooth**, between devices next to each other.
 
-**Heavy work on another of your PCs** is off until you choose it (Settings → Voice → *Heavy work runs on*) and allow it on
+**Heavy work on another of your PCs** is off until you choose it (Settings → *Processing device*) and allow it on
 the PC that does the work. The sound of a dictation or meeting, or the text for Claude, then goes to that paired PC, over
 your home network or Tailscale only, never Bluetooth and never while Tailscale reports a relay on the way. That PC keeps
 the sound in memory and deletes it, and any text and pictures, when the job ends or fails. The recording itself stays on

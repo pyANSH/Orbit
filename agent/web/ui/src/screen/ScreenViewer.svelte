@@ -920,7 +920,8 @@
 <style>
   .scr { position: fixed; inset: 0; z-index: 45; background: #000; }
   .view { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; }
-  .view.pan { overflow: auto; place-items: start; }
+  .view.pan { overflow: auto; place-items: start; scrollbar-width: none; } /* pans without a scrollbar over the picture */
+  .view.pan::-webkit-scrollbar { display: none; }
   .stage { position: relative; }
   canvas { display: block; width: 100%; height: 100%; touch-action: none; image-rendering: auto; }
   canvas.crisp { image-rendering: pixelated; }

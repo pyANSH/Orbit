@@ -446,8 +446,12 @@ func (s *Server) pairAgentLAN(w http.ResponseWriter, r *http.Request, typed stri
 	if !validName(name) {
 		name = "PC"
 	}
-	dev := config.Device{ID: pr.AgentID, Name: name, Kind: "pc", Pin: match[0].Pin, TokenHash: auth.HashToken(mine),
-		OutToken: enc, Perms: auth.DefaultPerms("pc"), PairedAt: s.opt.Now().UTC(), Port: model.DefaultPort}
+	kind := pr.AgentKind // a laptop is a computer like a PC for everything (auth.IsPC); an older agent says nothing
+	if !auth.IsPC(kind) {
+		kind = "pc"
+	}
+	dev := config.Device{ID: pr.AgentID, Name: name, Kind: kind, Pin: match[0].Pin, TokenHash: auth.HashToken(mine),
+		OutToken: enc, Perms: auth.DefaultPerms(kind), PairedAt: s.opt.Now().UTC(), Port: model.DefaultPort}
 	if err := s.storeDevice(dev); err != nil {
 		writeErr(w, http.StatusConflict, err.Error())
 		return

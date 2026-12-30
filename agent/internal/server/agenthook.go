@@ -285,11 +285,15 @@ func (s *Server) linkAgentHook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pid := s.hookAgentPID(r, in.PID)                                     // coding_agents.go
-	var idle time.Duration                                               // prompt and tool_done: how long this PC has had no input (presence for the agent)
+	var idle time.Duration                                               // prompt and tool_done: how long the computer in use has had no input (presence for the agent)
 	told := ""                                                           // … and what the session is told now, "" = nothing new
 	tells := in.Event == "tool_done" || in.Event == "working" && in.Tell // the answer reaches the agent at once
 	if tells {                                                           // (a synchronous PostToolUse, or Orbit mcp's answer)
-		idle = s.userIdle()
+		if idle = s.userIdle(); idle >= agentAwayAfter { // maybe at another of their computers: that isn't away
+			if a, _ := s.lastUsedWithin(r.Context(), hookPresenceFor); a != nil && !a.Here {
+				idle = time.Duration(a.IdleSec) * time.Second
+			}
+		}
 	}
 	sess, prev := s.hookTouch(key, agent, projectName(in.Project), in.Source, now, func(ss *AgentSession) {
 		if b := platform.CleanDisplay(in.Branch, 80); b != "" {
@@ -581,8 +585,8 @@ func (s *Server) hookPresence(ctx context.Context) Presence {
 	return p
 }
 
-// hookStatus shows a session's news: an island card when the user is at this PC, else a toast here and an alert on
-// every device. It returns where it went.
+// hookStatus shows a session's news: an island card when the user is at this PC, else an alert on the phones and on
+// the computer in use (a toast there; here only when this one is it, computers.go). It returns where it went.
 func (s *Server) hookStatus(ctx context.Context, ss AgentSession, verb, text, accent string) string {
 	title := ss.Agent
 	if ss.Project != "" {
@@ -592,7 +596,8 @@ func (s *Server) hookStatus(ctx context.Context, ss AgentSession, verb, text, ac
 	if text != "" {
 		line += ": " + text
 	}
-	if s.hookPresence(ctx).AtPC {
+	pres := s.hookPresence(ctx)
+	if pres.AtThisPC() {
 		card := platform.IslandCard{ID: "agent-session:" + ss.ID, Kind: "info", Icon: "sparkles", Title: title, Text: line,
 			Accent: accent, Until: time.Now().Add(hookStatusTTL)}
 		var on func(string)
@@ -610,12 +615,18 @@ func (s *Server) hookStatus(ctx context.Context, ss AgentSession, verb, text, ac
 		s.ShowCard(card, on)
 		return "island"
 	}
-	if !s.dndOn() {
-		s.notify(platform.Note{Device: ss.Agent, Title: title, Text: line, Args: platform.ToastPrefix + "agent:" + agentInbox,
-			Buttons: openRefButtons(ss.open)})
+	route := s.routeFor(pres.ActiveComputer, pres.unsure)
+	show := func() {
+		if !s.dndOn() {
+			s.notify(platform.Note{Device: ss.Agent, Title: title, Text: line, Args: platform.ToastPrefix + "agent:" + agentInbox,
+				Buttons: openRefButtons(ss.open)})
+		}
 	}
-	s.send(s.newMsg(model.MsgAlert, model.MsgToAll, model.AlertBody{Title: agentAlertTitle(ss.Agent, title), Text: line,
-		DeviceID: s.cfg.ID(), Kind: model.AlertApp, App: ss.Agent, Open: ss.open}))
+	if route.here {
+		show()
+	}
+	s.sendToComputer(s.newMsg(model.MsgAlert, model.MsgToAll, model.AlertBody{Title: agentAlertTitle(ss.Agent, title), Text: line,
+		DeviceID: s.cfg.ID(), Kind: model.AlertApp, App: ss.Agent, Open: ss.open}), route, nil, show)
 	return "devices"
 }
 
@@ -728,7 +739,7 @@ func (s *Server) hookAsk(ctx context.Context, key string, ss AgentSession, in ho
 	}
 	away, wait := false, hookWaitHere
 	if !hushed {
-		away = !s.hookPresence(ctx).AtPC
+		away = !s.hookPresence(ctx).AtThisPC() // at another computer: it reaches that one (agentAnnounce)
 	}
 	if away {
 		wait = hookWaitAway
@@ -860,7 +871,7 @@ func (s *Server) agentClose(id, ext string) (AgentMsg, bool) {
 	s.agentSaveLocked()
 	out := *m
 	s.amsg.mu.Unlock()
-	s.HideCard("agent:" + id)
+	s.closeCard(id)
 	s.agentStopRing(&out)
 	s.events.PublishPerm("agentmsg", auth.PermNotify, out)
 	return out, true

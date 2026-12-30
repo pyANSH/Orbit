@@ -17,8 +17,11 @@ import (
 
 var idleSrc struct {
 	sync.Mutex
-	src string // the source that answered last ("" = try them all)
+	src   string // the source that answered last ("" = try them all)
+	known bool   // and it said how long (logind with no IdleHint doesn't)
 }
+
+var idleRead = idleFrom // swapped in tests
 
 // UserIdle is the time since the last keyboard or mouse input.
 func UserIdle() time.Duration {
@@ -29,13 +32,22 @@ func UserIdle() time.Duration {
 		order = append([]string{idleSrc.src}, order...)
 	}
 	for _, s := range order {
-		if d, ok := idleFrom(s); ok {
-			idleSrc.src = s
+		if d, ok := idleRead(s); ok {
+			// logind's unset IdleHint only says that nobody set it, not that there was input just now
+			idleSrc.src, idleSrc.known = s, s != "logind" || d > 0
 			return d
 		}
 	}
-	idleSrc.src = ""
+	idleSrc.src, idleSrc.known = "", false
 	return 0
+}
+
+// IdleKnown: the last UserIdle came from a source that knows (false on a server without a desktop, and on a desktop
+// that only has logind and never sets its IdleHint).
+func IdleKnown() bool {
+	idleSrc.Lock()
+	defer idleSrc.Unlock()
+	return idleSrc.known
 }
 
 func idleFrom(src string) (time.Duration, bool) {

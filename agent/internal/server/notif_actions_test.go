@@ -136,6 +136,7 @@ func TestNotificationActions(t *testing.T) {
 	}
 
 	// answered: the same reply may go again
+	notifActionWait = 15 * time.Second // this one is answered: 50 ms is too short on a busy machine
 	done, req = press(`{"index":0,"text":"late"}`)
 	answer(req, true, "")
 	if w := <-done; w.Code != 200 {

@@ -146,7 +146,7 @@ func workEstimateFor(c config.Voice, kind string, o workOffer, rtt time.Duration
 
 // workModelFor is the speech model chosen here for a kind.
 func workModelFor(c config.Voice, kind string) string {
-	if kind == config.WorkMeetings {
+	if workAs(kind) == config.WorkMeetings {
 		return c.MeetSpeech()
 	}
 	return c.DictSpeech()

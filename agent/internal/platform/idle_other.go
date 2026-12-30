@@ -8,3 +8,6 @@ import "time"
 
 // UserIdle is unknown outside Windows: 0 (present).
 func UserIdle() time.Duration { return 0 }
+
+// IdleKnown: UserIdle can't tell here.
+func IdleKnown() bool { return false }

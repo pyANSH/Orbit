@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Screen viewer protocol helpers (Labs): video + changed-tiles parsers, MJPEG parts, key mapping, shortcuts, presets,
 // input queue, targets and sizing.
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import {
   PRESETS, PRESET_ORDER, SHORTCUTS, SHORTCUT_KEYS, appBox, canvasBox, cursorCss, filterWins, fitSize, inputQueue, isCtl, keyEvent, nextPreset, presetOf,
@@ -236,4 +237,13 @@ test('tileParser refuses a frame whose tiles together pass the record cap', () =
   feed(new Uint8Array([...head, ...t]));
   feed(new Uint8Array(tile)); // first tile fits
   expect(() => feed(t)).toThrow('Unexpected screen stream');
+});
+
+test('the picture pans with no scrollbar on its edges', () => {
+  const s = readFileSync(new URL('../src/screen/ScreenViewer.svelte', import.meta.url), 'utf8');
+  expect(s).toContain('class="view" role="presentation" class:pan={!fit && !immersive}');
+  const pan = s.match(/\n\s*\.view\.pan \{([^}]*)\}/)![1];
+  expect(pan).toMatch(/overflow: auto;/); // still pans (wheel, touch, keys)
+  expect(pan).toMatch(/scrollbar-width: none;/);
+  expect(s).toMatch(/\.view\.pan::-webkit-scrollbar \{ display: none; \}/);
 });

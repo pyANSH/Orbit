@@ -950,6 +950,7 @@ func Load(path string) (s *Store, created bool, err error) {
 			migrateHomeFull(raw, &s.c)
 			migrateIslandLook(raw, &s.c.Island)
 			migratePCShots(raw, &s.c.PCShots)
+			legacy = migrateVoiceWork(raw, &s.c) || legacy
 		}
 	}
 	if s.c.fillDefaults(created) || created || legacy {
@@ -977,6 +978,7 @@ func Read(path string) (Config, error) {
 		migrateHomeFull(raw, &c)
 		migrateIslandLook(raw, &c.Island)
 		migratePCShots(raw, &c.PCShots)
+		migrateVoiceWork(raw, &c)
 	}
 	c.fixIslandSites()
 	c.PCShots.fix()

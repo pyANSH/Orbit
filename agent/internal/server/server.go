@@ -120,6 +120,7 @@ type Options struct {
 	Setup SetupHooks // first-run setup checks and pairing over Tailscale (setup.go); zero fields = platform defaults
 
 	UserIdle    func() time.Duration // since the last keyboard/mouse input here (call link readiness); default platform
+	IdleKnown   func() bool          // UserIdle can be told here (a server without a desktop: no); default platform; nil = it can
 	GameRunning func() bool          // a full-screen game has the screen (gaming mode's auto switch); default platform
 	OnCalls     func()               // calls changed (call popup); may be nil, runs on its own goroutine
 	// CallPopup shows the native call popup for the current calls (or refreshes it) and reports whether it is up;
@@ -341,6 +342,9 @@ func New(opt Options) *Server {
 	}
 	if opt.UserIdle == nil {
 		opt.UserIdle = platform.UserIdle
+		if opt.IdleKnown == nil {
+			opt.IdleKnown = platform.IdleKnown
+		}
 	}
 	if opt.GameRunning == nil {
 		opt.GameRunning = platform.GameRunning

@@ -46,6 +46,7 @@ type fakeOrbit struct {
 	quiet     map[string]any    // added to what notify, island and a posted agent message answer (quiet hours, muted)
 	notCalled map[string]any    // added to a posted call's answer: it didn't ring (agentcalls.go)
 	dnd       bool              // Do Not Disturb on the PC: notify and alerts answer "dnd"
+	active    map[string]any    // … with this activeComputer
 	presence  string            // POST /api/x/v1/agent/hook with tell answers this note (once)
 	wakes     []map[string]any  // GET /api/x/v1/agent/wake answers these in turn (then "none")
 }
@@ -160,7 +161,11 @@ func (f *fakeOrbit) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if *f.atPC {
 			reason = "Using this PC (last input 5s ago)."
 		}
-		write(200, map[string]any{"atPC": *f.atPC, "confident": true, "reason": reason, "calibrated": true})
+		p := map[string]any{"atPC": *f.atPC, "confident": true, "reason": reason, "calibrated": true}
+		if f.active != nil {
+			p["activeComputer"] = f.active
+		}
+		write(200, p)
 	case strings.HasPrefix(r.URL.Path, "/api/x/v1/vault/"):
 		f.serveVault(w, r, tok, write)
 	case r.Method == "PUT" && strings.HasPrefix(r.URL.Path, "/api/x/v1/island/"):
