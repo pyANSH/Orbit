@@ -170,7 +170,7 @@ var btLastErr struct {
 // Accessories lists every Bluetooth device paired with this PC, connected or not, with its kind, battery (while
 // connected), Windows' last connected time and container id (mergeAccessories). One SetupAPI pass; the caller caches.
 func Accessories(ctx context.Context) []model.Accessory {
-	rows, err := btRows(ctx)
+	list, err := ListAccessories(ctx)
 	btLastErr.Lock()
 	if msg := errString(err); msg != btLastErr.msg && ctx.Err() == nil { // caller cancelling is not a failure
 		if msg != "" {
@@ -179,12 +179,18 @@ func Accessories(ctx context.Context) []model.Accessory {
 		btLastErr.msg = msg
 	}
 	btLastErr.Unlock()
+	return list
+}
+
+// ListAccessories is Accessories for who has to tell "none" from "Windows didn't answer". It logs nothing.
+func ListAccessories(ctx context.Context) ([]model.Accessory, error) {
+	rows, err := btRows(ctx)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	btMemo.Lock()
 	defer btMemo.Unlock()
-	return mergeAccessories(rows, btMemo.m, time.Now())
+	return mergeAccessories(rows, btMemo.m, time.Now()), nil
 }
 
 // btMemo is mergeAccessories' battery memory across scans.

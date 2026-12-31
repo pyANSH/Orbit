@@ -157,6 +157,8 @@ type Server struct {
 	sites        islandSites  // Mac Island extensions
 	media        mediaState   // now playing cache, demo player (media.go)
 	covers       coverStore   // other PCs' album covers (mediacover.go)
+	glass        glassState   // the Windows glass shell (glass.go)
+	launcherText heldText     // what the quick launcher starts with (launcher.go)
 	btLinks      btLinks      // open RFCOMM links (diagnostics)
 	events       eventHub     // live event stream (events.go)
 	vlt          vaultState   // Orbit Notes (vault.go, vault_sync.go)
@@ -369,6 +371,14 @@ func New(opt Options) *Server {
 	s.opt.Client = &http.Client{Transport: &agentTransport{base: transportOf(opt.Client), token: s.agentToken, lan: s.lanRoundTrip},
 		Timeout: opt.Client.Timeout, CheckRedirect: noRedirects}
 	s.pw.demoVol = model.Volume{Level: 40}
+	if unread := opt.OnUnread; true { // the feed changed: the glass shell shows it too (glass.go)
+		s.opt.OnUnread = func(n int) {
+			if unread != nil {
+				unread(n)
+			}
+			s.glassPoke()
+		}
+	}
 	if s.reg != nil {
 		s.reg.SetLive(s.live)
 		s.reg.SetAgentAuth(s.admit, s.agentToken)

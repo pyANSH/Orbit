@@ -109,12 +109,16 @@ Especially interesting:
   PCs use their mouse here* on; keys or clipboard text leaving over anything but that pinned link, the phone's adb
   link or the phone's own control stream, or reaching a log (screen frames from a phone included); the hooks staying in after the mouse came back or after Ctrl+Alt+Esc, or keys or buttons
   left held on a device the mouse left; this PC's mouse crossing while it is locked or on the secure desktop;
+- the glass shell (PROTOCOL 70): its keyboard hook running without *Use the Win key and Alt+Tab* on, being switched on by
+  anything but this PC's own window, taking a key that isn't listed in TRANSPARENCY, or a key press reaching a log, a file
+  or another device; a notification, a window's title, or a network's, device's or other program's name reaching a log; its
+  clicks passing on anything but the user's own;
 - commands saved on a PC (PROTOCOL 57): anything but the PC's own window (a phone, another PC, an agent's token, MCP, a
   web page) reading a command's text or making, changing or switching on one; a phone starting one without
   `run_saved`, or one not marked for phones; anything a phone sends becoming part of what runs; output reaching
   another device or the log;
 - heavy work on another PC (PROTOCOL 61): sound, a transcript or a prompt sent to anything but the chosen paired PC's own
-  address on the home network or the tailnet, or through a relay; a helper doing it for a device without `heavy_work`, or
+  address on the home network or the tailnet, or readable on the way there (Tailscale's relays carry it encrypted); a helper doing it for a device without `heavy_work`, or
   keeping the sound or text after its job;
 - agents' jobs on another PC (PROTOCOL 64): one starting without `agent_jobs`, or a command not marked for agents;
   anything the asking side sends becoming part of what runs; a job started twice after the connection failed;

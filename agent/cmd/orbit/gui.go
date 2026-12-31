@@ -61,6 +61,9 @@ func runGUI(f flags) int {
 			return 0
 		}
 		defer release()
+		if !f.dryRun {
+			server.RecoverGlass() // first of all: the last one may have been killed with the Windows taskbar hidden (docs/SHELL.md)
+		}
 		platform.ClearQuit() // running again: a Quit before this is over
 		go func() {
 			if err := platform.RefreshKeepAlive(); err != nil {
@@ -150,6 +153,7 @@ func runGUI(f flags) int {
 	}
 	reg.Start()
 	stopIsland := srv.StartMediaIsland() // the media island (docs/SYNC.md 2): native pill, off via island.media
+	stopGlass := srv.StartGlass()        // the Windows glass shell (docs/SHELL.md): off until chosen, never in the demo or a dry run
 	log.Printf("Orbithread %s serving on 127.0.0.1:%d and this PC's Tailscale addresses (%s%s)", version, port, path, modeNote(f))
 	if !f.demo {
 		if stopPipe, err := servePipe(open, tray.Quit, func(task string) { runTask(srv, task) }); err == nil {
@@ -164,6 +168,7 @@ func runGUI(f flags) int {
 	var once sync.Once
 	stop := func() {
 		once.Do(func() {
+			stopGlass() // first: the Windows taskbar is back whatever the rest does
 			stopIsland()
 			platform.CloseWindow()
 			shutdown(srv, reg)

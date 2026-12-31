@@ -73,7 +73,7 @@
         <button type="button" class="btn sm press" onclick={() => openSheet('settings', 'pair')}>Add a PC</button></div>
     {/if}
   </div>
-  <p class="hint lead">Sound and text go straight to the device you choose, over your home network or Tailscale, encrypted all the way, and it keeps neither. Nothing is sent while Tailscale reports a relay on the way. When it can’t be reached, {host.here} does the work.</p>
+  <p class="hint lead">Sound and text go straight to the device you choose, over your home network or Tailscale, encrypted all the way, and it keeps neither. When Tailscale goes through a relay, the relay can’t read them; it may only be slower. When it can’t be reached, {host.here} does the work.</p>
 
   <div class="group">
     <button type="button" class="row head press" id={adv ? undefined : 's-voice-work-claude'} aria-expanded={adv} aria-controls="work-adv" onclick={() => (adv = !adv)}>

@@ -30,6 +30,7 @@ export function orbitMock(): Plugin {
   const mb = process.env.ORBIT_MOCK_BAR || '';
   if (mb) Object.assign(st.config as Record<string, unknown>, { onboarded: true, ...(mb === 'new' ? {} : { setupBar: mb === 'done' ? { done: true } : mb === 'later' ? { later: true, seen: ['find', 'clipboard'] } : { seen: ['find', 'clipboard', 'files', 'notifications', 'calls'] } }) });
   if (process.env.ORBIT_MOCK_PHONE_OFF === '1') for (const d of st.devices as any[]) if (d.id === 'android-9b1c4e7f20a35d68') Object.assign(d, { online: false, off: true, battery: undefined, actions: [] });
+  const glass = { style: 'off', rest: 'notch', hideTaskbar: true, light: false, takeKeys: false, notices: process.env.ORBIT_MOCK_GLASS === 'denied' ? 'denied' : process.env.ORBIT_MOCK_GLASS === 'store' ? 'unavailable' : 'allowed' }; // Settings → Glass shell
   const subs = new Set<ServerResponse>();
   const send = (res: ServerResponse, type: string, data: unknown) => res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
   const publish = (type: string, data: unknown) => { for (const r of subs) send(r, type, data); };
@@ -189,6 +190,30 @@ export function orbitMock(): Plugin {
         if (p === '/api/cider/connect') { ciderOn = true; return json(res, 200, { here: true, running: true, connected: true, token: true }); }
         if (p.startsWith('/api/island/extensions')) return json(res, ...extensions(p, m, b));
         if (p === '/api/island/try') return json(res, 200, { ok: true });
+        // the Windows glass shell (docs/SHELL.md): ORBIT_MOCK_GLASS=denied (no notification access), store (the Store version, never any), taken (its shortcut is another app's), old (this Windows can't), slow (it opens slowly here)
+        const glassAround = () => ({ glass: glass.light ? 'tint' : 'blur', glassWhy: glass.light ? 'chosen in the settings' : '0 of the last 5 openings stuttered' });
+        const slowGlass = process.env.ORBIT_MOCK_GLASS === 'slow' && !glass.light;
+        if (p === '/api/app/glass/perf') {
+          if (glass.style === 'off') return json(res, 404, { error: 'the glass shell isn\u2019t running' });
+          const it = { kind: 'open launcher', count: 12, firstP50Ms: 14, firstP95Ms: slowGlass ? 120 : 21, feltP95Ms: 21, restP50Ms: 262, restP95Ms: slowGlass ? 640 : 268, wholeP95Ms: 268, stallMaxMs: 18, missedPercent: slowGlass ? 38 : 0.4, longestFrameP95Ms: slowGlass ? 33 : 9, unfinished: 0 };
+          return json(res, 200, { at: '2026-12-28T12:00:00.000+05:30', since: '2026-12-28T11:00:00.000+05:30', openings: 12, opensInMs: 262, missedPercent: slowGlass ? 38 : 0.4, stuttered: slowGlass ? 7 : 0, slow: slowGlass, ...(slowGlass ? { slowMs: 640, cause: 'the graphics card is too slow for the blur', phase: 'missed' } : {}),
+            all: { ...it, kind: '' }, kinds: [it], interactions: [{ at: '2026-12-28T11:59:00.000+05:30', kind: 'open', what: 'launcher', by: 'click', firstMs: 14, restMs: 262, wholeMs: 262, stallMs: 4, phasesMs: { ink: 2, windows: 1.5 }, frames: 60, missed: 0, longestFrameMs: 5 }],
+            stallCount: 1, stalls: [{ at: '2026-12-28T11:30:00.000+05:30', turn: 'timer ahead', ms: 18, cpuMs: 17, phase: 'ink', phasesMs: { ink: 15 } }], calls: { state: { count: 90, p50Ms: 0.2, p95Ms: 0.9, worstMs: 3 } }, minutes: [{ at: '12:00', changed: 9, changedNothing: 6, updates: 3, same: 1 }],
+            around: { cpu: 'Example processor', cores: 8, graphics: ['Example graphics'], draws: 'Example graphics', screens: 1, screen: '1920x1080', scalePercent: 125, hz: 60, power: 'battery', powerMode: 'balanced', energySaver: false, transparencyEffects: true, animationEffects: true, raster: 'software', style: glass.style, rest: glass.rest, takeKeys: glass.takeKeys, memoryMB: 90, heapMB: 12, ...glassAround() } });
+        }
+        if (p === '/api/app/glass' || p === '/api/app/glass/notices') {
+          const can = !/darwin|linux/.test(process.env.ORBIT_MOCK_OS || '') && process.env.ORBIT_MOCK_GLASS !== 'old';
+          if (p.endsWith('/notices')) glass.notices = 'allowed';
+          else if (m === 'PUT') {
+            if (!can) return json(res, 501, { error: 'the glass shell needs Windows 10 version 1903 or later' });
+            if (b.style !== undefined && !['off', 'float', 'bar', 'rail', 'hub'].includes(b.style)) return json(res, 400, { error: 'style must be one of off, float, bar, rail, hub' });
+            if (b.rest !== undefined && !['notch', 'small', 'always', 'none', 'clear'].includes(b.rest)) return json(res, 400, { error: 'rest must be one of notch, small, always, none, clear' });
+            for (const k of ['style', 'rest', 'hideTaskbar', 'light', 'takeKeys'] as const) if (b[k] !== undefined) (glass as Record<string, unknown>)[k] = b[k];
+          }
+          return json(res, 200, { supported: can, ...(can ? {} : { reason: 'the glass shell needs Windows 10 version 1903 or later' }), ...glass, running: can && glass.style !== 'off',
+            ...(can && glass.style !== 'off' ? { speed: { openings: 12, opensInMs: 262, missedPercent: slowGlass ? 38 : 0.4, stuttered: slowGlass ? 7 : 0, slow: slowGlass, ...(slowGlass ? { slowMs: 640, cause: 'the graphics card is too slow for the blur' } : {}), ...glassAround() } } : {}), hotkey: 'Ctrl+Alt+Shift+H',
+            ...(process.env.ORBIT_MOCK_GLASS === 'taken' ? { hotkeyError: 'Ctrl+Alt+Shift+H belongs to another app' } : {}) });
+        }
         if (p.startsWith('/api/app/')) return json(res, 200, { ok: true });
         if (p === '/api/devices') return json(res, 200, url.searchParams.get('all') ? { ...devices(), devices: st.devices } : devices());
         // Settings → Features (PROTOCOL 48.5): ORBIT_MOCK_OFF=calls,island starts with those off

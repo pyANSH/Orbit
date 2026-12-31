@@ -30,10 +30,12 @@ export class LauncherVoice {
     try { const n = await getKeyNow(); if (s === this.seq) this.set(n); } catch { if (s === this.seq) this.quiet(); }
   }
 
-  // shown: the launcher is up (listening may have started with the press that opened it)
-  async shown() {
+  // shown: the launcher is up (listening may have started with the press that opened it). Resolves to what its search
+  // box starts with: the agent gives that to one call only, so a newer one doesn't make it void.
+  async shown(): Promise<string> {
     const s = ++this.seq;
-    try { const n = await keyOp('shown'); if (s === this.seq) this.set(n); } catch { if (s === this.seq) { this.can = false; this.quiet(); } }
+    try { const n = await keyOp('shown'); if (s === this.seq) this.set(n); return n.query ?? ''; }
+    catch { if (s === this.seq) { this.can = false; this.quiet(); } return ''; }
   }
   // hidden: the launcher is gone; listening that still goes on ends
   hidden() {

@@ -35,7 +35,12 @@ describe('where heavy work runs', () => {
     expect(deviceLine(w.devices[1]).text).toContain('Do heavy work for this device');
     expect(deviceLine(w.devices[2]).tone).toBe('');
     expect(shortWhy('off or away')).toBe('off or away');
-    expect(shortWhy('Tailscale reaches it only through a relay now, so nothing is sent to it')).toBe('only through a relay');
+  });
+  it('uses a device that Tailscale reaches through a relay, and says it may be slower', () => {
+    const w = workOf({ ...raw, devices: [{ ...raw.devices[0], via: 'tailscale', rtt: 80, relay: true }, { ...raw.devices[0], id: 'd', via: 'tailscale', rtt: 9 }] })!;
+    expect(choicesOf(w, w.kinds[0])[2]).toEqual({ id: 'a', label: 'Desk', off: false });
+    expect(deviceLine(w.devices[0])).toEqual({ text: 'Reads 10 s of speech in 0.9 s · 12% busy · 8.0 GB free · Tailscale, 80 ms · goes through a relay, may be slower', tone: '' });
+    expect(deviceLine(w.devices[1]).text).not.toContain('relay');
   });
   it('says where the last one ran', () => {
     const w = workOf(raw)!;

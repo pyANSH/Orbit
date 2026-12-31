@@ -252,7 +252,7 @@ func jobsWhy(err error) string {
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		return errWorkSilent.Error()
 	}
-	if errors.Is(err, errWorkAddr) || errors.Is(err, errWorkRelay) || errors.Is(err, errWorkOff) {
+	if errors.Is(err, errWorkAddr) || errors.Is(err, errWorkOff) {
 		return err.Error()
 	}
 	return "it can't be reached" // the network's own words name addresses
@@ -488,7 +488,7 @@ func jobsNotSent(err error) bool {
 	if e, ok := errors.AsType[*net.OpError](err); ok && e.Op == "dial" {
 		return true
 	}
-	return errors.Is(err, errWorkAddr) || errors.Is(err, errWorkRelay) || errors.Is(err, errWorkOff)
+	return errors.Is(err, errWorkAddr) || errors.Is(err, errWorkOff)
 }
 
 // jobRef reads a job's id: the run's, a dot, and the PC's. Nothing about a job is kept here, so an agent can ask about

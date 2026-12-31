@@ -158,6 +158,12 @@ Packaged desktop apps run with package identity, and Windows redirects some of t
   the entries from outside the package.
 - **Data** (`%LOCALAPPDATA%\Orbit`): new files go to the package's private copy and are deleted with the package
   (Windows 10 1903+); an existing file from a direct-download install is read and updated in place.
+- **Glass shell** ([SHELL.md](SHELL.md)): Windows can remove the package while the shell hides the taskbar. The x64
+  package has `OrbitGuard.exe` for that (`agent/cmd/orbit-guard`). It runs from a copy in the data folder, outside the
+  package's identity, and puts the taskbar back when Orbithread is gone. `orbit-shell -check uninstall` checks it with a
+  throwaway package on a PC with Developer Mode on.
+  It can't show Windows' own notifications: that needs the `userNotificationListener` capability, which the manifest
+  doesn't declare. The settings and the shell say so.
 - **Settings → Startup** shows *Orbithread* (the StartupTask), not a Run-key entry.
 
 ### Both builds on one PC
@@ -239,4 +245,6 @@ Built and schema-validated only; nothing was installed on the development PC. Ch
   Windows ignores them, the Store build simply doesn't offer Orbithread for phone links), and `uap10:Parameters` passing
   `dial "<uri>"` (a lone URI argument is mapped to `dial` anyway).
 - The firewall rules' stored form (the check expects `App=<packaged exe>`, `LPort=17800`, `Profile=Private`).
+- An uninstall while the glass shell is on, with the signed package under `WindowsApps` (checked with a package
+  registered from a folder: Windows ends it and deletes its data the same way).
 - `orbit mcp` through the execution alias from an AI agent (stdio through the alias).

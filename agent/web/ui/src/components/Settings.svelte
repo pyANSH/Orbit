@@ -31,6 +31,7 @@
   import PcLook from './PcLook.svelte'; // how this computer looks on other devices
   import MiscSettings from './MiscSettings.svelte'; // Do Not Disturb, quiet hours
   import OwnCommands from './OwnCommands.svelte'; // your own commands for quick search and voice
+  import GlassShell from './GlassShell.svelte'; // the glass shell in place of the Windows taskbar (docs/SHELL.md)
   import SettingsFile from './SettingsFile.svelte'; // every setting as JSON
   import HomeLook from './homepage/HomeLook.svelte'; // how Home looks and what is on it
   import PermsSettings from './PermsSettings.svelte'; // every permission of every paired device, OS permissions
@@ -566,6 +567,7 @@
   {#if k === 'general'}{@render general()}
   {:else if k === 'quickSearch'}{@render quickSearch()}
   {:else if k === 'look'}{@render look()}
+  {:else if k === 'GlassShell'}<GlassShell />
   {:else if k === 'privacy'}{@render privacy()}
   {:else if k === 'SaverSettings'}<SaverSettings /><!-- Orbit power saver (PROTOCOL 18) -->
   {:else if k === 'lock'}{@render lock()}

@@ -527,6 +527,38 @@ time* puts the clock in it (Windows, off by default), and *Show the island* turn
 in the notch's black and only widens it as far as its content needs; on other displays it is a small pill in the
 design's colour (docs/SYNC.md 2f).
 
+## Glass shell (Windows)
+
+Orbithread's own glass in place of the Windows taskbar, notification centre and quick actions (Settings → Glass shell,
+off by default; [SHELL.md](SHELL.md), PROTOCOL 70). Windows 10 version 1903 or later, x64 only. Explorer keeps running,
+so Windows' shortcuts keep working.
+
+- Styles: **A Float** (search capsule, dock and status capsule at the bottom), **B Bar and island** (three tabs that hang
+  from the top edge: apps, the island, status; windows' title bars stay visible between them), **C Rail and sidecar** (apps on the
+  left; clock, devices, music, switches and notifications on the right), **D Nothing, then the hub** (only a bead,
+  which opens one hub with everything) [PC]
+- *When you are not using it*: always shown, small (about half the size, it grows when you point at it), a notch at the
+  edge (the default) or nothing. The pointer on it, or the shortcut, brings the style in over the windows, and it goes
+  back when the pointer leaves. Windows keep the whole screen [PC]
+- The settings say how soon it opens on this PC and what is slow. *Lighter glass* does without the blur [PC]
+- In all of them: running and pinned apps, notifications of Windows, phones and AI agents (questions with their
+  answers), what plays on any device, brightness, volume, Wi-Fi, Bluetooth, Focus and Coding mode. What this PC doesn't
+  have, or Windows doesn't allow, says so [PC]
+- *Hide the Windows taskbar* (on by default, only while the shell is on): it comes back when the shell is turned off or
+  Orbithread quits, and after a crash at Orbithread's next start (in the Microsoft Store version right away) [PC]
+- Quick actions with pages for Wi-Fi (networks in range, connect to a known one, disconnect), Bluetooth (paired devices
+  with their battery) and sound (choose the output), and tiles for mobile hotspot, airplane mode, night light, energy
+  saver, project, cast, accessibility, screenshot, microphone and lock. What Windows doesn't let other programs do opens
+  its own page or menu; Orbithread never handles a Wi-Fi password [PC]
+- Other programs' icons (Windows 11) in a panel of their own. Those on the taskbar itself can be clicked there; for the
+  others *Windows taskbar* shows the real one while the pointer is on it [PC]
+- A calendar month under the clock of the notifications; a right click on an app for a new window or to close it; a mark
+  on an app that asks for attention [PC]
+- *Use the Win key and Alt+Tab* (on by default once a style is chosen): Win pressed alone opens the launcher, or the hub in D, where Alt+Tab
+  switches windows too. In every style Win+A opens the quick actions, Win+N the notifications, Win+Tab all open windows,
+  and Win+1 to 9 and 0 the first ten apps of the dock (with Shift a new window). Holding Win shows the numbers [PC]
+- Hides for full-screen apps and with Ctrl+Alt+Shift+H. It is on the main display only [PC]
+
 ## Orbithread Notes
 
 A Markdown vault in a plain folder (`Documents/Orbit Vault`, Obsidian-compatible) synced between your paired PCs,
@@ -739,7 +771,7 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   name isn't shown. A setting is on a feature's page when its item in the
   settings index names that feature (`feat`), and nowhere else. The sections left with nothing (Screen sharing, Calls
   & notifications, Island, Sync & automation, Clipboard & screenshots, Notes, AI agents,
-  Integrations, Labs) are gone from the sidebar; General, Appearance, Privacy mode, Lock Orbithread,
+  Integrations, Labs) are gone from the sidebar; General, Appearance, Glass shell (Windows), Privacy mode, Lock Orbithread,
   Permissions, Add a phone or PC, Paired devices, Connections and About stay. Search, links from the island,
   notifications, Quick search and the tour open each setting on its feature's page; an old section's id
   opens the feature page that took its rows, or the Features list when they went to several. On Linux the features it

@@ -8132,8 +8132,10 @@ or a recording a phone sent, Claude's prompts, and agents' jobs (64). The PC tha
 - **This PC sends to the helper's own address and nowhere else**: the one discovery found for that very PC on a trusted
   network, or a tailnet address whose node is the one it was paired on. A name, an internet address, another private
   address or a redirect is refused before a connection is opened.
-- **No relay.** When Tailscale says packets to the helper go through one of its relays (DERP), nothing is sent. Asked
-  right before each send; Tailscale may still change its way during one, and encrypts it end to end either way.
+- **Through Tailscale's relays too.** Tailscale goes straight to the helper when it can and through a relay (DERP) when
+  it can't, encrypted end to end either way: a relay can't read what it carries. It is only slower, so Automatic counts
+  the time sound takes through one, a reading may take that much longer before it's done elsewhere, and Settings say it
+  (`relay`).
 - **The helper must allow it**: `heavy_work` (19.5), deny for every device until the person at the helper changes it.
 - **The helper keeps nothing.** Sound is in memory only and wiped when its job ends or fails. A Claude job has a folder
   of its own, deleted when the job ends, and at the next start after a crash; Claude Code keeps no transcript there.
@@ -8159,9 +8161,9 @@ Config `voice.work` = `{device, dictation, meetings, prompts, jobs, phoneMeeting
   and `phoneMeetings` gets the choice of `meetings`, which it followed.
 
 `GET /api/work/local` (this PC's dashboard) → `{device, kinds: [{id, where, effective, last?}], devices: [{id, name, kind, os?,
-known, can[], why?, via?, rtt?, offer?, resting?, out?}], here, name, auto, noClaude}`; `where` is the kind's own choice,
+known, can[], why?, via?, relay?, rtt?, offer?, resting?, out?}], here, name, auto, noClaude}`; `where` is the kind's own choice,
 `effective` where it runs (`""` this computer, `"auto"` or an id); `last` is where a kind's last job ran and, when it ran
-here although a device was chosen, why. `PUT` `{device?, where?: {kind: …}, order?, out?, noClaude?}` → the same; 400 with
+here although a device was chosen, why. `relay`: Tailscale went through a relay to it when it was last asked. `PUT` `{device?, where?: {kind: …}, order?, out?, noClaude?}` → the same; 400 with
 the reason for a device that isn't paired or can't do it now. Between two Windows PCs, 403 with the permission it needs (65).
 
 ### 61.3 Automatic
@@ -8169,7 +8171,7 @@ the reason for a device that isn't paired or can't do it now. Between two Window
 The helpers are asked what they offer every 30 s while a kind may run elsewhere. They're ranked by how long the job would
 take there now: the measured time the speech model takes for 10 s of sound (measured once with made-up sound, then from
 real jobs), divided by the processor's free share, more with other jobs running, little free memory or no charger, plus
-the way there. Below 1 GB of free memory, or below 25 % battery without a charger, a device isn't used. The graphics card
+the way there: the time there and back, and for sound through a relay 1.25 s for each 10 s (256 KB/s). Below 1 GB of free memory, or below 25 % battery without a charger, a device isn't used. The graphics card
 doesn't count: the models run on the processor. Devices put in order by hand come first; ones left out aren't used.
 
 | Kind | Leaves this PC when |
@@ -8394,7 +8396,7 @@ way between two PCs of 61. Code: `internal/server/work_jobs.go`, `cmd/orbit/mcp_
 - **Its own permission**, `agent_jobs` (19.5), deny for every device until the person allows it there; it isn't part of
   `heavy_work` or of any trust level. `ask` prompts before each start, naming the command, and everything is checked again
   after the yes. The feature *Commands* must be on too.
-- **The same way as 61**: paired PCs, home network or Tailscale, no relay, for the output too.
+- **The same way as 61**: paired PCs, home network or Tailscale (its relays too), for the output too.
 - **No files are sent.** The code is in the folder already, or comes by the project's own git remote (`pull`, 57.2), with the
   sign-in git has on that PC.
 - **Started once.** When the connection fails, the agent is told so and Orbithread never starts it again by itself. The
@@ -8919,3 +8921,51 @@ once on any PC's dashboard, on the iPhone or by an agent, and shown the same eve
   use `GET /api/x/v1/look/devices` → `{"devices":[{"id","name","kind","pc"?,"self"?,"look"?}]}` (`pc`: it isn't one of
   those kept here), `PUT /api/x/v1/look/device/{id}` and `PUT|DELETE /api/x/v1/look/device/{id}/picture`, for agents of
   this PC only. The changes count towards the 20 calls a minute above, the list has 20 of its own.
+
+## 70. The Windows glass shell
+
+[SHELL.md](SHELL.md) describes it. The routes are local only: they need an unlocked dashboard session on this PC (19.4), and
+paired devices get 403.
+
+`GET /api/app/glass` answers
+
+```json
+{"supported": true, "style": "float", "rest": "notch", "hideTaskbar": true, "light": false, "takeKeys": true, "running": true,
+ "hotkey": "Ctrl+Alt+Shift+H", "notices": "allowed",
+ "speed": {"openings": 12, "opensInMs": 262, "missedPercent": 0.4, "stuttered": 0, "slow": false, "glass": "blur", "glassWhy": "0 of the last 5 openings stuttered"}}
+```
+
+| Field | |
+| --- | --- |
+| `supported`, `reason` | `false` with why: not Windows, a Windows before 10 version 1903, the ARM64 program, the demo or `--dry-run`. |
+| `style` | `off` \| `float` \| `bar` \| `rail` \| `hub`. |
+| `rest` | What shows while nobody uses it: `notch` (a small handle at the edge of `float`, `bar` and `rail`, the default) \| `small` (a small form of them, which grows when the pointer is on it) \| `always` (the whole style, over the windows) \| `none` (nothing: the edge where the handle would be, the shortcut and Win bring it in) \| `clear` (the whole style while no window is where it stands, else the handle; the dashboard doesn't offer it). `hub` has only its bead, which `none` hides too. None takes room from the windows. The handle, the bead and the hot edges only notice the pointer: clicks and the wheel there go to the window below. The small form takes clicks itself. |
+| `hideTaskbar` | Windows' taskbar is hidden while the shell runs. Default `true`. |
+| `light` | Lighter glass: a tint without blur and without the light under the pointer. Default `false`. |
+| `takeKeys` | The shell takes a lone Win (the launcher, or the hub), Win+A (quick actions), Win+N (notifications), Win+Tab (the overview), Win+1 to 9 and 0 of the row above the letters (the first ten apps in the dock's order, as Windows' taskbar does; with Shift a new instance) and, in `hub`, Alt+Tab. Each is taken whole: press, repeats and release. Every other combination, also these with Ctrl or Alt, or Win+A, N or Tab with Shift, stays Windows'. While Win is held alone for about a third of a second the dock shows the numbers. Nothing is taken over a full-screen app, nor while no style is chosen. Default `true`. |
+| `running`, `error` | It is on the screen. `error`: why it isn't although a style is chosen, or what of it doesn't work. Also, with any style, that Explorer didn't take the taskbar back when the shell ended. |
+| `hotkey`, `hotkeyError` | The shortcut that hides it and brings it back, and why it doesn't work. Over a full-screen app it brings the shell until nobody uses it any more. |
+| `notices` | Whether Windows lets Orbithread read its notifications: `allowed` \| `denied` \| `unknown`, or `unavailable` in the Microsoft Store version, whose package may not. |
+| `speed` | Only while it runs, from the record below: how many `openings` with the glass and style of now are in it, their median until they stand (`opensInMs`, 0 while none came to its end) and how many of the display's frames were left out (`missedPercent`). `stuttered` of them left out too many to be smooth. `slow`: at least two openings and the 95th percentile (`slowMs`) are over a budget, or the times are fine and at least two, and more than a twentieth, stuttered (no `slowMs`). `cause` says why in plain words. `glass`: `blur` \| `tint` \| `opaque`, and `glassWhy`. |
+
+`GET /api/app/glass/perf` is the running shell's record of its own speed, 404 while it is off: `interactions` (the last 200, times in ms from
+the input; `longestFrameAtMs` is when the longest time without a frame began), `kinds` and `all` (their percentiles), `stalls` (the 20 longest stops of its thread, by `phasesMs`), `calls`, `minutes` and `around` (the PC and the glass
+in use). [SHELL.md](SHELL.md) describes it. It has no window title, app name, notification or file name. The same is in `glass-perf.json` in
+the data folder.
+
+`PUT /api/app/glass` takes any of `style`, `rest`, `hideTaskbar`, `light` and `takeKeys`, applies them at once and answers with the new
+state. `{"on": true}` turns it on without naming a style: `float`, or the style it has. `{"on": false}` is `off`. An unknown
+style or rest, or an empty body, is 400 and changes nothing, an unsupported PC 501.
+
+`POST /api/app/glass/notices` asks Windows for its notifications. When Windows said no before, it opens Windows' settings page
+instead. Where they are `unavailable` it does nothing. The answer is the state.
+
+While privacy mode is on the shell shows no notification, and no name of a network, a Bluetooth device, a sound output or another
+program's icon, neither in its pages nor on its switches (those say only *Connected*). The sound outputs are numbered, so the sound can still be switched.
+
+The shell's *Ask an agent* opens the quick launcher (23.4) with what was typed: the next `POST /api/voice/key/now`
+`{"op":"shown"}` (49.20) of an unlocked launcher page within 15 s has it as `query`, once.
+
+The config holds `"glassShell": {"style": "off", "rest": "notch", "hideTaskbar": true, "light": false, "takeKeys": true}`. It is never synced. A style this
+version doesn't know is read as `off`, such a rest as `notch`. The settings file (59) has `glassShell.style`, `glassShell.rest`, `glassShell.hideTaskbar`, `glassShell.light` and
+`glassShell.takeKeys` on a PC that supports it. A file can turn `takeKeys` off but not on again, since it reads the keyboard. Where it was never turned off, a style chosen by a file brings it along.

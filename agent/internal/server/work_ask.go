@@ -29,10 +29,9 @@ import (
 //
 //   - the home network: the address discovery found for that very PC a moment ago, on a network the person trusts,
 //     over TLS with both ends pinned (lanpeers.go);
-//   - Tailscale: an address of the tailnet whose node is the one the PC was paired on, and, before any sound or text,
-//     only while Tailscale says that packets go straight between the two devices and not through a relay, asked right
-//     before each send (workDirect). Tailscale may still change the way while a stretch is on it; it encrypts it end to
-//     end either way.
+//   - Tailscale: an address of the tailnet whose node is the one the PC was paired on. Tailscale goes straight between
+//     the two devices when it can and through one of its relays when it can't; it encrypts end to end either way. A
+//     relay is only slower: Automatic counts that (workPeer.way), and Settings say it.
 //
 // Any other address (a name, the internet, a private address discovery didn't confirm, this computer itself) is refused
 // before a connection is opened, and an answer that redirects is an error. When the helper can't be reached the work is
@@ -40,7 +39,6 @@ import (
 
 var (
 	errWorkAddr   = errors.New("not reachable over your home network or Tailscale")
-	errWorkRelay  = errors.New("Tailscale reaches it only through a relay now, so nothing is sent to it")
 	errWorkSilent = errors.New("it isn't answering")
 	errWorkOff    = errors.New("not paired, or paired one way only")
 )
@@ -65,8 +63,9 @@ var (
 		return o, err
 	}
 	workDial = (&net.Dialer{Timeout: workDialWait}).DialContext
-	// workDirect: packets to ip go straight to that device now.
-	workDirect = func(s *Server, ctx context.Context, ip netip.Addr) bool {
+	// workRelayed: Tailscale reaches ip through a relay now (false too when it can't say). Only right after something
+	// was sent there: Tailscale has no way at all to a device it is idle with.
+	workRelayed = func(s *Server, ctx context.Context, ip netip.Addr) bool {
 		s.setup.invalidate() // now, not a few seconds ago
 		st, err := s.tsStatus(ctx)
 		if err != nil || st == nil {
@@ -74,7 +73,7 @@ var (
 		}
 		for _, n := range st.Peers {
 			if n.Has(ip.String()) {
-				return n.Direct
+				return !n.Direct
 			}
 		}
 		return false
@@ -96,12 +95,23 @@ type workPeer struct {
 	offer  workOffer
 	at     time.Time // when offer came
 	rtt    time.Duration
-	via    string // "lan" or "tailscale"
-	direct bool
+	via    string    // "lan" or "tailscale"
+	relay  bool      // Tailscale goes through a relay: slower
 	err    string    // why it can't be used now ("" = it can, if offer says so)
 	down   time.Time // it failed: not tried until then
 	used   time.Time // it last did a job: its speech model is loaded
 	denied bool      // its person doesn't allow this computer
+}
+
+// workRelayRate is what a relay is counted on to carry (bytes a second): Tailscale's are shared, and hold back.
+const workRelayRate = 256 << 10
+
+// way is how much longer n samples take to p for going through a relay.
+func (p workPeer) way(n int) time.Duration {
+	if !p.relay {
+		return 0
+	}
+	return time.Duration(2*n) * time.Second / workRelayRate
 }
 
 // workLast is where a kind's last job ran.
@@ -157,7 +167,7 @@ func (t workTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if req.URL.Scheme != "http" {
 		return refuse(errWorkAddr)
 	}
-	via, ip, err := t.s.workWay(req.Context(), t.id, req.URL.Hostname())
+	via, _, err := t.s.workWay(req.Context(), t.id, req.URL.Hostname())
 	if err != nil {
 		return refuse(err)
 	}
@@ -172,10 +182,6 @@ func (t workTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	tok, ok := t.s.unprotect(d.OutToken)
 	if !ok {
 		return refuse(errWorkOff)
-	}
-	// sound and text are in the body; a job's output is in the answer
-	if (req.Body != nil && req.Body != http.NoBody || pathUnder(req.URL.Path, jobsPath)) && !workDirect(t.s, req.Context(), ip) {
-		return refuse(errWorkRelay)
 	}
 	r2 := req.Clone(req.Context())
 	r2.Header.Set("Authorization", "Bearer "+tok)
@@ -251,16 +257,6 @@ func (s *Server) workSend(ctx context.Context, method, id, path, contentType str
 	}
 	c := &http.Client{Transport: workTransport{s, id}, CheckRedirect: noRedirects}
 	resp, err := c.Do(req)
-	if errors.Is(err, errWorkRelay) && body != nil { // idle, Tailscale has no way at all yet: ask it something, then look again
-		if p := s.workLookAt(ctx, id); p.direct {
-			req.Body = io.NopCloser(bytes.NewReader(body))
-			resp, err = c.Do(req)
-		}
-	}
-	if errors.Is(err, errWorkRelay) && pathUnder(path, jobsPath) { // likewise; what it answers doesn't matter
-		s.workDo(ctx, http.MethodGet, id, workPath, "", nil, 64<<10, nil)
-		resp, err = c.Do(req)
-	}
 	if err != nil {
 		if u, ok := errors.AsType[*url.Error](err); ok {
 			err = u.Err // without the address
@@ -320,10 +316,8 @@ func (s *Server) workLookAt(ctx context.Context, id string) workPeer {
 			p.denied = ok && no.code == http.StatusForbidden
 		default:
 			p.rtt = max(time.Millisecond, time.Since(t0)-workLoadTook)
-			// asked just now, so Tailscale has a way to it: straight, or through a relay
-			if p.direct = via == "lan" || workDirect(s, ctx, ip); !p.direct {
-				p.err = errWorkRelay.Error()
-			} else if !p.offer.Allowed && !p.offer.Asks {
+			p.relay = via == "tailscale" && workRelayed(s, ctx, ip)
+			if !p.offer.Allowed && !p.offer.Asks {
 				p.err = nonEmpty(p.offer.Why, "it doesn't do heavy work for this computer")
 			}
 		}
@@ -543,7 +537,7 @@ func workWait(p workPeer, kind, model string, n int) time.Duration {
 	if workAs(kind) == config.WorkMeetings { // nobody waits for it: it may stand behind the device's own work
 		d = 2*d + 10*time.Second
 	}
-	return min(max(3*time.Second, d)+p.rtt, 60*time.Second)
+	return min(max(3*time.Second, d)+p.rtt+p.way(n), 60*time.Second)
 }
 
 // workAlive ends a reading (stop) when device id takes this computer's work no more, or is silent workMisses times in a

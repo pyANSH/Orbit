@@ -4,6 +4,8 @@ package server
 
 import (
 	"context"
+	"errors"
+	"net"
 	"net/http"
 	"slices"
 	"strings"
@@ -80,7 +82,7 @@ func TestWorkAutomatic(t *testing.T) {
 	put(`{"order":["nobody"]}`, 400)
 	a := s.workAsks()
 	peer := func(id string, ms int, f func(*workPeer)) {
-		p := &workPeer{at: time.Now(), via: "lan", direct: true, rtt: time.Millisecond, offer: workOffer{Allowed: true, MemFree: 8 << 30, Models: []workModel{{ID: "whisper-large", Ms: ms}}}}
+		p := &workPeer{at: time.Now(), via: "lan", rtt: time.Millisecond, offer: workOffer{Allowed: true, MemFree: 8 << 30, Models: []workModel{{ID: "whisper-large", Ms: ms}}}}
 		if f != nil {
 			f(p)
 		}
@@ -132,6 +134,25 @@ func TestWorkAutomatic(t *testing.T) {
 	want("left out", config.WorkDictation, "pcA")
 	put(`{"out":[]}`, 200)
 
+	relay := func(p *workPeer) { p.via, p.relay = "tailscale", true }
+	peer("pcC", 400, relay)
+	want("sound takes longer through a relay: the one reached straight first", config.WorkDictation, "pcA", "pcC")
+	peer("pcA", 4000, nil)
+	want("much quicker, relay and all", config.WorkDictation, "pcC", "pcA")
+	peer("pcA", 400, nil)
+	peer("pcC", 300, relay)
+	w.lap.cfg.Update(func(c *config.Config) error { c.Voice.Work.Out = []string{"pcA"}; return nil })
+	want("only through a relay", config.WorkDictation, "pcC")
+	want("a meeting, only through a relay", config.WorkMeetings, "pcC")
+	here(1600, nil)
+	peer("pcC", 700, relay)
+	want("no quicker for the relay", config.WorkDictation)
+	want("a meeting, no quicker for the relay", config.WorkMeetings)
+	here(slow, nil)
+	w.lap.cfg.Update(func(c *config.Config) error { c.Voice.Work.Out = nil; return nil })
+	peer("pcA", 900, nil)
+	peer("pcC", 400, nil)
+
 	here(900, nil)
 	want("this one is quick", config.WorkDictation)
 	here(900, &workPower{Level: 10})
@@ -159,9 +180,12 @@ func TestWorkAutomaticDictation(t *testing.T) {
 	oldOn := workOnline
 	t.Cleanup(func() { workOnline = oldOn })
 	workOnline = func(*Server, string) bool { return true }
+	oldDial := workDial
+	t.Cleanup(func() { workDial = oldDial })
+	workDial = func(context.Context, string, string) (net.Conn, error) { return nil, errors.New("unreachable") }
 	a := w.lap.srv.workAsks()
 	a.mu.Lock() // it looked strongest a moment ago, and is gone
-	a.peers["pcC"] = &workPeer{at: time.Now(), via: "tailscale", direct: true, offer: workOffer{Allowed: true, MemFree: 8 << 30, Models: []workModel{{ID: "whisper-large", Ms: 10}}}}
+	a.peers["pcC"] = &workPeer{at: time.Now(), via: "tailscale", offer: workOffer{Allowed: true, MemFree: 8 << 30, Models: []workModel{{ID: "whisper-large", Ms: 10}}}}
 	a.mu.Unlock()
 	if got := w.lap.srv.workAuto(config.WorkDictation); !slices.Equal(got, []string{"pcC", "pcA"}) {
 		t.Fatalf("ranked %v", got)

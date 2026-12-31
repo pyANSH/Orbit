@@ -1,6 +1,6 @@
 [
   {
-    "v": "5.3.0",
+    "v": "5.3.1",
     "title": "Home: smart devices, cameras and routines",
     "items": [
       {
@@ -39,6 +39,7 @@
         "icon": "monitor",
         "text": "One Processing device for dictation, meetings and agents’ jobs, in Settings"
       },
+      { "icon": "monitor", "text": "Windows: a glass shell in place of the taskbar, off until you choose a style" },
       {
         "icon": "phone",
         "text": "iPhone: a new layout, and most of what only Android could do (needs iOS 26.1)"

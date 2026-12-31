@@ -9,17 +9,19 @@ import (
 	"time"
 
 	"orbit/internal/config"
+	"orbit/internal/voice"
 )
 
 // Automatic (PROTOCOL 61): which device does a job. The paired PCs that can do it are ranked by how long it would take
 // there now: the measured speed of the speech model it would read with, how busy the processor and the device are, how
-// much memory is left, whether it runs on battery, and the way there. The graphics card doesn't count: the speech models
+// much memory is left, whether it runs on battery, and the way there (sound takes longer through a relay of Tailscale's:
+// a device it reaches straight comes first unless the other is much quicker). The graphics card doesn't count: the speech models
 // run on the processor. What is known of the devices is at most workFresh old (watchWork), so the choice follows them:
 // one that goes off, gets busy or is unplugged falls back at the next job.
 //
 //   - The devices the person put in order come first, in that order; the ones left out aren't used.
-//   - A dictation stays here when this computer reads it well by itself (workSwift) and isn't low on battery: nothing is
-//     faster than not sending it.
+//   - A dictation stays here when this computer reads it well by itself (workSwift) or no device is quicker, and it isn't
+//     low on battery: nothing is faster than not sending it.
 //   - A meeting goes away when a device is quicker, or this computer runs on battery.
 //   - Claude's work stays here unless Claude Code isn't on this computer, or it runs on battery, is short of memory or
 //     has no processor to spare.
@@ -103,7 +105,7 @@ func (s *Server) workRanked(kind string) []string {
 		if !workOnline(s, d.ID) {
 			continue
 		}
-		est := workEstimateFor(c, kind, p.offer, p.rtt)
+		est := workThere(c, kind, p)
 		if est == 0 {
 			continue
 		}
@@ -130,9 +132,17 @@ func (s *Server) workSwitch(kind, dev, better string) bool {
 	}
 	a, _ := s.workKnown(dev)
 	b, _ := s.workKnown(better)
-	want := workModelFor(c, kind)
-	now := workEstimate(a.offer, want, true, a.rtt)
-	return now == 0 || workEstimate(b.offer, want, true, b.rtt) < now/2
+	now := workThere(c, kind, a)
+	return now == 0 || workThere(c, kind, b) < now/2
+}
+
+// workThere is workEstimateFor for a kind on device p, with the time its sound takes through a relay.
+func workThere(c config.Voice, kind string, p workPeer) float64 {
+	est := workEstimateFor(c, kind, p.offer, p.rtt)
+	if est == 0 || kind == config.WorkPrompts { // text is small
+		return est
+	}
+	return est + float64(p.way(10*voice.Rate).Milliseconds())
 }
 
 // workEstimateFor is workEstimate for a kind; Claude's work counts as a fixed amount of it.
@@ -192,15 +202,16 @@ func (s *Server) workAuto(kind string) []string {
 	if est == 0 { // low on battery or memory
 		return ids
 	}
-	battery := here.Battery != nil && !here.Battery.Plugged
+	p, _ := s.workKnown(ids[0])
+	better := slices.Contains(c.Work.Order, ids[0]) || workThere(c, kind, p) < est
 	if kind == config.WorkMeetings {
-		p, _ := s.workKnown(ids[0])
-		if battery || slices.Contains(c.Work.Order, ids[0]) || workEstimate(p.offer, want, true, p.rtt) < est {
+		battery := here.Battery != nil && !here.Battery.Plugged
+		if battery || better {
 			return ids
 		}
 		return nil
 	}
-	if est <= workSwift || s.workMs(want) == 0 { // quick enough, or not measured yet
+	if est <= workSwift || s.workMs(want) == 0 || !better { // quick enough, not measured yet, or no quicker there
 		return nil
 	}
 	return ids

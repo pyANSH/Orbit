@@ -3,12 +3,8 @@
 package server
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
 	"io"
-	"net/http"
-	"net/netip"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -311,16 +307,16 @@ func TestJobsWhoMayAsk(t *testing.T) {
 	}
 }
 
-// Tailscale's relays carry no job, not even its output (a GET without a body).
-func TestJobsNoRelay(t *testing.T) {
-	j := newJobsRig(t)
-	old := workDirect
-	t.Cleanup(func() { workDirect = old })
-	workDirect = func(*Server, context.Context, netip.Addr) bool { return false }
-	j.lap.pairAgent(t, "ts1", "100.64.1.60", 17800, "out-ts1-0123456789abcdefghijklmnopqrstuv")
-	req, _ := http.NewRequest("GET", "http://100.64.1.60:17800"+jobsPath+"/runs/x", nil)
-	if _, err := (workTransport{j.lap.srv, "ts1"}).RoundTrip(req); !errors.Is(err, errWorkRelay) {
-		t.Fatalf("through a relay: %v", err)
+// An agent reads a job's output from a PC that Tailscale reaches through a relay, as from any other.
+func TestJobsThroughRelay(t *testing.T) {
+	f := newFarRig(t)
+	f.relay.Store(true)
+	tok := linkTokenPrefix + auth.NewToken()
+	f.cfg.Update(func(c *config.Config) error { c.AgentLink = &config.AgentLink{Token: auth.HashToken(tok)}; return nil })
+	r := f.xreq("GET", "/api/x/v1/jobs/run?id=0123456789abcdef.ts1", tok, "")
+	var v jobView
+	if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &v) != nil || v.State != "done" || v.Output != "all pass" {
+		t.Fatalf("%d %s", r.Code, r.Body)
 	}
 }
 

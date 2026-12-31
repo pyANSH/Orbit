@@ -3,7 +3,7 @@
 What changed in each Orbithread release (called Orbit up to 5.1.7). The same highlights show in the apps under **What's new**
 (`agent/web/ui/src/lib/shared/releases.json`); [docs/FEATURES.md](docs/FEATURES.md) lists everything Orbithread does.
 
-## 5.3.0
+## 5.3.1
 
 Home: smart lights and plugs, cameras that record when something moves, and routines for them. It is off until
 you turn it on in Settings → Features. Your PC talks to the devices; your phone gets everything through your PC.
@@ -66,6 +66,28 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   camera (*Use as PC webcam* in the Android app) or your Windows laptop's camera (*Use this PC's camera on …*, also in the
   toolbar while you control that PC), over your home network or Tailscale. Pick “OBS Virtual Camera” in the call app.
   It needs OBS Studio installed on that PC; OBS doesn't have to run.
+- **A glass shell for Windows.** Settings → *Glass shell* puts Orbithread's own glass in place of the Windows taskbar,
+  notification centre and quick actions, in one of four styles: A Float, B Bar and island, C Rail and sidecar, or
+  D Nothing, then the hub. B is three tabs that hang from the top edge without a gap (your apps, the island, status), with your
+  windows' title bars between them. At rest the shell is a small handle at the screen's edge: point at it and the style comes in over
+  your windows, which keep the whole screen. *When you are not using it* can keep it always shown, small until you point at
+  it, or show nothing at all. It has your apps, Windows, phone and agent notifications, what plays, and the quick switches.
+  Its settings say how soon and how smoothly it opens on this PC. While the graphics card is too slow or too busy for the
+  blur behind the glass, the shell goes without it and tries again later; *Lighter glass* always leaves it away.
+  It hides for full-screen apps and with Ctrl+Alt+Shift+H. Explorer keeps running, so Windows' shortcuts keep working,
+  and the taskbar comes back when you turn the shell off or quit Orbithread. Off until you choose a style; not on
+  Windows on ARM.
+  - **Keys.** With *Use the Win key and Alt+Tab* on, as it is from the start, Win opens the launcher (in D the hub, where Alt+Tab goes
+    through the windows), Win+A the quick actions, Win+N the notifications and Win+Tab all open windows. Win+1 to 9 and 0 go to the first ten apps of the dock, with Shift
+    to a new window; hold Win to see the numbers. Turn it off and these keys are Windows' again; all other shortcuts always are.
+  - **Quick actions** on a panel that nothing shines through, with the volume and the brightness in numbers. Wi-Fi, Bluetooth and sound have a page: connect to a network Windows knows, see your Bluetooth
+    devices, choose where sound plays. Mobile hotspot is a switch (not in the Microsoft Store version). New networks, pairing, airplane mode, night light, energy
+    saver, project, cast and accessibility open Windows' own page or menu.
+  - **Other programs' icons**, such as Tailscale, Discord and Steam, have a small panel of their own on Windows 11, five in a row. Those Windows
+    keeps behind its arrow can only be clicked in the real taskbar: *Windows taskbar* in that panel shows it while you
+    point at it.
+  - **Also:** a calendar month under the clock, *New window* and *Close window* on an app's right click, a mark on an app
+    that asks for attention, and a click that fails says why. So does the shell when Windows doesn't take its taskbar back.
 - **Cider on your Mac's island.** Songs played in Cider show with their cover, and pausing, skipping and seeking in
   Cider shows at once. Press *Connect* in Settings → Island and allow Orbithread in Cider to control it from the
   island, your phone and your other PCs. It needs Cider 4 or newer.
