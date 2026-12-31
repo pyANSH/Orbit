@@ -781,7 +781,7 @@ func (s *Sys) indexed(id string) bool {
 
 // window is a window of the list. Others are refused: the number may belong to something else by now.
 func (s *Sys) window(id string) (uintptr, error) {
-	n, err := strconv.ParseUint(id, 0, 64)
+	n, err := strconv.ParseUint(id, 0, strconv.IntSize)
 	if err != nil {
 		return 0, fmt.Errorf("no window %q", id)
 	}

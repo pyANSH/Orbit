@@ -268,7 +268,7 @@ func (d *desk) from(windows []place, active uintptr) {
 		d.Sel = 0
 	}
 	for _, p := range windows {
-		if h, err := strconv.ParseUint(p.Node.Click.ID, 0, 64); err == nil && active != 0 && uintptr(h) == active {
+		if h, err := strconv.ParseUint(p.Node.Click.ID, 0, 64); err == nil && active != 0 && h == uint64(active) {
 			d.Sel = p.Node.Pick - 1
 			return
 		}
