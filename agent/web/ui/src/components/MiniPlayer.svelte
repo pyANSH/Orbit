@@ -1,16 +1,18 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
-  // Floating mini player: what's playing (playing devices first). Tap → the full player (shared element morph).
+  // Mini player: what's playing (playing devices first). Tap → the full player.
   import Icon from './Icon.svelte';
   import { safeArt } from '../lib/core';
   import { saver } from '../lib/saver.svelte'; // Orbit power saver (PROTOCOL 18)
   import { nameOf } from '../lib/devices';
+  import { visibleMedia } from '../lib/privacy';
+  import { priv } from '../lib/privacy.svelte';
   import { media, players } from '../lib/store.svelte';
   import { openSheet } from '../lib/ui.svelte';
 
   const list = $derived(players());
   const d = $derived(list[0]);
-  const m = $derived(d?.media || {});
+  const m = $derived(visibleMedia(d?.media || {},priv.v?.on !== false));
   const playing = $derived(m.state === 'playing');
   const art = $derived(saver.on ? '' : safeArt(m.art)); // Orbit power saver: no cover art
 </script>
@@ -29,11 +31,12 @@
 
 <style>
   .mini {
-    position: fixed; left: 50%; bottom: 12px; z-index: 30; width: min(calc(100% - 24px), 520px); translate: -50% 0;
+    width: min(100%, 520px); margin: auto;
     display: flex; align-items: center; gap: 2px; padding: 6px 8px 6px 6px; border-radius: 22px;
     background: var(--glass); backdrop-filter: blur(20px) saturate(1.4); border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-    box-shadow: 0 18px 40px -16px #000c; view-transition-name: vt-player; animation: rise var(--dur-smooth) var(--ease-smooth);
+    box-shadow: 0 18px 40px -16px #000c; animation: rise var(--dur-smooth) var(--ease-smooth);
   }
+  @media (prefers-reduced-motion: reduce) { .mini { animation: none; } }
   @keyframes rise { from { transform: translateY(30px); opacity: 0; } }
   .open { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; border-radius: 16px; padding-right: 6px; }
   .art { width: 40px; height: 40px; border-radius: 12px; background: var(--raised); display: grid; place-items: center; overflow: hidden; flex: none; color: var(--muted); }

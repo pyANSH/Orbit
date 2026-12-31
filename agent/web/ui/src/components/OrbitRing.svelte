@@ -38,7 +38,7 @@
   });
 
   function play(kind: 'ignite' | 'drain' | 'flash' | 'shake') {
-    if (!fx || !root?.isConnected) return;
+    if (!fx || !root?.isConnected || root.closest('[data-sleep]')) return;
     const o = { duration: 0, easing: 'ease-out', fill: 'none' as FillMode };
     if (kind === 'ignite') {
       // a bright stroke climbs both sides from the bottom, then the battery arc settles in

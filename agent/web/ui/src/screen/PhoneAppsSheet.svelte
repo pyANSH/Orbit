@@ -7,7 +7,7 @@
   import Sheet from '../components/Sheet.svelte';
   import { nameOf } from '../lib/devices';
   import { byId } from '../lib/store.svelte';
-  import { closeSheet, openSheet } from '../lib/ui.svelte';
+  import { backPage, openSheet } from '../lib/ui.svelte';
   import { openPhoneAppWin } from './phoneapps.svelte';
   import PhoneAppsGrid from './PhoneAppsGrid.svelte';
   import type { PhoneApp } from './mirror';
@@ -15,7 +15,7 @@
   let { id }: { id: string } = $props();
   const name = $derived(nameOf(byId(id)) || 'the phone');
   async function open(a: PhoneApp) {
-    await closeSheet();
+    await backPage();
     openPhoneAppWin(id, a, 'window');
   }
 </script>

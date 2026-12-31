@@ -2,7 +2,7 @@
 // How a device that isn't a computer looks (PROTOCOL 69.1): the picture someone chose for it, else, for an accessory,
 // one of Orbithread's own drawings (src/assets/accessories). Shown in its ring (OrbitRing.svelte), chosen in DeviceLook.svelte.
 import { own } from './core';
-import { isAcc, nameOf } from './devices';
+import { isAcc, nameOf, unpaired } from './devices';
 import type { Device } from './types';
 
 // The drawings by Look.form, as the iPhone app names them (ios/Orbit/Core/AccessoryForm.swift).
@@ -44,10 +44,18 @@ export const lookPath = (d: Device) => `/api/look/device/${encodeURIComponent(d.
 // shownForm is the drawing an accessory gets while it has no picture ('' = none, its icon stays).
 export const shownForm = (d: Device): AccForm | '' => (!isAcc(d) ? '' : isForm(d.look?.form) ? d.look.form : formOf(d.kind, nameOf(d)));
 
-// picOf is the address of what a device's ring shows instead of its icon ('' = the icon).
+export const mobileLook = (d: Device) => looksChosen(d) && !isAcc(d) && (d.kind === 'phone' || d.kind === 'tablet');
+
+export function lookImage(d: Device, image: 'picture' | 'wallpaper'): string {
+  const id = d.look?.[image];
+  if (!id || unpaired(d)) return '';
+  const path = d.source === 'self' ? '/api/look'
+    : looksChosen(d) ? lookPath(d)
+    : d.agent ? '/api/look/pc/' + encodeURIComponent(d.id) : '';
+  return path && path + '/' + image + '?v=' + encodeURIComponent(id);
+}
+
 export function picOf(d: Device): string {
-  if (!looksChosen(d)) return '';
-  if (d.look?.picture) return `${lookPath(d)}/picture?v=${encodeURIComponent(d.look.picture)}`;
   const f = shownForm(d);
-  return f && drawing(f);
+  return lookImage(d,'picture') || (f && drawing(f));
 }

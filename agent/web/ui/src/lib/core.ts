@@ -181,7 +181,7 @@ export function fmtMs(ms: unknown): string {
 
 // playingList: devices with media, playing ones first, otherwise in the given (device list) order.
 export function playingList<T = any>(devices: unknown): T[] {
-  const ok = (d: any) => d && typeof d === 'object' && d.media && typeof d.media === 'object' && !d.parentId && d.source !== 'accessory';
+  const ok = (d: any) => d && typeof d === 'object' && d.os !== 'ios' && d.media && typeof d.media === 'object' && !d.parentId && d.source !== 'accessory';
   const list = (Array.isArray(devices) ? devices : []).filter(ok);
   const rank = (d: any) => (d.media.state === 'playing' ? 0 : d.media.state === 'paused' ? 1 : 2);
   return list.map((d, i) => [d, i] as const).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([d]) => d);

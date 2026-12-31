@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Home's Routines card: which smart triggers (PROTOCOL 26) just ran here, whether you are away, what runs next.
+// the Automations widget: which smart triggers (PROTOCOL 26) just ran here, whether you are away, what runs next.
 // Pure: covered by test/routines.test.ts.
 import { clock, rel } from './devices';
 import { trigIcon, type Rule, type RuleRun } from './rules';

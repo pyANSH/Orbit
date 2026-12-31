@@ -6,12 +6,11 @@
   // opens it in a window of its own). The list is kept per phone while the page lives (phoneAppLists).
   import { onMount } from 'svelte';
   import Icon from '../components/Icon.svelte';
-  import { api, enc } from '../lib/api';
   import { phoneAppShortcut, validPkg } from '../lib/prefs';
   import { host } from '../lib/session.svelte';
   import { isPinned, togglePin } from '../lib/shortcuts.svelte';
-  import { appLetter, appList, phoneApps, type PhoneApp } from './mirror';
-  import { notePhoneApp, phoneAppLists, phoneRecents } from './phoneapps.svelte';
+  import { appLetter, appList, type PhoneApp } from './mirror';
+  import { phoneIconUrl, loadPhoneApps, notePhoneApp, phoneAppLists, phoneRecents } from './phoneapps.svelte';
 
   // open: a tile's click; win: "Open in its own window" (none: the tiles have no such button, open already does it)
   let { id, name, open, win, onclose }: { id: string; name: string; open: (a: PhoneApp) => void; win?: (a: PhoneApp) => void; onclose?: () => void } = $props();
@@ -19,15 +18,14 @@
   const recent = $derived(phoneRecents(id));
   const apps = $derived(phoneAppLists[id] || null);
   const shown = $derived(apps ? appList(apps, recent, q) : []);
-  const iconUrl = (pkg: string) => `/api/devices/${enc(id)}/mirror/icon?pkg=${enc(pkg)}`;
   async function loadApps() {
     busy = true; err = '';
-    try { phoneAppLists[id] = phoneApps(await api(`/api/devices/${enc(id)}/mirror/apps`, { timeout: 40000 })); }
+    try { phoneAppLists[id] = await loadPhoneApps(id); }
     catch (e) { err = (e as Error).message; } finally { busy = false; }
   }
   const pinId = (pkg: string) => phoneAppShortcut(id, pkg);
   function pin(a: PhoneApp) {
-    notePhoneApp(id, a); // keeps its name for Home's tile
+    notePhoneApp(id, a); // keeps its name for the board’s tile
     togglePin(pinId(a.pkg), `${a.label} on ${name}`);
   }
   // Ctrl (⌘) with a click or Enter: in a window of its own
@@ -60,7 +58,7 @@
       <button type="button" class="aopen" onclick={(e) => pick(a, e)} onkeydown={(e) => { if (e.key === 'Enter' && mod(e)) { e.preventDefault(); pick(a, e); } }}
         title={win ? `${a.label} · ${a.pkg}` : `Open ${a.label} in its own window · ${a.pkg}`}>
         {#if noIcon[a.pkg]}<span class="letter" aria-hidden="true">{appLetter(a.label)}</span>
-        {:else}<img src={iconUrl(a.pkg)} alt="" width="40" height="40" loading="lazy" onerror={() => { noIcon[a.pkg] = true; }} />{/if}
+        {:else}<img src={phoneIconUrl(id,a.pkg)} alt="" width="40" height="40" loading="lazy" onerror={() => { noIcon[a.pkg] = true; }} />{/if}
         <span class="al">{a.label}</span>
         {#if recent.includes(a.pkg) && !q}<span class="rec" aria-label="Recently opened"></span>{/if}
       </button>
@@ -70,7 +68,7 @@
       {/if}
       {#if validPkg(a.pkg)}
         <button type="button" class="apin ib sm" class:on={isPinned(pinId(a.pkg))} onclick={() => pin(a)}
-          aria-label={isPinned(pinId(a.pkg)) ? `Remove ${a.label} from Home` : `Pin ${a.label} to Home`} title={isPinned(pinId(a.pkg)) ? 'On Home' : 'Pin to Home'}>
+          aria-label={isPinned(pinId(a.pkg)) ? `Remove ${a.label} from the board` : `Pin ${a.label} to the board`} title={isPinned(pinId(a.pkg)) ? 'On the board' : 'Pin to the board'}>
           <Icon name={isPinned(pinId(a.pkg)) ? 'pin' : 'pin_off'} size={12} /></button>
       {/if}
     </div>

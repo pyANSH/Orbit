@@ -5,7 +5,7 @@
 // and what is remembered per phone + app. Pure; covered by test/appwin.test.ts.
 import { dict } from '../lib/core';
 import { validPkg } from '../lib/prefs';
-import type { MInfo } from './mirror'; // types only: Home's chunk (phoneapps.svelte.ts) doesn't load the viewer's code
+import type { MInfo } from './mirror'; // types only: the board’s chunk (phoneapps.svelte.ts) doesn't load the viewer's code
 
 // ---- shapes: the display made on the phone ----
 export type Shape = 'phone' | 'tablet' | 'wide';

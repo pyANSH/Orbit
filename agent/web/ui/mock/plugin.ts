@@ -2,6 +2,7 @@
 // Dev-only mock agent for `npm run dev`: serves the demo data of the Go agent's --demo mode (registry/demo.go,
 // server/demo.go) and a live /api/events stream, so the UI can be designed without Orbit.exe. Never built.
 // ?ring=1 on the page URL rings Pixel 8 after 3 s (GET /api/demo/ring does the same).
+import { crc32, deflateSync } from 'node:zlib';
 import type { Plugin } from 'vite';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { voiceUi } from './voiceui.ts';
@@ -24,8 +25,9 @@ const featuresData = JSON.parse(readFileSync(new URL('../src/lib/shared/features
 
 export function orbitMock(): Plugin {
   const st = demo();
+  if (process.env.ORBIT_MOCK_QUIET) st.notifs = [];
   // ORBIT_MOCK_PHONE_OFF=1: the second phone turned Orbit off (PROTOCOL 11.1): offline, Off, nothing to ring
-  // Home's "Set up Orbit" bar (docs/ONBOARDING.md 5): ORBIT_MOCK_BAR=new (setup done, the bar from the start), half
+  // The board's "Set up Orbit" bar (docs/ONBOARDING.md 5): ORBIT_MOCK_BAR=new (setup done, the bar from the start), half
   // (five features decided), later (put away: the count chip), done (finished). Unset: first-run setup, then the bar.
   const mb = process.env.ORBIT_MOCK_BAR || '';
   if (mb) Object.assign(st.config as Record<string, unknown>, { onboarded: true, ...(mb === 'new' ? {} : { setupBar: mb === 'done' ? { done: true } : mb === 'later' ? { later: true, seen: ['find', 'clipboard'] } : { seen: ['find', 'clipboard', 'files', 'notifications', 'calls'] } }) });
@@ -108,6 +110,14 @@ export function orbitMock(): Plugin {
   const coding = codingMock(() => pubDevices()); // Coding mode (PROTOCOL 53)
   if (process.env.ORBIT_MOCK_COMMANDS === 'new') featOff.add('commands'); // never turned on
   const cmdm = commandsMock(() => !featOff.has('commands'), (on) => { if (on) featOff.delete('commands'); else featOff.add('commands'); publish('config', { offFeatures: [...featOff] }); }); // Commands (PROTOCOL 57)
+  const uploads=new Map<string,{name:string;size:number;offset:number}>();
+  let uploadSeq=0;
+  const queue = new Map<string, { id: string; to: string; toName: string; name: string; count: number; size: number; created: string; sending: boolean }>();
+  const mac = process.env.ORBIT_MOCK_OS === 'darwin' || !!process.env.ORBIT_MOCK_MAC;
+  const openIPhone = 'Open Orbithread on iPhone and try again.';
+  const clips: any[] = ['Pack the spare charger','Meet at the station'].map((text,i)=>({id:'demo-'+i,text,fromName:'Phone',time:new Date().toISOString(),pinned:false}));
+  if (process.env.ORBIT_MOCK_DEVICES === 'home') clips.unshift(...[0,1].map(i=>({id:'pic-'+i,kind:'image',text:'',thumb:pictureThumb(i),w:3840,h:2160,self:true,fromName:'MacBook Air',time:new Date(Date.now()-(i*9+2)*60e3).toISOString(),pinned:!i})),
+    {id:'link-0',text:'https://www.example.com/guides/keyboard-layouts',self:true,fromName:'MacBook Air',time:new Date(Date.now()-32*60e3).toISOString(),pinned:false});
   const home = homeMock(() => publish('home', { changed: true })); // Home (PROTOCOL 54); ORBIT_MOCK_OFF=home turns it off
   const sharem = shareMock(publish, () => !featOff.has('sharemouse'), ctrlm.phoneShare); // its switch is the feature's (ORBIT_MOCK_OFF=sharemouse: off)
   const voiceMock: Record<string, any> = {
@@ -149,7 +159,7 @@ export function orbitMock(): Plugin {
     apply: 'serve',
     transformIndexHtml(html) {
       // ORBIT_MOCK_OS words the page for that host (darwin, linux); setup done is the PC's, like the agent's boot JSON
-      const boot = Buffer.from(JSON.stringify({ id: st.selfId, port: 17800, version: '3.0.0-dev', os: process.env.ORBIT_MOCK_OS || undefined,
+      const boot = Buffer.from(JSON.stringify({ id: st.selfId, port: 17800, version: '3.0.0-dev', os: process.env.ORBIT_MOCK_OS || (mac ? 'darwin' : undefined),
         onboarded: st.config.onboarded === true || undefined, setupBar: (st.config as Record<string, unknown>).setupBar })).toString('base64');
       // the dev server injects <style> tags: drop the CSP meta here only (the build keeps it)
       return html.replace('__ORBIT_BOOT__', boot).replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '');
@@ -167,7 +177,58 @@ export function orbitMock(): Plugin {
           return;
         }
         if (p === '/api/vault/upload' || p === '/api/vault/import') { await vm(p, m, url, {}, req, res); return; } // raw bytes, not JSON
-        const b = m === 'GET' || m === 'DELETE' ? {} : await body(req);
+        if (p.startsWith('/api/uploads/') && m==='PUT') {
+          const item=uploads.get(p.split('/')[3]);
+          if (!item) return json(res,404,{error:'Unknown upload'});
+          for await (const chunk of req) item.offset+=chunk.length;
+          return json(res,200,{offset:item.offset});
+        }
+        if (p === '/api/transfers' && m === 'GET') return json(res, 200, { incoming: [], queue: [...queue.values()], outgoing: [] });
+        if (p.startsWith('/api/transfers/') && m === 'DELETE') {
+          return queue.delete(decodeURIComponent(p.split('/')[3])) ? json(res, 200, { ok: true }) : json(res, 404, { error: 'no such transfer' });
+        }
+        if (p === '/api/calendar') return json(res,200,{events:[{id:'call',title:'Design review',start:new Date(Date.now()+3600000),end:new Date(Date.now()+5400000)}]});
+        if (p.endsWith('/mirror/icon')) {
+          const camera=url.searchParams.get('pkg')==='com.android.camera';
+          res.setHeader('Content-Type','image/svg+xml');
+          res.end(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="${camera?'#374151':'#3668a7'}"/><g stroke="white" fill="none" stroke-width="2">${camera?'<rect x="8" y="12" width="24" height="18" rx="4"/><path d="M15 12l2-3h6l2 3"/>':'<circle cx="20" cy="20" r="10" stroke-dasharray="5 3" stroke-width="5"/>'}<circle cx="20" cy="20" r="5"/></g></svg>`);
+          return;
+        }
+        if (p.endsWith('/mirror/apps')) return json(res,200,{apps:[{pkg:'com.android.settings',label:'Settings'},{pkg:'com.android.camera',label:'Camera'}]});
+        const b = m === 'GET'  || m === 'DELETE' ? {} : await body(req);
+        if (p==='/api/uploads' && m==='POST') {
+          const uploadId='upload-'+ ++uploadSeq;
+          uploads.set(uploadId,{name:b.name,size:b.size,offset:0});
+          return json(res,200,{uploadId,size:b.size,offset:0});
+        }
+        if (p.startsWith('/api/uploads/')) {
+          const id=p.split('/')[3],item=uploads.get(id);
+          if (!item) return json(res,404,{error:'Unknown upload'});
+          if (m==='DELETE') uploads.delete(id);
+          return json(res,200,{...item,fileId:id});
+        }
+        if (p === '/api/transfers/send') {
+          const d = find(b.to);
+          if (!d) return json(res, 404, { error: 'unknown device' });
+          const perms = st.paired.find(x => x.id === d.id)?.perms;
+          if (d.os === 'ios' && perms && 'files' in perms && perms.files === 'deny')
+            return json(res, 409, { error: "Allow Files for this iPhone in Orbithread's paired device settings on this PC." });
+          const files = (b.files || []).map((f: { fileId: string }) => uploads.get(f.fileId));
+          if (!files.length || files.some((f: unknown) => !f)) return json(res, 404, { error: 'an upload is gone; send it again' });
+          for (const f of b.files) uploads.delete(f.fileId);
+          const online = d.ios ? d.ios.foreground || d.ios.push === 'on' && d.ios.notifications === 'allowed' : d.online;
+          if (online) return json(res, 200, { sent: files.length });
+          const id = 'queue-' + ++uploadSeq;
+          queue.set(id, { id, to: d.id, toName: d.name, name: b.folder || files[0].name, count: files.length,
+            size: files.reduce((n: number, f: { size: number }) => n + f.size, 0), created: new Date().toISOString(), sending: false });
+          return json(res, 200, { queued: true });
+        }
+        if (p==='/api/clips') return json(res,200,{on:true,items:clips.filter(c=>c.text.includes(url.searchParams.get('q')||''))});
+        if (p.startsWith('/api/clips/')) {
+          const clip=clips.find(c=>c.id===p.split('/')[3]);
+          if (clip && p.endsWith('/pin')) clip.pinned=b.pinned;
+          return json(res,200,{ok:true});
+        }
         if (await vm(p, m, url, b, req, res)) return; // Orbit Notes
         if (am(p, m, b, res)) return; // agent messages
         if (p.startsWith('/api/voice/meeting') && featOff.has('meetings')) return json(res, 403, { error: 'module off' }); // Settings → Features
@@ -250,7 +311,7 @@ export function orbitMock(): Plugin {
         if (m === 'GET' && looks.image(p)) { res.setHeader('Content-Type', 'image/svg+xml'); return void res.end(looks.image(p)); }
         const lookNow = looks.route(p, m, b);
         if (lookNow) { pubDevices(); return json(res, 200, lookNow); }
-        if (p === '/api/config' && m === 'PUT') { looks.config(b, (st.config as any).look); Object.assign(st.config, b); publish('config', { labs: st.config.labs, modules: st.config.modules }); return json(res, 200, st.config); }
+        if (p === '/api/config' && m === 'PUT') { looks.config(b, (st.config as any).look); if (b.popups) b.popups = { ...(st.config as any).popups, ...b.popups }; Object.assign(st.config, b); publish('config', { labs: st.config.labs, modules: st.config.modules }); return json(res, 200, st.config); }
         if (p === '/api/scenes' && m === 'GET') return json(res, 200, { scenes: st.scenes });
         if (p === '/api/scenes' && m === 'PUT') { st.scenes = (b.scenes || []).map((s: any, i: number) => ({ ...s, id: s.id || `s:${Date.now().toString(16)}${i}` })); return json(res, 200, { scenes: st.scenes }); }
         if (/^\/api\/scenes\/[^/]+\/run$/.test(p)) return json(res, 200, { ok: true, message: 'Shortcut done', results: [] });
@@ -297,8 +358,8 @@ export function orbitMock(): Plugin {
           return;
         }
         // this computer's OS privacy permissions (macOS); the mock shows one missing
-        if (p === '/api/os/perms') return json(res, 200, { perms: process.env.ORBIT_MOCK_MAC ? [
-          { id: 'accessibility', label: 'Accessibility', why: 'Lock this Mac exactly and control it from your other devices', granted: true },
+        if (p === '/api/os/perms') return json(res, 200, { perms: mac ? [
+          { id: 'accessibility', label: 'Accessibility', why: 'Lock this Mac and control it from your other devices', granted: !scene.perm },
           { id: 'screen', label: 'Screen & System Audio Recording', why: 'View this Mac’s screen and take screenshots from your other devices', granted: false },
           { id: 'notifications', label: 'Notifications', why: 'Calls, alerts and messages from your devices pop up here', granted: true },
           { id: 'automation', label: 'Automation: System Events', why: 'Shut down, restart or log out this Mac from your other devices', granted: false, unknown: true, optional: true },
@@ -329,6 +390,19 @@ export function orbitMock(): Plugin {
           const id = p === '/api/action' ? st.selfId : decodeURIComponent(p.split('/')[3]);
           const d = find(id);
           if (!d) return json(res, 404, { error: 'unknown device' });
+          if (mac && scene.perm && id === st.selfId && b.action === 'lock')
+            return json(res, 409, { error: 'To lock this Mac, allow Orbithread in System Settings → Privacy & Security → Accessibility' });
+          if (d.ios && (b.action === 'ring' || b.action === 'ring_stop')) {
+            const stop = b.action === 'ring_stop';
+            if (!stop && !d.ios.find) return json(res, 409, { error: 'Turn on Find my devices in Orbithread on iPhone.' });
+            if (!d.ios.foreground) {
+              if (stop) return json(res, 409, { error: 'Open Orbithread on iPhone to stop the alert.' });
+              if (d.ios.push !== 'on') return json(res, 409, { error: openIPhone });
+              if (d.ios.notifications !== 'allowed') return json(res, 409, { error: 'Allow notifications for Orbithread on iPhone or open the app.' });
+              return json(res, 200, { ok: true, action: b.action, canStop: false, message: 'Requested a ring alert. Open Orbithread on iPhone to stop it.' });
+            }
+            return json(res, 200, { ok: true, action: b.action, canStop: stop ? undefined : true, message: stop ? 'Asked iPhone to stop ringing.' : 'Asked iPhone to ring.' });
+          }
           return json(res, 200, act(d, b.action, b));
         }
         const mm = /^\/api\/(?:devices\/([^/]+)\/)?media$/.exec(p);
@@ -379,6 +453,15 @@ export function orbitMock(): Plugin {
           const k = String(b.kind || '');
           if (!['mic', 'listen', 'speakers', 'camera'].includes(k)) return json(res, 400, { error: 'unknown kind' });
           if (b.op === 'start') {
+            if (d.os === 'ios') {
+              if (k === 'mic') return json(res, 409, { error: "Start the microphone on this PC's page in Orbithread on iPhone." });
+              if (k === 'listen') return json(res, 409, { error: "Start listening on this PC's page in Orbithread on iPhone." });
+              if (k !== 'camera') return json(res, 409, { error: "Orbithread on iPhone doesn't support this audio link." });
+              if (d.off) return json(res, 409, { error: 'Turn on Orbithread on iPhone.' });
+              if (d.ios && !d.ios.foreground) return json(res, 409, { error: openIPhone });
+              if (d.ios && !d.ios.cameraEnabled) return json(res, 409, { error: 'Turn on Phone microphone and camera in Orbithread on iPhone.' });
+              if (d.ios?.camera === 'denied') return json(res, 409, { error: 'Allow camera access for Orbithread in iPhone Settings.' });
+            }
             if (k === 'mic' && !st.link.cable) return json(res, 409, { error: 'Install VB-CABLE on Desk PC (free, vb-audio.com/Cable), then pick “CABLE Output” as the microphone in your call app' });
             if (k === 'camera' && b.webcam && !st.link.webcam.ready) return json(res, 409, { error: st.link.webcam.hint });
             links[k] = { on: false, waiting: true, ...(k === 'listen' && b.low ? { low: true } : {}), ...(k === 'camera' && b.webcam ? { webcam: true } : {}) };
@@ -408,7 +491,11 @@ export function orbitMock(): Plugin {
         if (ph) {
           const d = find(decodeURIComponent(ph[1]));
           if (!d || (d.kind !== 'phone' && d.kind !== 'tablet') || d.source !== 'report') return json(res, 404, { error: 'not a paired phone' });
-          if (!d.online) return setTimeout(() => json(res, 504, { error: `${d.name} didn't answer. Check that it's online and that Orbithread on it is up to date.` }), 1500);
+          if (d.os === 'ios' && ph[2] === 'delete') return json(res, 501, { error: 'Photos on an iPhone can only be deleted on the iPhone' });
+          if (d.os === 'ios' && process.env.ORBIT_MOCK_PHOTOS === 'trust') return json(res, 409, {
+            error: `To see ${d.name}’s photos, connect it with its cable once, tap Trust on it, then turn on “Show this iPhone when on Wi-Fi” in ${mac ? 'Finder' : 'the Apple Devices app'}.`,
+          });
+          if (d.os !== 'ios' && !d.online) return setTimeout(() => json(res, 504, { error: `${d.name} didn't answer. Check that it's online and that Orbithread on it is up to date.` }), 1500);
           const all = (st.photos ||= Array.from({ length: 230 }, (_, i) => {
             const video = i % 9 === 4, shot = i % 5 === 2;
             return { id: `${video ? 'v' : 'i'}${1000 - i}`, name: video ? `VID_${1000 - i}.mp4` : shot ? `Screenshot_${1000 - i}.png` : `PXL_${1000 - i}.jpg`,
@@ -432,7 +519,7 @@ export function orbitMock(): Plugin {
           const q = new URL(req.url || '', 'http://x').searchParams, f = q.get('filter') || 'all', lim = Number(q.get('limit')) || 60;
           const list = all.filter((x: any) => f === 'all' || (f === 'videos' ? x.video : f === 'screenshots' ? x.album === 'Screenshots' : x.album === 'Camera'));
           const before = q.get('before'), start = before ? list.findIndex((x: any) => x.id === before) + 1 : 0;
-          const page = list.slice(start, start + lim);
+          const page = list.slice(start, start + lim).map((item: any) => d.os === 'ios' && item.video ? { ...item, hasThumb: false } : item);
           return setTimeout(() => json(res, 200, { items: page, next: start + lim < list.length ? page[page.length - 1].id : '' }), 500);
         }
         if (p === '/api/photos/show') return json(res, 200, { ok: true });
@@ -496,4 +583,13 @@ export function orbitMock(): Plugin {
       server.httpServer?.once('listening', () => { if (process.env.ORBIT_RING) ring(); });
     },
   };
+}
+
+// A small gradient PNG, like the thumbnail the agent makes of a copied picture.
+function pictureThumb(n: number): string {
+  const w = 64, h = 36, raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) raw.set(n ? [40 + x * 2, 90 + y * 2, 120] : [210 - y * 3, 110 + x, 80 + y * 2], y * (w * 3 + 1) + 1 + x * 3);
+  const chunk = (t: string, d: Buffer) => { const b = Buffer.concat([Buffer.from(t), d]), len = Buffer.alloc(4), crc = Buffer.alloc(4); len.writeUInt32BE(d.length); crc.writeUInt32BE(crc32(b)); return Buffer.concat([len, b, crc]); };
+  const head = Buffer.alloc(13); head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head.set([8, 2, 0, 0, 0], 8);
+  return 'data:image/png;base64,' + Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]).toString('base64');
 }

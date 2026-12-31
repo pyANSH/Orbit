@@ -14,8 +14,9 @@ import (
 	"time"
 )
 
-// Codex writes the limits it was told into its own session files, <CODEX_HOME>/sessions/YYYY/MM/DD/*.jsonl: the last
-// "token_count" event's rate_limits. Only those numbers are taken; the rest of a line is never kept.
+// Codex writes the limits it was told into its own session files, <CODEX_HOME>/sessions/YYYY/MM/DD/*.jsonl, and moves
+// them to <CODEX_HOME>/archived_sessions when a session is archived (some apps do that with each one that ends): the
+// last "token_count" event's rate_limits. Only those numbers are taken; the rest of a line is never kept.
 
 const (
 	codexTail  = 1 << 20 // read from the end of a session file at most
@@ -70,7 +71,7 @@ func readCodexLimits(dir string) *deckLimits {
 		mod  time.Time
 	}
 	var files []file
-	for _, d := range codexDayDirs(dir) {
+	for _, d := range append(codexDayDirs(dir), filepath.Join(filepath.Dir(dir), "archived_sessions")) {
 		es, _ := os.ReadDir(d)
 		for _, e := range es {
 			if filepath.Ext(e.Name()) != ".jsonl" || !e.Type().IsRegular() {
@@ -82,12 +83,13 @@ func readCodexLimits(dir string) *deckLimits {
 		}
 	}
 	slices.SortFunc(files, func(a, b file) int { return b.mod.Compare(a.mod) })
+	var newest *deckLimits // the last file written needn't have the newest numbers
 	for _, f := range files[:min(len(files), codexFiles)] {
-		if l := parseCodexLimits(readTail(f.path, codexTail)); l != nil {
-			return l
+		if l := parseCodexLimits(readTail(f.path, codexTail)); l != nil && (newest == nil || l.At > newest.At) {
+			newest = l
 		}
 	}
-	return nil
+	return newest
 }
 
 // readTail is the last n bytes of a file (its first line is cut then).

@@ -171,30 +171,27 @@ func loadLockFns() {
 	})
 }
 
-// lockScreen locks the Mac with public APIs only (no private frameworks, like the Windows build's rule):
-//  1. Control-Command-Q (the system's Lock Screen shortcut) posted with CGEventPost — needs Accessibility access
-//     for Orbit (System Settings → Privacy & Security → Accessibility); the first lock without it shows the
-//     system prompt once per run;
-//  2. meanwhile `pmset displaysleepnow`: the display sleeps, which locks when "Require password … after the
-//     screen saver begins or display is turned off" is "Immediately" (System Settings → Lock Screen).
+// lockScreen posts the system Lock Screen shortcut with public APIs. Display sleep alone
+// can leave the session unlocked until the user's password grace period expires.
 func lockScreen() error {
 	loadLockFns()
-	if lockFns.axTrusted != nil && lockFns.haveEvents && lockFns.axTrusted() {
-		const keyQ, cmd, ctrl, hidTap = 12, 0x100000, 0x40000, 0 // kVK_ANSI_Q, kCGEventFlagMask{Command,Control}, kCGHIDEventTap
-		for _, down := range []bool{true, false} {
-			ev := lockFns.keyEvent(0, keyQ, down)
-			if ev == 0 {
-				break
-			}
-			lockFns.setFlags(ev, cmd|ctrl)
-			lockFns.postEvent(hidTap, ev)
-			lockFns.cfRelease(ev)
-		}
-		return nil
+	if lockFns.axTrusted == nil || !lockFns.haveEvents {
+		return ErrUnsupported
 	}
-	askAccessibility()
-	_, err := tool(toolWait, "/usr/bin/pmset", "displaysleepnow")
-	return err
+	if !lockFns.axTrusted() {
+		return errors.New("To lock this Mac, allow Orbithread in System Settings → Privacy & Security → Accessibility")
+	}
+	const keyQ, cmd, ctrl, hidTap = 12, 0x100000, 0x40000, 0 // kVK_ANSI_Q, kCGEventFlagMask{Command,Control}, kCGHIDEventTap
+	for _, down := range []bool{true, false} {
+		ev := lockFns.keyEvent(0, keyQ, down)
+		if ev == 0 {
+			return errors.New("Could not create the Lock Screen shortcut")
+		}
+		lockFns.setFlags(ev, cmd|ctrl)
+		lockFns.postEvent(hidTap, ev)
+		lockFns.cfRelease(ev)
+	}
+	return nil
 }
 
 // askAccessibility shows macOS's "Orbit would like to control this computer using accessibility features" prompt

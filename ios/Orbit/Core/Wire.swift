@@ -240,6 +240,18 @@ struct MediaRequest: Codable {
     var action: String
 }
 
+/// iPhone controls and permissions. The receiving PC derives foreground activity from inbox reads.
+struct IOSStatus: Codable {
+    enum Access: String, Codable { case ask, allowed, denied }
+    enum Push: String, Codable { case unavailable, off, on }
+    var find: Bool
+    var cameraEnabled: Bool
+    var camera: Access
+    var microphone: Access
+    var notifications: Access
+    var push: Push
+}
+
 struct Report: Codable {
     var id: String
     var name: String
@@ -253,6 +265,7 @@ struct Report: Codable {
     var network: Network? = nil
     var clipImages: Bool? = SharedPicture.clipsOn ? true : nil
     var pcShots: Bool? = SharedPicture.shotsOn ? true : nil
+    var ios: IOSStatus? = nil
 }
 
 /// Scenes (PROTOCOL 16): named lists of actions, merged from every online agent.

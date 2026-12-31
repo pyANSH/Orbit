@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
-  // Shortcuts on Home: large tiles (icon, name, device) in a 2–4 column grid, or compact chips (the look's style). One tap runs; destructive ones need a
+  const heading = $props.id();
+  // Shortcuts on the board: large tiles (icon, name, device) in a 2–4 column grid, or compact chips (the look's style). One tap runs; destructive ones need a
   // hold; 1–9 on the keyboard run the first nine (App.svelte, which focuses `.sc .chip` for hold ones), arrows move
   // between tiles, the context menu (right-click, Menu key, Shift+F10) removes one. Empty: suggestions to pin.
   import { flip } from 'svelte/animate';
@@ -52,7 +53,7 @@
     if (!s) return [];
     const out: Item[] = [];
     if (s.device && byId(s.device)) out.push({ label: 'Open device', icon: 'chevron_right', run: () => openDevice(s.device!) });
-    if (!s.scene) out.push({ label: 'Remove from Home', icon: 'pin_off', run: () => unpin(s.id, s.label) });
+    if (!s.scene) out.push({ label: 'Remove from the board', icon: 'pin_off', run: () => unpin(s.id, s.label) });
     out.push({ label: 'Edit shortcuts…', icon: 'edit', sep: out.length > 0, run: () => openSheet('shortcuts') });
     return out;
   });
@@ -64,9 +65,9 @@
   {#if i < 9}<kbd aria-hidden="true">{i + 1}</kbd>{/if}
 {/snippet}
 
-<section class="sc s-{style}" aria-labelledby="sc-h">
+<section class="sc s-{style}" aria-labelledby={heading}>
   <div class="hd">
-    <h2 id="sc-h" class="label">Shortcuts</h2>
+    <h2 id={heading} class="label">Shortcuts</h2>
     {#if list.length}<button type="button" class="btn sm ghost press" onclick={() => openSheet('shortcuts')}><Icon name="edit" size={14} />Edit</button>{/if}
   </div>
   {#if list.length}
@@ -101,7 +102,7 @@
       {#if sugg.length}
         <ul class="sugg" aria-label="Suggested shortcuts">
           {#each sugg as g (g.id)}
-            <li><button type="button" class="btn sm press" onclick={() => pin(g.id, g.label)} aria-label={`Pin ${g.label} to Home`}><Icon name={g.icon} size={15} />{g.label}</button></li>
+            <li><button type="button" class="btn sm press" onclick={() => pin(g.id, g.label)} aria-label={`Pin ${g.label} to the board`}><Icon name={g.icon} size={15} />{g.label}</button></li>
           {/each}
         </ul>
       {/if}

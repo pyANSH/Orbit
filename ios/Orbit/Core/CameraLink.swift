@@ -6,7 +6,7 @@ import FoundationNetworking
 
 // The iPhone's camera in a PC's camera viewer (docs/PROTOCOL.md 29): only when the person at the PC asked for it
 // (a `media_link` with a ticket) and this iPhone's person allowed it, only while Orbit is open (iOS runs the camera
-// in the foreground only). H.264 in the 20.6 records, streamed in one POST. Not a webcam: apps on the PC can't pick it.
+// in the foreground only). H.264 in the 20.6 records, streamed in one POST. The PC can also provide a virtual webcam where supported.
 
 /// What a PC asked of this iPhone's camera (`media_link` kind camera).
 struct CameraAsk: Equatable {
@@ -168,8 +168,9 @@ extension AgentClient {
     }
 
     /// This iPhone's Stop or No: the PC shows it at once.
-    func stopCamera() async throws {
-        let _: ActionResponse = try await send("DELETE", "/api/phone/link/\(CameraLink.kind)", retry: true)
+    func stopCamera(reason: String? = nil) async throws {
+        let query = reason.map { "?reason=" + ScreenPaths.q($0) } ?? ""
+        let _: ActionResponse = try await send("DELETE", "/api/phone/link/\(CameraLink.kind)" + query, retry: true)
     }
 
     func cameraUploadRequest(stream: String) throws -> URLRequest {

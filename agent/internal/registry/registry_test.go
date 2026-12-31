@@ -863,3 +863,36 @@ func TestPairedPCAsleepAtStartIsListed(t *testing.T) {
 		t.Fatal("a PC that answers and a phone are listed as before")
 	}
 }
+
+func TestIPhoneInboxPresence(t *testing.T) {
+	now := t0
+	cfg := config.Memory(config.Config{ID: "self1"})
+	r := New(Options{Config: cfg, Now: func() time.Time { return now }, Network: func() model.Network { return model.Network{} }})
+	rep := model.Report{ID: "ip", Kind: "phone", OS: "ios", Telephony: true, Media: &model.Media{Title: "Test"},
+		IOS: &model.IOSStatus{Foreground: true, Find: false, Camera: "denied"}}
+	r.AddReport(rep)
+	check := func(active bool) {
+		t.Helper()
+		d := find(t, r.Snapshot(false), "ip")
+		if d.IOS == nil || d.IOS.Foreground != active || d.IOS.Camera != "denied" || !d.Online {
+			t.Fatalf("expected foreground=%t while online, got %+v", active, d.IOS)
+		}
+		if len(d.Actions) != 0 || slices.Contains(d.Caps, model.CapNotify) || d.Media != nil {
+			t.Fatalf("unexpected capabilities: %v %v", d.Actions, d.Caps)
+		}
+	}
+	check(false)
+	resumed, finish := r.BeginInbox("ip")
+	if !resumed || finish == nil {
+		t.Fatal("first read should wake the queue")
+	}
+	now = now.Add(20 * time.Second)
+	rep.IOS = nil // battery-only report during a long poll
+	r.AddReport(rep)
+	check(true)
+	finish()
+	now = now.Add(4 * time.Second)
+	check(true)
+	now = now.Add(time.Second)
+	check(false)
+}

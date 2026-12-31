@@ -7,6 +7,15 @@
 //   Off: the same pause until the person turns Orbit on again ("Turn Orbit off", PROTOCOL 48.2); it lasts over a
 //   restart and has no end, so pausedUntil is null.
 
+import type { Media } from './types';
+
+// Keep transport capabilities, timing and output controls when a title or album picture is private.
+export function visibleMedia(media: Media, masked: boolean): Media {
+  if (!masked) return media;
+  const {title, app, artist, album, art, ...controls} = media;
+  return {...controls,title:'Now playing'};
+}
+
 export interface PrivacyView {
   on: boolean; // in effect now
   manual: boolean; // turned on by hand

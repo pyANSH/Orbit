@@ -66,7 +66,7 @@ const argb = (hex) => {
 let kt = `// SPDX-License-Identifier: GPL-3.0-or-later\n// ${header}\npackage dev.orbit.shared.ui\n\n`;
 for (const scheme of ['dark', 'light']) {
   const name = scheme === 'dark' ? 'DarkTokens' : 'LightTokens';
-  kt += `object ${name} {\n` + Object.entries(t.color[scheme]).map(([k, v]) => `    const val ${k}: Long = ${argb(v)}`).join('\n') + '\n}\n\n';
+  kt += `object ${name} {\n` + Object.entries(t.color[scheme]).filter(([k]) => k !== 'boardBg' && k !== 'amberText').map(([k, v]) => `    const val ${k}: Long = ${argb(v)}`).join('\n') + '\n}\n\n';
 }
 kt += `object Radius {\n` + Object.entries(t.radius).map(([k, v]) => `    const val ${k}: Int = ${v}`).join('\n') + '\n}\n\n';
 kt += `object Space {\n` + Object.entries(t.space).map(([k, v]) => `    const val ${k}: Int = ${v}`).join('\n') + '\n}\n\n';

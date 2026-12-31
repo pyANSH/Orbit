@@ -43,5 +43,5 @@
   .chip[aria-selected='true'] { background: var(--raised-hover); border-color: var(--faint); }
   .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--live); }
   .idle { display: grid; gap: 4px; justify-items: center; text-align: center; }
-  .card { view-transition-name: vt-player; border-radius: 28px; background: var(--surface); }
+  .card { border-radius: 28px; background: var(--surface); }
 </style>

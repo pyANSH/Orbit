@@ -3,6 +3,7 @@
 // agent waits on, completion reports, and "call me" (urgent: the phones ring). This is the inbox (GET
 // /api/agent/messages, kept fresh by the live "agentmsg" event) and the queue of messages shown full page
 // (components/AgentPage.svelte). The pure parts — queue order, countdown, state labels, filters — are tested.
+import { clearAnswer } from './drafts';
 import { api, enc, post } from './api';
 import { normQuiet } from './quiet';
 import type { Quiet } from './types';
@@ -192,22 +193,23 @@ export function when(iso: string | undefined, now: number): string {
 // ---- state -----------------------------------------------------------------------------------------------------
 
 export const agents = $state({
-  list: [] as AgentMsg[], unread: 0, loaded: false,
-  inbox: false, // the inbox panel is open
+  list: [] as AgentMsg[], unread: 0, loaded: false, error: '',
   queue: [] as string[], // messages shown full page, in the order they asked for it (pageOrder sorts them)
   pinned: '', // the one opened by hand: shown first
   now: Date.now(),
 });
 export const byMsgId = (id: string) => agents.list.find((m) => m.id === id);
 
+export const agentsError = () => agents.error;
+
 export async function loadAgentMsgs() {
   try {
     const r = await api('/api/agent/messages', { timeout: 8000, raw: true });
     agents.list = normList(r.messages);
     agents.unread = typeof r.unread === 'number' ? r.unread : unreadCount(agents.list);
-    agents.loaded = true; agents.now = Date.now();
+    agents.error = ''; agents.loaded = true; agents.now = Date.now();
     agents.queue = agents.queue.filter((id) => byMsgId(id));
-  } catch { /* an older Orbit, or no permission: no inbox */ }
+  } catch (e) { agents.error = (e as Error).message; }
 }
 
 // onAgentEvent: the live "agentmsg" event — one message (new, answered, dismissed) or nothing (bulk change: refetch).
@@ -239,15 +241,27 @@ export function leavePage(id: string) {
 export const leaveAll = () => { agents.queue = []; agents.pinned = ''; };
 
 const put = (m: AgentMsg | null) => { if (m) { agents.list = upsert(agents.list, m); agents.unread = unreadCount(agents.list); } return m; };
-export const answerMsg = async (id: string, answer: string) => put(normMsg(await post(`/api/agent/messages/${enc(id)}/answer`, { answer })));
+export const answerMsg = async (id: string, answer: string) => {
+  const m = normMsg(await post(`/api/agent/messages/${enc(id)}/answer`, { answer }));
+  clearAnswer(id);
+  put(m);
+};
 // answerForm: a form's answers, one per question, sent together.
-export const answerForm = async (id: string, answers: string[]) => put(normMsg(await post(`/api/agent/messages/${enc(id)}/answer`, { answers: answers.map((a) => a.trim()) })));
+export const answerForm = async (id: string, answers: string[]) => {
+  const m = normMsg(await post(`/api/agent/messages/${enc(id)}/answer`, { answers: answers.map((a) => a.trim()) }));
+  clearAnswer(id);
+  return put(m);
+};
 // openInApp: the PC opens the agent's chat in its app (wakes the screen; a locked PC opens it after sign-in). → the line to show.
 export async function openInApp(id: string): Promise<string> {
   const r = await post(`/api/agent/messages/${enc(id)}/open`, {});
   return typeof r?.text === 'string' && r.text ? r.text : 'Opened';
 }
-export const dismissMsg = async (id: string) => put(normMsg(await post(`/api/agent/messages/${enc(id)}/dismiss`)));
+export const dismissMsg = async (id: string) => {
+  const m = normMsg(await post(`/api/agent/messages/${enc(id)}/dismiss`));
+  clearAnswer(id);
+  put(m);
+};
 export async function markRead(ids?: string[]) {
   const before = agents.list;
   agents.list = agents.list.map((m) => (!ids || ids.includes(m.id) ? { ...m, read: true } : m));
@@ -259,7 +273,7 @@ export async function deleteMsg(id: string) {
   agents.list = agents.list.filter((m) => m.id !== id);
   agents.unread = unreadCount(agents.list);
   leavePage(id);
-  try { await api(`/api/agent/messages/${enc(id)}`, { method: 'DELETE' }); } catch (e) { agents.list = before; agents.unread = unreadCount(before); throw e; }
+  try { await api(`/api/agent/messages/${enc(id)}`, { method: 'DELETE' }); clearAnswer(id); } catch (e) { agents.list = before; agents.unread = unreadCount(before); throw e; }
 }
 
 // deleteAllMsgs: every message but the open questions (the agent keeps those too).
@@ -317,7 +331,7 @@ export function sessionLabel(s: AgentSession): { text: string; tone: Tone } {
 }
 export const needsCount = (l: AgentSession[]) => l.filter((s) => s.state === 'needs').length;
 
-export const sessions = $state({ list: [] as AgentSession[], ended: [] as AgentSession[], loaded: false });
+export const sessions = $state({ list: [] as AgentSession[], ended: [] as AgentSession[], loaded: false, error: '' });
 // talkNews: the session whose page has news (the live "agenttalk" event, PROTOCOL 62): its open page reads it again.
 export const talkNews = $state({ id: '', n: 0 });
 export function onTalkEvent(data: unknown) {
@@ -327,14 +341,14 @@ export function onTalkEvent(data: unknown) {
 export async function loadSessions() {
   try {
     const r = await api('/api/agent/sessions', { timeout: 8000, raw: true });
-    sessions.list = normSessions(r.sessions); sessions.ended = normSessions(r.ended); sessions.loaded = true;
-  } catch { /* an older Orbit: no live sessions */ }
+    sessions.list = normSessions(r.sessions); sessions.ended = normSessions(r.ended); sessions.loaded = true; sessions.error = '';
+  } catch (e) { sessions.error = (e as Error).message; }
 }
 // onSessionsEvent: the live "agentsessions" event carries the whole list, without the steps (they stay on the PC):
 // a row keeps the steps it had, and the list is read again shortly for the new ones.
 let stepsTimer: ReturnType<typeof setTimeout> | undefined;
 export function onSessionsEvent(data: unknown) {
-  sessions.list = keepSteps(normSessions(data), sessions.list); sessions.loaded = true;
+  sessions.list = keepSteps(normSessions(data), sessions.list); sessions.loaded = true; sessions.error = '';
   clearTimeout(stepsTimer);
   stepsTimer = setTimeout(loadSessions, 600);
 }

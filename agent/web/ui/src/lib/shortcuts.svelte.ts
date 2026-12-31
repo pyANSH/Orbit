@@ -26,7 +26,7 @@ const BUILT: Record<string, { label: string; icon: string; run: () => unknown }>
   find: { label: 'Find phone', icon: 'bell', run: findPhone },
   lockall: { label: 'Lock all', icon: 'lock', run: lockAll },
   clip: { label: 'Send clipboard', icon: 'clipboard', run: clipAll },
-  focus: { label: 'Do Not Disturb', icon: 'moon', run: toggleDND }, // the id is Focus's, which it replaced in 5.1
+  focus: { label: 'Pause alerts', icon: 'moon', run: toggleDND }, // the id is Focus's, which it replaced in 5.1
   privacy: { label: 'Privacy mode', icon: 'hide', run: togglePrivacy },
   gaming: { label: 'Gaming mode', icon: 'gamepad', run: () => toggleGaming() }, // PROTOCOL 18.1
   coding: { label: 'Coding mode', icon: 'leaf', run: () => toggleCoding() }, // PROTOCOL 53
@@ -170,16 +170,16 @@ export function pin(id: string, label = '', quiet = false): boolean {
   if (order.ids.includes(id)) return true;
   if (!normShortcuts([id]).length) return false;
   if (order.ids.length >= MAX_SHORTCUTS || shortcutList().length >= MAX_SHORTCUTS) {
-    toast(`Home holds ${MAX_SHORTCUTS} shortcuts. Remove one in Edit shortcuts first.`, { error: true });
+    toast(`The board holds ${MAX_SHORTCUTS} shortcuts. Remove one in Edit shortcuts first.`, { error: true });
     return false;
   }
   setOrder([...order.ids, id]);
-  if (!quiet) toast(`Pinned to Home${label ? ` · ${label}` : ''}`);
+  if (!quiet) toast(`Pinned to the board${label ? ` · ${label}` : ''}`);
   return true;
 }
 export function unpin(id: string, label = '', quiet = false) {
   setOrder(order.ids.filter((x) => x !== id));
-  if (!quiet) toast(`Removed from Home${label ? ` · ${label}` : ''}`);
+  if (!quiet) toast(`Removed from the board${label ? ` · ${label}` : ''}`);
 }
 export const togglePin = (id: string, label = '', quiet = false) => (isPinned(id) ? (unpin(id, label, quiet), false) : pin(id, label, quiet));
 // suggestions: one-tap ideas for an empty Home.

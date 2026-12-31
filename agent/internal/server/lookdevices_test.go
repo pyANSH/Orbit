@@ -14,6 +14,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -375,5 +376,116 @@ func TestDeviceLookAgent(t *testing.T) {
 		if raRoute(p) {
 			t.Errorf("%s is open to agents on other machines", p)
 		}
+	}
+}
+
+func TestPhoneWallpaper(t *testing.T) {
+	now := t0()
+	a := podsEnv(t, &now, nil)
+	a.reg.AddReport(model.Report{ID: "phone1", Name: "Phone", Kind: "phone"})
+	const path = "/api/look/device/phone1"
+	for _, p := range []string{podsPath, "/api/look/device/self1"} {
+		for _, method := range []string{"PUT", "GET", "DELETE"} {
+			if w := a.req(method, p+"/wallpaper", local, "session", lookPNG(red)); w.Code != 400 {
+				t.Errorf("%s %s: %d", method, p, w.Code)
+			}
+		}
+	}
+	first := lookAnswer(t, a.req("PUT", path+"/picture", local, "session", lookPNG(red)))
+	l := lookAnswer(t, a.req("PUT", path+"/wallpaper", tsPeer, testKey, lookPNG(green)))
+	if l.Wallpaper == "" || l.Picture != first.Picture || l.WallpaperAt != l.At || l.At <= first.At {
+		t.Fatalf("wallpaper: %+v", l)
+	}
+	w := a.req("GET", path+"/wallpaper", tsPeer, testKey, "")
+	if w.Code != 200 || w.Header().Get("Content-Type") != "image/jpeg" || a.ifNone(path+"/wallpaper", w.Header().Get("ETag")).Code != 304 {
+		t.Errorf("GET: %d %v", w.Code, w.Header())
+	}
+	if w := a.req("PUT", path+"/wallpaper", local, "session", "bad"); w.Code != 400 {
+		t.Errorf("bad picture: %d", w.Code)
+	}
+	a.cfg.Update(func(c *config.Config) error {
+		c.ID = "pcA"
+		c.Devices = append(c.Devices, config.Device{ID: "pcB", Name: "B", Kind: "pc", NodeID: testNode("100.64.0.2"), TokenHash: auth.HashToken(testKey), Perms: allAllow(), Host: "100.64.0.2"})
+		return nil
+	})
+	b := lookPeer(t, &now, a.srv.Handler())
+	b.pollLooks(t)
+	if got := b.cfg.Get().Looks["phone1"]; got.Wallpaper == "" || got.Picture == "" || got.WallpaperAt != l.WallpaperAt {
+		t.Fatalf("copy: %+v", got)
+	}
+	removed := lookAnswer(t, a.req("DELETE", path+"/wallpaper", local, "session", ""))
+	b.pollLooks(t)
+	if removed.WallpaperAt <= l.WallpaperAt || b.cfg.Get().Looks["phone1"].Wallpaper != "" || a.lookFiles() != 1 || b.lookFiles() != 1 {
+		t.Error("removing a wallpaper must leave just the picture on both PCs")
+	}
+}
+
+func TestTakenLookOlderPC(t *testing.T) {
+	now := t0()
+	at := func(n int) string { return model.LookTime(now.Add(time.Duration(n) * time.Second)) }
+	c := config.Config{Looks: map[string]config.DeviceLook{"ph": {At: at(1), Wallpaper: "a1", WallpaperAt: at(1)}}}
+	legacy := model.Look{Picture: "b1", At: at(3)}
+	l, ok := takenLook(c, "ph", legacy, now)
+	if !ok || l.Wallpaper != "a1" || l.Picture != "b1" {
+		t.Fatalf("old peer wiped wallpaper: %+v", l)
+	}
+	c.SetLook("ph", l)
+	newerWall := model.Look{At: at(2), Wallpaper: "a2", WallpaperAt: at(2)}
+	l, ok = takenLook(c, "ph", newerWall, now)
+	if !ok || l.At != at(3) || l.Picture != "b1" || l.Wallpaper != "a2" {
+		t.Fatalf("lost update through old peer: %+v", l)
+	}
+	c.SetLook("ph", l)
+	if _, ok := takenLook(c, "ph", legacy, now); ok {
+		t.Error("took the same change again")
+	}
+}
+
+func TestLookPCRelay(t *testing.T) {
+	now := t0()
+	var calls atomic.Int32
+	b := lookPeer(t, &now, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/ping":
+			json.NewEncoder(w).Encode(model.Ping{App: model.App, Proto: model.ProtoVersion, ID: "pcA", Name: "A", Kind: "pc"})
+		case "/api/look/picture", "/api/look/wallpaper":
+			calls.Add(1)
+			w.Header().Set("ETag", `"pc1"`)
+			io.WriteString(w, lookPNG(red))
+		default:
+			io.WriteString(w, `{"id":"pcA","name":"A","kind":"pc","look":{"picture":"pc1","wallpaper":"other","form":"mini"}}`)
+		}
+	}))
+	b.pollLooks(t)
+	const path = "/api/look/pc/pcA/picture?v=pc1"
+	if w := b.req("GET", path, tsPeer, testKey, ""); w.Code != 403 {
+		t.Fatalf("not local: %d", w.Code)
+	}
+	for _, p := range []string{path + "x", "/api/look/pc/pcA/wallpaper?v=pc1", "/api/look/pc/pcA/bad?v=pc1"} {
+		if w := b.req("GET", p, local, "session", ""); w.Code != 404 {
+			t.Errorf("unexpected image: %d", w.Code)
+		}
+	}
+	for range 2 {
+		if w := b.req("GET", path, local, "session", ""); w.Code != 200 || w.Header().Get("Content-Type") != "image/png" {
+			t.Fatalf("relay: %d %v", w.Code, w.Header())
+		}
+	}
+	if calls.Load() != 1 {
+		t.Errorf("sent %d requests", calls.Load())
+	}
+	if w := b.req("GET", "/api/look/pc/pcA/wallpaper?v=other", local, "session", ""); w.Code != 502 {
+		t.Errorf("accepted wrong ETag: %d", w.Code)
+	}
+	b.cfg.Update(func(c *config.Config) error { c.Privacy.Off = true; return nil })
+	if w := b.req("GET", path, local, "session", ""); w.Code == 200 {
+		t.Error("paused")
+	}
+	b.cfg.Update(func(c *config.Config) error { c.Privacy.Off = false; c.Devices = nil; return nil })
+	if w := b.req("GET", path, local, "session", ""); w.Code == 200 {
+		t.Error("unpaired")
+	}
+	if _, err := os.Stat(b.srv.pcImageFile("pcA", "picture", "pc1")); !os.IsNotExist(err) {
+		t.Error("left a copy after unpairing")
 	}
 }

@@ -12,8 +12,17 @@
 * { margin: 0; }
 [hidden] { display: none !important; }
 html { background: var(--bg); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-/* A sheet (Settings…) covers the page and scrolls itself: the page behind keeps its own scrollbar out of sight. */
-html:has(.sheet) { overflow: hidden; }
+/* The tray reserves the bottom edge for the same area buttons as the desktop bar. */
+:root { --bar: 68px; --areas: 0px; --edge: 16px; --page-height: calc(100dvh - var(--bar) - var(--areas) - var(--edge)); }
+@media (width < 920px) { :root { --edge: 12px; } }
+@media (width < 560px) { :root { --bar: 60px; --areas: 62px; --edge: 0px; } }
+.board-page, .leaving {
+  position: fixed; inset: var(--bar) var(--edge) calc(var(--edge) + var(--areas)); margin: 0 auto;
+  max-width: 1240px; z-index: 40; border-radius: 24px; overflow: hidden; outline: none;
+  background: var(--board-bg);
+}
+.leaving, .leaving * { pointer-events: none !important; animation: none !important; }
+@media (width < 560px) { .board-page, .leaving { border-radius: 0; } }
 body {
   min-width: 320px; min-height: 100vh; background: var(--bg); color: var(--text);
   font: var(--fs-body)/1.45 var(--font); font-variant-numeric: tabular-nums;
@@ -24,7 +33,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 button:disabled { cursor: default; }
 svg { display: block; flex: none; }
 img { display: block; }
-:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; border-radius: 6px; }
+:focus-visible:where(:not(.board-page)) { outline: 2px solid var(--live); outline-offset: 2px; border-radius: 6px; }
 ::selection { background: color-mix(in srgb, var(--live) 35%, transparent); }
 
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -118,21 +127,12 @@ select.input { appearance: none; padding-right: 28px; background-image: none; }
 .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ---- view transitions: tile → device view shared element, sheets crossfade ---- */
-::view-transition-group(*) { animation-duration: var(--dur-smooth); animation-timing-function: var(--ease-smooth); }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; }
-::view-transition-old(vt-ring), ::view-transition-new(vt-ring) { height: 100%; }
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 120ms !important; }
-}
-
 /* Orbit power saver (PROTOCOL 18, lib/saver.svelte.ts): no motion, no transitions, no blur, no smooth scrolling. */
 :root[data-saver] *, :root[data-saver] *::before, :root[data-saver] *::after {
   animation: none !important; transition: none !important; scroll-behavior: auto !important;
   backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
 }
 :root[data-saver] { --dur-snappy: 0ms; --dur-smooth: 0ms; --dur-bouncy: 0ms; --press-scale: 1; }
-:root[data-saver]::view-transition-group(*), :root[data-saver]::view-transition-old(*), :root[data-saver]::view-transition-new(*) { animation: none !important; }
 
 /* Loops (charging orbit, sweep, equalizer) stop while the window is hidden: idle CPU ~0. */
 :root[data-vis='hidden'] *, :root[data-vis='hidden'] *::before, :root[data-vis='hidden'] *::after { animation-play-state: paused !important; }
@@ -155,3 +155,12 @@ select.input { appearance: none; padding-right: 28px; background-image: none; }
 /* a theme change cross-fades instead of snapping */
 body { transition: background-color var(--dur-smooth) var(--ease-smooth), color var(--dur-smooth) var(--ease-smooth); }
 @media (prefers-reduced-motion: reduce) { body { transition: none; } }
+
+@media (prefers-contrast: more) {
+  :root, :root[data-mode] { --muted: var(--text); --faint: var(--text); --line: currentColor; }
+}
+@media (forced-colors: active) {
+  button:focus-visible, [tabindex]:focus-visible, input:focus-visible { outline: 2px solid Highlight; }
+  .board-page, [data-widget], .shell button, .pal .box { border: 1px solid ButtonText; }
+  [aria-selected="true"], [aria-pressed="true"], .shell button[aria-expanded="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
+}

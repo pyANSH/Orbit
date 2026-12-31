@@ -2,7 +2,7 @@
 // Dev mock of Home (PROTOCOL 54): GET /api/home and every change the Home page makes, with a few lights, plugs, a
 // sensor, two cameras, scenes and clips, so the page can be designed without Orbit.exe. The cameras have no picture
 // (the live view says why) and the clips no video. Changes publish the "home" event like the agent.
-// ORBIT_MOCK_HOME_EMPTY=1 starts with nothing set up.
+// ORBIT_MOCK_HOME_EMPTY=1 starts with nothing set up. ORBIT_MOCK_LIGHTS=0|40 changes just the lights.
 import type { ServerResponse } from 'node:http';
 
 export function homeMock(changed: () => void) {
@@ -69,6 +69,15 @@ export function homeMock(changed: () => void) {
     hue, homeAssistant });
   const json = (res: ServerResponse, code: number, v: unknown) => { res.statusCode = code; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(v)); return true; };
   const ok = (res: ServerResponse) => { changed(); return json(res, 200, view()); };
+  if (!empty && ['0','40'].includes(process.env.ORBIT_MOCK_LIGHTS || '')) {
+    const sample = devices[0];
+    const others = devices.filter(d => d.kind !== 'light');
+    const lights = Array.from({length:Number(process.env.ORBIT_MOCK_LIGHTS)},(_,i)=>{
+      const id='lamp-'+i;
+      return {...sample,id,name:'Desk lamp '+(i+1),state:{...sample.state,id}};
+    });
+    devices.splice(0,devices.length,...lights,...others);
+  }
   const later = (ms: number) => new Promise((r) => setTimeout(r, ms));
   let n = 100;
 

@@ -28,6 +28,14 @@ struct OrbitApp: App {
                     }
                 }
                 .task(id: TaskKey(phase: phase, off: store.orbitOff)) {
+                    // Poll independently of device refreshes and calendar sync.
+                    guard phase == .active, !store.orbitOff else { return }
+                    while !Task.isCancelled {
+                        try? await Task.sleep(for: ForegroundSchedule.inboxInterval)
+                        if !Task.isCancelled { store.refreshInbox() }
+                    }
+                }
+                .task(id: TaskKey(phase: phase, off: store.orbitOff)) {
                     // Phone sync keeps its cadence even when all PCs send live updates.
                     // Turn Orbit off: the loop doesn't run; turning on starts it again (the task's id changes).
                     guard phase == .active, !store.orbitOff else { return }
@@ -43,17 +51,13 @@ struct OrbitApp: App {
                     var opened = true
                     while !Task.isCancelled {
                         let start = clock.now
-                        switch schedule.due(at: start, refreshSeconds: store.live.refreshSeconds) {
-                        case .full:
+                        if schedule.refreshDue(at: start, refreshSeconds: store.live.refreshSeconds) {
                             await store.refresh(now: opened)
                             opened = false
-                        case .inbox:
-                            await store.refreshInbox()
-                        case .none: break
                         }
                         guard !Task.isCancelled else { return }
                         await PhoneSyncCenter.shared.tick(store) // clipboard, calendar, screenshots, battery alerts
-                        try? await clock.sleep(until: start + ForegroundSchedule.interval)
+                        try? await clock.sleep(until: start + .seconds(10))
                     }
                 }
         }

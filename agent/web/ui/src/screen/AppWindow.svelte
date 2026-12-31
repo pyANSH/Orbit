@@ -16,7 +16,7 @@
   import { load, pref, save, setPref } from '../lib/prefs';
   import { host } from '../lib/session.svelte';
   import { byId } from '../lib/store.svelte';
-  import { closeSheet, openSheet, toast } from '../lib/ui.svelte';
+  import { backPage, openSheet, toast } from '../lib/ui.svelte';
   import {
     APP_BAR, MEM_KEY, SHAPES, SHAPE_ORDER, appMemOf, appNews, appStreamQuery, appTitle, appWinRef, appWinSize, aspectBody, displayBody, refusal, sizeBody,
     withAppMem, zoomKey, zoomLabel, zoomOf, zoomStep, zoomWheel, type Refusal, type Shape,
@@ -223,7 +223,7 @@
     if (!it) return void toast('Open the phone’s screen from the Orbithread window', { error: true });
     post('/api/app/open', { intent: it }).catch((e) => toast((e as Error).message, { error: true }));
   }
-  const bye = () => void closeSheet(); // a native window closes with its viewer (App.svelte)
+  const bye = () => void backPage(); // a native window closes with its viewer (App.svelte)
 
   // ---- input: in order, one request at a time ----
   function noInput() {

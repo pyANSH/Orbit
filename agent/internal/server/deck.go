@@ -32,7 +32,8 @@ import (
 //	     Claude Code's limits, as `orbit statusline` reads them off its stdin (cmd/orbit/statusline.go)
 //
 // Both reads are devQuiet: a launcher asks on its own all the time, so "ask" never brings up a question here.
-// The limits are numbers the agents' own programs hand out: no credentials are read and nobody is called.
+// The limits are numbers the agents' own programs hand out: no credentials are read, and only Claude Code asks its
+// own account for them (deck_claude.go).
 
 const (
 	deckWorkingFor = 30 * time.Minute // a session "working" without a word for this long was most likely killed
@@ -91,12 +92,16 @@ type deckView struct {
 
 // deckState is what the deck remembers; Claude Code's numbers also in deckClaudeFile.
 type deckState struct {
-	mu      sync.Mutex
-	claude  deckLimits
-	codex   *deckLimits
-	codexAt time.Time
-	procs   int
-	procsAt time.Time
+	mu     sync.Mutex
+	claude deckLimits
+	codex  *deckLimits
+	// deck_claude.go
+	accounts []deckLimits
+	askedAt  time.Time
+	asking   chan struct{}
+	codexAt  time.Time
+	procs    int
+	procsAt  time.Time
 }
 
 var deckOf sync.Map // *Server → *deckState
@@ -126,11 +131,25 @@ func percent(v float64) (int, bool) {
 func (s *Server) getDeck(w http.ResponseWriter, r *http.Request) {
 	v := deckView{Limits: []deckLimits{}}
 	if s.featureOn("agents") {
+		if done := s.askClaude(); done != nil && s.deckNoClaude() && onThisPC(r) {
+			select { // the dashboard's first look: better a moment later than without them
+			case <-done:
+			case <-time.After(deckClaudeWait):
+			case <-r.Context().Done():
+			}
+		}
 		v.Limits, v.Working = s.deckLimits(), s.deckWorking()
 	}
 	p := peerOf(r)
 	v.Bands = s.deckCanBands() && p != nil && p.Can(auth.PermMedia) == auth.Allow
 	writeJSON(w, http.StatusOK, v)
+}
+
+func (s *Server) deckNoClaude() bool {
+	d := s.deck()
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.accounts == nil && d.askedAt.IsZero()
 }
 
 // deckLimits is every agent with a window that still runs.
@@ -142,7 +161,14 @@ func (s *Server) deckLimits() []deckLimits {
 		d.codex, d.codexAt = deckCodexLimits(), now
 	}
 	out := []deckLimits{}
-	for _, l := range []*deckLimits{&d.claude, d.codex} {
+	var known []*deckLimits
+	for i := range d.accounts {
+		known = append(known, &d.accounts[i])
+	}
+	if len(known) == 0 {
+		known = append(known, &d.claude)
+	}
+	for _, l := range append(known, d.codex) {
 		if l == nil {
 			continue
 		}

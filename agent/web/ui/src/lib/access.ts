@@ -16,6 +16,8 @@ export const bothWindows = (win: boolean, d: Dev, os = ''): boolean => win && !!
 // ASK_WAIT is how long a request waits for the other PC's person: its question closes after 30 s.
 export const ASK_WAIT = 52000;
 // waitFor: a request to d usually takes ms; between two Windows PCs its person may be asked first.
+export const showAccess = (win: boolean, d: Dev, os: string | undefined, self: boolean, unpaired: boolean) =>
+  !self && !unpaired && bothWindows(win,d,os);
 export const waitFor = (win: boolean, d: Dev, ms: number): number => (bothWindows(win, d) ? ASK_WAIT : ms);
 
 // accessOf reads GET /api/devices/{id}/perms (null: not for this pair).
@@ -64,7 +66,7 @@ export const askedText = (d: Decision | '', name: string, perm: string): string 
   return d === 'allow' ? `${name} allows it now: ${l}` : d === 'ask' ? `${name} asks each time now: ${l}` : `${name} doesn’t allow it: ${l}`;
 };
 
-export const getAccess = (id: string) => api(`/api/devices/${enc(id)}/perms`, { timeout: 9000 }).then(accessOf);
+export const getAccess = (id: string, signal?: AbortSignal) => api(`/api/devices/${enc(id)}/perms`, { timeout: 9000, signal }).then(accessOf);
 export const askAccess = (id: string, perm: string) =>
   post<{ decision?: unknown }>(`/api/devices/${enc(id)}/perms/ask`, { perm }, { timeout: ASK_WAIT }).then((r) => decisionOf(r?.decision));
 

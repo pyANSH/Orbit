@@ -195,9 +195,9 @@ export function startIndex(slides: Slide[], at: GuideAt): number {
   return 0;
 }
 
-// ---- the introduction on Home: a week, then out of the way ----
+// ---- the introduction on the board: a week, then out of the way ----
 
-// Quick start, What's new and "What can Orbit do?" (the header's help menu and the corner pill) are an introduction:
+// Quick start, What's new and "What can Orbit do?" (the bar’s help menu and the corner pill) are an introduction:
 // they leave Home INTRO_DAYS after this browser first showed them (the Tour stays in Settings → About).
 export const INTRO_DAYS = 7;
 const DAY_MS = 86_400_000;
@@ -207,7 +207,3 @@ export function introShown(firstSeen: unknown, now: number): boolean {
   if (!Number.isFinite(t) || t <= 0 || t > now) return true;
   return now - t < INTRO_DAYS * DAY_MS;
 }
-
-// launcherShown: the corner "What can Orbit do?" pill — after onboarding, during the introduction, not dismissed, nothing else on top.
-export const launcherShown = (o: { dismissed: boolean; onboarded: boolean; overlay: boolean; deviceOpen: boolean; wide: boolean; intro: boolean }) =>
-  !o.dismissed && o.onboarded && o.intro && !o.overlay && (o.wide || !o.deviceOpen);

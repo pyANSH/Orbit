@@ -20,7 +20,7 @@
   import { webcamAsked } from '../lib/webcam.svelte';
   import type { Device } from '../lib/types';
 
-  let { d }: { d: Device } = $props();
+  let { d, onavailable, running: watching = true }: { d: Device; running?: boolean; onavailable: (ok: boolean) => void } = $props();
   const id = $derived(d.id);
   const name = $derived(nameOf(d) || 'the phone');
   const pcName = $derived(nameOf(byId(selfId())) || host.here);
@@ -37,33 +37,40 @@
   const web = $derived(camErr && cam.webcam.phase !== 'on' ? { phase: 'error' as const, error: camErr } : cam.webcam);
 
   // ---- polling ----
-  let timer = 0, alive = false;
+  let timer = 0, alive = false, ctl: AbortController;
   async function poll(devId: string) {
     try {
-      const r = linkStateOf(await api(`/api/devices/${enc(devId)}/link`, { timeout: 8000 }));
+      const r = linkStateOf(await api(`/api/devices/${enc(devId)}/link`, { timeout: 8000, signal: ctl.signal }));
       if (!alive || devId !== id) return;
-      st = r; gone = false;
+      st = r; gone = false; onavailable(true);
       if (r.links.camera?.webcam) { webcamAsked.set(devId, 'on'); camErr = ''; }
       // the camera's window says itself why it didn't start; asked for as the webcam, nothing else would
       for (const k of LINK_KINDS) step(k, { t: 'server', info: r.links[k], phone: name, kind: k === 'camera' && webcamAsked.get(devId) === 'asked' ? undefined : k });
     } catch (e) {
-      if (alive && devId === id && (e as ApiError).status === 404) gone = true; // not a paired phone, or an older agent
+      if (alive && devId === id && (e as ApiError).status === 404) { gone = true; onavailable(false); } // not a paired phone, or an older agent
     }
   }
   function schedule(after: number) {
+    if (!alive || !watching) return;
     clearTimeout(timer);
     const devId = id;
     timer = window.setTimeout(async () => {
       await poll(devId);
-      if (alive && devId === id) schedule(pollEvery(Object.values(ls)));
+      if (alive && devId === id && !gone) schedule(pollEvery(Object.values(ls)));
     }, after);
   }
   $effect(() => {
     void id;
+    ctl = new AbortController();
     alive = true; st = null; gone = false; camBusy = false; camErr = '';
     ls = { mic: LINK_OFF, listen: LINK_OFF, speakers: LINK_OFF, camera: LINK_OFF };
+    return () => { alive = false; ctl.abort(); clearTimeout(timer); };
+  });
+  $effect(() => {
+    void id;
+    if (!watching) return;
     schedule(0);
-    return () => { alive = false; clearTimeout(timer); };
+    return () => clearTimeout(timer);
   });
 
   // ---- actions ----
@@ -112,9 +119,12 @@
 
 {#if st && !gone}
   <div class="pl" aria-labelledby={`pl-h-${id}`}>
-    <h3 class="label" id={`pl-h-${id}`}>Audio &amp; camera</h3>
+    <h3 class="label" id={`pl-h-${id}`}>{d.os === 'ios' ? 'Camera' : 'Audio & camera'}</h3>
     <div class="group">
-      {#each LINK_KINDS as k (k)}
+      {#if d.os === 'ios'}
+        <p class="row">Start the microphone from this computer's page in Orbithread on your iPhone.</p>
+      {/if}
+      {#each LINK_KINDS.filter(k => d.os !== 'ios' || k === 'camera') as k (k)}
         {@const s = k === 'camera' ? cam.camera : ls[k]}
         {@const t = linkText(k, name, host.here, host.mac)}
         {@const why = unavailable(k, st, pcName, host.mac)}

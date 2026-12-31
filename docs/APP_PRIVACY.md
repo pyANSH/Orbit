@@ -32,7 +32,7 @@ packages. It has no analytics, ads or crash reporting of its own.
 | Clipboard text and pictures | With clipboard sync on, while Orbithread is open | No: to the user's own PCs |
 | Text written to AI agents, home or away (Shortcuts actions) | To the user's paired PCs | No: to the user's own PCs |
 | Face ID | iOS does the check and tells the app only whether it passed | No: on the iPhone |
-| A photo chosen as a device's picture | Its background is removed on the iPhone, then it goes to that PC | No: to the user's own PC |
+| A photo chosen as a device picture or a phone or tablet wallpaper | The iPhone can remove the background of a device picture. A wallpaper keeps the whole image. The paired PC receives it and shares phone, tablet and accessory looks with the user’s other PCs. | No: to the user's own devices |
 | Files and links the user sends | To the PC the user picks | No: to the user's own PC |
 | What the PCs sent (Inbox, 30 days), what was opened from Search (30 days), the last picture of a PC's screen (7 days), a small copy of each PC's wallpaper and picture | Kept on the iPhone only | No: on the iPhone |
 | Battery level | To the user's paired PCs | No: to the user's own PCs |

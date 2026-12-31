@@ -236,7 +236,7 @@ func (s *Server) look() *model.Look {
 		kind = c.Kind
 	}
 	return &model.Look{Form: cmp.Or(c.Look.Form, st.machine.Form, kind), Finish: cmp.Or(c.Look.Finish, st.machine.Finish),
-		Model: st.machine.Model, Maker: st.machine.Maker, Wallpaper: st.wallID, Picture: c.Look.Picture, Devices: true}
+		Model: st.machine.Model, Maker: st.machine.Maker, Wallpaper: st.wallID, Picture: c.Look.Picture, Devices: true, PhoneWallpapers: true}
 }
 
 // getLook: GET /api/look (this PC's dashboard) and /api/x/v1/look (its AI agents) → the look, detected if it wasn't yet.
@@ -386,7 +386,7 @@ func (s *Server) takeLookPicture(w http.ResponseWriter, r *http.Request, set fun
 	st := s.lookSt() // locked only now: a slow upload holds up nobody
 	st.work.Lock()
 	defer st.work.Unlock()
-	id, err := s.saveLookPicture(data)
+	id, err := s.saveLookPicture(data, !strings.HasSuffix(r.URL.Path, "/wallpaper"))
 	switch {
 	case errors.Is(err, errLookPixels):
 		writeErr(w, http.StatusRequestEntityTooLarge, err.Error())
@@ -408,8 +408,8 @@ var errLookSave = errors.New("couldn't save the picture")
 
 // saveLookPicture draws a picture again from its pixels, so nothing else of the file stays, and saves it in lookDir.
 // The caller holds lookState.work until the settings name it.
-func (s *Server) saveLookPicture(data []byte) (id string, err error) {
-	img, err := lookImage(data, true)
+func (s *Server) saveLookPicture(data []byte, transparent bool) (id string, err error) {
+	img, err := lookImage(data, transparent)
 	if err != nil {
 		return "", err
 	}
@@ -438,6 +438,7 @@ func (s *Server) cleanLookPictures() {
 	keep := map[string]bool{c.Look.Picture: true}
 	for _, l := range c.Looks {
 		keep[l.Picture] = true
+		keep[l.Wallpaper] = true
 	}
 	des, _ := os.ReadDir(s.lookDir())
 	for _, e := range des {

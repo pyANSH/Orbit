@@ -1,32 +1,37 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
-  // Home's transfers card (PROTOCOL 43): files on their way — the dashboard's own uploads, files this PC is
+  // The board’s transfers card (PROTOCOL 43): files on their way — the dashboard's own uploads, files this PC is
   // receiving (paused ones go on by themselves), sends waiting for an offline device and files another device is
   // fetching from here. Each row has Cancel. Nothing moving and nothing waiting: no card.
-  import { onMount } from 'svelte';
+  import { priv } from '../lib/privacy.svelte';
+  const hide = $derived(priv.v?.on !== false);
+  let { active = true }: { active?: boolean } = $props();
   import { slide } from 'svelte/transition';
   import Icon from './Icon.svelte';
   import { fmtSize } from '../lib/notes.svelte';
-  import { cancelTransfer, cancelUpload, pct, watchTransfers, xfer } from '../lib/transfers.svelte';
+  import { cancelTransfer, cancelUpload, pct, refreshTransfers, watchTransfers, xfer } from '../lib/transfers.svelte';
   import { reduced } from '../lib/ui.svelte';
 
-  onMount(() => watchTransfers());
+  $effect(() => { if (active) return watchTransfers(); });
   const outs = $derived(xfer.outgoing.filter((o) => o.active));
   const any = $derived(xfer.uploads.length + xfer.incoming.length + xfer.queue.length + outs.length > 0);
   const size = (done: number, total: number) => (total > 0 ? `${fmtSize(done)} of ${fmtSize(total)}` : fmtSize(done));
 </script>
 
-{#if any}
+{#if any || xfer.error}
   <section class="tr" transition:slide={{ duration: reduced() ? 0 : 180 }} aria-labelledby="tr-h">
     <h2 id="tr-h" class="label">Transfers</h2>
+    {#if xfer.error}
+      <p class="hint" role="alert">Couldn’t refresh transfers. {xfer.error} <button type="button" class="btn sm press" onclick={refreshTransfers}>Try again</button></p>
+    {/if}
     <ul>
       {#each xfer.uploads as u (u.key)}
         <li>
           <Icon name="upload" size={15} />
           <div class="tx">
-            <span class="t">Sending {u.label} to {u.toName}</span>
+            <span class="t">Sending {hide ? 'files' : u.label} to {u.toName}</span>
             <span class="m">{u.files > 1 ? `${u.cur} of ${u.files} files · ` : ''}{size(u.done, u.total)}</span>
-            <progress max="100" value={pct(u.done, u.total)} aria-label={`Sending ${u.label}`}></progress>
+            <progress max="100" value={pct(u.done, u.total)} aria-label={`Sending ${hide ? 'files' : u.label}`}></progress>
           </div>
           <button type="button" class="btn sm press" onclick={() => cancelUpload(u.key)}>Cancel</button>
         </li>
@@ -35,9 +40,9 @@
         <li>
           <Icon name="download" size={15} />
           <div class="tx">
-            <span class="t">{t.folder ? `${t.folder} / ` : ''}{t.name} from {t.from}</span>
+            <span class="t">{hide ? 'File' : (t.folder ? t.folder+' / ' : '')+t.name} from {t.from}</span>
             <span class="m" class:warn={t.state === 'paused'}>{t.state === 'paused' ? `Paused · goes on when ${t.from} is reachable` : 'Receiving'} · {size(t.done, t.size)}</span>
-            <progress max="100" value={pct(t.done, t.size)} aria-label={`Receiving ${t.name}`}></progress>
+            <progress max="100" value={pct(t.done, t.size)} aria-label={`Receiving ${hide ? 'file' : t.name}`}></progress>
           </div>
           <button type="button" class="btn sm press" onclick={() => cancelTransfer(t.id)}>Cancel</button>
         </li>
@@ -47,7 +52,7 @@
           <Icon name="clock" size={15} />
           <div class="tx">
             <span class="t">Waiting for {q.toName}</span>
-            <span class="m">{q.name}{q.count > 1 ? ` · ${q.count} items` : ''}{q.size ? ` · ${fmtSize(q.size)}` : ''}{q.sending ? ' · sending…' : ''}</span>
+            <span class="m">{hide ? 'Files' : q.name}{q.count > 1 ? ` · ${q.count} items` : ''}{q.size ? ` · ${fmtSize(q.size)}` : ''}{q.sending ? ' · sending…' : ''}</span>
           </div>
           <button type="button" class="btn sm press" onclick={() => cancelTransfer(q.id)}>Cancel</button>
         </li>
@@ -56,9 +61,9 @@
         <li>
           <Icon name="send" size={15} />
           <div class="tx">
-            <span class="t">{o.to} is fetching {o.name}</span>
+            <span class="t">{o.to} is fetching {hide ? 'files' : o.name}</span>
             <span class="m">{size(o.done, o.size)}</span>
-            <progress max="100" value={pct(o.done, o.size)} aria-label={`${o.to} fetching ${o.name}`}></progress>
+            <progress max="100" value={pct(o.done, o.size)} aria-label={`${o.to} fetching ${hide ? 'files' : o.name}`}></progress>
           </div>
           <button type="button" class="btn sm press" onclick={() => cancelTransfer(o.id)} title="Stop sharing this file">Cancel</button>
         </li>

@@ -13,8 +13,8 @@
   const items = $derived<Item[]>([
     ...(c.canRing && !c.ringing ? [{ label: 'Ring', icon: 'bell', run: () => { run(c.d, 'ring'); } }] : []),
     ...(c.sendable ? [{ label: 'Send files', icon: 'upload', run: () => files?.click() }, { label: 'Send the clipboard', icon: 'clipboard', run: () => { sendClip(c.d); } }] : []),
-    ...(!c.off ? [{ label: 'Photos', icon: 'image', run: () => openSheet('photos', c.d.id) }] : []),
-    ...(!c.off && featureOn('phone-screen') && mods().screen !== false ? [{ label: 'Phone apps', icon: 'grip', run: () => openSheet('phoneapps', c.d.id) }] : []),
+    ...(c.d.os === 'ios' || !c.off ? [{ label: 'Photos', icon: 'image', run: () => openSheet('photos', c.d.id) }] : []),
+    ...(c.d.os !== 'ios' && !c.off && featureOn('phone-screen') && mods().screen !== false ? [{ label: 'Phone apps', icon: 'grip', run: () => openSheet('phoneapps', c.d.id) }] : []),
   ]);
 </script>
 

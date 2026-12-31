@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Home's "Set up Orbit" bar, live (docs/ONBOARDING.md 5; the steps and counts are lib/setupbar.ts). The agent keeps
-// where it is (config "setupBar", GET and PUT /api/config), read when Home opens. open: the count chip opened it (it
+// The board’s "Set up Orbit" bar, live (docs/ONBOARDING.md 5; the steps and counts are lib/setupbar.ts). The agent keeps
+// where it is (config "setupBar", GET and PUT /api/config), read when the board opens. open: the count chip opened it (it
 // shows then even when done or put away); at: the step shown, from 0 to the last feature, then "Finishing up".
 import { api } from './api';
 import { session } from './session.svelte';
@@ -11,7 +11,7 @@ export const bar = $state({ loaded: false, state: NO_BAR as SetupBar, open: fals
 
 let loading: Promise<void> | null = null;
 // loadBar: once per page load; the bar starts at the first feature not decided yet. The boot JSON has it already
-// (the agent's "setupBar", absent while nothing was decided), so the bar shows at Home's first paint; GET /api/config
+// (the agent's "setupBar", absent while nothing was decided), so the bar shows at the board’s first paint; GET /api/config
 // then brings what another window changed since.
 export function loadBar(steps: () => ShownHere[]) {
   if (!bar.loaded && session.boot) {

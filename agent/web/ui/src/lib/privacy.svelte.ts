@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Live Privacy mode and Pause Orbit state (lib/privacy.ts), shared by Settings, the Home header, the Home shortcut
-// and the palette. One GET for the first paint, then the event stream's "privacy" events (store.svelte.ts hands
-// them over). Must not import store.svelte.ts (it imports this).
+// Shared by the bar, widgets, settings and palette. Each live connection needs a current snapshot
+// because privacy changes while hidden are not replayed in the stream's hello.
 import { api, type ApiError } from './api';
 import { hoursLabel, normPrivacy, type PrivacyView } from './privacy';
 import { toast } from './ui.svelte';
@@ -17,11 +16,16 @@ export function onPrivacyEvent(type: string, data: unknown) {
 }
 
 let loading: Promise<void> | null = null;
-// loadPrivacy: once per window unless forced; an older Orbit answers 404 and priv.v stays null (the UI hides it).
+// Forget the old answer before restoring visibility. An earlier request must never uncover this window.
+export function forgetPrivacy() { loading = null; priv.v = null; }
 export function loadPrivacy(force = false): Promise<void> {
   if (loading && !force) return loading;
-  loading = api('/api/privacy', { timeout: 8000 }).then((r) => { const v = normPrivacy(r); if (v) priv.v = v; }).catch(() => { loading = null; });
-  return loading;
+  const before = priv.v;
+  const request = api('/api/privacy', { timeout: 8000 }).then((r) => {
+    const v = normPrivacy(r);
+    if (v && loading === request && priv.v === before) priv.v = v;
+  }).catch(() => { if (loading === request) loading = null; });
+  return loading = request;
 }
 
 async function send(path: string, method: string, body: unknown, msg: (v: PrivacyView) => string): Promise<boolean> {

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -969,7 +970,20 @@ func (s *Server) deletePhoneLink(w http.ResponseWriter, r *http.Request) {
 	asked := h.forget(p.DeviceID, kind)
 	if !h.stopLink(p.DeviceID, kind, "") && asked {
 		h.mu.Lock()
-		h.errs[linkKey(p.DeviceID, kind)] = cleanLabel(p.Name, 48) + " didn't start it"
+		why := cleanLabel(p.Name, 48) + " didn't start it"
+		if kind == model.LinkCamera {
+			switch r.URL.Query().Get("reason") {
+			case "permission":
+				why = "Allow camera access for Orbithread in iPhone Settings."
+			case "background":
+				why = openIPhone
+			case "busy":
+				why = "The iPhone camera is already in use."
+			case "disabled":
+				why = "Turn on Phone microphone and camera in Orbithread on iPhone."
+			}
+		}
+		h.errs[linkKey(p.DeviceID, kind)] = why
 		h.mu.Unlock()
 	}
 	ok(w)
@@ -1034,6 +1048,25 @@ type linkStart struct {
 
 // startLink mints a ticket and asks the phone to start kind (the user at this PC wants it).
 func (s *Server) startLink(phone, kind string, in linkStart) *apiError {
+	d, _ := s.reg.Device(phone)
+	if strings.EqualFold(d.OS, "ios") {
+		switch {
+		case kind == model.LinkMic:
+			return &apiError{http.StatusConflict, "Start the microphone on this PC's page in Orbithread on iPhone."}
+		case kind == model.LinkListen:
+			return &apiError{http.StatusConflict, "Start listening on this PC's page in Orbithread on iPhone."}
+		case kind != model.LinkCamera:
+			return &apiError{http.StatusConflict, "Orbithread on iPhone doesn't support this audio link."}
+		case d.Off:
+			return &apiError{http.StatusConflict, "Turn on Orbithread on iPhone."}
+		case d.IOS != nil && !d.IOS.Foreground:
+			return &apiError{http.StatusConflict, openIPhone}
+		case d.IOS != nil && !d.IOS.CameraEnabled:
+			return &apiError{http.StatusConflict, "Turn on Phone microphone and camera in Orbithread on iPhone."}
+		case d.IOS != nil && d.IOS.Camera == "denied":
+			return &apiError{http.StatusConflict, "Allow camera access for Orbithread in iPhone Settings."}
+		}
+	}
 	if aerr := s.linkCapable(kind); aerr != nil {
 		return aerr
 	}
@@ -1058,7 +1091,23 @@ func (s *Server) startLink(phone, kind string, in linkStart) *apiError {
 			body.Facing = "front" // a call shows the person
 		}
 	}
-	s.send(withOrigin(s.newMsg(model.MsgMediaLink, phone, body), model.OriginLocal))
+	m := withOrigin(s.newMsg(model.MsgMediaLink, phone, body), model.OriginLocal)
+	s.send(m)
+	if d.IOS != nil {
+		s.opt.After(iPhonePickupWait, func() {
+			if !s.inbox.withdraw(phone, m.ID) {
+				return
+			}
+			h := s.plink()
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			key := auth.HashToken(tok)
+			if _, ok := h.tickets[key]; ok {
+				delete(h.tickets, key)
+				h.errs[linkKey(phone, kind)] = openIPhone
+			}
+		})
+	}
 	logf("phone link: asked a phone to start %s", kind)
 	return nil
 }
@@ -1171,7 +1220,7 @@ func (s *Server) handoffTarget(id string, devs []model.Device) (kind string, pho
 	cfg := s.cfg.Get()
 	paired := func(d model.Device) bool {
 		rec, ok := cfg.Device(d.ID)
-		return ok && !rec.Agent() && isPhoneKind(rec.Kind) && d.Source == "report" && d.Online
+		return ok && !rec.Agent() && isPhoneKind(rec.Kind) && d.Source == "report" && d.Online && !strings.EqualFold(d.OS, "ios")
 	}
 	for _, d := range devs {
 		if d.ID != id {

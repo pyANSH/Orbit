@@ -18,7 +18,7 @@
 <h3 class="label">Phone screen</h3>
 <div class="group">
   <div class="row" id="s-phone-apps"><Icon name="app_window" /><span class="grow">Phone apps open
-    <small>{where === 'window' ? 'A phone app you open from Home or Quick search gets a window of its own. It runs on the phone, which stays free.' : 'A phone app you open from Home or Quick search shows on the phone’s screen, in Phone screen.'}</small>
+    <small>{where === 'window' ? 'A phone app you open from the board or Quick search gets a window of its own. It runs on the phone, which stays free.' : 'A phone app you open from the board or Quick search shows on the phone’s screen, in Phone screen.'}</small>
     <small>The phone’s Apps list can do either, whatever this says.</small></span>
     <div class="seg" role="radiogroup" aria-label="Phone apps open">
       {#each [['window', 'In their own window'], ['screen', 'On the phone’s screen']] as const as [k, l] (k)}

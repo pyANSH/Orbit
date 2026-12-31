@@ -43,6 +43,8 @@ export function codingMock(onChange: () => void) {
     { pid: 7001, createTime: 1, name: 'chrome.exe', cpu: 6, gpu: 2, minutesOver: 0, watts: 4, parentPid: 1, parentName: 'explorer.exe', orphaned: 'no', protected: false, hog: false, throttled: true },
     { pid: 7002, createTime: 1, name: 'Code.exe', cpu: 3, gpu: 0, minutesOver: 0, watts: 2, parentPid: 1, parentName: 'explorer.exe', orphaned: 'no', protected: true, hog: false },
   ];
+  if (process.env.ORBIT_MOCK_DEVICES === 'home') hogs.splice(0, hogs.length, ...([['Spotlight', 9.1, 6], ['Brave Browser Helper (Renderer)', 4.6, 3], ['WindowServer', 2.2, 1], ['Orbithread', 0.9, 0], ['coreaudiod', 0.6, 0], ['Codex', 0.4, 0]] as const)
+    .map(([name, cpu, watts], i) => ({ pid: 900 + i, name, cpu, gpu: 0, minutesOver: 0, watts, hard: name === 'WindowServer', orphaned: 'no' })));
   const os = process.env.ORBIT_MOCK_OS || 'windows';
   const status = () => ({ on: st.on, source: st.on ? st.source : '', ...(st.on && st.until ? { until: st.until } : {}), schedule: cfg.schedule.mode,
     ...(cfg.meter.enabled && st.on ? { watts: 96, costToday: 11.2, currency: cfg.meter.currency } : {}) });
@@ -55,7 +57,7 @@ export function codingMock(onChange: () => void) {
     { id: 'cpu-max', name: 'Highest CPU speed', detail: `${cfg.profile.cpuMaxPercent}% (was 100%)`, status: status === 'ok' ? 'skipped' : status, ...(status === 'ok' ? { code: 'needs-admin' } : {}) },
     { id: 'efficiency', name: 'Efficiency mode', detail: 'chrome.exe, Teams.exe, Spotify.exe', status },
   ];
-  const view = (problems?: string[]) => ({ config: cfg, ...(problems?.length ? { problems } : {}), status: status(), reason: st.on ? 'Outside cheap hours and idle for 12 min' : 'Inside cheap hours (09:00–17:00)', steps: steps('ok'), hogs, os });
+  const view = (problems?: string[]) => ({ config: cfg, ...(problems?.length ? { problems } : {}), status: status(), reason: st.on ? 'Outside cheap hours and idle for 12 min' : 'Inside cheap hours (09:00–17:00)', steps: steps('ok'), hogs, os, ...(process.env.ORBIT_MOCK_DEVICES === 'home' ? { meter: { watts: 13.1, kwhToday: 0.14, cheapKWhToday: 0, costToday: 2.1, currency: 'INR', hasKey: false, source: 'computer' } } : {}) });
   const json = (res: ServerResponse, code: number, v: unknown) => { res.statusCode = code; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(v)); return true; };
   const note = (kind: string, text: string) => log.unshift({ time: new Date().toISOString(), kind, text });
 

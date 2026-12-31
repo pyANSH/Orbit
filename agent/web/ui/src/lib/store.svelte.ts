@@ -15,16 +15,17 @@ import { K, load, pref, save, setPref } from './prefs';
 import { host, session } from './session.svelte';
 import { onLeftBehindEvent } from './leftbehind.svelte'; // PROTOCOL 32
 import { actionAnswer } from './gate.svelte'; // permission-gated buttons
-import { onPrivacyEvent } from './privacy.svelte'; // Privacy mode and Pause Orbit
+import { forgetPrivacy, loadPrivacy, onPrivacyEvent, priv } from './privacy.svelte'; // Privacy mode and Pause Orbit
 import { onVaultEvent } from './notes.svelte'; // Orbit Notes (docs/NOTES.md 3)
 import { onShareEvent } from './sharemouse.svelte'; // Shared mouse and keyboard (SHARE-CONTRACT 2)
 import { onPhoneControlEvent } from './phonecontrol.svelte'; // how this PC controls each phone (CTRL-CONTRACT 3)
 import { onHomeEvent } from './home.svelte'; // Home: smart devices and cameras (PROTOCOL 54)
-import { loadAgentLink, onAgentEvent, onAgentLinkEvent, onSessionsEvent, onTalkEvent } from './agentmsg.svelte'; // agent messages (docs/NOTES.md 6), the agents' connection (PROTOCOL 40), live sessions (PROTOCOL 42)
+import { loadAgentLink, loadAgentMsgs, onAgentEvent, onAgentLinkEvent, onSessionsEvent, onTalkEvent } from './agentmsg.svelte'; // agent messages (docs/NOTES.md 6), the agents' connection (PROTOCOL 40), live sessions (PROTOCOL 42)
 import type { Call, Device, Media, Scene } from './types';
 import { toast } from './ui.svelte';
 
 export const live = $state(emptyLive());
+export const calendarTick = $state({value:0});
 export const conn = $state({ mode: 'connecting' as 'connecting' | 'stream' | 'poll', loaded: false, error: '' });
 export const extra = $state({
   scenes: null as Scene[] | null,
@@ -37,7 +38,9 @@ export const extra = $state({
 
 const BACKOFF = [1, 2, 5, 10];
 const POLL_MS = 10000;
-let es: EventSource | null = null, attempt = 0, retryT = 0, pollT = 0, callT = 0, notifT = 0, started = false;
+let es: EventSource | null = null, attempt = 0, retryT = 0, pollT = 0, callT = 0, notifT = 0, privacyT = 0;
+let installed = false, started = false, generation = 0;
+const visible = () => started && session.view === 'app' && document.visibilityState === 'visible';
 
 export const now = () => Date.now() - live.skew;
 const streaming = () => conn.mode === 'stream'; // read fresh after an await
@@ -68,6 +71,7 @@ function handle(type: string, ev: MessageEvent) {
   if (type === 'vault') return onVaultEvent(type); // Orbit Notes (docs/NOTES.md 3): no body, views refetch
   if (type === 'sharemouse') return onShareEvent(); // Shared mouse and keyboard: no body, its page refetches
   if (type === 'phonecontrol') return onPhoneControlEvent(); // how this PC controls each phone: no body, its views refetch
+  if (type === 'calendar') { calendarTick.value++; return; }
   if (type === 'home') return onHomeEvent(); // Home (PROTOCOL 54): {"changed":true}, its page refetches GET /api/home
   let data: unknown;
   try { data = JSON.parse(ev.data); } catch { if (type === 'agentmsg') onAgentEvent(null); return; }
@@ -83,24 +87,40 @@ function handle(type: string, ev: MessageEvent) {
   if (r?.kind === 'call' && r.call.state === 'ended') endCall(r.call);
 }
 
+function refreshPrivacy(conceal = false) {
+  clearTimeout(privacyT);
+  if (conceal) forgetPrivacy();
+  const current = generation;
+  void loadPrivacy(true).then(() => {
+    if (generation !== current || !visible()) return;
+    clearTimeout(privacyT);
+    if (!streaming() || !priv.v) privacyT = window.setTimeout(refreshPrivacy, slowMs(POLL_MS,saver.on));
+  });
+}
+
 function open() {
   if (es || document.visibilityState !== 'visible' || session.view !== 'app') return;
   clearTimeout(retryT);
   const s = new EventSource('/api/events');
   es = s;
   s.addEventListener('hello', (e) => {
+    if (es !== s) return;
     attempt = 0;
     conn.mode = 'stream';
     conn.error = '';
     stopPolls();
+    // A visible reconnect must keep drafts focused and Pause in place during the read.
+    refreshPrivacy();
+    void loadAgentMsgs();
     handle('hello', e as MessageEvent);
   });
-  for (const t of ['devices', 'action', 'call', 'calls', 'notify', 'config', 'left_behind', 'agentlink', 'vault', 'agentmsg', 'agentsessions', 'agenttalk', 'privacy', 'sharemouse', 'phonecontrol', 'home']) s.addEventListener(t, (e) => handle(t, e as MessageEvent));
+  for (const t of ['devices', 'action', 'call', 'calls', 'notify', 'config', 'left_behind', 'agentlink', 'vault', 'agentmsg', 'agentsessions', 'agenttalk', 'privacy', 'sharemouse', 'phonecontrol', 'home','calendar']) s.addEventListener(t, (e) => { if (es === s) handle(t, e as MessageEvent); });
   s.onerror = () => {
     if (es !== s) return;
     s.close();
     es = null;
     conn.mode = 'poll';
+    refreshPrivacy();
     startPolls();
     api('/api/status').catch(() => {}); // a lost (401) or locked (423) session shows through the api hooks
     if (session.view === 'app' && document.visibilityState === 'visible') retryT = window.setTimeout(open, BACKOFF[Math.min(attempt++, BACKOFF.length - 1)] * 1000);
@@ -108,6 +128,10 @@ function open() {
 }
 
 function close() {
+  generation++;
+  conn.mode = 'connecting';
+  clearTimeout(privacyT);
+  forgetPrivacy();
   clearTimeout(retryT);
   es?.close();
   es = null;
@@ -116,13 +140,16 @@ function close() {
 
 // ---- polling fallback (and the first paint, in case the stream is slow) ----
 export async function loadDevices(refresh = false) {
+  const current = generation;
   try {
     const r = await api(`/api/devices${refresh ? '?refresh=1' : ''}`, { timeout: refresh ? 12000 : 8000 });
+    if (current !== generation) return;
     applyEvent(live, 'devices', r);
     conn.loaded = true;
     conn.error = '';
     settleOverrides();
   } catch (e) {
+    if (current !== generation) return;
     const err = e as ApiError;
     if (!err.cancelled && err.status !== 423) conn.error = err.status ? `Orbithread couldn’t load your devices (${err.message})` : "Can’t reach Orbithread. Trying again…";
   }
@@ -130,26 +157,35 @@ export async function loadDevices(refresh = false) {
 
 async function pollCalls() {
   clearTimeout(callT);
-  if (!mods().calls || conn.mode === 'stream') return;
-  try { live.calls = normCalls((await api('/api/calls', { timeout: 5000 })).calls); } catch { /* module off or older agent */ }
-  if (!streaming() && document.visibilityState === 'visible') callT = window.setTimeout(pollCalls, live.calls.length ? 1000 : 5000);
+  const current = generation;
+  if (!mods().calls || streaming()) return;
+  try {
+    const r = await api('/api/calls', { timeout: 5000 });
+    if (current === generation && !streaming()) live.calls = normCalls(r.calls);
+  } catch { /* module off or older agent */ }
+  if (current === generation && !streaming() && visible()) callT = window.setTimeout(pollCalls, live.calls.length ? 1000 : 5000);
 }
 
+let notifError = $state('');
+export const notifsError = () => notifError;
+
 export async function loadNotifs() {
+  const current = generation;
   clearTimeout(notifT);
   if (!mods().notifications) return;
   try {
     const r = await api('/api/notifications', { timeout: 8000 });
-    live.notifs = normNotifs(r.items);
-  } catch { /* module off */ }
-  if (conn.mode !== 'stream' && document.visibilityState === 'visible') notifT = window.setTimeout(loadNotifs, 15000);
+    if (current === generation) { live.notifs = normNotifs(r.items); notifError = ''; }
+  } catch (e) { if (current === generation) notifError = (e as Error).message; }
+  if (current === generation && !streaming() && visible()) notifT = window.setTimeout(loadNotifs, 15000);
 }
 
 function startPolls() {
-  clearTimeout(pollT);
+  const current = generation;
+  stopPolls();
   const tickPoll = async () => {
     await loadDevices();
-    if (conn.mode !== 'stream' && document.visibilityState === 'visible') pollT = window.setTimeout(tickPoll, slowMs(POLL_MS, saver.on)); // Orbit power saver: SLOW times less often
+    if (current === generation && !streaming() && visible()) pollT = window.setTimeout(tickPoll, slowMs(POLL_MS, saver.on)); // Orbit power saver: SLOW times less often
   };
   tickPoll();
   pollCalls();
@@ -165,30 +201,44 @@ export async function loadConfig() {
   try { applyEvent(live, 'config', await api('/api/config')); } catch { /* keep defaults */ }
 }
 
-// startLive: once the session is ready. Visible → stream; hidden → nothing runs (idle CPU ~0).
+// Every unlock and visibility change needs a fresh connection. Install listeners only once.
+function resumeLive() {
+  if (!visible()) return;
+  attempt = 0;
+  refreshPrivacy(true);
+  const current = generation, callsEnabled = mods().calls;
+  startPolls();
+  loadConfig().then(() => {
+    if (current !== generation || !visible()) return;
+    if (!callsEnabled && mods().calls) void pollCalls();
+    void loadNotifs();
+  });
+  open();
+}
+
 export function startLive() {
   if (started) return;
   started = true;
   live.selfId = session.selfId;
   extra.nSeen = Number(load(K.nSeen, 0)) || 0;
-  loadDevices();
-  loadConfig().then(() => { loadNotifs(); });
   loadScenes();
-  loadAgentLink(); // PROTOCOL 40 (the stream's hello carries it too)
-  open();
+  loadAgentLink();
+  resumeLive();
+  if (installed) return;
+  installed = true;
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && session.view === 'app') { attempt = 0; open(); if (conn.mode !== 'stream') startPolls(); }
+    if (visible()) resumeLive();
     else close();
   });
   setInterval(() => {
-    if (document.visibilityState !== 'visible') return;
+    if (!visible()) return;
     extra.tick = Date.now();
     pruneActions(live);
     for (const [k, t] of Object.entries(extra.ringing)) if (t < Date.now()) delete extra.ringing[k];
     if (extra.endedCall && Date.now() - extra.endedCall.endedAt > 2600) extra.endedCall = null;
   }, 1000);
 }
-export function stopLive() { close(); }
+export function stopLive() { started = false; close(); }
 
 // ---- actions ----
 const actionPath = (d: Device) => (isSelf(d, selfId()) ? '/api/action' : `/api/devices/${enc(d.id)}/action`);
@@ -227,8 +277,9 @@ function onAction(a: TrackedAction) {
   if (a.state === 'failed' && !a.quiet) {
     delete extra.over[a.device];
     if (a.action === 'ring') delete extra.ringing[a.device];
-    const no = a.error && refusalIn(a.error); // names the PC itself
-    toast(no ? a.error! : `${nameOf(byId(a.device)) || 'Device'}: ${a.error || a.message || 'That didn’t work'}`, { error: true });
+    const message = a.error || a.message || 'That didn’t work';
+    const direct = a.action === 'ring' || a.action === 'ring_stop' || refusalIn(message);
+    toast(direct ? message : `${nameOf(byId(a.device)) || 'Device'}: ${message}`, { error: true });
   }
   if (a.state === 'done' && a.undoUntil && !a.quiet) showUndo(a);
 }
@@ -270,7 +321,10 @@ export async function run(d: Device, a: string, body: Record<string, unknown> = 
       onAction(live.actions[actionId]);
     }
     // a wake changes nothing on the page until the PC answers, which takes seconds: without a word the button looks dead
-    if (a === 'wake' && !o.quiet) toast(`Wake signal sent to ${nameOf(d)}. It takes a few seconds to answer.`);
+    if (a === 'ring' && r.canStop === false) {
+      delete extra.ringing[d.id];
+      if (!o.quiet && r.message) toast(r.message);
+    } else if (a === 'wake' && !o.quiet) toast(`Wake signal sent to ${nameOf(d)}. It takes a few seconds to answer.`);
     else if (o.toast && !undoUntil && !o.quiet) toast(r.message || `${nameOf(d)} · ${actLabel(d, a)}`);
   } catch (e) {
     const prev = live.actions[actionId];
@@ -340,8 +394,8 @@ export async function sendText(d: Device, v: string) {
 }
 // sendFiles / sendDropTo: files (and dropped folders) to a device, in resumable parts; an offline device gets them
 // when it is back (PROTOCOL 43, transfers.svelte.ts).
-export const sendFiles = (d: Device, files: FileList | File[] | null | undefined) => sendFileList(d.id, nameOf(d), files);
-export const sendDropTo = (d: Device, dt: DataTransfer | null) => sendDrop(d.id, nameOf(d), dt);
+export const sendFiles = (d: Device, files: FileList | File[] | null | undefined) => sendFileList(d.id, nameOf(d), files, d.os);
+export const sendDropTo = (d: Device, dt: DataTransfer | null) => sendDrop(d.id, nameOf(d), dt, d.os);
 export const openUrl = (url: string) => post('/api/app/open', { url }).catch((e) => toast(e.message, { error: true }));
 
 // ---- device settings (local) ----

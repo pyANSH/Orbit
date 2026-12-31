@@ -13,14 +13,20 @@
   import { pcCam, setPcCam, watchPcCam } from '../lib/webcam.svelte';
   import type { Device } from '../lib/types';
 
-  let { d }: { d: Device } = $props();
+  let { d, checked, running = true }: { d: Device; running?: boolean; checked: () => void } = $props();
   const id = $derived(d.id), name = $derived(nameOf(d) || 'the other PC');
   const c = $derived(pcCam(id)), busy = $derived(pcCamBusy(c));
   const on = $derived(c.phase === 'on' || c.phase === 'starting');
   const off = $derived(!d.online && c.phase === 'off');
   let saved = $state(pref<unknown>('pcCam', ''));
   const picked = $derived(chosenCam(saved, c.cameras) || c.cameras?.[0]?.id || '');
-  $effect(() => watchPcCam(id));
+  let watched = '';
+  $effect(() => {
+    if (!running) return;
+    const stop = watchPcCam(id, checked, watched === id);
+    watched = id;
+    return stop;
+  });
 
   function pick(cam: string) {
     saved = cam; setPref('pcCam', cam);

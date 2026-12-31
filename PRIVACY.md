@@ -39,6 +39,9 @@ Settings, pairings, logs, clipboard history, Orbithread Notes, meeting recording
 device they belong to. Logs leave out message text, phone numbers and tokens; on a PC with voice on, they do note
 the commands and questions you say to Orbithread.
 
+The Board saves your widget choices, device selections and arrangement for each window size in the desktop window's
+local storage. Orbithread doesn't send this layout to other devices.
+
 With *Show code changes and output* on (off by default), a PC keeps what Claude Code changed, what its commands printed
 and its replies in memory only, for the devices you let see agent messages. Orbithread hides the secrets it recognizes; it can miss some.
 
@@ -65,8 +68,8 @@ send to it are saved in Files › On My iPhone › Orbithread. For its Inbox the
 in the last 30 days (text, links, file names, agents' questions and your answers), and for Search up to 30 actions,
 devices and notes (their ids and paths) you opened from it in that time. For a PC whose screen you opened it keeps the
 last picture for up to 7 days, to show on that PC's page. To draw your devices it keeps a small copy of each PC's
-wallpaper and of the picture you or an agent set for it; a photo you choose is cut out on the iPhone and sent only to
-that PC. One you choose for a phone, a tablet or an accessory goes to one of your PCs, and your PCs keep it and share
+wallpaper and of the picture you or an agent set for it. The iPhone can cut out a device picture before sending
+it to the PC. A picture or wallpaper for a phone or tablet, or an accessory picture, goes to one PC. Your PCs keep it and share
 it with each other and with the devices paired with them. The iPhone sends none of the rest anywhere. The Inbox and
 the pictures are left out of its backup; the short list for Search is in it. Removing a PC deletes its pictures and
 what it sent from the Inbox; files you saved stay in Files. A PC shows its wallpaper only to devices you paired with
@@ -97,6 +100,19 @@ your other PCs pass the form, maker and model on in their list of devices.
 This is on by default; turn it off on the PC in Settings → General → *Show this PC's wallpaper on your other devices*. If you
 choose a picture for the PC, it goes to the same devices, and the PC keeps its own copy in Orbithread's data folder until
 you remove it. An AI agent on that PC can see the form, maker and model, and can change the picture.
+
+**How your iPhone looks.** If your iPhone or iPad trusts a computer with Orbithread (the *Trust This Computer* question), that
+computer reads the picture of its Home Screen now and then, icons, widgets and badges included, and shows it on the drawing of the phone.
+It stays on your paired devices. *Remove wallpaper* on the phone's page stops it.
+
+The same computer can show that phone's photos. It reads them straight from the phone while you look at them, never deletes any, and keeps
+only the ones you save.
+
+A paired PC keeps a copy of the picture and wallpaper it shows for another PC, even while that PC sleeps.
+Only its own dashboard can read this copy. It clears the old copy when the other PC reports a change or you
+unpair it. Pause stops these requests. For a phone or tablet you can choose a photo for the drawing’s screen.
+iPhone apps can’t read your wallpaper. Orbithread sends the chosen image to your paired PC, which shares it
+with your other PCs like a device picture. Privacy mode leaves these drawings and chosen pictures visible.
 
 **Heavy work on another of your PCs** is off until you choose it (Settings → *Processing device*) and allow it on
 the PC that does the work. The sound of a dictation or meeting, or the text for Claude, then goes to that paired PC, over

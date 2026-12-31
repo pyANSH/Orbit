@@ -10,7 +10,7 @@ package platform
 // (Screen Recording before 10.15) counts as granted.
 func OSPerms() []OSPerm {
 	loadLockFns()
-	ax := OSPerm{ID: "accessibility", Label: "Accessibility", Why: "Lock this Mac exactly, control it from your other devices, and dictate into any app",
+	ax := OSPerm{ID: "accessibility", Label: "Accessibility", Why: "Lock this Mac, control it from your other devices, and dictate into any app",
 		Granted: lockFns.axTrusted == nil || lockFns.axTrusted()}
 	if !ax.Granted && lockFns.asked {
 		ax.Why = reopenHint
@@ -73,7 +73,7 @@ func OpenOSPerm(id string) error {
 	case "accessibility":
 		loadLockFns()
 		if lockFns.axTrusted != nil && !lockFns.axTrusted() {
-			lockFns.asked = false // the user asked: register again even if a Lock already prompted this run
+			lockFns.asked = false
 			askAccessibility()
 		}
 	case "screen":

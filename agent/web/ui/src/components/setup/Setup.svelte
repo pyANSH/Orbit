@@ -293,7 +293,7 @@
         {/if}
         {#if later.length}<p class="muted note">{list(later)} {later.length === 1 ? 'needs' : 'need'} a short setup first. Turn {later.length === 1 ? 'it' : 'them'} on in Settings → Features.</p>{/if}
         <div class="end">
-          <button type="button" class="btn primary wide press" onclick={finish}>Open Orbithread</button>
+          <button type="button" class="btn primary wide press" onclick={finish}>Open the board</button>
         </div>
       {/if}
     </div>
@@ -315,7 +315,7 @@
 <style>
   .ob {
     position: fixed; inset: 0; z-index: 50; background: var(--bg); display: grid; grid-template-rows: 1fr auto; justify-items: center;
-    padding: 40px 16px 14px; overflow-y: auto; view-transition-name: vt-sheet;
+    padding: 40px 16px 14px; overflow-y: auto;
   }
   .dots { position: absolute; top: 18px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; }
   .dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--line); transition: width var(--dur-smooth) var(--ease-smooth), background-color var(--dur-smooth); }

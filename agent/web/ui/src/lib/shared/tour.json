@@ -4,7 +4,7 @@
       "id": "s14",
       "icon": "link",
       "h": "All your devices, as one",
-      "p": "Calls, files, music, batteries and AI agents across phone and PCs. No Orbithread server."
+      "p": "On your PC, open devices from the bar and use Customise to add widgets to your board."
     },
     {
       "id": "dev",
@@ -93,7 +93,7 @@
     },
     {
       "icon": "home",
-      "label": "Smart triggers"
+      "label": "Automations"
     },
     {
       "icon": "coffee",
@@ -157,7 +157,7 @@
     },
     {
       "icon": "pin",
-      "label": "Pin to Home"
+      "label": "Pin a shortcut"
     },
     {
       "icon": "list_checks",

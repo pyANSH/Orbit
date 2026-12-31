@@ -11,10 +11,10 @@ enum LookPhoto {
         let type: String
     }
 
-    static func prepare(_ data: Data) async -> Ready? {
+    static func prepare(_ data: Data, wallpaper: Bool = false) async -> Ready? {
         guard let photo = scaled(data) else { return nil }
         // One that has no background already, such as a maker's picture, is used as it is.
-        let cut = hasAlpha(photo) ? trimmed(photo) : cutOut(photo)
+        let cut = wallpaper ? nil : (hasAlpha(photo) ? trimmed(photo) : cutOut(photo))
         let image = cut ?? photo
         let type: UTType = cut == nil ? .jpeg : .png
         let out = NSMutableData()

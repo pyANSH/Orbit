@@ -15,6 +15,7 @@ import (
 
 	"orbit/internal/codingmode/meter"
 	"orbit/internal/model"
+	"orbit/internal/platform"
 )
 
 func TestCodingMeter(t *testing.T) {
@@ -35,7 +36,9 @@ func TestCodingMeter(t *testing.T) {
 	}
 	status := func() *model.CodingStatus { return ce.srv.codingStatus() }
 
-	// off: nothing read, nothing shown
+	// no plug, and this computer doesn't report what it draws: nothing read, nothing shown
+	defer func(f func() (float64, error)) { ownWatts = f }(ownWatts)
+	ownWatts = func() (float64, error) { return 0, platform.ErrNoWatts }
 	ce.srv.meterStep(context.Background())
 	if len(got) != 0 || status().Watts != nil || status().Currency != "" {
 		t.Fatalf("meter off: %d reads, %+v", len(got), status())
@@ -130,6 +133,20 @@ func TestCodingMeter(t *testing.T) {
 	ce.srv.meterStep(context.Background())
 	if st := status(); len(got) != n || st.Watts == nil || *st.Watts != 90 {
 		t.Errorf("manual: %d reads, %+v", len(got)-n, st)
+	}
+}
+
+func TestOwnMeter(t *testing.T) {
+	ce := newCodingEnv(t)
+	ce.featureOn(t)
+	defer func(f func() (float64, error)) { ownWatts = f }(ownWatts)
+	ownWatts = func() (float64, error) { return 35, nil }
+	for range 121 {
+		ce.srv.meterStep(context.Background())
+		ce.advance(30 * time.Second)
+	}
+	if v := ce.view(t).Meter; v.Source != "computer" || v.Watts == nil || *v.Watts != 35 || abs(v.KWhToday-0.035) > 1e-6 {
+		t.Errorf("%+v", v)
 	}
 }
 

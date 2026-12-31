@@ -41,7 +41,7 @@ type lookPeers struct {
 }
 
 // lookEntry is a picture as the PC pc names it for the device id.
-type lookEntry struct{ pc, id, picture string }
+type lookEntry struct{ pc, id, picture, wallpaper string }
 
 type lookFailed struct {
 	tries int
@@ -51,11 +51,18 @@ type lookFailed struct {
 func init() {
 	extraRoutes = append(extraRoutes, func(s *Server) {
 		m := s.mux
+		m.Handle("GET /api/look/pc/{id}/{image}", s.localOnly(s.pcImage))
 		m.Handle("GET /api/look/device/{id}/picture", s.dev("", s.getDevicePicture))
 		change := func(h http.HandlerFunc) http.Handler { return s.lookChange("change how your devices look", h) }
 		m.Handle("PUT /api/look/device/{id}", change(s.putDeviceLook))
 		m.Handle("PUT /api/look/device/{id}/picture", change(s.putDevicePicture))
 		m.Handle("DELETE /api/look/device/{id}/picture", change(s.deleteDevicePicture))
+		m.Handle("GET /api/look/device/{id}/wallpaper", s.dev("", s.getDeviceWallpaper))
+		m.Handle("PUT /api/look/device/{id}/wallpaper", change(s.changeDeviceWallpaper))
+		m.Handle("DELETE /api/look/device/{id}/wallpaper", change(s.changeDeviceWallpaper))
+		for _, method := range []string{"PUT", "DELETE"} {
+			m.Handle(method+" /api/x/v1/look/device/{id}/wallpaper", s.lookAgent("look", s.changeDeviceWallpaper))
+		}
 		m.Handle("GET /api/x/v1/look/devices", s.lookAgent("look-list", s.linkLookDevices))
 		m.Handle("PUT /api/x/v1/look/device/{id}", s.lookAgent("look", s.putDeviceLook))
 		m.Handle("PUT /api/x/v1/look/device/{id}/picture", s.lookAgent("look", s.putDevicePicture))
@@ -66,7 +73,7 @@ func init() {
 // lookPicturePath: a picture may come in the body of a request to path.
 func lookPicturePath(path string) bool {
 	path = strings.Replace(path, "/api/x/v1/", "/api/", 1)
-	return path == "/api/look/picture" || strings.HasPrefix(path, "/api/look/device/") && strings.HasSuffix(path, "/picture")
+	return path == "/api/look/picture" || strings.HasPrefix(path, "/api/look/device/") && (strings.HasSuffix(path, "/picture") || strings.HasSuffix(path, "/wallpaper"))
 }
 
 // looksOf is Status.looks (nil = nothing was ever chosen).
@@ -168,6 +175,54 @@ func (s *Server) deleteDevicePicture(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func phoneDrawing(d model.Device) bool {
+	return !d.HasOwnLook() && d.Source != "accessory" && (d.Kind == "phone" || d.Kind == "tablet")
+}
+
+func (s *Server) getDeviceWallpaper(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	// As for pictures, another PC may be the only one listing this phone.
+	if d, ok := s.reg.Device(id); model.AccessoryID(id) || ok && !phoneDrawing(d) {
+		writeErr(w, 400, "choose a phone or tablet")
+		return
+	}
+	s.serveLookPicture(w, r, s.cfg.Get().Looks[id].Wallpaper)
+}
+
+// wallpaperFrom is DeviceLook.WallpaperFrom once a person set the wallpaper id ("" = none).
+func wallpaperFrom(l config.DeviceLook, id string) string {
+	if id == "" && l.WallpaperFrom != "" {
+		return "off"
+	}
+	return ""
+}
+
+func (s *Server) changeDeviceWallpaper(w http.ResponseWriter, r *http.Request) {
+	d, ok := s.lookDevice(w, r)
+	if !ok {
+		return
+	}
+	if !phoneDrawing(d) {
+		writeErr(w, 400, "choose a phone or tablet")
+		return
+	}
+	set := func(id string) bool {
+		return s.setDeviceLook(w, d.ID, func(l *config.DeviceLook) {
+			l.Wallpaper, l.WallpaperAt, l.WallpaperFrom = id, l.At, wallpaperFrom(*l, id)
+		})
+	}
+	if r.Method == "PUT" {
+		s.takeLookPicture(w, r, set)
+		return
+	}
+	st := s.lookSt()
+	st.work.Lock()
+	defer st.work.Unlock()
+	if set("") {
+		s.cleanLookPictures()
+	}
+}
+
 // lookDeviceView is a device as an AI agent picks it for its look; PC: it isn't one of those a picture is kept for.
 type lookDeviceView struct {
 	ID   string      `json:"id"`
@@ -191,13 +246,17 @@ func (s *Server) linkLookDevices(w http.ResponseWriter, r *http.Request) {
 
 // peerLooks looks through what the paired PC at host keeps (registry.SetOnLooks: with each status it answers) and
 // takes what is newer than this PC's own, in the background. With nothing new it only compares times.
-func (s *Server) peerLooks(ctx context.Context, host string, port int, looks model.Looks) {
+func (s *Server) peerLooks(ctx context.Context, host string, port int, id string, look *model.Look, looks model.Looks) {
 	pc, _, ok := s.lanPeerAt(host)
 	if !ok {
 		pc, ok = s.agentNode(ctx, host)
 	}
 	// a PC that may not change this one's files doesn't change its pictures by having newer ones either
-	if !ok || s.paused() || peerFor(pc).Can(auth.PermFiles) == auth.Deny {
+	if !ok || pc.ID != id || s.paused() {
+		return
+	}
+	s.rememberPC(pc, look)
+	if len(looks) == 0 || peerFor(pc).Can(auth.PermFiles) == auth.Deny {
 		return
 	}
 	now := s.opt.Now()
@@ -209,7 +268,7 @@ func (s *Server) peerLooks(ctx context.Context, host string, port int, looks mod
 	p.forget(pc.ID, looks)
 	var ids []string
 	for id, l := range looks {
-		if _, ok := takenLook(c, id, l, now); ok && !now.Before(p.failed[lookEntry{pc.ID, id, l.Picture}].next) {
+		if _, ok := takenLook(c, id, l, now); ok && !now.Before(p.failed[lookEntry{pc.ID, id, l.Picture, l.Wallpaper}].next) {
 			ids = append(ids, id)
 		}
 	}
@@ -244,6 +303,7 @@ func (s *Server) looksNotAhead(now time.Time) {
 			for id, l := range c.Looks {
 				if ahead(l) {
 					l.At = model.LookTime(now)
+					l.WallpaperAt = min(l.At, l.WallpaperAt)
 					c.Looks[id] = l
 				}
 			}
@@ -258,14 +318,31 @@ func (s *Server) looksNotAhead(now time.Time) {
 // whose clocks disagree still settle.
 func takenLook(c config.Config, id string, l model.Look, now time.Time) (config.DeviceLook, bool) {
 	own, has := c.Looks[id]
-	next := config.DeviceLook{Form: l.Form, Picture: l.Picture, At: l.At, Future: own.Future}
-	if l.At > model.LookTime(now.Add(config.LookAhead)) {
-		if l.At <= own.Future {
-			return next, false
+	next := own
+	// A pre-wallpaper PC forwards a new at and picture with no wallpaper fields.
+	// Merge the two revisions independently, including an explicit removal.
+	limit := model.LookTime(now.Add(config.LookAhead))
+	newer := func(at, kept, future string) bool {
+		if at > limit {
+			return at > future
 		}
-		next.At = own.Changed(now).At
-		next.Future = l.At
-	} else if l.At <= own.At || l.At == own.Future {
+		return at > kept && at != future
+	}
+	if newer(l.At, own.At, own.Future) {
+		next.Form, next.Picture, next.At = l.Form, l.Picture, l.At
+		if l.At > limit {
+			next.At, next.Future = own.Changed(now).At, l.At
+		}
+	}
+	if newer(l.WallpaperAt, own.WallpaperAt, own.WallpaperFuture) {
+		next.Wallpaper, next.WallpaperAt, next.WallpaperFrom = l.Wallpaper, l.WallpaperAt, l.WallpaperFrom
+		if l.WallpaperAt > limit {
+			next.WallpaperAt, next.WallpaperFuture = next.At, l.WallpaperAt
+		}
+	} else if l.WallpaperAt != "" && l.WallpaperAt == own.WallpaperAt && own.WallpaperFrom == "" {
+		next.WallpaperFrom = l.WallpaperFrom // taken before this PC knew where it came from
+	}
+	if next == own {
 		return next, false
 	}
 	if d, ok := c.Device(id); id == c.ID || ok && d.Agent() {
@@ -279,7 +356,7 @@ func takenLook(c config.Config, id string, l model.Look, now time.Time) (config.
 func (s *Server) takeLooks(pc config.Device, host string, port int, looks model.Looks, ids []string) {
 	var plain, pictures []string
 	for _, id := range ids {
-		if looks[id].Picture == "" {
+		if looks[id].Picture == "" && looks[id].Wallpaper == "" {
 			plain = append(plain, id)
 		} else {
 			pictures = append(pictures, id)
@@ -289,7 +366,7 @@ func (s *Server) takeLooks(pc config.Device, host string, port int, looks model.
 	if len(plain) > 0 {
 		st := s.lookSt()
 		st.work.Lock()
-		n, err := s.keepLooks(looks, plain, "")
+		n, err := s.keepLooks(looks, plain, "", "")
 		s.cleanLookPictures()
 		st.work.Unlock()
 		if err != nil {
@@ -305,7 +382,7 @@ func (s *Server) takeLooks(pc config.Device, host string, port int, looks model.
 		if err == nil {
 			continue
 		}
-		wait := s.lookSt().peers.fail(lookEntry{pc.ID, id, looks[id].Picture}, s.opt.Now())
+		wait := s.lookSt().peers.fail(lookEntry{pc.ID, id, looks[id].Picture, looks[id].Wallpaper}, s.opt.Now())
 		logf("look: a picture of %s can't be taken, again in %s: %v", pc.Name, wait, withoutPath(err))
 		if errors.Is(err, errLookReach) { // the PC is gone: the rest at a later status
 			break
@@ -316,13 +393,19 @@ func (s *Server) takeLooks(pc config.Device, host string, port int, looks model.
 	}
 }
 
-// keepLooks keeps the entries ids of looks that are still newer than this PC's own, with the picture saved here as
-// picture. The caller holds lookState.work.
-func (s *Server) keepLooks(looks model.Looks, ids []string, picture string) (n int, err error) {
+// Merge again under the settings lock. Only replace an incoming id with the
+// local file when that part of the update still wins.
+func (s *Server) keepLooks(looks model.Looks, ids []string, picture, wallpaper string) (n int, err error) {
 	_, err = s.cfg.Update(func(c *config.Config) error {
 		for _, id := range ids {
+			own := c.Looks[id]
 			if l, ok := takenLook(*c, id, looks[id], s.opt.Now()); ok {
-				l.Picture = picture
+				if l.At != own.At || l.Future != own.Future {
+					l.Picture = picture
+				}
+				if l.WallpaperAt != own.WallpaperAt || l.WallpaperFuture != own.WallpaperFuture {
+					l.Wallpaper = wallpaper
+				}
 				c.SetLook(id, l)
 				n++
 			}
@@ -332,30 +415,51 @@ func (s *Server) keepLooks(looks model.Looks, ids []string, picture string) (n i
 	return n, err
 }
 
-// takePicture takes the entry id with its picture.
+// Fetch both before publishing either. A failing peer leaves the last complete look in place.
 func (s *Server) takePicture(host string, port int, looks model.Looks, id string) (int, error) {
-	data, err := s.fetchPicture(host, port, id, looks[id].Picture)
-	if err != nil {
-		return 0, err
+	path := "/api/look/device/" + url.PathEscape(id)
+	l := looks[id]
+	var picture, wallpaper []byte
+	var err error
+	if l.Picture != "" {
+		picture, err = s.fetchPicture(host, port, path+"/picture", l.Picture)
+		if err != nil {
+			return 0, err
+		}
+	}
+	if l.Wallpaper != "" {
+		wallpaper, err = s.fetchPicture(host, port, path+"/wallpaper", l.Wallpaper)
+		if err != nil {
+			return 0, err
+		}
 	}
 	st := s.lookSt()
 	st.work.Lock()
 	defer st.work.Unlock()
 	defer s.cleanLookPictures()
-	pic, err := s.saveLookPicture(data) // drawn anew, as an upload: its id here is another one
-	if err != nil {
-		return 0, err
+	var pic, wall string
+	if picture != nil {
+		pic, err = s.saveLookPicture(picture, true)
+		if err != nil {
+			return 0, err
+		}
 	}
-	return s.keepLooks(looks, []string{id}, pic)
+	if wallpaper != nil {
+		wall, err = s.saveLookPicture(wallpaper, false)
+		if err != nil {
+			return 0, err
+		}
+	}
+	return s.keepLooks(looks, []string{id}, pic, wall)
 }
 
 var errLookReach = errors.New("no answer")
 
-// fetchPicture reads the picture want of the device id from the paired PC at host.
-func (s *Server) fetchPicture(host string, port int, id, want string) ([]byte, error) {
+// fetchPicture reads the image want at path from the paired PC at host.
+func (s *Server) fetchPicture(host string, port int, path, want string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), lookFetchLimit)
 	defer cancel()
-	addr := "http://" + net.JoinHostPort(host, strconv.Itoa(port)) + "/api/look/device/" + url.PathEscape(id) + "/picture"
+	addr := "http://" + net.JoinHostPort(host, strconv.Itoa(port)) + path
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, addr, nil)
 	if err != nil {
 		return nil, errors.New("its id can't be asked for")
@@ -399,7 +503,7 @@ func (p *lookPeers) fail(e lookEntry, now time.Time) time.Duration {
 // forget drops the failures of pictures the PC pc no longer names. The caller holds p.mu.
 func (p *lookPeers) forget(pc string, looks model.Looks) {
 	for e := range p.failed {
-		if e.pc == pc && looks[e.id].Picture != e.picture {
+		if e.pc == pc && (looks[e.id].Picture != e.picture || looks[e.id].Wallpaper != e.wallpaper) {
 			delete(p.failed, e)
 		}
 	}

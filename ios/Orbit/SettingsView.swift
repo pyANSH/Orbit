@@ -64,6 +64,7 @@ struct SettingsView: View {
                     } message: {
                         Text("Your PCs see this name. Use up to 64 characters or leave it blank for the system name.")
                     }
+                    NavigationLink("Picture") { DeviceLookView(device: store.thisPhone) }
                     LabeledContent("Orbithread ID") { Text(store.phoneId).font(.footnote.monospaced()).textSelection(.enabled) }
                     LabeledContent("Version", value: Store.version)
                 }

@@ -319,7 +319,7 @@ function snippetBody(name: string): string {
   }
   throw new Error(`snippet ${name} never ends`);
 }
-const compFile = (name: string) => join(src, 'components', ...(name === 'HomeLook' ? ['homepage'] : []), `${name}.svelte`);
+const compFile = (name: string) => join(src, 'components', `${name}.svelte`);
 function partIds(key: string, seen = new Set<string>()): Set<string> {
   if (/^[A-Z]/.test(key)) return componentIds(compFile(key));
   if (seen.has(key)) return new Set();

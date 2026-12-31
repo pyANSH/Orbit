@@ -251,6 +251,33 @@ The Wear OS app and its Wearable Data Layer protocol were dropped on 2026-11-04 
 
 ## 8. Phone sync cadence
 
+### iPhone availability
+
+While Orbithread is active, the iPhone checks each paired PC's inbox every two seconds, independently of the
+device refresh. A full refresh also sends this optional field in the phone's `POST /api/report`.
+
+```json
+{"ios":{"find":true,"cameraEnabled":true,"camera":"ask","microphone":"allowed","notifications":"denied","push":"unavailable"}}
+```
+
+- `find` and `cameraEnabled` reflect Find my devices and Phone microphone and camera. Permissions are
+  `ask`, `allowed` or `denied`. The push setting is `unavailable` in a build without push, otherwise `on` or `off`.
+  Delivery also needs a registered relay and iPhone push enabled on the PC.
+- The local dashboard's device list and events add `foreground` inside `ios`. The PC sets it while an inbox read
+  is pending and for five seconds after it ends. It is a recent activity signal. Neither Tailscale presence nor
+  a battery report from Shortcuts proves the app can respond. Other peers don't receive this object.
+- With this field, `POST /api/devices/{id}/action` for `ring` returns `canStop:true` for the open app or
+  `canStop:false` for a push alert. Acceptance alone does not confirm playback. Section 50 describes the ring
+  acknowledgement. The open app plays a system alert without notification permission. A push alert can only
+  be silenced on the phone. A missing route or notification permission returns HTTP 409 with instructions.
+  If the app stops polling immediately after a read, the PC withdraws unread foreground ring and camera
+  requests after five seconds. A tracked ring emits a failed action event. A camera prompt already shown
+  to the user keeps its normal approval window.
+- Builds that omit `ios` keep the earlier behavior. The app's optional local network check browses
+  `_orbithread._tcp` only on request. It never uses a browse result for pairing or connection.
+
+### Android refresh
+
 - App in foreground: refresh every 10 s. Widgets: refresh button + WorkManager every 15 min (network constraint).
 - Each refresh: collect own status → `POST /api/report` to every known agent (parallel, 3 s timeout) →
   `GET /api/devices` from every reachable agent → merge by id (newest `updatedAt` wins; own phone + its
@@ -2640,11 +2667,12 @@ to one phone, expires from the inbox after 2 min (like `ring`). The phone acts o
   `Content-Type` (falling back to the `POST /api/phone/link` reply); `speakers` (AudioPlaybackCapture) also needs
   RECORD_AUDIO, so the phone asks for it along with the screen-capture consent; the "handoff" kind gated on Bluetooth
   is `speakers`; camera `captureMs` is the phone encoder's timestamp (wrapping at 32 bits), not the agent's clock.
-- iPhone (5.0.0): only `mic`, started from the PC's page ("Use as microphone"). AVAudioEngine with the voiceChat
-  audio mode (echo cancelling), converted to 16 kHz mono PCM16 and sent in one chunked upload; at most 0.5 s waits
-  when the network is slow (the oldest goes). It stops when the screen closes or Orbithread leaves the screen: iOS would
-  allow an audio background mode, but a microphone that keeps going after you leave is not what anyone expects.
-  PC-started links (`media_link`) are not handled on the iPhone.
+- On iPhone, start `mic` and `listen` on the PC's page in Orbithread. The microphone can continue in the
+  background if the user enables that option. A PC can request only `camera` via `media_link`. The iPhone
+  asks each time and streams only in the foreground. A disabled camera feature, denied access or inactive app
+  returns HTTP 409 when known at start. If the phone refuses after the request, it can append
+  `?reason=permission`, `background`, `disabled` or `busy` to `DELETE /api/phone/link/camera`.
+  The PC displays the corresponding error in `links.camera.error`.
 <!-- §29 phone-pc-media: end -->
 
 ### 29.7 Earbuds on both the phone and the PC (v4.1.5)
@@ -3667,7 +3695,9 @@ Permission `files` (like `POST /api/files`); an upload belongs to the device tha
   reports (8 tries, 2 s … 60 s); the SHA-256 goes with `/done` and the `share` Msg. Receives like the phone above
   into the app's private `incoming/<via>-<fileId>.part` (kept 24 h), in ranges of the same sizes, then saves into
   Files › On My iPhone › Orbithread (a folder send in its own folder). iOS stops a transfer about 30 s after the app
-  leaves the screen; **Retry** goes on from the bytes that arrived.
+  leaves the screen. **Retry** continues from the bytes that arrived. When the PC sees an inactive iPhone
+  without a push route, it keeps new sends in the offline queue until the next inbox read. If the PC explicitly
+  denies Files for that pairing, `POST /api/transfers/send` returns HTTP 409 before offering the file.
 
 ### 43.3 Folders
 
@@ -3971,6 +4001,11 @@ type `photos_req` from a phone is 403.
   `sheet:photos:<id>`): filter chips All / Camera / Screenshots / Videos, days, the next page when the end scrolls
   into view; the lightbox (← / →, Esc) shows a blurred thumbnail until the full photo arrives; Save to PC, Show in
   folder, Delete (asks here, then on the phone). Dragging a tile out uses Chromium's `DownloadURL`.
+- An iPhone's app can't answer while it is closed, so the PC reads an iPhone's photos itself (`photosphone.go`,
+  `internal/iphone/afc.go`): `/DCIM` and iOS's own small pictures, through `usbmuxd` and the `com.apple.afc` service, only from a
+  phone that trusts this computer (69.1). The same endpoints and items. 409 with what to do when no such phone is in reach, or
+  when more than one iPhone (or iPad) is paired: nothing tells which is which. A HEIC photo is shown as a JPEG made here (`sips`
+  on a Mac; elsewhere the phone's small picture). DELETE is 501.
 - Not built: photo backup to a PC folder, browsing the phone's other files.
 <!-- §45 phone-photos: end -->
 
@@ -7138,7 +7173,7 @@ dropped.
 | `watchdog.autoKill.killOrphansOfProtected` | true | |
 | `watchdog.autoKill.neverKill` | `[]` | patterns |
 | `nightSleep` | `{enabled: false, afterIdleMinutes: 30, onlyWhenNoAgentRunning: true}` | `afterIdleMinutes` 1–720 |
-| `meter.enabled` / `meter.source` | false / `none` | `none` · `tuya-local` · `manual-watts` (53.9) |
+| `meter.enabled` / `meter.source` | false / `none` | `none` · `computer` · `tuya-local` · `manual-watts` (53.9) |
 | `meter.tuya` | `{deviceId: "", localKey: "", ip: "", version: "3.3"}` | each ≤ 64 characters |
 | `meter.manualWatts` | 0 | 0–5000 |
 | `meter.ratePerUnit` / `cheapRatePerUnit` | 15.0 / 14.15 | 0–1000 per kWh |
@@ -7393,7 +7428,9 @@ accepts the same fixed arguments.
 
 ### 53.9 Power meter
 
-Hidden until set up (`meter.enabled` and a `source`). `tuya-local`: a Tuya-type smart plug read over the home network
+Without a plug or a fixed number the source is `computer`: what the computer says it draws, a Mac laptop always
+(`ioreg`, `SystemLoad`) and a Windows laptop on battery (`CallNtPowerInformation`), else nothing. `meter.source` in `GET /api/coding`
+says which one the watts come from. `tuya-local`: a Tuya-type smart plug read over the home network
 with its local protocol (TCP 6668, versions 3.3 and 3.4), no cloud, every 30 s; `deviceId`, `localKey` and `ip`
 come from the user. `manual-watts`: a fixed `manualWatts`. The day's kWh is split between the cheap windows (`cheapRatePerUnit`)
 and the rest (`ratePerUnit`), kept in `coding-meter.json` (data folder) so a restart doesn't lose it, and shows as
@@ -8054,13 +8091,16 @@ GET /api/deck →
   question, for a launcher polls on its own. The signed-in dashboard on this PC may read it too. An older PC answers 404.
 - `used` is a whole number 0 to 100; `at` and `resetsAt` are epoch seconds. A window whose `resetsAt` has passed is left
   out, and so is an agent with no window; `limits` is `[]` when nothing is known.
-- **claude**: only what Claude Code hands its status line (60.2); kept in memory, so nothing is known after Orbithread starts
-  until the next answer in a Claude Code with Orbithread's status line. Within a window only a higher share counts: an idle
-  session repeats old numbers.
-- **codex**: the newest `rate_limits` of the account in the last 1 MB of the newest
-  `<CODEX_HOME or ~/.codex>/sessions/YYYY/MM/DD/*.jsonl` (`primary`, `secondary`), looked at every 30 s at most; the label
+- **claude**: `claude -p "/usage" --output-format json --safe-mode --no-session-persistence`, a command of Claude Code itself (no
+  model, no cost), at most every 5 minutes and only while somebody asks for the deck. Once for each account: each
+  `~/.claude-<name>` with a `.claude.json`, `CLAUDE_CONFIG_DIR` and `~/.claude` (windows that end together are one account). One account is `claude`; with several each is
+  `claude-<name>`, "Claude <name>". A model's own weekly limit shows once it is used. The dashboard's first request waits up
+  to 8 s for it. Without any answer, what Claude Code hands its status line (60.2). Within a window only a higher share of
+  that counts: an idle session repeats old numbers.
+- **codex**: the newest `rate_limits` of the account in the last 1 MB of the newest six files in
+  `<CODEX_HOME or ~/.codex>/sessions/YYYY/MM/DD/*.jsonl` and `archived_sessions/*.jsonl` (`primary`, `secondary`), looked at every 30 s at most; the label
   is made of `window_minutes`. A Codex in WSL writes in its own home: an Orbithread on Windows doesn't see it.
-- No credentials are read and nobody's API is called for either.
+- Orbithread reads no credentials and calls nobody's API for either. Claude Code asks Anthropic for its own account.
 - `working`: the sessions on this PC the agents' hooks (42) say are working, each until 30 min without a word. When no
   hook session is known: the processes named as in Coding mode's `agents.processNames`, a child of one not counted (Windows
   only; these may be waiting for the user). Agents on other machines (46) don't count. Feature `agents` off: `[]` and 0.
@@ -8867,7 +8907,8 @@ A device list can show a PC as what it is: a drawing of its form with its own wa
 user chose. The PC holds all of it, so every phone shows the same and an agent on the PC can change it.
 
 - `Status.look`, copied to the PC's `Device.look` (agents only; absent from an older PC):
-  `{"form","finish","model","maker","wallpaper","picture"}`, each left out when unknown.
+  `{"form","finish","model","maker","wallpaper","picture","devices","phoneWallpapers"}`, each left out when unknown.
+  See 69.1 for the last two flags.
   - `form`: `laptop` | `gamingLaptop` (a thick one, found by its model's name) | `tower` (a computer beside its screen) |
     `allInOne` | `mini` (a small box beside its screen) | `server` (no screen). `finish`: `silver` | `graphite` | `black`. Both are found by the PC (chassis type, model) unless
     the user or an agent set them.
@@ -8889,38 +8930,60 @@ user chose. The PC holds all of it, so every phone shows the same and an agent o
   shared by default, with paired devices only.
 - MCP: `device_look` reads the look of this PC and `set_device_look` changes it, its picture from a file on this PC or back to the drawing.
   They use `GET|PUT /api/x/v1/look` and `PUT|DELETE /api/x/v1/look/picture` (40), 20 calls a minute, for agents of this PC only.
+- The local dashboard reads `GET /api/look/pc/{id}/picture?v={imageId}` or `…/wallpaper?v={imageId}` for a paired PC.
+  Only its last authenticated look can name an image. The local agent asks that PC through the paired client,
+  checks the ETag and limits above, re-encodes the pixels and keeps the copy in `Look/Peers`. A sleeping PC keeps
+  its drawing and picture. A changed or withdrawn id or unpairing retires the copy. No access during Pause.
+  Other devices cannot use this route.
 
 ### 69.1 The picture of a device that isn't a PC
 
 An accessory, a phone or a tablet can't say how it looks, so the user's PCs keep it: another drawing or a picture, set
 once on any PC's dashboard, on the iPhone or by an agent, and shown the same everywhere.
 
-- `Device.look` of a device that isn't a PC: `{"form"?,"picture"?,"at"}`, absent when nothing was ever set. A desktop,
+- `Device.look` of a device that isn't a PC: `{"form"?,"picture"?,"wallpaper"?,"wallpaperAt"?,"at"}`, absent when nothing was ever set. A desktop,
   laptop or server is a PC here with or without an agent. `at` is when it was last changed: RFC 3339 in UTC with
-  exactly three decimals (`2026-01-02T15:04:05.000Z`), so two of them compare as strings. With neither `form` nor `picture` it was set back: the UI decides
+  exactly three decimals (`2026-01-02T15:04:05.000Z`), so two of them compare as strings. With neither `form` nor `picture` the UI decides
   from the device's name and kind.
   - `form` of an accessory: `airPods` | `airPodsPro` | `earbuds` | `airPodsMax` | `headphones` | `mouse` | `ergonomicMouse` |
-    `flatMouse` | `trackpad` | `keyboard` | `controller` | `speaker` | `watch` | `phone` | `tag`. Phones and tablets have
-    a picture only.
-- A PC that knows this section has `"devices": true` in its own look.
+    `flatMouse` | `trackpad` | `keyboard` | `controller` | `speaker` | `watch` | `phone` | `tag`. A phone or tablet can have a picture of the whole device and a wallpaper for the screen
+    of its drawing. A picture takes precedence. Neither changes the device’s actual wallpaper.
+  - An iPhone's or iPad's own wallpaper: its app can't read it, so a PC the phone trusts (Finder, or Apple Devices on
+    Windows) reads the Home Screen's picture itself, 20 seconds after it starts and every 15 minutes, through Apple's `usbmuxd` and the phone's
+    `com.apple.springboardservices`, read only (`internal/iphone`). It is kept and passed on like a chosen wallpaper, and
+    replaced only when it looks different. With an iOS 16 or newer wallpaper the phone draws the Home Screen, icons included. Every PC the phone trusts does this. `wallpaperFrom` tells them they may:
+    `"phone"` = read this way, `"off"` = one read this way was removed, absent = chosen. Only with one iPhone
+    (or one iPad) both in the list and in reach. A chosen wallpaper wins. Removing one that was read stops the reading for that phone; choosing
+    one and removing it starts it again.
+- A PC that knows this section has `"devices": true` in its own look. One that accepts phone and tablet wallpapers
+  also has `"phoneWallpapers": true`.
 - `PUT /api/look/device/{id}` `{"form"}`, `PUT` and `DELETE /api/look/device/{id}/picture`: as their namesakes above (same
   permission, limits and re-encoding); `{id}` is the `Device.id`, percent-encoded, at most 128 bytes. `form` `""` = by name and kind; a form is
   kept beside a picture, which is shown before it. 404 for a device that isn't in this PC's list, 400 for a PC, a longer
   id, a body without `form` or a form it can't have. They answer with the device's new look.
 - `GET /api/look/device/{id}/picture` (any paired device) → the image, with the ETag rules above, also for a device that
   only another PC lists.
+- `PUT|DELETE|GET /api/look/device/{id}/wallpaper` follows the picture routes above, including the `files`
+  permission for changes, byte and pixel limits, ETag and 304. The result is always JPEG. 400 for PCs and
+  accessories. iOS cannot read the wallpaper, so the user chooses a photo once. The iPhone sends the whole
+  image for a wallpaper and can cut out the background for a device picture.
+- A wallpaper change sets both `at` and `wallpaperAt` to the same time. A removal keeps `wallpaperAt` and
+  omits `wallpaper`. Other changes advance only `at`. Compare `wallpaperAt` separately, even for equal or
+  older `at`. An older PC ignores both wallpaper fields and passes on the picture and `at`. Missing both
+  means no wallpaper update, so even a later picture from that PC preserves the wallpaper. Updated PCs
+  must hear from each other for wallpapers to travel. Older iPhones can keep using picture controls.
 - Every PC keeps its own copy: `Status.looks` is `{"<Device.id>": look}` of all it has. A paired PC takes an entry whose
-  `at` is newer than its own, and the picture with it (read from that PC with the `GET` above) before it shows it. It
-  draws the picture anew, as an upload, so the same picture has another id on each PC: `at` tells whether two entries are
-  the same, not `picture`. At most 200 entries; the oldest go first.
-  - An `at` more than a minute in the future counts as now, once: the same entry isn't taken again at the next status.
+  `at` or `wallpaperAt` is newer than its own, and the images with it (read from that PC with the `GET` above) before it shows it. It
+  draws the picture anew, as an upload, so a picture may have another id on each PC. Compare the times above, never the image ids. At most 200 entries; the oldest go first.
+  - A revision time more than a minute in the future counts as now once. The next status skips that same revision.
   - An entry that isn't valid is skipped and the others are still taken. One whose picture can't be read keeps what this
     PC had, and is tried again after a minute, then after twice as long each time, up to 6 hours.
   - Nothing is taken from a PC whose permission `files` is `deny` here, nor while Orbithread is paused.
 - MCP: `device_look` and `set_device_look` take `device`, a name or id from the list; without it they mean this PC. They
   use `GET /api/x/v1/look/devices` → `{"devices":[{"id","name","kind","pc"?,"self"?,"look"?}]}` (`pc`: it isn't one of
   those kept here), `PUT /api/x/v1/look/device/{id}` and `PUT|DELETE /api/x/v1/look/device/{id}/picture`, for agents of
-  this PC only. The changes count towards the 20 calls a minute above, the list has 20 of its own.
+  this PC only. The changes count towards the 20 calls a minute above, the list has 20 of its own. For a phone or tablet, `wallpaper_path` or `remove_wallpaper`
+  uses `PUT|DELETE /api/x/v1/look/device/{id}/wallpaper` under the same rules.
 
 ## 70. The Windows glass shell
 

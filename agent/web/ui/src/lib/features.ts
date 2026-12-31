@@ -41,7 +41,7 @@ export const FEATURE_ICON: Record<string, string> = {
 };
 
 // What a feature hides on this dashboard besides its Settings rows (those name their feature in the settings index):
-//   home: Home's cards (Transfers, the call cards, left behind);
+//   home: the board’s cards (Transfers, the call cards, left behind);
 //   setup: the Settings row that sets it up: turning it on opens that row instead of only flipping the switch, since
 //          the feature asks for something first (a download, a microphone, Claude Code, a device to send to);
 //   master: the anchor of the Settings row whose switch is the feature's own switch (the setting the agent's feature

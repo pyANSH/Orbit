@@ -150,6 +150,7 @@ func (s *Server) watchDevices(ctx context.Context) {
 // configChanged runs after every config update: settings (labs, modules) go out as a "config" event, and names,
 // overrides, trust and caps may have changed the device list.
 func (s *Server) configChanged(old, new config.Config) {
+	s.dropPCImages(old, new)
 	if old.Labs != new.Labs || old.Modules != new.Modules || !islandEqual(old.Island, new.Island) || old.Sync != new.Sync ||
 		!slices.Equal(s.offFeatures(old), s.offFeatures(new)) || old.Privacy.Off != new.Privacy.Off ||
 		old.AdvancedSettings != new.AdvancedSettings {
@@ -169,6 +170,7 @@ func withoutTrust(devs []model.Device) []model.Device {
 	out := make([]model.Device, len(devs))
 	for i, d := range devs {
 		d.Trust = ""
+		d.IOS = nil // permission readings are for the local dashboard only
 		out[i] = d
 	}
 	return out

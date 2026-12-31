@@ -5,6 +5,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"sync"
 	"time"
@@ -22,6 +23,7 @@ import (
 
 var (
 	meterRead    = meter.Read // tests replace it
+	ownWatts     = platform.SystemWatts
 	meterEvery   = 30 * time.Second
 	meterTimeout = 5 * time.Second
 )
@@ -108,13 +110,22 @@ func meterBackoff(fails int) time.Duration {
 	return min(d, meterMaxWait)
 }
 
+// meterSource is the plug or number the user set up, else this computer's own reading.
+func meterSource(m codingmode.Meter) string {
+	if m.Enabled && (m.Source == codingmode.SourceTuyaLocal || m.Source == codingmode.SourceManual) {
+		return m.Source
+	}
+	return codingmode.SourceComputer
+}
+
 // meterStep reads the meter when it is due and counts the energy.
 func (s *Server) meterStep(ctx context.Context) {
 	c := s.cfg.Get()
 	m := c.CodingMode.Meter
 	ms := s.meter()
 	now := s.opt.Now()
-	if !c.CodingOn || !m.Enabled || m.Source == codingmode.SourceNone || m.Source == "" {
+	m.Source = meterSource(m)
+	if !c.CodingOn {
 		ms.mu.Lock()
 		ms.err, ms.fails, ms.next = "", 0, time.Time{}
 		ms.mu.Unlock()
@@ -134,6 +145,13 @@ func (s *Server) meterStep(ctx context.Context) {
 	var err error
 	if m.Source == codingmode.SourceManual {
 		watts = m.ManualWatts
+	} else if m.Source == codingmode.SourceComputer {
+		if watts, err = ownWatts(); errors.Is(err, platform.ErrNoWatts) { // a desktop, or Windows on its charger
+			ms.mu.Lock()
+			ms.err, ms.fails, ms.next = "", 0, now.Add(meterEvery)
+			ms.mu.Unlock()
+			return
+		}
 	} else {
 		rctx, cancel := context.WithTimeout(ctx, meterTimeout)
 		var r meter.Reading
@@ -171,6 +189,7 @@ type meterView struct {
 	Currency    string   `json:"currency"`
 	LastReading string   `json:"lastReading,omitempty"` // RFC 3339
 	Error       string   `json:"error,omitempty"`       // the last read failed
+	Source      string   `json:"source"`                // computer | tuya-local | manual-watts: where the watts come from
 	HasKey      bool     `json:"hasKey"`                // a local key is saved (config.meter.tuya.localKey comes back empty)
 }
 
@@ -181,7 +200,7 @@ func (s *Server) meterViewNow(m codingmode.Meter) meterView {
 	defer ms.mu.Unlock()
 	cheap, normal := ms.energy.Today(now)
 	v := meterView{KWhToday: cheap + normal, CheapKWh: cheap, CostToday: meter.Cost(cheap, normal, m), Currency: m.Currency,
-		Error: ms.err, HasKey: m.Tuya.LocalKey != ""}
+		Error: ms.err, Source: meterSource(m), HasKey: m.Tuya.LocalKey != ""}
 	if !ms.at.IsZero() {
 		v.LastReading = ms.at.UTC().Format(time.RFC3339)
 		if now.Sub(ms.at) < meterFresh {
@@ -189,7 +208,7 @@ func (s *Server) meterViewNow(m codingmode.Meter) meterView {
 			v.Watts = &w
 		}
 	}
-	if !m.Enabled {
+	if v.Source == codingmode.SourceComputer {
 		v.Error = ""
 	}
 	return v

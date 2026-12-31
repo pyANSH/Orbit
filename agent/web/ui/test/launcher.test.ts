@@ -6,6 +6,7 @@ import { deviceIntent, intentArg, isThenable, parseSheetIntent, sheetIntent, siz
 test('sheetIntent: what the launcher asks the Orbithread window to open', () => {
   expect(sheetIntent('settings')).toBe('sheet:settings');
   expect(sheetIntent('settings', 'pair')).toBe('sheet:settings:pair');
+  expect(parseSheetIntent(sheetIntent('notes'))).toEqual({ sheet:'notes', arg:'' });
   expect(sheetIntent('rules')).toBe('sheet:rules');
   expect(sheetIntent('screen', 'lap-1')).toBe('sheet:screen:lap-1');
   expect(sheetIntent('mirror', 'ph:2.a_b')).toBe('sheet:mirror:ph:2.a_b');

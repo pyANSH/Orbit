@@ -4,6 +4,10 @@
     "title": "Home: smart devices, cameras and routines",
     "items": [
       {
+        "icon": "dashboard",
+        "text": "Choose the widgets on your board and drag them into place"
+      },
+      {
         "icon": "home",
         "text": "Home: Smart Life lights, plugs and sensors, switched on your home network"
       },
@@ -46,6 +50,11 @@
       }
     ],
     "slides": [
+      {
+        "icon": "dashboard",
+        "h": "Your board",
+        "p": "Choose Customise to add widgets, move them or resize them. Press a device to open it."
+      },
       {
         "icon": "home",
         "h": "Your home in Orbithread",

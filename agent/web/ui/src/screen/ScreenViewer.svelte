@@ -16,7 +16,7 @@
   import { isPinned, noteApp, togglePin } from '../lib/shortcuts.svelte';
   import { host } from '../lib/session.svelte';
   import { byId, selfId, sendDropTo } from '../lib/store.svelte';
-  import { closeSheet, toast } from '../lib/ui.svelte';
+  import { backPage, toast } from '../lib/ui.svelte';
   import { pcCamBusy, pcCamFor, pcCamLabel, pcCamPick, pcCamSaid, pcCamShown } from '../lib/webcam';
   import { pcCam, setPcCam, watchPcCam } from '../lib/webcam.svelte';
   import { streamFormat, grabOf, type Grab,
@@ -486,7 +486,7 @@
       case 'taskbar': return toggleTaskbar();
       case 'match': return toggleMatch();
       case 'orbit': return void toOrbit();
-      case 'bye': return void closeSheet();
+      case 'bye': return void backPage();
       case 'help': help = !help; if (help) tick().then(() => helpBtn?.focus()); else focusScreen(); return;
     }
   }
@@ -575,14 +575,14 @@
   let handing = false; // letting go of the stream for the new window: its end is no error
   async function toOrbit() {
     if (pop) return void post('/api/app/popout', { show: 'orbit' }).catch(() => {});
-    if (!canPop) { closeSheet(); return toast(`Closed ${name}’s screen · on ${host.here} it can’t stay open in a window of its own yet`); }
+    if (!canPop) { backPage(); return toast(`Closed ${name}’s screen · on ${host.here} it can’t stay open in a window of its own yet`); }
     if (handing) return;
     handing = true;
     const s = session ? await handOff(session) : '';
     try {
       const r = await post<{ native?: boolean }>('/api/app/popout', { kind: 'screen', device: id, ...(s ? { session: s } : {}) });
       if (r.native === false) { resumeHere(s); return toast(`A separate screen window isn’t available on ${host.here}`, { error: true }); }
-      closeSheet(); // the new window streams on the session (an older Orbit there asks its user again)
+      backPage(); // the new window streams on the session (an older Orbit there asks its user again)
     } catch (e) { resumeHere(s); toast((e as Error).message, { error: true }); }
   }
   // handOff: the other PC keeps the session while this window lets go of its stream; '' when it can't (an older Orbit
@@ -683,12 +683,12 @@
   const tick1 = (on: boolean) => (on ? '✓ ' : '');
   const qItems = $derived<Item[]>(PRESET_ORDER.map((k) => ({ label: `${tick1(quality === k)}${PRESETS[k].label}`, icon: 'gauge', run: () => setQuality(k) })));
   const keysItems = $derived<Item[]>(SCR_KEYS.map(([k, l]) => ({ label: `${l} · ${k}`, icon: 'keyboard', run: () => send({ t: 'key', k }) })));
-  // Pin to Home: this PC's screen, or the shared app (opening the shortcut shares that app's window again)
+  // Pin to the board: this PC's screen, or the shared app (opening the shortcut shares that app's window again)
   const pinApp = $derived(win ? win.app || memory().app || '' : '');
   const pinId = $derived(pinApp ? appShortcut(id, pinApp) : screenShortcut(id));
   const pinName = $derived(pinApp ? `${pinApp} on ${name}` : `Screen · ${name}`);
   const moreItems = $derived<Item[]>([
-    { label: isPinned(pinId) ? `Remove “${pinName}” from Home` : `Pin “${pinName}” to Home`, icon: isPinned(pinId) ? 'pin_off' : 'pin', run: () => togglePin(pinId, pinName) },
+    { label: isPinned(pinId) ? `Remove “${pinName}” from the board` : `Pin “${pinName}” to the board`, icon: isPinned(pinId) ? 'pin_off' : 'pin', run: () => togglePin(pinId, pinName) },
     ...(fmt === 'h264' && !win ? [{ label: `${tick1(area === 'work')}Hide ${name}’s taskbar`, icon: 'monitor', sep: true, run: toggleTaskbar }] : []),
     ...(win ? [{ label: `${tick1(match)}Match window to my screen`, icon: 'expand', run: toggleMatch }] : []),
     ...(control && host.win && !pop ? ([['off', `Keys stay on ${host.here}`], ['win', `Windows key to ${name}`], ['all', `All keys to ${name} (Win, Alt+Tab…)`]] as [Grab, string][])
@@ -863,7 +863,7 @@
       title={pop ? 'Show Orbithread · Ctrl+Alt+O' : canPop ? 'Open in a new window, back to Orbithread · Ctrl+Alt+O' : 'Close the screen, back to Orbithread · ⌃⌥O'}><Icon name="orbit" size={15} /></button>
     <button type="button" class="ib sm" onclick={toggleFull} aria-label={mode === 'full' ? 'Exit full screen' : 'Full screen'} title="Full screen · Ctrl+Alt+Enter"><Icon name={mode === 'full' ? 'shrink' : 'expand'} size={15} /></button>
     <button type="button" class="ib sm" bind:this={moreBtn} onclick={() => (menu = menu === 'more' ? '' : 'more')} aria-label="More options" aria-haspopup="menu"><Icon name="ellipsis" size={15} /></button>
-    <button type="button" class="ib sm bye" onclick={() => closeSheet()} aria-label="Disconnect" title="Disconnect · Ctrl+Alt+X"><Icon name="close" size={15} /></button>
+    <button type="button" class="ib sm bye" onclick={() => backPage()} aria-label="Disconnect" title="Disconnect · Ctrl+Alt+X"><Icon name="close" size={15} /></button>
   </div>
   <!-- full screen / app mode hide the toolbar: this tab stays to bring it back (and Orbit with it) -->
   {#if immersive && !bar}<button type="button" class="tab" onclick={() => showBar(2500)} aria-label="Show the screen controls" title="Screen controls · Ctrl+Alt+Home"></button>{/if}

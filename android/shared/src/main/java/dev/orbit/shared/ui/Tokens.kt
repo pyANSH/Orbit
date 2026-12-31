@@ -14,6 +14,7 @@ object DarkTokens {
     const val live: Long = 0xFF34D399
     const val ok: Long = 0xFF22C55E
     const val warn: Long = 0xFFEAB308
+    const val amber: Long = 0xFFF0B64A
     const val bad: Long = 0xFFF97316
     const val danger: Long = 0xFFEF4444
     const val accent: Long = 0xFFFAFAFA
@@ -34,6 +35,7 @@ object LightTokens {
     const val live: Long = 0xFF059669
     const val ok: Long = 0xFF16A34A
     const val warn: Long = 0xFFCA8A04
+    const val amber: Long = 0xFFF3BD55
     const val bad: Long = 0xFFEA580C
     const val danger: Long = 0xFFDC2626
     const val accent: Long = 0xFF18181B

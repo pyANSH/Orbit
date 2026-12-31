@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
-  // One agent session, in the Agent inbox's drawer (docs/PROTOCOL.md 62): what it is doing, the files it changed with
+  // One agent session, in the Inbox's drawer (docs/PROTOCOL.md 62): what it is doing, the files it changed with
   // their diffs, its output and replies, and a box to write to it. Every message shows where it really is: waiting,
   // handed over, delivered (the session said so) or failed.
   import { onMount } from 'svelte';
@@ -43,7 +43,7 @@
 </script>
 
 <div class="head">
-  <button type="button" class="ib sm press" onclick={onback} aria-label="Back to the Agent inbox" title="Back"><Icon name="chevron_left" size={16} /></button>
+  <button type="button" class="ib sm press" onclick={onback} data-session-back aria-label="Back to the Inbox" title="Back"><Icon name="chevron_left" size={16} /></button>
   <span class="grow"><b>{v?.session.agent ?? 'Session'}</b>{#if v?.session.project}{' · '}{v.session.project}{/if}</span>
   {#if v}{@const l = sessionLabel(v.session)}<span class="sc {l.tone}">{l.text}</span>{/if}
 </div>
@@ -109,7 +109,7 @@
         {/each}
       </ul>
     {:else}
-      <p class="hint">Code changes and output are off. <button type="button" class="link" onclick={() => { agents.inbox = false; openSheet('settings', 'n-content'); }}>Turn them on in Settings</button></p>
+      <p class="hint">Code changes and output are off. <button type="button" class="link" onclick={() => { openSheet('settings', 'n-content'); }}>Turn them on in Settings</button></p>
     {/if}
 
     <h3>Steps</h3>

@@ -2,6 +2,23 @@
 
 Orbithread lets you see and control your own PCs and phones from each other. This glossary covers the words used for its parts.
 
+## Desktop dashboard
+
+**Board**
+The dashboard’s main view. Choose Customise to add, move or resize widgets or pick a layout.
+
+**Bar**
+The row of buttons above the board. Press a device or area to open it and press the same button to close it. In the tray, the areas sit along the bottom.
+
+**Inbox**
+One place for agent messages and notifications from your phone.
+
+**Widget**
+A part of the board that shows information or gives you a control, such as a battery level or a light switch.
+
+**Automations**
+Rules that run on your PC when a trigger occurs. Home devices have their own routines.
+
 ## The Island
 
 **Island**:

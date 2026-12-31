@@ -714,6 +714,7 @@ type Device struct {
 	NodeID    string                   `json:"nodeId"`
 	TokenHash string                   `json:"tokenHash"`
 	OutToken  string                   `json:"outToken,omitempty"`
+	LastLook  model.Look               `json:"lastLook,omitzero"` // paired PC's last drawing and image ids, even after a restart
 	Perms     map[string]auth.Decision `json:"perms"`
 	PairedAt  time.Time                `json:"pairedAt"`
 	Host      string                   `json:"host,omitempty"`   // last Tailscale IP it was seen at

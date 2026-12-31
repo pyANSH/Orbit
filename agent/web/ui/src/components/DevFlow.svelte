@@ -2,6 +2,8 @@
 <script lang="ts">
   // Developer flow on a device view (docs/PROTOCOL.md 28): another PC's saved commands (Run → its output here,
   // like a terminal).
+  import GatedButton from './GatedButton.svelte';
+  import { actionAnswer, actionNeed } from '../lib/gate.svelte';
   import { tick } from 'svelte';
   import { slide } from 'svelte/transition';
   import Icon from './Icon.svelte';
@@ -24,6 +26,7 @@
   const segs = $derived(out ? ansiSegments(out.out) : []);
 
   async function start(c: { id: string; label: string }) {
+    const id = d.id;
     ctl?.abort();
     const mine = new AbortController();
     ctl = mine;
@@ -33,6 +36,7 @@
     const flushOut = () => { timer = 0; if (term && ctl === mine) term.text = keepTail(term.text + buf, MAX_OUT + 256); buf = ''; };
     try {
       await runCommand(d.id, c.id, (s) => { buf += s; if (!timer) timer = window.setTimeout(flushOut, 80); }, mine.signal, (j) => { if (term && ctl === mine) term.job = j; });
+      actionAnswer(id, `custom:${c.id}`);
       clearTimeout(timer);
       flushOut();
       if (term && ctl === mine) {
@@ -40,6 +44,7 @@
         term.end = !e ? 'Ended' : e.started ? `Started on ${nameOf(d)}` : e.stopped ? `Stopped · exit ${e.exit}` : `Exited with ${e.exit}`;
       }
     } catch (e) {
+      if (!mine.signal.aborted) actionAnswer(id, `custom:${c.id}`, (e as Error).message);
       clearTimeout(timer);
       flushOut();
       if (term && ctl === mine) term.end = mine.signal.aborted ? 'Closed' : (e as Error).message;
@@ -68,8 +73,8 @@
     <ul class="group">
       {#each cmds as c (c.id)}
         <li class="row"><Icon name="terminal" /><span class="grow">{c.label || c.id}<small>{c.output ? 'Shows its output here' : `Starts on ${nameOf(d)}`}</small></span>
-          <button type="button" class="btn sm press" disabled={!d.online || (term?.running && term.name === c.id)} onclick={() => start(c)}
-            title={d.online ? '' : `${nameOf(d)} is offline`}><Icon name="play" size={14} />Run</button></li>
+          <GatedButton gate={actionNeed(d, `custom:${c.id}`)} class="btn sm press" disabled={!d.online || (term?.running && term.name === c.id)} onclick={() => start(c)}
+            title={d.online ? '' : `${nameOf(d)} is offline`}><Icon name="play" size={14} />Run</GatedButton></li>
       {/each}
     </ul>
     {#if term}

@@ -35,6 +35,7 @@ const (
 	SourceNone      = "none"
 	SourceTuyaLocal = "tuya-local"
 	SourceManual    = "manual-watts"
+	SourceComputer  = "computer" // what this computer reports about itself; used by itself while no other source is on
 )
 
 // Days are the day names a window may list, Sunday first (time.Weekday order).
@@ -361,7 +362,7 @@ func Validate(c Config) (Config, []string) {
 	between("nightSleep.afterIdleMinutes", &c.NightSleep.AfterIdleMinutes, 1, 720, d.NightSleep.AfterIdleMinutes)
 
 	m := &c.Meter
-	oneOf("meter.source", &m.Source, d.Meter.Source, SourceNone, SourceTuyaLocal, SourceManual)
+	oneOf("meter.source", &m.Source, d.Meter.Source, SourceNone, SourceComputer, SourceTuyaLocal, SourceManual)
 	oneOf("meter.tuya.version", &m.Tuya.Version, d.Meter.Tuya.Version, "3.1", "3.3", "3.4")
 	betweenF("meter.manualWatts", &m.ManualWatts, 0, 5000, d.Meter.ManualWatts)
 	betweenF("meter.baselineWatts", &m.BaselineWatts, 0, 5000, d.Meter.BaselineWatts)

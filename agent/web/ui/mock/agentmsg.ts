@@ -45,6 +45,7 @@ export function agentMock(publish: (type: string, data?: unknown) => void) {
     { id: id(), kind: 'alert', agent: 'Backup agent', title: 'Weekly backup finished', body: '128 GB in 14 min. Nothing to do.', level: 'success', state: 'done', device: 'Desk PC', created: iso(2 * 86400000), read: true },
     { id: id(), kind: 'report', agent: 'Codex', title: 'Dependency audit', body: 'Two packages need a major upgrade:\n\n1. `vite` 7 → 8\n2. `typescript` 5.8 → 5.9\n\nNo known vulnerabilities.', level: 'warn', state: 'done', device: 'Laptop', created: iso(4 * 86400000), read: true },
   ];
+  if (process.env.ORBIT_MOCK_QUIET) list = [];
   const sorted = () => [...list].sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
   const expire = () => { for (const m of list) if (m.state === 'open' && m.expires && Date.parse(m.expires) <= Date.now()) m.state = 'expired'; };
   const json = (res: ServerResponse, code: number, x: unknown) => { res.statusCode = code; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(x)); return true; };
@@ -85,7 +86,7 @@ export function agentMock(publish: (type: string, data?: unknown) => void) {
     { id: 'orbit-mcp:s2', agent: 'Claude Code', project: 'site', state: 'working', detail: '', source: 'hook', started: ago(900), updated: ago(60), steps: [
       { at: ago(880), kind: 'prompt', text: 'The header is blank on mobile, find out why and fix it' },
       { at: ago(860), kind: 'tool', tool: 'Grep', text: 'header-bar' },
-      { at: ago(840), kind: 'tool', tool: 'Read', text: 'src/components/Header.svelte' },
+      { at: ago(840), kind: 'tool', tool: 'Read', text: 'src/components/Bar.svelte' },
       { at: ago(300), kind: 'tool', tool: 'Edit', text: 'src/styles/layout.css' },
       { at: ago(60), kind: 'tool', tool: 'Bash', text: 'npm run test -- header' },
     ] },

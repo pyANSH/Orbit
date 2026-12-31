@@ -65,6 +65,7 @@ targets:
           NSAllowsArbitraryLoads: true
         NSFaceIDUsageDescription: Orbithread uses Face ID to confirm the actions you lock.
         NSLocalNetworkUsageDescription: Orbithread talks to your own PCs and Macs over Tailscale or, with Home network on, over your Wi-Fi.
+        NSBonjourServices: ["_orbithread._tcp"]
         CFBundleURLTypes:
           - CFBundleURLName: dev.orbit.pair
             CFBundleURLSchemes: [orbit]

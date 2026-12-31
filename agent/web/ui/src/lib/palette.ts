@@ -52,7 +52,7 @@ export function devActions(d: Device, selfId: string, ringing: Record<string, nu
     if (a === 'screenshot') return shots && isPC(d, selfId) && can(d, a, selfId);
     if (a === 'keep_awake_on') return can(d, a, selfId) && !d.keepAwake;
     if (a === 'keep_awake_off') return can(d, a, selfId) && !!d.keepAwake;
-    if (a === 'play_pause' && d.source === 'report') return !!d.media && !!d.online;
+    if (a === 'play_pause' && d.source === 'report') return d.os !== 'ios' && !!d.media && !!d.online;
     return can(d, a, selfId);
   }).map((a) => (a === 'ring' && own(ringing, d.id) ? 'ring_stop' : a));
   if (d.online) out.push(...(d.actions || []).filter((a) => typeof a === 'string' && a.startsWith('custom:')));
@@ -89,7 +89,7 @@ export function palItems(q: string, c: PalCtx, remote = false, shots = remote): 
   }
   if (c.dnd) {
     const d = c.dnd;
-    add({ k: 'Action', id: 'x|dnd', label: d.on ? 'End Do Not Disturb' : 'Do Not Disturb for an hour', sub: d.on ? 'Phone notifications pop up again' : 'Phone notifications wait in Orbithread', icon: 'moon', text: 'do not disturb dnd focus quiet mute silence pause resume notifications', run: d.toggle });
+    add({ k: 'Action', id: 'x|dnd', label: d.on ? 'End Do Not Disturb' : 'Do Not Disturb for an hour', sub: d.on ? 'End the manual pause' : 'Pause alerts for an hour', icon: 'moon', text: 'do not disturb dnd focus quiet mute silence pause resume notifications', run: d.toggle });
   }
   if (c.phone) {
     const m = /^(?:call|dial|ring up)\s+(\+?\d[\d\s\-().]{2,})$/i.exec(text);

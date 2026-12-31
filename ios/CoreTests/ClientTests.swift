@@ -38,6 +38,23 @@ final class ClientTests: XCTestCase {
         return c
     }
 
+    func testIPhoneAccessReportAndCameraRefusal() async throws {
+        let t = FakeTransport([.success((200, #"{"ok":true}"#)), .success((200, #"{"ok":true}"#))])
+        let c = client(t)
+        var report = PhoneBattery.report(id: "ip", name: "Phone", version: "1", level: nil, charging: nil, now: Date())
+        report.ios = IOSStatus(find: true, cameraEnabled: false, camera: .ask, microphone: .allowed,
+                               notifications: .denied, push: .unavailable)
+        try await c.report(report)
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(t.sent.first?.httpBody)) as? [String: Any])
+        let status = try XCTUnwrap(body["ios"] as? [String: Any])
+        XCTAssertEqual(status["camera"] as? String, "ask")
+        XCTAssertEqual(status["cameraEnabled"] as? Bool, false)
+        XCTAssertEqual(status["push"] as? String, "unavailable")
+        XCTAssertNil(status["foreground"])
+        try await c.stopCamera(reason: "permission")
+        XCTAssertEqual(t.sent.last?.url?.query, "reason=permission")
+    }
+
     func testURLs() {
         XCTAssertEqual(AgentClient(host: "100.64.0.1", port: 17800).url("/api/ping")?.absoluteString, "http://100.64.0.1:17800/api/ping")
         XCTAssertEqual(AgentClient(host: "fd7a:115c:a1e0::1", port: 17800).url("/api/ping")?.absoluteString, "http://[fd7a:115c:a1e0::1]:17800/api/ping")

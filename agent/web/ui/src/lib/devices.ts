@@ -54,15 +54,26 @@ export const isAcc = (d: Partial<Device> | null | undefined) => d?.source === 'a
 export const isPC = (d: Partial<Device> | null | undefined, selfId: string) => !!d && !isAcc(d) && (isSelf(d, selfId) || !!d.agent);
 export const isPhone = (d: Partial<Device> | null | undefined) => !!d && !isAcc(d) && (d.kind === 'phone' || d.kind === 'tablet');
 // canMirror: a phone whose screen this PC can show over adb (PROTOCOL 24: phones only, Wireless debugging).
-export const canMirror = (d: Partial<Device> | null | undefined) => !!d && !isAcc(d) && d.kind === 'phone' && d.source !== 'self';
+export const canMirror = (d: Partial<Device> | null | undefined) => !!d && !isAcc(d) && d.kind === 'phone' && d.os !== 'ios' && d.source !== 'self' && !unpaired(d);
+// Keep a child beside its host only while viewing it, so arrows and the
+// strip agree on the next device. Orphaned accessories are already top-level.
+export function deviceStrip(ordered: ReturnType<typeof orderDevices>, active: Device): Device[] {
+  return [...ordered.online, ...ordered.offline, ...ordered.other].flatMap((x: Device) =>
+    x.id !== active.id && x.id === active.parentId && ordered.kids.has(x.id) ? [x, active] : [x]);
+}
+
+export const deviceFeature = (d: Device, key: string, local: boolean) =>
+  local && !d.features?.off?.includes(key);
+
 // Find Hub tags (docs/PHONE-LINK.md 5): a phone lists them, nobody can ring them; "Find" opens Google's Find Hub.
 export const FIND_HUB_URL = 'https://www.google.com/android/find';
 export const isFindHub = (d: Partial<Device> | null | undefined) => Array.isArray(d?.caps) && d!.caps!.includes('findhub');
 export const acts = (d: Partial<Device> | null | undefined) => (Array.isArray(d?.actions) ? d!.actions! : []).filter((a) => typeof a === 'string');
 export const unpaired = (d: Partial<Device> | null | undefined) => d?.note === 'not paired';
 // Phones (report devices) take messages through their inbox even when Tailscale shows them offline.
-export const canSend = (d: Device, selfId: string) => !isSelf(d, selfId) && !isAcc(d) && !unpaired(d) && (d.source === 'report' || (!!d.agent && d.online === true));
-export const telephony = (d: Partial<Device> | null | undefined) => d?.source === 'report' && acts(d).includes('sms');
+export const canSendFiles = (d: Device, selfId: string) => !isSelf(d, selfId) && !isAcc(d) && !unpaired(d) && (d.source === 'report' || !!d.agent);
+export const canSend = (d: Device, selfId: string) => canSendFiles(d, selfId) && (d.source === 'report' || d.online === true);
+export const telephony = (d: Partial<Device> | null | undefined) => d?.source === 'report' && d.os !== 'ios' && acts(d).includes('sms');
 // ringPhones: the phones Find my phone can ring. pickPhone: the one to use: the chosen default phone (pref "phone"),
 // else an online one, else the first; null when there is none.
 export const ringPhones = (devs: Device[]) => devs.filter((d) => d.kind === 'phone' && !d.parentId && acts(d).includes('ring'));
@@ -88,7 +99,7 @@ export function capsOf(d: Device, selfId: string): Set<string> {
   if (d.media || a.has('play_pause')) c.add('media');
   if (a.has('volume_set')) c.add('volume');
   if (a.has('ring')) c.add('ring');
-  if (canSend(d, selfId)) c.add('send');
+  if (canSendFiles(d, selfId)) c.add('send');
   if (a.has('screen') && !!d.agent && !isSelf(d, selfId)) { c.add('remote'); c.add('screen'); }
   if (telephony(d)) c.add('calls');
   return c;
@@ -100,7 +111,8 @@ export function can(d: Device, a: string, selfId: string): boolean {
   const all = acts(d);
   if (a === 'wake') return all.includes('wake') && !d.online;
   if (a === 'ring' || a === 'ring_stop') return all.includes('ring') && !isSelf(d, selfId) && (!!d.online || d.source === 'report');
-  if (a === 'send_clip' || a === 'send_file') return canSend(d, selfId);
+  if (a === 'send_file') return canSendFiles(d, selfId);
+  if (a === 'send_clip') return canSend(d, selfId);
   if (a === 'screen' || a === 'screenshot') return capsOf(d, selfId).has('screen') && !!d.online;
   if (a === 'mirror') return canMirror(d);
   return !!d.online && all.includes(a);
@@ -110,6 +122,7 @@ export function can(d: Device, a: string, selfId: string): boolean {
 // the same rule here: offline+wake → wake, media playing → play_pause, PC → lock, phone/accessory → ring.
 export function primaryOf(d: Device, selfId: string): string {
   if (isFindHub(d)) return 'find';
+  if (d.os === 'ios') return can(d, 'ring', selfId) ? 'ring' : '';
   if (typeof d.primary === 'string' && d.primary && (d.primary === 'play_pause' ? !!d.media : can(d, d.primary, selfId))) return d.primary;
   if (can(d, 'wake', selfId)) return 'wake';
   if (d.online && d.media?.state === 'playing' && (acts(d).includes('play_pause') || d.source === 'report')) return 'play_pause';
@@ -267,7 +280,7 @@ export const TRUST_TEXT: Record<Trust, [string, string]> = {
 export const pairedTitle = (n: number | null, _max: number) => (n ? `${n} paired` : 'Paired devices'); // no device limit to show (MaxDevices is only an abuse bound)
 export const trustHint = (l: Trust, here = 'this PC') => (l === 'ask' ? `A prompt on ${here} for anything it asks to do.` : TRUST_TEXT[l][1]);
 
-// homeList: Home's tiles in order — this PC, PCs, phones, others online, then offline (most recent first) — each
+// homeList: the board’s tiles in order — this PC, PCs, phones, others online, then offline (most recent first) — each
 // host followed by its accessories. Plain Tailscale peers without Orbit go to `other` (a collapsed list).
 export function homeList(devices: Device[], selfId: string): { main: Device[]; clusters: Device[][]; other: Device[] } {
   const g = orderDevices(devices.filter((d) => !d.hidden), selfId);
@@ -276,7 +289,7 @@ export function homeList(devices: Device[], selfId: string): { main: Device[]; c
 }
 
 // ---- device shortcuts (pinned to Home; ids and parsing in prefs.ts) ----
-// Pinned actions that can't be undone or interrupt someone at that PC: hold to confirm on Home.
+// Pinned actions that can't be undone or interrupt someone at that PC: hold to confirm on the board.
 export const HOLD_PIN = new Set(['shutdown', 'restart', 'sleep', 'hibernate', 'logoff']);
 const MEDIA_PIN = new Set(['play_pause', 'next', 'previous']);
 
@@ -291,7 +304,7 @@ export function pinActs(d: Device, selfId: string): string[] {
     if (x === 'ring') return a.has('ring') && !self;
     if (x === 'send_clip') return !self && !acc && (d.source === 'report' || !!d.agent);
     if (x === 'keep_awake') return a.has('keep_awake_on') || a.has('keep_awake_off');
-    if (MEDIA_PIN.has(x)) return a.has(x) || media;
+    if (MEDIA_PIN.has(x)) return d.os !== 'ios' && (a.has(x) || media);
     return a.has(x);
   }) as string[];
   return [...out, ...acts(d).filter((x) => /^custom:[\w.-]{1,64}$/.test(x))];
@@ -304,7 +317,7 @@ export function pinActLabel(d: Partial<Device> | null | undefined, a: string, ri
 }
 export const pinActIcon = (a: string, ringing = false) => (a === 'keep_awake' ? 'coffee' : a === 'ring' && ringing ? 'stop' : actIcon(a));
 
-// pinOptions: everything of d that can go on Home: its actions, then "Open screen" for a PC that shares it.
+// pinOptions: everything of d that can go on the board: its actions, then "Open screen" for a PC that shares it.
 export function pinOptions(d: Device, selfId: string): { id: string; label: string; icon: string }[] {
   const out = pinActs(d, selfId).map((a) => ({ id: actShortcut(d.id, a), label: pinActLabel(d, a), icon: pinActIcon(a) }));
   if (!unpaired(d) && capsOf(d, selfId).has('screen')) out.push({ id: screenShortcut(d.id), label: 'Open screen', icon: 'monitor' });
@@ -316,7 +329,7 @@ export interface PinView {
   label: string; short: string; sub: string; icon: string; hold: boolean;
   dev?: Device; offline: boolean; disabled: string; // disabled: why it can't run ('' = it can)
 }
-// describePin: how a device shortcut shows on Home. A device that's gone or unpaired leaves a disabled tile with a
+// describePin: how a device shortcut shows on the board. A device that's gone or unpaired leaves a disabled tile with a
 // hint (never an error); an offline one is dimmed but still runs (wake, phones' inboxes…).
 export function describePin(r: DevRef, devs: Device[], selfId: string,
   o: { screen: boolean; loaded: boolean; ringing?: Record<string, number>; appLabel?: (dev: string, pkg: string) => string }): PinView {
@@ -331,7 +344,8 @@ export function describePin(r: DevRef, devs: Device[], selfId: string,
   let disabled = '';
   if (!d) disabled = o.loaded ? 'That device is gone. Remove this shortcut in Edit shortcuts.' : 'Loading your devices…';
   else if (unpaired(d)) disabled = `${name} isn’t paired any more`;
-  else if (r.t === 'send') { if (!canSend(d, selfId) && !(d.agent && !isSelf(d, selfId))) disabled = `Can’t send to ${name}`; } // PROTOCOL 27.3
+  else if (r.t === 'send') { if (!canSend(d, selfId)) disabled = `Can’t send to ${name}`; } // PROTOCOL 27.3
+  else if (r.t === 'act' && r.act === 'send_clip' && !canSend(d, selfId)) disabled = `Can’t send to ${name}`;
   else if (r.t === 'act' && !pinActs(d, selfId).includes(r.act)) disabled = `${name} can’t do “${short}” any more`;
   else if (r.t === 'mirror' || r.t === 'phoneapp') { if (!canMirror(d)) disabled = `${name} isn’t an Android phone`; }
   else if (r.t === 'code' && !isPC(d, selfId)) disabled = `${name} isn’t a PC with Orbithread`; // PROTOCOL 28.4: offline is fine, it wakes it

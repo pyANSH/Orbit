@@ -33,7 +33,6 @@
   import OwnCommands from './OwnCommands.svelte'; // your own commands for quick search and voice
   import GlassShell from './GlassShell.svelte'; // the glass shell in place of the Windows taskbar (docs/SHELL.md)
   import SettingsFile from './SettingsFile.svelte'; // every setting as JSON
-  import HomeLook from './homepage/HomeLook.svelte'; // how Home looks and what is on it
   import PermsSettings from './PermsSettings.svelte'; // every permission of every paired device, OS permissions
   import NotesSettings from './NotesSettings.svelte'; // Orbit Notes (docs/NOTES.md)
   import AgentSettings from './AgentSettings.svelte'; // AI agents (docs/NOTES.md 6)
@@ -52,7 +51,7 @@
   import { host, session } from '../lib/session.svelte';
   import { allowLan, applyConfig, byId, devices, live, loadDevices, mods, now, openUrl, selfId } from '../lib/store.svelte';
   import { islandOf } from '../lib/sync';
-  import { openSheet, reduced, toast, ui } from '../lib/ui.svelte';
+  import { openCustomise, openSheet, reduced, toast, ui } from '../lib/ui.svelte';
   import { ASK_WHY, AWAY_HOW, awayOn, homeAsk, homeName, useLine } from '../lib/homefirst'; // 5.1 home first
   import { answerHome } from '../lib/away.svelte';
   import type { Config, Device, Paired } from '../lib/types';
@@ -223,7 +222,7 @@
   }
 
   async function unhide(d: Device) {
-    try { await api(`/api/devices/${enc(d.id)}`, { method: 'PATCH', body: { hidden: false } }); hidden = (hidden || []).filter((x) => x.id !== d.id); loadDevices(); toast(`${nameOf(d)} is back on Home`); }
+    try { await api(`/api/devices/${enc(d.id)}`, { method: 'PATCH', body: { hidden: false } }); hidden = (hidden || []).filter((x) => x.id !== d.id); loadDevices(); toast(`${nameOf(d)} is back on the board`); }
     catch (e) { toast((e as Error).message, { error: true }); }
   }
 
@@ -286,9 +285,8 @@
   // ---- categories, search, deep links ----
   const WIDE = '(min-width: 680px)';
   let wide = $state(typeof matchMedia === 'function' && matchMedia(WIDE).matches);
-  // cat: the page open, a section's id or "feature:<id>" (lib/settings.ts); Features unless a deep link names one (also
-  // on a narrow window, where Back shows the list)
-  let cat = $state(untrack(() => ui.sheetArg) ? '' : DEFAULT_CAT), q = $state('');
+  // Narrow windows start at the category list. A category or feature has its own Back.
+  let cat = $state(''), q = $state('');
   let root = $state<HTMLElement>(), pane = $state<HTMLElement>(), qEl = $state<HTMLInputElement>();
   const allItems = $derived(settingsItems(host));
   const items = $derived(allItems);
@@ -424,7 +422,7 @@
   }
   // Capture phase: runs before App's Esc (close the sheet), which skips a handled key.
   function onKey(e: KeyboardEvent) {
-    if (ui.palette || ui.notifs || ui.sheet !== 'settings' || e.defaultPrevented) return;
+    if (ui.palette || document.querySelector('[role=menu], .ap, [data-peek]') || ui.sheet !== 'settings' || e.defaultPrevented) return;
     const t = e.target as HTMLElement | null;
     const typing = !!t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
     if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -688,7 +686,7 @@
       </div>
     </div>
   </div>
-  <HomeLook />
+  <button type="button" class="btn press" id="s-home-look" onclick={openCustomise}><Icon name="dashboard" />Customise board</button>
 {/snippet}
 
 <!-- Privacy mode (lib/privacy.svelte.ts) and the island in screen shares -->
@@ -814,10 +812,10 @@
     {/each}
   </div>
   {#if hidden?.length}
-    <h3 class="label" id="s-hidden">Hidden from Home</h3>
+    <h3 class="label" id="s-hidden">Hidden from the board</h3>
     <div class="group">
       {#each hidden as d (d.id)}
-        <div class="row"><Icon name={kindIcon(d)} /><span class="grow">{nameOf(d)}</span><button type="button" class="btn sm press" onclick={() => unhide(d)}><Icon name="show" size={14} />Show on Home</button></div>
+        <div class="row"><Icon name={kindIcon(d)} /><span class="grow">{nameOf(d)}</span><button type="button" class="btn sm press" onclick={() => unhide(d)}><Icon name="show" size={14} />Show on the board</button></div>
       {/each}
     </div>
   {/if}
@@ -970,7 +968,7 @@
 
   /* the category list: a sidebar when wide, grouped rows like a phone's settings when narrow */
   .nav { display: grid; gap: 14px; align-content: start; }
-  .wide .nav { position: sticky; top: 0; max-height: calc(100dvh - 64px); overflow: auto; padding: 4px 2px 24px; scrollbar-width: none; gap: 16px; }
+  .wide .nav { position: sticky; top: 0; max-height: calc(var(--page-height) - 64px); overflow: auto; padding: 4px 2px 24px; scrollbar-width: none; gap: 16px; }
   .sq { position: relative; }
   .sq > :global(.icon) { position: absolute; left: 11px; top: 50%; translate: 0 -50%; color: var(--muted); pointer-events: none; }
   .sq .input { width: 100%; padding-left: 34px; padding-right: 34px; }

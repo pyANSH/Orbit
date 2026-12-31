@@ -263,7 +263,20 @@ func NormMAC(s string) string {
 	return h
 }
 
+// IOSStatus describes the iPhone app, separately from the phone's network reachability.
+// Foreground is derived locally from reads of this PC's inbox, never from a report.
+type IOSStatus struct {
+	Foreground    bool   `json:"foreground"`
+	Find          bool   `json:"find"`
+	CameraEnabled bool   `json:"cameraEnabled"`
+	Camera        string `json:"camera"`
+	Microphone    string `json:"microphone"`
+	Notifications string `json:"notifications"`
+	Push          string `json:"push"`
+}
+
 type Report struct {
+	IOS         *IOSStatus  `json:"ios,omitempty"`
 	ClipImages  bool        `json:"clipImages,omitempty"` // iPhone accepts image clips (41)
 	PCShots     bool        `json:"pcShots,omitempty"`    // iPhone wants saved screenshots (31.1)
 	ID          string      `json:"id"`
@@ -316,6 +329,7 @@ type ControlScreen struct {
 }
 
 type Device struct {
+	IOS           *IOSStatus     `json:"ios,omitempty"`
 	ID            string         `json:"id"`
 	Name          string         `json:"name"`
 	Kind          string         `json:"kind"`
@@ -445,6 +459,7 @@ type ActionEvent struct {
 }
 
 type ActionResult struct {
+	CanStop *bool  `json:"canStop,omitempty"` // ring: false for an iPhone push alert
 	OK      bool   `json:"ok"`
 	Action  string `json:"action"`
 	Message string `json:"message"`

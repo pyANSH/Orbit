@@ -8,6 +8,22 @@ There is no Orbithread server.
 Tags: **PC** = desktop agent and dashboard · **Phone** = Android app · **iPhone** = iPhone app · **All** = every client. Platform limits are
 listed per platform below; the details for macOS are in [MAC-FEATURES.md](MAC-FEATURES.md).
 
+## The board [PC]
+
+- Open a device from the board or the bar. Hover over its ring or focus it and press ↓ for quick controls.
+  The device page has the rest, including Power on supported PCs. Use the strip at the bottom to switch devices.
+- Press the same button in the bar to close a page. In a narrow window the area buttons sit along the bottom.
+  Inbox brings agent messages and phone notifications together. Home opens your smart devices.
+- Type to search or press Ctrl+K (⌘K on Mac). Keys 1–9 run your first nine shortcuts.
+- *Customise* lets you start with Hub, Overview, Focus, Console or Rings. Add widgets, drag to move them or
+  drag the corner to resize. With a widget focused, use the arrows to move it, Shift+arrows to resize and
+  Enter for options. Undo works while you edit. The layout stays in this browser.
+- The board and the iPhone app show the same device pictures. On a phone or tablet, choose *More → Change its
+  picture → Choose wallpaper* to put a photo on the drawing’s screen. A picture of the whole device takes
+  precedence. Remove it to see the drawing again. This leaves the device’s actual wallpaper alone.
+  For this iPhone, use *Settings → This iPhone → Picture*. Choose the wallpaper once because iPhone apps
+  can’t read it. An agent on your PC can use `set_device_look` with `wallpaper_path` or `remove_wallpaper`.
+
 ## Platforms
 
 | Platform | Status | Notes |
@@ -874,8 +890,8 @@ Features (those that need an iOS permission start off).
   iPhone. An AI agent on the PC can set it too ([PROTOCOL 69](PROTOCOL.md)) [iPhone]
 - Accessories drawn as what they are, told from their name and kind (AirPods, AirPods Pro, AirPods Max, mice, keyboards,
   controllers and more), side by side with name and battery; those not connected are behind one row. *Change its
-  picture* on an accessory's page chooses another drawing or a photo; a phone's or tablet's page takes a photo. The
-  PC's dashboard and an AI agent on the PC can do the same, and your PCs and iPhone all show it
+  picture* on an accessory's page chooses another drawing or a photo. A phone or tablet can have a picture or show a
+  wallpaper inside its drawing. The PC's dashboard and an AI agent on the PC can do the same, and your PCs and iPhone all show it
   ([PROTOCOL 69.1](PROTOCOL.md)) [PC/iPhone]
 - Battery, actions, media and volume, scenes, Send (text, links, files), Files, Notes, Meetings, AI agents'
   questions, the PC's screen, the phone as a PC microphone, Turn Orbithread off, widgets and the share sheet [iPhone]

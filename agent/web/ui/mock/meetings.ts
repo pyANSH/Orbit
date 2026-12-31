@@ -100,6 +100,7 @@ export function meetingsMock(store: Map<string, Item>, changed: () => void) {
       return json(res, 200, { meetings: meets.map((x) => view(x, false)), total: meets.length, more: false, model: { id: 'whisper-large', name: 'Whisper large-v3' } }), true;
     }
     if (p === '/api/voice/meeting/toggle' || (p === '/api/voice/meeting' && m === 'POST')) {
+      if (p === '/api/voice/meeting' && b.on === on.on) return json(res, 200, voice()), true;
       on.on = p === '/api/voice/meeting' ? b.on === true : !on.on;
       if (on.on) Object.assign(on, { since: new Date(), paused: false, recording: 'on' });
       return json(res, 200, voice()), true;

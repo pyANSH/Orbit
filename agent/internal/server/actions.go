@@ -401,6 +401,14 @@ func (s *Server) routeAction(w http.ResponseWriter, ctx context.Context, id stri
 		}
 	case (req.Action == model.ActRing || req.Action == model.ActRingStop) && (dev.Source == "report" || dev.Source == "accessory"):
 		// Phones and accessories ring through a message (inbox / parent agent), PROTOCOL 10.
+		if why := s.iPhoneRingError(dev, req.Action == model.ActRingStop); why != "" {
+			if req.Action == model.ActRingStop {
+				// Cancel any queued foreground ring even when the alert itself is already on the phone.
+				s.send(s.newMsg(req.Action, dev.ID, model.RingBody{}))
+			}
+			writeErr(w, http.StatusConflict, why)
+			return nil
+		}
 		if !slices.Contains(dev.Actions, req.Action) && (req.Action == model.ActRing || dev.ParentID != s.cfg.ID()) {
 			writeErr(w, http.StatusBadRequest, "device cannot run this action")
 			return nil
@@ -411,9 +419,22 @@ func (s *Server) routeAction(w http.ResponseWriter, ctx context.Context, id stri
 				return nil
 			}
 		} else if !s.opt.Demo {
-			s.send(s.newMsg(req.Action, dev.ID, model.RingBody{}))
+			s.sendPhoneRing(dev, req)
 		}
-		writeJSON(w, http.StatusOK, model.ActionResult{OK: true, Action: req.Action, Message: Message(req.Action, dev.Name, "", 0)})
+		message := Message(req.Action, dev.Name, "", 0)
+		var canStop *bool
+		if dev.IOS != nil && !s.opt.Demo {
+			message = "Asked iPhone to ring."
+			if req.Action == model.ActRing {
+				canStop = &dev.IOS.Foreground
+			}
+			if req.Action == model.ActRingStop {
+				message = "Asked iPhone to stop ringing."
+			} else if !dev.IOS.Foreground {
+				message = "Requested a ring alert. Open Orbithread on iPhone to stop it."
+			}
+		}
+		writeJSON(w, http.StatusOK, model.ActionResult{OK: true, Action: req.Action, Message: message, CanStop: canStop})
 	case dev.Agent && s.opt.Demo:
 		if !slices.Contains(dev.Actions, req.Action) {
 			writeErr(w, http.StatusBadRequest, "device cannot run this action")

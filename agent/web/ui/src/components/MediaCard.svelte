@@ -11,14 +11,16 @@
   import { isAcc, isSelf, nameOf } from '../lib/devices';
   import { api, enc, post } from '../lib/api';
   import { LINK_OFF, active, linkBody, linkStateOf, linkStep, type LinkKind } from '../lib/medialink';
+  import { visibleMedia } from '../lib/privacy';
+  import { priv } from '../lib/privacy.svelte';
   import { host } from '../lib/session.svelte';
   import { devices, extra, live, media, selfId } from '../lib/store.svelte';
   import { toast } from '../lib/ui.svelte';
   import type { Device } from '../lib/types';
 
-  let { d, big = false, showDevice = false }: { d: Device; big?: boolean; showDevice?: boolean } = $props();
+  let { d, outputOnly = false, big = false, showDevice = false, running = true }: { d: Device; outputOnly?:boolean; big?: boolean; showDevice?: boolean; running?: boolean } = $props();
 
-  const m = $derived(d.media || {});
+  const m = $derived(visibleMedia(d?.media || {},priv.v?.on !== false));
   const playing = $derived(m.state === 'playing');
   const art = $derived(saver.on ? '' : safeArt(m.art)); // Orbit power saver: no cover art
   // the big card shows the cover in full (22.1), or the small one while it can't be had
@@ -26,7 +28,7 @@
   const pic = $derived(big && art && m.cover && noCover !== m.cover ? `/api/devices/${enc(d.id)}/media/cover?v=${enc(m.cover)}` : art);
   const dur = $derived(Number(m.durationMs) || 0);
   // position: extrapolated from the sample while playing (server clock), ticking once a second
-  const pos = $derived.by(() => { void extra.tick; return mediaPos(m, Date.now() - live.skew); });
+  const pos = $derived.by(() => { if (running && playing) void extra.tick; return mediaPos(m, Date.now() - live.skew); });
   const title = $derived(String(m.title || m.app || 'Playing'));
   const sub = $derived([m.artist, showDevice ? nameOf(d) : m.title && m.app ? m.app : ''].filter(Boolean).join(' · '));
 
@@ -70,7 +72,7 @@
   }
   // a computer's music: its speakers, then (for this one) the paired phones that are online
   async function pcMenu(): Promise<Item[]> {
-    const phones = own ? devices().filter((x) => x.kind === 'phone' && x.source === 'report' && x.online && !isAcc(x)) : [];
+    const phones = own ? devices().filter((x) => x.kind === 'phone' && x.os !== 'ios' && x.source === 'report' && x.online && !isAcc(x)) : [];
     const [r, on] = await Promise.all([api(own ? '/api/audio/outputs' : `/api/devices/${enc(d.id)}/audio/outputs`, { timeout: waitFor(host.win, d, 10000) }), Promise.all(phones.map((p) => linkOn(p.id, 'listen')))]);
     const outs: Out[] = (Array.isArray(r.outputs) ? r.outputs : []).filter((o: { id?: unknown }) => typeof o.id === 'string');
     const away = phones.filter((_, i) => on[i]);
@@ -89,8 +91,10 @@
   }
 </script>
 
-<div class="mc" class:big class:on={playing} role="group" aria-roledescription="player"
+{#if d.os !== 'ios'}
+<div class="mc" class:outputOnly class:big class:on={playing} role="group" aria-roledescription="player"
   aria-label={`${title}${m.artist ? ` by ${m.artist}` : ''} on ${nameOf(d)}, ${playing ? 'playing' : 'paused'}`}>
+  {#if !outputOnly}
   <span class="art">
     {#if pic}<img src={pic} alt="" draggable="false" onerror={() => { if (pic !== art) noCover = m.cover || ''; }} />{:else}<Icon name="music" size={big ? 30 : 18} />{/if}
     {#if playing && !big && !saver.on}<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>{/if}
@@ -116,7 +120,8 @@
       <span>{fmtMs(dur)}</span>
     </div>
   {/if}
-  {#if big || m.output}
+  {/if}
+  {#if big || m.output || outputOnly}
     <button type="button" class="out press" bind:this={outBtn} onclick={output} aria-haspopup="menu" aria-expanded={!!menu} aria-busy={opening} title="Where it plays">
       <Icon name="speaker" size={13} /><span>{m.output || 'Output'}</span><Icon name="chevron_down" size={12} />
     </button>
@@ -124,6 +129,8 @@
 </div>
 {#if menu && outBtn}
   <Menu anchor={outBtn} onclose={() => (menu = null)} items={menu} />
+{/if}
+
 {/if}
 
 <style>
@@ -158,5 +165,6 @@
   .big .ctl { gap: 14px; }
   .big .pp { width: 56px; height: 56px; }
   .big .tl { width: 100%; }
+  .mc.outputOnly { display:block; background:none; padding:0; }
   .big .out { justify-self: center; }
 </style>

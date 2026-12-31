@@ -102,8 +102,10 @@ type statusReply struct {
 }
 
 type storedReport struct {
-	Report   model.Report `json:"report"`
-	Received time.Time    `json:"received"`
+	inboxAt      time.Time // local, never restored after restarting the PC
+	inboxReaders int
+	Report       model.Report `json:"report"`
+	Received     time.Time    `json:"received"`
 }
 
 type probeResult struct {
@@ -134,7 +136,7 @@ type Registry struct {
 	lanFind  func(ctx context.Context) []LANAgent                    // paired PCs found on the home network (SetLAN)
 	lanHTTP  *http.Client                                            // reaches them: pinned TLS, adds the token (SetLAN)
 	onStatus func(ctx context.Context, host string, st model.Status) // a status polled over Tailscale
-	onLooks  func(ctx context.Context, host string, port int, looks model.Looks)
+	onLooks  func(ctx context.Context, host string, port int, id string, look *model.Look, looks model.Looks)
 	dirty    bool
 	saveT    *time.Timer
 	inflight chan struct{}
@@ -495,6 +497,35 @@ func (r *Registry) flushAccMem() {
 	}
 }
 
+const iosInboxFresh = 5 * time.Second
+
+func (sr storedReport) foreground(now time.Time) bool {
+	return !sr.Report.Off && (sr.inboxReaders > 0 || !sr.inboxAt.IsZero() && now.Sub(sr.inboxAt) < iosInboxFresh)
+}
+
+// BeginInbox tracks even a long poll and reports the first read after a gap.
+// A Tailscale peer or Shortcuts battery report alone doesn't show that the app is running.
+func (r *Registry) BeginInbox(id string) (resumed bool, finish func()) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	sr, ok := r.reports[id]
+	if !ok || sr.Report.IOS == nil || sr.Report.Off {
+		return false, nil
+	}
+	resumed = !sr.foreground(r.opt.Now())
+	sr.inboxReaders++
+	r.reports[id] = sr
+	return resumed, func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if current, ok := r.reports[id]; ok && current.inboxReaders > 0 {
+			current.inboxReaders--
+			current.inboxAt = r.opt.Now()
+			r.reports[id] = current
+		}
+	}
+}
+
 // Report is the last report of a phone.
 func (r *Registry) Report(id string) (model.Report, bool) {
 	r.mu.Lock()
@@ -611,7 +642,7 @@ func (r *Registry) SetOnAgentStatus(f func(ctx context.Context, host string, st 
 
 // SetOnLooks registers f, called with what a paired agent keeps about devices without an agent (Status.Looks,
 // PROTOCOL 69.1) whenever it answers with any. f must return quickly.
-func (r *Registry) SetOnLooks(f func(ctx context.Context, host string, port int, looks model.Looks)) {
+func (r *Registry) SetOnLooks(f func(ctx context.Context, host string, port int, id string, look *model.Look, looks model.Looks)) {
 	r.mu.Lock()
 	r.onLooks = f
 	r.mu.Unlock()
@@ -856,12 +887,12 @@ func (r *Registry) poll(ctx context.Context, host string) {
 	}
 	now := r.opt.Now()
 	self := r.opt.Config.ID()
-	if err == nil && code == http.StatusOK && len(st.Looks) > 0 && st.ID != self {
+	if err == nil && code == http.StatusOK && st.ID != "" && st.ID != self {
 		r.mu.Lock()
 		f := r.onLooks
 		r.mu.Unlock()
 		if f != nil {
-			f(ctx, host, a.port, st.Looks)
+			f(ctx, host, a.port, st.ID, st.Look.Clean(), st.Looks)
 		}
 	}
 	st.Looks = nil    // the server keeps what it took of them
@@ -1006,7 +1037,15 @@ func (r *Registry) AddReport(rep model.Report) {
 	if old, ok := r.reports[rep.ID]; ok && rep.Off && rep.Location == nil {
 		rep.Location = old.Report.Location // the goodbye says nothing about the phone: keep where it was last seen (Find)
 	}
-	r.reports[rep.ID] = storedReport{Report: rep, Received: now}
+	sr := storedReport{Report: rep, Received: now}
+	if strings.EqualFold(rep.OS, "ios") && !rep.Off {
+		old := r.reports[rep.ID]
+		sr.inboxAt, sr.inboxReaders = old.inboxAt, old.inboxReaders
+		if rep.IOS == nil { // a Shortcuts battery update has no permission readings
+			sr.Report.IOS = old.Report.IOS
+		}
+	}
+	r.reports[rep.ID] = sr
 	r.dirty = true
 	if r.opt.ReportsPath != "" && r.saveT == nil {
 		r.saveT = time.AfterFunc(5*time.Second, r.flushReports)

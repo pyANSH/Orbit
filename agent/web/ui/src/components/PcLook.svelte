@@ -3,6 +3,7 @@
   // How this computer looks on the user's other devices (PROTOCOL 69): its picture, or a drawing of its form with its
   // wallpaper on the screen. GET|PUT /api/look, PUT|DELETE /api/look/picture; sharing the wallpaper is PUT /api/config
   // {look: {wallpaper}}, which only this dashboard may change.
+  import Picture from './board/Picture.svelte';
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
   import { FORMS, pictureError } from '../lib/pclook';
@@ -43,34 +44,11 @@
   }
 </script>
 
-{#snippet screen(x: number, y: number, w: number, h: number)}
-  <rect class="body" {x} {y} width={w} height={h} rx="3" />
-  <rect class="glass" x={x + 2} y={y + 2} width={w - 4} height={h - 4} rx="1.5" />
-  {#if look?.wallpaper}<image href={`/api/look/wallpaper?v=${look.wallpaper}`} x={x + 2} y={y + 2} width={w - 4} height={h - 4} preserveAspectRatio="xMidYMid slice" />{/if}
-{/snippet}
-
 {#if !old}
   <h3 class="label" id="s-pc-look">How {host.here} looks</h3>
   <div class="group">
-    <div class="row">
-      {#if look?.picture}<img class="pic" src={`/api/look/picture?v=${look.picture}`} alt="" />
-      {:else if look}
-        <svg class="pic {look.finish || 'graphite'}" viewBox="0 0 96 64" aria-hidden="true" focusable="false">
-          {#if look.form === 'server'}
-            {#each [0, 1, 2, 3] as i (i)}<rect class="body" x="24" y={8 + i * 12} width="48" height="10" rx="2" /><circle class="glass" cx="66" cy={13 + i * 12} r="1.5" />{/each}
-          {:else if look.form === 'laptop' || look.form === 'gamingLaptop'}
-            {@render screen(17, 9, 62, 41)}<rect class="body" x="8" y="51" width="80" height="4" rx="2" />
-          {:else}
-            {@const alone = look.form === 'allInOne'}
-            {@const x = alone ? 14 : 4}
-            {@const w = alone ? 68 : 64}
-            <rect class="body" x={x + w / 2 - 5} y="47" width="10" height="9" /><rect class="body" x={x + w / 2 - 13} y="55" width="26" height="3" rx="1.5" />
-            {@render screen(x, 6, w, 42)}
-            {#if look.form === 'tower'}<rect class="body" x="73" y="8" width="19" height="50" rx="2.5" /><circle class="glass" cx="82.5" cy="14" r="1.5" />
-            {:else if look.form === 'mini'}<rect class="body" x="72" y="49" width="21" height="9" rx="2.5" /><circle class="glass" cx="89" cy="53.5" r="1" />{/if}
-          {/if}
-        </svg>
-      {/if}
+    <div class="row preview">
+      {#if look}<span class="pic"><Picture d={{id:selfId(),source:'self',online:true,os:host.os,kind:'pc',look}} /></span>{/if}
       <span class="grow">{name}</span>
       {#if look?.picture}<button type="button" class="btn sm ghost press" disabled={busy} onclick={() => change('/api/look/picture', 'DELETE', undefined, 'Picture removed')}>Remove picture</button>{/if}
       <button type="button" class="btn sm press" disabled={busy || !look} onclick={() => picker?.click()}>Choose picture</button>
@@ -91,10 +69,7 @@
 {/if}
 
 <style>
-  .pic { width: 96px; height: 64px; object-fit: contain; flex: none; }
-  .body { fill: #55585e; }
-  .silver .body { fill: #b9bdc4; }
-  .black .body { fill: #26272a; stroke: var(--line); stroke-width: .5; }
-  .glass { fill: #15161a; }
+  .preview { flex-wrap:wrap; }
+  .pic { width: 96px; height: 64px; display:block; flex: none; }
   select { width: auto; }
 </style>

@@ -2,7 +2,7 @@
 // A phone's photos in this PC's dashboard (docs/PROTOCOL.md 45): the pure parts of components/PhotosView.svelte —
 // URLs, merging pages, grouping by day, labels, the lightbox's neighbours, what an error tells the user.
 
-import { enc } from './api';
+import { api, enc } from './api';
 
 export interface PhotoItem {
   id: string; // "i<n>" photo, "v<n>" video
@@ -143,3 +143,6 @@ export function photosError(status: number, msg: string, phone: string): { text:
   if (status === 501) return { text: msg || `${phone} can’t do that.`, retry: false };
   return { text: msg || 'That didn’t work. Try again.', retry: true };
 }
+
+export const listPhotos = (id:string,filter:PhotoFilter,next='',signal?:AbortSignal,limit=PAGE_SIZE) =>
+  api(listUrl(id,filter,next,limit),{timeout:55000,signal}).then(pageOf);

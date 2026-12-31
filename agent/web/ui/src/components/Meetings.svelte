@@ -12,7 +12,7 @@
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import Ask from '../notes/Ask.svelte';
   import GatedButton from './GatedButton.svelte'; // needs this computer's microphone permission (lib/gate.ts)
-  import { osNeed } from '../lib/gate.svelte';
+  import { openMacPermission, osNeed } from '../lib/gate.svelte';
   import Icon from './Icon.svelte';
   import MeetContext from './MeetContext.svelte';
   import Menu, { type Item } from './Menu.svelte';
@@ -24,7 +24,6 @@
   import { deleteMeeting, deleteSound, notesNow, readAgain, readingAll, writeNotes } from '../lib/meetnotes';
   import { byDay, clock, firstLine, getMeeting, getMeetings, lengthWords, longDate, matches, nowWords, rowState, setLine, soundDate,
     whichMeeting, withWords, type Meeting, type RowState } from '../lib/meetings';
-  import { toggleMeet } from '../lib/meetkeys';
   import { cancelJob, cancellable, getRoutines, handTo, kindBadges, linkLabel, routineChip, routineChoices, settleActs, settleJob, settleSaid, type Routine, type Settle } from '../lib/meetroutines';
   import { hereWay, markBroken, paperHtml, savePdf } from '../lib/notepdf';
   import { nextSpeed, soundPlayer, speedLabel } from '../lib/fileview';
@@ -212,7 +211,7 @@
     busy = '';
     load();
   };
-  const start = () => nowAct(() => toggleMeet(false), 'start');
+  const start = () => nowAct(() => setMeeting(true), 'start');
 
   // ---- keys: ↑ ↓ move in the list, Enter opens (the row's button), Esc goes back ----
   function rows(): HTMLElement[] { return [...(listEl?.querySelectorAll<HTMLElement>('button.open') ?? [])]; }
@@ -231,7 +230,7 @@
   }
   // Esc: a picture shown large first, then the meeting open, then the search typed; else the page closes (App)
   function escKey(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || asking || menu || adding || routinesOpen || e.defaultPrevented) return;
+    if (document.querySelector('.pal, .ap, [data-peek], [role=menu]') || e.key !== 'Escape' || asking || menu || adding || routinesOpen || e.defaultPrevented) return;
     if (big >= 0) { big = -1; }
     else if (selId) back();
     else if (q && document.activeElement === searchEl) q = '';
@@ -260,6 +259,11 @@
   <div class="mp" class:split={ui.wide && list.length > 0}>
     {#if !narrowOne}
       <section class="side" aria-label="Meetings">
+        {#if !osNeed('screen').ok && osNeed('mic').ok}
+          <p class="hint">Screen Recording is off. Only your microphone will be recorded.
+            <button type="button" class="btn sm press" onclick={() => openMacPermission('screen', 'Screen Recording')}>Open settings</button>
+          </p>
+        {/if}
         {#if voice}
           <div class="now" class:on={!!meet}>
             {#if meet && voice.meeting.on}
@@ -432,7 +436,7 @@
   .mp { display: block; }
   .mp:not(.split) .side { max-width: 640px; margin: 0 auto; }
   .mp.split { display: grid; grid-template-columns: minmax(320px, 420px) minmax(0, 1fr); gap: 32px; align-items: start; }
-  .split .side { position: sticky; top: 0; max-height: calc(100vh - 70px); overflow: auto; padding-right: 4px; scrollbar-width: thin; }
+  .split .side { position: sticky; top: 0; max-height: calc(var(--page-height) - 70px); overflow: auto; padding-right: 4px; scrollbar-width: thin; }
   .side { display: grid; gap: 10px; align-content: start; padding-top: 4px; }
 
   .now { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; padding: 14px; border-radius: var(--r-card); background: var(--surface); }

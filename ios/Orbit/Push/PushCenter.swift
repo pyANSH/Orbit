@@ -93,6 +93,7 @@ struct RelayClient {
 @MainActor
 final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
     static let shared = PushCenter()
+    static let available = Bundle.main.object(forInfoDictionaryKey: "OrbitPushEnabled") as? Bool == true
 
     private let defaults = UserDefaults.standard
     /// The PCs' Labs switches, or what went wrong, for Settings.
@@ -135,7 +136,7 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
     private var again = false
 
     override init() {
-        on = defaults.bool(forKey: "push.on")
+        on = Self.available && defaults.bool(forKey: "push.on")
         relay = defaults.string(forKey: "push.relay") ?? ""
         super.init()
         Features.changed.append { [weak self] id in
@@ -242,6 +243,7 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
     // MARK: switching
 
     func turnOn() async {
+        guard Self.available else { status = "This build has no push notifications."; return }
         guard let url = RelayURL.check(relay) else {
             status = "Type the relay's https:// address."
             return

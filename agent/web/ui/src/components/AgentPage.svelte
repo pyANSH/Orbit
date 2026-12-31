@@ -2,7 +2,7 @@
 <script lang="ts">
   // An agent message, full page (docs/NOTES.md 6): an alert, a question the agent is waiting on, or a report — over
   // everything, one at a time ("1 of 3" when several wait). Questions: the answer buttons (keys 1–6), a text box
-  // (Enter sends), the time left. Esc never drops anything: it puts the message away in the Agent inbox, where a
+  // (Enter sends), the time left. Esc never drops anything: it puts the message away in the Inbox, where a
   // question stays open. A form (several questions) shows them all with one Send (AgentForm). Urgent ones ("call me") say that the phones are ringing until this is answered or dismissed.
   import '../lib/md.css';
   import { onMount, tick, untrack } from 'svelte';
@@ -14,8 +14,10 @@
   import { renderMarkdown } from '../lib/markdown';
   import { openSheet, reduced, toast, ui } from '../lib/ui.svelte';
 
+  import { answers } from '../lib/drafts';
   const dur = (n: number) => (reduced() ? 0 : n);
-  let el = $state<HTMLElement>(), curId = $state(''), text = $state(''), busy = $state(''), err = $state('');
+  let el = $state<HTMLElement>(), curId = $state(''), busy = $state(''), err = $state('');
+  const text = $derived(answers.read(curId));
   let sent = $state<{ id: string; text: string; sub: string } | null>(null);
 
   const order = $derived(pageOrder(agents.queue, agents.list, agents.now, agents.pinned));
@@ -59,7 +61,7 @@
     return () => { clearInterval(t); el?.removeEventListener('keydown', key); if (from?.isConnected) from.focus({ preventScroll: true }); };
   });
   // a new message on screen: its first answer (or the text box, or the main button) has the focus
-  $effect(() => { void curId; untrack(() => { text = ''; err = ''; tick().then(() => (el?.querySelector<HTMLElement>('[data-first]') || el)?.focus({ preventScroll: true })); }); });
+  $effect(() => { void curId; untrack(() => { err = ''; tick().then(() => (el?.querySelector<HTMLElement>('[data-first]') || el)?.focus({ preventScroll: true })); }); });
 
   function trap(e: KeyboardEvent) {
     const f = [...(el?.querySelectorAll<HTMLElement>('button:not(:disabled), textarea, a[href]') || [])].filter((x) => x.offsetParent !== null);
@@ -105,12 +107,12 @@
     if (!m || sent) { if (!m) leaveAll(); return; }
     const cur = m;
     leavePage(cur.id);
-    if (waiting(cur, Date.now())) toast(`Kept in the Agent inbox — ${cur.agent} is still waiting`);
+    if (waiting(cur, Date.now())) toast(`Kept in the Inbox — ${cur.agent} is still waiting`);
     else if (!cur.read && cur.kind !== 'alert') markRead([cur.id]).catch(() => {});
   }
   function close() { if (m) { const cur = m; leavePage(cur.id); if (!cur.read) markRead([cur.id]).catch(() => {}); } }
   async function openNote(path: string) {
-    leaveAll(); agents.inbox = false;
+    leaveAll();
     if (ui.sheet === 'notes') { ui.sheet = ''; await tick(); }
     openSheet('notes', path);
   }
@@ -145,7 +147,7 @@
       </div>
     {/if}
     <span class="grow"></span>
-    <button type="button" class="btn sm ghost press" onclick={later} title="Put it in the Agent inbox · Esc">{open ? 'Later' : 'Close'}<kbd>Esc</kbd></button>
+    <button type="button" class="btn sm ghost press" onclick={later} title="Put it in the Inbox · Esc">{open ? 'Later' : 'Close'}<kbd>Esc</kbd></button>
   </div>
 
   <div class="scroll">
@@ -171,7 +173,7 @@
           {#if html}<div class="md" id="ap-b" onclick={click}>{@html html}</div>{/if}
 
           {#if m.kind === 'question' && open && m.questions}
-            <AgentForm questions={m.questions} agent={m.agent} busy={busy === 'form'} onsend={sendForm} />
+            <AgentForm id={m.id} questions={m.questions} agent={m.agent} busy={busy === 'form'} onsend={sendForm} />
           {:else if m.kind === 'question' && open}
             <div class="ans">
               {#if m.options?.length}
@@ -185,7 +187,7 @@
               {/if}
               {#if m.allowText}
                 <form class="say" onsubmit={(e) => { e.preventDefault(); answer(text); }}>
-                  <textarea class="input" rows="1" bind:value={text} onkeydown={textKey} data-first={m.options?.length ? undefined : ''} disabled={!!busy} maxlength="4000"
+                  <textarea class="input" rows="1" value={text} oninput={e=>answers.write(curId,e.currentTarget.value)} onkeydown={textKey} data-first={m.options?.length ? undefined : ''} disabled={!!busy} maxlength="4000"
                     placeholder={m.options?.length ? 'Or type your own answer…' : `Answer ${m.agent}…`} aria-label="Your answer"></textarea>
                   <button type="submit" class="btn primary press" disabled={!text.trim() || !!busy}>{#if busy && busy === text}<span class="spin"></span>{:else}<Icon name="send" size={15} />{/if}Send</button>
                 </form>

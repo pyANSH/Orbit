@@ -22,7 +22,7 @@ export const PERM_TEXT: Record<string, PermText> = {
   files: { label: 'Files', hint: 'Send files to {here}.', icon: 'upload' },
   telephony: { label: 'Calls & texts', hint: 'Calls and messages between it and {here}.', icon: 'call' },
   location: { label: 'Location', hint: 'Where {here} is, for Find my device.', icon: 'map_pin' },
-  scenes: { label: 'Shortcuts', hint: 'Run your shortcuts and smart triggers on {here}.', icon: 'sparkles' },
+  scenes: { label: 'Shortcuts', hint: 'Run your shortcuts and automations on {here}.', icon: 'sparkles' },
   relay: { label: 'Relay to your other devices', hint: 'Use {here} to reach the devices it is paired with.', icon: 'swap', for: 'pc' },
   screen_view: { label: 'View the screen', hint: 'See the screen of {here}.', icon: 'monitor' },
   screen_control: { label: 'Control the screen', hint: 'Move the pointer and type on {here}.', icon: 'pointer' },

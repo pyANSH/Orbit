@@ -26,6 +26,17 @@ final class AccessoryFormTests: XCTestCase {
         XCTAssertTrue(kept.givesWay(to: DeviceLook(at: "2027-01-05T10:00:01.000Z")))
     }
 
+    func testPhoneWallpaperSurvivesAnOlderPCAndCanBeRemoved() {
+        let chosen = DeviceLook(wallpaper: "a", wallpaperAt: "2", at: "2")
+        let oldPC = DeviceLook(picture: "b", at: "3")
+        let combined = chosen.merging(oldPC)
+        XCTAssertEqual(combined.wallpaper, "a")
+        XCTAssertEqual(combined.picture, "b")
+        XCTAssertEqual(oldPC.merging(chosen), combined)
+        let removed = combined.merging(DeviceLook(wallpaperAt: "4", at: "4"))
+        XCTAssertNil(removed.merging(chosen).wallpaper)
+    }
+
     func testTheShelfHasWhatIsHereFirstAndShortNames() {
         func dev(_ id: String, _ name: String, _ connected: Bool) -> Device {
             var d = Device(id: id, name: name)
