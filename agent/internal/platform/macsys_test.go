@@ -4,6 +4,7 @@ package platform
 
 import (
 	"net"
+	"reflect"
 	"runtime"
 	"testing"
 	"time"
@@ -142,7 +143,7 @@ func TestParseMediaOutput(t *testing.T) {
 	want := MediaInfo{AUMID: "com.apple.Music", App: "Music", Title: "So What", Artist: "Miles Davis", Album: "Kind of Blue",
 		State: model.MediaPlaying, Position: 61500 * time.Millisecond, Duration: 562 * time.Second, At: now,
 		CanPrev: true, CanNext: true, CanSeek: true}
-	if got == nil || *got != want {
+	if got == nil || !reflect.DeepEqual(*got, want) {
 		t.Fatalf("playing = %+v", got)
 	}
 	got = parseMediaOutput("paused\x1fTrack\x1f\x1f\x1f900000\x1f0\n", "com.spotify.client", "Spotify", now)
@@ -172,7 +173,7 @@ func TestMusicNoteReading(t *testing.T) {
 	got := note.reading(nil, music, app, now)
 	want := &MediaInfo{AUMID: music, App: app, Title: "Song", Artist: "Band", Album: "Record", State: model.MediaPlaying,
 		Duration: 95 * time.Second, At: now, CanPrev: true, CanNext: true, CanSeek: true}
-	if got == nil || *got != *want {
+	if got == nil || !reflect.DeepEqual(*got, *want) {
 		t.Fatalf("new track = %+v; want %+v", got, want)
 	}
 

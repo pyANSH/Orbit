@@ -314,7 +314,7 @@ func (s *Server) codingWatch(ctx context.Context, now time.Time, cfg codingmode.
 			}
 			cs.wd.Sample(now, list, gpu, cfg)
 		}
-		away := idle >= agentAwayAfter && !s.presence(ctx).AtPC // the phone probe only once input stopped
+		away := idle >= agentAwayAfter && !s.presenceHere(ctx).AtPC // the phone probe only once input stopped; this computer only
 		cs.mu.Lock()
 		changed := away != cs.away
 		cs.setAwayLocked(away, now, idle)

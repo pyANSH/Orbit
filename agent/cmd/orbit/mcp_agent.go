@@ -34,13 +34,13 @@ func init() {
 var levelSchema = map[string]any{"type": "string", "enum": []string{"info", "success", "warn", "error"}, "default": "info"}
 
 var mcpAgentTools = []map[string]any{
-	{"name": "alert", "description": "Show the user an important message: an island card and notification on this computer (the full page opens " +
-		"over everything only if the user turned that on), plus a notification on all their devices. For things they must see now; prefer notify for routine news. " +
+	{"name": "alert", "description": "Show the user an important message: an island card and notification on this computer when they're using it (the full page opens " +
+		"over everything only if the user turned that on), or a notification on the computer they're using instead, plus their phones. For things they must see now; prefer notify for routine news. " +
 		"During Do Not Disturb on this computer it is kept quietly in the agent inbox here, and the answer says so.",
 		"inputSchema": schema(map[string]any{"title": str("Headline: a few words, under 60 characters, one line (it is shown in bold). Put everything else in message."), "message": str("Details, Markdown: what happened and what the user should do."), "level": levelSchema,
 			"devices": map[string]any{"type": "string", "enum": []string{"all", "here"}, "default": "all"}}, "title")},
-	{"name": "ask", "description": "Ask the user a question and wait for the answer. It shows as an urgent island card and notification on this computer (no window) and as a " +
-		"notification on their devices; they can answer from any of them. Give options for quick answers; free text is " +
+	{"name": "ask", "description": "Ask the user a question and wait for the answer. It shows as an urgent island card and notification on this computer when they're using it (no window), as a " +
+		"notification on the computer they're using otherwise, and on their phones; they can answer from any of them. Give options for quick answers; free text is " +
 		"allowed too unless allow_text is false. Use when you're blocked on a decision only the user can make; for news, " +
 		"notify. If it can't wait and nobody answers, ring them with call_me (question_id). " + formText,
 		"inputSchema": schema(map[string]any{"question": str("The question itself, one short line under 80 characters (it is the bold title on the card and the call screen), e.g. \"Deploy billing to production now?\". Never put context here."), "details": str("Everything else, Markdown: the context, what each answer will do, what you recommend. Shown under the question."),
@@ -187,7 +187,10 @@ func (s *mcpServer) agentAlert(ctx context.Context, raw json.RawMessage) (string
 		}
 		return fmt.Sprintf("Kept in Orbithread's agent inbox: Do Not Disturb is on (id %s).", m.ID), nil
 	}
-	return fmt.Sprintf("Shown on this computer (island card and notification)%s (id %s).", map[bool]string{true: " and sent to all devices"}[devices == "all"], m.ID), nil
+	if devices == "all" {
+		return fmt.Sprintf("Sent to the user's phones and the computer they're using (id %s).", m.ID), nil
+	}
+	return fmt.Sprintf("Shown on this computer (island card and notification) (id %s).", m.ID), nil
 }
 
 func (s *mcpServer) agentAsk(ctx context.Context, raw json.RawMessage) (string, error) {

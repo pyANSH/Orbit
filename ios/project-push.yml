@@ -17,8 +17,8 @@ targets:
           - $(AppIdentifierPrefix)dev.orbit.shared
     info:
       properties:
-        # voip: an AI agent's call (PushKit). audio: the call speaks the question.
-        UIBackgroundModes: [voip, audio]
+        # XcodeGen appends this to the audio mode inherited from project.yml.
+        UIBackgroundModes: [voip]
   OrbitPush:
     entitlements:
       path: OrbitPush/OrbitPush.entitlements

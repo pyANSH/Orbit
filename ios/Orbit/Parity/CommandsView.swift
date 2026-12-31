@@ -12,17 +12,23 @@ struct CommandsView: View {
     @State private var loaded = false
     @State private var confirm: PhoneCommand?
     @State private var run: CommandRun?
+    @State private var starting: String?
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         List {
             if let error {
-                Section { Text(error).foregroundStyle(.secondary) }
+                Section {
+                    NoticeRow(error).panelRow()
+                    Button("Try again") { Task { await load() } }
+                }
+            } else if !loaded {
+                WaitingRow("Loading commands…").panelRow()
             }
             if loaded && list.isEmpty && error == nil {
-                Section {
-                    Text("No commands for phones on \(device.name). Save one in Orbithread on \(device.name), Settings → Commands, and turn on Phones can run this.")
-                        .foregroundStyle(.secondary)
-                }
+                ContentUnavailableView("No commands available", systemImage: "terminal", description:
+                    Text("On \(device.name), open Commands in Orbithread settings. Save a command and turn on “Phones can run this”."))
+                    .listRowBackground(Color.clear)
             }
             if !list.isEmpty {
                 Section {
@@ -31,33 +37,38 @@ struct CommandsView: View {
                             if c.isRunning, let id = c.last?.id { Task { await open(id) } } // mine: its output
                             else if c.oneTap == true { start(c) } else { confirm = c }
                         } label: {
-                            HStack {
-                                Image(systemName: c.isRunning ? "hourglass" : "terminal")
-                                    .frame(width: 28)
-                                    .foregroundStyle(Color.accentColor)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(c.title).foregroundStyle(.primary)
-                                    Text(RunCommands.line(c.last)).font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
+                            RowLabel(c.title, icon: "terminal", detail: RunCommands.line(c.last), emphasised: true) {
+                                if starting == c.id { ProgressView() }
+                                else if c.isRunning { Image(systemName: "hourglass") }
+                                else { Image(systemName: "play.fill").font(.footnote) }
                             }
                         }
-                        .disabled(c.isRunning && c.last?.mine != true)
+                        .buttonStyle(.plain)
+                        .accessibilityHint(c.isRunning ? "View output" : c.oneTap == true ? "Runs immediately" : "Asks before running")
+                        .disabled(starting != nil || (c.isRunning && c.last?.mine != true))
+                        .panelRow()
                         .swipeActions {
                             if c.last?.mine == true, let id = c.last?.id {
-                                Button("Output") { Task { await open(id) } }.tint(.accentColor)
+                                Button("Output") { Task { await open(id) } }.tint(.gray)
                             }
                         }
                     }
+                } header: {
+                    ListHeading(device.name)
                 } footer: {
-                    Text(asks ? "\(device.name) asks on its screen before each run." : "Only commands marked for phones on \(device.name) are here.")
+                    if asks { Text("Approve each run on \(device.name).") }
+                    if list.contains(where: { $0.last?.mine == true }) {
+                        Text("Swipe left on a command to see its last output.")
+                    }
                 }
             }
         }
+        .panelList()
         .navigationTitle("Commands")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
-        .task {
+        .task(id: phase) {
+            guard phase == .active else { return }
             while !Task.isCancelled {
                 await load()
                 try? await Task.sleep(nanoseconds: 15_000_000_000)
@@ -78,20 +89,25 @@ struct CommandsView: View {
         guard let client else { error = "Pair \(device.name) with this iPhone first."; return }
         do {
             let r = try await client.commands()
-            list = r.commands ?? []
+            guard !Task.isCancelled else { return }
+            let commands = r.commands ?? []
+            if list != commands { list = commands }
             asks = r.ask ?? false
             error = nil
         } catch {
+            guard !Task.isCancelled else { return }
             self.error = RunCommands.explain(error, pc: device.name)
         }
         loaded = true
     }
 
     private func start(_ c: PhoneCommand) {
-        guard let client else { return }
+        guard let client, starting == nil else { return }
+        starting = c.id
         Task {
+            defer { starting = nil }
             do {
-                run = try await client.startCommand(c.id)
+                run = try await ActionAuthentication.gate.startCommand(c.id, on: client)
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
             } catch {
                 store.toast = RunCommands.explain(error, pc: device.name)
@@ -112,9 +128,12 @@ private struct RunBox: Identifiable {
 }
 
 /// One run: its state, what it printed (asked again while it runs) and Stop.
-private struct RunSheet: View {
+struct RunSheet: View {
     let device: Device
     @State var run: CommandRun
+    /// Why the run can't be followed now; `gone`: nor later.
+    @State private var trouble: String?
+    @State private var gone = false
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
 
@@ -122,12 +141,20 @@ private struct RunSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(RunCommands.line(run)).font(.subheadline).foregroundStyle(.secondary)
+                    if !gone { Text(RunCommands.line(run)).font(.subheadline).foregroundStyle(.secondary) }
+                    if let trouble { Text(trouble).font(.subheadline).foregroundStyle(.orange) }
                     if let e = run.error, !e.isEmpty { Text(e).foregroundStyle(.red) }
-                    Text((run.output ?? "").isEmpty ? "Nothing printed yet." : run.output!)
-                        .font(.system(.footnote, design: .monospaced))
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let output = run.output, !output.isEmpty {
+                        Text(verbatim: output)
+                            .font(.system(.footnote, design: .monospaced))
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(Metrics.margin)
+                            .card(Palette.raised, radius: Metrics.tileRadius)
+                    } else {
+                        Text(run.isRunning && !gone ? "Waiting for output…" : "No output")
+                            .foregroundStyle(Palette.muted)
+                    }
                     if run.cut == true { Text("Only the last 64 KB are shown.").font(.caption).foregroundStyle(.secondary) }
                 }
                 .padding()
@@ -136,7 +163,7 @@ private struct RunSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
-                if run.isRunning {
+                if run.isRunning && !gone {
                     ToolbarItem(placement: .destructiveAction) {
                         Button("Stop", role: .destructive) { Task { await stop() } }
                     }
@@ -144,11 +171,23 @@ private struct RunSheet: View {
             }
         }
         .task {
-            while run.isRunning && !Task.isCancelled {
+            while run.isRunning && !gone && !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: UInt64(RunCommands.pollSeconds * 1_000_000_000))
-                guard let c = client, let r = try? await c.commandRun(run.id) else { continue }
-                run = r
+                await follow()
             }
+        }
+    }
+
+    private func follow() async {
+        guard let client, !Task.isCancelled else { return }
+        do {
+            run = try await client.commandRun(run.id)
+            trouble = nil
+        } catch {
+            if Task.isCancelled { return }
+            gone = RunCommands.gone(error)
+            trouble = gone ? "\(device.name) doesn’t have this run any more. This is what it printed until then."
+                : "Can’t reach \(device.name). Trying again…"
         }
     }
 
@@ -156,6 +195,12 @@ private struct RunSheet: View {
 
     private func stop() async {
         guard let client else { return }
-        do { run = try await client.stopCommand(run.id) } catch { store.toast = RunCommands.explain(error, pc: device.name) }
+        do {
+            try await client.stopCommand(run.id)
+        } catch {
+            // 404: it ended by itself a moment ago; what follows shows how.
+            if (error as? APIError)?.status != 404 { store.toast = RunCommands.explain(error, pc: device.name) }
+        }
+        await follow()
     }
 }

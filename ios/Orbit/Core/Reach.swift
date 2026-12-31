@@ -37,6 +37,13 @@ enum Reach {
         return o
     }
 
+    /// The paired PC that can wake `device`: one that answers this iPhone, not the sleeping PC itself. The one that
+    /// listed it (`via`) knows its network address, so it goes first. nil: nobody can send the signal now.
+    static func waker(of device: String, via: String?, paired: [String], silent: Set<String>) -> String? {
+        let awake = paired.filter { $0 != device && !silent.contains($0) }
+        return awake.first { $0 == via } ?? awake.first
+    }
+
     /// Why a paired PC's page offers nothing right now; nil when this iPhone reaches it. `failed`: what the last try
     /// ended with. `online`: another PC of yours says it is on.
     static func why(_ pc: String, failed: String?, online: Bool, needsPair: Bool, seen: String?) -> String? {

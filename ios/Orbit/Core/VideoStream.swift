@@ -30,11 +30,24 @@ struct VideoCursor: Codable, Hashable {
     var y: Double?
     var on: Bool?
     var shape: String?
+    /// shape "image": the app's own pointer as a PNG data URL (sent once per shape) and its hot spot in pixels.
+    var png: String?
+    var hx: Double?
+    var hy: Double?
 
     /// Where to draw it (clamped), or nil when it isn't shown.
     var point: (Double, Double)? {
         guard on ?? true, let x, let y, x.isFinite, y.isFinite else { return nil }
         return (min(max(x, 0), 1), min(max(y, 0), 1))
+    }
+}
+
+extension VideoInfo {
+    /// "58 fps, 7.4 Mbit/s, 38 ms"; nil in a record without the numbers. They come from the PC: any number is possible.
+    var summary: String? {
+        guard let fps else { return nil }
+        func n(_ v: Double, _ digits: Int = 0) -> String { String(format: "%.\(digits)f", min(max(v.isFinite ? v : 0, 0), 99_999)) }
+        return "\(n(fps)) fps, \(n((kbps ?? 0) / 1000, 1)) Mbit/s" + (lat.map { ", \(n($0)) ms" } ?? "")
     }
 }
 
@@ -125,7 +138,19 @@ final class VideoParser {
     }
 }
 
-/// H.264 Annex B helpers for VideoToolbox, which takes parameter sets without start codes and frames as
+enum CameraCodec {
+    case avc, hevc
+
+    init?(_ codec: String?) {
+        switch codec?.lowercased().components(separatedBy: ".").first {
+        case "avc1", "avc3", "h264": self = .avc
+        case "hvc1", "hev1", "h265", "hevc": self = .hevc
+        default: return nil
+        }
+    }
+}
+
+/// H.264 and HEVC Annex B helpers for VideoToolbox, which takes parameter sets without start codes and frames as
 /// length-prefixed NAL units (AVCC).
 enum H264 {
     /// The payload range of every NAL unit (after its 3- or 4-byte start code).
@@ -161,14 +186,41 @@ enum H264 {
         return (sps, pps)
     }
 
+    static func hevcType(_ b: [UInt8], _ r: Range<Int>) -> UInt8 {
+        (b[r.lowerBound] >> 1) & 0x3f
+    }
+
+    static func hevcSets(_ b: [UInt8]) -> (vps: [UInt8], sps: [UInt8], pps: [UInt8])? {
+        var vps: [UInt8]?, sps: [UInt8]?, pps: [UInt8]?
+        for r in nals(b) where r.count >= 2 {
+            switch hevcType(b, r) {
+            case 32: vps = Array(b[r])
+            case 33: sps = Array(b[r])
+            case 34: pps = Array(b[r])
+            default: break
+            }
+        }
+        guard let vps, let sps, let pps else { return nil }
+        return (vps, sps, pps)
+    }
+
+    /// The access unit holds a slice of a picture (NAL types 1 to 5).
+    static func hasPicture(_ b: [UInt8], codec: CameraCodec = .avc) -> Bool {
+        nals(b).contains { r in
+            if codec == .hevc { return r.count >= 2 && hevcType(b, r) <= 31 }
+            return !r.isEmpty && (1...5).contains(type(b, r))
+        }
+    }
+
     /// The access unit as AVCC: each NAL unit with a 4-byte big-endian length, without parameter sets and access
     /// unit delimiters (the format description carries the parameter sets). Empty when nothing is left.
-    static func avcc(_ b: [UInt8]) -> [UInt8] {
+    static func avcc(_ b: [UInt8], codec: CameraCodec = .avc) -> [UInt8] {
         var out: [UInt8] = []
         out.reserveCapacity(b.count + 16)
         for r in nals(b) where !r.isEmpty {
-            let t = type(b, r)
-            if t == 7 || t == 8 || t == 9 { continue }
+            if codec == .hevc {
+                if r.count < 2 || (32...35).contains(hevcType(b, r)) { continue }
+            } else if (7...9).contains(type(b, r)) { continue }
             let n = UInt32(r.count)
             out += [UInt8(n >> 24), UInt8((n >> 16) & 0xFF), UInt8((n >> 8) & 0xFF), UInt8(n & 0xFF)]
             out += b[r]

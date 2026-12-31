@@ -216,6 +216,11 @@ func notesRefusal(st int, b []byte) error {
 // vaultReq: an authenticated request to /api/x/v1/vault<p>. body makes the request body (again on a retry); out,
 // when set, receives a 200 answer's body (else it is returned, up to mcpMaxAnswer).
 func (o *mcpOrbit) vaultReq(ctx context.Context, tool, method, p string, body func() (io.Reader, error), hdr map[string]string, out io.Writer) (int, []byte, error) {
+	return o.apiReq(ctx, tool, method, "/api/x/v1/vault"+p, body, hdr, out)
+}
+
+// apiReq is vaultReq for any path.
+func (o *mcpOrbit) apiReq(ctx context.Context, tool, method, p string, body func() (io.Reader, error), hdr map[string]string, out io.Writer) (int, []byte, error) {
 	for attempt := 0; ; attempt++ {
 		tok, err := o.ensureToken(ctx, tool)
 		if err != nil {
@@ -227,7 +232,7 @@ func (o *mcpOrbit) vaultReq(ctx context.Context, tool, method, p string, body fu
 				return 0, nil, err
 			}
 		}
-		st, b, err := o.raw(ctx, method, "/api/x/v1/vault"+p, tok, rd, hdr, out)
+		st, b, err := o.raw(ctx, method, p, tok, rd, hdr, out)
 		if c, ok := rd.(io.Closer); ok {
 			c.Close()
 		}

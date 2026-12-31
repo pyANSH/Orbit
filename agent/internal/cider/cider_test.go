@@ -75,7 +75,7 @@ func TestApply(t *testing.T) {
 }
 
 func TestArtURL(t *testing.T) {
-	small := "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/58/4e/90/cover.rgb.jpg/192x192bb.jpg"
+	small := "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/58/4e/90/cover.rgb.jpg/640x640bb.jpg"
 	for in, want := range map[string]string{
 		art: small,
 		"https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/58/4e/90/cover.rgb.jpg/{w}x{h}{c}.{f}": small,

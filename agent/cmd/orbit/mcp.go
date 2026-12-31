@@ -239,7 +239,7 @@ func (s *mcpServer) reply(id json.RawMessage, result any, rerr *rpcError) {
 var mcpTools = []map[string]any{
 	{
 		"name": "notify",
-		"description": "Send the user a notification through Orbithread: on all their paired phones and computers (default) " +
+		"description": "Send the user a notification through Orbithread: on all their paired phones and the computer they're using (default) " +
 			"or only this computer. Use it when a long task finishes or fails, or when you need the user.",
 		"inputSchema": map[string]any{
 			"type": "object",
@@ -247,7 +247,7 @@ var mcpTools = []map[string]any{
 				"message": map[string]any{"type": "string", "maxLength": 300, "description": "What happened, in one short sentence."},
 				"title":   map[string]any{"type": "string", "maxLength": 80, "description": "Optional heading; defaults to the agent's name."},
 				"devices": map[string]any{"type": "string", "enum": []string{"all", "here"}, "default": "all",
-					"description": `"all": every phone and computer of the user; "here": only this computer.`},
+					"description": `"all": every phone of the user and the computer they're using now; "here": only this computer.`},
 			},
 			"required": []string{"message"},
 		},

@@ -3,89 +3,105 @@ import AVFAudio
 import SwiftUI
 
 /// This iPhone as a paired PC's microphone (docs/PROTOCOL.md 29): the PC plays it into its virtual cable, and apps
-/// there pick "CABLE Output" as their microphone. Runs only while this screen is open and Orbit is in front: iOS
-/// would let an audio background mode keep it going, but a microphone that stays on after you leave the app is
-/// not what anyone expects, so leaving stops it.
+/// there pick "CABLE Output" as their microphone. Closing this screen always ends the link.
 @MainActor
 struct PhoneMicView: View {
     let device: Device
     @EnvironmentObject var store: Store
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var model = PhoneMicModel()
+    @AppStorage("backgroundMicrophone") private var background = false
+    @State private var model = PhoneMicModel()
 
     init(device: Device) {
         self.device = device
     }
 
     var body: some View {
-        List {
-            Section {
-                VStack(spacing: 16) {
-                    Image(systemName: model.state == .on ? "mic.fill" : "mic.slash")
-                        .font(.system(size: 44, weight: .semibold))
-                        .foregroundStyle(model.state == .on ? Color.white : Color.secondary)
-                        .frame(width: 96, height: 96)
-                        .background(Circle().fill(model.state == .on ? Color.red : Color.secondary.opacity(0.15)))
-                        .scaleEffect(model.state == .on ? 1 + CGFloat(model.level) * 0.12 : 1)
-                        .animation(.easeOut(duration: 0.1), value: model.level)
-                        .accessibilityHidden(true)
-                    Text(headline).font(.headline).multilineTextAlignment(.center)
-                    Button(role: model.state == .on ? .destructive : nil) {
-                        if model.state == .off {
-                            Task { await model.start(client(), pc: device.name) }
-                        } else {
-                            model.stop()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Panel {
+                    RowLabel(device.name, icon: device.symbol, detail: headline, emphasised: true) {
+                        if model.state == .starting { ProgressView() }
+                        if model.state == .on {
+                            Image(systemName: "mic.fill").foregroundStyle(Palette.danger).accessibilityHidden(true)
                         }
-                    } label: {
-                        Text(model.state == .on ? "Stop" : model.state == .starting ? "Starting…" : "Use as microphone")
-                            .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(model.state == .on ? Color.red : Color.accentColor)
-                    .controlSize(.large)
-                    .disabled(model.state == .starting)
+                    if model.state == .on { MicrophoneLevel(model: model) }
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
+                if let error = model.error { NoticeRow(error) }
+                Button(role: model.state == .on ? .destructive : nil) {
+                    if model.state == .off {
+                        Task { await model.start(client(), pc: device.name) }
+                    } else {
+                        model.stop()
+                    }
+                } label: {
+                    Label(model.state == .on ? "Stop microphone" : model.state == .starting ? "Connecting…" : "Start microphone",
+                          systemImage: model.state == .on ? "stop.fill" : "mic.fill")
+                }
+                .buttonStyle(model.state == .on ? .primaryStop : .primary)
+                .disabled(model.state == .starting)
+                Panel {
+                    Toggle("Keep microphone on in background", isOn: $background)
+                        .padding(Metrics.margin)
+                }
+                Text(background ? "The PC can hear you while this iPhone is locked or you use another app. Go back to disconnect." :
+                         "The microphone stops when you leave this screen or switch apps.")
+                    .font(.footnote).foregroundStyle(Palette.muted)
+                    .padding(.horizontal, 4)
+                Label("Choose “CABLE Output” as the microphone in your PC app. The PC may ask you to allow the connection.",
+                      systemImage: "info.circle")
+                    .font(.subheadline).foregroundStyle(Palette.muted)
+                    .padding(.horizontal, 4)
             }
-            if let e = model.error {
-                Section { Text(e).font(.footnote) }
-            }
-            Section {
-                Text("On \(device.name), choose “CABLE Output” as the microphone in your call or recording app. \(device.name) may ask before it lets this iPhone in.")
-                    .font(.footnote).foregroundStyle(.secondary)
-                Text("The microphone stops when you leave this screen or Orbithread.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
+            .padding(Metrics.margin)
         }
-        .navigationTitle("Use as microphone")
+        .navigationTitle("iPhone microphone")
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear { model.stop() }
         .onChange(of: scenePhase) { _, p in
-            if p != .active, model.state != .off { model.stop(note: "Stopped: Orbithread left the screen.") }
+            if p == .background, model.state != .off, !background || model.state == .starting {
+                model.stop(note: "The microphone stopped when you left Orbithread.")
+            }
         }
     }
 
     private var headline: String {
         switch model.state {
-        case .off: return "This iPhone isn’t sending sound"
-        case .starting: return "Waiting for \(device.name)…"
-        case .on: return "On: \(device.name) hears this iPhone"
+        case .off: return "Microphone off"
+        case .starting: return "Waiting for approval…"
+        case .on: return "Sending audio from this iPhone"
         }
     }
 
     private func client() -> AgentClient? { store.agent(device.id).map { store.client($0) } }
 }
 
-@MainActor
-final class PhoneMicModel: ObservableObject {
+/// Only the meter reads the input level, which changes ten times a second.
+private struct MicrophoneLevel: View {
+    let model: PhoneMicModel
+
+    var body: some View {
+        ProgressView(value: model.level, total: 1)
+            .tint(Palette.danger)
+            .padding(.horizontal, Metrics.margin)
+            .padding(.bottom, Metrics.margin)
+            .accessibilityLabel("Microphone level")
+    }
+}
+
+@MainActor @Observable
+final class PhoneMicModel {
     enum State { case off, starting, on }
 
-    @Published private(set) var state = State.off
-    @Published private(set) var error: String?
-    @Published private(set) var level: Float = 0
+    private(set) var state = State.off
+    private(set) var error: String?
+    private(set) var level: Float = 0
     private var streamer: MicStreamer?
     private var client: AgentClient?
+    private var disconnect: Task<Void, Never>?
+    /// Counts up at every start and stop: a start that was stopped while the PC asked its user goes no further.
+    private var attempt = 0
 
     func start(_ c: AgentClient?, pc: String) async {
         guard let c else {
@@ -93,26 +109,39 @@ final class PhoneMicModel: ObservableObject {
             return
         }
         error = nil
-        guard await Self.permission() else {
+        state = .starting
+        attempt += 1
+        let mine = attempt
+        await disconnect?.value
+        guard mine == attempt else { return }
+        let allowed = await PhoneAudio.permission()
+        guard mine == attempt else { return }
+        guard allowed else {
+            state = .off
             error = "Allow the microphone for Orbithread in iPhone Settings → Privacy & Security → Microphone."
             return
         }
-        state = .starting
+        guard Features.isOn("phone-mic") else { ended(nil); return }
         client = c
         do {
             let s = try await c.startMic()
-            guard state == .starting else { return } // stopped while the PC was asking its user
+            guard mine == attempt else { return }
+            guard Features.isOn("phone-mic") else { ended(nil); return }
+            try PhoneAudio.shared.begin(.microphone) { [weak self] in
+                self?.stop(note: "The microphone was interrupted.")
+            }
             let m = MicStreamer()
             streamer = m
-            m.onLevel = { [weak self] l in self?.level = l }
-            m.onEnd = { [weak self] _ in self?.ended("\(pc) stopped the microphone, or the connection was lost.") }
+            m.onLevel = { [weak self] l in if self?.attempt == mine { self?.level = l } }
+            m.onEnd = { [weak self] _ in
+                guard self?.attempt == mine else { return }
+                self?.ended("The microphone was interrupted or disconnected from \(pc).")
+            }
             try m.start(try c.micUploadRequest(stream: s.stream), pin: c.pin)
             state = .on
         } catch {
-            streamer?.stop()
-            streamer = nil
-            state = .off
-            self.error = MicLink.explain(error, pc: pc)
+            guard mine == attempt else { return }
+            ended(MicLink.explain(error, pc: pc))
         }
     }
 
@@ -120,22 +149,16 @@ final class PhoneMicModel: ObservableObject {
     func stop(note: String? = nil) {
         let was = state
         ended(note)
-        if was == .on, let c = client { Task { try? await c.stopMic() } }
+        if was == .on, let c = client { disconnect = Task { try? await c.stopMic() } }
     }
 
     private func ended(_ note: String?) {
+        attempt += 1
         streamer?.stop()
+        if streamer != nil { PhoneAudio.shared.end(.microphone) }
         streamer = nil
         state = .off
         level = 0
         if let note { error = note }
-    }
-
-    private static func permission() async -> Bool {
-        switch AVAudioApplication.shared.recordPermission {
-        case .granted: return true
-        case .denied: return false
-        default: return await AVAudioApplication.requestRecordPermission()
-        }
     }
 }

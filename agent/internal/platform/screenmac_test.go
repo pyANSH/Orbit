@@ -5,6 +5,7 @@ package platform
 import (
 	"image"
 	"testing"
+	"time"
 )
 
 func TestMacKeys(t *testing.T) {
@@ -170,4 +171,22 @@ func TestMacRectPixels(t *testing.T) {
 	if got := macRectPixels(macLayout{}, macRect{W: 10, H: 10}); !got.Empty() {
 		t.Errorf("no displays: %v", got)
 	}
+}
+
+func TestMacClicks(t *testing.T) {
+	var c macClicks
+	t0 := time.Unix(100, 0)
+	step := func(btn int, x float64, after time.Duration, want int) {
+		t.Helper()
+		t0 = t0.Add(after)
+		if c.down(btn, macPoint{x, 10}, t0); c.n != want {
+			t.Fatalf("click state = %d, want %d", c.n, want)
+		}
+	}
+	step(0, 10, 0, 1)
+	step(0, 12, 200*time.Millisecond, 2) // a double click
+	step(0, 12, 200*time.Millisecond, 3) // a triple click
+	step(0, 40, 200*time.Millisecond, 1) // elsewhere
+	step(1, 40, 200*time.Millisecond, 1) // another button
+	step(1, 40, 900*time.Millisecond, 1) // too late
 }

@@ -203,6 +203,7 @@ func (s *Server) StartMediaIsland() (stop func()) {
 		default:
 		}
 	}
+	s.glassIsland(poke) // the glass shell's bar has an island of its own (glass.go)
 	s.cfg.Watch(func(old, new config.Config) {
 		shelfChanged := goos == "darwin" && (!reflect.DeepEqual(old.IslandSites, new.IslandSites) ||
 			!slices.Equal(old.ShareMouse.Sound, new.ShareMouse.Sound) ||
@@ -307,6 +308,13 @@ func (s *Server) runMediaIsland(ctx context.Context, t *islandTracker, kick, hea
 	tick := time.NewTicker(mediaIslandEvery)
 	defer tick.Stop()
 	var devs []model.Device
+	covered := make(chan struct{}, 1) // another PC's cover arrived (mediacover.go)
+	sharp := func() {
+		select {
+		case covered <- struct{}{}:
+		default:
+		}
+	}
 	for {
 		cfg := s.cfg.Get()
 		if cfg.Privacy.Off { // Orbit off (PROTOCOL 48.2): the island shows nothing, like island.media off
@@ -323,6 +331,9 @@ func (s *Server) runMediaIsland(ctx context.Context, t *islandTracker, kick, hea
 		}
 		now := s.opt.Now()
 		prefs := islandPrefs(cfg.Island, now)
+		if s.glassHasIsland() { // the bar shows it (glass.go): no window, no edge, no peeks here meanwhile
+			prefs.On = false
+		}
 		if goos == "darwin" {
 			prefs.SendBlocked = s.shelfSendBlocked(cfg, now)
 		}
@@ -339,11 +350,11 @@ func (s *Server) runMediaIsland(ctx context.Context, t *islandTracker, kick, hea
 			all = s.reg.Snapshot(false)
 		}
 		batts := islandBatteries(all)
-		islandIdleSet(islandIdle(now, s.calEvents(now), all))                                          // what the open island says while nothing plays
-		islandDevicesSet(s.islandDevices(cfg))                                                         // drop to send
-		islandBatteriesSet(batts)                                                                      // the battery ring
-		trayBatteriesSet(batts, cfg.Island.BatteryRingPlace() == config.RingTaskbar)                   // … or in the taskbar
-		mediaIslandShow(s.withHandoff(t.pick(devs, cfg.Island, now), devs), islandPos(cfg.Island.Pos)) // PROTOCOL 29.3 (phonelink.go)
+		islandIdleSet(islandIdle(now, s.calEvents(now), all))                                                                      // what the open island says while nothing plays
+		islandDevicesSet(s.islandDevices(cfg))                                                                                     // drop to send
+		islandBatteriesSet(batts)                                                                                                  // the battery ring
+		trayBatteriesSet(batts, cfg.Island.BatteryRingPlace() == config.RingTaskbar)                                               // … or in the taskbar
+		mediaIslandShow(s.withHandoff(s.islandCover(t.pick(devs, cfg.Island, now), devs, sharp), devs), islandPos(cfg.Island.Pos)) // PROTOCOL 29.3 (phonelink.go)
 		var events <-chan Event
 		if sub != nil {
 			events = sub.ch
@@ -358,6 +369,7 @@ func (s *Server) runMediaIsland(ctx context.Context, t *islandTracker, kick, hea
 			}
 		case <-tick.C:
 		case <-kick:
+		case <-covered:
 		case <-heard:
 			if sub != nil {
 				devs = withSelfMedia(devs, s.nowPlaying())

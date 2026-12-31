@@ -12,6 +12,11 @@ final class OrbitAppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
+    /// Portrait, except while a PC's screen is open (Screen/ScreenOrientation.swift).
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        MainActor.assumeIsolated { ScreenOrientation.allowed }
+    }
+
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         Task { @MainActor in PushCenter.shared.gotToken(deviceToken) }
     }
@@ -40,14 +45,7 @@ final class OrbitSceneDelegate: NSObject, UIWindowSceneDelegate {
     }
 }
 
-/// The quick action waiting to be done once Home is on screen.
-@MainActor
-final class QuickActionRouter: ObservableObject {
-    static let shared = QuickActionRouter()
-
-    /// The item's type: "notes", "send", "lock:<PC id>" or "scene:<scene id>".
-    @Published var pending: String?
-
+extension QuickActionRouter {
     static func type(_ item: QuickMenu.Item) -> String {
         item.target.map { "\(item.kind.rawValue):\($0)" } ?? item.kind.rawValue
     }
@@ -60,8 +58,9 @@ final class QuickActionRouter: ObservableObject {
             case .send: icon = "paperplane"
             case .lock: icon = "lock.fill"
             case .scene: icon = "sparkles"
+            case .pin: icon = i.symbol ?? "bolt"
             }
-            return UIApplicationShortcutItem(type: Self.type(i), localizedTitle: i.title, localizedSubtitle: nil,
+            return UIApplicationShortcutItem(type: Self.type(i), localizedTitle: i.title, localizedSubtitle: i.subtitle,
                                              icon: UIApplicationShortcutIcon(systemImageName: icon), userInfo: nil)
         }
     }

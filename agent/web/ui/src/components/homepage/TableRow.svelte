@@ -2,6 +2,7 @@
 <script lang="ts">
   // One line of Home's device table (Console): name, state, connection, battery, its one action. An accessory's
   // line is indented under its host. Click → the device view; files dropped on a phone or computer are sent to it.
+  import DeviceGlyph from '../DeviceGlyph.svelte';
   import Icon from '../Icon.svelte';
   import PhoneMore from './PhoneMore.svelte';
   import { deviceCell } from '../../lib/devicecell.svelte';
@@ -20,7 +21,7 @@
   <button type="button" class="open press" onclick={() => openDevice(d.id)} aria-label={`${c.label}. Open controls`}>
     <span class="c name">
       <span class="led tone-{c.ring.tone}" class:on={online} data-ring={d.id}></span>
-      <Icon name={c.icon} size={15} />
+      <DeviceGlyph pic={c.pic} px={22} icon={c.icon} size={15} />
       <span class="nm">{c.name}{#if c.self}<span class="badge">{c.here}</span>{/if}</span>
     </span>
     <span class="c sta" class:warn={c.warn}>{#if c.pending}<Icon name="timer" size={12} />{/if}<span>{state}{#if c.playing && plain}{' '}<span class="pl">· {c.playing}</span>{/if}</span></span>
@@ -52,6 +53,7 @@
   .c { min-width: 0; padding: 0 10px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
   .name { display: flex; align-items: center; gap: 9px; color: var(--text); padding-left: 4px; }
   .name :global(.icon) { color: var(--muted); flex: none; }
+  .name :global(.pic) { margin: 0 -3.5px; } /* as wide as an icon: names and the lines under them stay aligned */
   .kid .name { padding-left: 26px; }
   .kid .nm { font-weight: 400; }
   .nm { font-size: var(--fs-body); font-weight: 500; line-height: 1.25; }

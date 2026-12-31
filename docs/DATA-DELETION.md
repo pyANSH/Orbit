@@ -48,7 +48,7 @@ your Orbithread Notes. To keep the app but delete its data, use *Settings → Ap
 
 First remove each PC in Orbithread's Settings: that deletes the copy of its token in the iPhone's Keychain. If
 *Notifications while closed* is on, turn it off first: that deletes your registration on the push relay. Then
-delete the app. iOS deletes its data, its widgets' data and the files in *Files › On My iPhone › Orbithread*.
+delete the app. Removing a PC also deletes what it sent to the Inbox and the last picture of its screen, its wallpaper and its picture. iOS deletes the app's data, its widgets' data and the files in *Files › On My iPhone › Orbithread*.
 
 ## Files Orbithread saved in your own folders
 
@@ -68,6 +68,7 @@ You don't have to uninstall to delete one kind of data:
 | Island site extension (Mac) | *Settings → Island → Extensions → Remove* clears the local profile, installation and reminder history. An external browser keeps its own cookies. Contact the site to delete an account there. |
 | A paired device | Unpair it in Orbithread, on the PC or the phone. Its token stops working at once. |
 | Clipboard history (PC) | *Settings → Clipboard → Clear history*, or turn *Clipboard history* off: that deletes the file. |
+| The picture you chose for a PC | *Settings → General → How this PC looks → Remove picture* on that PC. |
 | Words Dictation learned (PC) | *Settings → Voice → Dictation → Your words → Delete all*. |
 | Meeting recordings (PC) | Delete them in your notes folder. Orbithread deletes their audio and screenshots after 30 days unless you changed that. |
 | Google Drive for camera clips (PC) | *Sign out* in Home's Google Drive settings forgets Orbithread's access. Clips already in your Drive's "Orbit Cameras" folder stay until you delete them there. |

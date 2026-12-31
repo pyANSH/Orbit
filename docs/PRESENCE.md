@@ -1,7 +1,8 @@
-# Presence: at the PC or away
+# Presence: at a computer or away
 
-Agents (MCP `reach_me`) put things on this screen while the user is at the PC and ring their phone when they're
-away. This file describes how Orbithread decides.
+Agents (MCP `reach_me`) put things on the screen of the computer the user is at and ring their phone when they're
+away. This file describes how Orbithread decides. "The PC" in 1 and 2 is the computer the agent runs on, a laptop as well
+as a PC; section 5 adds the user's other computers, and comes first.
 
 ## 1. Signals
 
@@ -46,7 +47,8 @@ away. This file describes how Orbithread decides.
 
 ## 3. API
 
-- `GET /api/x/v1/presence` (Orbithread's MCP server, docs/PROTOCOL.md 40; 12 a minute, then 429) returns `{atPC, confident, reason, idleSec, calibrated, phone?}`.
+- `GET /api/x/v1/presence` (Orbithread's MCP server, docs/PROTOCOL.md 40; 12 a minute, then 429) returns `{atPC, confident, reason, idleSec, calibrated, phone?, activeComputer?}`.
+  `activeComputer` is `{id, name, kind: pc|laptop|server, idleSec, here}` (section 5); `idleSec` beside it is this computer's own.
 - `POST /api/x/v1/presence/calibrate` (Orbithread's MCP server, 3 a minute) and `POST /api/presence/calibrate` (local) return `{saved}`
   after up to 45 s.
 - `GET /api/presence` (local) returns `{presence, desk}`.
@@ -54,13 +56,47 @@ away. This file describes how Orbithread decides.
 
 ## 4. MCP
 
-- `presence` reports whether the user is at the PC.
+- `presence` reports whether the user is at a computer, and at which one.
 - `calibrate_presence` records the benchmark.
 - `reach_me {message?, question?, options?, details?, reason?}` acts on presence:
-  - At the PC: a question goes through `ask`; news goes to the island and a notification on all devices.
+  - At a computer: a question goes through `ask`; news goes to the island and a notification (section 5 says on which
+    computer; the island only when it is this one).
   - Away: `call_me` rings the phone with the question, as a priority call (through Silent and Do Not Disturb). News
     is sent as a call with an OK button.
   - With Forge installed (and "Questions from AI agents" on auto), questions go through Forge's `ask`: `reach_me`
     takes no `question` and answers a tool error pointing to Forge; news works as above (docs/PROTOCOL.md 40).
 - `call_me` always rings as a priority call unless the agent sends `priority: false` or the user switched "Calls
   break through" off (docs/NOTES.md 6).
+
+## 5. The user's other computers (`server/computers.go`)
+
+A PC, a laptop and a server count alike. The one with the most recent keyboard or mouse input is the **computer in use**.
+
+- Each paired computer that is online is asked `GET /api/x/v1/idle` (docs/PROTOCOL.md 40), side by side, at its own address on the home
+  network or in the tailnet (the guard of 61.1). They are waited for at most 1.5 s; one that doesn't answer is left out. The answers serve 5 s (30 s for the notes that agents' hooks get).
+- The smallest idle time wins, this computer's included, when it is under 10 min. Otherwise no computer is in use.
+- A computer that can't tell (a Linux server without a desktop, a desktop that never sets logind's IdleHint and has no
+  other idle source, or one with an older Orbithread) never counts as in use; for its own agents it counts only while no
+  other one is in use. While no computer is known to be in use, agents' messages for all devices also go to the ones that
+  answered and can't tell.
+- Another computer in use means **at a computer** (`atPC: true`, `activeComputer.here: false`), and the phone isn't asked.
+  Else the rule of section 2 decides for this one.
+
+What it changes:
+
+| | In use: this computer | In use: another one | None |
+|---|---|---|---|
+| Agents' messages for all devices (`notify`, `alert`, `ask`, `report`, `reach_me`) | shown here, and the phones | shown there, and the phones; nothing here | the phones only |
+| Agents' hooks: a permission question | here, 90 s | there and the phones, 10 min | the phones, 10 min |
+| Agents' hooks: finished or needs you | island card here | there and the phones | the phones |
+
+- When the computer in use doesn't take the message (gone meanwhile, unpaired there), it shows here after all. With no
+  computer in use it shows here too when no phone, or no other computer, is paired: with one computer nothing changed.
+- `devices: "here"` always shows here. A question shown on another computer comes as an island card with its answers, and a
+  press sends the answer back (docs/PROTOCOL.md 40). A question that needs a typed answer, a tool's permission request
+  and a watchdog's question are answered on a phone or on the computer that asked; so is any question on a computer
+  with an older Orbithread, which shows a plain notification.
+- After 10 minutes without input anywhere, a phone that section 2 finds at this desk still means this computer: for a
+  minute after `presence` or `reach_me` found that, messages show here too, and `activeComputer` is this one.
+- Coding mode and the away rule (docs/PROTOCOL.md 5) look at this computer only: work at another one leaves this one free
+  to save power.

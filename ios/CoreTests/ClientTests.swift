@@ -69,6 +69,29 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(t.sent.first?.url?.path, "/api/agent/messages")
     }
 
+    func testActionLaterAndUntil() async throws {
+        let t = FakeTransport([.success((200, #"{"ok":true}"#)), .success((200, #"{"ok":true}"#)), .success((200, #"{"ok":true}"#))])
+        _ = try await client(t).action("shutdown", delaySec: 1800)
+        _ = try await client(t).action("coding_on", until: "09:00")
+        _ = try await client(t).action("lock")
+        let sent = try t.sent.map { try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap($0.httpBody)) as? [String: Any]) }
+        XCTAssertEqual(sent[0]["delaySec"] as? Int, 1800)
+        XCTAssertEqual(sent[1]["until"] as? String, "09:00")
+        XCTAssertNil(sent[2]["delaySec"])
+        XCTAssertNil(sent[2]["until"])
+    }
+
+    func testScreenshotIsAskedForOnce() async throws {
+        let t = FakeTransport([.failure(URLError(.networkConnectionLost)), .success((200, "png"))])
+        do {
+            _ = try await client(t).screenshot()
+            XCTFail("a dropped connection must not ask the PC again")
+        } catch {}
+        XCTAssertEqual(t.count, 1)
+        XCTAssertEqual(t.sent.first?.httpMethod, "POST")
+        XCTAssertEqual(t.sent.first?.url?.path, "/api/screen/shot")
+    }
+
     func testDeviceActionPathAndValue() async throws {
         let t = FakeTransport([.success((200, #"{"ok":true}"#))])
         _ = try await client(t).action("volume_set", device: "acc:bt:AA", value: 40)

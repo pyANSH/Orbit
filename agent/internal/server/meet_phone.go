@@ -128,6 +128,18 @@ func phoneMeetsSave() {
 	}
 }
 
+// phoneMeetDir: the recording in dir came from a phone (its pass goes where phone recordings are read, Settings →
+// Processing device).
+func phoneMeetDir(dir string) bool {
+	if dir == "" {
+		return false
+	}
+	phoneMeets.Lock()
+	defer phoneMeets.Unlock()
+	phoneMeetsLoad()
+	return phoneMeetFind(func(m *phoneMeet) bool { return m.Dir == dir }) != nil
+}
+
 // phoneMeetFind is the phone meeting with id, or the device's with client (phoneMeets held).
 func phoneMeetFind(f func(m *phoneMeet) bool) *phoneMeet {
 	for i := len(phoneMeets.list) - 1; i >= 0; i-- { // the newest: a folder's name may come back after a rename

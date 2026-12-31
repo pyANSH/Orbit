@@ -76,7 +76,7 @@ describe('one index, no second list', () => {
 describe('search', () => {
   const marks = (q: string) => searchSettings(q, win).flatMap((h) => h.items.map((i) => i.anchor || i.cat));
   test('searches every setting', () => {
-    expect(marks('tailscale')).toEqual(['agents', 'n-remote', 'c-ts']);
+    expect(marks('tailscale')).toEqual(['agents', 'n-remote', 'c-ts', 'voice-work']);
     expect(marks('dark')).toEqual(['theme']);
     expect(marks('dictation')).toEqual(expect.arrayContaining(['voice-dictate', 'voice-dictate-words', 'voice-dictate-clean', 'keys']));
   });
@@ -106,15 +106,15 @@ describe('deep links land', () => {
     return [...out].sort();
   };
   test('the callers are the ones checked here', () => {
-    expect(callers()).toEqual(['conn', 'feature-meetings', 'features', 'hm-devices', 'island', 'keys', 'lock', 'look', 'misc', 'modules', 'n-content', 'n-gaming-auto', 'pair', 'paired', 'pause', 'perms', 'privacy', 'saver', 'screen-view', 'share-arrange', 'voice', 'voice-dictate', 'voice-meeting', 'voice-record-on']);
+    expect(callers()).toEqual(['conn', 'feature-meetings', 'features', 'glass', 'hm-devices', 'island', 'keys', 'lock', 'look', 'misc', 'modules', 'n-content', 'n-gaming-auto', 'pair', 'paired', 'pause', 'perms', 'privacy', 'saver', 'screen-view', 'share-arrange', 'voice', 'voice-dictate', 'voice-meeting', 'voice-record-on', 'voice-work']);
   });
   // Where each lands now that a feature's settings are on its page (lib/settings.ts placeOf): an old section that's
   // gone opens the feature page that took its rows, or the Features list when they went to several.
   test('each opens where its setting is now', () => {
     const lands = Object.fromEntries(callers().map((to) => [to, placeOf(to, win, here).page]));
     expect(lands).toEqual({
-      conn: 'conn', 'feature-meetings': 'features', features: 'features', 'hm-devices': 'feature:home', island: 'feature:island', keys: 'keys', lock: 'perms', look: 'look', misc: 'misc', modules: 'features', 'n-content': 'feature:agents', 'n-gaming-auto': 'feature:agents', pair: 'pair',
-      paired: 'paired', pause: 'features', perms: 'perms', privacy: 'privacy', saver: 'feature:coding', 'screen-view': 'feature:screen', 'share-arrange': 'feature:screen', voice: 'feature:voice', 'voice-dictate': 'feature:voice', 'voice-meeting': 'feature:meetings', 'voice-record-on': 'feature:voice',
+      conn: 'conn', 'feature-meetings': 'features', features: 'features', glass: 'glass', 'hm-devices': 'feature:home', island: 'feature:island', keys: 'keys', lock: 'perms', look: 'look', misc: 'misc', modules: 'features', 'n-content': 'feature:agents', 'n-gaming-auto': 'feature:agents', pair: 'pair',
+      paired: 'paired', pause: 'features', perms: 'perms', privacy: 'privacy', saver: 'feature:coding', 'screen-view': 'feature:screen', 'share-arrange': 'feature:screen', voice: 'feature:voice', 'voice-dictate': 'feature:voice', 'voice-meeting': 'feature:meetings', 'voice-record-on': 'feature:voice', 'voice-work': 'work',
     });
   });
   // The links no literal names: the rows a feature's setup opens
@@ -498,11 +498,12 @@ describe('one switch per page', () => {
 // 5.3 moved and merged pages: one switch for Clipboard, Files and photos, Media and Screens and control, one island
 // look, Do Not Disturb in Miscellaneous, the power saver with Coding mode; the Settings file has the rows that went. Then Automations took every built-in
 // (Find my devices 0), all shortcuts went to one page (2 rows), and Voice (41 to 16), Meetings (18 to 7), Coding and
-// power (38 to 13), Notes and AI agents kept the few rows people use.
+// power (38 to 13), Notes and AI agents kept the few rows people use. Where heavy work runs left Voice (2 rows) for a
+// page of its own, Processing device. The Windows glass shell came with a section of its own (Glass shell, 7 rows).
 const COUNTS = {
-  features: 18, general: 4, look: 3, privacy: 3, perms: 3, misc: 3, keys: 2, file: 3, pair: 3, paired: 2, conn: 4, about: 4,
+  features: 18, general: 8, look: 3, glass: 7, privacy: 3, perms: 3, misc: 3, keys: 2, file: 3, pair: 3, paired: 2, conn: 4, work: 2, about: 4,
   'feature:clipboard': 0, 'feature:files': 1, 'feature:notifications': 0, 'feature:find': 0, 'feature:media': 0,
-  'feature:screen': 8, 'feature:voice': 18, 'feature:automation': 5, 'feature:calls': 0, 'feature:island': 3, 'feature:quick-search': 2,
+  'feature:screen': 8, 'feature:voice': 16, 'feature:automation': 5, 'feature:calls': 0, 'feature:island': 3, 'feature:quick-search': 2,
   'feature:notes': 2, 'feature:meetings': 7, 'feature:agents': 20,
   'feature:coding': 14, 'feature:home': 12, 'feature:commands': 4,
 };
@@ -519,9 +520,9 @@ describe('feature pages: what moved (Windows)', () => {
     const stay = win.filter((i) => homeOf(i, here) === i.cat);
     const left = Object.fromEntries(CATS.filter((c) => c.id !== 'features' && !sectionGone(c.id, win, here)).map((c) => [c.id, stay.filter((i) => i.cat === c.id && i.anchor).map((i) => i.anchor).join(' ')]));
     expect(left).toEqual({
-      general: 'name type login setup', look: 'theme colour home-look', privacy: 'privacy-mode privacy-auto i-share', perms: 'lock perms-os perms-devices',
+      general: 'name type login setup pc-look pc-form pc-wallpaper pc-covers', look: 'theme colour home-look', glass: 'glass-style glass-rest glass-taskbar glass-light glass-keys glass-hotkey glass-notices', privacy: 'privacy-mode privacy-auto i-share', perms: 'lock perms-os perms-devices',
       misc: 'dnd popups-quiet popups-pause', keys: 'keys quick-opens', file: 'file-export file-import file-prompt',
-      pair: 'pair agents agents-lan', paired: 'paired paired hidden', conn: 'c-lan c-ts c-bt c-trust',
+      pair: 'pair agents agents-lan', paired: 'paired paired hidden', conn: 'c-lan c-ts c-bt c-trust', work: 'voice-work voice-work-claude',
       about: 'version guide licences privacy-page',
     });
   });
@@ -553,6 +554,15 @@ describe('feature pages: what moved (Windows)', () => {
     for (const f of shownHere('windows')) expect(f.icon, f.id).not.toBe('other');
     for (const f of featuresHere('windows')) expect(FEATURE_ICON[f.id], f.id).toBeTruthy(); // a part's own switch row
   });
+  test('the glass shell’s section is only on Windows', () => {
+    expect(sectionGone('glass', win, here)).toBe(false);
+    for (const h of [MAC, LINUX]) {
+      const its = settingsItems(h), hh = hereOf(h);
+      expect(its.filter((i) => i.cat === 'glass')).toEqual([]);
+      expect(sectionGone('glass', its, hh)).toBe(true);
+      expect(placeOf('glass', its, hh).page).toBe('features'); // a link to it from a Windows PC's notes, say
+    }
+  });
   test('Linux keeps the rows of features it doesn’t have where they were', () => {
     const lh = hereOf(LINUX);
     expect(lh.has('island') || lh.has('coding')).toBe(false);
@@ -569,7 +579,7 @@ describe('feature pages: what moved (Windows)', () => {
   test('search finds every setting, on the page it is on now', () => {
     const at = (q: string) => searchPages(q, win, here).map((h) => `${h.page}: ${h.items.map((i) => i.anchor || i.cat).join(' ')}`);
     expect(at('quiet hours')).toEqual(['misc: popups-quiet']);
-    expect(at('tailscale')).toEqual(['pair: agents', 'feature:agents: n-remote', 'conn: c-ts']);
+    expect(at('tailscale')).toEqual(['pair: agents', 'feature:agents: n-remote', 'conn: c-ts', 'work: voice-work']);
     expect(at('island').find((x) => x.startsWith('feature:island'))).toMatch(/^feature:island: i-media /); // the old section's name still finds its rows
     expect(at('meeting reminders')).toEqual(['feature:automation: i-meet']);
     expect(at('calls')[0]).toMatch(/^features: .*feature-calls/); // Calls and Notifications are only their switches in Features

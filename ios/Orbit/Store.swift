@@ -22,7 +22,10 @@ enum TokenStore {
         return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
     }
 
-    static func get(_ agentId: String) -> String? {
+    static func get(_ agentId: String) -> String? { read(agentId).token }
+
+    /// The token, or `locked`: there may be one, but the Keychain can't be read now. Neither: the PC must be paired again.
+    static func read(_ agentId: String) -> (token: String?, locked: Bool) {
         let q: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -31,8 +34,11 @@ enum TokenStore {
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
         var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
-        return String(data: d, encoding: .utf8)
+        switch SecItemCopyMatching(q as CFDictionary, &out) {
+        case errSecSuccess: return ((out as? Data).flatMap { String(data: $0, encoding: .utf8) }, false)
+        case errSecItemNotFound: return (nil, false)
+        default: return (nil, true)
+        }
     }
 
     static func delete(_ agentId: String) {
@@ -45,62 +51,65 @@ enum TokenStore {
     }
 }
 
-/// A scene with the paired PC that listed it (the one asked to run it).
-struct SceneItem: Identifiable, Hashable {
-    var scene: SceneInfo
-    var agentId: String
-    var id: String { scene.id }
-}
-
-/// An AI agent's message with the paired PC that owns it (ids are only unique per PC).
-struct AgentItem: Identifiable, Hashable, Codable {
-    var msg: AgentMsg
-    var agentId: String
-    var agentName: String
-    var id: String { agentId + "/" + msg.id }
-}
-
 /// App state: paired agents, the merged device list, scenes, agent messages and what PCs sent this iPhone.
 @MainActor
 final class Store: ObservableObject {
-    @Published private(set) var agents: [PairedAgent] = []
-    @Published private(set) var devices: [Device] = []
-    @Published private(set) var lastError: String?
-    @Published private(set) var refreshing = false
-    @Published private(set) var tailscaleUp = true
-    @Published private(set) var health = AgentHealth()
-    @Published private(set) var scenes: [SceneItem] = []
-    @Published private(set) var agentItems: [AgentItem] = []
+    @PublishedChange private(set) var agents: [PairedAgent] = []
+    @PublishedChange private(set) var devices: [Device] = []
+    @PublishedChange private(set) var lastError: String?
+    /// The devices are being asked for.
+    @PublishedChange private(set) var refreshing = false
+    /// A PC is being asked, for its devices or only for its messages: one at a time.
+    private var asking = false
+    @PublishedChange private(set) var tailscaleUp = true
+    @PublishedChange private(set) var health = AgentHealth()
+    /// Kept between starts, so a scene's quick action, widget and shortcut last while its PC is off.
+    @PublishedChange private(set) var scenes: [SceneItem] = []
+    @PublishedChange private(set) var agentItems: [AgentItem] = []
     /// Turn Orbit off (OrbitPower.swift): mirrors OrbitOff, read at start.
     @Published var orbitOff = false
-    @Published private(set) var inbox = InboxState()
+    @PublishedChange private(set) var inbox = InboxState()
+    /// The Inbox's stored history is in `inbox`. Until it could be read, nothing is written over it.
+    private var inboxRead = false
+    /// The newest value of an action whose last one is still being sent, by its key in `busy`.
+    private var nextValue: [String: Int] = [:]
+    private var inboxSaving: Task<Void, Never>?
+    /// What was opened or run last, for Search.
+    let recents = SearchHistory()
+    let powerUndo = PowerUndo()
     @Published var toast: String?
-    @Published var pendingLink: PairLink?
     @Published var busy: Set<String> = [] // "<deviceId>/<action>"
     /// The home network link (PROTOCOL 20.1): its switch, each PC's address and key, where PCs answered.
     let home = HomeNetwork()
+    let live = LiveUpdates()
+    let agentDrafts = AgentDrafts()
+    let mornings = MorningSummaries()
     /// The first page (permissions and privacy) has been seen.
     @Published var welcomeDone: Bool {
         didSet { defaults.set(welcomeDone, forKey: "welcomeDone") }
     }
 
     /// Paired PCs that didn't answer the last time they were asked, and what that try ended with.
-    @Published private(set) var unreached: [String: String] = [:]
+    @PublishedChange private(set) var unreached: [String: String] = [:]
     /// PCs that answer but don't let this iPhone read agent messages, and what they said.
-    @Published private(set) var agentsRefused: [String: String] = [:]
+    @PublishedChange private(set) var agentsRefused: [String: String] = [:]
     /// The device list is current: some PC was asked in the last minute. Until then Home says it is checking.
-    @Published private(set) var checked = false
+    @PublishedChange private(set) var checked = false
     private var checkedAt = Date.distantPast
     /// PC id → when it last answered (seconds since 1970).
-    private var seenAt: [String: Double] = [:]
+    private(set) var seenAt: [String: Double] = [:]
     /// An agent is calling and Orbit is open: AgentRingView. Its question, and the rings already heard.
     @Published var agentRing: AgentItem?
     private var rung = AgentCalls.Rung()
+    /// Agents' messages read on this iPhone, and whether their PC knows: it is told again until it does.
+    private var readHere: [String: Bool] = [:]
 
     /// Which paired agent listed each device (the one asked to run its actions).
     private var via: [String: String] = [:]
     private var agentMsgsAt = Date.distantPast
     private var acks = AckLog()
+    /// Goes up when a PC is paired or removed: what it answered before says nothing about it now.
+    private var pairing: [String: Int] = [:]
     private let defaults = UserDefaults.standard
 
     /// This iPhone's Orbit id, generated once: "ios-" + 16 hex.
@@ -125,17 +134,24 @@ final class Store: ObservableObject {
         }
         via = defaults.dictionary(forKey: "devicesVia") as? [String: String] ?? [:]
         seenAt = defaults.dictionary(forKey: "seenAt") as? [String: Double] ?? [:]
-        if let d = defaults.data(forKey: "agentItems"), let i = try? JSONDecoder().decode([AgentItem].self, from: d) {
-            agentItems = i
+        agentItems = InboxFile.loadMessages()
+        if let d = defaults.data(forKey: "agentItems") { // where they were before, in the iPhone's backup
+            if agentItems.isEmpty { agentItems = (try? JSONDecoder().decode([AgentItem].self, from: d)) ?? [] }
+            saveAgentItems()
+            defaults.removeObject(forKey: "agentItems")
+        }
+        if let d = defaults.data(forKey: "scenes"), let s = try? JSONDecoder().decode([SceneItem].self, from: d) {
+            scenes = s
         }
         if let d = defaults.data(forKey: "health"), let h = try? JSONDecoder().decode(AgentHealth.self, from: d) {
             health = h
         }
+        readInbox()
         UIDevice.current.isBatteryMonitoringEnabled = true
         defaults.removeObject(forKey: "settingsAdvanced") // Settings' Simple / Advanced view is gone
     }
 
-    var phoneName: String { UIDevice.current.name }
+    var phoneName: String { PhoneName.read(OrbitOff.store, fallback: UIDevice.current.name) }
 
     /// The version and build number from the app bundle (MARKETING_VERSION / CURRENT_PROJECT_VERSION in project.yml).
     static var version: String {
@@ -152,16 +168,23 @@ final class Store: ObservableObject {
     /// The client for a paired PC: over the home network when it answered there in the last minute, when Tailscale
     /// is off or when it was paired without Tailscale (and the home network can reach it now); else over Tailscale.
     func client(_ a: PairedAgent) -> AgentClient {
-        if home.preferred(a.id) || !tailscaleUp || !Tailnet.isTailnet(a.host), let c = homeClient(a) { return c }
+        if home.preferred(a.id) || !tailscaleUp || !Tailnet.isTailnet(a.host), let c = homeClients(a).first { return c }
         return tailscaleClient(a)
     }
 
     func tailscaleClient(_ a: PairedAgent) -> AgentClient {
-        AgentClient(host: a.host, port: a.port, token: TokenStore.get(a.id), name: a.name)
+        let t = TokenStore.read(a.id)
+        return AgentClient(host: a.host, port: a.port, token: t.token, locked: t.locked, name: a.name)
     }
 
-    func homeClient(_ a: PairedAgent) -> AgentClient? {
-        home.client(for: a, token: TokenStore.get(a.id))
+    /// One for each home network address of the PC this iPhone can reach, the one it last answered on first.
+    func homeClients(_ a: PairedAgent) -> [AgentClient] {
+        let t = TokenStore.read(a.id)
+        return home.clients(for: a, token: t.token).map {
+            var c = $0
+            c.locked = t.locked
+            return c
+        }
     }
 
     func agent(_ id: String) -> PairedAgent? { agents.first { $0.id == id } }
@@ -205,7 +228,7 @@ final class Store: ObservableObject {
     func pair(_ link: PairLink) async throws {
         let req = PairRequest(code: link.code, id: phoneId, name: phoneName, kind: "phone", os: "ios")
         var res: PairResponse?
-        var overHome = false
+        var homeIP: String?
         var failure: Error?
         if Tailnet.isTailnet(link.host) {
             do {
@@ -224,7 +247,7 @@ final class Store: ObservableObject {
             for ip in ips where res == nil {
                 do {
                     res = try await HomeNetwork.client(ip: ip, port: lport, pin: pin, token: nil, name: link.name).pair(req)
-                    overHome = true
+                    homeIP = ip
                 } catch {
                     if let e = error as? APIError, e.status != nil { throw e }
                     failure = error
@@ -247,11 +270,12 @@ final class Store: ObservableObject {
         agents.removeAll { $0.id == a.id }
         agents.append(a)
         health.paired(a.id)
+        pairing[a.id, default: 0] += 1
         home.learn(a.id, from: link)
         // Paired over the home network without a Tailscale address: that is the only way to reach it, so turn it on.
-        let homeOn = overHome && !Tailnet.isTailnet(a.host) && !home.enabled
+        let homeOn = homeIP != nil && !Tailnet.isTailnet(a.host) && !home.enabled
         if homeOn { home.enabled = true }
-        if overHome { home.remember(a.id, overHome: true) }
+        if let homeIP { home.remember(a.id, overHome: true, ip: homeIP) }
         save()
         PushCenter.shared.paired()
         toast = homeOn ? "Paired with \(a.name) · Home network turned on" : "Paired with \(a.name)"
@@ -262,19 +286,33 @@ final class Store: ObservableObject {
         // While the token is still here: the PC forgets where to push, the relay forgets the pair's address.
         PushCenter.shared.forget(a, client: client(a))
         TokenStore.delete(a.id)
+        VaultDisk.retire(a.id)
         agents.removeAll { $0.id == a.id }
         devices.removeAll { via[$0.id] == a.id || $0.id == a.id }
         scenes.removeAll { $0.agentId == a.id }
         agentItems.removeAll { $0.agentId == a.id }
+        mornings.prune(agents)
+        agentDrafts.keepSessions([], on: a.id)
         health.forget(a.id)
+        pairing[a.id, default: 0] += 1
         home.forget(a.id)
+        ScreenPictures.shared.remove(for: a.id)
+        readInbox() // what is stored too
+        inbox.history.removeAll(from: a.id)
+        saveInbox()
+        DeviceLooks.shared.sweep(listed: looksKept)
         unreached[a.id] = nil
         agentsRefused[a.id] = nil
         seenAt[a.id] = nil
         if agentRing?.agentId == a.id { agentRing = nil }
         saveDevices()
         saveAgentItems()
+        saveScenes()
         save()
+    }
+
+    private func saveScenes() {
+        defaults.set(try? JSONEncoder().encode(scenes), forKey: "scenes")
     }
 
     private func saveDevices() {
@@ -285,10 +323,11 @@ final class Store: ObservableObject {
 
     /// The newest messages stay for the next start, so a question is there before the first PC answers.
     private func saveAgentItems() {
-        defaults.set(try? JSONEncoder().encode(Array(agentItems.prefix(50))), forKey: "agentItems")
+        agentDrafts.keepOpen(agentItems)
+        InboxFile.save(messages: Array(agentItems.prefix(50)))
     }
 
-    /// Why this iPhone can't use PC `d` right now (DevicePage); nil when it can.
+    /// Why this iPhone can't use PC `d` right now (its page says so); nil when it can.
     func whyNot(_ d: Device) -> String? {
         guard isPaired(d) else { return nil }
         let seen = seenAt[d.id].map { Date(timeIntervalSince1970: $0).formatted(.relative(presentation: .named)) }
@@ -305,8 +344,9 @@ final class Store: ObservableObject {
         var agentMsgs: [AgentMsg]?
         /// The PC refused this iPhone its agent messages.
         var agentRefused: String?
-        /// The devices came over the home network (nil: no step answered).
+        /// The devices came over the home network (nil: no step answered), and from which address there.
         var overHome: Bool?
+        var homeIP: String?
         /// The PC's `connect` (PROTOCOL 20.3) and whether it was asked for this time.
         var connect: ConnectInfo?
         var statusRead = false
@@ -319,7 +359,7 @@ final class Store: ObservableObject {
         if OrbitOff.isOff { return } // Turn Orbit off: nothing is fetched or reported
         checkTailscale()
         guard !agents.isEmpty else { return }
-        while refreshing {
+        while asking {
             guard force || urgent else { return }
             try? await Task.sleep(nanoseconds: 100_000_000)
             if Task.isCancelled { return }
@@ -327,18 +367,26 @@ final class Store: ObservableObject {
         // HOMEFIRST: a refresh stops only when neither way can be tried (the Home network switch turned off and no
         // Tailscale); it never stops because Tailscale is down while the home network is on.
         guard tailscaleUp || home.enabled else {
-            lastError = "Home network is off. Turn it on in Settings → Connections to reach your PCs on your Wi-Fi."
+            let off = "Home network is off. Turn it on in Settings → Connections to reach your PCs on your Wi-Fi."
+            lastError = off
+            for a in agents { unreached[a.id] = off }
+            listDevices([], silent: Set(agents.map(\.id)), answered: [], now: Date())
             return
         }
+        asking = true
         refreshing = true
-        defer { refreshing = false }
+        defer {
+            asking = false
+            refreshing = false
+        }
         if force { health.clearBackoff() }
         let now = Date()
         if now.timeIntervalSince(checkedAt) > 60 { checked = false }
         // Every turn while a question waits, so an answer given elsewhere closes it here.
-        let wantAgentMsgs = force || urgent || openQuestions > 0 || now.timeIntervalSince(agentMsgsAt) >= 30
+        let wantAgentMsgs = Features.isOn("agents") && (force || urgent || openQuestions > 0 || now.timeIntervalSince(agentMsgsAt) >= 30)
         if wantAgentMsgs { agentMsgsAt = now }
         let rep = currentReport()
+        let pairedAs = pairing
         let paired = agents.filter { health.shouldAsk($0.id, now: now) }
         var results: [Fetched] = []
         await withTaskGroup(of: Fetched.self) { g in
@@ -347,10 +395,14 @@ final class Store: ObservableObject {
                 // too and the home network hasn't lately, both are asked at once and the first answer wins; away,
                 // Tailscale.
                 let ts = Tailnet.isTailnet(a.host) ? tailscaleClient(a) : nil
-                let lan = homeClient(a)
-                let order = Lan.order(home: lan != nil, tailscale: ts != nil && tailscaleUp, answeredHome: home.preferred(a.id))
-                let steps = (order == .tailscaleFirst ? [ts, lan] : [lan, ts]).compactMap { $0 }
-                let race = order == .race && steps.count == 2
+                let lan = homeClients(a)
+                let preferred = home.preferred(a.id)
+                let order = Lan.order(home: !lan.isEmpty, tailscale: ts != nil && tailscaleUp, answeredHome: preferred)
+                // A PC can list addresses that lead nowhere: until one answered, all are asked at once too.
+                let race = order == .race || (order == .homeFirst && !preferred && lan.count > 1)
+                let away = order == .tailscaleFirst || tailscaleUp ? ts : nil
+                let steps = race ? lan + [away].compactMap { $0 }
+                    : [lan.first, away].compactMap { $0 } + lan.dropFirst()
                 let noRoute = APIError(message: home.enabled ? Away.notHomeText(a.name)
                                        : "Turn on Home network in Settings → Connections to reach \(a.name).", kind: .unreachable)
                 let wantStatus = home.statusDue(a.id, now: now)
@@ -366,6 +418,7 @@ final class Store: ObservableObject {
                             case .success(let list):
                                 f.devices = .success(list)
                                 f.overHome = c.pin != nil
+                                f.homeIP = c.pin != nil ? c.host : nil
                             case .failure(let e):
                                 shown = e
                             }
@@ -380,6 +433,7 @@ final class Store: ObservableObject {
                         do {
                             f.devices = .success(try await c.devices().devices)
                             f.overHome = c.pin != nil
+                            f.homeIP = c.pin != nil ? c.host : nil
                             shown = nil
                             break
                         } catch {
@@ -397,8 +451,11 @@ final class Store: ObservableObject {
                         f.connect = (try? await c.connectInfo())?.connect
                     }
                     // Optional parts: a PC that denies this iPhone "scenes" or "notify" just has none.
-                    f.msgs = (try? await c.inbox()) ?? []
-                    f.scenes = try? await c.scenes()
+                    f.msgs = await Self.takeInbox(c)
+                    do { f.scenes = try await c.scenes() } catch {
+                        // Refused: this iPhone gets none. Anything else says nothing about them.
+                        if [401, 403, 404].contains((error as? APIError)?.status) { f.scenes = [] }
+                    }
                     if wantAgentMsgs {
                         do { f.agentMsgs = try await c.agentMessages().messages } catch {
                             if (error as? APIError)?.status == 403 { f.agentRefused = error.localizedDescription }
@@ -411,7 +468,38 @@ final class Store: ObservableObject {
         }
         // Orbit left the screen while it asked: what failed says nothing about the PCs.
         if Task.isCancelled { results.removeAll { if case .failure = $0.devices { return true } else { return false } } }
+        // Removed or paired again while it was asked: its answer is about the old pairing.
+        results.removeAll { agent($0.agent.id) == nil || pairing[$0.agent.id] != pairedAs[$0.agent.id] }
         merge(results, now: now)
+    }
+
+    // Full and inbox-only reads share the main actor's refresh gate. Taking
+    // the queue consumes it, so finish an issued read even on backgrounding.
+    private static func takeInbox(_ client: AgentClient) async -> [Msg] {
+        await Task {
+            let active = UIApplication.shared.applicationState == .active && Features.isOn("agents")
+            return (try? await client.inbox(screen: active)) ?? []
+        }.value
+    }
+
+    func refreshInbox() async {
+        guard !asking, !OrbitOff.isOff, !agents.isEmpty else { return }
+        asking = true
+        defer { asking = false }
+        checkTailscale()
+        let now = Date()
+        let pairedAs = pairing
+        await withTaskGroup(of: (String, [Msg]).self) { group in
+            for pc in agents where health.shouldAsk(pc.id, now: now) {
+                let client = client(pc)
+                group.addTask { (pc.id, await Self.takeInbox(client)) }
+            }
+            for await (id, messages) in group {
+                guard agent(id) != nil, pairedAs[id] == pairing[id] else { continue }
+                receiveInbox(messages, from: id, now: now)
+            }
+        }
+        finishInbox(now)
     }
 
     /// HOMEFIRST: asks both clients at once (report, then devices: both harmless twice) and returns the first that
@@ -458,7 +546,7 @@ final class Store: ObservableObject {
         var items = agentItems
         // Paired agents in pairing order, so the first PC's view wins ties.
         let ranked = results.sorted { a, b in
-            (agents.firstIndex(of: a.agent) ?? 0) < (agents.firstIndex(of: b.agent) ?? 0)
+            (agents.firstIndex { $0.id == a.agent.id } ?? 0) < (agents.firstIndex { $0.id == b.agent.id } ?? 0)
         }
         for f in ranked {
             let agent = f.agent
@@ -476,7 +564,10 @@ final class Store: ObservableObject {
                 answered.insert(agent.id)
                 unreached[agent.id] = nil
                 seenAt[agent.id] = now.timeIntervalSince1970
-                if let overHome = f.overHome { home.remember(agent.id, overHome: overHome, now: now) }
+                if let overHome = f.overHome { home.remember(agent.id, overHome: overHome, ip: f.homeIP, now: now) }
+                // Its Tailscale address, from the PC itself over its pinned key: paired at home, it works away too.
+                if f.overHome == true, let ip = Tailnet.learned(from: list, pc: agent.id),
+                   let i = agents.firstIndex(where: { $0.id == agent.id }), agents[i].host != ip { agents[i].host = ip }
                 // Only a status over Tailscale may change the PC's key; over the home network only its addresses.
                 if f.statusRead { home.learn(agent.id, f.connect, trusted: f.overHome == false, now: now) }
                 for d in list where d.id != phoneId && !(d.hidden ?? false) {
@@ -487,7 +578,7 @@ final class Store: ObservableObject {
                         byId[d.id] = d; order.append(d.id); newVia[d.id] = agent.id
                     }
                 }
-                inbox.apply(f.msgs, now: now)
+                receiveInbox(f.msgs, from: agent.id, now: now)
                 for s in f.scenes ?? [] where !sceneList.contains(where: { $0.scene.id == s.id }) {
                     sceneList.append(SceneItem(scene: s, agentId: agent.id))
                 }
@@ -504,24 +595,46 @@ final class Store: ObservableObject {
         }
         if !results.isEmpty {
             // A PC that didn't answer isn't shown as online from last time (Core/Reach.swift).
-            let list = Reach.merge(fresh: order.compactMap { id in byId[id].map { Reach.Listed(device: $0, via: newVia[id] ?? "") } },
-                                   old: devices.map { Reach.Listed(device: $0, via: via[$0.id] ?? "") },
-                                   silent: silent, paired: Set(agents.map(\.id)), answered: answered)
-            devices = list.map(\.device)
-            via = Dictionary(list.map { ($0.device.id, $0.via) }, uniquingKeysWith: { a, _ in a }).filter { !$0.value.isEmpty }
-            saveDevices()
-            checked = true
-            checkedAt = now
+            listDevices(order.compactMap { id in byId[id].map { Reach.Listed(device: $0, via: newVia[id] ?? "") } },
+                        silent: silent, answered: answered, now: now)
         }
-        if !answered.isEmpty {
+        // A PC that didn't list its scenes this time keeps the ones it had.
+        let listed = Set(ranked.filter { $0.scenes != nil }.map(\.agent.id))
+        for s in scenes where !listed.contains(s.agentId) && agent(s.agentId) != nil && !sceneList.contains(where: { $0.id == s.id }) {
+            sceneList.append(s)
+        }
+        if sceneList != scenes {
             scenes = sceneList
+            saveScenes()
         }
         // A PC unpaired while it was being asked leaves nothing behind.
         items.removeAll { i in !agents.contains { $0.id == i.agentId } }
+        readHere = readHere.filter { id, _ in items.contains { $0.id == id } }
+        for i in items.indices where readHere[items[i].id] != nil { items[i].msg.read = true }
         agentItems = items.sorted { (IDs.parseDate($0.msg.created) ?? .distantPast) > (IDs.parseDate($1.msg.created) ?? .distantPast) }
         saveAgentItems()
+        tellRead()
         lastError = errors.isEmpty ? nil : errors.joined(separator: "\n")
         save()
+        finishInbox(now)
+    }
+
+    private func receiveInbox(_ messages: [Msg], from id: String, now: Date) {
+        guard !messages.isEmpty else { return }
+        readInbox() // before new messages: it knows which ones were here already
+        let history = inbox.history
+        inbox.apply(messages, now: now, pc: id)
+        PushCenter.shared.received(messages, history: inbox.history)
+        mornings.receive(messages, from: id, now: now)
+        if inbox.history != history { saveInbox() }
+    }
+
+    private func finishInbox(_ now: Date) {
+        mornings.prune(agents)
+        readInbox()
+        let history = inbox.history
+        inbox.history.trim(now)
+        if inbox.history != history { saveInbox() }
         if inbox.takeAgentCallChange() { Task { await loadAgentMessages() } }
         ringForAgent(now)
         applyAutoClip()
@@ -531,6 +644,31 @@ final class Store: ObservableObject {
             if let a = CameraLink.ask(m, pairedPCs: paired, now: now) {
                 CameraCenter.shared.store = self
                 CameraCenter.shared.handle(a)
+            }
+        }
+    }
+
+    func liveDevices(_ list: [Device], from pc: String) {
+        let old = devices.map { Reach.Listed(device: $0, via: via[$0.id] ?? "") }
+        let rows = Reach.snapshot(list, from: pc, phone: phoneId, old: old)
+        guard rows != old else { return }
+        devices = rows.map(\.device)
+        via = Dictionary(rows.map { ($0.device.id, $0.via) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    private func listDevices(_ fresh: [Reach.Listed], silent: Set<String>, answered: Set<String>, now: Date) {
+        let list = Reach.merge(fresh: fresh, old: devices.map { Reach.Listed(device: $0, via: via[$0.id] ?? "") },
+                               silent: silent, paired: Set(agents.map(\.id)), answered: answered)
+        devices = list.map(\.device)
+        via = Dictionary(list.map { ($0.device.id, $0.via) }, uniquingKeysWith: { a, _ in a }).filter { !$0.value.isEmpty }
+        saveDevices()
+        checked = true
+        checkedAt = now
+        // The PCs' images come after the list, and hold it up for nothing.
+        for l in fresh {
+            // A PC speaks for itself only; the PC that listed another device has its look.
+            if let look = l.device.look, let a = agent(l.device.isAgent ? l.device.id : l.via), !l.device.isAgent || l.device.isOnline {
+                DeviceLooks.shared.heard(look, of: l.device, client: client(a))
             }
         }
     }
@@ -553,33 +691,86 @@ final class Store: ObservableObject {
     /// The actions this app offers for a device. PCs the iPhone isn't paired with get only wake (any paired PC
     /// sends the magic packet); everything else is what the device itself lists.
     func actions(for d: Device) -> [String] {
-        let list = Actions.buttons(for: d)
+        let list = Actions.buttons(for: d).filter { QuickMenu.enabled($0) && ($0 != "wake" || d.isOnline || waker(of: d) != nil) }
         if d.isAgent && !isPaired(d) { return list.filter { $0 == "wake" } }
         return list.filter { $0 != "cancel" || isPaired(d) }
     }
 
+    /// The paired PC that can wake `d` now.
+    private func waker(of d: Device) -> PairedAgent? {
+        Reach.waker(of: d.id, via: via[d.id], paired: agents.map(\.id), silent: health.needsPair.union(unreached.keys)).flatMap(agent)
+    }
+
     /// The paired PC that runs an action on d, and the device id to name in the request (nil: the PC itself).
-    private func route(_ d: Device) -> (PairedAgent, String?)? {
+    private func route(_ action: String, _ d: Device) -> (PairedAgent, String?)? {
+        // A PC that is off can't be asked to wake itself: another one sends it the signal.
+        if action == "wake", !d.isOnline { return waker(of: d).map { ($0, d.id) } }
         if let self_ = agent(d.id) { return (self_, nil) } // the PC runs it on itself
         guard let a = agents.first(where: { $0.id == via[d.id] }) ?? agents.first else { return nil }
         return (a, d.id)
     }
 
-    func run(_ action: String, on d: Device, value: Int? = nil) async {
+    func run(_ action: String, on d: Device, value: Int? = nil, delaySec: Int? = nil, until: String? = nil) async {
         let key = "\(d.id)/\(action)"
-        guard !busy.contains(key) else { return }
+        guard !busy.contains(key) else {
+            if action == "volume_set", let value { nextValue[key] = value } // the volume moved again: sent after the one on its way
+            return
+        }
         busy.insert(key)
-        defer { busy.remove(key) }
-        guard let r = route(d) else { toast = "Pair a PC first"; return }
+        defer {
+            busy.remove(key)
+            nextValue[key] = nil
+        }
+        guard let r = route(action, d) else {
+            toast = agents.isEmpty ? "Pair a PC first" : "None of your other PCs is on to wake \(d.name)"
+            return
+        }
+        if value == nil { recents.add(.action(device: d.id, action: action)) }
         let (target, device) = r
         do {
-            let res = try await client(target).action(action, device: device, value: value)
-            if value == nil { toast = res.message ?? "\(Actions.label(action, custom: d.customActions)) sent" }
+            try await ActionAuthentication.gate.authorize([action])
+            let undo = delaySec == nil && device == nil && ActionTimes.undoable(action, on: d)
+            let started = Date()
+            var res = try await client(target).action(action, device: device, value: value,
+                                                      delaySec: undo ? ActionTimes.undoDelay : delaySec, until: until)
+            powerUndo.accepted(action, on: d, undo: undo, started: started)
+            while let next = nextValue.removeValue(forKey: key) {
+                res = try await client(target).action(action, device: device, value: next)
+            }
+            if until == "auto" { toast = "Coding mode follows its schedule again" }
+            else if action != "volume_set" && !undo { toast = res.message ?? "\(Actions.label(action, custom: d.customActions)) sent" }
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         } catch {
             show(error, from: target)
         }
         Task { try? await Task.sleep(nanoseconds: 1_500_000_000); await refresh() }
+    }
+
+    /// The devices whose looks this iPhone keeps: the paired PCs, and everything that isn't a PC.
+    var looksKept: Set<String> { Set(agents.map(\.id)).union(devices.filter { !$0.isAgent }.map(\.id)) }
+
+    /// The PC that keeps how `d` looks: a PC its own, and for another device the one that listed it, else any that can
+    /// (they tell each other).
+    func lookKeeper(of d: Device) -> PairedAgent? {
+        if d.isAgent { return agent(d.id) }
+        let able = agents.filter { a in
+            guard let pc = devices.first(where: { $0.id == a.id }) else { return false }
+            return pc.isOnline && reachable(pc) && DeviceLooks.shared.look(of: pc)?.devices == true
+        }
+        return able.first { $0.id == via[d.id] } ?? able.first { $0.id == d.parentId } ?? able.first
+    }
+
+    /// Changes how a device looks, on the PC that keeps it, so it looks the same everywhere (PROTOCOL 69). True when it did.
+    func changeLook(of d: Device, _ change: (AgentClient) async throws -> DeviceLook) async -> Bool {
+        guard let a = lookKeeper(of: d) else { return false }
+        let c = client(a)
+        do {
+            DeviceLooks.shared.heard(try await change(c), of: d, client: c)
+            return true
+        } catch {
+            show(error, from: a)
+            return false
+        }
     }
 
     /// Media keys on a paired PC (PROTOCOL 22.2).
@@ -595,21 +786,24 @@ final class Store: ObservableObject {
 
     func runScene(_ s: SceneItem) async {
         guard let a = agent(s.agentId) else { return }
+        recents.add(.scene(pc: a.id, id: s.scene.id))
         do {
-            try await client(a).runScene(s.scene.id)
+            // A scene that powers a PC off was agreed to before this (Home asks), as this iPhone knew it.
+            try await ActionAuthentication.gate.runScene(s.scene, on: client(a), confirmed: s.scene.isDestructive)
             toast = "\(s.scene.name) started"
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         } catch {
             show(error, from: a)
+            if error is SceneChanged { await refresh(now: true) } // the next tap asks about what it does now
         }
     }
 
-    /// Sends text to one PC (`to` = its id) or to every device ("*"), as clipboard text or, for a web link, as a
+    /// Sends text to one PC (`to` = its id) or to every device ("*"), as a message or, for a web link, as a
     /// link the PC offers to open (PROTOCOL 10). "*" goes through the first paired PC that answers, which passes it
     /// on to your other devices.
-    func send(_ text: String, to: String) async -> Bool {
+    func send(_ text: String, to: String, clipboard: Bool = false) async -> Bool {
         guard !text.isEmpty else { return false }
-        let m = InboxState.outgoingText(text, to: to, from: phoneId, now: Date())
+        let m = InboxState.outgoingText(text, to: to, from: phoneId, now: Date(), clipboard: clipboard)
         let targets = to == "*" ? agents.filter { !health.needsPair.contains($0.id) } : agents.filter { $0.id == to }
         var last: Error?
         for a in targets {
@@ -628,10 +822,15 @@ final class Store: ObservableObject {
     }
 
     /// Sends the answer; nil when the PC took it, else what went wrong.
-    func answer(_ item: AgentItem, _ text: String) async -> AnswerFailure? {
+    func answer(_ item: AgentItem, _ text: String, form: [String]? = nil) async -> AnswerFailure? {
         guard let a = agent(item.agentId) else { return .gone }
         do {
-            replace(item, with: try await client(a).answer(item.msg.id, text))
+            if item.msg.isForm {
+                guard let answers = item.msg.validAnswers(form ?? [], now: Date()) else { return .notSent("Check each answer.") }
+                replace(item, with: try await client(a).answerForm(item.msg.id, answers))
+            } else {
+                replace(item, with: try await client(a).answer(item.msg.id, text))
+            }
             toast = "Answer sent"
             return nil
         } catch {
@@ -674,6 +873,46 @@ final class Store: ObservableObject {
         _ = rung.take(c.key, ring: c.ring)
     }
 
+    /// Opened, or marked as read: on all of the user's devices.
+    func markRead(_ items: [AgentItem]) {
+        let unread = Set(items.filter(\.msg.isUnread).map(\.id))
+        guard !unread.isEmpty else { return }
+        for i in agentItems.indices where unread.contains(agentItems[i].id) {
+            agentItems[i].msg.read = true
+            readHere[agentItems[i].id] = false
+        }
+        saveAgentItems()
+        tellRead()
+    }
+
+    private func tellRead() {
+        for a in agents where unreached[a.id] == nil {
+            let items = agentItems.filter { $0.agentId == a.id && readHere[$0.id] == false }
+            guard !items.isEmpty else { continue }
+            Task {
+                do {
+                    try await client(a).markAgentMessagesRead(items.map(\.msg.id))
+                } catch {
+                    // Not reached: the next refresh tries again. An answer from the PC, even a refusal, ends it.
+                    guard (error as? APIError)?.status != nil else { return }
+                }
+                for i in items { readHere[i.id] = true }
+            }
+        }
+    }
+
+    /// Deletes one message from all of the user's devices.
+    func delete(_ item: AgentItem) async {
+        guard let a = agent(item.agentId) else { return }
+        do {
+            try await client(a).deleteAgentMessage(item.msg.id)
+            agentItems.removeAll { $0.id == item.id }
+            saveAgentItems()
+        } catch {
+            show(error, from: a)
+        }
+    }
+
     /// Delete all (the inbox): every PC deletes its messages, the open questions stay.
     func clearAgentMessages() async {
         var failed: (Error, PairedAgent)?
@@ -704,44 +943,140 @@ final class Store: ObservableObject {
 
     // MARK: received
 
-    func copy(_ r: Received) {
-        if r.sensitive {
-            // A code: kept on this iPhone only (not Handoff's universal clipboard) and gone after a minute.
-            UIPasteboard.general.setItems([["public.utf8-plain-text": r.text]],
-                                          options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(60)])
-        } else {
-            UIPasteboard.general.string = r.text
+    /// Reads the stored history. iOS may start Orbithread before the iPhone is first unlocked after a restart (for an
+    /// agent's call); the file can't be read then, and is read at a later refresh.
+    @discardableResult
+    private func readInbox() -> Bool {
+        if !inboxRead, let stored = InboxFile.load() {
+            inbox.history.merge(stored, now: Date())
+            inboxRead = true
+            saveInboxSoon() // what got too old since goes from the file too
         }
-        inbox.remove(r.id)
+        return inboxRead
+    }
+
+    private func saveInbox() {
+        inboxSaving?.cancel()
+        inboxSaving = nil
+        if readInbox() { InboxFile.save(inbox.history) }
+    }
+
+    /// The same in a moment: a folder of many small files finishes several a second.
+    private func saveInboxSoon() {
+        guard inboxSaving == nil else { return }
+        inboxSaving = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            if !Task.isCancelled { self?.saveInbox() }
+        }
+    }
+
+    /// Copies it and keeps it as read. A secret leaves the list instead.
+    func copy(_ r: Received) {
+        let pb = UIPasteboard.general
+        if r.sensitive {
+            // A code: kept on this iPhone only (not Handoff's universal clipboard), marked as a secret so clipboard
+            // sync never sends it, and gone after a minute.
+            pb.setItems([["public.utf8-plain-text": r.text, ClipSync.concealedType: Data("1".utf8)]],
+                        options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(60)])
+        } else {
+            pb.string = r.text
+        }
+        clip.received(hash: Self.sha256(r.text), changeCount: pb.changeCount) // it came from your devices: not sent back
+        defaults.set(pb.changeCount, forKey: "clipChange")
+        if r.sensitive { discard(r) } else { setRead(r) }
         toast = "Copied"
         // PROTOCOL 50: the PC that sent this clipboard learns it's on this iPhone's clipboard now.
         if r.kind == .clipboard, let m = r.source, let at = r.arrived { sendAck(m, at: at) }
     }
 
-    func discard(_ r: Received) { inbox.remove(r.id) }
+    func discard(_ r: Received) {
+        inbox.history.remove(r.id, now: Date())
+        saveInbox()
+    }
+
+    func setRead(_ r: Received, _ read: Bool = true) {
+        inbox.history.setRead(r.id, read)
+        saveInbox()
+    }
+
+    func markAllRead() {
+        inbox.history.markAllRead()
+        saveInbox()
+        if Features.isOn("agents") { markRead(agentItems) }
+    }
+
+    func finishShot(_ id: String) {
+        inbox.history.finishShot(id)
+        saveInbox()
+    }
+
+    func clearPendingShots() {
+        inbox.history.clearShots()
+        saveInbox()
+    }
+
+    /// TransferCenter saved a file, at `path` in Orbithread's folder in Files.
+    func saved(_ s: IncomingShare, path: String) {
+        inbox.history.saved(s, path: path, now: Date())
+        saveInboxSoon()
+    }
+
+    /// The user doesn't want folder send `batch`: files of it still to be announced are left out.
+    func refuse(_ batch: String) {
+        inbox.history.refuse(batch, now: Date())
+        saveInbox()
+    }
 
     // MARK: clipboard sync (Core/ClipSync.swift, PROTOCOL 15)
 
-    private var clip = ClipSync(lastChange: UserDefaults.standard.object(forKey: "clipChange") as? Int)
+    /// iOS asked before the last clipboard read.
+    @Published private(set) var pasteAsks = UserDefaults.standard.bool(forKey: "pasteAsks") {
+        didSet { defaults.set(pasteAsks, forKey: "pasteAsks") }
+    }
+
+    var clip = ClipSync(lastChange: UserDefaults.standard.object(forKey: "clipChange") as? Int)
 
     /// Clipboard sync while Orbit is open: when the clipboard changed since Orbit last looked (copied in another app,
     /// or here), its text goes to your devices. iOS shows "Allow Paste" unless Settings → Orbit → Paste from Other Apps
     /// is Allow; reading the change count and the types never asks.
     func checkClipboard() {
-        guard Features.isOn("clipboard"), !OrbitOff.isOff, !agents.isEmpty else { return }
+        guard SharedPicture.clipsOn, UIApplication.shared.applicationState == .active, !agents.isEmpty else { return }
         let pb = UIPasteboard.general
         let changed = clip.changed(pb.changeCount)
         defaults.set(pb.changeCount, forKey: "clipChange")
-        guard changed, pb.hasStrings, !pb.types.contains(ClipSync.concealedType) else { return }
-        guard let text = pb.string else { return }
+        guard changed, !pb.types.contains(ClipSync.concealedType) else { return }
+        if !pb.hasStrings {
+            if pb.hasImages { PhoneSyncCenter.shared.sendPicture(pb, store: self) }
+            return
+        }
+        guard let text = readingClipboard(pb, { pb.string }) else { return }
         let hash = Self.sha256(text)
         guard clip.shouldSend(text, hash: hash, types: pb.types) else { return }
         let m = ClipSync.message(text, hash: hash, from: phoneId, now: Date())
         Task { _ = await postToPCs(m) }
     }
 
+    /// Reads the clipboard, and notes whether iOS asked first. No app can read that setting, but a read waits for the
+    /// person's answer, and is over at once when Paste from Other Apps is Allow.
+    func readingClipboard<T>(_ pb: UIPasteboard, _ read: () -> T) -> T {
+        let types = pb.types
+        let start = ContinuousClock.now
+        let out = read()
+        if let asked = ClipSync.asked(waited: ContinuousClock.now - start, types: types), asked != pasteAsks { pasteAsks = asked }
+        return out
+    }
+
+    /// The Devices tab offers the way to iPhone Settings, until the person dismisses it.
+    var showsPasteHelp: Bool { pasteAsks && Features.isOn("clipboard") && !defaults.bool(forKey: "pasteHelpDismissed") }
+
+    func dismissPasteHelp() {
+        objectWillChange.send()
+        defaults.set(true, forKey: "pasteHelpDismissed")
+    }
+
     /// A device's automatic clip: on the clipboard at once, never sent back, confirmed to the PC (PROTOCOL 50).
     private func applyAutoClip() {
+        PhoneSyncCenter.shared.receive(inbox.takePicture(), store: self)
         guard let a = inbox.takeAutoClip() else { return }
         UIPasteboard.general.string = a.text
         let pb = UIPasteboard.general
@@ -780,7 +1115,7 @@ final class Store: ObservableObject {
 
     /// PROTOCOL 50: confirms `m` (a ring or clipboard this iPhone acted on, at `at`) straight to the paired PC that
     /// sent it: once, never to "*" or through another PC, and not after 30 s. An answer from the PC ends it.
-    private func sendAck(_ m: Msg, at: Date) {
+    func sendAck(_ m: Msg, at: Date) {
         guard Ack.fresh(at, now: Date()),
               let ack = Ack.make(answering: m, phoneId: phoneId, pairedPCs: Set(agents.map(\.id)), now: Date()),
               let a = agent(ack.to), acks.first(m.type, m.id) else { return }
@@ -792,7 +1127,8 @@ final class Store: ObservableObject {
         }
     }
 
-    private func show(_ error: Error, from a: PairedAgent) {
+    /// Says what went wrong with a request to `a`, and notes when it no longer knows this iPhone.
+    func show(_ error: Error, from a: PairedAgent) {
         if let e = error as? APIError, e.kind == .http(401) {
             health.record(a.id, e, now: Date())
             save()

@@ -252,7 +252,7 @@ func jobsWhy(err error) string {
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		return errWorkSilent.Error()
 	}
-	if errors.Is(err, errWorkAddr) || errors.Is(err, errWorkRelay) || errors.Is(err, errWorkOff) {
+	if errors.Is(err, errWorkAddr) || errors.Is(err, errWorkOff) {
 		return err.Error()
 	}
 	return "it can't be reached" // the network's own words name addresses
@@ -337,7 +337,7 @@ func (s *Server) jobsRanked(devs []jobsPeer) []jobsPeer {
 	for i := range devs {
 		d := &devs[i]
 		if d.Ready && slices.Contains(c.Out, d.ID) {
-			d.Why = "left out of Automatic here (Settings → Voice): name it to use it"
+			d.Why = "left out of Automatic here (Settings → Processing device): name it to use it"
 		}
 		k := rank{place: slices.Index(c.Order, d.ID), est: est(*d)}
 		if k.place < 0 {
@@ -391,8 +391,10 @@ func jobsFind(d jobsPeer, want string) (jobsCommand, bool) {
 	return jobsCommand{}, false
 }
 
-// linkJobStart starts a job on the PC the agent named, or on the strongest that has the command. Only a PC that
-// answered that it didn't start it is passed over for the next one.
+// linkJobStart starts a job on the computer the agent named; not named, on the Processing device chosen for agents'
+// jobs (Settings → Processing device) when that is a paired computer that has the command, else on the strongest that
+// has it. Only a computer that answered that it didn't start it is passed over for the next one. Agents' jobs kept on
+// this computer by hand ("here") go to no other unless the agent names it.
 func (s *Server) linkJobStart(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Command string `json:"command"`
@@ -411,7 +413,20 @@ func (s *Server) linkJobStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	longTransfer(w)
+	pick := ""
+	if work := s.cfg.Get().Voice.Work; in.Device == "" {
+		if work.Jobs == config.WorkThis {
+			writeErr(w, http.StatusConflict, "not started. The user keeps agents' jobs on "+s.cfg.Name()+
+				" (Settings → Processing device): run it here yourself, or name a device they asked for")
+			return
+		}
+		pick = work.Effective(config.WorkJobs)
+	}
 	devs := s.jobsPeers(r.Context())
+	if i := slices.IndexFunc(devs, func(d jobsPeer) bool { return d.ID == pick }); pick != "" && i > 0 { // in front of the strongest
+		d := devs[i]
+		devs = slices.Insert(slices.Delete(devs, i, i+1), 0, d)
+	}
 	var try []jobsPeer
 	var not []string
 	named := false
@@ -420,7 +435,7 @@ func (s *Server) linkJobStart(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		named = true
-		if !d.Ready || in.Device == "" && d.Why != "" {
+		if !d.Ready || in.Device == "" && d.ID != pick && d.Why != "" { // the chosen one also when Automatic wouldn't
 			not = append(not, d.Name+": "+d.Why)
 			continue
 		}
@@ -473,7 +488,7 @@ func jobsNotSent(err error) bool {
 	if e, ok := errors.AsType[*net.OpError](err); ok && e.Op == "dial" {
 		return true
 	}
-	return errors.Is(err, errWorkAddr) || errors.Is(err, errWorkRelay) || errors.Is(err, errWorkOff)
+	return errors.Is(err, errWorkAddr) || errors.Is(err, errWorkOff)
 }
 
 // jobRef reads a job's id: the run's, a dot, and the PC's. Nothing about a job is kept here, so an agent can ask about

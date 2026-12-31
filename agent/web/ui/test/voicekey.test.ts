@@ -21,6 +21,8 @@ describe('the shortcut opens voice', () => {
   it('reads the launcher page’s view', () => {
     expect(nowOf(null)).toEqual({ can: false, run: 0, listening: false, text: '' });
     expect(nowOf({ can: true, run: 3, listening: true, text: 'volume' })).toEqual({ can: true, run: 3, listening: true, text: 'volume' });
+    expect(nowOf({ can: false, query: 'what is new?' }).query).toBe('what is new?'); // typed in the glass shell
+    expect(nowOf({ query: 5 }).query).toBeUndefined();
     expect(nowOf({ run: '3', text: 5 })).toEqual({ can: false, run: 0, listening: false, text: '' });
   });
   it('says what the shortcut does, and what it needs', () => {

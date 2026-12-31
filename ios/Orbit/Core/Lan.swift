@@ -163,6 +163,14 @@ struct LanLinks: Codable, Equatable {
     var ips: [String] = []
     var port: Int?
     var pin: String?
+    /// The address the PC last answered on: a PC can list some that lead nowhere (a virtual machine's, an old one).
+    var good: String?
+
+    /// The addresses, `good` first.
+    var inOrder: [String] {
+        guard let good, ips.contains(good) else { return ips }
+        return [good] + ips.filter { $0 != good }
+    }
 
     /// Enough to try the home network.
     var usable: Bool { Pin.isValid(pin) && port != nil && !ips.isEmpty }
@@ -176,13 +184,13 @@ struct LanLinks: Codable, Equatable {
         let newPin = Pin.isValid(lan.pin) ? lan.pin : nil
         let pinOK = newPin != nil && (pin == nil || newPin == pin || trusted)
         let p = lan.port.flatMap { (1...65535).contains($0) ? $0 : nil } ?? Lan.defaultPort
-        return LanLinks(ips: Lan.privateIPs(lan.ips ?? []), port: p, pin: pinOK ? newPin : pin)
+        return LanLinks(ips: Lan.privateIPs(lan.ips ?? []), port: p, pin: pinOK ? newPin : pin, good: good)
     }
 
     /// Applies a pairing link's `lan` / `lport` / `pin` (trusted: the user scanned it at the PC).
     func merge(_ link: PairLink) -> LanLinks {
         guard let p = link.pin else { return self }
-        return LanLinks(ips: link.lanIPs.isEmpty ? ips : link.lanIPs, port: link.lanPort ?? Lan.defaultPort, pin: p)
+        return LanLinks(ips: link.lanIPs.isEmpty ? ips : link.lanIPs, port: link.lanPort ?? Lan.defaultPort, pin: p, good: good)
     }
 }
 

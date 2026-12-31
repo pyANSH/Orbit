@@ -32,6 +32,17 @@ struct PhoneRun: Codable, Hashable {
 struct PhoneCommandList: Codable {
     var commands: [PhoneCommand]?
     var ask: Bool?
+
+    init(commands: [PhoneCommand]?, ask: Bool? = nil) {
+        self.commands = commands
+        self.ask = ask
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        commands = try c.list(PhoneCommand.self, .commands)
+        ask = try c.decodeIfPresent(Bool.self, forKey: .ask)
+    }
 }
 
 /// A run with what it printed so far (at most 64 KB; `cut`: there was more).
@@ -114,6 +125,10 @@ enum RunCommands {
         }
     }
 
+    /// Asking for this run again is pointless: the PC doesn't keep it any more (it restarted), or doesn't let this
+    /// iPhone read it. Anything else (out of reach, busy) may pass.
+    static func gone(_ e: Error) -> Bool { [401, 403, 404].contains((e as? APIError)?.status) }
+
     /// What the iPhone says when a start was refused.
     static func explain(_ e: Error, pc: String) -> String {
         guard let a = e as? APIError else { return e.localizedDescription }
@@ -144,7 +159,8 @@ extension AgentClient {
         try await send("GET", RunCommands.statePath(runId))
     }
 
-    func stopCommand(_ runId: String) async throws -> CommandRun {
-        try await send("POST", RunCommands.stopPath(runId), body: [String: String](), retry: false)
+    /// The PC answers only {"ok"}: how the run ended is asked with `commandRun`.
+    func stopCommand(_ runId: String) async throws {
+        let _: ActionResponse = try await send("POST", RunCommands.stopPath(runId), body: [String: String](), retry: false)
     }
 }

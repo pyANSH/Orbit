@@ -39,7 +39,12 @@ final class HomeNetwork: ObservableObject {
         (answered[agentId] ?? .distantPast) > now
     }
 
-    func remember(_ agentId: String, overHome: Bool, now: Date = Date()) {
+    /// `ip`: the home network address it answered on.
+    func remember(_ agentId: String, overHome: Bool, ip: String? = nil, now: Date = Date()) {
+        if overHome, let ip, links[agentId] != nil, links[agentId]?.good != ip {
+            links[agentId]?.good = ip
+            save()
+        }
         if overHome { answered[agentId] = now.addingTimeInterval(Self.rememberFor) } else { answered[agentId] = nil }
     }
 
@@ -75,10 +80,10 @@ final class HomeNetwork: ObservableObject {
     /// The PC has a home network address and key on record.
     func known(_ agentId: String) -> Bool { links[agentId]?.usable ?? false }
 
-    /// A client for the PC's home network address, when the switch is on, its key is known and this iPhone is on a
-    /// network with one of its addresses; nil otherwise.
-    func client(for a: PairedAgent, token: String?, nets: [Lan.Net] = Lan.currentNets()) -> AgentClient? {
-        PCRoute.home(a, token: token, links: enabled ? links[a.id] : nil, nets: nets)
+    /// Clients for the PC's home network addresses (the one it last answered on first), when the switch is on, its key
+    /// is known and this iPhone is on a network with one of them; none otherwise.
+    func clients(for a: PairedAgent, token: String?, nets: [Lan.Net] = Lan.currentNets()) -> [AgentClient] {
+        PCRoute.homes(a, token: token, links: enabled ? links[a.id] : nil, nets: nets)
     }
 
     static func client(ip: String, port: Int, pin: String, token: String?, name: String) -> AgentClient {
@@ -96,10 +101,10 @@ struct HomeNetworkSection: View {
             Toggle(isOn: $home.enabled) {
                 Label("Home network", systemImage: "wifi")
             }
-            .onChange(of: home.enabled) { _, on in
+            .onChange(of: home.enabled) { _, _ in
                 // Home shows the change at once, and a PC is tried there now rather than on the next turn.
                 store.objectWillChange.send()
-                if on { Task { await store.refresh(force: true) } }
+                Task { await store.refresh(force: true) } // off: what only it reached isn't shown as online any more
             }
             if home.enabled {
                 ForEach(store.agents) { a in

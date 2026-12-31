@@ -26,8 +26,8 @@ struct AgentCall: Equatable {
     /// From a sealed push of kind `call`; nil for any other.
     init?(push m: PushMessage) {
         guard m.k == "call" else { return nil }
-        self.init(id: m.id, pc: m.pc, pcName: m.pn ?? "", agent: m.a ?? "", title: m.t, body: m.b ?? "", reason: m.r ?? "",
-                  options: m.o ?? [], expires: m.e.flatMap { $0 > 0 ? Date(timeIntervalSince1970: TimeInterval($0)) : nil }, ring: m.n ?? 1)
+        self.init(id: m.id, pc: m.pc, pcName: m.pn ?? "", agent: m.a ?? "", title: m.t, body: m.f == true ? "" : m.b ?? "", reason: m.r ?? "",
+                  options: m.answerOptions, expires: m.e.flatMap { $0 > 0 ? Date(timeIntervalSince1970: TimeInterval($0)) : nil }, ring: m.n ?? 1)
     }
 
     init(id: String, pc: String, pcName: String, agent: String, title: String, body: String = "", reason: String = "",

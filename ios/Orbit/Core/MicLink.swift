@@ -12,6 +12,8 @@ struct PhoneLinkRequest: Codable {
     var kind: String
     /// The PC's ticket from `media_link` (PROTOCOL 29.4): the person at the PC asked for this link.
     var ticket: String? = nil
+    var low: Bool? = nil
+    var mute: Bool? = nil
 }
 
 /// `POST /api/phone/link` reply: a single-use stream id (30 s) and the PCM format.
@@ -107,7 +109,7 @@ extension AgentClient {
 
     /// This iPhone's own Stop: the PC ends the link at once.
     func stopMic() async throws {
-        let _: ActionResponse = try await send("DELETE", "/api/phone/link/\(MicLink.kind)", retry: true)
+        let _: ActionResponse = try await send("DELETE", "/api/phone/link/\(MicLink.kind)", retry: false)
     }
 
     /// The streamed upload's request (its body comes from a stream, sent chunked).

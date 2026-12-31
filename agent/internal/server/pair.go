@@ -178,6 +178,7 @@ type pairResponse struct {
 	Token     string `json:"token"`
 	AgentID   string `json:"agentId"`
 	AgentName string `json:"agentName"`
+	AgentKind string `json:"agentKind,omitempty"` // pc | laptop | server (older agents: none, taken for a PC)
 }
 
 func validToken(t string) bool {
@@ -298,7 +299,7 @@ func (s *Server) postPair(w http.ResponseWriter, r *http.Request) {
 	if dev.Agent() && s.reg != nil {
 		go s.reg.RefreshNow(context.Background())
 	}
-	writeJSON(w, http.StatusOK, pairResponse{Token: tok, AgentID: cfg.ID, AgentName: cfg.Name})
+	writeJSON(w, http.StatusOK, pairResponse{Token: tok, AgentID: cfg.ID, AgentName: cfg.Name, AgentKind: cfg.Kind})
 }
 
 // validDeviceID: a device id is [A-Za-z0-9_-]{1,64} (PROTOCOL 19.2): Android "android-<hex>", agents 16 hex
@@ -431,20 +432,29 @@ func (s *Server) dropOutToken(id string) {
 // agentToken is the token this PC sends to the paired agent at host, only if WhoIs still says host is the
 // node the agent was paired on (PROTOCOL 19.3): an address that changed hands never gets it.
 func (s *Server) agentToken(ctx context.Context, host string) (string, bool) {
+	d, ok := s.agentNode(ctx, host)
+	if !ok {
+		return "", false
+	}
+	return s.unprotect(d.OutToken)
+}
+
+// agentNode is the paired agent whose Tailscale node host is, by WhoIs.
+func (s *Server) agentNode(ctx context.Context, host string) (config.Device, bool) {
 	ip, err := netip.ParseAddr(host)
 	if err != nil {
-		return "", false
+		return config.Device{}, false
 	}
 	idn, err := s.gate.Lookup(ctx, ip)
 	if err != nil || idn == nil {
-		return "", false
+		return config.Device{}, false
 	}
 	for _, d := range s.cfg.Get().Devices {
 		if d.Agent() && d.OutToken != "" && d.NodeID == idn.NodeID {
-			return s.unprotect(d.OutToken)
+			return d, true
 		}
 	}
-	return "", false
+	return config.Device{}, false
 }
 
 // agentTransport adds the paired agent's token to every outgoing request and refuses hosts it isn't paired

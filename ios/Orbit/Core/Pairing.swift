@@ -5,7 +5,7 @@ import Foundation
 /// Agents since v2.2 write `v=3` (plus `lan`/`lport`/`pin` for the home network and `bt`, which the iPhone doesn't
 /// use); `v=2` is the older form. `host` is a tailnet address, or empty when the PC has no Tailscale: the link then
 /// needs the home network part (private addresses and the PC's key pin), and pairing goes over TLS pinned to it.
-struct PairLink: Equatable {
+struct PairLink: Hashable {
     var id: String
     var name: String
     var host: String
@@ -122,6 +122,12 @@ enum Tailnet {
         guard !s.contains("%") else { return nil }
         var buf = [UInt8](repeating: 0, count: 16)
         return inet_pton(AF_INET6, s, &buf) == 1 ? buf : nil
+    }
+
+    /// The Tailscale address (IPv4) PC `pc` gives for itself in its device list.
+    static func learned(from devices: [Device], pc: String) -> String? {
+        guard let ip = devices.first(where: { $0.id == pc })?.network?.tailscaleIp, ipv4(ip) != nil, isTailnet(ip) else { return nil }
+        return ip
     }
 
     /// The address part of a getaddrinfo / getifaddrs answer is inside the tailnet.

@@ -18,21 +18,35 @@ import (
 func (s *Server) clipPair(id string) compat.Clipboard {
 	if s.reg != nil {
 		if d, ok := s.reg.Device(id); ok {
-			return peerProfile(d.Kind, d.OS).Clipboard
+			return s.clipboardFor(d)
 		}
 	}
 	d, _ := s.cfg.Get().Device(id)
-	return peerProfile(d.Kind, d.OS).Clipboard
+	return s.clipboardFor(model.Device{ID: id, Kind: d.Kind, OS: d.OS})
+}
+
+// Check at staging and again at delivery, including phone broadcasts that weren't staged here.
+func (s *Server) clipboardFor(d model.Device) compat.Clipboard {
+	c := peerProfile(d.Kind, d.OS).Clipboard
+	if compat.PeerOS(d.Kind, d.OS) == compat.IOS {
+		if s.reg == nil {
+			c.Images = false
+			return c
+		}
+		rep, ok := s.reg.Report(d.ID)
+		c.Images = c.Images && ok && !rep.Off && rep.ClipImages
+	}
+	return c
 }
 
 // clipTaker: which devices of reach take m, a clipboard message; any other message goes to all of them.
-func clipTaker(m model.Msg) func(model.Device) bool {
+func (s *Server) clipTaker(m model.Msg) func(model.Device) bool {
 	var b model.ClipboardBody
 	if m.Type != model.MsgClipboard || json.Unmarshal(m.Body, &b) != nil {
 		return func(model.Device) bool { return true }
 	}
 	return func(d model.Device) bool {
-		c := peerProfile(d.Kind, d.OS).Clipboard
+		c := s.clipboardFor(d)
 		if b.Image != nil {
 			return c.Images && b.Image.Size <= c.ImageMax
 		}

@@ -521,9 +521,9 @@ func (c *Client) Request(ctx context.Context, app string) (string, error) {
 // artSize is the last part of an Apple Music cover's address: its size, crop and format.
 var artSize = regexp.MustCompile(`/(\d+x\d+|\{w\}x\{h\})[^/]*$`)
 
-// ArtURL is the address of a small JPEG of a cover, or "" when raw isn't on Apple's cover servers.
+// ArtURL is the address of a 640×640 JPEG (platform.CoverSize) of a cover, or "" when raw isn't on Apple's cover servers.
 func ArtURL(raw string) string {
-	raw = artSize.ReplaceAllString(raw, "/192x192bb.jpg")
+	raw = artSize.ReplaceAllString(raw, "/640x640bb.jpg")
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" || !strings.HasSuffix(u.Hostname(), ".mzstatic.com") {
 		return ""

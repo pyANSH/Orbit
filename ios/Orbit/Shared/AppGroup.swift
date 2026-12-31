@@ -52,6 +52,8 @@ struct SharedSnapshot: Codable, Equatable {
     var at: Date
     /// Each PC's home network address and key; nil while Home network is off (and in a list an older version wrote).
     var lan: [String: LanLinks]?
+    /// Saving cached devices at launch must not make an offline PC's battery look fresh.
+    var seenAt: [String: Double]?
 
     func agent(_ id: String) -> PairedAgent? { agents.first { $0.id == id } }
     func device(_ id: String) -> Device? { devices.first { $0.id == id } }

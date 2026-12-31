@@ -100,6 +100,32 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
     @Published private(set) var working = false
     @Published private(set) var on: Bool
     @Published var relay: String
+    @Published private(set) var kinds = Set(UserDefaults.standard.stringArray(forKey: "push.kinds") ?? [])
+
+    private var enabledKinds: [String] {
+        ExtraPush.allCases.filter { kinds.contains($0.rawValue) && ($0 == .notification || Features.isOn("alerts")) }
+            .map(\.rawValue)
+    }
+
+    func set(_ kind: ExtraPush, on: Bool) {
+        if on { kinds.insert(kind.rawValue) } else { kinds.remove(kind.rawValue) }
+        defaults.set(kinds.sorted(), forKey: "push.kinds")
+        updateKinds()
+    }
+
+    private func updateKinds() {
+        guard on, !OrbitOff.isOff else { return }
+        PushPairs.saveKinds(enabledKinds)
+        defaults.removeObject(forKey: "push.synced")
+        Task { await sync(force: true) }
+    }
+
+    /// The ordinary Inbox can win the race with APNs. A late push must not announce it again.
+    func received(_ messages: [Msg], history: InboxHistory) {
+        guard on, !kinds.isEmpty else { return }
+        let keys = messages.compactMap { m in history.has(m.id) ? m.extraPush?.seenKey(m.id) : nil }
+        if !keys.isEmpty { PushPairs.remember(keys) }
+    }
     private var token: String?
     /// Set by OrbitApp: the paired PCs and how to reach them.
     weak var store: Store?
@@ -112,6 +138,9 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
         on = defaults.bool(forKey: "push.on")
         relay = defaults.string(forKey: "push.relay") ?? ""
         super.init()
+        Features.changed.append { [weak self] id in
+            if id == "alerts" { Task { @MainActor in self?.updateKinds() } }
+        }
     }
 
     /// Called at launch, before the app finishes launching, so answers and taps reach the app even when iOS started it
@@ -140,13 +169,66 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
     /// tried again by the next sync.
     func forget(_ a: PairedAgent, client: AgentClient) {
         guard on else { return }
-        let base = RelayURL.check(relay)
+        if let base = RelayURL.check(relay), PushSeeds.get(a.id) != nil { leftAtRelay[a.id] = base.absoluteString }
+        PushPairs.save(PushPairs.all().filter { $0.value != a.id })
         Task {
             try? await client.deletePush()
-            guard let base, let k = PushSeeds.get(a.id), (try? await RelayClient(base: base, key: k).unregister()) != nil,
-                  store?.agent(a.id) == nil else { return } // paired again meanwhile
-            PushSeeds.delete(a.id)
-            PushPairs.save(PushPairs.all().filter { $0.value != a.id })
+            await cleanUp()
+        }
+    }
+
+    // MARK: what is still registered somewhere
+
+    /// PC id → the relay that still has the address this iPhone made with it. Its key stays in the Keychain until the
+    /// relay forgot the address: only that key can ask it to.
+    private var leftAtRelay: [String: String] {
+        get { defaults.dictionary(forKey: "push.leftAtRelay") as? [String: String] ?? [:] }
+        set { defaults.set(newValue, forKey: "push.leftAtRelay") }
+    }
+
+    /// Paired PCs that still have this iPhone's push key though push was turned off (they didn't answer then).
+    private var leftAtPCs: Set<String> {
+        get { Set(defaults.stringArray(forKey: "push.leftAtPCs") ?? []) }
+        set { defaults.set(newValue.sorted(), forKey: "push.leftAtPCs") }
+    }
+
+    /// Takes this iPhone off the relays and PCs it is still on; what fails stays for the next sync.
+    private func cleanUp() async {
+        guard let store else { return } // which PCs are paired isn't known yet
+        for (pc, base) in leftAtRelay {
+            guard let url = RelayURL.check(base), let k = PushSeeds.get(pc) else {
+                leftAtRelay[pc] = nil
+                continue
+            }
+            if inUse(pc, at: base) { continue } // sync registers it there again
+            do { try await RelayClient(base: url, key: k).unregister() } catch {
+                guard (error as? APIError)?.status == 404 else { continue } // 404: gone already
+            }
+            guard !inUse(pc, at: base) else { continue } // paired or turned on again meanwhile
+            leftAtRelay[pc] = nil
+            if !on || store.agent(pc) == nil { PushSeeds.delete(pc) }
+        }
+        guard !on else { return }
+        for pc in leftAtPCs {
+            guard let a = store.agent(pc) else {
+                leftAtPCs.remove(pc)
+                continue
+            }
+            if await Self.leave(store.client(a)), !on { leftAtPCs.remove(pc) }
+        }
+    }
+
+    private func inUse(_ pc: String, at base: String) -> Bool {
+        on && store?.agent(pc) != nil && RelayURL.check(relay)?.absoluteString == base
+    }
+
+    /// The PC forgot this iPhone's push key, or never had one, or doesn't know this iPhone.
+    private static func leave(_ c: AgentClient) async -> Bool {
+        do {
+            try await c.deletePush()
+            return true
+        } catch {
+            return [401, 403, 404].contains((error as? APIError)?.status)
         }
     }
 
@@ -188,18 +270,18 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
         UIApplication.shared.unregisterForRemoteNotifications()
         AgentCallCenter.shared.stop()
         working = true
-        if let store {
-            for a in store.agents { try? await store.client(a).deletePush() }
-        }
         if let base = RelayURL.check(relay) {
-            for pc in Set(PushPairs.all().values) {
-                if let k = PushSeeds.get(pc) { try? await RelayClient(base: base, key: k).unregister() }
-                PushSeeds.delete(pc)
+            // Registered with the relay but refused by the PC: it isn't in the pairs, its key is there all the same.
+            for pc in Set(PushPairs.all().values).union(store?.agents.map(\.id) ?? []) where PushSeeds.get(pc) != nil {
+                leftAtRelay[pc] = base.absoluteString
             }
         }
+        leftAtPCs = Set(store?.agents.map(\.id) ?? [])
+        // From here on nothing that still arrives can be read or shown.
         PushPairs.clear()
         PushBoxKey.delete()
         defaults.removeObject(forKey: "push.synced")
+        await cleanUp()
         working = false
         status = nil
     }
@@ -218,6 +300,7 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
     /// Registers this iPhone with the relay and every paired PC, and forgets PCs that were unpaired. Skipped when
     /// nothing changed since the last time (the same token, relay and PCs, under a day ago).
     func sync(force: Bool) async {
+        if !working, !leftAtRelay.isEmpty || (!on && !leftAtPCs.isEmpty) { await cleanUp() }
         guard on, let token, let store, let base = RelayURL.check(relay), let box = PushBoxKey.loadOrCreate() else { return }
         guard !working else {
             again = true
@@ -225,7 +308,9 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
         }
         let voip = AgentCallCenter.shared.token
         let pcs = store.agents.map(\.id).sorted()
-        let stamp = ([token, voip ?? "-", base.absoluteString] + pcs).joined(separator: ",")
+        let extra = enabledKinds
+        PushPairs.saveKinds(extra)
+        let stamp = ([token, voip ?? "-", base.absoluteString, extra.joined(separator: "|")] + pcs).joined(separator: ",")
         if !force, defaults.string(forKey: "push.synced") == stamp,
            Date().timeIntervalSince1970 - defaults.double(forKey: "push.syncedAt") < 86400 { return }
         working = true
@@ -241,17 +326,22 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
         var problems: [String] = []
         // PCs removed from this iPhone: their relay address goes.
         for (to, pc) in pairs where !pcs.contains(pc) {
-            if let k = PushSeeds.get(pc) { try? await RelayClient(base: base, key: k).unregister() }
-            PushSeeds.delete(pc)
+            if PushSeeds.get(pc) != nil { leftAtRelay[pc] = base.absoluteString }
             pairs[to] = nil
         }
+        await cleanUp()
         for a in store.agents {
             guard let k = PushSeeds.loadOrCreate(a.id) else { problems.append("\(a.name): the keychain refused the key"); continue }
             do {
                 try await RelayClient(base: base, key: k).register(token: token, voip: voip, env: env)
+                if leftAtRelay[a.id] == base.absoluteString { leftAtRelay[a.id] = nil }
+                leftAtPCs.remove(a.id)
                 let r = try await store.client(a).putPush(PushRegisterRequest(relay: base.absoluteString, key: Base64URL.encode(k.rawRepresentation),
-                                                                              box: Base64URL.encode(box.publicKey.rawRepresentation)))
+                                                                              box: Base64URL.encode(box.publicKey.rawRepresentation), kinds: extra))
                 pairs[r.to] = a.id
+                if !extra.isEmpty && r.extraKinds != true {
+                    problems.append("Update Orbithread on \(a.name) for the new alerts.")
+                }
                 if r.on == false { problems.append("Turn on iPhone push in Orbithread on \(a.name) (Settings → Labs)") }
             } catch let e as APIError where e.status == 409 {
                 problems.append("Turn on iPhone push in Orbithread on \(a.name) (Settings → Labs)")
@@ -272,7 +362,12 @@ final class PushCenter: NSObject, ObservableObject, UNUserNotificationCenterDele
     /// While Orbit is open its own inbox shows what PCs send; a push still shows, and a ring plays.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         // Turn Orbit off: a push that still arrives (its relay didn't hear the unregister) shows nothing while open.
-        OrbitOff.isOff ? [] : [.banner, .list, .sound]
+        guard !OrbitOff.isOff else { return [] }
+        if let m = PushBox.opened(userInfo: notification.request.content.userInfo), ExtraPush(rawValue: m.k) != nil {
+            if !PushPairs.allows(m) || notification.request.content.interruptionLevel == .passive { return [] }
+            if await store?.inbox.history.has(m.id) == true { return [] }
+        }
+        return [.banner, .list, .sound]
     }
 
     /// An answer button or Reply: the answer goes to the PC that asked (iOS keeps Orbit running until it is sent), and

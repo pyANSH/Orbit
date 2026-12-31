@@ -10,7 +10,24 @@ struct ClipSync: Equatable {
     /// The pasteboard type password managers mark a secret with (nspasteboard.org): never sent.
     static let concealedType = "org.nspasteboard.ConcealedType"
 
-    /// The hash of the last text received or sent.
+    /// Marks a clip that comes from another Apple device: reading it waits for that device.
+    static let remoteType = "com.apple.is-remote-clipboard"
+
+    /// Whether iOS asked the person before a read that took `waited`. Nobody answers in under 0.4 s. Nil for a clip
+    /// from another Apple device, where the time says nothing.
+    static func asked(waited: Duration, types: [String]) -> Bool? {
+        types.contains(remoteType) ? nil : waited > .milliseconds(400)
+    }
+
+    /// The last picture's PNG digest shares the text slot. A received picture also records the pasteboard
+    /// change count, in case iOS re-encodes it.
+    mutating func shouldSendPicture(_ digest: String, changeCount: Int) -> Bool {
+        guard changeCount == lastChange, digest != lastHash else { return false }
+        lastHash = digest
+        return true
+    }
+
+    /// The hash of the last text or picture received or sent.
     private(set) var lastHash: String?
     /// The pasteboard's change count when Orbit last looked (nil: never, so the first look only records it).
     private(set) var lastChange: Int?
@@ -37,7 +54,7 @@ struct ClipSync: Equatable {
         return true
     }
 
-    /// A device's automatic clip was put on this iPhone's clipboard (at `changeCount`): not sent back.
+    /// A text from a device was put on this iPhone's clipboard (at `changeCount`), by itself or with Copy: not sent back.
     mutating func received(hash: String, changeCount: Int) {
         lastHash = hash
         lastChange = changeCount

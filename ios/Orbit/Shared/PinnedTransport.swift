@@ -7,11 +7,11 @@ import Security
 // home network with the PC's pinned key (docs/PROTOCOL.md 20.1), or over Tailscale.
 
 enum PCRoute {
-    /// A client for the PC's home network address: nil when its key isn't known or this iPhone isn't on a network
-    /// with one of its addresses.
-    static func home(_ a: PairedAgent, token: String?, links: LanLinks?, nets: [Lan.Net] = Lan.currentNets()) -> AgentClient? {
-        guard let l = links, l.usable, let pin = l.pin, let port = l.port, let ip = Lan.reachable(l.ips, nets).first else { return nil }
-        return home(ip: ip, port: port, pin: pin, token: token, name: a.name)
+    /// Clients for the PC's home network addresses, the one it last answered on first: none when its key isn't known
+    /// or this iPhone isn't on a network with one of them.
+    static func homes(_ a: PairedAgent, token: String?, links: LanLinks?, nets: [Lan.Net] = Lan.currentNets()) -> [AgentClient] {
+        guard let l = links, l.usable, let pin = l.pin, let port = l.port else { return [] }
+        return Lan.reachable(l.inOrder, nets).map { home(ip: $0, port: port, pin: pin, token: token, name: a.name) }
     }
 
     static func home(ip: String, port: Int, pin: String, token: String?, name: String) -> AgentClient {
@@ -23,8 +23,7 @@ enum PCRoute {
 
     /// The ways to this PC that can be tried now, the home network first. `links` nil: Home network is off.
     static func ways(_ a: PairedAgent, token: String?, links: LanLinks?) -> [AgentClient] {
-        var out: [AgentClient] = []
-        if let c = home(a, token: token, links: links) { out.append(c) }
+        var out = homes(a, token: token, links: links)
         if Tailnet.isTailnet(a.host), Interfaces.tailscaleUp() {
             out.append(AgentClient(host: a.host, port: a.port, token: token, name: a.name))
         }
@@ -57,32 +56,37 @@ enum PCRoute {
 /// URLSession writes only after the handshake, so it never reaches a device without that key.
 struct PinnedTransport: PinnedHTTPTransport {
     let pin: String
+    /// Waits as long as PromptTransport does.
+    var prompt = false
+
+    var forPrompt: HTTPTransport { PinnedTransport(pin: pin, prompt: true) }
 
     func send(_ req: URLRequest) async throws -> (Int, Data) {
-        let (data, resp) = try await PinnedSessions.shared.session(for: pin).data(for: req)
+        let (data, resp) = try await PinnedSessions.shared.session(for: pin, prompt: prompt).data(for: req)
         return ((resp as? HTTPURLResponse)?.statusCode ?? 0, data)
     }
 }
 
-/// One URLSession per pin (each PC has its own key), kept for the app's life.
+/// One URLSession per pin (each PC has its own key), and one more for its prompts, kept for the app's life.
 final class PinnedSessions: @unchecked Sendable {
     static let shared = PinnedSessions()
     private let lock = NSLock()
     private var sessions: [String: URLSession] = [:]
 
-    func session(for pin: String) -> URLSession {
+    func session(for pin: String, prompt: Bool = false) -> URLSession {
+        let key = prompt ? pin + "|prompt" : pin
         lock.lock()
         defer { lock.unlock() }
-        if let s = sessions[pin] { return s }
+        if let s = sessions[key] { return s }
         let c = URLSessionConfiguration.ephemeral
-        c.timeoutIntervalForRequest = 8
-        c.timeoutIntervalForResource = 20
+        c.timeoutIntervalForRequest = prompt ? 50 : 8
+        c.timeoutIntervalForResource = prompt ? 60 : 20
         c.waitsForConnectivity = false
         c.httpShouldSetCookies = false
         c.urlCache = nil
         c.tlsMinimumSupportedProtocolVersion = .TLSv13
         let s = URLSession(configuration: c, delegate: PinCheck(pin: pin), delegateQueue: nil)
-        sessions[pin] = s
+        sessions[key] = s
         return s
     }
 }

@@ -14,7 +14,7 @@
 
 <div class="ar" class:off={c.off} data-card data-id={d.id}>
   <button type="button" class="open press" onclick={() => openDevice(d.id)} aria-label={`${c.label}. Open controls`}>
-    <OrbitRing ring={c.ring} icon={c.icon} size={28} state={c.state} key={d.id} />
+    <OrbitRing ring={c.ring} icon={c.icon} pic={c.pic} size={36} state={c.state} key={d.id} />
     <span class="tx">
       <span class="name">{c.name}</span>
       <span class="meta" class:warn={c.warn}>{c.meta}</span>

@@ -3,27 +3,102 @@
 What changed in each Orbithread release (called Orbit up to 5.1.7). The same highlights show in the apps under **What's new**
 (`agent/web/ui/src/lib/shared/releases.json`); [docs/FEATURES.md](docs/FEATURES.md) lists everything Orbithread does.
 
-## Unreleased
+## 5.3.1
 
 Home: smart lights and plugs, cameras that record when something moves, and routines for them. It is off until
 you turn it on in Settings → Features. Your PC talks to the devices; your phone gets everything through your PC.
 
 ### What you will notice
 
+- **The iPhone app has a new layout, in iOS 26's Liquid Glass.** Four tabs: Devices, Inbox, Notes and Search. A PC's
+  page shows its state first, with its controls in a sheet that pulls up, and what a PC plays stays above the tab bar.
+  Inbox keeps what your PCs sent for 30 days, on the iPhone only. Search runs actions too: type “lock” and a PC's name.
+  The six Home looks are gone from the iPhone; you can still reorder and hide devices. It needs iOS 26.1.
+- **The iPhone app catches up with Android.** Most of what only the Android app could do now works on the iPhone too:
+  - **Notes** work without a PC: read, search and edit them anywhere, and your edits go to a PC when one answers. When a
+    note changed in both places, both versions stay. Tick checklists, format with a bar over the keyboard, add photos
+    and files, import folders and ZIP files, share into a note from any app, and open databases and Bases to read.
+  - **Meetings**: record one on the iPhone with marks and photos. It is sent to the PC you choose, which writes the notes.
+    It keeps recording when you leave Orbithread, lock the iPhone or change headphones, and goes on after a call.
+  - **AI agents**: read their sessions with steps, changed files and output, and write to one, continue it or stop it once
+    the PC allows it. Questions in a form are answered together, with one Send.
+  - **Home**: live cameras with pan and zoom, recorded clips, colour and cover sliders, and routines you can switch, make
+    and change. "I'm home" and "I left" are Shortcuts actions for your own automations.
+  - **Outside the app**: Siri, Shortcuts and Action button actions, Control Center controls, widgets where you choose the
+    PC and the buttons, battery on the lock screen, and your own shortcuts on the Devices tab and the app icon.
+  - **The widgets Android has**: Now playing, Clock and devices, Ticker, Find, Battery rings and Battery bars are new. PC
+    power shows a running timer with Cancel, and Wake for a PC that is off; PC volume has a dial and a small size;
+    Accessories covers every PC; Devices has a button for each device; Shortcuts runs actions and scenes straight on the
+    PC. Every small size also shows in StandBy, on an iPhone that charges on its side.
+  - **On a PC's page**: choose where its sound plays, seek in a song, listen to the PC on the iPhone, take a screenshot,
+    float its screen over other apps, shut it down later, and Undo for five seconds after Shut down or Restart.
+  - **Pictures you copy** on a PC or the iPhone arrive on the other while Orbithread is open. PC screenshots can be saved to
+    Photos; that is off until you turn it on. This needs this version on the PC too.
+  - **Face ID before chosen actions**: Settings → *Action lock*. Off until you choose some.
+  - With *Notifications while closed*, device alerts, left-behind alerts and news from agents, jobs and downloads can come
+    too, each with its own switch. They need this version on the PC.
+  - Text shared from another app arrives as a message, and you can name your iPhone.
+  - With Clipboard sync on, the Devices tab notices when iOS asks before each paste and opens the setting that stops it.
+  - Buttons have an outline, so they stand out from a card in the colours of your wallpaper. The Devices tab and a PC's page
+    do less work while you scroll.
+- **Your devices look like themselves on the iPhone.** Each PC is drawn as what it is (a laptop, a gaming laptop, a tower, an
+  all-in-one, a mini PC or a server) with its wallpaper on the screen. Pick another drawing or your own photo on its page or in its
+  Settings, or ask an AI agent on that PC to set one. The wallpaper goes only to devices paired with that PC. To stop
+  that, turn off Settings → General → *Show this PC's wallpaper on your other devices* there.
+- **Accessories have pictures too.** AirPods Max, AirPods Pro, a mouse, a keyboard and others each have their
+  own drawing, side by side under their PC with name and battery. Those not connected wait behind one row. Choose
+  another drawing or your own photo on an accessory's page, on the PC or the iPhone; both show it. Phones and tablets
+  can have your photo too, and an AI agent on your PC can set any of them.
+- **Sharp album covers.** The Mac and Windows island and the dashboard show the cover in full. To send it to your phone and
+  other PCs too, turn on Settings → General → *Send full-size album covers to your other devices* on the PC that plays.
+- **Your iPhone no longer lists itself.** With Tailscale on, a PC it talked to over the home network showed it a second time.
 - **Orbit is now called Orbithread.** The apps, the installers and the downloads have the new name. Install it over
   what you have: your pairings, permissions, notes and settings stay. The `orbit` command, the wake word
   (“Orbit, pause”), your data folders and `Orbit.exe` / `Orbit.app` on your PC or Mac keep their names, so your
   agents' settings and your shortcuts keep working.
+- **Control your PC from your iPhone, made over.** The screen turns to landscape, with a Rotate button that also works
+  when rotation is locked. The pointer is precise when your finger is slow and crosses the screen when it is fast, a long
+  drag goes on with a second finger, and scrolling is smooth and glides. Change the speeds under More → *Control settings*.
+  The keyboard takes any language, swipe typing, dictation and a keyboard connected to the iPhone, and has a Mac's own
+  keys when you control a Mac. Share one window instead of the whole screen, answer admin prompts with Admin mode, and
+  come back within a minute without your PC asking again. The PC's page then shows the last picture of its screen. Smooth scrolling needs this version on the PC too.
 - **Your phone or laptop is your PC's webcam.** A Teams, Meet or Zoom call on your Windows PC can show your phone's
   camera (*Use as PC webcam* in the Android app) or your Windows laptop's camera (*Use this PC's camera on …*, also in the
   toolbar while you control that PC), over your home network or Tailscale. Pick “OBS Virtual Camera” in the call app.
   It needs OBS Studio installed on that PC; OBS doesn't have to run.
+- **A glass shell for Windows.** Settings → *Glass shell* puts Orbithread's own glass in place of the Windows taskbar,
+  notification centre and quick actions, in one of four styles: A Float, B Bar and island, C Rail and sidecar, or
+  D Nothing, then the hub. B is three tabs that hang from the top edge without a gap (your apps, the island, status), with your
+  windows' title bars between them. At rest the shell is a small handle at the screen's edge: point at it and the style comes in over
+  your windows, which keep the whole screen. *When you are not using it* can keep it always shown, small until you point at
+  it, or show nothing at all. It has your apps, Windows, phone and agent notifications, what plays, and the quick switches.
+  Its settings say how soon and how smoothly it opens on this PC. While the graphics card is too slow or too busy for the
+  blur behind the glass, the shell goes without it and tries again later; *Lighter glass* always leaves it away.
+  It hides for full-screen apps and with Ctrl+Alt+Shift+H. Explorer keeps running, so Windows' shortcuts keep working,
+  and the taskbar comes back when you turn the shell off or quit Orbithread. Off until you choose a style; not on
+  Windows on ARM.
+  - **Keys.** With *Use the Win key and Alt+Tab* on, as it is from the start, Win opens the launcher (in D the hub, where Alt+Tab goes
+    through the windows), Win+A the quick actions, Win+N the notifications and Win+Tab all open windows. Win+1 to 9 and 0 go to the first ten apps of the dock, with Shift
+    to a new window; hold Win to see the numbers. Turn it off and these keys are Windows' again; all other shortcuts always are.
+  - **Quick actions** on a panel that nothing shines through, with the volume and the brightness in numbers. Wi-Fi, Bluetooth and sound have a page: connect to a network Windows knows, see your Bluetooth
+    devices, choose where sound plays. Mobile hotspot is a switch (not in the Microsoft Store version). New networks, pairing, airplane mode, night light, energy
+    saver, project, cast and accessibility open Windows' own page or menu.
+  - **Other programs' icons**, such as Tailscale, Discord and Steam, have a small panel of their own on Windows 11, five in a row. Those Windows
+    keeps behind its arrow can only be clicked in the real taskbar: *Windows taskbar* in that panel shows it while you
+    point at it.
+  - **Also:** a calendar month under the clock, *New window* and *Close window* on an app's right click, a mark on an app
+    that asks for attention, and a click that fails says why. So does the shell when Windows doesn't take its taskbar back.
 - **Cider on your Mac's island.** Songs played in Cider show with their cover, and pausing, skipping and seeking in
   Cider shows at once. Press *Connect* in Settings → Island and allow Orbithread in Cider to control it from the
   island, your phone and your other PCs. It needs Cider 4 or newer.
-- **Heavy work on your strongest PC.** Dictation, meetings and Claude's prompts can run on another of your PCs: one you
-  pick, or *Automatic*, which takes the strongest one that is free. Off until you choose it in Settings → Voice → *Heavy
-  work runs on* and allow it on the other PC (*Do heavy work for this device*). It goes over your home network or
+- **Agents' messages find the computer you're using.** Notifications, alerts, questions and reports from AI agents show on
+  the computer you used last, a laptop as well as a PC, and on your phones as before; the others stay quiet. When you
+  haven't touched any computer for 10 minutes, they go to your phones only. A question comes with
+  its answers: press one on the computer you're at. Update Orbithread on all your computers for it.
+- **One Processing device for all heavy work.** Dictation, meetings, Claude's prompts, agents' jobs and recordings from
+  your phone can run on another of your computers, a PC or a laptop: one you pick, or *Auto*, which takes the strongest
+  one that is free. Off until you choose it in Settings → *Processing device*, where *Advanced* lets each of them go its
+  own way, and allow it on the other PC (*Do heavy work for this device*). It goes over your home network or
   Tailscale only, the other PC keeps neither sound nor text, and when it can't be reached your PC does the work itself.
   Text for Claude still goes to Anthropic, whichever PC runs it; *Keep Claude out* stops that.
 - **Two Windows PCs: who may do what, and who does the work, in one place.** The other PC's page has *Permissions and
@@ -82,7 +157,7 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
   Orbithread still reach you.
 - **An agent's questions in one form.** When an agent has several open questions, Orbithread shows them together:
   each question with its own answer buttons (and a box to type your own), sent with one **Send**. The dashboard and
-  the Android app show the whole form; the island's card opens it. Older apps and the iPhone show the first question
+  the phone apps show the whole form; the island's card opens it. Older apps show the first question
   and say where to answer the rest.
 - **Meetings that turn into work.** On the Meetings page, **Add a recording** turns an audio or video file into a
   meeting with its transcript and notes. **Start a test session** (or "Orbit, start testing") records you while you
@@ -248,10 +323,20 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 
 ### Fixed
 
+- **iPhone: Remote control and the basic screen stream work.** The iPhone couldn't read that stream and said
+  "Unexpected stream". PCs without video, Admin mode and Remote control use it.
+- **Remote control no longer leaves a mouse button or key pressed on your PC** when the connection drops in the middle of
+  a drag. Two taps on a Mac are a double click there. A window sized to your phone goes back to its old size as soon as
+  you view something else.
+- **iPhone: nothing gets lost when a connection drops or the app closes.** Unsaved note edits, screenshots waiting to
+  go to a PC, files still coming and what your PCs sent stay until they are done. A scene that failed says so, one that
+  now shuts a PC down asks first, the remote screen moves between home Wi-Fi and Tailscale, and copying something a PC
+  sent no longer sends it back.
 - **A test report's Tasks tick themselves as the work gets done.** The agent ticks each task of the note's
   "## Tasks" list as soon as it's done (`meeting_job_update` `tasks`), a task is ticked when every issue it names is
   fixed or skipped, and **Mark done** ticks them all. Only the box changes, so your own edits to the note stay. The
   agent's steps now say to report as it goes and always end with a final done or partial update.
+- **No scrollbar over another PC's screen.** The screen viewer showed one on its right edge. It still pans.
 - **Home header in a narrow window.** When the row of buttons doesn't fit beside the PC's name and "Live", it goes
   under them starting at the left, not pushed to the right.
 - **Meetings list: a meeting's length no longer runs over "Recording now".** "under a minute" was wider than its

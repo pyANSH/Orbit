@@ -5,6 +5,7 @@
 import { away } from './away.svelte'; // 5.1: a phone not at home while away is off
 import { batteryState, own } from './core';
 import { ACT, FIND_HUB_URL, actLabel, can, canMirror, canSend, hostLabel, isAcc, isFindHub, isSelf, kindIcon, leftBehind, metaLine, nameOf, pendingText, primaryOf, spotMap } from './devices';
+import { picOf } from './devicelook';
 import { NOT_HOME, NOT_HOME_WHY, notAtHome } from './homefirst';
 import { ringOf } from './ring';
 import { countLine, countOf, someOff } from './setupbar';
@@ -49,6 +50,8 @@ export function deviceCell(get: () => Device) {
     get phone() { return phone; },
     get canRing() { return can(d, 'ring', selfId()); },
     get icon() { return kindIcon(d); },
+    /** its picture or drawing, shown instead of the icon ('' = the icon) */
+    get pic() { return picOf(d); },
     get self() { return self; },
     get acc() { return acc; },
     get findHub() { return fh; },

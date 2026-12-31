@@ -25,10 +25,13 @@
   import CommandsSettings from './CommandsSettings.svelte'; // Commands: saved commands a phone can run (PROTOCOL 57)
   import VoiceSettings from './VoiceSettings.svelte'; // voice commands (PROTOCOL 49)
   import MeetingSettings from './MeetingSettings.svelte';
+  import ProcessingDevice from './ProcessingDevice.svelte'; // where heavy work runs (PROTOCOL 61)
   import FilesSettings from './FilesSettings.svelte'; // where files are saved
   import KeySettings from './KeySettings.svelte'; // every keyboard shortcut
+  import PcLook from './PcLook.svelte'; // how this computer looks on other devices
   import MiscSettings from './MiscSettings.svelte'; // Do Not Disturb, quiet hours
   import OwnCommands from './OwnCommands.svelte'; // your own commands for quick search and voice
+  import GlassShell from './GlassShell.svelte'; // the glass shell in place of the Windows taskbar (docs/SHELL.md)
   import SettingsFile from './SettingsFile.svelte'; // every setting as JSON
   import HomeLook from './homepage/HomeLook.svelte'; // how Home looks and what is on it
   import PermsSettings from './PermsSettings.svelte'; // every permission of every paired device, OS permissions
@@ -333,11 +336,13 @@
   });
 
   // a row of a part that is off opens its feature's page at the part's switch (lib/settings.ts offPlace)
+  let goal = $state(''); // the row asked for, for a page that keeps some folded away (ProcessingDevice)
   function go(id: string, anchor = '') {
     const it = anchor ? allItems.find((i) => i.anchor === anchor) : undefined;
     if (it && itemOff(it, off)) ({ page: id, anchor } = offPlace(it.feat!, here));
     const from = cat;
     cat = id;
+    goal = anchor;
     tick().then(async () => {
       applyNow();
       let el = anchor && anchor !== id ? document.getElementById(`s-${anchor}`) : null;
@@ -562,6 +567,7 @@
   {#if k === 'general'}{@render general()}
   {:else if k === 'quickSearch'}{@render quickSearch()}
   {:else if k === 'look'}{@render look()}
+  {:else if k === 'GlassShell'}<GlassShell />
   {:else if k === 'privacy'}{@render privacy()}
   {:else if k === 'SaverSettings'}<SaverSettings /><!-- Orbit power saver (PROTOCOL 18) -->
   {:else if k === 'lock'}{@render lock()}
@@ -581,6 +587,7 @@
   {:else if k === 'NotesSettings'}<NotesSettings />
   {:else if k === 'AgentSettings'}<AgentSettings />
   {:else if k === 'connections'}{@render connections()}
+  {:else if k === 'ProcessingDevice'}<ProcessingDevice {goal} />
   {:else if k === 'VoiceSettings'}<VoiceSettings /><!-- voice commands (PROTOCOL 49) -->
   {:else if k === 'MeetingSettings'}<MeetingSettings />
   {:else if k === 'CodingSettings'}<CodingSettings /><!-- Coding mode (PROTOCOL 53) -->
@@ -628,6 +635,7 @@
     <div class="row" id="s-setup"><span class="grow">Setup<small>Your home network, permissions and your phone, on two pages.</small></span>
       <button type="button" class="btn sm press" onclick={() => openSheet('onboarding')}><Icon name="list_checks" size={14} />Run setup again</button></div>
   </div>
+  <PcLook {cfg} {put} />
 {/snippet}
 
 {#snippet quickLine()}

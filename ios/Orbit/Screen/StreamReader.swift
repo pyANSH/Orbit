@@ -15,6 +15,7 @@ final class StreamReader: NSObject, URLSessionDataDelegate, @unchecked Sendable 
     private var session: URLSession?
     private var status = 0
     private var cancelled = false
+    private let onResponse: ((HTTPURLResponse) -> Void)?
     private let onData: (Data) -> Bool
     private let onEnd: (End) -> Void
     /// The PC's pinned key when the stream goes over the home network (HOMEFIRST); nil over Tailscale.
@@ -23,7 +24,9 @@ final class StreamReader: NSObject, URLSessionDataDelegate, @unchecked Sendable 
     /// idle: seconds without a byte before the stream counts as lost (the video stream sends a keep-alive every
     /// 2 s; an MJPEG stream sends nothing while the screen stands still).
     /// onData returns false when the bytes aren't a stream it can read: reading stops there (onEnd isn't called).
-    init(request: URLRequest, pin: String? = nil, idle: TimeInterval, onData: @escaping (Data) -> Bool, onEnd: @escaping (End) -> Void) {
+    init(request: URLRequest, pin: String? = nil, idle: TimeInterval,
+         onResponse: ((HTTPURLResponse) -> Void)? = nil, onData: @escaping (Data) -> Bool, onEnd: @escaping (End) -> Void) {
+        self.onResponse = onResponse
         self.onData = onData
         self.onEnd = onEnd
         self.pin = pin
@@ -67,6 +70,15 @@ final class StreamReader: NSObject, URLSessionDataDelegate, @unchecked Sendable 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
                     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
         status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 200, let http = response as? HTTPURLResponse, !isCancelled { onResponse?(http) }
+        // URLSession takes a multipart/x-mixed-replace body apart by itself: a response like this one for each part, then
+        // only the part's bytes. The parser reads the stream as the PC sends it, so the part gets its header back.
+        if status == 200, response.mimeType?.hasPrefix("image/") == true, !isCancelled,
+           !onData(Data("--frame\r\nContent-Length: \(response.expectedContentLength)\r\n\r\n".utf8)) {
+            completionHandler(.cancel)
+            cancel()
+            return
+        }
         completionHandler(status == 200 ? .allow : .cancel)
     }
 

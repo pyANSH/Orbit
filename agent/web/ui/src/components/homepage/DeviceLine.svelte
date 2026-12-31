@@ -14,7 +14,7 @@
 <ul class="ln" aria-labelledby="dev-h">
   {#each hosts as h (h.d.id)}
     <li><Bubble d={h.d} size={34} label="beside" /></li>
-    {#each h.kids as k (k.id)}<li class="kid"><Bubble d={k} size={26} label="beside" /></li>{/each}
+    {#each h.kids as k (k.id)}<li class="kid"><Bubble d={k} size={32} label="beside" /></li>{/each}
   {/each}
 </ul>
 

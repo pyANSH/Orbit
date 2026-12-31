@@ -97,13 +97,25 @@ enum PushPairs {
         return s
     }
 
-    static func remember(_ key: String) {
-        if let d = try? JSONEncoder().encode(PushRules.remember(key, in: seen())) { PushKeychain.set(d, for: seenAccount) }
+    static func saveKinds(_ kinds: [String]) {
+        if let data = try? JSONEncoder().encode(kinds) { PushKeychain.set(data, for: "kinds") }
+    }
+
+    static func allows(_ m: PushMessage) -> Bool {
+        guard ExtraPush(rawValue: m.k) != nil else { return true }
+        guard let data = PushKeychain.get("kinds"), let kinds = try? JSONDecoder().decode([String].self, from: data) else { return false }
+        return kinds.contains(m.k)
+    }
+
+    static func remember(_ keys: [String]) {
+        let list = keys.reduce(seen()) { PushRules.remember($1, in: $0) }
+        if let d = try? JSONEncoder().encode(list) { PushKeychain.set(d, for: seenAccount) }
     }
 
     static func clear() {
         PushKeychain.delete(pairsAccount)
         PushKeychain.delete(seenAccount)
+        PushKeychain.delete("kinds")
     }
 }
 
@@ -136,8 +148,8 @@ enum PushBox {
 
     /// The pushed message, checked (PROTOCOL 44.5), or nil: then the placeholder stays and opening Orbit shows it.
     static func message(userInfo: [AnyHashable: Any], now: Date = Date()) -> PushMessage? {
-        guard let r = read(userInfo), PushRules.accept(r.m, pairPC: r.pairPC, now: now, seen: PushPairs.seen()) else { return nil }
-        PushPairs.remember(r.m.seenKey)
+        guard let r = read(userInfo), PushPairs.allows(r.m), PushRules.accept(r.m, pairPC: r.pairPC, now: now, seen: PushPairs.seen()) else { return nil }
+        PushPairs.remember([r.m.seenKey])
         return r.m
     }
 

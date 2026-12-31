@@ -16,7 +16,7 @@
 
 <div class="bb l-{label}" class:off={c.off} class:drop={c.drop} class:warn={c.warn} data-card data-id={d.id} role="group" aria-label={c.name} ondragover={c.over} ondragleave={c.leave} ondrop={c.dropped}>
   <button type="button" class="open press" onclick={() => openDevice(d.id)} aria-label={`${c.label}. Open controls`} title={label === 'none' ? `${c.name} · ${c.meta}` : undefined}>
-    <OrbitRing ring={c.ring} icon={c.icon} {size} {hero} state={c.state} key={d.id} />
+    <OrbitRing ring={c.ring} icon={c.icon} pic={c.pic} {size} {hero} state={c.state} key={d.id} />
     {#if label !== 'none'}
       <span class="tx">
         <span class="name">{c.name}</span>

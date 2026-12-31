@@ -6,65 +6,75 @@ import SwiftUI
 /// network: finding the PC on the Wi-Fi needs UDP broadcast, which iOS allows only with Apple's multicast entitlement.)
 struct PairView: View {
     @EnvironmentObject var store: Store
+    @Environment(AppRouter.self) private var router
     @Environment(\.dismiss) private var dismiss
     @State private var host = ""
     @State private var code = ""
     @State private var working = false
     @State private var error: String?
     @State private var showScan = false
+    @State private var scanned: PairLink?
+    @FocusState private var field: Field?
+
+    private enum Field { case host, code }
+    private var ready: Bool { !working && !host.isEmpty && !code.isEmpty }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Button { showScan = true } label: {
-                        Label("Scan the QR code", systemImage: "qrcode.viewfinder")
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("On the same Wi-Fi, scan the code under **Add a phone** in Orbithread on your computer. You can also use the iPhone Camera app.")
+                        Button { showScan = true } label: { Label("Scan the QR code", systemImage: "qrcode.viewfinder") }
+                            .buttonStyle(.primary)
                     }
-                } footer: {
-                    Text("On your PC, open Orbithread, then **Add a phone**, and scan its code here or with this iPhone's Camera, on the same Wi-Fi. No account needed.")
+                    .padding(.vertical, 6)
                 }
                 Section {
-                    TextField("Tailscale address or name", text: $host)
+                    TextField("Address (100.x.y.z) or name", text: $host)
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .submitLabel(.next)
+                        .focused($field, equals: .host)
+                        .onSubmit { field = .code }
                     TextField("Pairing code (ABCD-EFGH)", text: $code)
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
-                } header: {
-                    Text("Or, away from home: a Tailscale address")
-                } footer: {
-                    Text("The PC's address (100.x.y.z) or name is in the Tailscale app on this iPhone, under the PC.")
-                }
-                if let error {
-                    Section { Text(error).foregroundStyle(.red).font(.callout) }
-                }
-                Section {
-                    Button {
-                        Task { await lookup() }
-                    } label: {
+                        .submitLabel(.continue)
+                        .focused($field, equals: .code)
+                        .onSubmit { if ready { Task { await lookup() } } }
+                    Button { Task { await lookup() } } label: {
                         HStack {
-                            Text("Continue")
-                            if working { Spacer(); ProgressView() }
+                            Text("Find this PC")
+                            Spacer()
+                            if working { ProgressView() }
                         }
                     }
-                    .disabled(working || host.isEmpty || code.isEmpty)
+                    .disabled(!ready)
+                } header: {
+                    Text("Connect with Tailscale")
+                } footer: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if let error {
+                            Label(error, systemImage: "exclamationmark.circle.fill").foregroundStyle(Palette.danger)
+                        }
+                        Text("The Tailscale app on this iPhone shows the PC’s address and name. The code is under **Add a phone** on the PC.")
+                    }
                 }
             }
+            .panelList()
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Connect to your PC")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
-            .fullScreenCover(isPresented: $showScan) {
+            // The question comes once the scanner has left the screen: iOS can drop a sheet that opens while it closes.
+            .fullScreenCover(isPresented: $showScan, onDismiss: { if let scanned { router.sheet = .confirmPair(scanned) } }) {
                 ScanView { link in
+                    scanned = link
                     showScan = false
-                    dismiss()
-                    Task { @MainActor in
-                        // Let the scanner and this sheet finish closing before the confirmation sheet opens.
-                        try? await Task.sleep(nanoseconds: 700_000_000)
-                        store.pendingLink = link
-                    }
                 }
             }
         }
@@ -75,11 +85,7 @@ struct PairView: View {
         defer { working = false }
         error = nil
         do {
-            let link = try await store.lookup(host: host, code: code)
-            dismiss()
-            // Let this sheet finish closing before the confirmation sheet opens.
-            try? await Task.sleep(nanoseconds: 600_000_000)
-            store.pendingLink = link
+            router.sheet = .confirmPair(try await store.lookup(host: host, code: code))
         } catch {
             self.error = error.localizedDescription
         }
@@ -95,35 +101,45 @@ struct ConfirmPairView: View {
     @State private var error: String?
 
     var body: some View {
-        VStack(spacing: 18) {
-            Image(systemName: "desktopcomputer").font(.system(size: 44)).padding(.top, 28)
-            Text("Pair with \(link.name)?").font(.title2.weight(.semibold)).multilineTextAlignment(.center)
-            Text(link.host.isEmpty ? "\(link.lanIPs.first ?? "") · Home network" : link.host)
-                .font(.body.monospaced()).foregroundStyle(.secondary)
-            if store.agents.contains(where: { $0.id == link.id }) {
-                Text("This iPhone is already paired with \(link.name). Pairing again replaces the old pairing.")
-                    .font(.callout).foregroundStyle(.orange).multilineTextAlignment(.center)
-            }
-            if let error { Text(error).font(.callout).foregroundStyle(.red).multilineTextAlignment(.center) }
-            Spacer()
-            Button {
-                Task {
-                    working = true
-                    defer { working = false }
-                    do { try await store.pair(link); dismiss() } catch { self.error = error.localizedDescription }
+        ScrollView {
+            VStack(spacing: 12) {
+                Image(systemName: "desktopcomputer").font(.largeTitle).accessibilityHidden(true)
+                Text("Pair with \(link.name)?").font(.title2.weight(.semibold))
+                Text(link.host.isEmpty ? "On your home network, at \(link.lanIPs.first ?? "an unknown address")" : "Over Tailscale, at \(link.host)")
+                    .foregroundStyle(Palette.muted)
+                if store.agents.contains(where: { $0.id == link.id }) {
+                    Text("This iPhone is already paired with \(link.name). Pairing again replaces the old pairing.").font(.callout)
                 }
-            } label: {
-                HStack {
-                    if working { ProgressView() }
-                    Text("Pair")
+                if let error {
+                    Label(error, systemImage: "exclamationmark.circle.fill").font(.callout).foregroundStyle(Palette.danger)
                 }
-                .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent).controlSize(.large).disabled(working)
-            Button("Cancel", role: .cancel) { dismiss() }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 24)
+            .padding(.top, 36)
         }
-        .padding(24)
-        .presentationDetents([.medium])
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaBar(edge: .bottom) {
+            VStack(spacing: 4) {
+                Button {
+                    Task {
+                        working = true
+                        defer { working = false }
+                        do { try await store.pair(link); dismiss() } catch { self.error = error.localizedDescription }
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        if working { ProgressView().tint(Tokens.accentText) }
+                        Text("Pair")
+                    }
+                }
+                .buttonStyle(.primary)
+                .disabled(working)
+                Button("Cancel", role: .cancel) { dismiss() }.frame(minHeight: 44)
+            }
+            .padding(.horizontal, 24)
+        }
+        .presentationDetents([.medium, .large])
     }
 }
-

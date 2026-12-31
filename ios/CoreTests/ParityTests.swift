@@ -54,6 +54,12 @@ final class ParityTests: XCTestCase {
 
     // MARK: Clipboard sync
 
+    func testPasteQuestionShowsInHowLongTheReadTook() {
+        XCTAssertEqual(ClipSync.asked(waited: .seconds(2), types: ["public.utf8-plain-text"]), true)
+        XCTAssertEqual(ClipSync.asked(waited: .milliseconds(5), types: ["public.utf8-plain-text"]), false)
+        XCTAssertNil(ClipSync.asked(waited: .seconds(2), types: [ClipSync.remoteType]), "waiting for the other device")
+    }
+
     func testClipSyncSendsOnlyNewTextAndNeverAnEcho() {
         var c = ClipSync()
         XCTAssertFalse(c.changed(5), "the first look only records")
@@ -237,13 +243,35 @@ final class ParityTests: XCTestCase {
     func testScreenshotWatchSendsEachNewOneOnce() async throws {
         let now = Date()
         var w = ScreenshotWatch()
-        let first = w.pick([("old", now.addingTimeInterval(-3600)), ("new", now.addingTimeInterval(-5))], now: now)
-        XCTAssertEqual(first, ["new"], "the first look ever: only under a minute old")
-        XCTAssertEqual(w.pick([("old", now), ("new", now), ("next", now)], now: now), ["next"])
+        let old = now.addingTimeInterval(-3600), new = now.addingTimeInterval(-5)
+        XCTAssertEqual(w.pick([("old", old), ("new", new)], now: now), ["new"], "the first look ever: only under a minute old")
+        w.done("new")
+        w.finished(now)
+        XCTAssertEqual(w.pick([("old", old), ("new", new), ("next", now)], now: now), ["next"])
+        w.done("next")
+        w.finished(now)
         // Back after ten minutes away: what was taken meanwhile goes, once.
         let later = now.addingTimeInterval(600)
         var back = ScreenshotWatch(since: w.since)
         XCTAssertEqual(back.pick([("away", now.addingTimeInterval(300)), ("before", now.addingTimeInterval(-300))], now: later), ["away"])
+        // One that didn't get there is picked again, also after Orbit started again; the one that did isn't.
+        let two: [(id: String, created: Date?)] = [("b", later), ("a", later.addingTimeInterval(-9))]
+        XCTAssertEqual(back.pick(two, now: later), ["a", "b"], "oldest first")
+        back.done("a")
+        var again = try JSONDecoder().decode(ScreenshotWatch.self, from: JSONEncoder().encode(back))
+        XCTAssertEqual(again.pick(two, now: later.addingTimeInterval(3600)), ["b"])
+        // More than ten between two looks: all of them.
+        let many = (0..<25).map { (id: "m\($0)", created: Date?.some(later.addingTimeInterval(Double($0)))) }
+        XCTAssertEqual(again.pick(many, now: later.addingTimeInterval(60)).count, 25)
+        // Switched off, or another PC chosen: what was taken until then never goes.
+        again.skip(to: later.addingTimeInterval(100))
+        XCTAssertEqual(again.pick(two + many, now: later.addingTimeInterval(120)), [])
+        again.finished(later.addingTimeInterval(120))
+        XCTAssertEqual(again.pick(two + many, now: later.addingTimeInterval(130)), [], "finishing a look doesn't go back before it")
+
+        for s in [400, 403, 413, 415] { XCTAssertTrue(ScreenshotWatch.final(s), "\(s)") }
+        for s in [nil, 401, 408, 409, 429, 500, 503, 507] as [Int?] { XCTAssertFalse(ScreenshotWatch.final(s), "\(s ?? 0)") }
+
         let tz = TimeZone(identifier: "UTC")!
         XCTAssertEqual(ScreenshotWatch.name(Date(timeIntervalSince1970: 0), ext: "png", timeZone: tz), "Screenshot 1970-01-01 00.00.00.png")
 
@@ -254,6 +282,35 @@ final class ParityTests: XCTestCase {
     }
 
     // MARK: Camera (PROTOCOL 29)
+
+    func testBacklogKeepsTheRestOfABegunRecord() throws {
+        var b = RecordBacklog(max: 100)
+        let one = CameraLink.record(type: 2, Data(repeating: 1, count: 40)), two = CameraLink.record(type: 2, Data(repeating: 2, count: 32))
+        XCTAssertTrue(b.add(one))
+        XCTAssertTrue(b.add(two))
+        var wire = Data(try XCTUnwrap(b.first).prefix(10))
+        b.wrote(10)
+        XCTAssertFalse(b.add(Data(count: 60)), "over the limit")
+        XCTAssertEqual(b.records.count, 1, "only the begun record's rest stays")
+        XCTAssertEqual(b.bytes, one.count - 10)
+        XCTAssertTrue(b.add(CameraLink.keepAlive))
+        while let f = b.first { wire.append(f); b.wrote(f.count) }
+        XCTAssertEqual(wire, one + CameraLink.keepAlive, "the PC reads whole records")
+        XCTAssertEqual(b.bytes, 0)
+
+        XCTAssertTrue(b.add(two))
+        XCTAssertFalse(b.add(Data(count: 99)))
+        XCTAssertTrue(b.isEmpty, "nothing begun: everything goes")
+    }
+
+    func testStoppingACommandTakesThePCsOk() async throws {
+        let t = FakeTransport([.success((200, #"{"ok":true}"#))])
+        try await client(t).stopCommand("r1abcd")
+        XCTAssertEqual(t.sent.first?.url?.path, "/api/run/runs/r1abcd/stop")
+        XCTAssertTrue(RunCommands.gone(APIError(message: "", kind: .http(404))))
+        XCTAssertFalse(RunCommands.gone(APIError(message: "", kind: .http(503))))
+        XCTAssertFalse(RunCommands.gone(APIError(message: "", kind: .unreachable)))
+    }
 
     func testCameraAskOnlyFromAPairedPCWithATicket() {
         let now = Date()

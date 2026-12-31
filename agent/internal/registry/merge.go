@@ -329,6 +329,10 @@ func build(in input) []model.Device {
 				d.Wake = &w
 			}
 		}
+		if l, ok := in.cfg.Looks[d.ID]; ok && !d.HasOwnLook() { // PROTOCOL 69.1
+			look := l.Look()
+			d.Look = &look
+		}
 		if d.Actions == nil {
 			d.Actions = []string{}
 		}
@@ -444,7 +448,7 @@ func fromStatus(s model.Status) model.Device {
 	n := s.Network
 	d := model.Device{ID: s.ID, Name: orDefault(s.Name, s.Hostname), Kind: orDefault(s.Kind, "pc"), OS: s.OS, Network: &n,
 		Location: s.Location, Actions: slices.Clone(s.Actions), CustomActions: slices.Clone(s.CustomActions),
-		Pending: s.Pending, Upcoming: slices.Clone(s.Upcoming), KeepAwake: s.KeepAwake, PowerSaver: s.PowerSaver, OrbitSaver: s.OrbitSaver, OrbitSaverWhy: s.OrbitSaverWhy, Gaming: s.Gaming, GamingUntil: s.GamingUntil, CodingMode: s.CodingMode, Features: s.Features, Volume: s.Volume, Media: s.Media.Clean(),
+		Pending: s.Pending, Upcoming: slices.Clone(s.Upcoming), KeepAwake: s.KeepAwake, PowerSaver: s.PowerSaver, OrbitSaver: s.OrbitSaver, OrbitSaverWhy: s.OrbitSaverWhy, Gaming: s.Gaming, GamingUntil: s.GamingUntil, CodingMode: s.CodingMode, Features: s.Features, Look: s.Look.Clean(), Volume: s.Volume, Media: s.Media.Clean(),
 		DNDState: cleanDND(s.DNDState)}
 	if s.Battery != nil {
 		b := *s.Battery

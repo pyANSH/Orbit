@@ -40,6 +40,9 @@ final class TransferCenter: ObservableObject {
         var scoped = false
         /// A received file arrived damaged once already.
         var damagedOnce = false
+        /// Receiving: the user chose Save (or it needs none), and when the PC's message came.
+        var approved = false
+        var at = Date()
 
         var fraction: Double { size > 0 ? min(1, Double(done) / Double(size)) : (state == .done ? 1 : 0) }
     }
@@ -67,6 +70,48 @@ final class TransferCenter: ObservableObject {
         guard self.store !== store else { return }
         self.store = store
         cleanParts()
+        restore()
+    }
+
+    /// Files that were still coming, or waiting for Save, when Orbit last ran: the PC told this iPhone only once.
+    private func restore() {
+        let list = UserDefaults.standard.data(forKey: Self.pendingKey).flatMap { try? JSONDecoder().decode([PendingShare].self, from: $0) } ?? []
+        for p in PendingShare.current(list, now: Date()) where !taken.contains(p.share.id) {
+            guard let pc = store?.agent(p.share.via) else { continue }
+            taken.insert(p.share.id)
+            if p.approved, let b = p.share.batch { approvedBatches.insert(b) }
+            jobs.append(Job(id: p.share.id, direction: .receive, pcId: pc.id, pcName: pc.name, name: p.share.name, size: p.share.size,
+                            state: p.approved ? .queued : .waiting, share: p.share, approved: p.approved, at: p.at))
+        }
+        // Folder sends that are over; the rest of one still coming goes into the folder it started.
+        let coming = Set(jobs.compactMap { $0.share?.batch ?? $0.share?.folder })
+        batchFolders = batchFolders.filter { coming.contains($0.key) }
+        pump()
+    }
+
+    private static let pendingKey = "incomingShares"
+    private var saving: Task<Void, Never>?
+
+    private func savePending() {
+        saving?.cancel()
+        saving = nil
+        let list = jobs.compactMap { j -> PendingShare? in
+            guard j.direction == .receive, j.state != .done, let s = j.share else { return nil }
+            return PendingShare(share: s, approved: j.approved, at: j.at)
+        }
+        if list.isEmpty { UserDefaults.standard.removeObject(forKey: Self.pendingKey) } else {
+            UserDefaults.standard.set(try? JSONEncoder().encode(list), forKey: Self.pendingKey)
+        }
+    }
+
+    /// The same in a moment: a folder of many small files finishes several a second.
+    private func savePendingSoon() {
+        guard saving == nil else { return }
+        saving = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard !Task.isCancelled else { return }
+            self?.savePending()
+        }
     }
 
     func jobs(for pcId: String) -> [Job] { jobs.filter { $0.pcId == pcId } }
@@ -88,6 +133,7 @@ final class TransferCenter: ObservableObject {
 
     /// Takes the files PCs sent (Store's inbox) that are new: small ones start, big ones wait for Save.
     func offer(_ shares: [IncomingShare]) {
+        guard shares.contains(where: { !taken.contains($0.id) }) else { return }
         for s in shares where !taken.contains(s.id) {
             taken.insert(s.id)
             let pcName = store?.agent(s.via)?.name ?? s.from
@@ -95,8 +141,9 @@ final class TransferCenter: ObservableObject {
             let big = (s.batch != nil && Transfers.folderNeedsSave(count: s.count, total: s.total)) || s.size > Transfers.autoSaveBytes
             let state: State = !approved && big ? .waiting : .queued
             jobs.append(Job(id: s.id, direction: .receive, pcId: s.via, pcName: pcName, name: s.name, size: s.size,
-                            state: state, share: s))
+                            state: state, share: s, approved: state == .queued))
         }
+        savePending()
         pump()
     }
 
@@ -105,10 +152,17 @@ final class TransferCenter: ObservableObject {
         guard let j = jobs.first(where: { $0.id == id }) else { return }
         if let b = j.share?.batch, Transfers.folderNeedsSave(count: j.share?.count, total: j.share?.total) {
             approvedBatches.insert(b)
-            for i in jobs.indices where jobs[i].share?.batch == b && jobs[i].state == .waiting { jobs[i].state = .queued }
+            for i in jobs.indices where jobs[i].share?.batch == b && jobs[i].state == .waiting {
+                jobs[i].state = .queued
+                jobs[i].approved = true
+            }
         } else {
-            update(id) { $0.state = .queued }
+            update(id) {
+                $0.state = .queued
+                $0.approved = true
+            }
         }
+        savePending()
         pump()
     }
 
@@ -127,6 +181,7 @@ final class TransferCenter: ObservableObject {
             release(j)
         }
         jobs.removeAll { $0.id == id }
+        savePendingSoon()
         pump()
     }
 
@@ -145,6 +200,7 @@ final class TransferCenter: ObservableObject {
             release(j)
             jobs.removeAll { $0.id == id }
         }
+        savePendingSoon()
     }
 
     private func release(_ j: Job) {
@@ -181,7 +237,13 @@ final class TransferCenter: ObservableObject {
 
     private func finish(_ id: String, _ state: State) {
         tasks[id] = nil
+        // Sent: the picked file's access isn't needed any more (a failed one keeps it for Retry).
+        if state == .done, let j = jobs.first(where: { $0.id == id }) {
+            release(j)
+            update(id) { $0.scoped = false }
+        }
         update(id) { $0.state = state }
+        savePendingSoon()
         pump()
     }
 
@@ -218,6 +280,9 @@ final class TransferCenter: ObservableObject {
         if let free, !Transfers.fits(s.size - have, free: free) {
             return finish(id, .failed("Not enough room on this iPhone for \(j.name)."))
         }
+        // Kept from the last start: which way the PC answers isn't known before the first refresh.
+        if !store.checked { await store.refresh(now: true) }
+        guard !Task.isCancelled else { return }
         let client = store.client(pc)
         do {
             try FileManager.default.createDirectory(at: Self.partFolder, withIntermediateDirectories: true)
@@ -225,7 +290,11 @@ final class TransferCenter: ObservableObject {
                 try await client.fileRange(s.fileId, from: from, length: n)
             }, progress: { n in TransferCenter.shared.update(id) { $0.done = n } })
             let want: String?
-            if let sum = s.sha256 { want = sum } else { want = try? await client.fileSHA256(s.fileId) }
+            if let sum = s.sha256 { want = sum } else {
+                do { want = try await client.fileSHA256(s.fileId) } catch let e as APIError where [404, 405].contains(e.status) {
+                    want = nil // an older PC has no checksums; any other failure isn't a checked file, and Retry asks again
+                }
+            }
             if let want, try await Ranged.sha256(of: part) != want {
                 try? FileManager.default.removeItem(at: part)
                 if j.damagedOnce { return finish(id, .failed("\(j.name) arrived damaged twice. Ask for it again.")) }
@@ -237,6 +306,7 @@ final class TransferCenter: ObservableObject {
             }
             let dest = try place(part, s)
             update(id) { $0.file = dest }
+            store.saved(s, path: String(dest.path.dropFirst(Self.saveFolder.path.count + 1)))
             finish(id, .done)
         } catch is CancellationError {
             return
@@ -278,7 +348,7 @@ final class TransferCenter: ObservableObject {
         try fm.moveItem(at: file, to: dir.appendingPathComponent(name))
     }
 
-    /// Throws away partial downloads older than a day, and forgets old folder sends.
+    /// Throws away partial downloads older than a day.
     private func cleanParts() {
         let fm = FileManager.default
         let old = Date().addingTimeInterval(-Transfers.keepPart)
@@ -288,7 +358,6 @@ final class TransferCenter: ObservableObject {
             guard changed.map({ $0 < old }) ?? true else { continue }
             try? fm.removeItem(at: u)
         }
-        if items.isEmpty { batchFolders = [:] }
     }
 }
 

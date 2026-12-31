@@ -25,7 +25,7 @@ var settingForbid = []struct{ prefix, why string }{
 	{"voice.claude.mcp", whyRuns}, {"voice.claude.where", whyPath}, {"voice.claude.distro", whyPath}, {"voice.claude.wslDir", whyPath},
 	{"voice.claude.dir", whyPath}, {"coding.profile.elevate", whyRuns}, {"coding.meter.tuya", whySecret}, {"rules", whyRuns}, {"scenes", whyRuns},
 	{"adb", whyPath}, {"phoneVia", whyPath}, {"vault.dir", whyPath}, {"screenshots.folder", whyPath}, {"filesFolder", whyPath}, {"files.folder", whyPath}, {"home", whySecret},
-	{"voice.work", whyAccess}, {"voice.mic", whyThisPC}, {"island.pos", whyThisPC},
+	{"voice.work", whyAccess}, {"voice.mic", whyThisPC}, {"look", whyThisPC}, {"looks", whyThisPC}, {"island.pos", whyThisPC},
 	// removed in 5.1.8
 	{"control", whyGone}, {"deskClock", whyGone}, {"music", whyGone}, {"features.music", whyGone},
 	// what lets another device see or control this PC
@@ -163,6 +163,25 @@ func dictModel(s *Server, c config.Config, v any) string {
 	return ""
 }
 
+func needsGlass(s *Server, _ config.Config, _ any) string {
+	if s.glassWhyNot() != "" {
+		return "this PC can't do that"
+	}
+	return ""
+}
+
+// needsGlassKeys: what reads the keyboard is turned on by the person at this PC, where the page says so, never by a file.
+// A file may turn it off.
+func needsGlassKeys(s *Server, c config.Config, v any) string {
+	if why := needsGlass(s, c, v); why != "" {
+		return why
+	}
+	if on, _ := v.(bool); on && !c.GlassShell.TakeKeys {
+		return "it reads the keyboard: turn it on in Orbithread"
+	}
+	return ""
+}
+
 func withEmpty(vals []string) []string { return append([]string{""}, vals...) }
 
 const (
@@ -244,6 +263,13 @@ var settingKeys = slices.Concat([]settingKey{
 	setBoolKey("island.listenButtons", "config", "island.listenButtons", "Buttons to listen to and record a meeting are on it.", func(c config.Config) bool { return c.Island.ListenButtonsOn() }),
 	setTextKey("island.answerStay", "config", "island.answerStay", "How long Claude's answer stays: until it's read, or until I close it.", config.AnswerStays, func(c config.Config) string { return cmp.Or(c.Island.AnswerStay, config.AnswerStays[0]) }),
 	setBoolKey("island.inShare", "config", "island.inShare", "It shows in screen shares and recordings: while an app shares this screen, only as a small icon.", func(c config.Config) bool { return c.Island.InShare }),
+
+	// The glass shell in place of Windows' taskbar
+	setTextKey("glassShell.style", "glass", "style", "Windows: Orbithread's glass shell in place of the taskbar: off, float (a dock at the bottom), bar (a bar with the island at the top), rail (apps at the left, a sidecar at the right) or hub (nothing, then one hub).", config.GlassStyles(), func(c config.Config) string { return c.GlassShell.Style }, has(needsGlass)),
+	setTextKey("glassShell.rest", "glass", "rest", "What it shows while nobody uses it: notch (a small handle at its edge), small (a small form that grows when you point at it), always (all of it, over the windows), none (nothing: point at the edge or use a key) or clear (all of it while no window is there, else the notch). The hub has only its handle, which none hides. None of them takes room from the windows.", config.GlassRests(), func(c config.Config) string { return c.GlassShell.Rest }, has(needsGlass)),
+	setBoolKey("glassShell.hideTaskbar", "glass", "hideTaskbar", "While it is on, Windows' own taskbar is hidden.", func(c config.Config) bool { return c.GlassShell.HideTaskbar }, has(needsGlass)),
+	setBoolKey("glassShell.light", "glass", "light", "Lighter glass: a dark tint without blur and without the light under the pointer. It is faster on a weak PC or on battery.", func(c config.Config) bool { return c.GlassShell.Light }, has(needsGlass)),
+	setBoolKey("glassShell.takeKeys", "glass", "takeKeys", "The Win key opens it, and in the style hub it takes Alt+Tab. It reads the keyboard for that. It is on until you turn it off, and then only Orbithread's own settings page turns it on again.", func(c config.Config) bool { return c.GlassShell.TakeKeys }, has(needsGlassKeys)),
 
 	// Notes
 	setBoolKey("notes.sync", "vault", "sync", "Notes are the same on all my PCs.", func(c config.Config) bool { return !c.Vault.SyncOff }),

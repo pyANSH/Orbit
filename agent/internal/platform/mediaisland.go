@@ -47,7 +47,7 @@ type MediaIslandItem struct {
 	Shuffle    bool
 	CanRepeat  bool
 	RepeatMode int    // 0 off, 1 one track, 2 whole queue
-	Art        string // data:image/jpeg|png;base64,… (model.Media.Art); "" = none
+	Art        string // data:image/jpeg|png;base64,… (the cover, or model.Media.Art until it is there); "" = none
 	Start      int64  // changes on every play-start or new track: the island expands for a few seconds
 	Handoff    string // right-click menu item that moves the sound ("Play on this PC", "Play on Pixel"); "" = none (PROTOCOL 29.3)
 	Local      bool   // this PC's own players (a pending press waits pressQuietLocal for them, else pressQuietRemote)
@@ -1924,8 +1924,8 @@ func clamp01(v float64) float64 {
 // ---- album art --------------------------------------------------------------------------------------------
 
 const (
-	maxIslandArt    = 64 << 10 // data URI bytes (model.MaxMediaArt is 32 KB; this is the island's own cap)
-	maxIslandArtDim = 1024     // px per side
+	maxIslandArt    = 384 << 10 // data URI bytes: a cover of CoverBytes (model.MaxMediaArt is 32 KB; this is the island's own cap)
+	maxIslandArtDim = 1024      // px per side
 )
 
 // decodeArt decodes a now-playing data URI (JPEG or PNG only) — size-capped before and after decoding, so a

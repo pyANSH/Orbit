@@ -9,6 +9,25 @@ import XCTest
 
 /// Orbit Notes (Vault, Markdown), files to and from PCs (Transfers, IncomingShare) and the quick actions (QuickMenu).
 final class NotesFilesTests: XCTestCase {
+    func testDraftsOutliveTheApp() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("drafts-\(UUID().uuidString)/d.json")
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let at = Date(timeIntervalSince1970: 1_763_110_800)
+        try NoteDrafts(file: file).put(NoteDraft(path: "a.md", base: "h1", text: "one", at: at))
+        try NoteDrafts(file: file).put(NoteDraft(path: "a.md", base: "h1", text: "two", at: at))
+        try NoteDrafts(file: file).put(NoteDraft(path: "b.md", base: "h2", text: "b", at: at))
+        let d = NoteDrafts(file: file)
+        XCTAssertEqual(d.draft("a.md"), NoteDraft(path: "a.md", base: "h1", text: "two", at: at), "the last text, the first version")
+        d.move(from: "a.md", to: "c.md")
+        XCTAssertNil(d.draft("a.md"))
+        XCTAssertEqual(d.draft("c.md")?.text, "two")
+        d.remove("c.md")
+        XCTAssertNil(d.draft("c.md"))
+        XCTAssertEqual(d.draft("b.md")?.text, "b")
+        XCTAssertEqual(Vault.copyPath("Work/Plan.md", 1), "Work/Plan (iPhone).md")
+        XCTAssertEqual(Vault.copyPath("Work/Plan.md", 2), "Work/Plan (iPhone 2).md")
+    }
+
     // MARK: Vault
 
     func testInboxPathAndCaptureLine() {

@@ -234,10 +234,10 @@ func mediaErr(app *mediaApp, err error) {
 	}
 }
 
-// readArt asks the app for the current track's artwork and makes it a ≤ 96×96 JPEG data URI ("" when none).
-func readArt(app *mediaApp) string {
+// readArt asks the app for the current track's artwork: a MediaInfo with only Art and Cover (empty when none).
+func readArt(app *mediaApp) (n MediaInfo) {
 	if app == nil || app.art == "" && app != &ciderApp {
-		return ""
+		return n
 	}
 	t := time.Now()
 	var raw []byte
@@ -250,16 +250,12 @@ func readArt(app *mediaApp) string {
 	itrace("media.art", app.name, usSince(t), len(raw))
 	if err != nil {
 		log.Printf("media art: %s: %v", app.name, err)
-		return ""
+		return n
 	}
-	if len(raw) == 0 || len(raw) > maxArtIn {
-		return ""
+	if len(raw) > 0 && len(raw) <= maxArtIn {
+		n.setArt(raw)
 	}
-	art, err := ArtDataURI(raw)
-	if err != nil {
-		return ""
-	}
-	return art
+	return n
 }
 
 // ---- the session ----------------------------------------------------------------------------------------------
@@ -272,8 +268,8 @@ var macMedia = struct {
 	read  map[string]*MediaInfo // bundle id → its last reading (nil = no track)
 	cur   *MediaInfo
 	app   *mediaApp
-	artK  string // art cache: the track it belongs to
-	art   string
+	artK  string    // art cache: the track it belongs to
+	art   MediaInfo // its Art and Cover
 	artOK bool
 
 	lastErr map[string]string // bundle id → last logged error
@@ -334,11 +330,11 @@ func NowPlaying(artKey string) (*MediaInfo, error) {
 		n.ArtRead = true
 		if !macMedia.artOK || macMedia.artK != n.Key() {
 			macMedia.artK, macMedia.art, macMedia.artOK = n.Key(), readArt(app), true
-			if app == &ciderApp && macMedia.art == "" {
+			if app == &ciderApp && macMedia.art.Art == "" {
 				macMedia.artOK = false // the download failed: the caller asks again (server/media.go artRetries)
 			}
 		}
-		n.Art = macMedia.art
+		n.Art, n.Cover = macMedia.art.Art, macMedia.art.Cover
 	}
 	return &n, nil
 }

@@ -149,6 +149,7 @@ func (s *Server) agentLocked() *agentMsgs {
 			m.State = "expired"
 			s.agentWakeLocked(m.ID)
 			go s.agentStopRing(m)
+			go s.askClosed(m.ID)
 		}
 	}
 	if n := len(a.list); n > 0 {
@@ -199,6 +200,14 @@ func (s *Server) agentFind(id string) *AgentMsg {
 		}
 	}
 	return nil
+}
+
+// agentStillOpen: question id waits for an answer.
+func (s *Server) agentStillOpen(id string) bool {
+	s.amsg.mu.Lock()
+	defer s.amsg.mu.Unlock()
+	m := s.agentFind(id)
+	return m != nil && m.State == "open"
 }
 
 func cleanText(s string, n int) string {
@@ -440,7 +449,9 @@ func cmpOrStr(a, b string) string {
 
 // agentAnnounce shows a new message: the dashboard (full page for alerts; questions stay on an urgent island card and
 // toast so they don't jump over the user's work), a toast, an island card
-// with the first answers, and with all, an alert on every paired device. A hushed message (m.Quiet) only reaches
+// with the first answers, and with all, an alert on every paired phone. With all, the toast and card show here only
+// when this is the computer in use; when another computer is, the alert goes to it instead, and when none is, to the
+// phones only (computers.go); what the other computer didn't take shows here after all. A hushed message (m.Quiet) only reaches
 // the inbox: the event updates the list and its unread badge, and nothing else is shown anywhere. During Do Not
 // Disturb an alert or a report pops up nowhere here (a question still does): true = that kept it quiet here.
 func (s *Server) agentAnnounce(m *AgentMsg, all bool) (dnd bool) {
@@ -458,27 +469,48 @@ func (s *Server) agentAnnounce(m *AgentMsg, all bool) (dnd bool) {
 	if islandOnly {
 		all = false
 	}
-	if !dnd && !islandOnly {
+	route := agentRoute{here: true}
+	if all {
+		route = s.agentRouteNow()
+	}
+	toast := func() {
+		if dnd || islandOnly {
+			return
+		}
 		title := verb + m.Title
 		if m.Kind == "question" {
 			title = "Urgent · " + title
 		}
 		s.notify(platform.Note{Device: m.Agent, Title: title, Text: text, Args: platform.ToastPrefix + "agent:" + m.ID, Buttons: agentOpenButtons(m)})
 	}
-	// iPhones can't poll while suspended: a question reaches them by push when the user is away from this PC (a
-	// call pushes in agentRing). Off unless Labs → iPhone push is on (iospush.go).
-	if m.Kind == "question" && m.Call == "" && !islandOnly && s.userIdle() >= agentAwayAfter {
-		s.agentPush("question", *m)
-	}
-	if m.Kind != "report" && !dnd {
+	card := func() {
+		if m.Kind == "report" || dnd {
+			return
+		}
 		s.agentCard(m)
 		if m.Kind == "alert" && s.cfg.Get().Agents.FullPage { // off (default): the card (with Open) and the toast are enough
 			s.agentOpen(m.ID)
 		}
 	}
+	if route.here {
+		toast()
+	}
+	// iPhones can't poll while suspended: a question reaches them by push when the user is away from this PC (a
+	// call pushes in agentRing). Off unless Labs → iPhone push is on (iospush.go).
+	if m.Kind == "question" && m.Call == "" && !islandOnly && s.userIdle() >= agentAwayAfter {
+		s.agentPush("question", *m)
+	}
+	if route.here {
+		card()
+	}
 	if all {
-		s.send(s.newMsg(model.MsgAlert, model.MsgToAll, model.AlertBody{Title: agentAlertTitle(m.Agent, verb+m.Title), Text: text,
-			DeviceID: s.cfg.ID(), Open: m.Open}))
+		s.sendToComputer(s.newMsg(model.MsgAlert, model.MsgToAll, model.AlertBody{Title: agentAlertTitle(m.Agent, verb+m.Title), Text: text,
+			DeviceID: s.cfg.ID(), Open: m.Open}), route, s.askFor(m), func() {
+			if m.Kind != "question" || s.agentStillOpen(m.ID) { // answered on a phone meanwhile
+				toast()
+				card()
+			}
+		})
 	}
 	return dnd
 }
@@ -613,7 +645,7 @@ func (s *Server) agentSetAnswers(id, answer string, answers []string, by string)
 	s.agentSaveLocked()
 	out := *m
 	s.amsg.mu.Unlock()
-	s.HideCard("agent:" + id)
+	s.closeCard(id)
 	s.agentStopRing(&out)
 	s.events.PublishPerm("agentmsg", auth.PermNotify, out)
 	s.hookAnswered(out)
@@ -772,7 +804,7 @@ func (s *Server) agentDismiss(w http.ResponseWriter, r *http.Request) {
 	s.agentSaveLocked()
 	out := *m
 	s.amsg.mu.Unlock()
-	s.HideCard("agent:" + id)
+	s.closeCard(id)
 	s.agentStopRing(&out)
 	s.morningSeen([]string{id}, peerOf(r).DeviceID)
 	s.events.PublishPerm("agentmsg", auth.PermNotify, out)
@@ -824,7 +856,7 @@ func (s *Server) agentDeleteAll(w http.ResponseWriter, r *http.Request) {
 	}
 	s.amsg.mu.Unlock()
 	for _, id := range gone {
-		s.HideCard("agent:" + id)
+		s.closeCard(id)
 	}
 	s.events.PublishPerm("agentmsg", auth.PermNotify, nil)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "deleted": len(gone)})
@@ -841,7 +873,7 @@ func (s *Server) agentDelete(w http.ResponseWriter, r *http.Request) {
 		s.agentSaveLocked()
 	}
 	s.amsg.mu.Unlock()
-	s.HideCard("agent:" + id)
+	s.closeCard(id)
 	s.events.PublishPerm("agentmsg", auth.PermNotify, nil)
 	ok(w)
 }

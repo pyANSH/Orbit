@@ -35,12 +35,12 @@ var mcpJobTools = []map[string]any{
 		"Code gets there by git (push first when the command gets the newest code) or is there already.",
 		"inputSchema": schema(map[string]any{}), "annotations": map[string]any{"readOnlyHint": true}},
 	{"name": "pc_job_run", "description": "Run one of the commands pc_jobs lists on another of the user's computers, to keep " +
-		"this one free: on the strongest that has it, or on the one you name. Answers with the output when it ends within " +
+		"this one free: on the one you name, else on the Processing device the user chose in Orbithread's Settings, else on the strongest that has it. Answers with the output when it ends within " +
 		"wait seconds, else with a job id for pc_job_check. The computer may ask the user first. If the connection fails you " +
 		"are told; it is never started again by itself, and you shouldn't either before checking.",
 		"inputSchema": schema(map[string]any{
 			"command": str("The command's name or id, from pc_jobs."),
-			"device":  str("Optional: the computer's name or id. Left out: the strongest one that has the command."),
+			"device":  str("Optional: the computer's name or id. Left out: the user's Processing device when it is one of them, else the strongest one that has the command."),
 			"wait":    map[string]any{"type": "integer", "minimum": 0, "maximum": 50, "default": 30, "description": "Seconds to wait for it to end."},
 		}, "command"),
 		"annotations": map[string]any{"destructiveHint": true}},

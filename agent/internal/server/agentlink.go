@@ -315,7 +315,12 @@ func (s *Server) agentsOn(h http.HandlerFunc) http.HandlerFunc {
 
 // linkRate counts a call of kind against limit per minute; false = 429 written.
 func (s *Server) linkRate(w http.ResponseWriter, r *http.Request, kind string, limit int) bool {
-	kind += ":" + s.callerOf(r).ext // each caller has its own budget: an agent machine can't use up this PC's (PROTOCOL 46)
+	// each caller has its own budget: an agent machine can't use up this PC's (PROTOCOL 46)
+	return s.rateKey(w, kind+":"+s.callerOf(r).ext, limit)
+}
+
+// rateKey counts a call under key against limit per minute; false = 429 written.
+func (s *Server) rateKey(w http.ResponseWriter, kind string, limit int) bool {
 	now := s.opt.Now()
 	x := s.link()
 	x.mu.Lock()
@@ -479,7 +484,8 @@ func (s *Server) linkMe(w http.ResponseWriter, r *http.Request) {
 var linkNotifRe = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,64}$`)
 
 // linkNotify: POST /api/x/v1/notify {title, body?, id?, devices?, agent?} → a system notification and an entry in
-// the list; devices "all" also sends an Orbit alert to every paired PC and phone. In the agents' quiet time, or
+// the list; devices "all" also sends an Orbit alert to every paired phone and to the computer in use, and the
+// notification shows here only when this is that computer (computers.go). In the agents' quiet time, or
 // when the agent is muted, only the entry in the list: the answer says "quiet" (agentquiet.go).
 func (s *Server) linkNotify(w http.ResponseWriter, r *http.Request) {
 	var in struct {
@@ -521,13 +527,22 @@ func (s *Server) linkNotify(w http.ResponseWriter, r *http.Request) {
 	s.events.PublishLocal("notify", it)
 	hushed, _, until := s.agentHush(agent, caller.name, s.opt.Now())
 	dnd := s.dndOn()
-	if !dnd && !hushed { // quiet during Do Not Disturb (dnd.go)
-		s.notify(platform.Note{Device: name, Title: title, Text: body, Args: platform.ToastPrefix + "x:" + caller.ext + ":" + nid,
-			Buttons: openRefButtons(open)})
+	route := agentRoute{here: true}
+	if in.Devices == "all" && !hushed {
+		route = s.agentRouteNow()
 	}
-	if in.Devices == "all" && !hushed { // other PCs and phones show it as "<this PC>: <agent>: <title>"
-		s.send(s.newMsg(model.MsgAlert, model.MsgToAll, model.AlertBody{Title: agentAlertTitle(name, title), Text: body,
-			DeviceID: s.cfg.ID(), Kind: model.AlertApp, App: name, Open: open})) // an app-like notification: "In Orbit only" applies (PROTOCOL 33)
+	show := func() {
+		if !dnd { // quiet during Do Not Disturb (dnd.go)
+			s.notify(platform.Note{Device: name, Title: title, Text: body, Args: platform.ToastPrefix + "x:" + caller.ext + ":" + nid,
+				Buttons: openRefButtons(open)})
+		}
+	}
+	if !hushed && route.here {
+		show()
+	}
+	if in.Devices == "all" && !hushed { // phones and the computer in use show it as "<this PC>: <agent>: <title>"
+		s.sendToComputer(s.newMsg(model.MsgAlert, model.MsgToAll, model.AlertBody{Title: agentAlertTitle(name, title), Text: body,
+			DeviceID: s.cfg.ID(), Kind: model.AlertApp, App: name, Open: open}), route, nil, show) // an app-like notification: "In Orbit only" applies (PROTOCOL 33)
 	}
 	s.okQuiet(w, hushed, until, dnd)
 }

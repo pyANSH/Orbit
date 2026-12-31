@@ -534,3 +534,52 @@ func TestGrabName(t *testing.T) {
 		}
 	}
 }
+
+func TestIOSImageOptIn(t *testing.T) {
+	e := newPCShotEnv(t)
+	e.put(`{"on":true}`)
+	r := model.Report{ID: "ph1", Kind: "phone", OS: "ios"}
+	e.reg.AddReport(r)
+	img, data, _ := testShot()
+	clip := func() error { return e.srv.sendClipImage("", []string{"ph1"}, data, img, true) }
+	if clip() == nil {
+		t.Fatal("old iPhone received a clip")
+	}
+	r.ClipImages = true
+	e.reg.AddReport(r)
+	if err := clip(); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.inbox(t, "ph1"); len(got) != 1 || got[0].Type != model.MsgClipboard {
+		t.Fatalf("clip: %+v", got)
+	}
+	if _, phones := e.srv.shotRecipients(e.cfg.Get()); len(phones) != 0 {
+		t.Fatal("screenshots are opt-in")
+	}
+	r.PCShots = true
+	e.reg.AddReport(r)
+	path := filepath.Join(t.TempDir(), "shot.png")
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	e.srv.clip.remember(pixelKey(img))
+	e.srv.sendShotFile(path)
+	e.srv.sendShotFile(path)
+	got := e.inbox(t, "ph1")
+	if len(got) != 1 || got[0].Type != model.MsgPCShot {
+		t.Fatalf("expected just the saved screenshot, got %+v", got)
+	}
+	var b model.PCShotBody
+	sum := sha256.Sum256(data)
+	if json.Unmarshal(got[0].Body, &b) != nil || b.SHA256 != hex.EncodeToString(sum[:]) || b.Via != e.cfg.ID() || b.Size != int64(len(data)) || !e.srv.clipDownloadOK(b.FileID, "ph1") || e.srv.clipDownloadOK(b.FileID, "peer1") {
+		t.Fatalf("bad shot: %+v", b)
+	}
+	if err := clip(); err != nil {
+		t.Fatal(err)
+	}
+	r.ClipImages = false
+	e.reg.AddReport(r)
+	if msgs := e.inbox(t, "ph1"); len(msgs) != 0 {
+		t.Fatal("queued image after downgrade")
+	}
+}

@@ -5,6 +5,33 @@ import Foundation
 // the app and the Notification Service Extension. A PC seals each push to this iPhone's box key; the relay and Apple
 // see only ciphertext and the placeholder "Orbithread / New message". The crypto itself is in Push/PushBox.swift.
 
+/// Optional kinds in PUT /api/push. Only the Inbox shows the details.
+enum ExtraPush: String, CaseIterable {
+    case alert
+    case leftBehind = "left_behind"
+    case notification
+
+    var label: String {
+        switch self {
+        case .alert: return "Device alerts"
+        case .leftBehind: return "Left-behind alerts"
+        case .notification: return "Agent, job and download alerts"
+        }
+    }
+
+    var content: PushContent {
+        let title: String
+        switch self {
+        case .alert: title = "Device alert"
+        case .leftBehind: title = "You may have left a device behind"
+        case .notification: title = "Activity in Orbithread on your PC"
+        }
+        return PushContent(title: title, subtitle: "", body: "Open Orbithread to check your Inbox.", timeSensitive: self == .leftBehind)
+    }
+
+    func seenKey(_ id: String) -> String { "\(id)|\(rawValue)|0" }
+}
+
 /// The plaintext inside a box (PROTOCOL 44.5).
 struct PushMessage: Codable, Equatable {
     var v: Int
@@ -26,6 +53,11 @@ struct PushMessage: Codable, Equatable {
     var e: Int64?
     var s: Int64
     var n: Int?
+    /// A form carries the first question's answer fields for older apps. Only the full form can answer it here.
+    var f: Bool?
+    var answerOptions: [String] { f == true ? [] : o ?? [] }
+    var allowsReply: Bool { f != true && (x == true || answerOptions.isEmpty) }
+    var questionBody: String? { f == true ? "Open Orbithread to answer the form." : b }
 
     /// What a repeat of the same push has in common (APNs or the relay may deliver twice; two PCs may push the
     /// same message).
@@ -82,18 +114,19 @@ struct PushContent: Equatable {
     var timeSensitive = false
 
     static func of(_ m: PushMessage) -> PushContent? {
+        if let kind = ExtraPush(rawValue: m.k) { return kind.content }
         let from = nonEmpty(m.a)
         let pc = nonEmpty(m.pn) ?? "Your PC"
         switch m.k {
         case "question":
-            let body = [m.t, m.b].compactMap(nonEmpty).joined(separator: "\n")
+            let body = [m.t, m.questionBody].compactMap(nonEmpty).joined(separator: "\n")
             return PushContent(title: from.map { "\($0) asks" } ?? "A question from your AI agent", subtitle: "on \(pc)", body: body,
-                               options: Array((m.o ?? []).prefix(4)), allowText: (m.x ?? false) || (m.o ?? []).isEmpty,
+                               options: Array(m.answerOptions.prefix(4)), allowText: m.allowsReply,
                                timeSensitive: true)
         case "call":
             let body = [m.t, m.r].compactMap(nonEmpty).joined(separator: "\n")
             return PushContent(title: from.map { "\($0) is calling" } ?? "Your AI agent is calling", subtitle: "on \(pc)", body: body,
-                               options: Array((m.o ?? []).prefix(4)), allowText: (m.x ?? false) || (m.o ?? []).isEmpty,
+                               options: Array(m.answerOptions.prefix(4)), allowText: m.allowsReply,
                                ring: m.p ?? false, timeSensitive: true)
         case "text":
             guard let b = nonEmpty(m.b) else { return nil }
@@ -188,12 +221,14 @@ struct PushRegisterRequest: Codable {
     var relay: String
     var key: String
     var box: String
+    var kinds: [String] = []
 }
 
 struct PushRegisterReply: Codable {
     var to: String
     /// The PC's switch (Settings → Labs → iPhone push).
     var on: Bool?
+    var extraKinds: Bool?
 }
 
 enum APNsEnvironment {

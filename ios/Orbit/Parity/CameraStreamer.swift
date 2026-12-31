@@ -14,6 +14,8 @@ final class CameraStreamer: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
     /// The capture session (the preview shows it).
     let capture = AVCaptureSession()
     private let queue = DispatchQueue(label: "dev.orbit.camera")
+    /// Starts, stops and changes the capture session, in order (never the main thread: these block).
+    private let captureQueue = DispatchQueue(label: "dev.orbit.camera.session", qos: .userInitiated)
     private let output = AVCaptureVideoDataOutput()
     private var input: AVCaptureDeviceInput?
     private var encoder: VTCompressionSession?
@@ -23,8 +25,7 @@ final class CameraStreamer: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
     private var sendConfig = true
     private var started = Date()
     private var lastWrite = Date()
-    private var backlog: [Data] = []
-    private var backlogBytes = 0
+    private var backlog = RecordBacklog()
     private var session: URLSession?
     private var task: URLSessionUploadTask?
     private var bodyIn: InputStream?
@@ -85,19 +86,26 @@ final class CameraStreamer: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
         timer = tm
         tm.resume()
         started = Date()
-        DispatchQueue.global(qos: .userInitiated).async { [capture] in capture.startRunning() }
+        captureQueue.async { [self] in
+            guard !queue.sync(execute: { stopped }) else { return } // stopped before it began
+            capture.startRunning()
+        }
     }
 
+    /// Ends the camera, the encoder and the upload. The URL session holds this object until it is invalidated here, so
+    /// every end comes through this, also when the PC or the network ended the upload.
     func stop() {
-        queue.sync {
-            guard !stopped else { return }
+        let first: Bool = queue.sync {
+            guard !stopped else { return false }
             stopped = true
             timer?.cancel()
             timer = nil
             if let e = encoder { VTCompressionSessionInvalidate(e) }
             encoder = nil
+            return true
         }
-        capture.stopRunning()
+        guard first else { return }
+        captureQueue.async { [capture] in capture.stopRunning() }
         bodyOut?.close()
         task?.cancel()
         session?.invalidateAndCancel()
@@ -105,14 +113,19 @@ final class CameraStreamer: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
 
     /// The other camera (front / back); the PC gets a new config and a key frame.
     func switchCamera() {
-        queue.async { [self] in
-            let next: AVCaptureDevice.Position = facing == .back ? .front : .back
+        captureQueue.async { [self] in
+            let (now, over) = queue.sync { (facing, stopped) }
+            guard !over else { return }
+            let next: AVCaptureDevice.Position = now == .back ? .front : .back
             capture.beginConfiguration()
-            if (try? useCamera(next)) != nil { facing = next; torch = false }
+            let changed = (try? useCamera(next)) != nil
+            if changed { queue.sync { facing = next; torch = false } }
             upright()
             capture.commitConfiguration()
-            sendConfig = true
-            needKey = true
+            queue.sync {
+                sendConfig = true
+                needKey = true
+            }
         }
     }
 
@@ -140,7 +153,7 @@ final class CameraStreamer: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
             throw APIError(message: "This iPhone’s camera isn’t available.", kind: .badAnswer)
         }
         capture.addInput(i)
-        input = i
+        queue.sync { input = i }
     }
 
     /// The capture turns each picture upright for an iPhone held in portrait, and mirrors the front camera.
@@ -208,15 +221,10 @@ final class CameraStreamer: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
 
     /// Queues a record; over the limit everything waiting goes and the next frame is a key frame (with its config).
     private func add(_ d: Data) {
-        if backlogBytes + d.count > CameraLink.maxBacklog {
-            backlog.removeAll()
-            backlogBytes = 0
+        if !backlog.add(d) {
             needKey = true
             sendConfig = true
-            return
         }
-        backlog.append(d)
-        backlogBytes += d.count
     }
 
     /// Writes what the stream takes now; a keep-alive after 2 s without frames.
@@ -230,8 +238,7 @@ final class CameraStreamer: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
             }
             if n <= 0 { return } // the upload ended (didCompleteWithError says why) or is full
             lastWrite = Date()
-            backlogBytes -= n
-            if n < first.count { backlog[0] = Data(first.dropFirst(n)) } else { backlog.removeFirst() }
+            backlog.wrote(n)
         }
     }
 

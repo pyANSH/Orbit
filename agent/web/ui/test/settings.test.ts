@@ -34,8 +34,8 @@ describe('the sidebar', () => {
   test('Windows: four groups and About, no More', () => {
     expect(sidebar(H)).toEqual([
       ['', ['Features']],
-      ['Devices', ['Add a phone or PC', 'Paired devices', 'Connections']],
-      ['This PC', ['General', 'Appearance', 'Privacy mode', 'Permissions', 'Miscellaneous', 'Keyboard shortcuts', 'Settings file']],
+      ['Devices', ['Add a phone or PC', 'Paired devices', 'Connections', 'Processing device']],
+      ['This PC', ['General', 'Appearance', 'Glass shell', 'Privacy mode', 'Permissions', 'Miscellaneous', 'Keyboard shortcuts', 'Settings file']],
       ['', ['About']],
     ]);
   });
@@ -269,7 +269,7 @@ describe('no hidden rows', () => {
     expect(Object.keys(settings).filter((k) => /TRIM|LEFT_?OUT|HIDDEN|OMIT/i.test(k))).toEqual([]);
   });
   test('the Windows-only rows, exactly', () => {
-    expect([...WIN_ONLY].sort()).toEqual(['i-status',
+    expect([...WIN_ONLY].sort()).toEqual(['glass-hotkey', 'glass-keys', 'glass-light', 'glass-notices', 'glass-rest', 'glass-style', 'glass-taskbar', 'i-status',
       'n-gaming-auto', 'screen-admin', 'voice-claude-distro', 'voice-claude-where', 'voice-claude-wsldir',
       'voice-record-shots']);
   });

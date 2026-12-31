@@ -46,6 +46,7 @@ type fakeOrbit struct {
 	quiet     map[string]any    // added to what notify, island and a posted agent message answer (quiet hours, muted)
 	notCalled map[string]any    // added to a posted call's answer: it didn't ring (agentcalls.go)
 	dnd       bool              // Do Not Disturb on the PC: notify and alerts answer "dnd"
+	active    map[string]any    // … with this activeComputer
 	presence  string            // POST /api/x/v1/agent/hook with tell answers this note (once)
 	wakes     []map[string]any  // GET /api/x/v1/agent/wake answers these in turn (then "none")
 }
@@ -160,7 +161,11 @@ func (f *fakeOrbit) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if *f.atPC {
 			reason = "Using this PC (last input 5s ago)."
 		}
-		write(200, map[string]any{"atPC": *f.atPC, "confident": true, "reason": reason, "calibrated": true})
+		p := map[string]any{"atPC": *f.atPC, "confident": true, "reason": reason, "calibrated": true}
+		if f.active != nil {
+			p["activeComputer"] = f.active
+		}
+		write(200, p)
 	case strings.HasPrefix(r.URL.Path, "/api/x/v1/vault/"):
 		f.serveVault(w, r, tok, write)
 	case r.Method == "PUT" && strings.HasPrefix(r.URL.Path, "/api/x/v1/island/"):
@@ -254,7 +259,7 @@ func TestMCPInitializeAndList(t *testing.T) {
 			t.Errorf("%v: schema", tm["name"])
 		}
 	}
-	if strings.Join(names, ",") != "notify,island,alert,ask,get_answer,report,call_me,coding_mode,power_hogs,kill_process,pc_jobs,pc_job_run,pc_job_check,meeting_jobs,meeting_job_take,meeting_job_update,notes_search,notes_read,notes_write,notes_list,notes_move,notes_delete,"+
+	if strings.Join(names, ",") != "notify,island,alert,ask,get_answer,report,call_me,coding_mode,power_hogs,kill_process,pc_jobs,pc_job_run,pc_job_check,device_look,set_device_look,meeting_jobs,meeting_job_take,meeting_job_update,notes_search,notes_read,notes_write,notes_list,notes_move,notes_delete,"+
 		"notes_update_props,db_list,db_create,db_query,db_add_row,db_update_row,base_list,base_create,book_create,book_marks,files_put,notes_import,files_get,checklist,notifications,presence,calibrate_presence,reach_me,usage" {
 		t.Errorf("tools %v", names)
 	}

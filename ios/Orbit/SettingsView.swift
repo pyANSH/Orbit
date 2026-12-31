@@ -4,9 +4,9 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
+    @State private var editingName = false
+    @State private var name = ""
     @State private var showPermissions = false
-    @State private var showCustomise = false
-    @AppStorage(HomeLayout.key) private var homeLayout = ""
     /// The feature whose page is open (Settings → Features → its row).
     @State private var openFeature: String?
     /// A feature page to open at once (Set up Orbit's "Set up"), or nil.
@@ -22,7 +22,7 @@ struct SettingsView: View {
                 OrbitPowerSection()
                 FeaturesSection(open: $openFeature)
                 Section("Paired PCs") {
-                    if store.agents.isEmpty { Text("None yet").foregroundStyle(.secondary) }
+                    if store.agents.isEmpty { Text("No paired computers").foregroundStyle(Palette.muted) }
                     ForEach(store.agents) { a in
                         VStack(alignment: .leading) {
                             Text(a.name)
@@ -35,19 +35,9 @@ struct SettingsView: View {
                         }
                     }
                 }
-                Section("Home") {
-                    // The same sheet as Customise Home in Home's bar.
-                    Button { showCustomise = true } label: {
-                        HStack {
-                            Text("Home look").foregroundStyle(.primary)
-                            Spacer()
-                            Text(HomePrefs.summary(HomePrefs.read(homeLayout))).foregroundStyle(.secondary)
-                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                        }
-                    }
-                }
                 HomeNetworkSection(home: store.home)
                 Section {
+                    NavigationLink { ActionLockView() } label: { Label("Action lock", systemImage: "lock") }
                     Button { showPermissions = true } label: { Label("Permissions and privacy", systemImage: "hand.raised") }
                 } header: {
                     Text("Privacy")
@@ -56,8 +46,25 @@ struct SettingsView: View {
                 }
                 // Notifications while closed is on its feature's page now (Features → its row: FeaturePageView).
                 Section("This iPhone") {
-                    LabeledContent("Name", value: store.phoneName)
-                    LabeledContent("Orbithread ID", value: store.phoneId)
+                    Button {
+                        name = store.phoneName
+                        editingName = true
+                    } label: {
+                        LabeledContent("Name", value: store.phoneName)
+                    }
+                    .accessibilityHint("Rename this iPhone in Orbithread")
+                    .alert("Name this iPhone", isPresented: $editingName) {
+                        TextField("Name", text: $name)
+                        Button("Cancel", role: .cancel) {}
+                        Button("Save") {
+                            PhoneName.save(name, in: OrbitOff.store)
+                            Task { await store.refresh(force: true) }
+                        }
+                        .disabled(!PhoneName.valid(name))
+                    } message: {
+                        Text("Your PCs see this name. Use up to 64 characters or leave it blank for the system name.")
+                    }
+                    LabeledContent("Orbithread ID") { Text(store.phoneId).font(.footnote.monospaced()).textSelection(.enabled) }
                     LabeledContent("Version", value: Store.version)
                 }
                 Section {
@@ -73,6 +80,7 @@ struct SettingsView: View {
                     Text("Copyright © Ayan Shrivastava (@pyANSH) and the Orbithread contributors. Free software under the GNU GPL, version 3 or later, with no warranty.")
                 }
             }
+            .panelList()
             .navigationDestination(item: $openFeature) { id in
                 if let f = SetupTour.step(id, in: SetupFile.steps) { FeaturePageView(step: f) }
             }
@@ -85,7 +93,6 @@ struct SettingsView: View {
                 started = true
                 if let f = startFeature { openFeature = f }
             }
-            .sheet(isPresented: $showCustomise) { HomeCustomise() }
         }
     }
 }

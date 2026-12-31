@@ -125,6 +125,14 @@ type Config struct {
 	// RunCommands: commands saved on this PC that an allowed phone can start by id (PROTOCOL 57, runcommands.go).
 	// Written only by this PC's own dashboard. Never synced.
 	RunCommands RunCommands `json:"runCommands,omitzero"`
+	// Look: how this PC is drawn on the owner's other devices (PROTOCOL 69, look.go). Never synced.
+	Look Look `json:"look,omitzero"`
+	// Looks: the drawing or picture chosen for devices that aren't PCs, by Device.ID (PROTOCOL 69.1, look.go). Paired
+	// PCs take newer entries from each other.
+	Looks map[string]DeviceLook `json:"looks,omitempty"`
+	// GlassShell: Windows' taskbar, notification centre and quick actions replaced by Orbithread's (PROTOCOL 70,
+	// glassshell.go). Never synced.
+	GlassShell GlassShell `json:"glassShell"`
 }
 
 // Privacy is privacy mode and the pause (PROTOCOL 48). Privacy mode keeps personal content off this PC's screen and
@@ -722,10 +730,11 @@ type Device struct {
 // PushTarget is how this PC reaches a paired iPhone through its push relay (PROTOCOL 44.6). The phone sends it
 // with PUT /api/push; the PC never learns the phone's APNs token.
 type PushTarget struct {
-	Relay   string    `json:"relay"` // https:// URL of the relay the phone registered with
-	To      string    `json:"to"`    // the pair's relay address (derived from Key)
-	Key     string    `json:"key"`   // the pair's Ed25519 seed, protected like OutToken; never shown by the API
-	Box     string    `json:"box"`   // the phone's X25519 public key (base64url) pushes are sealed to
+	Kinds   []string  `json:"kinds,omitempty"` // extra alerts requested by this iPhone (44.6)
+	Relay   string    `json:"relay"`           // https:// URL of the relay the phone registered with
+	To      string    `json:"to"`              // the pair's relay address (derived from Key)
+	Key     string    `json:"key"`             // the pair's Ed25519 seed, protected like OutToken; never shown by the API
+	Box     string    `json:"box"`             // the phone's X25519 public key (base64url) pushes are sealed to
 	Updated time.Time `json:"updated"`
 }
 
@@ -801,7 +810,7 @@ func defaults() Config {
 		PCShots: PCShots{On: true}, WatchDownloads: true, Voice: Voice{Dictation: VoiceDictation{Copy: true, Pointer: true}},
 		Island: Island{Media: true, ThisPC: true, HideAfter: DefaultHideAfter, Bar: !quietIsland, Reveal: true, PopUp: !quietIsland,
 			Shortcuts: true, Opening: DefaultOpening, Side: DefaultSide, Width: DefaultWidth, BatteryRingAt: RingTaskbar},
-		CodingMode: codingmode.Defaults()}
+		CodingMode: codingmode.Defaults(), GlassShell: defaultGlassShell}
 }
 
 // islandUnset: an in-memory config built without island settings at all (Memory starts it with the defaults).
@@ -950,6 +959,7 @@ func Load(path string) (s *Store, created bool, err error) {
 			migrateHomeFull(raw, &s.c)
 			migrateIslandLook(raw, &s.c.Island)
 			migratePCShots(raw, &s.c.PCShots)
+			legacy = migrateVoiceWork(raw, &s.c) || legacy
 		}
 	}
 	if s.c.fillDefaults(created) || created || legacy {
@@ -977,6 +987,7 @@ func Read(path string) (Config, error) {
 		migrateHomeFull(raw, &c)
 		migrateIslandLook(raw, &c.Island)
 		migratePCShots(raw, &c.PCShots)
+		migrateVoiceWork(raw, &c)
 	}
 	c.fixIslandSites()
 	c.PCShots.fix()
@@ -1198,6 +1209,9 @@ func (c *Config) fillDefaults(created bool) (changed bool) {
 	set(c.Agents.renameOwn(), func() {})
 	set(c.fixCoding(), func() {})
 	set(c.RunCommands.fix(), func() {}) // PROTOCOL 57
+	set(c.Look.fix(), func() {})        // PROTOCOL 69
+	set(c.fixLooks(), func() {})        // PROTOCOL 69.1
+	set(c.GlassShell.fix(), func() {})  // PROTOCOL 70
 	set(c.AdbPath != "" && !adb.ValidConfigPath(c.AdbPath, runtime.GOOS), func() { c.AdbPath = "" })
 	for id, ep := range c.Adb {
 		set(id == "" || len(id) > maxDeviceIDLen || !adb.ValidSerial(ep), func() { delete(c.Adb, id) })
@@ -1293,6 +1307,7 @@ func (c Config) clone() Config {
 		}
 		out.Overrides[k] = v
 	}
+	out.Looks = maps.Clone(c.Looks)
 	out.Manual = append([]Manual{}, c.Manual...)
 	out.Commands = make([]Command, len(c.Commands))
 	for i, cmd := range c.Commands {
@@ -1341,6 +1356,7 @@ func (c Config) clone() Config {
 		d.Perms = maps.Clone(d.Perms)
 		if d.Push != nil {
 			p := *d.Push
+			p.Kinds = slices.Clone(p.Kinds)
 			d.Push = &p
 		}
 		out.Devices[i] = d

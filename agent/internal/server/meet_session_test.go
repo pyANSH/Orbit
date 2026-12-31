@@ -487,7 +487,8 @@ func TestMeetSessionLog(t *testing.T) {
 			t.Fatalf("logged %q", l)
 		}
 	}
-	if !slices.Contains(logged, "voice: asked Claude in a meeting: answered in 0s") {
+	// how long it took isn't the point: a busy machine says 100ms
+	if !slices.ContainsFunc(logged, func(l string) bool { return strings.HasPrefix(l, "voice: asked Claude in a meeting: answered in ") }) {
 		t.Fatalf("log %q", logged)
 	}
 }

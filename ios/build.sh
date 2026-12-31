@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Builds the Orbit iPhone app. Run on a Mac with Xcode 16 or newer (XcodeGen is installed with Homebrew if missing).
+# Builds the Orbit iPhone app. Run on a Mac with Xcode 26 or newer (XcodeGen is installed with Homebrew if missing).
 set -euo pipefail
 
 usage() {
@@ -69,6 +69,17 @@ if [ "${ORBIT_IOS_PUSH:-0}" = 1 ]; then
   spec=project-push.yml
 fi
 xcodegen generate --quiet --spec "$spec"
+bundle="${ORBIT_IOS_BUNDLE_ID:-dev.orbit.ios}"
+if [ -n "${ORBIT_IOS_TEAM_ID:-}" ]; then
+  # Xcode's automatic signing registers the App Group only when it can read it, the ids and the team from the project
+  # itself: with $(ORBIT_BUNDLE_ID) in them, a team new to the app gets profiles without the group and the build fails.
+  # These files are generated (ios/.gitignore), so the values go straight into them.
+  [[ "$bundle" =~ ^[A-Za-z0-9.-]+$ ]] || die "ORBIT_IOS_BUNDLE_ID may have only letters, digits, dots and hyphens"
+  [[ "$ORBIT_IOS_TEAM_ID" =~ ^[A-Z0-9]+$ ]] || die "ORBIT_IOS_TEAM_ID is the 10-character team id"
+  sed -i '' -e "s/\$(ORBIT_BUNDLE_ID)/$bundle/g" -e "s/ORBIT_BUNDLE_ID = [^;]*;/ORBIT_BUNDLE_ID = \"$bundle\";/" \
+    -e "s/DEVELOPMENT_TEAM = [^;]*;/DEVELOPMENT_TEAM = $ORBIT_IOS_TEAM_ID;/" \
+    Orbit.xcodeproj/project.pbxproj Orbit*/Info.plist Orbit*/*.entitlements
+fi
 [ "$mode" = project ] && { echo "Open ios/Orbit.xcodeproj in Xcode."; exit 0; }
 
 build="$here/build"
@@ -121,10 +132,9 @@ auth=()
 if [ -n "${ASC_KEY_ID:-}" ]; then
   auth=(-authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" -authenticationKeyPath "$ASC_KEY_PATH")
 fi
-bundle="${ORBIT_IOS_BUNDLE_ID:-dev.orbit.ios}"
 xb -configuration Release -destination 'generic/platform=iOS' -archivePath "$build/Orbit.xcarchive" \
-  -allowProvisioningUpdates ${auth[@]+"${auth[@]}"} DEVELOPMENT_TEAM="$ORBIT_IOS_TEAM_ID" CODE_SIGN_STYLE=Automatic \
-  ORBIT_BUNDLE_ID="$bundle" ${vers[@]+"${vers[@]}"} archive
+  -allowProvisioningUpdates ${auth[@]+"${auth[@]}"} \
+  ${vers[@]+"${vers[@]}"} archive
 
 method="${ORBIT_IOS_EXPORT:-development}"
 dest=export

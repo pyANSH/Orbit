@@ -120,6 +120,7 @@ type Options struct {
 	Setup SetupHooks // first-run setup checks and pairing over Tailscale (setup.go); zero fields = platform defaults
 
 	UserIdle    func() time.Duration // since the last keyboard/mouse input here (call link readiness); default platform
+	IdleKnown   func() bool          // UserIdle can be told here (a server without a desktop: no); default platform; nil = it can
 	GameRunning func() bool          // a full-screen game has the screen (gaming mode's auto switch); default platform
 	OnCalls     func()               // calls changed (call popup); may be nil, runs on its own goroutine
 	// CallPopup shows the native call popup for the current calls (or refreshes it) and reports whether it is up;
@@ -155,6 +156,9 @@ type Server struct {
 	links        linkStore    // shared links waiting for the toast's Open button
 	sites        islandSites  // Mac Island extensions
 	media        mediaState   // now playing cache, demo player (media.go)
+	covers       coverStore   // other PCs' album covers (mediacover.go)
+	glass        glassState   // the Windows glass shell (glass.go)
+	launcherText heldText     // what the quick launcher starts with (launcher.go)
 	btLinks      btLinks      // open RFCOMM links (diagnostics)
 	events       eventHub     // live event stream (events.go)
 	vlt          vaultState   // Orbit Notes (vault.go, vault_sync.go)
@@ -341,6 +345,9 @@ func New(opt Options) *Server {
 	}
 	if opt.UserIdle == nil {
 		opt.UserIdle = platform.UserIdle
+		if opt.IdleKnown == nil {
+			opt.IdleKnown = platform.IdleKnown
+		}
 	}
 	if opt.GameRunning == nil {
 		opt.GameRunning = platform.GameRunning
@@ -364,11 +371,20 @@ func New(opt Options) *Server {
 	s.opt.Client = &http.Client{Transport: &agentTransport{base: transportOf(opt.Client), token: s.agentToken, lan: s.lanRoundTrip},
 		Timeout: opt.Client.Timeout, CheckRedirect: noRedirects}
 	s.pw.demoVol = model.Volume{Level: 40}
+	if unread := opt.OnUnread; true { // the feed changed: the glass shell shows it too (glass.go)
+		s.opt.OnUnread = func(n int) {
+			if unread != nil {
+				unread(n)
+			}
+			s.glassPoke()
+		}
+	}
 	if s.reg != nil {
 		s.reg.SetLive(s.live)
 		s.reg.SetAgentAuth(s.admit, s.agentToken)
 		s.reg.SetLAN(s.lanAgents, s.opt.Client)
 		s.reg.SetOnAgentStatus(s.learnPin)
+		s.reg.SetOnLooks(s.peerLooks) // PROTOCOL 69.1 (lookdevices.go)
 		s.reg.PruneReports(s.pairedPhone)
 		s.reg.SetOnChange(s.devicesChanged) // live event stream (v3_devices.go)
 	}
@@ -556,6 +572,8 @@ func (s *Server) Handler() http.Handler {
 			limit = shareDragMax
 		case r.URL.Path == "/api/phone/screenshot", r.URL.Path == "/api/shots/in":
 			limit = maxShot + 1 // the handler answers 413 itself (screenshots.go)
+		case lookPicturePath(r.URL.Path):
+			limit = lookPictureMax + 1 // the handler answers 413 itself (look.go)
 		case strings.HasPrefix(r.URL.Path, "/api/phone/photos/"):
 			limit = maxPhotoPage // a page of thumbnails (photos.go); a photo's bytes are bounded there
 		case r.URL.Path == "/api/sharemouse" && r.Method == http.MethodPut, r.URL.Path == "/api/control/reply":
@@ -653,6 +671,7 @@ func (s *Server) Start(addr string) error {
 		s.startPriority()         // above normal while the shared mouse or sound is used (sharepriority.go)
 		s.usageStart(ctx)         // what Orbit spends, counted: PROTOCOL 49.21 (usage.go)
 		s.startVoice(ctx)         // voice commands, PROTOCOL 49 (voice.go)
+		s.startLook(ctx)          // how this PC looks on other devices, PROTOCOL 69 (look.go)
 		go s.watchGaming(ctx)     // what gaming mode turns off (gaming.go)
 		go s.saverDrainLater(ctx) // what Orbit power saver left for later, once it's off (orbitsaver.go)
 		go s.watchCoding(ctx)     // Coding mode and its watchdog, PROTOCOL 53 (coding.go)

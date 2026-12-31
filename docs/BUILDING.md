@@ -5,8 +5,8 @@ Every app builds with one command from the repository root, into `dist/`:
 | Command | Output | Builds on | Needs |
 |---|---|---|---|
 | `./build.sh mac` | `Orbithread.dmg`, `Orbithread-mac.zip` (universal Apple silicon + Intel) | macOS, Linux, WSL | Go; on Linux also `genisoimage` and `unzip` |
-| `./build.sh ios` | `Orbithread-iOS.ipa` | macOS | Xcode 16+ (XcodeGen is installed with Homebrew if missing) |
-| `./build.sh ios-sim` | `Orbithread-iOS-simulator.zip` | macOS | Xcode 16+ |
+| `./build.sh ios` | `Orbithread-iOS.ipa` | macOS | Xcode 26.1+ (XcodeGen is installed with Homebrew if missing) |
+| `./build.sh ios-sim` | `Orbithread-iOS-simulator.zip` | macOS | Xcode 26.1+ |
 | `./build.sh windows` | `Orbithread.exe`, `Orbithread-arm64.exe` (+ the Mac files) | Linux, WSL, macOS | Go, `go-winres`; on Linux `genisoimage`, `unzip` |
 | `./build.sh windows-store` | `Orbithread-<ver>-x64.msix`, `-arm64.msix`, `Orbithread-<ver>.msixbundle` (Microsoft Store, unsigned; no self-install) | WSL, Windows (Git Bash) | Go, `go-winres`, Windows SDK (`makeappx`, `makepri`); see [WINDOWS-STORE.md](WINDOWS-STORE.md) |
 | `./build.sh android` | `Orbithread-phone.apk` (GitHub build) and `Orbithread-launcher.apk` (Orbithread Launcher), signed with one key; `Orbithread-phone-unsigned.apk` and `Orbithread-launcher-unsigned.apk` without a key | any | JDK 17, Android SDK |
@@ -235,3 +235,6 @@ GitHub download. Update both templates (or let `wingetcreate update` do winget) 
 ios/build.sh test                               # iPhone app (Mac)
 (cd ios && swift test)                          # iPhone app's logic (ios/Orbit/Core), also on Linux
 ```
+
+The Windows glass shell has checks of its own that run on a Windows desktop (taskbar, CPU, memory, frame times):
+`agent/cmd/orbit-shell`, see [SHELL.md](SHELL.md#budgets).

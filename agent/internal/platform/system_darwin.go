@@ -173,6 +173,9 @@ func UserIdle() time.Duration {
 	return time.Duration(s * float64(time.Second))
 }
 
+// IdleKnown: UserIdle can tell here (asked after it).
+func IdleKnown() bool { return idleFn.f != nil }
+
 // ---- keep awake (PROTOCOL 16) ----------------------------------------------------------------------------
 
 var awake struct {

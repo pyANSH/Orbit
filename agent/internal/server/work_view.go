@@ -13,17 +13,20 @@ import (
 	"orbit/internal/config"
 )
 
-// Settings' side of heavy work (PROTOCOL 61): where each kind runs, and the paired PCs it could run on.
+// Settings' side of heavy work (PROTOCOL 61): the Processing device, each kind's own choice (Advanced), and the paired
+// computers (PCs, laptops, servers) it could run on.
 //
 //	GET /api/work/local (local) → workView
-//	PUT /api/work/local (local) {where?: {kind: "" | "auto" | id}, order?: [id], out?: [id], noClaude?: bool} → workView (400 with the reason a choice is refused)
+//	PUT /api/work/local (local) {device?: "" | "auto" | id, where?: {kind: "" | "here" | "auto" | id}, order?: [id], out?: [id],
+//	                             noClaude?: bool} → workView (400 with the reason a choice is refused)
 
 const workLookOld = 5 * time.Second // while the page is open the devices are asked again when what's known is older
 
 // workKindsOn are the kinds that can run elsewhere.
-var workKindsOn = []string{config.WorkDictation, config.WorkMeetings, config.WorkPrompts}
+var workKindsOn = config.WorkKinds
 
 type workView struct {
+	Device  string           `json:"device"` // the Processing device: "" this computer, "auto", else a device's id
 	Kinds   []workKindView   `json:"kinds"`
 	Devices []workDeviceView `json:"devices"`
 	Here    workOffer        `json:"here"` // this computer
@@ -34,12 +37,13 @@ type workView struct {
 }
 
 type workKindView struct {
-	ID    string    `json:"id"`
-	Where string    `json:"where"` // "" here, "auto", else a device's id
-	Last  *workLast `json:"last,omitempty"`
+	ID        string    `json:"id"`
+	Where     string    `json:"where"`     // its own choice: "" the same as the Processing device, "here", "auto", else a device's id
+	Effective string    `json:"effective"` // where it runs: "" this computer, "auto", else a device's id
+	Last      *workLast `json:"last,omitempty"`
 }
 
-// workDeviceView is a paired PC as a place for heavy work.
+// workDeviceView is a paired computer (a PC, laptop or server) as a place for heavy work.
 type workDeviceView struct {
 	ID      string   `json:"id"`
 	Name    string   `json:"name"`
@@ -48,8 +52,9 @@ type workDeviceView struct {
 	Known   bool     `json:"known"` // it has been asked what it offers
 	Can     []string `json:"can"`   // the kinds that can run on it now
 	Why     string   `json:"why,omitempty"`
-	Via     string   `json:"via,omitempty"` // "lan" or "tailscale"
-	RTT     int      `json:"rtt,omitempty"` // ms there and back
+	Via     string   `json:"via,omitempty"`   // "lan" or "tailscale"
+	Relay   bool     `json:"relay,omitempty"` // Tailscale goes through a relay now: slower
+	RTT     int      `json:"rtt,omitempty"`   // ms there and back
 	Offer   any      `json:"offer,omitempty"`
 	Resting bool     `json:"resting,omitempty"` // it failed a moment ago
 	Out     bool     `json:"out,omitempty"`     // left out of Automatic
@@ -73,6 +78,7 @@ func workAble(p workPeer, kind string) string {
 		if !p.offer.Claude {
 			return "Claude Code isn't on it, or Claude is kept out there"
 		}
+	case kind == config.WorkJobs: // its saved commands are asked for when a job starts (work_jobs.go)
 	case len(p.offer.Models) == 0:
 		return "no speech model is on it: get one there, in Settings → Voice"
 	}
@@ -81,12 +87,12 @@ func workAble(p workPeer, kind string) string {
 
 func (s *Server) workViewNow() workView {
 	cfg := s.cfg.Get()
-	v := workView{Kinds: []workKindView{}, Devices: []workDeviceView{}, Here: s.workHere(), Name: s.cfg.Name(), Auto: true, NoClaude: cfg.Voice.Work.NoClaude}
+	v := workView{Device: cfg.Voice.Work.Device, Kinds: []workKindView{}, Devices: []workDeviceView{}, Here: s.workHere(), Name: s.cfg.Name(), Auto: true, NoClaude: cfg.Voice.Work.NoClaude}
 	v.Here.Allowed = true
 	a := s.workAsks()
 	a.mu.Lock()
 	for _, k := range workKindsOn {
-		kv := workKindView{ID: k, Where: cfg.Voice.Work.Where(k)}
+		kv := workKindView{ID: k, Where: cfg.Voice.Work.Where(k), Effective: cfg.Voice.Work.Effective(k)}
 		if l, ok := a.last[k]; ok {
 			kv.Last = &l
 		}
@@ -95,7 +101,7 @@ func (s *Server) workViewNow() workView {
 	a.mu.Unlock()
 	for _, d := range s.workPaired() {
 		p, known := s.workKnown(d.ID)
-		dv := workDeviceView{ID: d.ID, Name: d.Name, Kind: d.Kind, OS: d.OS, Known: known, Can: []string{}, Why: p.err, Via: p.via,
+		dv := workDeviceView{ID: d.ID, Name: d.Name, Kind: d.Kind, OS: d.OS, Known: known, Can: []string{}, Why: p.err, Via: p.via, Relay: p.relay,
 			RTT: int(p.rtt.Milliseconds()), Resting: time.Now().Before(p.down),
 			Out: slices.Contains(cfg.Voice.Work.Out, d.ID)}
 		if known && !p.at.IsZero() {
@@ -145,9 +151,10 @@ func (s *Server) getWorkLocal(w http.ResponseWriter, _ *http.Request) {
 
 func (s *Server) putWorkLocal(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Where map[string]string `json:"where"`
-		Order []string          `json:"order"`
-		Out   []string          `json:"out"`
+		Device *string           `json:"device"`
+		Where  map[string]string `json:"where"`
+		Order  []string          `json:"order"`
+		Out    []string          `json:"out"`
 
 		NoClaude *bool `json:"noClaude"`
 	}
@@ -161,30 +168,51 @@ func (s *Server) putWorkLocal(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// check asks device where (a paired computer's id) whether it takes kind ("" any of them); false: refused, written
+	check := func(where, kind string) bool {
+		d, ok := s.cfg.Get().Device(where)
+		if !ok || !d.Agent() || d.OutToken == "" {
+			writeErr(w, http.StatusBadRequest, "not one of your paired computers")
+			return false
+		}
+		p := s.workLookAt(r.Context(), where)
+		if p.denied && s.winPeer(where) {
+			writeJSON(w, http.StatusForbidden, refusal{Error: p.err, Perm: auth.PermWork, PC: &refuseBy{d.ID, d.Name}})
+			return false
+		}
+		why := p.err
+		if kind != "" {
+			why = workAble(p, kind)
+		} else if why == "" && !slices.ContainsFunc(workKindsOn, func(k string) bool { return workAble(p, k) == "" }) {
+			why = workAble(p, config.WorkDictation)
+		}
+		if why != "" {
+			writeErr(w, http.StatusBadRequest, d.Name+": "+why)
+			return false
+		}
+		return true
+	}
+	if in.Device != nil {
+		if dev := *in.Device; dev != config.WorkHere && dev != config.WorkThis && dev != config.WorkAuto && dev != cur.Device && !check(dev, "") {
+			return
+		}
+	}
 	for kind, where := range in.Where {
 		if !slices.Contains(workKindsOn, kind) {
 			writeErr(w, http.StatusBadRequest, "unknown kind of work")
 			return
 		}
-		if where == config.WorkHere || where == config.WorkAuto || where == cur.Where(kind) {
+		if where == config.WorkSame || where == config.WorkThis || where == config.WorkAuto || where == cur.Where(kind) {
 			continue
 		}
-		d, ok := s.cfg.Get().Device(where)
-		if !ok || !d.Agent() || d.OutToken == "" {
-			writeErr(w, http.StatusBadRequest, "not one of your paired computers")
-			return
-		}
-		p := s.workLookAt(r.Context(), where)
-		if p.denied && s.winPeer(where) {
-			writeJSON(w, http.StatusForbidden, refusal{Error: p.err, Perm: auth.PermWork, PC: &refuseBy{d.ID, d.Name}})
-			return
-		}
-		if why := workAble(p, kind); why != "" {
-			writeErr(w, http.StatusBadRequest, d.Name+": "+why)
+		if !check(where, kind) {
 			return
 		}
 	}
 	if _, err := s.cfg.Update(func(c *config.Config) error {
+		if in.Device != nil {
+			c.Voice.Work.SetDevice(*in.Device)
+		}
 		for kind, where := range in.Where {
 			c.Voice.Work.Set(kind, where)
 		}

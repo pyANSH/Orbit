@@ -422,8 +422,10 @@ func TestClaudeChatIdle(t *testing.T) {
 	}
 	// stale
 	claudeWait(t, "the idle end", func() bool { return !ce.conv(1).Alive() })
-	claudeStale = time.Millisecond
-	time.Sleep(5 * time.Millisecond)
+	claudeStale = time.Hour
+	ce.v.claude.mu.Lock()
+	ce.v.claude.chat.last = time.Now().Add(-2 * time.Hour)
+	ce.v.claude.mu.Unlock()
 	ce.v.claudeAsk("third?")
 	ce.answered(t)
 	if o := ce.opts[2]; o.Resume != "" {
@@ -433,7 +435,6 @@ func TestClaudeChatIdle(t *testing.T) {
 	if cv.Session != fakeID(2) || len(cv.Turns) != 1 || len(cv.Past) != 1 || cv.Past[0].Session != fakeID(0) {
 		t.Fatalf("after a stale one %+v", cv)
 	}
-	claudeStale = time.Hour
 
 	// can't be continued
 	if code, _ := ce.post("/continue", `{"session":"`+fakeID(0)+`"}`); code != 200 {

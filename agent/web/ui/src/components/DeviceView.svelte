@@ -2,7 +2,7 @@
 <script lang="ts">
   // Device view: the tile grown into its control deck (docs/REDESIGN.md 4.2/4.3). Only what the device can do
   // (caps) shows. Power: lock / sleep / screen off / keep awake; volume; media; send; ring; remote (labs);
-  // slide to shut down (Undo follows); sign out / hibernate need a hold; ⋯ = rename, hide, trust, wake MAC, restart.
+  // slide to shut down (Undo follows); sign out / hibernate need a hold; ⋯ = rename, picture, hide, trust, wake MAC, restart.
   // Pin (header button, or right-click / Menu key on an action): put any action, the screen or an app on Home.
   import { away } from '../lib/away.svelte'; // 5.1: a phone not at home while away is off
   import { NOT_HOME, NOT_HOME_WHY, notAtHome } from '../lib/homefirst';
@@ -15,6 +15,7 @@
   import OrbitRing from './OrbitRing.svelte';
   import SlideToConfirm from './SlideToConfirm.svelte';
   import VolumeSlider from './VolumeSlider.svelte';
+  import DeviceLook from './DeviceLook.svelte'; // its picture (PROTOCOL 69.1)
   import DevFlow from './DevFlow.svelte'; // --- developer flow (PROTOCOL 28) ---
   import PhoneLink from './PhoneLink.svelte'; // phone ↔ PC media (PROTOCOL 29)
   import PcCamera from './PcCamera.svelte'; // this PC's camera on another PC (PROTOCOL 29.8)
@@ -29,6 +30,7 @@
   import { actShortcut, appShortcut, mirrorShortcut, screenShortcut } from '../lib/prefs';
   import { codingHere, isPinned, pin, pinnedApps, recentApps, togglePin } from '../lib/shortcuts.svelte';
   import { levelOf, loadPaired, pairedState, setTrust } from '../lib/paired.svelte';
+  import { looksChosen, picOf } from '../lib/devicelook';
   import { ringOf } from '../lib/ring';
   import { host as thisHost } from '../lib/session.svelte';
   import { actState, byId, cancelOn, devices, extra, live, mods, now, openUrl, patchDevice, ringOfAction, run, selfId, sendClip, sendFiles, sendText, setDND, takeShot } from '../lib/store.svelte';
@@ -62,10 +64,11 @@
     : [d.os && (d.os === 'darwin' ? 'macOS' : d.os[0].toUpperCase() + d.os.slice(1)), d.host, d.dns !== d.host && d.dns, d.wake?.mac && `MAC ${d.wake.mac}`].filter(Boolean).join(' · '));
 
   // ---- ⋯ menu and its inline panels ----
-  let menuBtn = $state<HTMLElement>(), menu = $state(false), panel = $state<'' | 'rename' | 'wake' | 'trust' | 'pin'>('');
+  let menuBtn = $state<HTMLElement>(), menu = $state(false), panel = $state<'' | 'rename' | 'look' | 'wake' | 'trust' | 'pin'>('');
   let nameIn = $state(''), macIn = $state(''), bcIn = $state('');
   const items = $derived.by(() => {
     const out: Item[] = [{ label: 'Rename', icon: 'edit', run: () => { nameIn = nameOf(d); panel = 'rename'; } }];
+    if (looksChosen(d)) out.push({ label: 'Change its picture', icon: 'image', run: () => { panel = 'look'; } });
     if (pins.length) out.push({ label: 'Pin to Home…', icon: 'pin', run: () => { panel = 'pin'; } });
     if (!self && !isAcc(d) && (d.agent || d.source === 'report')) out.push({ label: 'Trust level', icon: 'shield', run: () => { panel = 'trust'; loadPaired(); } });
     if (!self && !acc) out.push({ label: 'Wake-on-LAN address', icon: 'wake', run: () => { macIn = d.wake?.mac || ''; bcIn = d.wake?.broadcast || ''; panel = 'wake'; } });
@@ -189,6 +192,8 @@
           <input id="dv-rn" class="input" bind:value={nameIn} maxlength="40" autocomplete="off" />
           <button class="btn primary sm press">Save</button><button type="button" class="btn sm press" onclick={() => (panel = '')}>Cancel</button>
         </form>
+      {:else if panel === 'look'}
+        <DeviceLook {d} onclose={() => { panel = ''; menuBtn?.focus(); }} />
       {:else if panel === 'wake'}
         <form onsubmit={saveWake}>
           <input class="input mono" bind:value={macIn} placeholder="AA:BB:CC:DD:EE:FF" aria-label="Wake MAC address" autocomplete="off" />
@@ -237,7 +242,7 @@
   {/if}
 
   <div class="hero">
-    <span class="hr"><OrbitRing {ring} icon={kindIcon(d)} size={ui.wide ? 136 : 120} hero state={ringOfAction(d.id)} /></span>
+    <span class="hr"><OrbitRing {ring} icon={kindIcon(d)} pic={picOf(d)} size={ui.wide ? 136 : 120} hero state={ringOfAction(d.id)} /></span>
     <p class="meta">{meta}</p>
     {#if nh}<p class="nh" id="dv-nothome">{NOT_HOME_WHY}. <button type="button" class="lnk" onclick={() => openSheet('settings', 'conn')}>Connections</button></p>{/if}
     {#if pend}
@@ -346,7 +351,7 @@
       <ul class="kids">
         {#each kids as k (k.id)}
           <li><button type="button" class="kid press" onclick={() => openDevice(k.id)}>
-            <OrbitRing ring={ringOf(k)} icon={kindIcon(k)} size={32} state={ringOfAction(k.id)} />
+            <OrbitRing ring={ringOf(k)} icon={kindIcon(k)} pic={picOf(k)} size={38} state={ringOfAction(k.id)} />
             <span><b>{nameOf(k)}</b><small>{[metaLine(k, now(), hostLabel(d, sid, thisHost.here)), batteryLine(k)].filter(Boolean).join(' · ')}</small></span>
             <Icon name="chevron_right" size={16} />
           </button></li>

@@ -21,7 +21,7 @@
  <div class="box v-{variant}" class:off={c.off} class:drop={c.drop} class:long={c.name.length > 24}>
   <div class="head" data-card data-id={host.d.id}>
     <button type="button" class="open press" onclick={() => openDevice(host.d.id)} aria-label={`${c.label}. Open controls`}>
-      <OrbitRing ring={c.ring} icon={c.icon} {size} state={c.state} key={host.d.id} />
+      <OrbitRing ring={c.ring} icon={c.icon} pic={c.pic} {size} state={c.state} key={host.d.id} />
       <span class="tx">
         <span class="nm"><span class="name">{c.name}</span>{#if c.self}<span class="badge">{c.here}</span>{/if}</span>
         <span class="meta" class:warn={c.warn}>

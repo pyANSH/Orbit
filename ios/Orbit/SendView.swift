@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
 
-/// Send text or a link to one PC or to every device (PROTOCOL 10): text lands on the PCs' clipboards, a link is
+/// Send text or a link to one PC or to every device (PROTOCOL 10): text arrives as a shared message, a link is
 /// offered there with Open. The clipboard is read only through the system Paste button, so iOS never asks.
 struct SendView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
-    @State private var to = "*"
+    @State private var to: String
     @State private var sending = false
+
+    /// `to`: a PC's id, or nil for every device.
+    init(to: String? = nil) { _to = State(initialValue: to ?? "*") }
 
     var body: some View {
         NavigationStack {
@@ -22,7 +25,7 @@ struct SendView: View {
                         Task { @MainActor in text = s }
                     }
                 } footer: {
-                    Text("Text goes to the clipboard there. A link shows up with Open.")
+                    Text("Shared text leaves the PC clipboard unchanged. Links open on the PC when you choose.")
                 }
                 Section("Send to") {
                     Picker("Send to", selection: $to) {
@@ -33,6 +36,9 @@ struct SendView: View {
                     .labelsHidden()
                 }
             }
+            .panelList()
+            .scrollDismissesKeyboard(.interactively)
+            .disabled(sending)
             .navigationTitle("Send")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -45,14 +51,13 @@ struct SendView: View {
                             Task {
                                 sending = true
                                 defer { sending = false }
-                                if await store.send(text, to: to) { dismiss() }
+                                if await store.send(text, to: to, clipboard: false) { dismiss() }
                             }
                         }
                         .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
             }
-            .overlay(alignment: .bottom) { ToastView() }
         }
     }
 }
@@ -74,10 +79,9 @@ struct RingView: View {
             Button {
                 store.stopRinging()
             } label: {
-                Text("Stop").frame(maxWidth: .infinity)
+                Text("Stop")
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.primary)
         }
         .padding(32)
         .task {

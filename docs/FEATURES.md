@@ -16,7 +16,7 @@ listed per platform below; the details for macOS are in [MAC-FEATURES.md](MAC-FE
 | Android 8+ | Supported | GitHub APK (updated by hand) or Google Play build (Play updates it) |
 | Ubuntu 22.04 / 24.04 (amd64, arm64) | Supported | `.deb` or AppImage; see [LINUX.md](LINUX.md) and the [Linux feature matrix](#linux-feature-matrix) |
 | macOS 14+ | Limited | Untested on real hardware; no walk-away lock, no Bluetooth link, several features missing ([MAC.md](MAC.md), [MAC-FEATURES.md](MAC-FEATURES.md)) |
-| iPhone (iOS 17+) | Experimental | Mostly while open: Home with the six looks and Customise, device list, battery, actions, media player and volume, scenes, send text / links / files, clipboard sync, PC screen, remote control, commands, Home (smart devices), calendar, screenshots, phone microphone, Notes, Meetings, AI agent questions and calls. While closed: push (rings, questions, calls, files; a preview that needs a relay and a build signed for push), widgets, Shortcuts (battery, Focus). See [iPhone app](#iphone-app). Not in the App Store |
+| iPhone (iOS 26.1+) | Experimental | Mostly while open: tabs for Devices, Inbox, Notes and Search, a page for each PC, battery, actions, media player and volume, scenes, send text / links / files, clipboard sync, PC screen, remote control, commands, Home (smart devices), calendar, screenshots, phone microphone, Notes, Meetings, AI agent questions and calls. While closed: push (rings, questions, calls, files; a preview that needs a relay and a build signed for push), widgets, Shortcuts (battery, Focus). See [iPhone app](#iphone-app). Not in the App Store |
 
 Wear OS was dropped; a watch paired over Bluetooth is listed like any other accessory.
 
@@ -31,6 +31,10 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
 - Battery with level colours, "Charging · 64 %", "Full", charge-limit hint "Unplug — 80 %" on laptops, last known
   level while offline [All]
 - Network line: Wi-Fi name and signal, Ethernet, Cellular, Tailscale or home network, latency from the viewer [All]
+- How a PC looks on your other devices: a drawing of its form (laptop, computer and screen, all-in-one, mini PC, server)
+  with its wallpaper on the screen, or a picture you choose. The PC finds its form, model and wallpaper itself.
+  Choose another form or a picture, or stop sharing the wallpaper, in Settings → General → *How this PC looks*; an AI
+  agent on that PC can change the form, the colour and the picture (`device_look`, `set_device_look`). Wallpapers work on Windows, on a Mac and on Linux with GNOME or KDE Plasma ([PROTOCOL.md](PROTOCOL.md) 69) [PC]
 - PCs find each other with `tailscale status`; Tailscale devices without Orbithread show in "Other on tailnet" [PC]
 - Add any machine by address (online if it answers on 17800/445/3389/22/80), rename, hide, set a wake MAC [PC/Phone]
 - Each card shows its most-used actions (learned) and lets you pin your own; pending timers on the card [PC/Phone]
@@ -273,16 +277,16 @@ Wear OS was dropped; a watch paired over Bluetooth is listed like any other acce
   later, or *Show the island in screen shares* on): no words, transcript or answers. The recording's consent card stays.
 - **Answers for all ages.** Claude is told to keep violence, sexual content, offensive language and drugs out of what it
   writes. Dictations and transcripts keep exactly what people said.
-- **Heavy work on another of your PCs** (off by default; Settings → Voice → *Heavy work runs on*). Dictation, meetings and
-  Claude's prompts can each run on this PC, on a paired PC you pick, or on *Automatic*: the strongest one that is free, by
-  measured speed, load, battery and connection. You can change the order and leave PCs out. The other PC must allow *Do
-  heavy work for this device*. Over your home network or Tailscale only; it deletes the sound and text when the job ends.
-  If it's off, slow or lost, this PC does the work and no words are lost. *Keep Claude out* stops everything that would
-  go to Claude ([PROTOCOL.md](PROTOCOL.md) 61).
+- **One Processing device for heavy work** (this computer by default; Settings → *Processing device*). Voice, dictation,
+  meetings, Claude's prompts, agents' jobs and recordings from your phone run on this computer, on a paired PC or laptop
+  you pick, or on *Auto (fastest reachable)*: the strongest one that is free, by measured speed, load, battery and
+  connection. Under *Advanced* each kind can have its own choice, you can change Auto's order and leave computers out, and
+  *Keep Claude out* stops everything that would go to Claude. The other computer must allow *Do heavy work for this
+  device*. Over your home network or Tailscale only; it deletes the sound and text when the job ends. If it's off, slow or
+  lost, this one does the work and no words are lost ([PROTOCOL.md](PROTOCOL.md) 61).
 - **Permissions and work, on another Windows PC's page** (between two Windows PCs). What that PC may do here, changed in
   place; what this PC may do there, with *Ask … to allow*, which shows the question on that PC for someone there to
-  answer; and which device does dictation, meetings and Claude's prompts. Voice and Meetings show the choice and link
-  there. A refusal names the PC and the permission, and offers to ask ([PROTOCOL.md](PROTOCOL.md) 65).
+  answer; and a way to *Processing device* in Settings, where you choose which device does the work. A refusal names the PC and the permission, and offers to ask ([PROTOCOL.md](PROTOCOL.md) 65).
 - **A model for each use.** Ask Claude, meetings, what Orbithread doesn't know and Dictation's cleanup each have their own
   Claude model (the quick ones default to the fastest, meetings keep the one you had). Meetings can be read by another
   speech model than commands, loaded only while a meeting is listened to, and so can Dictation (*Same as for commands*
@@ -523,6 +527,38 @@ time* puts the clock in it (Windows, off by default), and *Show the island* turn
 in the notch's black and only widens it as far as its content needs; on other displays it is a small pill in the
 design's colour (docs/SYNC.md 2f).
 
+## Glass shell (Windows)
+
+Orbithread's own glass in place of the Windows taskbar, notification centre and quick actions (Settings → Glass shell,
+off by default; [SHELL.md](SHELL.md), PROTOCOL 70). Windows 10 version 1903 or later, x64 only. Explorer keeps running,
+so Windows' shortcuts keep working.
+
+- Styles: **A Float** (search capsule, dock and status capsule at the bottom), **B Bar and island** (three tabs that hang
+  from the top edge: apps, the island, status; windows' title bars stay visible between them), **C Rail and sidecar** (apps on the
+  left; clock, devices, music, switches and notifications on the right), **D Nothing, then the hub** (only a bead,
+  which opens one hub with everything) [PC]
+- *When you are not using it*: always shown, small (about half the size, it grows when you point at it), a notch at the
+  edge (the default) or nothing. The pointer on it, or the shortcut, brings the style in over the windows, and it goes
+  back when the pointer leaves. Windows keep the whole screen [PC]
+- The settings say how soon it opens on this PC and what is slow. *Lighter glass* does without the blur [PC]
+- In all of them: running and pinned apps, notifications of Windows, phones and AI agents (questions with their
+  answers), what plays on any device, brightness, volume, Wi-Fi, Bluetooth, Focus and Coding mode. What this PC doesn't
+  have, or Windows doesn't allow, says so [PC]
+- *Hide the Windows taskbar* (on by default, only while the shell is on): it comes back when the shell is turned off or
+  Orbithread quits, and after a crash at Orbithread's next start (in the Microsoft Store version right away) [PC]
+- Quick actions with pages for Wi-Fi (networks in range, connect to a known one, disconnect), Bluetooth (paired devices
+  with their battery) and sound (choose the output), and tiles for mobile hotspot, airplane mode, night light, energy
+  saver, project, cast, accessibility, screenshot, microphone and lock. What Windows doesn't let other programs do opens
+  its own page or menu; Orbithread never handles a Wi-Fi password [PC]
+- Other programs' icons (Windows 11) in a panel of their own. Those on the taskbar itself can be clicked there; for the
+  others *Windows taskbar* shows the real one while the pointer is on it [PC]
+- A calendar month under the clock of the notifications; a right click on an app for a new window or to close it; a mark
+  on an app that asks for attention [PC]
+- *Use the Win key and Alt+Tab* (on by default once a style is chosen): Win pressed alone opens the launcher, or the hub in D, where Alt+Tab
+  switches windows too. In every style Win+A opens the quick actions, Win+N the notifications, Win+Tab all open windows,
+  and Win+1 to 9 and 0 the first ten apps of the dock (with Shift a new window). Holding Win shows the numbers [PC]
+- Hides for full-screen apps and with Ctrl+Alt+Shift+H. It is on the main display only [PC]
+
 ## Orbithread Notes
 
 A Markdown vault in a plain folder (`Documents/Orbit Vault`, Obsidian-compatible) synced between your paired PCs,
@@ -611,11 +647,11 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
 ## AI agents
 
 - `orbit mcp`: an MCP server for Claude Code, Codex and other local agents. Tools: `notify`, `island`, `alert`,
-  `ask`, `get_answer`, `report`, `call_me`, `presence`, `calibrate_presence`, `reach_me`, `usage`, `notifications`, `coding_mode`, `power_hogs`, `kill_process`, `pc_jobs`, `pc_job_run`, `pc_job_check`, and the Notes tools
+  `ask`, `get_answer`, `report`, `call_me`, `presence`, `calibrate_presence`, `reach_me`, `usage`, `notifications`, `coding_mode`, `power_hogs`, `kill_process`, `pc_jobs`, `pc_job_run`, `pc_job_check`, `device_look`, `set_device_look`, and the Notes tools
   (`notes_*`, `db_*`, `files_put`, `files_get`, `checklist`). The first use asks you to Allow "Orbithread MCP" once; Settings → AI agents →
   *Orbithread MCP connection* shows it connected, with Revoke ([PROTOCOL.md](PROTOCOL.md) 40) [PC]
-- Agents' jobs on your strongest PC (`pc_jobs`, `pc_job_run`, `pc_job_check`): an agent starts a test suite or build on
-  another of your PCs, reads its output while it runs and can stop it. Only commands you saved there and marked for
+- Agents' jobs on another of your PCs (`pc_jobs`, `pc_job_run`, `pc_job_check`): an agent starts a test suite or build on
+  the one it names, else your Processing device, else the strongest that has the command, reads its output while it runs and can stop it. Only commands you saved there and marked for
   agents, in the project folder you chose; the PC needs the permission *Run its agents' jobs here*. Both are off until
   you turn them on. *Get the newest code first* runs `git pull --ff-only` before it. No files are sent; a job whose PC
   is lost is reported and never started again by itself ([PROTOCOL.md](PROTOCOL.md) 64) [PC]
@@ -646,8 +682,8 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   headset (or the speaker), with an offline voice only. Speak your answer, then say "yes, send" or tap; approving a
   command or a file edit always takes a tap. Settings → AI agents → Read questions aloud turns it off
   ([PROTOCOL 40.1](PROTOCOL.md)) [Android]
-- `orbit hook`: Claude Code hooks without MCP. A short status when Claude finishes or needs you (island at the PC,
-  phone when away), and tool permission prompts as Allow / Deny / Terminal on the island or a question on your phone;
+- `orbit hook`: Claude Code hooks without MCP. A short status when Claude finishes or needs you (island at this computer,
+  else your phones and the computer you're using), and tool permission prompts as Allow / Deny / Terminal on the island or a question on your phone;
   no answer in time = Claude asks in its terminal (Orbithread never allows by itself). Answering a tool prompt from
   another device needs its "Approve what AI agents ask to run" permission (phones allow, PCs ask first by default).
   `orbit hook install claude
@@ -689,7 +725,9 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
 - Gaming mode: by hand for a few hours, or by itself during full-screen games (Windows; on a Mac, an app of the
   Games category or from Steam covering a display). Agents stay quiet and only
   a call rings your phone; "Priority calls get through quiet time" off = nothing rings [PC]
-- Presence: whether you are at the PC, from input and your phone's Wi-Fi and Bluetooth reach [PC]
+- Presence: whether you are at a computer and at which one, from the input on each paired computer and your phone's Wi-Fi
+  and Bluetooth reach. Agents' messages show on the computer you used last (PC, laptop or server) and on your phones;
+  after 10 minutes without input anywhere, on the phones ([PRESENCE.md](PRESENCE.md) 5) [PC]
 - iPhone push (Labs, preview, off by default): questions while you're away and calls go to a paired iPhone through
   a push relay, end-to-end encrypted ([PROTOCOL 44](PROTOCOL.md), [spikes/IOS-PUSH.md](spikes/IOS-PUSH.md)). The
   iPhone side is built (`ios/Orbit/Push`, `ios/OrbitPush`; Settings → Features → Notifications while closed) [PC]
@@ -733,7 +771,7 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   name isn't shown. A setting is on a feature's page when its item in the
   settings index names that feature (`feat`), and nowhere else. The sections left with nothing (Screen sharing, Calls
   & notifications, Island, Sync & automation, Clipboard & screenshots, Notes, AI agents,
-  Integrations, Labs) are gone from the sidebar; General, Appearance, Privacy mode, Lock Orbithread,
+  Integrations, Labs) are gone from the sidebar; General, Appearance, Glass shell (Windows), Privacy mode, Lock Orbithread,
   Permissions, Add a phone or PC, Paired devices, Connections and About stay. Search, links from the island,
   notifications, Quick search and the tour open each setting on its feature's page; an old section's id
   opens the feature page that took its rows, or the Features list when they went to several. On Linux the features it
@@ -823,11 +861,23 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
 
 ## iPhone app
 
-Experimental (iOS 17+, `ios/`). iOS runs an app only while it is open, except through push, widgets, the share
-sheet and Shortcuts; so most of this works while Orbithread is open, and the rest says so. Each is a switch in Settings →
+Experimental (iOS 26.1+, `ios/`). iOS runs an app only while it is open, except through push, widgets, the share
+sheet and Shortcuts; so most of this works while Orbithread is open, and the rest says so. Each optional feature is a switch in Settings →
 Features (those that need an iOS permission start off).
 
-- Devices, battery, actions, media and volume, scenes, Send (text, links, files), Files, Notes, Meetings, AI agents'
+- Four tabs. Devices: every PC and what belongs to it, reorder and hide. Inbox: what the PCs sent in the last 30 days
+  in one list (text, links, files, agents' questions), with a filter; hold one to read all of it. Notes: notes and meetings. Search: devices, notes
+  and actions by name, such as "lock" and a PC's name. The player sits above the tab bar while a PC plays [iPhone]
+- A PC's page: its state and last screen picture on top, its controls in a sheet that pulls up [iPhone]
+- Devices drawn as what they are (laptop, tower, all-in-one, mini, server) with their wallpaper on the screen. Change
+  the drawing or set a photo from the PC's page (*Change its picture*); the photo's background is cut away on the
+  iPhone. An AI agent on the PC can set it too ([PROTOCOL 69](PROTOCOL.md)) [iPhone]
+- Accessories drawn as what they are, told from their name and kind (AirPods, AirPods Pro, AirPods Max, mice, keyboards,
+  controllers and more), side by side with name and battery; those not connected are behind one row. *Change its
+  picture* on an accessory's page chooses another drawing or a photo; a phone's or tablet's page takes a photo. The
+  PC's dashboard and an AI agent on the PC can do the same, and your PCs and iPhone all show it
+  ([PROTOCOL 69.1](PROTOCOL.md)) [PC/iPhone]
+- Battery, actions, media and volume, scenes, Send (text, links, files), Files, Notes, Meetings, AI agents'
   questions, the PC's screen, the phone as a PC microphone, Turn Orbithread off, widgets and the share sheet [iPhone]
 - AI agents' questions: what is being approved, Allow and Deny or the options, Reply, and when it expires; a question
   answered elsewhere or gone closes by itself, and a PC that can't be reached is named instead of an empty list. An
@@ -835,16 +885,72 @@ Features (those that need an iOS permission start off).
 - AI agents while Orbithread is closed (preview, off by default, never tried on an iPhone): questions as notifications
   with answer buttons, and calls that ring like a phone call (CallKit) and speak the question. Needs a push relay you
   or someone you trust runs, and a build signed for push ([PROTOCOL 44](PROTOCOL.md)) [iPhone]
-- A PC that is off or out of reach says so, on Home and on its page, with Try again [iPhone]
+- A PC that is off or out of reach says so, in Devices and on its page, with Try again [iPhone]
 - Clipboard sync (opt-in): what you copy goes to your devices when you come back to Orbithread and while it is open; what
   they copy lands on the iPhone's clipboard while it is open (no tap, never sent back, password managers' secrets
   skipped). "Allow Paste" each time unless Settings → Orbithread → Paste from Other Apps is Allow ([PROTOCOL 15](PROTOCOL.md)) [iPhone]
-- Remote control: a PC's page → Remote, a trackpad and keyboard without the picture (a 1 fps keep-alive stream
-  the iPhone throws away keeps the session) [iPhone]
+- A PC's screen: a PC's page → Control the screen, in portrait and landscape (Rotate also works with the rotation lock on).
+  Trackpad: drag moves the pointer (slow is precise, fast crosses the screen), tap clicks, hold then drag selects, hold
+  and lift or a two-finger tap right-clicks, a three-finger tap is the middle button, two fingers scroll smoothly and glide,
+  pinch zooms. Touch: tap and drag where the finger is. Quality, monitor, one window instead of the whole screen (Fit window
+  to this iPhone resizes it) and Admin mode are in More. The picture is hidden in the app switcher and, until you allow
+  it, while the iPhone's screen is recorded or mirrored. Leaving Orbithread for less than a minute keeps the session (PCs from 4.1.7).
+  The last picture of the whole screen stays on the PC's page for up to a week, on this iPhone only and never of a
+  shared window, Admin mode or a locked PC
+  ([PROTOCOL 15, 20.6, 48.4](PROTOCOL.md)) [iPhone]
+- Remote control: a PC's page → Trackpad and keyboard, a trackpad with mouse buttons and the keyboard without the picture (a 1 fps
+  keep-alive stream the iPhone throws away keeps the session). The pointer moves from where it is on the PC [iPhone]
+- Keyboard for both: the iPhone's keyboard in any language, with swipe typing and dictation (a Linux PC on the uinput
+  fallback types US layout only), the PC's own modifiers, keys
+  and shortcuts (Command and Option for a Mac), and a keyboard connected to the iPhone. Control settings: pointer and
+  scrolling speed, natural scrolling, mouse buttons, and connection details while the PC sends video [iPhone]
 - Commands: a PC's page → Commands when that PC saved some for phones; one tap for those marked safe, a confirm for
   the others, the output and Stop ([PROTOCOL 57](PROTOCOL.md)) [iPhone]
-- Home: a PC's page → Home, its smart devices by kind with switches, brightness, covers, locks and thermostats, its
-  scenes, and its cameras with Arm and a still picture ([PROTOCOL 54](PROTOCOL.md)) [iPhone]
+- Live updates: while Orbithread is open each PC sends its changes at once (`GET /api/events`); the Inbox is still checked every
+  10 s, because copied text, files and Find my phone have no event [iPhone]
+- AI agent sessions, in the Inbox: what each agent does, its replies, steps, changed files and output. Writing to one,
+  continuing or stopping it needs *Write to AI agents* allowed on that PC, and Claude Code. A form with several questions is
+  answered together, with one Send. The Morning summary shows here too [iPhone]
+- Notes offline: a protected copy of the vault on the iPhone, left out of its backup, to read, search and edit without a
+  PC. Edits go out when a PC answers while Orbithread is open. Ticks and quick captures are applied again on the newest
+  text; when text you typed clashes with a change on the PC, both versions stay. Rename and delete need a PC [iPhone]
+- Notes, more: checklists with whole-row ticks, a formatting bar over the keyboard, photos and files, import of files,
+  folders and ZIP archives, Share → a note, and databases and Bases as a table, board, cards or a calendar list, to
+  read [iPhone]
+- Record a meeting (Notes → Meetings): marks, photos, a title and a routine. It goes on with the iPhone locked, through a
+  headphone change and after a call; a bar at the top leads back to it. The recording stays on the iPhone until the PC
+  you chose has it, and a dropped upload continues where it stopped [iPhone]
+- Home: a PC's page → Home, its smart devices by kind with switches, brightness, colour temperature, covers, locks and
+  thermostats, its scenes, and its cameras with Arm, live video, pan and zoom (H.264; a camera that sends only H.265
+  shows a still picture), and its recorded clips to play and delete. Routines: switch, make, change and delete them and
+  see what ran; a part the iPhone can't edit shows as "Set on the PC" and stays as it is
+  ([PROTOCOL 54](PROTOCOL.md)) [iPhone]
+- Siri, Shortcuts and the Action button: lock, mute, any action a PC offers, volume, wake, screenshot, send text, add to a
+  note, run a saved command or a scene, "I'm home" and "I left" for Home's routines, and Report battery. Lock and Mute work
+  from a locked iPhone, the others need it unlocked [iPhone]
+- Control Center and lock-screen controls; widgets where you choose the PC, what it shows and its buttons, also battery on
+  the lock screen; pinned shortcuts on the Devices tab, the first four also on the app icon. A power action from outside
+  the app opens it to confirm [iPhone]
+- Widgets for StandBy too (an iPhone that charges on its side shows two small widgets): **Now playing** (what a paired PC
+  plays, with previous, play or pause and next), **Clock and devices** (the time, and what matters most or each battery),
+  **Ticker** (low batteries, music, what charges and PCs that are off, a new one every five minutes; tap for the next),
+  **Find** (ring a PC, a phone or an accessory for up to 30 s, and Stop), **Battery rings** and **Battery bars** (this
+  iPhone, PCs and accessories), **PC power** (with a running timer and Cancel, or Wake), **PC volume**, **Accessories**
+  (every PC, or one), **Devices** (lock, wake or ring each) and **Shortcuts**. Play, skip, ring, volume, Wake and Cancel
+  work on a locked iPhone, as Lock and Mute do; the rest need it unlocked. iOS decides when a widget asks a PC again, often every 15 minutes or more, so a song can be
+  behind; one with a report older than half an hour says how old it is [iPhone]
+- Action lock (off by default): Face ID or the passcode before the power actions, screen control and saved commands you
+  pick, wherever they are started from [iPhone]
+- Power, on a PC's page: Undo for 5 s after Shut down or Restart, both and Sleep in 30 or 60 minutes, and Coding mode until
+  a time. Sound output, seeking in a song, and a PC screenshot to share or save [iPhone]
+- Listen to a PC on the iPhone, also with the iPhone locked, and the iPhone as a PC's microphone in the background
+  (opt-in). A PC's screen in picture in picture, to watch only (PCs that send video) [iPhone]
+- Pictures on the shared clipboard, both ways, while Orbithread is open. *Receive PC screenshots* (off by default) saves a PC's
+  new screenshots to Photos, or to the Inbox without Photos access; one waits 15 minutes on the PC for the iPhone
+  ([PROTOCOL 31](PROTOCOL.md)) [PC/iPhone]
+- With Notifications while closed on: device alerts, left-behind alerts, and agent, job and download alerts, each with its own
+  switch, off by default. They say what kind of alert it is and nothing more; the Inbox has the rest
+  ([PROTOCOL 44](PROTOCOL.md)) [PC/iPhone]
 - Calendar (opt-in, EventKit): the next 24 h of events go to the PCs' island while Orbithread is open (on a change and
   every 15 min); turning it off makes the PCs forget them ([PROTOCOL 25.1](PROTOCOL.md)) [iPhone]
 - Battery alerts: a notification when one of your devices drops to 15 % while Orbithread is open; the Shortcuts action
@@ -863,9 +969,10 @@ Features (those that need an iOS permission start off).
 
 Not on the iPhone, because iOS doesn't let an app do it: mirroring other apps' notifications to the PCs, calls and
 texts, letting a PC see or control the iPhone's screen (phone screen, shared mouse onto the phone), sending the
-clipboard or screenshots while Orbithread is closed, left-behind alerts for earbuds (iOS doesn't tell apps when a
+clipboard, pictures or screenshots while Orbithread is closed, blocking screenshots of a PC's screen (it is hidden from recordings
+only), left-behind alerts for earbuds (iOS doesn't tell apps when a
 Bluetooth audio device disconnects, and CoreBluetooth state restoration only covers Bluetooth LE devices an app
-connected to itself), switching Do Not Disturb from a PC, and the camera or microphone while Orbithread is closed.
+connected to itself), switching Do Not Disturb from a PC, and the camera while Orbithread is closed.
 
 ## Orbithread Launcher (Android, optional)
 

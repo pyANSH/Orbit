@@ -18,23 +18,61 @@ final class PhoneSyncCenter: NSObject, ObservableObject, PHPhotoLibraryChangeObs
     @Published private(set) var photosAccess = PHPhotoLibrary.authorizationStatus(for: .readWrite)
     /// The PC new screenshots go to (its id); nil: none chosen yet.
     @Published var screenshotPC: String? {
-        didSet { UserDefaults.standard.set(screenshotPC, forKey: "screenshotPC") }
+        didSet {
+            guard screenshotPC != oldValue else { return }
+            UserDefaults.standard.set(screenshotPC, forKey: "screenshotPC")
+            skipShots() // what was taken before this PC was chosen isn't for it
+        }
     }
 
     weak var store: Store?
     private let events = EKEventStore()
     private var lastEvents: [CalEvent]?
     private var lastSent: Date?
-    private var calendarWasOn = false
-    private var shots = ScreenshotWatch(since: UserDefaults.standard.object(forKey: "screenshotsSince") as? Date)
+    /// The PCs have events of this iPhone. Kept between starts: access taken away in iOS Settings ends Orbit.
+    private var calendarWasOn = UserDefaults.standard.bool(forKey: "calendarShared") {
+        didSet { UserDefaults.standard.set(calendarWasOn, forKey: "calendarShared") }
+    }
+    private var shots = PhoneSyncCenter.savedShots()
+    /// Why the last screenshot didn't get there, so it is said once and not at every try.
+    private var shotError: String?
     private var watchingPhotos = false
     private var sendingShots = false
+    var incomingClip: Task<Void, Never>?
+    var outgoingClip: Task<Void, Never>?
+    var savingShots = false
+    @Published var shotFailure: String?
+
+    func imported(_ id: String) {
+        shots.done(id)
+        saveShots()
+    }
     private var battery = BatteryWatch()
     private var observers: [NSObjectProtocol] = []
 
     private override init() {
         screenshotPC = UserDefaults.standard.string(forKey: "screenshotPC")
         super.init()
+        Features.changed.append { [weak self] id in
+            if (id == "clipboard" || id == "files") && !Features.isOn(id) {
+                Task { @MainActor in
+                    self?.store?.clearPendingShots()
+                    self?.shotFailure = nil
+                }
+            }
+            if id == "clipboard" {
+                Task { @MainActor in
+                    self?.incomingClip?.cancel()
+                    self?.outgoingClip?.cancel()
+                    if let store = self?.store {
+                        _ = store.clip.changed(UIPasteboard.general.changeCount)
+                        UserDefaults.standard.set(store.clip.lastChange, forKey: "clipChange")
+                    }
+                }
+            }
+            guard id == "screenshots" else { return }
+            Task { @MainActor in self?.skipShots() }
+        }
         let nc = NotificationCenter.default
         observers.append(nc.addObserver(forName: .EKEventStoreChanged, object: events, queue: .main) { [weak self] _ in
             Task { @MainActor in await self?.syncCalendar(force: false) }
@@ -48,6 +86,8 @@ final class PhoneSyncCenter: NSObject, ObservableObject, PHPhotoLibraryChangeObs
     func tick(_ store: Store) async {
         self.store = store
         store.checkClipboard()
+        if store.inbox.history.pendingShots.isEmpty { shotFailure = nil }
+        if shotFailure == nil { resumeShots(store) }
         await syncCalendar(force: false)
         startPhotos()
         alertLowBatteries(store)
@@ -121,34 +161,73 @@ final class PhoneSyncCenter: NSObject, ObservableObject, PHPhotoLibraryChangeObs
         Task { @MainActor in await self.sendNewScreenshots() }
     }
 
-    private func recentScreenshots() -> [PHAsset] {
+    /// What was taken until now is never sent: the feature was switched, or another PC was chosen.
+    private func skipShots() {
+        shots.skip(to: Date())
+        saveShots()
+    }
+
+    private func saveShots() {
+        UserDefaults.standard.set(try? JSONEncoder().encode(shots), forKey: "screenshotWatch")
+    }
+
+    private static func savedShots() -> ScreenshotWatch {
+        let d = UserDefaults.standard
+        if let s = d.data(forKey: "screenshotWatch"), let w = try? JSONDecoder().decode(ScreenshotWatch.self, from: s) { return w }
+        return ScreenshotWatch(since: d.object(forKey: "screenshotsSince") as? Date) // up to 5.1.7
+    }
+
+    private func screenshots(from: Date) -> [PHAsset] {
         let o = PHFetchOptions()
-        o.predicate = NSPredicate(format: "(mediaSubtypes & %d) != 0", PHAssetMediaSubtype.photoScreenshot.rawValue)
-        o.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
-        o.fetchLimit = 10
+        o.predicate = NSPredicate(format: "(mediaSubtypes & %d) != 0 AND creationDate >= %@", PHAssetMediaSubtype.photoScreenshot.rawValue,
+                                  from as NSDate)
+        o.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
         let r = PHAsset.fetchAssets(with: .image, options: o)
         return (0..<r.count).map { r.object(at: $0) }
     }
 
+    /// Sends what is new, oldest first. One that doesn't get there stays for the next look; why is said once.
     private func sendNewScreenshots() async {
-        guard Features.isOn("screenshots"), !OrbitOff.isOff, !sendingShots, let store, let pc = screenshotPC, let a = store.agent(pc) else { return }
+        guard sendsShots(to: screenshotPC), !sendingShots, let store, let pc = screenshotPC, let a = store.agent(pc) else { return }
         sendingShots = true
         defer { sendingShots = false }
-        let assets = recentScreenshots()
-        let ids = shots.pick(assets.map { (id: $0.localIdentifier, created: $0.creationDate) }, now: Date())
-        UserDefaults.standard.set(shots.since, forKey: "screenshotsSince")
-        for asset in assets where ids.contains(asset.localIdentifier) {
-            guard let data = await Self.imageData(asset), data.count <= ScreenshotWatch.maxBytes else { continue }
-            let name = ScreenshotWatch.name(asset.creationDate ?? Date(), ext: "png")
+        let now = Date()
+        let assets = screenshots(from: shots.from(now))
+        let ids = shots.pick(assets.map { (id: $0.localIdentifier, created: $0.creationDate) }, now: now)
+        var all = true
+        for id in ids {
+            guard let asset = assets.first(where: { $0.localIdentifier == id }) else { continue }
+            guard let data = await Self.imageData(asset) else { all = false; continue } // not on this iPhone yet
+            // The switch or the PC may have changed while the last one was on its way.
+            guard sendsShots(to: pc) else { return }
+            guard data.count <= ScreenshotWatch.maxBytes else {
+                store.toast = "A screenshot is over 25 MB, so it wasn't sent"
+                shots.done(id)
+                continue
+            }
+            let name = ScreenshotWatch.name(asset.creationDate ?? now, ext: "png")
             do {
                 _ = try await store.client(a).phoneScreenshot(data, name: name)
+                shots.done(id)
+                shotError = nil
                 store.toast = "Screenshot sent to \(a.name)"
-            } catch let e as APIError where e.status == 409 {
-                store.toast = "Turn on Screenshots from phones on \(a.name)"
             } catch {
-                store.toast = error.localizedDescription
+                let status = (error as? APIError)?.status
+                let why = status == 409 ? "Turn on Screenshots from phones on \(a.name)" : error.localizedDescription
+                if why != shotError { store.toast = why }
+                shotError = why
+                if ScreenshotWatch.final(status) { shots.done(id); continue }
+                all = false
+                break // the others would fail the same way
             }
         }
+        guard screenshotPC == pc else { return }
+        if all { shots.finished(now) }
+        saveShots()
+    }
+
+    private func sendsShots(to pc: String?) -> Bool {
+        pc != nil && pc == screenshotPC && Features.isOn("screenshots") && !OrbitOff.isOff && photosAllowed
     }
 
     private static func imageData(_ asset: PHAsset) async -> Data? {

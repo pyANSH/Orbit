@@ -32,7 +32,7 @@ env:
 jobs:
   ios:
     name: iPhone app
-    runs-on: macos-15
+    runs-on: macos-26 # the iPhone app needs the iOS 26 SDK
     permissions:
       contents: write # attach builds to a release (a fork's pull request still gets a read-only token)
     steps:

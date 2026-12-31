@@ -37,7 +37,7 @@ Orbithread connects your own PCs and phones so the answer is on whichever device
 | | |
 |---|---|
 | **Private by design** | Your devices reach each other over your home Wi-Fi or your own Tailscale network. There is no Orbithread server to sign in to, to trust or to be breached, and nothing is tracked ([PRIVACY.md](PRIVACY.md)). |
-| **It knows where you are** | At your desk, an AI agent's question appears on the island at the top of the screen. Walk away and your phone rings with the same question. Orbithread measures presence; it doesn't guess from screen lock. |
+| **It knows where you are** | At your desk, an AI agent's question appears on the computer you're using, PC or laptop. Walk away and your phone rings with the same question. Orbithread measures presence; it doesn't guess from screen lock. |
 | **One app instead of six** | Notifications, calls, texts, clipboard, files, screen sharing, a shared mouse and keyboard, notes and AI agent approvals, in one app with one set of permissions per device. |
 | **Nothing hidden** | Free software under the GPL. Every change Orbithread makes to your PC is listed with how to undo it ([docs/TRANSPARENCY.md](docs/TRANSPARENCY.md)). Orbithread never updates itself. |
 
@@ -118,7 +118,8 @@ A coding agent can run for an hour and then stop on one question. A desktop isla
 at the screen. A push service buzzes your phone whether you're at the desk or not, and screen lock or idle time are
 poor guesses (you read, you think, you leave the screen unlocked). Orbithread measures where you are: keyboard and mouse
 input on the PC, plus your phone's Wi-Fi signal, access point and Bluetooth reach compared with a one-time reading
-of the phone next to the PC ([docs/PRESENCE.md](docs/PRESENCE.md)). Then it picks the island or the phone call. An
+of the phone next to the PC ([docs/PRESENCE.md](docs/PRESENCE.md)). It also asks your other paired computers how long
+they've been idle, so a message shows on the one you used last. Then it picks that screen or the phone call. An
 agent's call rings through Silent and Do Not Disturb, at most 2 in 10 minutes and 4 an hour; quiet hours, a pause,
 gaming mode and muting one agent keep everything in the Agent inbox, and you decide whether a call may ring
 through them ([docs/NOTES.md](docs/NOTES.md#6-agent-messages-alerts-questions-reports-call-me)).
@@ -131,7 +132,7 @@ through them ([docs/NOTES.md](docs/NOTES.md#6-agent-messages-alerts-questions-re
 | **Android 8+** | The app, home-screen widgets, Quick Settings tiles, a share target, agent calls | Full |
 | **Ubuntu 22.04/24.04** | The desktop agent; agent questions show as desktop notifications (no island) | Full, fewer extras |
 | **macOS 14+** | The desktop agent with the island | Limited, untested on a real Mac ([details](#macos-limitations)) |
-| **iPhone (iOS 17+)** | Device list, controls, text and links, agent questions while the app is open | Experimental ([details](#iphone-experimental)) |
+| **iPhone (iOS 26.1+)** | Device list, controls, text and links, agent questions while the app is open | Experimental ([details](#iphone-experimental)) |
 
 ## Install
 
@@ -397,7 +398,7 @@ The Mac app is the same agent as on Windows, but it is limited, and nobody has t
 
 ## iPhone (Experimental)
 
-The iPhone app (iOS 17+) works **while it is open**: iOS suspends it in the background. Notifications while it is
+The iPhone app (iOS 26.1+) works **while it is open**: iOS suspends it in the background. Notifications while it is
 closed come through iPhone push, a preview that is off by default and needs a relay and a build signed for push
 (PROTOCOL 44). It works on your home Wi-Fi with nothing else installed; Tailscale is optional, to reach your PCs away
 from home. iOS permissions are asked only when a feature needs them. Your data stays on your own devices.
@@ -415,11 +416,11 @@ from home. iOS permissions are asked only when a feature needs them. Your data s
 | Agent calls | Yes, while open. While closed through push (preview): a notification with answer buttons or, if you turn it on, a ringing call that speaks the question (CallKit; never tried on an iPhone, and App Review may refuse it) | Answering by voice; not built | A ringing call in China, where Apple doesn't allow CallKit: calls are notifications there |
 | The phone's battery on the PCs | Yes, while open | | |
 | Files to and from PCs | Yes: pick in Files or Share → Orbithread, in parts that go on after a drop; received while open, saved in Files › Orbithread | In the background (a background upload session); not built | iOS stops a transfer about half a minute after the app or the share sheet closes |
-| Home-screen widgets, quick actions | Yes: devices and battery, Lock / Mute / scene buttons, Shortcuts and Siri, quick actions on the app icon | | Widgets refresh when iOS lets them (about every 15 minutes or more) |
+| Home-screen widgets, quick actions | Yes: devices, battery rings and bars, PC power and volume, accessories, now playing, clock, ticker, Find, Lock / Mute / scene buttons (small sizes also in StandBy), Shortcuts and Siri, quick actions on the app icon | | Widgets refresh when iOS lets them (about every 15 minutes or more) |
 | Orbithread Notes | Yes: capture to Inbox, browse, search, read, edit, rename, delete, tick to-dos | A copy to read offline; not built | |
 | Connect over the home network without Tailscale | Yes, with the PC's key pinned (Local Network permission); addresses come from the pairing code or the PC, and the iPhone tries them only on the same subnet | | Telling Wi-Fi networks apart needs location access and a special entitlement, and finding a PC whose address changed needs Apple's multicast entitlement: scan the code again then |
 | QR scanner inside the app | Yes (Camera permission, asked when the scanner opens); the Camera app and a typed code work too | | |
-| Home with six looks and Customise | Yes: reorder, switch off and restyle each section, six accents; gentle motion (none with Reduce Motion) | | |
+| Home with six looks and Customise | Its own layout: tabs for Devices, Inbox, Notes and Search. The devices can be reordered and hidden | | |
 | Use the phone as a PC microphone | Yes, while that screen is open (Microphone permission); the PC needs VB-CABLE | | Keeping it on after you leave Orbithread: not done on purpose (see PROTOCOL 29) |
 | View and control a PC screen | Yes: H.264 (Windows) or the basic picture (Mac), touch or trackpad as the mouse, keyboard with shortcuts, Paste | | |
 | Clipboard sync in the background | | | iOS lets only the app on screen read the clipboard, and apps don't run in the background |

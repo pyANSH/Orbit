@@ -377,3 +377,37 @@ func TestMCPDoNotDisturb(t *testing.T) {
 		t.Errorf("reach_me: %q", text)
 	}
 }
+
+// At another of the user's computers: news is sent there, not put on this computer's island, and nothing rings.
+func TestMCPReachMeAtLaptop(t *testing.T) {
+	f, o := newFakeOrbit(t)
+	f.tokens["orbx_ok"] = true
+	f.answer2 = "Ship it"
+	saveToken(t, o, "orbx_ok")
+	yes := true
+	f.atPC, f.active = &yes, map[string]any{"id": "lapZ", "name": "Z", "kind": "laptop", "idleSec": 4, "here": false}
+	got := session(t, o, initLine,
+		callLine(1, "presence", `{}`),
+		callLine(2, "reach_me", `{"message":"Build finished"}`),
+		callLine(3, "reach_me", `{"question":"Deploy?","options":["Ship it","Wait"]}`),
+	)
+	if text, isErr := toolText(t, got["1"]); isErr || !strings.Contains(text, "The user is at their laptop “Z”.") {
+		t.Errorf("presence: %q", text)
+	}
+	if text, isErr := toolText(t, got["2"]); isErr || !strings.Contains(text, "at their laptop “Z”") || !strings.Contains(text, "notified there") {
+		t.Errorf("message: %q", text)
+	}
+	if text, isErr := toolText(t, got["3"]); isErr || !strings.Contains(text, "at their laptop “Z”") || !strings.Contains(text, "Ship it") {
+		t.Errorf("question: %q", text)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.cards) != 0 || len(f.notifies) != 1 || f.notifies[0]["devices"] != "all" {
+		t.Errorf("cards %v notifies %v", f.cards, f.notifies)
+	}
+	for _, m := range f.agentMsgs {
+		if m["call"] == true {
+			t.Errorf("called: %v", m)
+		}
+	}
+}

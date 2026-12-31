@@ -134,6 +134,7 @@ type Registry struct {
 	lanFind  func(ctx context.Context) []LANAgent                    // paired PCs found on the home network (SetLAN)
 	lanHTTP  *http.Client                                            // reaches them: pinned TLS, adds the token (SetLAN)
 	onStatus func(ctx context.Context, host string, st model.Status) // a status polled over Tailscale
+	onLooks  func(ctx context.Context, host string, port int, looks model.Looks)
 	dirty    bool
 	saveT    *time.Timer
 	inflight chan struct{}
@@ -608,6 +609,14 @@ func (r *Registry) SetOnAgentStatus(f func(ctx context.Context, host string, st 
 	r.mu.Unlock()
 }
 
+// SetOnLooks registers f, called with what a paired agent keeps about devices without an agent (Status.Looks,
+// PROTOCOL 69.1) whenever it answers with any. f must return quickly.
+func (r *Registry) SetOnLooks(f func(ctx context.Context, host string, port int, looks model.Looks)) {
+	r.mu.Lock()
+	r.onLooks = f
+	r.mu.Unlock()
+}
+
 func (r *Registry) discover(ctx context.Context) {
 	r.discoverTailscale(ctx)
 	r.discoverLAN(ctx)
@@ -847,6 +856,15 @@ func (r *Registry) poll(ctx context.Context, host string) {
 	}
 	now := r.opt.Now()
 	self := r.opt.Config.ID()
+	if err == nil && code == http.StatusOK && len(st.Looks) > 0 && st.ID != self {
+		r.mu.Lock()
+		f := r.onLooks
+		r.mu.Unlock()
+		if f != nil {
+			f(ctx, host, a.port, st.Looks)
+		}
+	}
+	st.Looks = nil    // the server keeps what it took of them
 	defer r.changed() // after the unlock below
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -979,6 +997,9 @@ func (r *Registry) AddReport(rep model.Report) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	rep.Media = rep.Media.Clean()
+	if rep.Media != nil {
+		rep.Media.Cover = "" // a phone can't be asked for it
+	}
 	if old := r.reports[rep.ID].Report.Media; rep.Media != nil && rep.Media.Art == "" && rep.Media.SameTrack(old) {
 		rep.Media.Art = old.Art // "art" omitted = unchanged (PROTOCOL 22.1)
 	}

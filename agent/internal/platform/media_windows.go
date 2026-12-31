@@ -147,9 +147,7 @@ func NowPlaying(artKey string) (np *MediaInfo, err error) {
 		if props != nil && artKey != ArtSkip && n.Key() != artKey {
 			n.ArtRead = true
 			if raw := thumbnail(props); len(raw) > 0 {
-				if art, err := ArtDataURI(raw); err == nil {
-					n.Art = art
-				}
+				n.setArt(raw)
 			}
 		}
 		np = n

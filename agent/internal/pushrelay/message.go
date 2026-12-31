@@ -21,6 +21,7 @@ type Message struct {
 	Title     string   `json:"t"`
 	Body      string   `json:"b,omitempty"` // may be cut short: the full text is on the PC
 	Cut       bool     `json:"cut,omitempty"`
+	Form      bool     `json:"f,omitempty"` // a form needs every answer together (PROTOCOL 67)
 	Options   []string `json:"o,omitempty"`
 	AllowText bool     `json:"x,omitempty"`
 	Reason    string   `json:"r,omitempty"` // calls: why the agent calls

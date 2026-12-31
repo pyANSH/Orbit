@@ -18,7 +18,7 @@
 <article class="tile" class:acc={c.acc} class:off={c.off} class:drop={c.drop} data-card data-id={d.id} style:--i={index}
   ondragover={c.over} ondragleave={c.leave} ondrop={c.dropped}>
   <button type="button" class="open press" onclick={() => openDevice(d.id)} aria-label={`${c.label}. Open controls`}>
-    <OrbitRing ring={c.ring} icon={c.icon} size={c.acc ? 34 : 52} state={c.state} key={d.id} />
+    <OrbitRing ring={c.ring} icon={c.icon} pic={c.pic} size={c.acc ? 38 : 52} state={c.state} key={d.id} />
     <span class="txt">
       <span class="nm"><span class="name">{c.name}</span>{#if c.self}<span class="badge">{c.here}</span>{/if}</span>
       <span class="meta" class:warn={c.warn}>{#if c.pending}<Icon name="timer" size={12} />{/if}{c.meta}</span>

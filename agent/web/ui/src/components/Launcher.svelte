@@ -270,9 +270,16 @@
 
   // Each show is a fresh search. focus and visibilitychange may both fire: only the first after a hide / blur counts
   // (a key typed in between stays). A blur while Hello's prompt has the focus isn't a hide.
+  // report: the launcher shows. What was typed in the glass shell before it opened this goes on here.
+  async function report() {
+    const q = await lv.shown();
+    if (!q || away || pal.q || session.view !== 'app') return; // hidden again, or typed here meanwhile
+    pal.q = q;
+    pal.typed();
+  }
   function shown() {
     input?.focus();
-    if (session.view === 'app' || session.view === 'lock') lv.shown();
+    if (session.view === 'app' || session.view === 'lock') report();
     if (!away) return;
     away = false;
     gen++;
@@ -323,6 +330,14 @@
   // what changes the natural height (the root's box may not change while the window clamps it)
   $effect(() => { void session.view; void session.lockView; void pal.items.length; void lockRows.length; void note; void pal.ask.open; void pal.ask.turn; void pal.ask.view; void pal.ask.err; measure(); });
   $effect(() => { if (session.view !== 'boot') input?.focus(); });
+  // The first report of a cold opening waits for the session: sent before it, the agent refuses it (401) and the
+  // text typed in the glass shell is lost. Later shows report from shown().
+  let reported = false;
+  $effect(() => {
+    if (reported || (session.view !== 'app' && session.view !== 'lock')) return;
+    reported = true;
+    if (document.visibilityState === 'visible') report(); // opened by the press that started listening
+  });
 
   onMount(() => {
     document.documentElement.classList.add('launcher');
@@ -331,7 +346,6 @@
     document.addEventListener('visibilitychange', onVis);
     addEventListener('resize', measure);
     input?.focus();
-    if (document.visibilityState === 'visible') lv.shown(); // opened by the press that started listening
     return () => {
       ro.disconnect(); document.removeEventListener('visibilitychange', onVis); removeEventListener('resize', measure);
       cancelAnimationFrame(raf); clearTimeout(undoT); clearTimeout(waitT);

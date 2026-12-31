@@ -27,7 +27,7 @@ const phoneAddr, phone2Addr = "100.64.1.7:50000", "100.64.1.8:50000"
 // phoneUpload sends data as a paired phone through the resumable uploads (PROTOCOL 43.1): its fileId.
 func phoneUpload(t *testing.T, e *env, remote, tok, name string, data []byte) string {
 	t.Helper()
-	w := e.req("POST", "/api/uploads", remote, tok, fmt.Sprintf(`{"name":%q,"size":%d,"to":"self1"}`, name, len(data)))
+	w := e.req("POST", "/api/uploads", remote, tok, fmt.Sprintf(`{"name":%q,"size":%d,"to":%q}`, name, len(data), e.cfg.ID()))
 	var up struct{ UploadID string }
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &up) != nil {
 		t.Fatalf("create %s: %d %s", name, w.Code, w.Body)

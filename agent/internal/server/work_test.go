@@ -10,7 +10,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
-	"net/netip"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -21,7 +21,11 @@ import (
 
 	"orbit/internal/auth"
 	"orbit/internal/config"
+	"orbit/internal/model"
 	"orbit/internal/platform"
+	"orbit/internal/registry"
+	"orbit/internal/runcmd"
+	"orbit/internal/tailscale"
 	"orbit/internal/voice"
 )
 
@@ -337,8 +341,8 @@ func TestWorkAddresses(t *testing.T) {
 	s := w.lap.srv
 	w.use(config.WorkDictation)
 	var dials atomic.Int32
-	oldW, oldD := workDial, workDirect
-	t.Cleanup(func() { workDial, workDirect = oldW, oldD })
+	oldW := workDial
+	t.Cleanup(func() { workDial = oldW })
 	workDial = func(context.Context, string, string) (net.Conn, error) {
 		dials.Add(1)
 		return nil, errors.New("dialled")
@@ -379,20 +383,126 @@ func TestWorkAddresses(t *testing.T) {
 		t.Fatalf("%d connections were opened", n)
 	}
 
-	// over Tailscale: its own node only, and with sound only while the way is direct
+	// over Tailscale: its own node only
 	w.lap.pairAgent(t, "ts1", "100.64.1.60", 17800, "out-ts1-0123456789abcdefghijklmnopqrstuv")
-	direct := false
-	workDirect = func(*Server, context.Context, netip.Addr) bool { return direct }
-	if err := try("ts1", "http://100.64.1.60:17800/api/work/read"); !errors.Is(err, errWorkRelay) || dials.Load() != 0 {
-		t.Fatalf("through a relay: %v, %d dials", err, dials.Load())
-	}
-	direct = true
 	if err := try("ts1", "http://100.64.1.60:17800/api/work/read"); err == nil || dials.Load() != 1 {
-		t.Fatalf("direct: %v, %d dials", err, dials.Load())
+		t.Fatalf("its own address: %v, %d dials", err, dials.Load())
 	}
 	w.lap.setID("100.64.1.60", &auth.Identity{NodeID: "someone-else", Login: testLogin, UserID: 1})
 	if err := try("ts1", "http://100.64.1.60:17800/api/work/read"); !errors.Is(err, errWorkAddr) || dials.Load() != 1 {
 		t.Fatalf("another node at its address: %v, %d dials", err, dials.Load())
+	}
+}
+
+// farRig is a computer that reaches one paired PC, ts1, over Tailscale only: straight, or through a relay.
+type farRig struct {
+	*env
+	relay atomic.Bool
+	reads atomic.Int64 // bytes of sound that arrived
+}
+
+const farIP, farTok = "100.64.1.60", "out-ts1-0123456789abcdefghijklmnopqrstuv"
+
+func newFarRig(t *testing.T) *farRig {
+	t.Helper()
+	f := &farRig{}
+	far := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/ping" && r.Header.Get("Authorization") != "Bearer "+farTok {
+			writeErr(rw, 401, "not paired")
+			return
+		}
+		switch r.URL.Path {
+		case "/api/ping":
+			writeJSON(rw, 200, model.Ping{App: model.App, ID: "ts1", Name: "R"})
+		case "/api/status":
+			writeJSON(rw, 200, model.Status{ID: "ts1", Name: "R", Kind: "pc"})
+		case workPath:
+			writeJSON(rw, 200, workOffer{Allowed: true, Claude: true, MemFree: 8 << 30, Models: []workModel{{ID: "whisper-large", Ms: 100}}})
+		case workPath + "/read":
+			n, _ := io.Copy(io.Discard, r.Body)
+			f.reads.Add(n)
+			writeJSON(rw, 200, workReading{Text: "far away", Model: "whisper-large"})
+		case jobsPath + "/runs/0123456789abcdef":
+			writeJSON(rw, 200, map[string]any{"id": "0123456789abcdef", "name": "Tests", "state": "done", "output": "all pass"})
+		default:
+			writeErr(rw, 404, "not found")
+		}
+	}))
+	t.Cleanup(far.Close)
+	dial := func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if host, _, _ := net.SplitHostPort(addr); host != farIP {
+			return nil, errors.New("dialled " + addr)
+		}
+		return (&net.Dialer{}).DialContext(ctx, network, far.Listener.Addr().String())
+	}
+	old := workDial
+	t.Cleanup(func() { workDial = old })
+	workDial = dial
+	status := func(context.Context) (*tailscale.Status, error) {
+		return &tailscale.Status{BackendState: "Running", Self: tailscale.Node{IPv4: "100.64.1.1", IPs: []string{"100.64.1.1"}, Online: true, UserID: 1},
+			Peers: []tailscale.Node{{ID: testNode(farIP), HostName: "r", OS: "windows", IPv4: farIP, IPs: []string{farIP}, Online: true, UserID: 1, Direct: !f.relay.Load()}}}, nil
+	}
+	f.env = newEnv(t, func(o *Options, r *registry.Options) {
+		c := &http.Client{Transport: &http.Transport{DialContext: dial, DisableKeepAlives: true}}
+		o.Client, r.Client, r.Tailscale, o.Setup.TailscaleStatus = c, c, status, status
+	})
+	f.cfg.Update(func(c *config.Config) error { c.Devices = nil; return nil })
+	f.pairAgent(t, "ts1", farIP, model.DefaultPort, farTok)
+	f.reg.RefreshNow(context.Background())
+	if d, ok := f.reg.Device("ts1"); !ok || !d.Online || d.Host != farIP {
+		t.Fatalf("the helper isn't seen: %+v", d)
+	}
+	return f
+}
+
+// A PC that Tailscale reaches only through a relay does the work like any other, sound, words and a job's output: it's
+// encrypted end to end that way too. Settings say that it goes through one, and stop when it doesn't.
+func TestWorkThroughRelay(t *testing.T) {
+	f := newFarRig(t)
+	for _, relay := range []bool{true, false} {
+		f.relay.Store(relay)
+		f.reads.Store(0)
+		p := f.srv.workLookAt(context.Background(), "ts1")
+		if p.err != "" || p.via != "tailscale" || p.relay != relay {
+			t.Fatalf("relay %v: %+v", relay, p)
+		}
+		for _, k := range workKindsOn {
+			if r := f.req("PUT", "/api/work/local", local, "session", `{"where":{"`+k+`":""}}`); r.Code != 200 {
+				t.Fatal(r.Code, r.Body)
+			}
+			if r := f.req("PUT", "/api/work/local", local, "session", `{"where":{"`+k+`":"ts1"}}`); r.Code != 200 {
+				t.Fatalf("relay %v: choosing it for %s: %d %s", relay, k, r.Code, r.Body)
+			}
+		}
+		var v struct{ Devices []workDeviceView }
+		r := f.req("GET", "/api/work/local", local, "session", "")
+		if json.Unmarshal(r.Body.Bytes(), &v) != nil || len(v.Devices) != 1 || v.Devices[0].Relay != relay || v.Devices[0].Why != "" || len(v.Devices[0].Can) != len(workKindsOn) {
+			t.Fatalf("relay %v: %s", relay, r.Body)
+		}
+		out, err := f.srv.workRead(context.Background(), "ts1", "", "", config.WorkDictation, make([]float32, voice.Rate))
+		if err != nil || out.Text != "far away" || f.reads.Load() != 2*voice.Rate {
+			t.Fatalf("relay %v: %+v, %d bytes: %v", relay, out, f.reads.Load(), err)
+		}
+		var run runcmd.Run
+		if err := f.srv.workDo(context.Background(), "GET", "ts1", jobsPath+"/runs/0123456789abcdef", "", nil, 1<<20, &run); err != nil || run.Name != "Tests" {
+			t.Fatalf("relay %v: a job's output: %+v %v", relay, run, err)
+		}
+	}
+	// Tailscale can't say: not called a relay, and still used
+	f.srv.opt.Setup.TailscaleStatus = func(context.Context) (*tailscale.Status, error) { return nil, errors.New("no answer") }
+	if p := f.srv.workLookAt(context.Background(), "ts1"); p.err != "" || p.relay {
+		t.Fatalf("not known: %+v", p)
+	}
+}
+
+// Sound through a relay may take longer before it's given up.
+func TestWorkRelayWait(t *testing.T) {
+	const n = 10 * voice.Rate
+	p := workPeer{used: time.Now(), offer: workOffer{Models: []workModel{{ID: "whisper-large", Ms: 1000}}}}
+	straight := workWait(p, config.WorkDictation, "whisper-large", n)
+	p.relay = true
+	if got := workWait(p, config.WorkDictation, "whisper-large", n); got <= straight || got > straight+5*time.Second {
+		t.Fatalf("%s through a relay, %s straight", got, straight)
 	}
 }
 
@@ -451,7 +561,7 @@ func TestWorkOffer(t *testing.T) {
 	w := newWorkRig(t)
 	w.use()
 	p := w.lap.srv.workLookAt(context.Background(), "pcA")
-	if p.err != "" || p.via != "lan" || !p.direct || len(p.offer.Models) != 2 || p.offer.Models[0].Ms != 900 || p.offer.MemAll != 16<<30 {
+	if p.err != "" || p.via != "lan" || p.relay || len(p.offer.Models) != 2 || p.offer.Models[0].Ms != 900 || p.offer.MemAll != 16<<30 {
 		t.Fatalf("offer %+v", p)
 	}
 	r := w.lap.req("GET", "/api/work/local", local, "session", "")

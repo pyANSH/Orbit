@@ -58,6 +58,8 @@ type mediaState struct {
 	cur      *model.Media
 	artKey   string // the track the cached art belongs to (platform.MediaInfo.Key)
 	art      string
+	cover    []byte // the same in full, and its id
+	coverID  string
 	artMiss  int       // reads of artKey that found no art
 	artAt    time.Time // the last of them
 	lastErr  string    // the read failure logged last ("" = the last read worked)
@@ -113,18 +115,21 @@ func (s *Server) nowPlaying() *model.Media {
 			if info.Key() != m.artKey {
 				m.artMiss = 0
 			}
-			m.artKey, m.art = info.Key(), info.Art
+			m.artKey, m.art, m.cover, m.coverID = info.Key(), info.Art, info.Cover, ""
+			if len(m.cover) > 0 {
+				m.coverID = lookID(m.cover)
+			}
 			if info.Art == "" {
 				m.artMiss, m.artAt = m.artMiss+1, now
 			}
 		}
-		art := ""
+		art, cover := "", ""
 		if m.artKey == info.Key() && !saver {
-			art = m.art
+			art, cover = m.art, m.coverID
 		}
 		m.mu.Unlock()
 		cur = toMedia(info, art, now)
-		cur.Output = audioOutputName()
+		cur.Cover, cur.Output = cover, audioOutputName()
 	}
 	// The same failure is logged once, not on every poll (a player that doesn't answer fills the log otherwise).
 	why := ""

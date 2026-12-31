@@ -5,11 +5,11 @@ name: Orbit
 options:
   bundleIdPrefix: dev.orbit
   deploymentTarget:
-    iOS: "17.0"
+    iOS: "26.1" # the bar above the tabs can go away while nothing plays only from 26.1
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "5.1.7" # keep equal to ../VERSION (ios/build.sh passes that file's version; this is for Xcode)
+    MARKETING_VERSION: "5.3.1" # keep equal to ../VERSION (ios/build.sh passes that file's version; this is for Xcode)
     CURRENT_PROJECT_VERSION: "50000"
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: ""
@@ -63,16 +63,21 @@ targets:
         # they speak HTTPS with a self-signed key that Orbit pins itself (PROTOCOL 20.1, Orbit/HomeNetwork.swift).
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
+        NSFaceIDUsageDescription: Orbithread uses Face ID to confirm the actions you lock.
         NSLocalNetworkUsageDescription: Orbithread talks to your own PCs and Macs over Tailscale or, with Home network on, over your Wi-Fi.
         CFBundleURLTypes:
           - CFBundleURLName: dev.orbit.pair
             CFBundleURLSchemes: [orbit]
-        NSCameraUsageDescription: Orbithread uses the camera to scan the pairing code your PC shows, and shows it on your PC only when you allow it there.
+        UIBackgroundModes: [audio]
+        # Animations at 120 frames a second on the iPhones that have it; without this iOS holds them at 60.
+        CADisableMinimumFrameDurationOnPhone: true
+        NSCameraUsageDescription: Orbithread scans pairing codes, takes photos you add to meetings and shares the camera with your PC when you allow it.
         # The app group the widgets and the share extension read the paired PCs from (Shared/AppGroup.swift).
         OrbitAppGroup: group.$(ORBIT_BUNDLE_ID)
-        NSMicrophoneUsageDescription: Orbithread sends your voice to a PC only while you use this iPhone as its microphone.
+        NSMicrophoneUsageDescription: Orbithread records meetings you start and sends them to your chosen PC. You can also use this iPhone as a PC microphone.
         # Settings → Features → Calendar and Screenshots to your PCs (Orbit/Parity/PhoneSyncCenter.swift); both off by default.
         NSCalendarsFullAccessUsageDescription: Orbithread sends your next 24 hours of meetings to your own PCs, so they can remind you and offer Join.
+        NSPhotoLibraryAddUsageDescription: Orbithread saves screenshots from your PCs to Photos when you choose Save to Photos or turn on Receive PC screenshots.
         NSPhotoLibraryUsageDescription: Orbithread sends new screenshots you take to the PC you chose, only while Screenshots to your PCs is on.
         # iPhone push (Orbit/Push): the keychain group the app shares with the OrbitPush extension. It exists only
         # in a build made from project-push.yml (docs/spikes/IOS-PUSH.md, "Building with push").
@@ -118,6 +123,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
+        NSFaceIDUsageDescription: Orbithread uses Face ID to confirm the actions you lock.
         NSLocalNetworkUsageDescription: Orbithread talks to your own PCs and Macs over Tailscale or, with Home network on, over your Wi-Fi.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension

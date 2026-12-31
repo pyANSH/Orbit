@@ -242,6 +242,7 @@ func (s *Server) putConfig(w http.ResponseWriter, r *http.Request) {
 		DND     *dndPut    `json:"dnd"`     // PROTOCOL 25.3: Do Not Disturb's exceptions (sync_config.go)
 		Popups  *popupsPut `json:"popups"`  // PROTOCOL 33 (popups.go)
 		Theme   *themePut  `json:"theme"`   // PROTOCOL 34 (theme.go)
+		Look    *lookPut   `json:"look"`    // PROTOCOL 69 (look.go): {"wallpaper": bool}
 		// setup finished (the dashboard's first-run pages): remembered by this PC for every window and browser
 		Onboarded *bool `json:"onboarded"`
 		// Settings → About → "Advanced settings": every setting shows (off: the tuning and developer rows hide)
@@ -435,6 +436,7 @@ func (s *Server) putConfig(w http.ResponseWriter, r *http.Request) {
 		in.DND.apply(&c.DND)                    // PROTOCOL 25.3
 		in.Popups.apply(&c.Popups, s.opt.Now()) // PROTOCOL 33
 		in.Theme.apply(&c.Theme)                // PROTOCOL 34
+		in.Look.apply(&c.Look)                  // PROTOCOL 69
 		if in.AdbPath != nil {
 			c.AdbPath = strings.TrimSpace(*in.AdbPath)
 		}

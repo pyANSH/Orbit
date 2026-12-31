@@ -46,7 +46,7 @@ struct ReportBatteryIntent: AppIntent {
             UIDevice.current.isBatteryMonitoringEnabled = true
             let l = UIDevice.current.batteryLevel
             let s = UIDevice.current.batteryState
-            return ((l < 0 ? nil : Int((l * 100).rounded()), s == .charging || s == .full), UIDevice.current.name)
+            return ((l < 0 ? nil : Int((l * 100).rounded()), s == .charging || s == .full), PhoneName.read(OrbitOff.store, fallback: UIDevice.current.name))
         }
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         let rep = PhoneBattery.report(id: snap.phoneId, name: name, version: version, level: level ?? now.0,

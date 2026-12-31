@@ -11,11 +11,9 @@ final class MicStreamer: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     /// The input level 0…1, on the main actor, about 10 times a second.
     var onLevel: (@MainActor (Float) -> Void)?
 
-    private let engine = AVAudioEngine()
+    private let microphone = PhoneInput()
     private let queue = DispatchQueue(label: "dev.orbit.mic")
     private var backlog = AudioBacklog()
-    private var converter: AVAudioConverter?
-    private let outFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(MicLink.rate), channels: 1, interleaved: false)!
     private var session: URLSession?
     private var task: URLSessionUploadTask?
     private var input: InputStream?
@@ -27,22 +25,11 @@ final class MicStreamer: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     private var pin: String?
 
     /// Starts the audio session, the capture and the upload. Throws when the microphone can't start.
-    func start(_ req: URLRequest, pin: String? = nil) throws {
+    @MainActor func start(_ req: URLRequest, pin: String? = nil) throws {
         self.pin = pin
-        let s = AVAudioSession.sharedInstance()
-        // voiceChat: the system's echo cancelling and level control, as in a call.
-        try s.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth, .defaultToSpeaker])
-        try s.setActive(true)
-
-        let node = engine.inputNode
-        let inFormat = node.outputFormat(forBus: 0)
-        guard inFormat.sampleRate > 0, let conv = AVAudioConverter(from: inFormat, to: outFormat) else {
-            throw APIError(message: "This iPhone's microphone isn't available.", kind: .badAnswer)
-        }
-        converter = conv
-        node.installTap(onBus: 0, bufferSize: 1024, format: inFormat) { [weak self] buf, _ in self?.capture(buf) }
-        engine.prepare()
-        try engine.start()
+        microphone.receive = { [weak self] in self?.capture($0, $1) }
+        microphone.interrupted = { [weak self] in self?.onEnd?(nil) }
+        try microphone.start()
 
         var i: InputStream?
         var o: OutputStream?
@@ -69,41 +56,20 @@ final class MicStreamer: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     }
 
     /// Ends everything; the PC sees the body end.
-    func stop() {
+    @MainActor func stop() {
         queue.sync {
             guard !stopped else { return }
             stopped = true
             timer?.cancel()
             timer = nil
         }
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
+        microphone.stop()
         output?.close()
         task?.cancel()
         session?.invalidateAndCancel()
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
-    private func capture(_ buf: AVAudioPCMBuffer) {
-        guard let converter else { return }
-        let cap = AVAudioFrameCount(Double(buf.frameLength) * outFormat.sampleRate / buf.format.sampleRate) + 32
-        guard let out = AVAudioPCMBuffer(pcmFormat: outFormat, frameCapacity: cap) else { return }
-        var given = false
-        var err: NSError?
-        _ = converter.convert(to: out, error: &err) { _, status in
-            if given {
-                status.pointee = .noDataNow
-                return nil
-            }
-            given = true
-            status.pointee = .haveData
-            return buf
-        }
-        guard err == nil, let ch = out.floatChannelData, out.frameLength > 0 else { return }
-        let samples = UnsafeBufferPointer(start: ch[0], count: Int(out.frameLength))
-        let pcm = MicLink.pcm16(samples)
-        var peak: Float = 0
-        for v in samples { peak = max(peak, abs(v)) }
+    private func capture(_ pcm: Data, _ peak: Float) {
         queue.async { [weak self] in
             guard let self, !self.stopped else { return }
             self.backlog.append(pcm)
@@ -130,6 +96,11 @@ final class MicStreamer: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     }
 
     // MARK: URLSessionTaskDelegate
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
 
     /// Over the home network the handshake finishes only with the PC's pinned key, like every other request.
     func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,

@@ -27,10 +27,21 @@ struct Media: Codable, Hashable {
     var state: String?
     var positionMs: Int?
     var durationMs: Int?
+    var at: String?
     var canPrev: Bool?
     var canNext: Bool?
     var canSeek: Bool?
     var output: String?
+    /// The cover as a small picture in a data URL.
+    var art: String?
+    /// The id of the cover in full, which the PC gives on its own (PROTOCOL 22.1).
+    var cover: String?
+
+    /// The small cover's bytes, when the player gave the PC one.
+    var artData: Data? {
+        guard let art, art.hasPrefix("data:image/"), let comma = art.firstIndex(of: ","), art[..<comma].hasSuffix(";base64") else { return nil }
+        return Data(base64Encoded: String(art[art.index(after: comma)...]))
+    }
 
     var isPlaying: Bool { state == "playing" }
     /// "Song · Artist", or the app's name when the track has no title.
@@ -63,6 +74,9 @@ struct CodingMode: Codable, Hashable {
     var costToday: Double?
     var currency: String?
     var needsAdmin: Bool?
+    var hand: String?
+    var handUntil: String?
+    var autoAt: String?
 
     var isOn: Bool { on ?? false }
 
@@ -123,6 +137,7 @@ struct Device: Codable, Hashable, Identifiable {
     var network: Network?
     var parentId: String?
     var connected: Bool?
+    var lastConnected: String? // accessories only, when they were last seen connected
     var actions: [String]?
     var customActions: [CustomAction]?
     var caps: [String]?
@@ -131,21 +146,54 @@ struct Device: Codable, Hashable, Identifiable {
     var hidden: Bool?
     var pending: Pending?
     var keepAwake: Bool?
+    var orbitSaver: Bool?
     var powerSaver: Bool?
     var gaming: Bool? // gaming mode is on (PROTOCOL 18.1)
     var volume: Volume?
     var media: Media?
     var codingMode: CodingMode? // PROTOCOL 53: agents only, while their Coding mode feature is on
     var features: PCFeatures? // PROTOCOL 48.5: agents only, the PC's switches on and off (absent from older PCs)
+    var look: DeviceLook? // PROTOCOL 69: agents only (absent from older PCs)
 
     var isOnline: Bool { online ?? false }
     var isAccessory: Bool { parentId != nil || source == "accessory" }
     var isAgent: Bool { agent ?? false }
 }
 
+/// A list from a PC, item by item: one this version can't read (a newer PC's) is left out instead of taking the whole
+/// list with it, and Go's null for an empty list is an empty list.
+struct Lenient<T: Decodable>: Decodable {
+    let items: [T]
+
+    private struct Item: Decodable {
+        let value: T?
+        init(from d: Decoder) throws { value = try? T(from: d) }
+    }
+
+    init(from d: Decoder) throws {
+        items = try d.singleValueContainer().decode([Item].self).compactMap(\.value)
+    }
+}
+
+extension KeyedDecodingContainer {
+    func list<T: Decodable>(_ type: T.Type, _ key: Key) throws -> [T] {
+        try decodeIfPresent(Lenient<T>.self, forKey: key)?.items ?? []
+    }
+}
+
 struct DevicesResponse: Codable {
     var `self`: String?
     var devices: [Device]
+}
+
+extension DevicesResponse {
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        guard c.contains(.devices) else {
+            throw DecodingError.keyNotFound(CodingKeys.devices, .init(codingPath: d.codingPath, debugDescription: "no devices"))
+        }
+        self.init(self: try c.decodeIfPresent(String.self, forKey: .`self`), devices: try c.list(Device.self, .devices))
+    }
 }
 
 struct Ping: Codable {
@@ -175,6 +223,10 @@ struct ActionRequest: Codable {
     var action: String
     var value: Int?
     var actionId: String
+    /// Runs it this many seconds from now (0 to 3600); `cancel` stops it until then.
+    var delaySec: Int? = nil
+    /// coding_on: "HH:MM", the PC's local time.
+    var until: String? = nil
 }
 
 struct ActionResponse: Codable {
@@ -198,6 +250,9 @@ struct Report: Codable {
     var time: String
     /// Turn Orbit off (PROTOCOL 11.1): true only in the one goodbye report sent while going off; never sent otherwise.
     var off: Bool? = nil
+    var network: Network? = nil
+    var clipImages: Bool? = SharedPicture.clipsOn ? true : nil
+    var pcShots: Bool? = SharedPicture.shotsOn ? true : nil
 }
 
 /// Scenes (PROTOCOL 16): named lists of actions, merged from every online agent.
@@ -217,8 +272,19 @@ struct SceneInfo: Codable, Hashable, Identifiable {
     var isDestructive: Bool { steps.contains { Actions.destructive.contains($0.action) } }
 }
 
+/// A scene with the paired PC that listed it (the one asked to run it).
+struct SceneItem: Identifiable, Hashable, Codable {
+    var scene: SceneInfo
+    var agentId: String
+    var id: String { scene.id }
+}
+
 struct ScenesResponse: Codable {
     var scenes: [SceneInfo]
+
+    init(from d: Decoder) throws {
+        scenes = try d.container(keyedBy: CodingKeys.self).list(SceneInfo.self, .scenes)
+    }
 }
 
 /// AI agents' messages (docs/NOTES.md 6): alerts, questions the agent waits on, reports.
@@ -256,6 +322,13 @@ struct AgentMsg: Codable, Hashable, Identifiable {
     var app: String?
     var fallback: String?
 
+    var questions: [AgentQuestion]?
+    var details: String?
+    var answers: [String]?
+    var session: String?
+    var note: String?
+    var open: AgentOpen?
+
     var isQuestion: Bool { kind == "question" }
     var isOpen: Bool { isQuestion && state == "open" }
     /// A text box is offered when the agent allows it, and always for a question without answer buttons.
@@ -265,6 +338,12 @@ struct AgentMsg: Codable, Hashable, Identifiable {
 struct AgentMsgList: Codable {
     var messages: [AgentMsg]
     var unread: Int?
+
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        messages = try c.list(AgentMsg.self, .messages)
+        unread = try? c.decodeIfPresent(Int.self, forKey: .unread)
+    }
 }
 
 struct AnswerRequest: Codable {
@@ -297,6 +376,10 @@ struct MsgBody: Codable, Hashable {
     // Automatic clipboard sync (PROTOCOL 15): sent without a tap, and the hex SHA-256 of the text (echo suppression).
     var auto: Bool?
     var hash: String?
+    var image: ClipImage?
+    var mime: String?
+    var item: String?
+    var live: Bool?
     // `dnd_sync` (docs/SYNC.md 3) and `calendar_sync` (PROTOCOL 25.1): the switch, the device and when.
     var on: Bool?
     var device: String?
@@ -306,6 +389,13 @@ struct MsgBody: Codable, Hashable {
     var op: String?
     var ticket: String?
     var facing: String?
+    // Morning summary (PROTOCOL 63).
+    var pc: String?
+    var until: String?
+    var lines: MorningLines?
+    // home_state (PROTOCOL 26.2)
+    var home: Bool?
+    var since: String?
 }
 
 /// A message envelope (PROTOCOL 10). The agent sets `from`/`fromName` itself for messages a device posts.
@@ -323,6 +413,11 @@ struct Msg: Codable, Hashable {
 
 struct InboxResponse: Codable {
     var msgs: [Msg]
+
+    /// Reading takes the messages off the PC, so one that can't be read must not cost the others.
+    init(from d: Decoder) throws {
+        msgs = try d.container(keyedBy: CodingKeys.self).list(Msg.self, .msgs)
+    }
 }
 
 /// A PC or Mac this iPhone is paired with (its token lives in the Keychain, not here).
@@ -347,10 +442,16 @@ enum IDs {
 
     static func parseDate(_ s: String?) -> Date? {
         guard let s, !s.isEmpty else { return nil }
+        return fractional.date(from: s) ?? whole.date(from: s)
+    }
+
+    // Kept: the Inbox reads the dates of all its messages each time it is drawn.
+    private static let fractional = reader([.withInternetDateTime, .withFractionalSeconds])
+    private static let whole = reader([.withInternetDateTime])
+
+    private static func reader(_ options: ISO8601DateFormatter.Options) -> ISO8601DateFormatter {
         let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let d = f.date(from: s) { return d }
-        f.formatOptions = [.withInternetDateTime]
-        return f.date(from: s)
+        f.formatOptions = options
+        return f
     }
 }

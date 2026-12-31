@@ -58,10 +58,12 @@ enum Privacy {
         Item(title: "Apple", text: "If you turned on sharing with app developers in iOS Settings, or test Orbithread in TestFlight, Apple can pass crash reports to the developer. Orbithread adds nothing to them."),
         Item(title: "Links you open", text: "A link a PC sends you opens in your browser only when you tap it."),
         Item(title: "Camera", text: "The pairing scanner reads the code on this iPhone and sends no picture. If a PC asks for this iPhone's camera and you allow it, the video goes to that PC alone, while Orbithread is open and until you stop."),
-        Item(title: "Microphone", text: "Only while you use this iPhone as a PC's microphone, on that screen: the sound goes to that PC alone."),
-        Item(title: "Clipboard", text: "What you paste goes to the PCs you send it to. With Clipboard sync on, what you copied goes to your devices while Orbithread is open."),
+        Item(title: "Microphone", text: "While you use this iPhone as a PC's microphone, the sound goes to that PC alone. It stops when you leave Orbithread, unless you allow it in the background. A meeting you record stays on this iPhone until the PC you chose has it."),
+        Item(title: "Clipboard", text: "What you paste goes to the PCs you send it to. With Clipboard sync on, text and pictures you copied go to your devices while Orbithread is open."),
+        Item(title: "Notes", text: "This iPhone keeps a copy of your notes, outside its backup. What you change goes to one of your PCs when it answers."),
         Item(title: "Calendar", text: "Off unless you turn it on. Then your next 24 hours of events go to your PCs while Orbithread is open."),
-        Item(title: "Photos", text: "Off unless you turn on Screenshots to your PCs. Then new screenshots go to the PC you chose. Other photos go only when you share or send them."),
+        Item(title: "Photos", text: "Off unless you turn on Screenshots to your PCs. Then new screenshots go to the PC you chose. Other photos go only when you share or send them, or add them to a note or a meeting."),
+        Item(title: "Home and away", text: "Orbithread never reads your location. Only the Shortcuts actions you add tell your PCs that you arrived or left."),
         Item(title: "Notifications while closed", text: "Off unless you turn it on. Then what your PCs send this iPhone goes through the relay whose address you typed and Apple's push service, sealed to a key only this iPhone holds: neither can read it. The relay sees this iPhone's push address, one made-up address per PC, your PCs' and this iPhone's internet addresses, and each message's time, size and whether it is a call. Apple sees that Orbithread on this iPhone got a notification or a call, when, and its size. Orbithread runs no relay."),
     ]
 }

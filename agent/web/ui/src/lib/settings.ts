@@ -29,6 +29,8 @@ export const CATS: SettingsCat[] = [
   { id: 'features', label: 'Features', icon: 'toggle', group: '', words: 'features turn on off enable disable switch use what orbit can do add' }, // lib/features.ts
   { id: 'general', label: 'General', icon: 'settings', group: 'pc', words: 'this pc this mac computer' },
   { id: 'look', label: 'Appearance', icon: 'sun', group: 'pc', words: 'look theme colour color customise customize home blocks order background wallpaper' },
+  // Windows only (GlassShell.svelte, docs/SHELL.md): elsewhere it has no rows, so it isn't listed (sectionGone)
+  { id: 'glass', label: 'Glass shell', icon: 'app_window', group: 'pc', words: 'taskbar dock start menu replace desktop' },
   { id: 'privacy', label: 'Privacy mode', icon: 'hide', group: 'pc', words: 'private screen share sharing presenting meeting' },
   // Orbit power saver (PROTOCOL 18, SaverSettings.svelte): part of Coding and power's page; a section only where this
   // computer has no coding mode (Linux)
@@ -48,6 +50,7 @@ export const CATS: SettingsCat[] = [
   { id: 'notes', label: 'Notes', icon: 'note', group: 'more', words: 'vault obsidian markdown files databases' },
   { id: 'ai', label: 'AI agents', icon: 'sparkles', group: 'more', words: 'mcp claude codex ai' },
   { id: 'conn', label: 'Connections', icon: 'wifi', group: 'devices', words: 'network' },
+  { id: 'work', label: 'Processing device', icon: 'server', group: 'devices', words: 'heavy work' }, // PROTOCOL 61
   { id: 'integrations', label: 'Integrations', icon: 'puzzle', group: 'more', words: 'developer voice speech microphone' },
   { id: 'about', label: 'About', icon: 'help', group: 'end', words: 'version' },
 ];
@@ -66,7 +69,7 @@ export const groupLabel = (id: string, h: { Here: string }) => (id === 'pc' ? h.
 export const TOP = new Set(['pause']);
 
 export const WIN_ONLY = new Set(['n-gaming-auto', 'i-status', 'screen-admin', 'voice-claude-where', 'voice-claude-distro',
-  'voice-claude-wsldir', 'voice-record-shots']);
+  'voice-claude-wsldir', 'voice-record-shots', 'glass-style', 'glass-rest', 'glass-taskbar', 'glass-light', 'glass-keys', 'glass-hotkey', 'glass-notices']);
 
 // The Mac Island has its own Cider connection and website extensions.
 export const MAC_ONLY = new Set(['i-cider', 'i-extensions']);
@@ -102,11 +105,22 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'general', label: h.login, anchor: 'login', words: 'autostart startup boot login' },
     { cat: 'general', label: 'Quick search', anchor: 'quick', words: 'hotkey shortcut launcher global keyboard', feat: 'quick-search' },
     { cat: 'general', label: 'Run setup again', anchor: 'setup', words: 'onboarding firewall check' },
+    { cat: 'general', label: `How ${h.mac ? 'this Mac' : 'this PC'} looks`, anchor: 'pc-look', words: 'picture image photo icon device model drawing remove choose' },
+    { cat: 'general', label: 'Form', anchor: 'pc-form', words: 'laptop tower desktop all-in-one mini server shape' },
+    { cat: 'general', label: 'Show the wallpaper on your other devices', anchor: 'pc-wallpaper', words: 'wallpaper desktop background share sharing' },
+    { cat: 'general', label: 'Send full-size album covers to your other devices', anchor: 'pc-covers', words: 'music cover art artwork picture quality high resolution hd player' },
     // what a phrase does, said or typed (OwnCommands.svelte): only where Orbit has voice, whose agent keeps the list
     ...(names.has('voice') ? [{ cat: 'general', label: 'Your own commands', anchor: 'voice-own', words: 'own commands phrase phrases custom add remember voice say type', feat: 'quick-search' }] : []),
     { cat: 'look', label: 'Theme', anchor: 'theme', words: 'dark light system mode' },
     { cat: 'look', label: 'Colour', anchor: 'colour', words: 'color accent palette' },
     { cat: 'look', label: 'Home page', anchor: 'home-look', words: 'customise customize home background wallpaper blocks order cards bubble tiles size' },
+    { cat: 'glass', label: 'Glass shell', anchor: 'glass-style', words: 'taskbar dock float bar rail sidecar hub style off' },
+    { cat: 'glass', label: 'When you are not using it', anchor: 'glass-rest', words: 'glass shell always shown small notch nothing hide rest compact size' },
+    { cat: 'glass', label: 'Hide the Windows taskbar', anchor: 'glass-taskbar', words: 'taskbar tray system' },
+    { cat: 'glass', label: 'Lighter glass', anchor: 'glass-light', words: 'glass shell blur slow lag fast speed battery performance tint' },
+    { cat: 'glass', label: 'Use the Win key and Alt+Tab', anchor: 'glass-keys', words: 'windows key start switch windows shortcuts win+a win+n win+tab win+1 numbers quick actions notifications' },
+    { cat: 'glass', label: 'Hide the shell and bring it back', anchor: 'glass-hotkey', words: 'glass ctrl alt shift h' },
+    { cat: 'glass', label: 'Windows notifications', anchor: 'glass-notices', words: 'glass allow access' },
     { cat: 'privacy', label: 'Privacy mode', anchor: 'privacy-mode', words: 'private hide notifications texts sms codes clipboard previews island presenting' },
     { cat: 'privacy', label: 'Turn on while I share my screen', anchor: 'privacy-auto', words: 'automatic auto screen share sharing zoom teams meet presenting' },
     ...(names.has('island') ? [{ cat: 'privacy', label: 'Show the island in screen shares', anchor: 'i-share', words: 'hide island screen share sharing screenshots' }] : []),
@@ -180,14 +194,16 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'conn', label: 'Away from home', anchor: 'c-ts', words: 'tailscale vpn tailnet anywhere remote outside' },
     { cat: 'conn', label: 'Bluetooth', anchor: 'c-bt', words: 'bluetooth rfcomm nearby offline' },
     { cat: 'conn', label: 'Is this your home network?', anchor: 'c-trust', words: 'lan wifi trusted home trust this network' },
+    // the one place for where heavy work runs (PROTOCOL 61, components/ProcessingDevice.svelte): no feature's row, so every
+    // computer has it whatever is on
+    { cat: 'work', label: 'Processing device', anchor: 'voice-work', words: 'processing device heavy work runs on another computer this pc laptop server offload remote voice dictation meetings claude prompts agent jobs phone meeting recordings speech model strongest fastest automatic auto helper tailscale home network' },
+    { cat: 'work', label: 'Keep Claude out', anchor: 'voice-work-claude', words: 'claude anthropic private privacy local only no ai cleanup answers notes heavy work processing device advanced' },
     { cat: 'integrations', label: 'Voice commands', anchor: 'voice', words: 'voice speech orbit say talk microphone mic wake word hey assistant offline listen listening live on demand speech model parakeet whisper download memory', feat: 'voice', always: true },
     { cat: 'integrations', label: 'Microphone for voice commands', anchor: 'voice-mic', words: 'mic microphone headset earbuds voice automatic', feat: 'voice', always: true },
     { cat: 'integrations', label: 'Languages you speak', anchor: 'voice-language', words: 'language languages hindi english hinglish mixed devanagari multilingual speech whisper claude question dictation voice', feat: 'voice', always: true },
     { cat: 'integrations', label: 'Dictation', anchor: 'voice-dictate', words: 'dictation dictate type typing speech to text model', feat: 'dictation', always: true },
     ...(names.has('meetings') ? [{ cat: 'integrations', label: 'Listen to meetings', anchor: 'voice-use-meet', words: 'meeting meetings listen speech model whisper parakeet transcript', feat: 'voice', always: true },
       { cat: 'integrations', label: 'Listen to meetings and record them', anchor: 'voice-record-on', words: 'record recording meeting audio notes notetaker minutes summary action items', feat: 'voice', always: true }] : []),
-    { cat: 'integrations', label: 'Heavy work runs on', anchor: 'voice-work', words: 'heavy work another device computer pc server offload remote dictation meetings speech model strongest automatic helper', feat: 'voice', always: true },
-    { cat: 'integrations', label: 'Keep Claude out', anchor: 'voice-work-claude', words: 'claude anthropic private privacy local only no ai cleanup answers notes heavy work', feat: 'voice', always: true },
     { cat: 'integrations', label: 'Your words', anchor: 'voice-dictate-words', words: 'dictation dictate words names spelling correction vocabulary', feat: 'dictation' },
     { cat: 'integrations', label: 'Ask Claude', anchor: 'voice-claude', words: 'claude code ai assistant question ask answer voice anthropic quick search resume terminal', feat: 'claude', always: true },
     { cat: 'integrations', label: 'Where Claude Code runs', anchor: 'voice-claude-where', words: 'claude code wsl linux ubuntu windows subsystem runs place', feat: 'claude' },
@@ -313,7 +329,7 @@ export const movedAnchors = (items: SettingsItem[], here: Set<string>) =>
 // sectionGone: every setting of the section moved to a feature page, so it isn't listed (Features never goes).
 export function sectionGone(cat: string, items: SettingsItem[], here: Set<string>): boolean {
   const its = items.filter((i) => i.cat === cat);
-  return cat !== 'features' && its.length > 0 && its.every((i) => homeOf(i, here) !== cat);
+  return cat !== 'features' && its.every((i) => homeOf(i, here) !== cat); // none at all: another system's section
 }
 // heirs: the feature pages a section's settings went to (shown features' ids), in index order.
 export const heirs = (cat: string, items: SettingsItem[], here: Set<string>) =>
@@ -408,6 +424,7 @@ export const PARTS: SettingsPart[] = [
   { cat: 'general', key: 'quickSearch', feats: ['quick-search'] },
   { cat: 'general', key: 'OwnCommands', feats: ['quick-search'] },
   { cat: 'look', key: 'look', feats: [''] },
+  { cat: 'glass', key: 'GlassShell', feats: [''] },
   { cat: 'privacy', key: 'privacy', feats: [''] },
   { cat: 'saver', key: 'SaverSettings', feats: ['coding'], always: true },
   { cat: 'perms', key: 'PermsSettings', feats: [''] },
@@ -426,6 +443,7 @@ export const PARTS: SettingsPart[] = [
   { cat: 'notes', key: 'NotesSettings', feats: ['notes'] },
   { cat: 'ai', key: 'AgentSettings', feats: ['agents'] },
   { cat: 'conn', key: 'connections', feats: [''] },
+  { cat: 'work', key: 'ProcessingDevice', feats: [''] },
   { cat: 'integrations', key: 'VoiceSettings', feats: ['voice', 'claude', 'dictation'], always: true }, // its table turns each use on
   { cat: 'integrations', key: 'MeetingSettings', feats: ['meetings'] },
   { cat: 'integrations', key: 'CodingSettings', feats: ['coding'] },

@@ -138,7 +138,7 @@ final class ModelTests: XCTestCase {
         // A ring that waited on the PC for more than 2 minutes is over.
         s.apply([Msg(id: "9999999999999999", type: "ring", to: "ios-1", time: IDs.iso(now.addingTimeInterval(-300)))], now: now)
         XCTAssertFalse(s.isRinging(now))
-        s.remove(s.received[0].id)
+        s.history.remove(s.received[0].id, now: now)
         XCTAssertEqual(s.received.count, 2)
     }
 
@@ -150,11 +150,16 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(link.body?.url, "https://example.com/x?y=1")
         XCTAssertEqual(link.id.count, 16)
         let text = InboxState.outgoingText("see https://example.com", to: "a1", from: "ios-1", now: now)
-        XCTAssertEqual(text.type, "clipboard")
+        XCTAssertEqual(text.type, "share")
+        XCTAssertEqual(text.body?.kind, "text")
         XCTAssertEqual(text.body?.text, "see https://example.com")
         XCTAssertEqual(text.to, "a1")
         let json = String(decoding: try JSONEncoder().encode(text), as: UTF8.self)
-        XCTAssertTrue(json.contains(#""type":"clipboard""#), json)
+        XCTAssertTrue(json.contains(#""type":"share""#), json)
+        let copied = InboxState.outgoingText(" https://example.com ", to: "*", from: "ios-1", now: now, clipboard: true)
+        XCTAssertEqual(copied.type, "clipboard")
+        XCTAssertEqual(copied.body?.text, " https://example.com ")
+        XCTAssertNil(copied.body?.kind)
         XCTAssertFalse(InboxState.isWebLink("file:///etc/passwd"))
         XCTAssertFalse(InboxState.isWebLink("https://"))
     }

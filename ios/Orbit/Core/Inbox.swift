@@ -1,77 +1,132 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 
-/// Something a PC sent this iPhone (PROTOCOL 10), shown on Home until the user acts on it. Nothing is applied by
-/// itself: a clip is copied, a link opened, only when the user taps it.
+/// Something a PC sent this iPhone (PROTOCOL 10), kept in the Inbox (InboxHistory). Nothing is applied by itself: a clip
+/// is copied, a link opened, only when the user taps it.
 struct Received: Identifiable, Equatable {
-    enum Kind: Equatable { case clipboard, link, text, alert, file }
+    enum Kind: String, Codable { case clipboard, link, text, alert, file }
     var id: String
     var kind: Kind
     var from: String
     var title: String
     var text: String
-    /// A one-time code or other secret: no preview, and the copy expires.
+    /// A one-time code or other secret: no preview, the copy expires, and it leaves the list once copied.
     var sensitive: Bool
     var time: Date
-    /// The message it came in (a clipboard's), and when it arrived here: its `ack` (PROTOCOL 50) goes out on Copy.
+    /// The device that sent it.
+    var fromId: String? = nil
+    var read = false
+    /// A file: where it was saved.
+    var file: SavedFile? = nil
+    /// The message it came in (a clipboard's), and when it arrived here: its `ack` (PROTOCOL 50) goes out on Copy. Only
+    /// while the app runs: the `ack` counts for some seconds.
     var source: Msg? = nil
     var arrived: Date? = nil
+}
+
+extension Received: Codable {
+    private enum CodingKeys: String, CodingKey { case id, kind, from, title, text, sensitive, time, fromId, read, file }
+
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        self.init(id: try c.decode(String.self, forKey: .id), kind: try c.decode(Kind.self, forKey: .kind),
+                  from: try c.decode(String.self, forKey: .from), title: try c.decode(String.self, forKey: .title),
+                  text: try c.decode(String.self, forKey: .text), sensitive: try c.decode(Bool.self, forKey: .sensitive),
+                  time: try c.decode(Date.self, forKey: .time), fromId: try c.decodeIfPresent(String.self, forKey: .fromId),
+                  read: try c.decodeIfPresent(Bool.self, forKey: .read) ?? false,
+                  file: try c.decodeIfPresent(SavedFile.self, forKey: .file))
+    }
 }
 
 /// The iPhone's side of the PCs' message queue. iOS suspends the app in the background, so it reads the queue
 /// (`GET /api/inbox`) only while it is open; messages wait on the PC for up to 10 minutes (ring: 2 minutes).
 struct InboxState: Equatable {
-    private(set) var received: [Received] = []
+    /// What PCs sent, kept for the next start.
+    var history: InboxHistory
     private(set) var ringingFrom: String?
     private(set) var ringUntil: Date?
     /// The `ring` that started the current ring and when it arrived: its `ack` goes out once the sound plays.
     private(set) var ringMsg: Msg?
     private(set) var ringAt: Date?
-    /// Files PCs sent (newest last); the app fetches them (TransferCenter), so they aren't in `received`.
+    /// Files PCs sent (newest last); the app fetches them (TransferCenter), and they are in `history` once saved.
     private(set) var files: [IncomingShare] = []
     private var seen: [String] = []
     /// The newest automatic clip not yet put on the clipboard (ClipSync); Store takes it.
     private(set) var autoClip: AutoClip?
+    private var picture: SharedPicture?
 
-    static let keep = 20
+    mutating func takePicture() -> SharedPicture? {
+        defer { picture = nil }
+        return picture
+    }
+
+    init(history: InboxHistory = InboxHistory()) {
+        self.history = history
+    }
+
+    var received: [Received] { history.items }
+
     static let ringFor: TimeInterval = 30
 
     /// Applies new messages (several PCs may deliver the same one: deduplicated by id).
-    mutating func apply(_ msgs: [Msg], now: Date) {
-        for m in msgs where !seen.contains(m.id) {
+    mutating func apply(_ msgs: [Msg], now: Date, pc: String? = nil) {
+        for m in msgs where !seen.contains(m.id) && !history.has(m.id) {
             seen.append(m.id)
             if seen.count > 500 { seen.removeFirst(seen.count - 500) }
             let from = m.fromName?.isEmpty == false ? m.fromName! : "Your PC"
-            let time = IDs.parseDate(m.time) ?? now
+            let time = min(IDs.parseDate(m.time) ?? now, now) // a PC whose clock is ahead doesn't stay on top
             let b = m.body ?? MsgBody()
             switch m.type {
+            case "pc_shot",
+                 "clipboard" where b.image != nil:
+                guard let p = SharedPicture(m, now: now), p.enabled else { continue }
+                if p.screenshot {
+                    history.queueShot(p, now: now)
+                } else {
+                    history.handled(m.id, now: now)
+                    autoClip = nil
+                    picture = p
+                }
             case "clipboard":
                 guard let t = b.text, !t.isEmpty else { continue }
                 // Clipboard sync on: a device's automatic clip goes on the clipboard by itself (no item, no toast).
                 if b.auto == true, b.sensitive != true, Features.isOn("clipboard"), !OrbitOff.isOff {
+                    picture = nil
                     autoClip = AutoClip(text: t, hash: b.hash, msg: m, arrived: now)
+                    history.handled(m.id, now: now)
                     continue
                 }
-                add(Received(id: m.id, kind: .clipboard, from: from, title: "Clipboard", text: t, sensitive: b.sensitive ?? false, time: time,
-                             source: m, arrived: now))
+                history.add(Received(id: m.id, kind: .clipboard, from: from, title: "Clipboard", text: t, sensitive: b.sensitive ?? false, time: time,
+                             fromId: m.from, source: m, arrived: now), now: now)
             case "share":
                 switch b.kind {
                 case "url":
                     guard let u = b.url, Self.isWebLink(u) else { continue }
-                    add(Received(id: m.id, kind: .link, from: from, title: b.title ?? "Link", text: u, sensitive: false, time: time))
+                    history.add(Received(id: m.id, kind: .link, from: from, title: b.title ?? "Link", text: u, sensitive: false, time: time, fromId: m.from), now: now)
                 case "text":
                     guard let t = b.text, !t.isEmpty else { continue }
-                    add(Received(id: m.id, kind: .text, from: from, title: "Text", text: t, sensitive: false, time: time))
+                    history.add(Received(id: m.id, kind: .text, from: from, title: "Text", text: t, sensitive: false, time: time, fromId: m.from), now: now)
                 case "file":
-                    guard let f = IncomingShare.parse(m) else { continue }
+                    guard let f = IncomingShare.parse(m), !history.refused(f) else { continue }
+                    history.handled(f.id, now: now)
                     files.append(f)
                     if files.count > 200 { files.removeFirst(files.count - 200) }
                 default:
                     continue
                 }
+            case "left_behind":
+                guard !OrbitOff.isOff, Features.isOn("alerts"), b.on == true, let item = b.item, !item.isEmpty else { continue }
+                history.add(Received(id: m.id, kind: .alert, from: from, title: "Left behind", text: String(item.prefix(80)),
+                                     sensitive: false, time: time, fromId: m.from), now: now)
+            case "notification":
+                // A PC notification, never another phone's notification mirror.
+                guard !OrbitOff.isOff, let pc, pc == m.from, m.relayedBy?.isEmpty != false, b.live != true,
+                      b.title != nil || b.text != nil else { continue }
+                history.add(Received(id: m.id, kind: .alert, from: from, title: b.title ?? "Orbithread activity", text: b.text ?? "",
+                                     sensitive: b.sensitive ?? false, time: time, fromId: m.from), now: now)
             case "alert":
                 let title = b.title ?? "Alert"
-                add(Received(id: m.id, kind: .alert, from: from, title: title, text: b.text ?? "", sensitive: false, time: time))
+                history.add(Received(id: m.id, kind: .alert, from: from, title: title, text: b.text ?? "", sensitive: false, time: time, fromId: m.from), now: now)
             case "ring":
                 guard b.target == nil, now.timeIntervalSince(time) < 120 else { continue } // an accessory's ring isn't ours
                 guard Features.isOn("find"), !OrbitOff.isOff else { continue } // Features: Find off doesn't ring
@@ -139,15 +194,6 @@ struct InboxState: Equatable {
         return now < u
     }
 
-    mutating func remove(_ id: String) {
-        received.removeAll { $0.id == id }
-    }
-
-    private mutating func add(_ r: Received) {
-        received.insert(r, at: 0)
-        if received.count > Self.keep { received.removeLast(received.count - Self.keep) }
-    }
-
     /// Links open only http(s) (PROTOCOL 19.6), and only when the user taps them.
     static func isWebLink(_ s: String) -> Bool {
         guard s.count <= 4096, let u = URL(string: s), let scheme = u.scheme?.lowercased(), let host = u.host, !host.isEmpty else { return false }
@@ -159,13 +205,26 @@ struct InboxState: Equatable {
         Msg(id: IDs.hex(8), type: type, from: from, fromName: nil, to: to, time: IDs.iso(now), body: body)
     }
 
-    /// What the iPhone sends for a piece of text: a web link goes as a link (the PC offers to open it), anything
-    /// else as clipboard text.
-    static func outgoingText(_ text: String, to: String, from: String, now: Date) -> Msg {
+    /// Send clipboard preserves even a URL as copied text. Send and the share extension offer links to open.
+    static func outgoingText(_ text: String, to: String, from: String, now: Date, clipboard: Bool = false) -> Msg {
+        if clipboard {
+            return outgoing(type: "clipboard", to: to, body: MsgBody(text: text), from: from, now: now)
+        }
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !t.contains(where: { $0.isWhitespace }), isWebLink(t) {
             return outgoing(type: "share", to: to, body: MsgBody(kind: "url", url: t), from: from, now: now)
         }
-        return outgoing(type: "clipboard", to: to, body: MsgBody(text: text), from: from, now: now)
+        return outgoing(type: "share", to: to, body: MsgBody(text: t, kind: "text"), from: from, now: now)
+    }
+}
+
+extension Msg {
+    var extraPush: ExtraPush? {
+        switch type {
+        case "alert": return body?.kind == "app" ? .notification : .alert
+        case "left_behind": return body?.on == true ? .leftBehind : nil
+        case "notification": return body?.live == true ? nil : .notification
+        default: return nil
+        }
     }
 }

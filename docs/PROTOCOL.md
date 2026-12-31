@@ -610,6 +610,13 @@ when the popup can't be created. The popup is hidden from screen capture, like t
   its clipboard (not synced back out) and presses Ctrl+V, so editors get it in one piece. `/screen/input` bodies may be
   2 MB. Key names add US-layout OEM keys: `backquote` `` ` ``, `slash` `/`, `backslash` `\`, `bracketleft` `[`,
   `bracketright` `]`, `semicolon` `;`, `quote` `'`.
+- Smooth scrolling: `GET /api/screen/info` adds `"wheel": <units to one notch>` where the PC can scroll by less than a
+  notch (120 on Windows, 40 on a Mac; absent = notches only). Then `{"t":"wheel","dy":15,"dx":0}` scrolls by that many
+  units, at most 100 notches in one event, with the directions of `scroll`. A viewer sends it only when `wheel` is there
+  and not in an admin session (48.4): the helper takes notches. An older agent refuses the whole batch (400).
+- Mouse buttons still down when the session ends (`down` without `up`) are released by the agent, like held keys.
+- Clicks close together on a Mac count up: two `click` events within 500 ms and 5 points of each other are a double
+  click there, three a triple click, as Windows and Linux do by themselves.
 - Remote mic (v2.1): `GET /api/screen/info` adds `"mic"`: the name of a virtual cable render endpoint
   (VB-CABLE "CABLE Input", VoiceMeeter, …) or `""`. `POST /api/screen/mic?session=…` (screen_control, a control
   session with an open stream), `Content-Type: audio/L16; rate=16000; channels=1`, body = 16 kHz mono PCM16LE,
@@ -650,8 +657,8 @@ viewer → `429`, info `{"enabled":false,"monitors":[]}`. When the dashboard is 
 - **Away rule** (always on, no setting; `server/awaypower.go`): the agent holds the system awake (display may sleep;
   Windows ES_SYSTEM_REQUIRED on the same thread as keep awake, macOS `caffeinate -s`, Linux not yet) so the PC can be
   reached. Once a minute it reads: an AI agent at work (the deck's count), the screen in use (a remote viewer, or
-  media playing), Coding mode on, and — only when none of those and input stopped ≥ 2 min — presence (`!atPC`,
-  docs/PRESENCE.md). Away with nothing going on for 10 minutes releases the hold, so the OS's own sleep timer may
+  media playing), Coding mode on, and — only when none of those and input stopped ≥ 2 min — presence at this PC (not
+  at another computer, docs/PRESENCE.md 5). Away with nothing going on for 10 minutes releases the hold, so the OS's own sleep timer may
   sleep the PC; anything else holds it again and restarts the 10 minutes. Orbit never sleeps or shuts down the PC for
   it. Not in `Status.keepAwake` (that is the user's switch only).
 - **Volume**: `POST /api/action {"action":"volume_set","value":0..100}`, `mute_on`/`mute_off` (IAudioEndpointVolume on the
@@ -1378,7 +1385,8 @@ trusted adapter's subnet). Client sends
 ### 20.6 Video stream, one window, input pipe (v3.4)
 PC-to-PC control at up to 60 fps: H.264 from the GPU's encoder, one app window instead of the whole screen, and input
 that never waits for a round trip. Windows and macOS agents (macOS: ScreenCaptureKit and VideoToolbox, the same
-records); phones keep using 20.5.
+records). The phone apps use the stream too when the PC lists it, else 20.5
+or MJPEG (15).
 
 **Capabilities.** `GET /api/screen/info` adds `"video":["h264"]` (stream formats besides tiles; absent = none),
 `"windows":true` (one window can be shared) and `"pipe":true` (input pipe below). A viewer uses each only when listed.
@@ -1394,7 +1402,7 @@ exe's product name, else its file name; `icon` = 32 × 32 PNG.
 `fps` (5–60, default 60) · `kbps` (300–50000, default 8000) · `auto` (`1` default: adapt the bitrate; `0` fixed) ·
 `scale` (0.25–1, default 1) · `monitor` (else the session's) · `window=<id>` (share that window) · `area=work` (the
 monitor without its taskbar) · `fitw`/`fith` (window only: resize the window's frame to that many physical pixels,
-clamped to its monitor's work area; it is put back when the session ends).
+clamped to its monitor's work area; it is put back when the session ends or its stream shows something else).
 `409 {"error"}` when no H.264 encoder works on that PC (the viewer falls back to 20.5); `404` for an unknown or closed
 window. → `200`, `Content-Type: application/x-orbit-video`, body = records, integers big-endian:
 `"OV"` · u8 type · u8 flags · u32 length · `length` bytes payload. A stream that can't start (404, 409) leaves the session open for another try.
@@ -1550,6 +1558,7 @@ Microsoft Store or Google Play. Agents no longer serve or fetch `/api/update`, a
   "at": "2026-11-02T10:00:00Z",// when position was sampled (clients extrapolate while playing)
   "canPrev": true, "canNext": true, "canSeek": true,
   "art": "data:image/jpeg;base64,…",  // optional thumbnail ≤ 96×96, ≤ 24 KB
+  "cover": "1f0c…",            // optional, PCs only: the id of the same picture in full, below
   "output": "Headphones (WH-1000XM4)" }  // current output device name, optional
 ```
 - Agents: `GET /api/status` adds `"media"` (the current Windows media session, GlobalSystemMediaTransportControls).
@@ -1559,6 +1568,13 @@ Microsoft Store or Google Play. Agents no longer serve or fetch `/api/update`, a
 - Phones: `POST /api/report` adds `"media"` (active MediaSession via the notification listener). Reported again on
   change (state/track/output), at most every 2 s, without art when the art didn't change (`"art"` omitted = keep).
   The agent keeps the stored art only while app/title/artist/album stay the same; a new track without `"art"` has none.
+
+- The whole cover: `GET /api/media/cover` (any paired device) → a square JPEG of at most 640 px a side and 256 KB, without
+  metadata; `ETag` is the quoted `cover` id, `If-None-Match` answers 304. Fetch it once per id, and only to show it larger
+  than `art`. 404 when the track has none, or when "Send full-size album covers to your other devices" is off on that PC
+  (config `look.covers`, off by default; `PUT /api/config {"look":{"covers":true}}` from its dashboard): keep `art` then.
+  The PC's own dashboard and island always have it; its dashboard reads another PC's at
+  `GET /api/devices/{id}/media/cover`.
 
 ### 22.2 Controls
 - PC: `POST /api/media {"action":"play_pause|play|pause|next|previous|seek|stop","positionMs"?}` (perm media) → `{"ok"}`.
@@ -1608,7 +1624,7 @@ Cider serves on that Mac (`127.0.0.1:10767`), and only while Cider runs:
   the song that already plays when the agent connects: without a token that song shows from the next change on.
 - `/api/v2/playback` (header `apptoken`, scope `playback`) gives the current song and runs the controls. Without it
   `canPrev`, `canNext` and `canSeek` are false and `POST /api/media` answers 502 with what to do.
-- The cover is a 192×192 JPEG from Apple's cover servers (`*.mzstatic.com`), downloaded once per song.
+- The cover is a 640×640 JPEG from Apple's cover servers (`*.mzstatic.com`), downloaded once per song.
 
 Routes, from the local session only:
 - `GET /api/cider` → `{"here","running","connected","token"}`: Cider runs or a token is kept; it runs; it takes the
@@ -2692,6 +2708,17 @@ where `targets` and `devices` are now simply the devices it goes to and `status`
 `POST /api/shots/in` (31.4) from older PCs still work. How new screenshots are found is as below; what 31.1 and 31.4 say
 about picking devices and delivering to them is how it was before 5.2.
 
+**iPhone exception.** For saved screenshots the PC checks the last iPhone report for both `clipImages:true`
+and `pcShots:true`, and requires both clipboard and files permission set to allow. It stages the original PNG
+or JPEG (at most 25 MiB and 16 Mi pixels) for those iPhones for 15 minutes with the access checks of 41.
+It sends each one the `pc_shot` reference below, with no second `share` or clipboard message. A picture
+actually copied by the OS still goes through 41. The iPhone fetches only from the paired sender, checks
+the size, type, dimensions and SHA-256 and saves to Photos with add access, or to Files with an Inbox entry
+if it can't add to Photos. The protected Inbox file holds pending references without image bytes so
+the app can resume after a restart. Saving, expiry, unpairing or switching off clears the reference.
+Receive PC screenshots starts off under Clipboard sync and also requires Files.
+An absent flag means off, including for queued pictures when the phone reports an older build.
+
 ### 31.1 PC screenshots → phone (auto)
 - PC setting `pcShots: {"on":false,"phone":"<phone id>"|""}` (GET|PUT `/api/pc/screenshots`, local only; `phone` must be
   a paired phone — 400 otherwise, and `on:true` without a phone is 400). GET (and PUT's answer) →
@@ -3032,9 +3059,26 @@ an event with a link, marked busy, or a work meeting; never all-day events. `age
   6); `GET /presence` (12 a minute) and `POST /presence/calibrate` (3 a minute) (docs/PRESENCE.md); `/vault/…`
   (docs/NOTES.md 3), among them `POST /vault/checklist` (counted with `/notify`, below); `GET /usage` (49.21); `GET
   /notifications` (20 a minute, below). Over a limit → 429 with `Retry-After`.
+- **The computer in use** (after v5.2; docs/PRESENCE.md 5): with `devices: "all"`, `/notify` and the agent messages reach
+  every paired phone and one computer, the one with the most recent input: this one shows them itself, another one
+  gets the `alert` (10, one hop) and nothing shows here. None in use (no input for 10 min anywhere): the phones only (here
+  too when no other computer or no phone is paired). A forward that fails shows here after all. While no computer is known
+  to be in use, one that answered `GET /idle` with `-1`, 404 or 405 (an older Orbithread) gets the `alert` too.
+- **`GET /api/x/v1/idle`** → `{idleSec, kind, name}`: how long this computer has had no keyboard or mouse input (`-1`: it
+  can't tell) and whether it is a `pc`, `laptop` or `server`. For paired computers only, with their pairing's token (19.3) and
+  not an agents' token, over the home network (20) or Tailscale; phones, this computer itself and Bluetooth get 403, a
+  missing or wrong token 401. 60 a minute for each.
+- **A question on the computer in use**: the `alert` a question goes to another computer with has `ask: {id, agent,
+  questions: [{question, options}], until}` (a form's questions in order; `until` in Unix ms); the phones' has none. That
+  computer shows an island card with the answers and sends the pressed ones to this one's `POST
+  /api/agent/messages/{id}/answer` (a form's together, as `answers`). Closed here (answered anywhere, dismissed, expired,
+  deleted), it gets an `alert` with only `ask: {id, done: true}` and takes the card away. Taken only from a paired
+  computer, not relayed. A question with a `tool` (a permission request) and a watchdog's go without `ask`. An older
+  Orbithread ignores `ask` and shows a notification.
 - **Coding mode** (5.2, 53.6–53.7): the tools `coding_mode` (status, pause for 1–60 min, resume), `power_hogs`
   and `kill_process` on `/api/x/v1/coding/*`, gated by the feature `coding` (`403 module off`).
 - **Jobs on another PC** (64): the tools `pc_jobs`, `pc_job_run` and `pc_job_check` on `/api/x/v1/jobs`.
+- **How this PC looks** (69): the tools `device_look` and `set_device_look` on `/api/x/v1/look`.
 - **Reading phone notifications** (5.1): `GET /api/x/v1/notifications?limit=20&since=<RFC 3339>&app=<text>` →
   `{notifications: [{app, title, text, time, device}], private: false}`, newest first, from the feed of mirrored phone
   notifications (in memory, at most 100, lost when Orbithread restarts); the agents' own (`from: "x:…"`) are left out.
@@ -3072,7 +3116,7 @@ an event with a link, marked busy, or a work meeting; never all-day events. `age
   error); the one for the switch says where the user turns it on.
 - **Notifications** go into the feed as `{from: "x:orbit-mcp", fromName: <agent>, app: <agent>}` and as the
   dashboard's `notify` event; the toast's click (`orbit:x:…`) opens the notification centre. With `devices: "all"`
-  every paired PC and phone also gets `alert` `{title: "<agent>: <title>", kind: "app", app: <agent>}` (33). Quiet
+  every paired phone and the computer in use (the toast only when that is this one, docs/PRESENCE.md 5) also get `alert` `{title: "<agent>: <title>", kind: "app", app: <agent>}` (33). Quiet
   hours, a pause, gaming mode and muting apply (docs/NOTES.md 6).
 - **Checklists** (5.1, docs/NOTES.md 8): the tool `checklist` `{title, items: [string | {text, note?}] (1–50),
   intro?, keep_days?: 1–30}` → `POST /api/x/v1/vault/checklist {title, items, intro?, keepDays?, agent}` → `{path,
@@ -3202,7 +3246,14 @@ way shared files do (10, 27.3): staged in an agent's uploads and fetched with `G
   Each gets its own Msg (`to` = its id, so PCs never forward it elsewhere), and `GET /api/files/{fileId}` of that
   staged file answers 404 to every other device — a device with `files` allowed but `clipboard` denied included —
   and to everyone once the 15 min are over. Nobody allowed → nothing is staged (a manual send answers an error).
-- **Sender (phone)**: never automatic. The Quick Settings tile, the notification / Messages "Clipboard" buttons and
+- **iPhone**: only while Clipboard sync is on and the app is in front. The iPhone reports `clipImages:true`
+  with `POST /api/report` to opt in. An absent or false flag leaves it text only. iOS asks before reading
+  a copy from another app. Text wins. With an image alone the iPhone makes a bounded PNG, uploads as below,
+  then posts `clipboard` with `auto:true` to `*` through the same PC. It omits the optional pixel hash and
+  uses the PNG digest and pasteboard change count for local echo suppression. An incoming reference from
+  a paired PC must name it as `via`. The app checks size, SHA-256 and PNG dimensions before copying locally
+  for 15 minutes. A newer copy wins over an unfinished download.
+- **Sender (Android)**: never automatic. The Quick Settings tile, the notification / Messages "Clipboard" buttons and
   the app shortcut send the image when the clip's first item is a `content://` URI with an `image/*` type and no
   text; the share sheet offers **Copy to clipboards** for a single shared image. The phone converts it to PNG
   (sampled down to 16 MP, halved until ≤ 8 MB), uploads it with `POST /api/files` (`X-Orbit-Name: Clipboard.png`) to
@@ -3279,8 +3330,8 @@ permission questions that are still open (the agent went on, or asks again: one 
 
 **Status** (`needs`, `stop`): Orbithread decides where, using presence (docs/PRESENCE.md; one answer serves the events
 of 30 s while the PC is idle): at this PC an island card for 10 s (`agent-session:<id>`, title `<agent> · <folder>`);
-away, a toast here (not during Do Not Disturb, 25.3) and an `alert` to every paired device
-(`<agent>: <agent> · <folder>`, kind `app`). In quiet hours, a pause, gaming mode or for a muted agent
+else an `alert` (`<agent>: <agent> · <folder>`, kind `app`) to every paired phone and to the computer in use, if any
+(a toast here instead when that is this one; not during Do Not Disturb, 25.3). In quiet hours, a pause, gaming mode or for a muted agent
 (docs/NOTES.md 6) nothing is shown; the list still updates.
 
 Answer: `{session: AgentSession | absent after end, shown: island|devices|none, quiet?, until?, message?: AgentMsg}`.
@@ -3310,8 +3361,8 @@ Orbithread stores a **question** (docs/NOTES.md 6) from `agent` with `tool`, `se
   `Ask in terminal`; no text answer;
 - at most 8 permission questions open at once (not counting hushed ones): more answer 409 and the agent asks in its
   terminal;
-- at this PC (presence) it shows here only and stays open **90 s**; away it also goes to every device (the inbox
-  `alert`, so the phone's notification has Answer) and stays open **10 min**; `wait` lowers that (at least 15 s);
+- at this PC (presence) it shows here only and stays open **90 s**; away or at another computer it goes to the
+  phones and the computer in use (the inbox `alert`, so the phone's notification has Answer) and stays open **10 min**; `wait` lowers that (at least 15 s);
 - island card: `<agent> · permission`, the tool and summary, **Allow** (or **Review**), **Deny**, **Terminal**
   (answers `Ask in terminal`); × answers `Ask in terminal` too; the toast shows the full page with every option;
 - hushed (quiet time, gaming mode, muted agent) or `agents.finishedOnly` (Settings → AI agents → *Notify me about
@@ -3747,10 +3798,15 @@ them first).
 
 ### 44.5 Message (the plaintext)
 
-JSON with short keys: `{v: 1, k: question|call|ring|link|text|file, id, pc, pn, a, t, b?, cut?, o?, x?, r?, p?, e?, s, n?}` = version,
+JSON with short keys: `{v: 1, k: question|call|ring|link|text|file|alert|left_behind|notification, id, pc, pn, a, t, b?, cut?, o?, x?, r?, p?, e?, s, n?, f?}` = version,
 kind, agent message id (for `ring|link|text|file`: the id of the Msg the PC sent, and `b` = the URL, the text or the file name), PC device id, PC name, agent, title, body (cut to fit, `cut: true`; the full text is on the
 PC), options, allowText, call reason, priority call, expires (unix s), sent (unix s), ring number (calls). The
 phone answers with `POST /api/agent/messages/{id}/answer` on PC `pc` over Tailscale, as today (docs/NOTES.md 6).
+
+For a question or call, `f:true` marks a form (67). Older apps still get the first question's options and
+text flag. A form-aware iPhone ignores those fields, shows no answer buttons or Reply field, and opens the
+question on tap. A call omits the first question's answer choices and fallback instructions when spoken.
+Absent or false keeps the ordinary question behavior.
 
 The phone must check, before showing anything: `pc` is the PC of the pair whose address is `t` (a PC can't speak
 for another); `e` hasn't passed and `s` is neither in the future (beyond a few minutes of clock skew) nor older
@@ -3761,10 +3817,10 @@ message, so a later push replaces the shown one, but not linkable to the message
 
 ### 44.6 PC side
 
-- `PUT /api/push` `{relay, key, box}` (a paired phone with the `notify` permission, the one it needs to get agent
-  messages; never a PC or this PC) → `{to, on}`. 409 "iPhone push is off" while this PC's switch is off, and
+- `PUT /api/push` `{relay, key, box, kinds?}` (a paired phone with the `notify` permission, the one it needs to get agent
+  messages; never a PC or this PC) → `{to, on, extraKinds:true}`. 409 "iPhone push is off" while this PC's switch is off, and
   nothing is kept. `relay`: `https://` (plain `http://` to loopback only with `ORBIT_DEV_PUSH_HTTP=1`, for relay
-  development); `key`: the pair's Ed25519 seed; `box`: the phone's X25519 public key; both base64url, 32 bytes. Stored on the paired device as `push {relay, to, key, box, updated}` in config.json,
+  development); `key`: the pair's Ed25519 seed; `box`: the phone's X25519 public key; both base64url, 32 bytes. Stored on the paired device as `push {relay, to, key, box, updated, kinds?}` in config.json,
   the key encrypted like pairing tokens (DPAPI / Keychain / the Linux key file); `GET /api/config` shows the target
   without `key`. `on` is this PC's switch. Unpairing the phone deletes it.
 - `DELETE /api/push` (the phone, `notify`) → no more pushes. `GET /api/push` (this PC) → `{on, phones: [{id, name, relay,
@@ -3776,12 +3832,26 @@ message, so a later push replaces the shown one, but not linkable to the message
   are never pushed to.
 - Also (5.0.0): a Msg this PC itself sends to one iPhone with a push target → `alert` with `k` `ring` (Msg `ring`
   without a `target`), `link` / `text` (Msg `share` kind `url` / `text`) or `file` (Msg `share` kind `file`, not the
-  files of a folder send), `e` = 30 minutes later, ttl 30 minutes, collapse id from the Msg id. Broadcasts (`to: "*"`)
-  and messages from other devices are never pushed. The Msg still waits in the phone's inbox.
+  files of a folder send), `e` = 30 minutes later, ttl 30 minutes, collapse id from the Msg id. For these kinds there is no push for broadcasts
+  or messages from another device. The Msg still waits in the phone's inbox.
   A call
   is a priority call unless the agent or the user made it a normal one (40, docs/NOTES.md 6): `p: true` in the
   message, and the relay always sends calls as time-sensitive (or as a PushKit call), so the phone can ring through
   Focus for it.
+- Optional `kinds` lists the extra pushes this iPhone wants. Missing or empty means none. A registration
+  replaces the list. Older PCs ignore it and omit `extraKinds`. All three switches start off. Each accepts
+  a broadcast or a message for this iPhone and requires `notify` allowed. The agent limits each kind to
+  three per minute per iPhone and expires it after 10 minutes, like the Inbox.
+  - `alert` for this PC's device alerts (Msg `alert` without kind `app`).
+  - `notification` for Agent, job and download alerts from Orbithread on this PC (33, Msg `alert` of
+    kind `app`). The receiver also accepts a non-live `notification` from the PC itself. Orbithread does
+    not mirror Windows or Mac notification centers or forward another phone's notifications as these alerts.
+  - `left_behind` for an active `left_behind` (32), including one received over a paired route.
+    Dismissals and snoozes produce no push.
+  - The relay kind is always `alert`. The box carries the kind, Msg id, PC id and times, with an empty
+    title and no device name, notification text or location. The iPhone shows fixed text and reads the
+    details through the Inbox. Both paths share the Msg id for deduplication. If the Inbox got there
+    first or the switch changed, the extension leaves a silent placeholder. iOS can still deliver it.
 - At most 8 pushes in flight; more are dropped (and recorded in `GET /api/push`). Shutdown ends them.
 - Failures: two more tries 3 s and 15 s apart only when sending again can't deliver twice: the relay answered 429
   (not with a `Retry-After` over a minute) or 5xx, or the connection never opened. A timeout after the request
@@ -8052,8 +8122,8 @@ Removed in 5.1.8 with the control screen (55).
 
 ## 61. Heavy work on another paired PC (off by default)
 
-A slow PC can hand its heavy work to a stronger one of the same person: reading a dictation, reading a meeting, and
-Claude's prompts. The PC that asks is "this PC" below, the other the helper. Code: `internal/server/work*.go`.
+A slow PC or laptop can hand its heavy work to a stronger one of the same person: reading a dictation, reading a meeting
+or a recording a phone sent, Claude's prompts, and agents' jobs (64). The PC that asks is "this PC" below, the other the helper. Code: `internal/server/work*.go`.
 
 ### 61.1 Rules
 
@@ -8062,8 +8132,10 @@ Claude's prompts. The PC that asks is "this PC" below, the other the helper. Cod
 - **This PC sends to the helper's own address and nowhere else**: the one discovery found for that very PC on a trusted
   network, or a tailnet address whose node is the one it was paired on. A name, an internet address, another private
   address or a redirect is refused before a connection is opened.
-- **No relay.** When Tailscale says packets to the helper go through one of its relays (DERP), nothing is sent. Asked
-  right before each send; Tailscale may still change its way during one, and encrypts it end to end either way.
+- **Through Tailscale's relays too.** Tailscale goes straight to the helper when it can and through a relay (DERP) when
+  it can't, encrypted end to end either way: a relay can't read what it carries. It is only slower, so Automatic counts
+  the time sound takes through one, a reading may take that much longer before it's done elsewhere, and Settings say it
+  (`relay`).
 - **The helper must allow it**: `heavy_work` (19.5), deny for every device until the person at the helper changes it.
 - **The helper keeps nothing.** Sound is in memory only and wiped when its job ends or fails. A Claude job has a folder
   of its own, deleted when the job ends, and at the next start after a crash; Claude Code keeps no transcript there.
@@ -8078,20 +8150,28 @@ Claude's prompts. The PC that asks is "this PC" below, the other the helper. Cod
 
 ### 61.2 Settings
 
-Settings → Voice → *Heavy work runs on*, shown once a PC is paired; between two Windows PCs on the other PC's page (65). Config `voice.work` =
-`{dictation, meetings, prompts, order, out, noClaude}`: each kind `""` (this PC, the default), `"auto"` or a device's id.
+Settings → *Processing device*: one choice for all heavy work; between two Windows PCs also on the other PC's page (65).
+Config `voice.work` = `{device, dictation, meetings, prompts, jobs, phoneMeetings, order, out, noClaude, version}`:
 
-`GET /api/work/local` (this PC's dashboard) → `{kinds: [{id, where, last?}], devices: [{id, name, kind, os?, known, can[],
-why?, via?, rtt?, offer?, resting?, out?}], here, name, auto, noClaude}`; `last` is where a kind's last job ran and, when it
-ran here although a device was chosen, why. `PUT` `{where?: {kind: …}, order?, out?, noClaude?}` → the same; 400 for a device
-that can't do that kind now.
+- `device`, the Processing device: `""` (this computer, the default), `"auto"` or the id of a paired PC, laptop or server.
+- Each kind's own choice (*Advanced*): `""` the same as the Processing device (the default), `"here"` this computer, `"auto"`
+  or an id. `jobs` are agents' jobs started without a device (64); `phoneMeetings` are recordings a phone sends this computer.
+- `version` is 1. A config without it is from before the Processing device, when a kind's `""` meant this computer. It is
+  changed once: the same choice for dictation, meetings and prompts becomes `device`; different ones stay as they are,
+  and `phoneMeetings` gets the choice of `meetings`, which it followed.
+
+`GET /api/work/local` (this PC's dashboard) → `{device, kinds: [{id, where, effective, last?}], devices: [{id, name, kind, os?,
+known, can[], why?, via?, relay?, rtt?, offer?, resting?, out?}], here, name, auto, noClaude}`; `where` is the kind's own choice,
+`effective` where it runs (`""` this computer, `"auto"` or an id); `last` is where a kind's last job ran and, when it ran
+here although a device was chosen, why. `relay`: Tailscale went through a relay to it when it was last asked. `PUT` `{device?, where?: {kind: …}, order?, out?, noClaude?}` → the same; 400 with
+the reason for a device that isn't paired or can't do it now. Between two Windows PCs, 403 with the permission it needs (65).
 
 ### 61.3 Automatic
 
 The helpers are asked what they offer every 30 s while a kind may run elsewhere. They're ranked by how long the job would
 take there now: the measured time the speech model takes for 10 s of sound (measured once with made-up sound, then from
 real jobs), divided by the processor's free share, more with other jobs running, little free memory or no charger, plus
-the way there. Below 1 GB of free memory, or below 25 % battery without a charger, a device isn't used. The graphics card
+the way there: the time there and back, and for sound through a relay 1.25 s for each 10 s (256 KB/s). Below 1 GB of free memory, or below 25 % battery without a charger, a device isn't used. The graphics card
 doesn't count: the models run on the processor. Devices put in order by hand come first; ones left out aren't used.
 
 | Kind | Leaves this PC when |
@@ -8099,6 +8179,8 @@ doesn't count: the models run on the processor. Devices put in order by hand com
 | Dictation | only the light model is here, or the chosen one needs more than 1.5 s for 10 s of sound and a helper is quicker, or this PC is short of battery or memory |
 | Meetings | only the light model is here, a helper is quicker, or this PC runs on battery. Moves between helpers only for one more than twice as quick, or put first by hand |
 | Prompts | Claude Code isn't here, this PC runs on battery, its processor is over 85 % busy, or less than 1 GB is free |
+| Phone recordings | as meetings |
+| Agents' jobs | always: the strongest that has the command (64.3) |
 
 A helper that failed isn't tried for a minute. While one reads, it's asked every second whether it's still there; three
 misses in a row end the wait. A helper with only the light speech model isn't used by Automatic for speech.
@@ -8314,7 +8396,7 @@ way between two PCs of 61. Code: `internal/server/work_jobs.go`, `cmd/orbit/mcp_
 - **Its own permission**, `agent_jobs` (19.5), deny for every device until the person allows it there; it isn't part of
   `heavy_work` or of any trust level. `ask` prompts before each start, naming the command, and everything is checked again
   after the yes. The feature *Commands* must be on too.
-- **The same way as 61**: paired PCs, home network or Tailscale, no relay, for the output too.
+- **The same way as 61**: paired PCs, home network or Tailscale (its relays too), for the output too.
 - **No files are sent.** The code is in the folder already, or comes by the project's own git remote (`pull`, 57.2), with the
   sign-in git has on that PC.
 - **Started once.** When the connection fails, the agent is told so and Orbithread never starts it again by itself. The
@@ -8336,7 +8418,7 @@ way between two PCs of 61. Code: `internal/server/work_jobs.go`, `cmd/orbit/mcp_
 | Route | Answer |
 |---|---|
 | `GET /api/x/v1/jobs` | `{devices: [{id, name, ready, why?, asks?, cores?, cpu, memFree?, battery?, commands[]}]}`, the one to use first in front (61.3's ranking; by processor cores where the PCs have no measured model in common) |
-| `POST /api/x/v1/jobs` `{command, device?, wait?}` | a job. `command` is a name or id. Without `device`: the strongest PC that has it; the next one only when a PC answered that it didn't start it, never after a no |
+| `POST /api/x/v1/jobs` `{command, device?, wait?}` | a job. `command` is a name or id. Without `device`: the Processing device for `jobs` (61.2) when that is a paired computer that is ready and has the command, else the strongest that has it; 409 when the user keeps jobs on this computer (`"here"`). The next one only when a PC answered that it didn't start it, never after a no |
 | `GET /api/x/v1/jobs/run?id=&wait=` | the job, once it ended or after `wait` seconds (50 at most) |
 | `POST /api/x/v1/jobs/stop?id=` | stops it |
 
@@ -8348,8 +8430,8 @@ other Orbithread restarted). At most 20 starts a minute. The MCP tools are `pc_j
 ## 65. Permissions and work between two Windows PCs
 
 The page of a paired Windows PC, on a Windows PC, has *Permissions and work*: what that PC may do here
-(`PATCH /api/paired/{id}`, as in Settings → Permissions), what this PC may do there, and which device does each feature's
-work (`/api/work/local`, 61.2; the same stored value as before). When either side is a Mac, Linux or a phone, nothing in
+(`PATCH /api/paired/{id}`, as in Settings → Permissions), what this PC may do there, and leads to Settings → *Processing
+device* (61.2), where the device that does the work is chosen. When either side is a Mac, Linux or a phone, nothing in
 this section applies: the routes answer 404 and every text and answer is as it was. Code: `internal/server/peerperms.go`,
 `web/ui/src/lib/access.ts`.
 
@@ -8778,3 +8860,112 @@ To exercise the optional offscreen WebKit fixture on a Mac, run
 `ORBIT_TEST_SITE_WEBKIT=1 go test ./internal/platform -run '^TestIslandSite'` from `agent/`.
 The fixture uses local HTML, synthetic website data and a temporary profile. It requires a GUI
 session and never orders a window on screen.
+
+## 69. How a device looks: its form, wallpaper and picture
+
+A device list can show a PC as what it is: a drawing of its form with its own wallpaper on the screen, or a picture the
+user chose. The PC holds all of it, so every phone shows the same and an agent on the PC can change it.
+
+- `Status.look`, copied to the PC's `Device.look` (agents only; absent from an older PC):
+  `{"form","finish","model","maker","wallpaper","picture"}`, each left out when unknown.
+  - `form`: `laptop` | `gamingLaptop` (a thick one, found by its model's name) | `tower` (a computer beside its screen) |
+    `allInOne` | `mini` (a small box beside its screen) | `server` (no screen). `finish`: `silver` | `graphite` | `black`. Both are found by the PC (chassis type, model) unless
+    the user or an agent set them.
+  - `model`, `maker`: as the system says them ("MacBook Pro", "Apple"), at most 80 characters; placeholders such as "To
+    be filled by O.E.M." or "System Product Name" are left out. Never a serial number.
+  - `wallpaper`, `picture`: an id of at most 64 characters that changes when the image does. Absent: there is none, or it
+    isn't shared.
+- `GET /api/look/wallpaper` and `GET /api/look/picture` (any paired device) → the image, at most 1600 px on its longer side, without
+  metadata; `ETag` is the quoted id, and `If-None-Match` answers 304. The wallpaper is JPEG; the picture is PNG when it has
+  transparent parts, else JPEG. 404 when absent.
+- `PUT /api/look` `{"form"?,"finish"?}` (permission `files`): `""` = found by the PC again. 400 for a value not listed.
+- `PUT /api/look/picture` (permission `files`): the body is a PNG or JPEG of at most 12 MB, 40 megapixels. The PC
+  re-encodes it, which also drops its metadata; a PNG with 16 bits a channel counts twice
+  towards the 40 megapixels and a progressive JPEG four times (413 above it).
+  `DELETE /api/look/picture` goes back to the drawing. All three answer with the new look itself, the object `Status.look` holds.
+- This PC's own dashboard also reads `GET /api/look`, the same object. Sharing the wallpaper is `{"look":{"wallpaper":true|false}}` in
+  its `PUT /api/config`; a paired device can't change that one (`config.json`: `look.noWallpaper`).
+- The wallpaper is the desktop's of the main screen, never the lock screen's. The user can stop sharing it on the PC; it is
+  shared by default, with paired devices only.
+- MCP: `device_look` reads the look of this PC and `set_device_look` changes it, its picture from a file on this PC or back to the drawing.
+  They use `GET|PUT /api/x/v1/look` and `PUT|DELETE /api/x/v1/look/picture` (40), 20 calls a minute, for agents of this PC only.
+
+### 69.1 The picture of a device that isn't a PC
+
+An accessory, a phone or a tablet can't say how it looks, so the user's PCs keep it: another drawing or a picture, set
+once on any PC's dashboard, on the iPhone or by an agent, and shown the same everywhere.
+
+- `Device.look` of a device that isn't a PC: `{"form"?,"picture"?,"at"}`, absent when nothing was ever set. A desktop,
+  laptop or server is a PC here with or without an agent. `at` is when it was last changed: RFC 3339 in UTC with
+  exactly three decimals (`2026-01-02T15:04:05.000Z`), so two of them compare as strings. With neither `form` nor `picture` it was set back: the UI decides
+  from the device's name and kind.
+  - `form` of an accessory: `airPods` | `airPodsPro` | `earbuds` | `airPodsMax` | `headphones` | `mouse` | `ergonomicMouse` |
+    `flatMouse` | `trackpad` | `keyboard` | `controller` | `speaker` | `watch` | `phone` | `tag`. Phones and tablets have
+    a picture only.
+- A PC that knows this section has `"devices": true` in its own look.
+- `PUT /api/look/device/{id}` `{"form"}`, `PUT` and `DELETE /api/look/device/{id}/picture`: as their namesakes above (same
+  permission, limits and re-encoding); `{id}` is the `Device.id`, percent-encoded, at most 128 bytes. `form` `""` = by name and kind; a form is
+  kept beside a picture, which is shown before it. 404 for a device that isn't in this PC's list, 400 for a PC, a longer
+  id, a body without `form` or a form it can't have. They answer with the device's new look.
+- `GET /api/look/device/{id}/picture` (any paired device) → the image, with the ETag rules above, also for a device that
+  only another PC lists.
+- Every PC keeps its own copy: `Status.looks` is `{"<Device.id>": look}` of all it has. A paired PC takes an entry whose
+  `at` is newer than its own, and the picture with it (read from that PC with the `GET` above) before it shows it. It
+  draws the picture anew, as an upload, so the same picture has another id on each PC: `at` tells whether two entries are
+  the same, not `picture`. At most 200 entries; the oldest go first.
+  - An `at` more than a minute in the future counts as now, once: the same entry isn't taken again at the next status.
+  - An entry that isn't valid is skipped and the others are still taken. One whose picture can't be read keeps what this
+    PC had, and is tried again after a minute, then after twice as long each time, up to 6 hours.
+  - Nothing is taken from a PC whose permission `files` is `deny` here, nor while Orbithread is paused.
+- MCP: `device_look` and `set_device_look` take `device`, a name or id from the list; without it they mean this PC. They
+  use `GET /api/x/v1/look/devices` → `{"devices":[{"id","name","kind","pc"?,"self"?,"look"?}]}` (`pc`: it isn't one of
+  those kept here), `PUT /api/x/v1/look/device/{id}` and `PUT|DELETE /api/x/v1/look/device/{id}/picture`, for agents of
+  this PC only. The changes count towards the 20 calls a minute above, the list has 20 of its own.
+
+## 70. The Windows glass shell
+
+[SHELL.md](SHELL.md) describes it. The routes are local only: they need an unlocked dashboard session on this PC (19.4), and
+paired devices get 403.
+
+`GET /api/app/glass` answers
+
+```json
+{"supported": true, "style": "float", "rest": "notch", "hideTaskbar": true, "light": false, "takeKeys": true, "running": true,
+ "hotkey": "Ctrl+Alt+Shift+H", "notices": "allowed",
+ "speed": {"openings": 12, "opensInMs": 262, "missedPercent": 0.4, "stuttered": 0, "slow": false, "glass": "blur", "glassWhy": "0 of the last 5 openings stuttered"}}
+```
+
+| Field | |
+| --- | --- |
+| `supported`, `reason` | `false` with why: not Windows, a Windows before 10 version 1903, the ARM64 program, the demo or `--dry-run`. |
+| `style` | `off` \| `float` \| `bar` \| `rail` \| `hub`. |
+| `rest` | What shows while nobody uses it: `notch` (a small handle at the edge of `float`, `bar` and `rail`, the default) \| `small` (a small form of them, which grows when the pointer is on it) \| `always` (the whole style, over the windows) \| `none` (nothing: the edge where the handle would be, the shortcut and Win bring it in) \| `clear` (the whole style while no window is where it stands, else the handle; the dashboard doesn't offer it). `hub` has only its bead, which `none` hides too. None takes room from the windows. The handle, the bead and the hot edges only notice the pointer: clicks and the wheel there go to the window below. The small form takes clicks itself. |
+| `hideTaskbar` | Windows' taskbar is hidden while the shell runs. Default `true`. |
+| `light` | Lighter glass: a tint without blur and without the light under the pointer. Default `false`. |
+| `takeKeys` | The shell takes a lone Win (the launcher, or the hub), Win+A (quick actions), Win+N (notifications), Win+Tab (the overview), Win+1 to 9 and 0 of the row above the letters (the first ten apps in the dock's order, as Windows' taskbar does; with Shift a new instance) and, in `hub`, Alt+Tab. Each is taken whole: press, repeats and release. Every other combination, also these with Ctrl or Alt, or Win+A, N or Tab with Shift, stays Windows'. While Win is held alone for about a third of a second the dock shows the numbers. Nothing is taken over a full-screen app, nor while no style is chosen. Default `true`. |
+| `running`, `error` | It is on the screen. `error`: why it isn't although a style is chosen, or what of it doesn't work. Also, with any style, that Explorer didn't take the taskbar back when the shell ended. |
+| `hotkey`, `hotkeyError` | The shortcut that hides it and brings it back, and why it doesn't work. Over a full-screen app it brings the shell until nobody uses it any more. |
+| `notices` | Whether Windows lets Orbithread read its notifications: `allowed` \| `denied` \| `unknown`, or `unavailable` in the Microsoft Store version, whose package may not. |
+| `speed` | Only while it runs, from the record below: how many `openings` with the glass and style of now are in it, their median until they stand (`opensInMs`, 0 while none came to its end) and how many of the display's frames were left out (`missedPercent`). `stuttered` of them left out too many to be smooth. `slow`: at least two openings and the 95th percentile (`slowMs`) are over a budget, or the times are fine and at least two, and more than a twentieth, stuttered (no `slowMs`). `cause` says why in plain words. `glass`: `blur` \| `tint` \| `opaque`, and `glassWhy`. |
+
+`GET /api/app/glass/perf` is the running shell's record of its own speed, 404 while it is off: `interactions` (the last 200, times in ms from
+the input; `longestFrameAtMs` is when the longest time without a frame began), `kinds` and `all` (their percentiles), `stalls` (the 20 longest stops of its thread, by `phasesMs`), `calls`, `minutes` and `around` (the PC and the glass
+in use). [SHELL.md](SHELL.md) describes it. It has no window title, app name, notification or file name. The same is in `glass-perf.json` in
+the data folder.
+
+`PUT /api/app/glass` takes any of `style`, `rest`, `hideTaskbar`, `light` and `takeKeys`, applies them at once and answers with the new
+state. `{"on": true}` turns it on without naming a style: `float`, or the style it has. `{"on": false}` is `off`. An unknown
+style or rest, or an empty body, is 400 and changes nothing, an unsupported PC 501.
+
+`POST /api/app/glass/notices` asks Windows for its notifications. When Windows said no before, it opens Windows' settings page
+instead. Where they are `unavailable` it does nothing. The answer is the state.
+
+While privacy mode is on the shell shows no notification, and no name of a network, a Bluetooth device, a sound output or another
+program's icon, neither in its pages nor on its switches (those say only *Connected*). The sound outputs are numbered, so the sound can still be switched.
+
+The shell's *Ask an agent* opens the quick launcher (23.4) with what was typed: the next `POST /api/voice/key/now`
+`{"op":"shown"}` (49.20) of an unlocked launcher page within 15 s has it as `query`, once.
+
+The config holds `"glassShell": {"style": "off", "rest": "notch", "hideTaskbar": true, "light": false, "takeKeys": true}`. It is never synced. A style this
+version doesn't know is read as `off`, such a rest as `notch`. The settings file (59) has `glassShell.style`, `glassShell.rest`, `glassShell.hideTaskbar`, `glassShell.light` and
+`glassShell.takeKeys` on a PC that supports it. A file can turn `takeKeys` off but not on again, since it reads the keyboard. Where it was never turned off, a style chosen by a file brings it along.
