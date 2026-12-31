@@ -81,6 +81,60 @@ _Avoid_: Focus, focus mode, focus session (removed in 5.1), quiet time
 What still gets through Do Not Disturb: one-time codes, the calls picked (everyone, starred contacts or no one), repeat callers, and the apps picked.
 _Avoid_: Allowed during focus, allowlist
 
+## Glass shell
+
+**Glass shell**:
+Orbithread's own glass in place of the Windows taskbar, notification centre and quick actions (Settings → Glass shell, Windows only). Its styles are A Float, B Bar and island, C Rail and sidecar and D Nothing, then the hub.
+_Avoid_: Taskbar replacement, desktop mode, dock (the dock is one part)
+
+**Dock**:
+The row of pinned and running apps in style A. In B the same apps are in the left tab. *The dock's order* is the one Win+1 to 9 and 0 go by, in every style.
+_Avoid_: Taskbar (that is Windows' own)
+
+**Tabs**:
+Style B's three parts, which hang from the top edge without a gap: apps at the left, the island in the middle, status at the right. Between them the windows' title bars stay visible.
+_Avoid_: Bar (only in the style's name), capsules (those float, in style A)
+
+**Notch**:
+The small handle at the middle of their edge (A bottom, B top, C left; bright, in B black and flush with the edge), all that styles A, B and C show at rest unless *When you are not using it* says otherwise. The pointer on it brings the style in over the windows; a moment after the pointer has left, the style goes back to it.
+_Avoid_: Bead (that is style D's, and opens the hub), island (that is B's middle tab), handle (in the settings' short texts only)
+
+**Small form**:
+Styles A, B and C at about half their size, over the windows all the time (*When you are not using it* → Small). Its buttons work, and it grows to the whole style when the pointer comes.
+_Avoid_: Mini mode, compact mode, collapsed dock
+
+**Capsule**:
+A rounded piece of glass that a panel grows out of: the search capsule and the status capsule of style A.
+_Avoid_: Pill (the island's small form), button
+
+**Rail and sidecar**:
+Style C's two parts: apps along the left edge, and the panel on the right with the clock, devices, music, switches and notifications.
+_Avoid_: Sidebar, side panel
+
+**Hub**:
+Style D's one panel with open windows, pinned apps, switches and notifications. It can take the place of Alt+Tab.
+_Avoid_: Start menu, dashboard (that is Orbithread's window)
+
+**Overview**:
+All open windows at once, with the pinned apps: the hub, over any style. Win+Tab opens it when *Use the Win key and Alt+Tab* is on.
+_Avoid_: Task View (that is Windows' own), window switcher
+
+**Quick actions**:
+The panel with the switches (Wi-Fi, Bluetooth, Focus and so on), brightness and volume. Wi-Fi, Bluetooth and sound have a page of their own in it.
+_Avoid_: Quick settings, control centre
+
+**Notifications panel**:
+The panel with the clock, the calendar's month and the notifications of Windows, phones and AI agents.
+_Avoid_: Notification centre (that is Windows' own), action centre
+
+**Other programs' icons**:
+The small icons that programs put beside the clock of Windows' taskbar, in a panel of the shell. What only the real one can do, *Windows taskbar* in that panel does: it shows the taskbar while the pointer is on it.
+_Avoid_: Tray, system tray, notification area (in what users read)
+
+**Bead**:
+The small bright handle at the bottom of the screen, all that style D shows at rest.
+_Avoid_: Handle, home indicator
+
 ## AI agents
 
 **Orbithread MCP**:

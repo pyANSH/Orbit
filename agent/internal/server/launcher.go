@@ -5,6 +5,8 @@ package server
 import (
 	"net/http"
 	"strings"
+	"sync"
+	"time"
 
 	"orbit/internal/platform"
 )
@@ -58,6 +60,37 @@ func init() {
 	extraRoutes = append(extraRoutes, func(s *Server) {
 		s.mux.Handle("POST /api/app/launcher", s.launcherGate(s.appLauncher))
 	})
+}
+
+// heldText is what was typed in the glass shell before it opened the launcher. The page takes it once, when it says that
+// it shows (POST /api/voice/key/now "shown"), and only soon after: a later opening starts empty.
+type heldText struct {
+	mu    sync.Mutex
+	text  string
+	until time.Time
+}
+
+const (
+	launcherTextFor = 15 * time.Second // a first opening loads the page
+	launcherTextMax = 200              // characters, as the shell's own field
+)
+
+func (h *heldText) put(text string) {
+	r := []rune(strings.TrimSpace(text))
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.text, h.until = string(r[:min(len(r), launcherTextMax)]), time.Now().Add(launcherTextFor)
+}
+
+func (h *heldText) take() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	t := h.text
+	h.text = ""
+	if time.Now().After(h.until) {
+		return ""
+	}
+	return t
 }
 
 // LauncherURL is a fresh launch URL for the launcher page (PROTOCOL 23.4): a launcher session (lockable; it follows

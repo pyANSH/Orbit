@@ -91,6 +91,11 @@ for arch in amd64 arm64; do
     -ldflags "-w -H windowsgui -X main.version=$VERSION" -o "$layout/Orbit.exe" ./cmd/orbit)
   # Guard: a Store package must only ever hold the store build.
   "$GO" version -m "$layout/Orbit.exe" | grep -q -- '-tags=store' || { echo "msix: Orbit.exe isn't a -tags store build" >&2; exit 1; }
+  # Puts the taskbar back when the package is removed while the glass shell is on (docs/SHELL.md; the shell is x64 only).
+  if [ "$arch" = amd64 ]; then
+    (cd "$root/agent" && GOOS=windows GOARCH=$arch CGO_ENABLED=0 "$GO" build -tags store -trimpath -buildvcs=false \
+      -ldflags "-w -H windowsgui" -o "$layout/OrbitGuard.exe" ./cmd/orbit-guard)
+  fi
   cp -r "$here/Assets" "$layout/Assets"
   sed -e "s|@IDENTITY@|$(sedrepl "$(xml "$IDENTITY")")|g" \
     -e "s|@PUBLISHER@|$(sedrepl "$(xml "$PUBLISHER")")|g" \

@@ -48,8 +48,9 @@ type workDeviceView struct {
 	Known   bool     `json:"known"` // it has been asked what it offers
 	Can     []string `json:"can"`   // the kinds that can run on it now
 	Why     string   `json:"why,omitempty"`
-	Via     string   `json:"via,omitempty"` // "lan" or "tailscale"
-	RTT     int      `json:"rtt,omitempty"` // ms there and back
+	Via     string   `json:"via,omitempty"`   // "lan" or "tailscale"
+	Relay   bool     `json:"relay,omitempty"` // Tailscale goes through a relay now: slower
+	RTT     int      `json:"rtt,omitempty"`   // ms there and back
 	Offer   any      `json:"offer,omitempty"`
 	Resting bool     `json:"resting,omitempty"` // it failed a moment ago
 	Out     bool     `json:"out,omitempty"`     // left out of Automatic
@@ -95,7 +96,7 @@ func (s *Server) workViewNow() workView {
 	a.mu.Unlock()
 	for _, d := range s.workPaired() {
 		p, known := s.workKnown(d.ID)
-		dv := workDeviceView{ID: d.ID, Name: d.Name, Kind: d.Kind, OS: d.OS, Known: known, Can: []string{}, Why: p.err, Via: p.via,
+		dv := workDeviceView{ID: d.ID, Name: d.Name, Kind: d.Kind, OS: d.OS, Known: known, Can: []string{}, Why: p.err, Via: p.via, Relay: p.relay,
 			RTT: int(p.rtt.Milliseconds()), Resting: time.Now().Before(p.down),
 			Out: slices.Contains(cfg.Voice.Work.Out, d.ID)}
 		if known && !p.at.IsZero() {

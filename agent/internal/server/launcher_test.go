@@ -381,3 +381,35 @@ func TestLauncherSessionChurn(t *testing.T) {
 		}
 	}
 }
+
+func TestHeldText(t *testing.T) {
+	var h heldText
+	h.put("  what is new?\n")
+	if a, b := h.take(), h.take(); a != "what is new?" || b != "" {
+		t.Errorf("%q, then %q", a, b)
+	}
+	h.put(strings.Repeat("é", 300))
+	if n := len([]rune(h.take())); n != launcherTextMax {
+		t.Errorf("%d characters", n)
+	}
+	h.put("old")
+	h.until = time.Now().Add(-time.Second)
+	if s := h.take(); s != "" {
+		t.Errorf("a later opening starts with %q", s)
+	}
+}
+
+// Locked, the launcher's field takes the PIN: the text isn't given out.
+func TestHeldTextLocked(t *testing.T) {
+	e := newEnv(t, nil)
+	e.cfg.Update(func(c *config.Config) error { c.Lock = config.Lock{Mode: config.LockPIN, PinHash: "x"}; return nil })
+	e.srv.launcherText.put("hello")
+	_, lnch := exchangeLaunch(t, e, e.srv.LauncherURL())
+	e.srv.LockSessions()
+	if w := withCookie(e, lnch, "POST", "/api/voice/key/now", `{"op":"shown"}`); w.Code != 200 || strings.Contains(w.Body.String(), "hello") {
+		t.Errorf("%d %s", w.Code, w.Body)
+	}
+	if s := e.srv.launcherText.take(); s != "hello" {
+		t.Errorf("it is gone: %q", s)
+	}
+}

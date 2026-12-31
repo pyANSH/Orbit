@@ -203,6 +203,7 @@ func (s *Server) StartMediaIsland() (stop func()) {
 		default:
 		}
 	}
+	s.glassIsland(poke) // the glass shell's bar has an island of its own (glass.go)
 	s.cfg.Watch(func(old, new config.Config) {
 		shelfChanged := goos == "darwin" && (!reflect.DeepEqual(old.IslandSites, new.IslandSites) ||
 			!slices.Equal(old.ShareMouse.Sound, new.ShareMouse.Sound) ||
@@ -330,6 +331,9 @@ func (s *Server) runMediaIsland(ctx context.Context, t *islandTracker, kick, hea
 		}
 		now := s.opt.Now()
 		prefs := islandPrefs(cfg.Island, now)
+		if s.glassHasIsland() { // the bar shows it (glass.go): no window, no edge, no peeks here meanwhile
+			prefs.On = false
+		}
 		if goos == "darwin" {
 			prefs.SendBlocked = s.shelfSendBlocked(cfg, now)
 		}

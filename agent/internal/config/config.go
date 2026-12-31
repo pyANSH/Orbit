@@ -130,6 +130,9 @@ type Config struct {
 	// Looks: the drawing or picture chosen for devices that aren't PCs, by Device.ID (PROTOCOL 69.1, look.go). Paired
 	// PCs take newer entries from each other.
 	Looks map[string]DeviceLook `json:"looks,omitempty"`
+	// GlassShell: Windows' taskbar, notification centre and quick actions replaced by Orbithread's (PROTOCOL 70,
+	// glassshell.go). Never synced.
+	GlassShell GlassShell `json:"glassShell"`
 }
 
 // Privacy is privacy mode and the pause (PROTOCOL 48). Privacy mode keeps personal content off this PC's screen and
@@ -806,7 +809,7 @@ func defaults() Config {
 		PCShots: PCShots{On: true}, WatchDownloads: true, Voice: Voice{Dictation: VoiceDictation{Copy: true, Pointer: true}},
 		Island: Island{Media: true, ThisPC: true, HideAfter: DefaultHideAfter, Bar: !quietIsland, Reveal: true, PopUp: !quietIsland,
 			Shortcuts: true, Opening: DefaultOpening, Side: DefaultSide, Width: DefaultWidth, BatteryRingAt: RingTaskbar},
-		CodingMode: codingmode.Defaults()}
+		CodingMode: codingmode.Defaults(), GlassShell: defaultGlassShell}
 }
 
 // islandUnset: an in-memory config built without island settings at all (Memory starts it with the defaults).
@@ -1205,6 +1208,7 @@ func (c *Config) fillDefaults(created bool) (changed bool) {
 	set(c.RunCommands.fix(), func() {}) // PROTOCOL 57
 	set(c.Look.fix(), func() {})        // PROTOCOL 69
 	set(c.fixLooks(), func() {})        // PROTOCOL 69.1
+	set(c.GlassShell.fix(), func() {})  // PROTOCOL 70
 	set(c.AdbPath != "" && !adb.ValidConfigPath(c.AdbPath, runtime.GOOS), func() { c.AdbPath = "" })
 	for id, ep := range c.Adb {
 		set(id == "" || len(id) > maxDeviceIDLen || !adb.ValidSerial(ep), func() { delete(c.Adb, id) })

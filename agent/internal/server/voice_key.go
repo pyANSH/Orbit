@@ -42,6 +42,7 @@ import (
 //	PUT  /api/voice/key       (local) {launcher?, fallback?, fallbackModel?, meetModel?, meetSpeech?} → keyView
 //	GET  /api/voice/key/now   (a session, locked too) → {can, run, listening, text}: for the launcher page
 //	POST /api/voice/key/now   (a session, locked too) {op: "listen" | "typed" | "cancel" | "shown" | "hidden", run?}
+//	                          → the same; "shown" also {query}, once, when the glass shell opened it with a text
 
 const (
 	keyMode    = "launcher"      // the dictRun's mode: listening for the launcher's shortcut
@@ -582,10 +583,11 @@ func (s *Server) putVoiceKey(w http.ResponseWriter, r *http.Request) {
 
 // keyNow is the launcher page's view of listening.
 type keyNow struct {
-	Can       bool   `json:"can"`       // listening can start here now (the microphone button)
-	Run       int    `json:"run"`       // the listening's id (0: none)
-	Listening bool   `json:"listening"` // it goes on
-	Text      string `json:"text"`      // the words so far
+	Can       bool   `json:"can"`             // listening can start here now (the microphone button)
+	Run       int    `json:"run"`             // the listening's id (0: none)
+	Listening bool   `json:"listening"`       // it goes on
+	Text      string `json:"text"`            // the words so far
+	Query     string `json:"query,omitempty"` // the answer to "shown", once: what the search box starts with (heldText)
 }
 
 func (s *Server) keyNowView() keyNow {
@@ -631,6 +633,12 @@ func (s *Server) postVoiceKeyNow(w http.ResponseWriter, r *http.Request) {
 		v.key.mu.Lock()
 		v.key.up = in.Op == "shown"
 		v.key.mu.Unlock()
+		if in.Op == "shown" && s.checkSession(r) != sessionLocked { // locked, its field takes the PIN
+			n := s.keyNowView()
+			n.Query = s.launcherText.take()
+			writeJSON(w, http.StatusOK, n)
+			return
+		}
 	default:
 		writeErr(w, http.StatusBadRequest, `op must be "listen", "typed", "cancel", "shown" or "hidden"`)
 		return

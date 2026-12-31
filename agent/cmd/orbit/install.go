@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"orbit/internal/platform"
+	"orbit/internal/server"
 )
 
 // Self-installation of the direct download (Orbit.exe from GitHub Releases): the first start offers to install,
@@ -96,6 +97,7 @@ func cmdUninstall(f flags) int {
 		return 0
 	}
 	quitRunning(f)()
+	server.RecoverGlass() // it may have been killed with the Windows taskbar hidden, and what says so may go now
 	if err := platform.Uninstall(f.purge); err != nil {
 		fmt.Fprintln(os.Stderr, "uninstall:", err)
 		if !f.quiet {

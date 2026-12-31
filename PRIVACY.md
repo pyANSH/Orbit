@@ -81,6 +81,11 @@ also means the sound of dictations and meetings, and the text of questions for C
   announces itself so your devices find each other; an unpaired device learns only that Orbithread is there;
 - **over Bluetooth**, between devices next to each other.
 
+**The glass shell** (Windows, off until you choose a style) shows your PC's own apps, notifications, networks, devices and
+other programs' icons. All of that stays on the PC and is never written down. With *Use the Win key and Alt+Tab* on, as it is until you turn it off, it
+reads your key presses to notice its few shortcuts, and keeps and sends none. Windows may ask for location access before it
+lists the Wi-Fi networks around you; Orbithread works out no location from them. It never sees a Wi-Fi password.
+
 **How a PC looks.** A PC sends the devices paired with it its form, maker and model, never a serial number, and a smaller
 copy of its main screen's wallpaper, so they can show it as it is. The wallpaper goes only to devices paired with that PC;
 your other PCs pass the form, maker and model on in their list of devices.
@@ -90,7 +95,8 @@ you remove it. An AI agent on that PC can see the form, maker and model, and can
 
 **Heavy work on another of your PCs** is off until you choose it (Settings → Voice → *Heavy work runs on*) and allow it on
 the PC that does the work. The sound of a dictation or meeting, or the text for Claude, then goes to that paired PC, over
-your home network or Tailscale only, never Bluetooth and never while Tailscale reports a relay on the way. That PC keeps
+your home network or Tailscale only, never Bluetooth. When Tailscale can't go straight there, it uses one of its relays,
+which can't read it. That PC keeps
 the sound in memory and deletes it, and any text and pictures, when the job ends or fails. The recording itself stays on
 the PC that made it. If the other PC can't be reached, your own PC does the work. Text for Claude still goes to Anthropic,
 from that PC's Claude Code and under the account signed in there. *Keep Claude out* stops that for dictation, meetings and

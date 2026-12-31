@@ -10,7 +10,7 @@ export type VoiceKey = {
   supported: boolean; launcher: LauncherOpens; key: string; claude: boolean; found: boolean; fallback: boolean; fallbackModel: string;
   meetModel: string; meetSpeech: string; fastModel: string; mic: boolean; installed: boolean; installing: boolean; progress: number;
 };
-export type KeyNow = { can: boolean; run: number; listening: boolean; text: string };
+export type KeyNow = { can: boolean; run: number; listening: boolean; text: string; query?: string }; // query: what the search box starts with (typed in the glass shell)
 
 const str = (x: unknown) => (typeof x === 'string' ? x : '');
 
@@ -26,7 +26,7 @@ export function keyOf(x: any): VoiceKey | null {
 // nowOf reads GET/POST /api/voice/key/now (nothing to do on an older Orbit).
 export function nowOf(x: any): KeyNow {
   if (!x || typeof x !== 'object') return { can: false, run: 0, listening: false, text: '' };
-  return { can: !!x.can, run: typeof x.run === 'number' ? x.run : 0, listening: !!x.listening, text: str(x.text) };
+  return { can: !!x.can, run: typeof x.run === 'number' ? x.run : 0, listening: !!x.listening, text: str(x.text), query: str(x.query) || undefined };
 }
 
 export const LAUNCHER_OPENS: { id: LauncherOpens; label: string }[] = [

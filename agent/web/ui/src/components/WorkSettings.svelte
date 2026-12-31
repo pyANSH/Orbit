@@ -51,7 +51,7 @@
 {/snippet}
 
 {#snippet foot(w: Work)}
-    <div class="row"><span class="grow"><small>Sound and text go straight to the device you choose, over your home network or Tailscale, encrypted all the way, and it keeps neither. Nothing is sent while Tailscale reports a relay on the way. When it can’t be reached, {host.here} does the work.{#if w.kinds.some((k) => k.id === 'prompts')}{' '}Claude’s part goes to Anthropic whichever device runs it; a question may read that device’s Orbithread Notes when it lets {host.here} use its files.{/if}</small></span></div>
+    <div class="row"><span class="grow"><small>Sound and text go only to the device you choose, over your home network or Tailscale, encrypted all the way, and it keeps neither. When Tailscale goes through a relay, the relay can’t read them; it may only be slower. When it can’t be reached, {host.here} does the work.{#if w.kinds.some((k) => k.id === 'prompts')}{' '}Claude’s part goes to Anthropic whichever device runs it; a question may read that device’s Orbithread Notes when it lets {host.here} use its files.{/if}</small></span></div>
 {/snippet}
 
 {#if at === 'device'}

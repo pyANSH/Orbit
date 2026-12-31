@@ -11,7 +11,7 @@ export type WorkOffer = {
   battery: { level: number; plugged: boolean } | null; jobs: number; claude: boolean;
 };
 export type WorkDevice = {
-  id: string; name: string; kind: string; os: string; known: boolean; can: string[]; why: string; via: string; rtt: number; out: boolean; offer: WorkOffer | null;
+  id: string; name: string; kind: string; os: string; known: boolean; can: string[]; why: string; via: string; relay: boolean; rtt: number; out: boolean; offer: WorkOffer | null;
 };
 export type WorkKind = { id: WorkKindId; where: string; last: { device: string; name: string; at: string; ms: number; why: string } | null };
 // auto: this Orbit can choose by itself; noClaude: null = this Orbit has no such switch
@@ -40,7 +40,7 @@ export function workOf(x: any): Work | null {
     kinds: x.kinds.filter((k: any) => k?.id in KIND_LABEL).map((k: any) => ({ id: k.id, where: str(k.where),
       last: k.last ? { device: str(k.last.device), name: str(k.last.name), at: str(k.last.at), ms: num(k.last.ms), why: str(k.last.why) } : null })),
     devices: arr(x.devices).filter((d) => str(d?.id)).map((d) => ({ id: d.id, name: str(d.name) || d.id, kind: str(d.kind), os: str(d.os), known: !!d.known, can: arr(d.can).map(str),
-      why: str(d.why), via: str(d.via), rtt: num(d.rtt), out: !!d.out, offer: offerOf(d.offer) })),
+      why: str(d.why), via: str(d.via), relay: !!d.relay, rtt: num(d.rtt), out: !!d.out, offer: offerOf(d.offer) })),
     here: offerOf(x.here), auto: !!x.auto, noClaude: typeof x.noClaude === 'boolean' ? x.noClaude : null,
   };
 }
@@ -58,7 +58,6 @@ export function shortWhy(why: string): string {
   if (/heavy work|allow/i.test(why)) return 'not allowed there';
   if (/speech model/i.test(why)) return 'no speech model';
   if (/Claude/.test(why)) return 'no Claude Code';
-  if (/relay/i.test(why)) return 'only through a relay';
   if (/too old/i.test(why)) return 'needs an update';
   if (/off or away|answering/i.test(why)) return 'off or away';
   return why.length > 32 ? 'can’t now' : why || 'can’t now';
@@ -90,6 +89,7 @@ export function deviceLine(d: WorkDevice, win = false): { text: string; tone: ''
   if (o?.memFree) p.push(`${gb(o.memFree)} free`);
   if (o?.battery) p.push(o.battery.plugged ? 'plugged in' : `${o.battery.level}% battery`);
   p.push(`${d.via === 'tailscale' ? 'Tailscale' : 'home network'}${d.rtt ? `, ${d.rtt} ms` : ''}`);
+  if (d.relay) p.push('goes through a relay, may be slower');
   const t = p.join(' · ');
   return { text: t.charAt(0).toUpperCase() + t.slice(1), tone: '' };
 }

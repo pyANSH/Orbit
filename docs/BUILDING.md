@@ -235,3 +235,6 @@ GitHub download. Update both templates (or let `wingetcreate update` do winget) 
 ios/build.sh test                               # iPhone app (Mac)
 (cd ios && swift test)                          # iPhone app's logic (ios/Orbit/Core), also on Linux
 ```
+
+The Windows glass shell has checks of its own that run on a Windows desktop (taskbar, CPU, memory, frame times):
+`agent/cmd/orbit-shell`, see [SHELL.md](SHELL.md#budgets).
