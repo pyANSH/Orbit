@@ -476,7 +476,7 @@ func TestWorkThroughRelay(t *testing.T) {
 		}
 		var v struct{ Devices []workDeviceView }
 		r := f.req("GET", "/api/work/local", local, "session", "")
-		if json.Unmarshal(r.Body.Bytes(), &v) != nil || len(v.Devices) != 1 || v.Devices[0].Relay != relay || v.Devices[0].Why != "" || len(v.Devices[0].Can) != 3 {
+		if json.Unmarshal(r.Body.Bytes(), &v) != nil || len(v.Devices) != 1 || v.Devices[0].Relay != relay || v.Devices[0].Why != "" || len(v.Devices[0].Can) != len(workKindsOn) {
 			t.Fatalf("relay %v: %s", relay, r.Body)
 		}
 		out, err := f.srv.workRead(context.Background(), "ts1", "", "", config.WorkDictation, make([]float32, voice.Rate))
