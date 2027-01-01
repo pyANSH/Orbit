@@ -126,7 +126,7 @@ func xmlValue(d *xml.Decoder, e xml.StartElement, depth int) (any, error) {
 type binaryPlist struct {
 	data    []byte
 	offsets []uint64
-	ref     int
+	ref     uint64
 	left    int // objects still to be read: one may be named more than once
 }
 
@@ -135,15 +135,15 @@ func readBinary(data []byte) (any, error) {
 		return nil, errPlist
 	}
 	t := data[len(data)-32:]
-	size, ref := int(t[6]), int(t[7])
+	size, ref := uint64(t[6]), uint64(t[7])
 	count, top, table := binary.BigEndian.Uint64(t[8:]), binary.BigEndian.Uint64(t[16:]), binary.BigEndian.Uint64(t[24:])
 	end := uint64(len(data) - 32)
-	if size < 1 || size > 8 || ref < 1 || ref > 8 || count > end || table > end || count*uint64(size) > end-table {
+	if size < 1 || size > 8 || ref < 1 || ref > 8 || count > end || table > end || count*size > end-table {
 		return nil, errPlist
 	}
 	p := binaryPlist{data: data[:end], ref: ref, left: 1 << 16}
 	for i := range count {
-		p.offsets = append(p.offsets, bigEndian(data[table+i*uint64(size):][:size]))
+		p.offsets = append(p.offsets, bigEndian(data[table+i*size:][:size]))
 	}
 	return p.value(top, 0)
 }
@@ -217,13 +217,13 @@ func (p *binaryPlist) value(i uint64, depth int) (any, error) {
 		if n > uint64(len(p.data)) {
 			return nil, errPlist
 		}
-		refs, err := p.take(&at, all*uint64(p.ref))
+		refs, err := p.take(&at, all*p.ref)
 		if err != nil {
 			return nil, err
 		}
 		list := make([]any, 0, min(all, 64))
 		for j := range all {
-			v, err := p.value(bigEndian(refs[j*uint64(p.ref):][:p.ref]), depth+1)
+			v, err := p.value(bigEndian(refs[j*p.ref:][:p.ref]), depth+1)
 			if err != nil {
 				return nil, err
 			}

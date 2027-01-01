@@ -15,6 +15,7 @@ import (
 	"encoding/binary"
 	"encoding/pem"
 	"errors"
+	"math"
 	"net"
 	"os"
 	"path/filepath"
@@ -205,7 +206,7 @@ func Phones(ctx context.Context) []Phone {
 		props, _ := d["Properties"].(map[string]any)
 		id, _ := d["DeviceID"].(uint64)
 		serial, _ := props["SerialNumber"].(string)
-		if serial == "" || seen[serial] { // by cable and by Wi-Fi at once
+		if serial == "" || seen[serial] || id > math.MaxInt32 { // by cable and by Wi-Fi at once
 			continue
 		}
 		data := pairRecord(ctx, serial)
