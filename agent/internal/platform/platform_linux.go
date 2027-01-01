@@ -124,10 +124,20 @@ func xdgDir(env, fallback string) string {
 }
 
 // ConfigDir is $XDG_CONFIG_HOME/orbit (~/.config/orbit), created if missing.
-func ConfigDir() string { return ensure(filepath.Join(xdgDir("XDG_CONFIG_HOME", ".config"), "orbit")) }
+func ConfigDir() string {
+	if d, ok := inSandbox("config"); ok {
+		return d
+	}
+	return ensure(filepath.Join(xdgDir("XDG_CONFIG_HOME", ".config"), "orbit"))
+}
 
 // DataDir is $XDG_DATA_HOME/orbit (~/.local/share/orbit: settings, pairings, logs), created if missing.
-func DataDir() string { return ensure(filepath.Join(xdgDir("XDG_DATA_HOME", ".local/share"), "orbit")) }
+func DataDir() string {
+	if d, ok := inSandbox("data"); ok {
+		return d
+	}
+	return ensure(filepath.Join(xdgDir("XDG_DATA_HOME", ".local/share"), "orbit"))
+}
 
 // userDir is an XDG user directory (~/.config/user-dirs.dirs: XDG_DOWNLOAD_DIR, …), else ~/<fallback>.
 func userDir(key, fallback string) string {
@@ -141,11 +151,19 @@ func userDir(key, fallback string) string {
 
 // DownloadsDir is <Downloads>/Orbit (created if missing): received files land here.
 func DownloadsDir() string {
+	if d, ok := inSandbox("downloads"); ok {
+		return d
+	}
 	return ensure(filepath.Join(userDir("XDG_DOWNLOAD_DIR", "Downloads"), "Orbit"))
 }
 
 // DocumentsDir is the XDG Documents folder (not created).
-func DocumentsDir() string { return userDir("XDG_DOCUMENTS_DIR", "Documents") }
+func DocumentsDir() string {
+	if d, ok := inSandbox("documents"); ok {
+		return d
+	}
+	return userDir("XDG_DOCUMENTS_DIR", "Documents")
+}
 
 // TailscaleCLI: override when it exists, else tailscale on PATH (/usr/bin/tailscale from the package).
 func TailscaleCLI(override string) string {

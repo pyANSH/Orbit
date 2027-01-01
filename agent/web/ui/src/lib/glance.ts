@@ -52,6 +52,9 @@ export interface Glance {
   count: number; // how many things need you, the headline included
 }
 
+/** What was left behind, wherever the glance put it (the board shows these above its cards). */
+export const leftItems = (g: Glance): GlanceItem[] => [g.head, ...g.needs].filter((i) => i.kind === 'left');
+
 /** Morning until noon, afternoon until six, evening after (a 2 a.m. "Good night" reads like a goodbye). */
 export const greeting = (hour: number) => (hour >= 5 && hour < 12 ? 'Good morning' : hour >= 12 && hour < 18 ? 'Good afternoon' : 'Good evening');
 

@@ -22,8 +22,18 @@ var started = time.Now()
 
 func Hostname() string { h, _ := os.Hostname(); return h }
 
-func ConfigDir() string { return ensure(filepath.Join(home(), ".config", "orbit")) }
-func DataDir() string   { return ensure(filepath.Join(home(), ".local", "share", "orbit")) }
+func ConfigDir() string {
+	if d, ok := inSandbox("config"); ok {
+		return d
+	}
+	return ensure(filepath.Join(home(), ".config", "orbit"))
+}
+func DataDir() string {
+	if d, ok := inSandbox("data"); ok {
+		return d
+	}
+	return ensure(filepath.Join(home(), ".local", "share", "orbit"))
+}
 func InstallDir() string {
 	return filepath.Join(home(), ".local", "share", "orbit", "bin")
 }
@@ -88,8 +98,18 @@ func ClipboardText() (string, error)          { return "", ErrUnsupported }
 func SetClipboardText(text string) error {
 	return ErrUnsupported
 }
-func DownloadsDir() string { return ensure(filepath.Join(home(), "Downloads", "Orbit")) }
-func DocumentsDir() string { return filepath.Join(home(), "Documents") }
+func DownloadsDir() string {
+	if d, ok := inSandbox("downloads"); ok {
+		return d
+	}
+	return ensure(filepath.Join(home(), "Downloads", "Orbit"))
+}
+func DocumentsDir() string {
+	if d, ok := inSandbox("documents"); ok {
+		return d
+	}
+	return filepath.Join(home(), "Documents")
+}
 
 func Monitors() ([]Monitor, error)                                { return nil, ErrUnsupported }
 func OpenScreen(m Monitor, scale float64) (Grabber, error)        { return nil, ErrUnsupported }

@@ -56,8 +56,18 @@ var (
 
 func Hostname() string { h, _ := os.Hostname(); return h }
 
-func ConfigDir() string    { return ensure(configDir()) }
-func DataDir() string      { return ensure(dataDir()) }
+func ConfigDir() string {
+	if d, ok := inSandbox("config"); ok {
+		return d
+	}
+	return ensure(configDir())
+}
+func DataDir() string {
+	if d, ok := inSandbox("data"); ok {
+		return d
+	}
+	return ensure(dataDir())
+}
 func InstallDir() string   { return filepath.Join(localAppData(), "Programs", "Orbit") }
 func InstalledExe() string { return filepath.Join(InstallDir(), "Orbit.exe") }
 func IsInstalled() bool    { return isFile(InstalledExe()) }

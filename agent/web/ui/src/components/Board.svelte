@@ -4,6 +4,7 @@
   import Icon from './Icon.svelte';
   import Menu, { type Item } from './Menu.svelte';
   import BoardStart from './BoardStart.svelte';
+  import BoardLost from './BoardLost.svelte';
   import Widget from './board/Widget.svelte';
   import { add, arrange, columns, move, remove, resize, step, update, type Board, type BoardItem, type Spot } from '../lib/board';
   import { board, boardDevices, deviceFor, optionsFor, selectedOption } from '../lib/board.svelte';
@@ -236,6 +237,7 @@
 <div class="board" bind:clientWidth={width} bind:clientHeight={height} inert={!active} style:--board-pad={pad+'px'}>
   <main data-board-scroll bind:this={main}>
     <BoardStart active={running} />
+    <BoardLost active={running} />
     <div class="grid" bind:this={grid} style:height={bottom+'px'} data-cols={cols}>
       {#each board.current.items as i (i.id)}
         {@const p = spots.find(p => p.id === i.id)!}
