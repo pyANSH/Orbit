@@ -299,9 +299,9 @@ func TestSmallLive(t *testing.T) {
 						s.do(func() { close(busy); <-free })
 						<-busy
 					}
-					// As from a hand, in one stream with the press. SetCursorPos isn't input: a press right behind it may come before the pointer does,
-					// and on a virtual machine neither window heard of it then.
-					if timed || together {
+					// As from a hand, in one stream with the press: SetCursorPos isn't input, and a press right behind it may come before the pointer does.
+					if together { // with the click, below
+					} else if timed {
 						moveMouse(x, y, mon)
 						time.Sleep(after * time.Millisecond)
 					} else {
@@ -326,8 +326,12 @@ func TestSmallLive(t *testing.T) {
 						})
 					}
 					ours, clicked := ownerOf(x, y), clock()
-					sendMouse(0x2, 0)
-					sendMouse(0x4, 0)
+					if together {
+						clickAt(t, x, y, mon)
+					} else {
+						sendMouse(0x2, 0)
+						sendMouse(0x4, 0)
+					}
 					if how == "all waiting" { // for sure: injected input takes a moment to get into the queue
 						time.Sleep(40 * time.Millisecond)
 					}

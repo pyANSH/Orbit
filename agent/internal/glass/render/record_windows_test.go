@@ -144,7 +144,8 @@ func TestRecordOfStall(t *testing.T) {
 	eventually(t, "200 ms of the scene, in a turn for the state", func() bool {
 		stalls = s.Perf().Stalls
 		return slices.ContainsFunc(stalls, func(x core.StallJSON) bool {
-			return x.Phase == "scene" && x.Turn == "state" && x.Took >= 200 && x.CPU < 150
+			return x.Phase == "scene" && x.Turn == "state" && x.Took >= 199 && // a sleep may end a little early by the other clock
+				x.CPU < 150
 		})
 	})
 	if t.Failed() {
