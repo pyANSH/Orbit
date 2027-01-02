@@ -38,4 +38,6 @@
   .d { width: 142px; flex: none; }
   .w { flex: 1 1 160px; width: auto; min-width: 0; }
   .err { flex-basis: 100%; font-size: 12.5px; }
+  @media (pointer: coarse) { .log { padding-bottom: 6px; } .d { width: 168px; } .w { flex-basis: 220px; } }
+  @media (pointer: coarse) and (max-width: 480px) { .w { flex-basis: 100%; } .btn { flex: 1; } }
 </style>

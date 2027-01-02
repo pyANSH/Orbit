@@ -42,4 +42,5 @@
   .t { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 4px 10px; align-items: center; font-size: 13px; color: var(--muted); }
   @media (max-width: 420px) { .t { grid-template-columns: minmax(0, 1fr); } }
   .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+  @media (pointer: coarse) { .acts { position: sticky; bottom: -18px; margin-bottom: -18px; padding: 8px 0 18px; background: var(--surface); } }
 </style>

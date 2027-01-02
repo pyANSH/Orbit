@@ -348,6 +348,87 @@ try {
   assert.ok(move.x + move.width <= 390);
   await page.setViewportSize({ width: 1500, height: 900 });
 
+  // --- phones and a tablet, by touch: targets a finger can hit, fields that iOS doesn't zoom, nothing beside the page
+  const state = await page.context().storageState(), SHOTS = process.env.CRM_SHOTS;
+  for (const [width, height] of [[360, 640], [430, 932], [820, 1180]]) {
+    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: 'en-US', reducedMotion: 'reduce', storageState: state });
+    const ph = await ctx.newPage(), at = `${width}px`;
+    ph.setDefaultTimeout(15_000);
+    ph.on('pageerror', (e) => errors.push(`${at}: ${e.message}`));
+    const fits = async (what) => {
+      if (SHOTS) await ph.screenshot({ path: join(SHOTS, `${width}-${what.replace(/\W+/g, '-')}.png`) });
+      assert.deepEqual(await ph.evaluate(() => {
+        const bad = [], main = document.querySelector('main.main'), root = document.scrollingElement;
+        if (main.scrollWidth > main.clientWidth) bad.push(`main is ${main.scrollWidth} wide of ${main.clientWidth}`);
+        if (root.scrollWidth > root.clientWidth) bad.push(`the page is ${root.scrollWidth} wide of ${root.clientWidth}`);
+        for (const x of document.querySelectorAll('.touch :is(button, a, input, select, textarea, summary), [role=menu] [role^=menuitem]')) {
+          const b = (x.type === 'checkbox' ? x.closest('label') : x).getBoundingClientRect(), name = x.getAttribute('aria-label') || x.textContent.trim() || x.placeholder || x.type;
+          if (!b.width || !x.checkVisibility()) continue;
+          // a card's title has the whole line beside its 44px Move button; a link inside a line is a second way to a page
+          const least = x.matches('.nl') ? 32 : x.matches('.ct') ? 34 : 44;
+          if (b.height < least - .5) bad.push(`${name}: ${b.height} high`);
+          if (x.matches('input:not([type=checkbox]), select, textarea') && parseFloat(getComputedStyle(x).fontSize) < 16) bad.push(`${name}: text under 16px`);
+          if (!x.closest('.board, .tabs') && (b.left < -1 || b.right > innerWidth + 1)) bad.push(`${name}: outside the page`);
+        }
+        return bad;
+      }), [], `${what} at ${at}`);
+    };
+    const whole = async (l, what) => { const b = await l.boundingBox(); assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height, `${what} is on the screen at ${at}: ${JSON.stringify(b)}`); };
+    await ph.goto(new URL(url).origin);
+    await button('Notes', ph).first().tap();
+    const toCrm = ph.getByRole('navigation', { name: 'Notes' }).getByRole('button', { name: 'CRM', exact: true }).first();
+    if (!(await ph.getByRole('tablist', { name: 'CRM' }).count())) { if (!(await toCrm.isVisible())) await button('Notes list', ph).tap(); await toCrm.tap(); }
+    const pane = ph.getByRole('tabpanel'), to = async (name) => { await ph.getByRole('tab', { name, exact: true }).tap(); await pane.waitFor(); };
+    for (const name of ['Today', 'Deals', 'People', 'Companies', 'Projects']) { await to(name); await fits(name); }
+
+    await to('Today');
+    await button('Move Send Nora the list', ph).tap();
+    await fits('Move a follow-up');
+    await ph.getByRole('menuitem', { name: 'Pick a date…' }).tap();
+    await fits('Pick a date');
+    await button('Cancel', pane).tap();
+
+    // a deal goes to another stage without dragging, and back
+    await to('Deals');
+    const deal = records().find((r) => r.type === 'deal' && !['won', 'lost'].includes(r.stage)), from = deal.stage, other = from === 'proposal' ? 'lead' : 'proposal';
+    for (const [stage, was] of [[other, from], [from, other]]) {
+      await button(`Move ${deal.title} to…`, ph).tap();
+      assert.equal(props(read(deal.path)).stage, was);
+      const menu = ph.getByRole('menu', { name: `Move ${deal.title} to` });
+      await menu.waitFor();
+      await whole(menu, 'the stage menu');
+      await fits('Move a deal');
+      await menu.getByRole('menuitemcheckbox', { name: stage, exact: true }).tap();
+      await until(`${deal.title} is ${stage} on disk, ${at}`, () => props(read(deal.path)).stage === stage);
+    }
+
+    await to('People');
+    await button('Ada Brook', pane).first().tap();
+    await ph.getByRole('heading', { level: 1, name: 'Ada Brook' }).waitFor();
+    await fits('A person');
+    await button('Log a contact', ph).tap();
+    await fits('Log a contact');
+    await button('Cancel', ph).tap();
+    await ph.locator('#crm-edit').tap();
+    await fits('Edit');
+    await button('Cancel', ph).tap();
+    await button('CRM', ph.getByRole('article')).tap();
+
+    for (const name of ['Deal', 'Add existing notes…']) {
+      await button('New', ph).first().tap();
+      await ph.getByRole('menuitem', { name, exact: true }).tap();
+      const box = ph.getByRole('dialog', { name: name === 'Deal' ? 'New deal' : 'Add existing notes' });
+      await box.waitFor();
+      if (name !== 'Deal') { await box.getByRole('searchbox').fill('Harbour menu review'); await box.getByRole('checkbox').first().waitFor(); }
+      await whole(box, name);
+      await whole(box.locator('button[type=submit]'), `the button of ${name}`);
+      await fits(name);
+      await button('Cancel', box).tap();
+      await box.waitFor({ state: 'detached' });
+    }
+    await ctx.close();
+  }
+
   // --- the button for the page before, and the CRM from the command palette
   await record('People', 'Ada Brook');
   await button('Open note').click();

@@ -9,6 +9,7 @@ What changed in each Orbithread release (called Orbit up to 5.1.7). The same hig
   to each other. See today's follow-ups, deals by stage with totals and who you haven't contacted in 30 days, and log a
   contact. Records are ordinary notes that also work in Obsidian, and a note you already have can join where it is. On
   Android it works without a PC, except for setting it up. The iPhone shows the records as ordinary notes.
+  In a phone or tablet browser the dashboard's CRM has finger-sized controls, and a deal moves with a menu.
   ([docs/NOTES.md](docs/NOTES.md#11-crm))
 - Moving or renaming a note keeps the wikilinks to it working, in properties too, and a link in a property counts as a
   backlink. `[[Cal.com]]` finds `Cal.com.md`, and a phone number that starts with + or 0 keeps every digit.

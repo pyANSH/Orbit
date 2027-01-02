@@ -25,7 +25,7 @@
   }
 </script>
 
-<div class="ask" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) onclose(); }} transition:fade={{ duration: ms(140) }}>
+<div class="ask touch" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) onclose(); }} transition:fade={{ duration: ms(140) }}>
   <div class="box" role="dialog" aria-modal="true" aria-label={title} tabindex="-1" bind:this={box} onkeydown={key} transition:fly={{ y: 16, duration: ms(220), opacity: 0 }}>
     <h3>{title}</h3>
     {@render children()}
@@ -34,6 +34,7 @@
 
 <style>
   .ask { position: fixed; inset: 0; z-index: 70; background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px; }
-  .box { display: grid; gap: 12px; width: min(480px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 18px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 30px 70px -20px #000c; outline: none; }
+  .box { display: grid; gap: 12px; width: min(480px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; padding: 18px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 30px 70px -20px #000c; outline: none; }
   h3 { font-size: 15px; font-weight: 600; }
+  @media (max-width: 560px) { .ask { padding: 8px; align-items: flex-end; } .box { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); padding: 16px; } }
 </style>

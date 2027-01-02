@@ -79,7 +79,7 @@
   {:else}<div class="nempty"><Icon name="briefcase" size={34} stroke={1.5} /><strong>{data.err ? 'Can’t open this record' : 'Not in the CRM'}</strong><p>{data.err || `${stem(baseName(path))} was moved or deleted, or has no CRM type anymore.`}</p>
     <div class="acts"><button type="button" class="btn sm press" onclick={() => onopen('crm:')}>To the CRM</button></div></div>{/if}
 {:else}
-  <article class="crm rec nview" bind:this={el} tabindex="-1" aria-label={r.title}>
+  <article class="crm rec touch nview" bind:this={el} tabindex="-1" aria-label={r.title}>
     <button type="button" class="up" onclick={() => onopen('crm:')}><Icon name="chevron_left" size={14} />CRM</button>
     <div class="bar">
       <div class="h"><h1>{r.title}</h1><span class="hint">{info.label}</span></div>
@@ -175,4 +175,10 @@
   .rl span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rl small { margin-left: auto; color: var(--faint); white-space: nowrap; }
   .sk { display: grid; gap: 12px; }
+  @media (pointer: coarse) {
+    .up { min-height: 44px; padding-right: 12px; font-size: 14px; }
+    .rl { min-height: 44px; font-size: 14.5px; }
+    .sh { min-height: 44px; }
+    dl { align-items: center; }
+  }
 </style>

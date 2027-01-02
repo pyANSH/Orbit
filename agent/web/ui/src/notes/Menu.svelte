@@ -9,11 +9,18 @@
 
   export interface MenuItem { id: string; label: string; icon?: string; hint?: string; sep?: boolean; danger?: boolean; checked?: boolean }
   let { items, label, onpick, onclose, align = 'right' }: { items: MenuItem[]; label: string; onpick: (id: string) => void; onclose: () => void; align?: 'left' | 'right' } = $props();
-  let el = $state<HTMLElement>();
+  let el = $state<HTMLElement>(), dx = $state(0), up = $state(false);
 
   const btns = () => [...(el?.querySelectorAll<HTMLElement>('[role^="menuitem"]') || [])];
   onMount(() => {
     const from = document.activeElement as HTMLElement | null;
+    // it stays on the screen: moved sideways at an edge, above its button when there is only room there
+    const at = el?.offsetParent?.getBoundingClientRect();
+    if (el && at) {
+      const w = el.offsetWidth, h = el.offsetHeight, left = align === 'left' ? at.left : at.right - w;
+      dx = Math.max(8, Math.min(left, innerWidth - 8 - w)) - left;
+      up = at.bottom + 6 + h > innerHeight - 8 && at.top - 6 - h >= 8;
+    }
     btns()[0]?.focus({ preventScroll: true });
     const out = (e: PointerEvent) => { if (el && !el.contains(e.target as Node) && !(e.target as HTMLElement).closest?.('[aria-haspopup="menu"]')) onclose(); };
     document.addEventListener('pointerdown', out, true);
@@ -28,7 +35,7 @@
   }
 </script>
 
-<div class="menu" class:left={align === 'left'} role="menu" aria-label={label} tabindex="-1" bind:this={el} onkeydown={key} transition:scale={{ start: 0.96, duration: reduced() ? 0 : 120, opacity: 0 }}>
+<div class="menu" class:left={align === 'left'} class:up style:translate={dx ? `${dx}px` : undefined} role="menu" aria-label={label} tabindex="-1" bind:this={el} onkeydown={key} transition:scale={{ start: 0.96, duration: reduced() ? 0 : 120, opacity: 0 }}>
   {#each items as it (it.id)}
     {#if it.sep}<div class="sep" role="separator"></div>{/if}
     <button type="button" class="mi" class:danger={it.danger} role={it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={it.checked} onclick={() => { onclose(); onpick(it.id); }}>
@@ -43,7 +50,10 @@
 <style>
   .menu { position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; min-width: 230px; max-width: min(300px, calc(100vw - 24px)); padding: 5px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 18px 50px -18px #000b, 0 2px 8px -4px #0006; transform-origin: top right; outline: none; }
   .menu.left { right: auto; left: 0; transform-origin: top left; }
+  .menu.up { top: auto; bottom: calc(100% + 6px); transform-origin: bottom right; }
+  .menu.up.left { transform-origin: bottom left; }
   .mi { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 0 10px; border-radius: 9px; font-size: 13.5px; color: var(--text); text-align: left; }
+  @media (pointer: coarse) { .mi { min-height: 44px; font-size: 14.5px; } }
   .mi:hover, .mi:focus-visible { background: var(--raised); outline: none; }
   .mi :global(svg) { color: var(--muted); }
   .mi.danger, .mi.danger :global(svg) { color: var(--danger); }

@@ -476,6 +476,7 @@
   .clr:hover { background: var(--raised); color: var(--text); }
   .sp { width: 12px; height: 12px; margin-right: 4px; }
   .nav { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: 8px; font-size: 13.5px; color: var(--text); flex: none; }
+  @media (pointer: coarse) { .nav { height: 44px; } header :global(.ib) { width: 44px; height: 44px; } }
   .nav:hover { background: var(--raised); }
   .nav.on { background: var(--raised-hover); font-weight: 500; }
   .nav.drop { background: color-mix(in srgb, var(--live) 16%, var(--surface)); box-shadow: inset 0 0 0 1.5px var(--live); }

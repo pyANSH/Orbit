@@ -86,7 +86,7 @@
   </section>
 {/snippet}
 
-<div class="crm nview" bind:this={el} tabindex="-1">
+<div class="crm touch nview" bind:this={el} tabindex="-1">
   <div class="bar">
     <h1><Icon name="briefcase" size={20} /><span>CRM</span></h1>
     <div class="mw">
@@ -209,4 +209,15 @@
   .set.small > .btn { align-self: center; }
   .set.small strong { font-size: 13.5px; }
   .set.small p { max-width: none; margin-top: 1px; font-size: 12.5px; }
+  @media (pointer: coarse) {
+    .tab { height: 44px; padding: 0 14px; font-size: 14px; }
+    .r { padding-block: 4px; }
+    .t { justify-self: stretch; min-height: 44px; }
+    .s { align-items: center; padding-bottom: 6px; }
+    summary { display: flex; align-items: center; min-height: 44px; }
+    summary::before { content: '›'; width: 18px; text-align: center; transition: rotate 120ms ease-out; }
+    details[open] > summary::before { rotate: 90deg; }
+    .tools .input { max-width: none; }
+  }
+  @media (pointer: coarse) and (prefers-reduced-motion: reduce) { summary::before { transition: none; } }
 </style>

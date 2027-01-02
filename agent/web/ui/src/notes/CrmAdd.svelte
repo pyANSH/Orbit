@@ -72,4 +72,5 @@
   .said :global(svg) { color: var(--live); flex: none; }
   .err { white-space: pre-line; font-size: 12.5px; }
   .acts { display: flex; justify-content: flex-end; gap: 8px; }
+  @media (pointer: coarse) { .acts { position: sticky; bottom: -18px; margin-bottom: -18px; padding: 8px 0 18px; background: var(--surface); } li label { min-height: 44px; font-size: 14.5px; } input[type='checkbox'] { width: 20px; height: 20px; } }
 </style>

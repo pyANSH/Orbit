@@ -71,4 +71,12 @@
   .mw { position: relative; }
   .pk { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
   .pk .input { width: 150px; min-height: 32px; height: 32px; padding: 0 9px; font-size: 13px; border-radius: 9px; }
+  @media (pointer: coarse) {
+    .fu { padding-block: 4px; }
+    .t { justify-self: stretch; min-height: 44px; }
+    .s { align-items: center; padding-bottom: 6px; }
+    .pk { padding-bottom: 6px; }
+    .pk .input { flex: 1 1 150px; }
+  }
+  @media (pointer: coarse) and (max-width: 480px) { .m { flex-basis: 100%; } .fu { padding-bottom: 8px; } .fu > .btn, .mw, .mw > .btn { flex: 1; } .mw { display: flex; } }
 </style>

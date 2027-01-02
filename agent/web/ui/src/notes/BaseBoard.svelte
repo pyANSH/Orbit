@@ -77,7 +77,7 @@
   const addFocus = (el: HTMLInputElement) => { el.focus(); el.scrollIntoView({ block: 'nearest' }); };
 </script>
 
-<div class="board" bind:this={boardEl} role="list" aria-label={`Board by ${groupCol.name}`}>
+<div class="board touch" bind:this={boardEl} role="list" aria-label={`Board by ${groupCol.name}`}>
   {#if !loaded}
     {#each [0, 1, 2] as i (i)}<div class="col" role="listitem"><span class="nsk w6"></span><span class="nsk card"></span><span class="nsk card"></span></div>{/each}
   {/if}
@@ -127,7 +127,7 @@
   .board { display: flex; gap: 10px; align-items: flex-start; overflow-x: auto; padding-bottom: 8px; min-height: 160px; scrollbar-width: thin; overscroll-behavior-x: contain; }
   .col { flex: 0 0 272px; display: flex; flex-direction: column; gap: 6px; max-height: calc(100vh - 290px); padding: 8px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 60%, var(--bg)); border: 1px solid var(--line); transition: background-color 120ms ease-out, box-shadow 120ms ease-out; }
   .col.over { background: color-mix(in srgb, var(--live) 10%, var(--surface)); box-shadow: inset 0 0 0 1.5px var(--live); }
-  @media (max-width: 560px) { .col { flex-basis: 78vw; } }
+  @media (max-width: 560px) { .col { flex-basis: min(300px, 80vw); max-height: none; scroll-snap-align: center; } .board { scroll-snap-type: x proximity; } }
   .ch { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 4px; font-size: 13px; font-weight: 500; }
   .ch small { color: var(--faint); font-size: 11.5px; font-weight: 400; }
   .ch .tot { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -150,6 +150,12 @@
   .addb:hover { background: var(--raised); color: var(--text); }
   .addf { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--live); }
   .addf input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--text); font-size: 13px; }
+  @media (pointer: coarse) {
+    .mv { top: 0; right: 0; width: 44px; height: 44px; }
+    .ct { min-height: 34px; padding-right: 38px; }
+    .addb, .addf { height: 44px; }
+    .addf input { height: 100%; font-size: 16px; }
+  }
   .addf .spin { width: 12px; height: 12px; }
   @media (prefers-reduced-motion: reduce) { .col, .card { transition: none; } }
 </style>

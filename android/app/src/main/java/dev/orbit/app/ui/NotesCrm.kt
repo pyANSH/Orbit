@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
@@ -370,7 +371,7 @@ internal fun CrmPage(vault: NotesVault, state: NotesVault.State, place: CrmPlace
                         CrmKind.COMPANY -> listOf(Crm.text(r, "email"), Crm.text(r, "phone"), contactText(r, today))
                         else -> listOf(Crm.text(r, "status"), v.names(r, "company"), Crm.day(r, "due").let { if (it.isEmpty()) "" else "Due ${dateText(it, today)}" })
                     }
-                    NotesRow(kindIcon(kind), r.title, sub.filter { it.isNotEmpty() }.joinToString(" · "), waiting = v.waiting(r.path), onClickLabel = "Open") { onRecord(r.path) }
+                    NotesRow(kindIcon(kind), AnnotatedString(r.title), AnnotatedString(sub.filter { it.isNotEmpty() }.joinToString(" · ")), waiting = v.waiting(r.path), subtitleLines = 2, onClickLabel = "Open") { onRecord(r.path) }
                 }
             }
         }
