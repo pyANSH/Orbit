@@ -787,6 +787,9 @@ func TestManyStates(t *testing.T) {
 			ui.Say = "Windows refused it. " + strings.Repeat("Why, nobody knows. ", r.Intn(8))
 		}
 		ui.FlyApp, ui.Sel = fmt.Sprint("id", r.Intn(6)), r.Intn(5)
+		if (s == core.Float || s == core.Bar) && r.Intn(5) == 0 { // alone: beside another panel it doesn't come
+			ui.Open = []string{core.PanelFly}
+		}
 		if r.Intn(4) == 0 {
 			ui.Query = "a query"
 		}
@@ -879,7 +882,7 @@ func TestContrast(t *testing.T) {
 	seen := 0
 	for _, st := range []core.State{st, odd} {
 		for _, s := range styles {
-			for _, ui := range []core.UI{{}, {Called: true}, {Open: panels[s], FlyApp: "code", Sel: 2, Hover: "sw:lock"}, {Open: panels[s][1:], FlyApp: "web"}, {Open: panels[s], Query: "deck", Hover: "w:2"},
+			for _, ui := range []core.UI{{}, {Called: true}, {Open: panels[s], FlyApp: "code", Sel: 2, Hover: "sw:lock"}, {Open: panels[s][1:], FlyApp: "web"}, {Open: []string{core.PanelFly}, FlyApp: "code"}, {Open: []string{core.PanelFly}, FlyApp: "mail"}, {Open: panels[s], Query: "deck", Hover: "w:2"},
 				{Open: panels[s], Page: core.PageWifi, Calendar: true}, {Open: panels[s], Page: core.PageBluetooth, Numbers: true, Say: "Windows refused it."}, {Open: panels[s], Page: core.PageSound},
 				{Open: more[s][:1], Hover: "sw:hotspot"}, {Open: more[s][1:2], Hover: "sw:night", Numbers: true}, {Open: []string{core.PanelTray}, Hover: "tray:tray4"}, {Open: []string{core.PanelHub, core.PanelTray}, Calendar: true}} {
 				for _, su := range build(s, mock, st, ui).Surfaces {

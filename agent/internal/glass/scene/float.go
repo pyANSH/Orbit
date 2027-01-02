@@ -82,6 +82,7 @@ func (b *builder) float() {
 		core.PanelNews:    b.right("news", bottom, bottom-12, side, status, b.news),
 		core.PanelActions: b.right("actions", bottom, bottom-12, side, status, b.actions),
 		core.PanelTray:    b.trayRight(bottom, side, status),
+		core.PanelFly:     b.flyOver(all[2], side, bottom-12, func(h float64) float64 { return bottom - h }),
 	})
 }
 
@@ -163,6 +164,11 @@ func (b *builder) dock(room float64, full bool) (n *core.Node, w float64) {
 		x += 21
 		c, shown := fit(len(apps), room-x-after)
 		kids, long := b.row("app:", apps, x, 10, c, shown, false)
+		if !full { // style D's goes away again with the key that showed it
+			for _, k := range kids {
+				k.Fly = ""
+			}
+		}
 		n.Kids = append(n.Kids, kids...)
 		x += long
 	}

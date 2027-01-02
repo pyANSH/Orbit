@@ -148,6 +148,16 @@ func TestOnlooker(t *testing.T) {
 	if _, ui, _ := o.now(); !ui.In() {
 		t.Error("it misses what shows")
 	}
+	// The renderer opens the panel over the dock for no app; the pictures put one in.
+	o.pointAt("web")
+	o.scene(set, sc, st, core.UI{Open: []string{core.PanelFly}})
+	if _, ui, f := o.now(); ui.FlyApp != "web" || !slices.ContainsFunc(f.Surfaces, func(s core.Surface) bool { return s.ID == core.PanelFly }) {
+		t.Errorf("pointed at, it has the panel of %q and %d surfaces", ui.FlyApp, len(f.Surfaces))
+	}
+	o.scene(set, sc, st, core.UI{Open: []string{core.PanelFly}, FlyApp: "term"})
+	if _, ui, _ := o.now(); ui.FlyApp != "term" {
+		t.Errorf("the pointer's own app becomes %q", ui.FlyApp)
+	}
 }
 
 // A capsule that is a button has others in it, at either end: the check has to click where the capsule itself is meant.

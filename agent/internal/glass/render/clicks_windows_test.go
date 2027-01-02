@@ -48,13 +48,13 @@ func send(h uintptr, x, y int32, msgs ...uint32) {
 // middle is the middle of a node, and its window. For the UI thread.
 func (s *Shell) middle(t *testing.T, key string) (h uintptr, x, y int32) {
 	t.Helper()
-	for _, f := range s.surfaces {
+	for _, f := range s.surfaces { // no Fatal below: that would end this thread
 		if i := at(f.places, key); i >= 0 && f.gone == 0 {
 			r := s.phys(f.places[i].r)
 			return f.input, (r.l + r.r) / 2, (r.t + r.b) / 2
 		}
 	}
-	t.Fatalf("no %s", key)
+	t.Errorf("no %s", key)
 	return
 }
 
@@ -191,7 +191,8 @@ func TestMovedPanelIsMadeAgain(t *testing.T) {
 	s.wait(func() {
 		f, a := s.parked["bar"], s.parked[core.PanelActions]
 		if f == nil || a == nil {
-			t.Fatal("they aren't made ahead")
+			t.Error("they aren't made ahead")
+			return
 		}
 		procSetWindowPos.Call(f.hwnd, 0, uintptr(s.env.mon.l-700), 0, 0, 0, swpNoActivate|0x1|0x4)
 		procSetWindowPos.Call(a.input, 0, uintptr(s.env.mon.l-700), 0, 0, 0, swpNoActivate|0x1|0x4)
@@ -248,10 +249,12 @@ func TestDoubleClickStays(t *testing.T) {
 		p.put(x, y)
 		send(in, x, y, wmMouseMove, wmLButtonDown, wmLButtonUp)
 		if s.desk.IsOpen(core.PanelLauncher) {
-			t.Fatal("the click didn't close the launcher")
+			t.Error("the click didn't close the launcher")
+			return
 		}
 		if s.eat == 0 || !visible(s.eat) || !windowRect(s.eat).has(x, y) {
-			t.Fatal("the next click there goes to the window below")
+			t.Error("the next click there goes to the window below")
+			return
 		}
 		if r := windowRect(s.eat); r.r-r.l > int32(s.px(20)) {
 			t.Errorf("%v is taken from the window below", r)
@@ -294,7 +297,8 @@ func TestStripLive(t *testing.T) {
 	time.Sleep(stoodFor + 100*time.Millisecond)
 	s.wait(func() {
 		if !s.over(s.cursor()) || s.windowUnder(s.cursor()) != s.surfaces["bar"].input {
-			t.Fatal("the corner is nobody's")
+			t.Error("the corner is nobody's")
+			return
 		}
 		if n := s.surfaces["notch"]; n == nil || s.windowUnder(middleOf((mon.l+mon.r)/2, mon.t, s.env.scale(), s.env.area)) == n.input {
 			t.Error("the notch counts over the island")
@@ -364,7 +368,7 @@ func TestCrossingGap(t *testing.T) {
 		d, c := s.phys(s.surfaces["dock"].R), s.phys(s.surfaces["search"].R)
 		p.put((c.r+d.l)/2, y)
 		if s.over(s.cursor()) {
-			t.Fatal("there is no gap")
+			t.Error("there is no gap")
 		}
 		send(in, x, y, wmMouseLeave)
 	})
@@ -393,7 +397,8 @@ func TestCloseButtonWaits(t *testing.T) {
 			p.put(x, y)
 			send(f.input, x, y, wmMouseMove)
 			if at(f.places, key+"/x") < 0 {
-				t.Fatal("it has no x under the pointer")
+				t.Error("it has no x under the pointer")
+				return
 			}
 			if !quick { // it has been there for long
 				s.young[key+"/x"] -= youngFor
@@ -424,12 +429,14 @@ func TestHoverFollows(t *testing.T) {
 		p.put(x, y)
 		send(in, x, y, wmMouseMove)
 		if s.hover.key != first {
-			t.Fatalf("on %v", s.hover)
+			t.Errorf("on %v", s.hover)
+			return
 		}
 		s.state.Store(&less)
 		s.update()
 		if s.hover.key != second {
-			t.Fatalf("the next window is under the pointer, and the shell thinks it is on %q", s.hover.key)
+			t.Errorf("the next window is under the pointer, and the shell thinks it is on %q", s.hover.key)
+			return
 		}
 		r := s.surfaces[core.PanelHub].places
 		s.state.Store(&less)
@@ -508,7 +515,8 @@ func TestFlyGoesWithChoice(t *testing.T) {
 		send(in, x, y, wmMouseMove)
 		s.onTimer(timerFly)
 		if !s.shown(core.PanelFly) || s.desk.held() {
-			t.Fatal("no previews")
+			t.Error("no previews")
+			return
 		}
 		s.act(core.Action{Kind: "window", ID: "7"})
 		if s.shown(core.PanelFly) {
@@ -610,7 +618,8 @@ func TestEdgeStaysShut(t *testing.T) {
 			s.toggle(core.PanelHub)
 			p.put(x, y)
 			if shut(x, y); s.desk.IsOpen(core.PanelHub) {
-				t.Fatalf("%s doesn't close it", how)
+				t.Errorf("%s doesn't close it", how)
+				return
 			}
 			send(e.hwnd, x, y, wmMouseMove) // Windows: the edge is under the pointer now
 			if s.edge != nil {
@@ -712,7 +721,7 @@ func waited(s *Shell) (d time.Duration) {
 	return d
 }
 
-// Another screen begins behind the notch: the pointer that passes brings nothing, the one that stays does. A click does at once.
+// A pointer that passes the notch or its edge brings nothing, the one that stays does, after the wait that waitAt says. A click does at once.
 func TestPassingNotch(t *testing.T) {
 	was := monitorAt
 	defer func() { monitorAt = was }()
@@ -722,14 +731,15 @@ func TestPassingNotch(t *testing.T) {
 	for _, style := range []core.Style{core.Float, core.Bar, core.Rail} {
 		s, _ := openReal(t, core.Settings{Style: style}, quietDemo())
 		called := func() (on bool) { s.wait(func() { on = s.desk.Called }); return on }
-		var x, y int32
 		touch := func(edge bool, msg uint32) {
+			var h uintptr
+			var x, y int32
 			s.wait(func() {
 				n := s.surfaces["notch"]
 				n.aside, n.rested = false, false
 				r := n.blocked[0]
 				x, y = (r.l+r.r)/2, (r.t+r.b)/2
-				h := n.input
+				h = n.input
 				for _, e := range s.edges {
 					if e.rested, e.aside = false, false; edge && e.Panel == "" {
 						h, x, y = e.hwnd, min(max(x, e.r.l), e.r.r-1), min(max(y, e.r.t), e.r.b-1)
@@ -737,44 +747,190 @@ func TestPassingNotch(t *testing.T) {
 				}
 				p.put(x, y)
 				s.pressedNow()
-				send(h, x, y, msg)
 			})
+			send(h, x, y, msg) // a turn of its own, as Windows' messages are: the wait is booked from it on
 		}
 		rest := func() {
 			p.put(-9000, -9000)
 			time.Sleep(3 * asideFor)
 			s.wait(func() { s.desk.Called, s.inside, s.edge = false, false, nil; s.update() })
 		}
-		other.Store(true)
-		for _, edge := range []bool{false, true} { // two ways in: the notch, and the screen's edge on the same rows
-			touch(edge, wmMouseMove)
-			if called() {
-				t.Errorf("%s: a pointer that passes brings it (edge %v)", style, edge)
+		for _, behind := range []bool{true, false} { // another screen behind the edge
+			other.Store(behind)
+			want := waitAt(style, "", true, behind)
+			for _, edge := range []bool{false, true} { // two ways in: the notch, and the screen's edge on the same rows
+				touch(edge, wmMouseMove)
+				if called() {
+					t.Errorf("%s: a pointer that passes brings it (edge %v)", style, edge)
+				}
+				p.put(-9000, -9000)
+				time.Sleep(want + 60*time.Millisecond)
+				if called() {
+					t.Errorf("%s: it comes for a pointer that has passed (edge %v)", style, edge)
+				}
+				rest()
+				touch(edge, wmMouseMove)
+				eventually(t, fmt.Sprintf("%s comes for one that stays (edge %v)", style, edge), called)
+				if w := waited(s); w < want || w > want+20*time.Millisecond {
+					t.Errorf("%s: it waits for %v, not %v (edge %v, a screen behind it %v)", style, w, want, edge, behind)
+				}
+				rest()
 			}
-			p.put(-9000, -9000)
-			time.Sleep(dwellPassing + 40*time.Millisecond)
-			if called() {
-				t.Errorf("%s: it comes for a pointer that has passed (edge %v)", style, edge)
-			}
-			rest()
-			touch(edge, wmMouseMove)
-			eventually(t, fmt.Sprintf("%s comes for one that stays (edge %v)", style, edge), called)
-			if w := waited(s); !edge && w > dwellAtBead+20*time.Millisecond {
-				t.Errorf("%s: at the notch it waits for %v", style, w)
-			} else if edge && w > dwellPassing+20*time.Millisecond {
-				t.Errorf("%s: at the edge it waits for %v", style, w)
-			}
-			rest()
 		}
-		other.Store(false)
+		// A click during the wait was for the window there: nothing comes until the pointer has been away.
 		touch(false, wmMouseMove)
-		if !called() {
-			t.Errorf("%s: with nothing behind the edge it has to come at once", style)
+		s.wait(func() { s.sawClick = true })
+		eventually(t, string(style)+": the wait is over", func() (over bool) { s.wait(func() { over = s.alarms.at[timerDwell] == 0 }); return over })
+		if called() {
+			t.Errorf("%s: it comes over what was clicked", style)
 		}
-		if w := waited(s); w != 0 {
-			t.Errorf("%s: with nothing behind the edge it waits for %v", style, w)
+		rest()
+		touch(false, wmMouseMove)
+		eventually(t, string(style)+" comes again once the pointer has been away", called)
+		rest()
+		s.wait(func() { // a tap, without the click that it passes on
+			n := s.surfaces["notch"]
+			if s.called(n, true); !s.desk.Called {
+				t.Errorf("%s: a tap has to call it at once", style)
+			}
+		})
+		s.Close()
+	}
+}
+
+// On the bare edge beside the notch the pointer has to stand. One that goes along it brings nothing, however long that takes.
+func TestAlongTheEdge(t *testing.T) {
+	was := monitorAt
+	defer func() { monitorAt = was }()
+	monitorAt = func(int32, int32) bool { return false }
+	for _, style := range []core.Style{core.Float, core.Rail} { // style B's edge is no longer than its notch
+		p := ownPointer(t, -9000, -9000)
+		s, _ := openReal(t, core.Settings{Style: style}, quietDemo())
+		called := func() (on bool) { s.wait(func() { on = s.desk.Called }); return on }
+		var e box4
+		step := int32(0)
+		touch := func() (x, y int32) {
+			s.wait(func() {
+				i := slices.IndexFunc(s.edges, func(e *edge) bool { return e.Panel == "" })
+				e, step = s.edges[i].r, int32(s.px(dwellNear))+2
+				x, y = e.l, e.t
+				if style == core.Rail {
+					y += 20
+				} else {
+					x += 20
+				}
+				p.put(x, y)
+				send(s.edges[i].hwnd, x, y, wmMouseMove)
+			})
+			return x, y
+		}
+		x, y := touch()
+		late := false
+		for from := clock(); clock()-from < 3*dwellAtEdge; {
+			if style == core.Rail {
+				y += step
+			} else {
+				x += step
+			}
+			p.put(x, y)
+			at := clock()
+			time.Sleep(20 * time.Millisecond)
+			late = late || clock()-at > dwellAtEdge/2 // a busy PC: the pointer stood
+		}
+		if called() && !late {
+			t.Errorf("%s: a pointer that goes along the edge brings it", style)
+		}
+		if !late {
+			eventually(t, string(style)+" comes when it stands", called)
+			if w := waited(s); w < dwellAtEdge || w > dwellAtEdge+40*time.Millisecond {
+				t.Errorf("%s: it waits for %v from where the pointer stood", style, w)
+			}
 		}
 		s.Close()
+	}
+}
+
+// The middle button: another window of an app, a preview's window closed, and nothing when it is let go elsewhere.
+func TestMiddleClickLive(t *testing.T) {
+	p := ownPointer(t, -9000, -9000)
+	st := quietDemo()
+	s, h := openReal(t, core.Settings{Style: core.Rail}, st)
+	app, other := "app:"+st.Windows[0].App, "orb"
+	s.wait(func() {
+		s.callIn(false)
+		in, x, y := s.middle(t, app)
+		_, ox, oy := s.middle(t, other)
+		p.put(x, y)
+		send(in, x, y, wmMouseMove, wmMButtonDown)
+		send(in, ox, oy, wmMButtonUp) // on something else
+		send(in, x, y, wmMButtonUp)   // without its press
+		send(in, ox, oy, wmMButtonDown, wmMButtonUp)
+		if len(s.desk.Open) != 0 {
+			t.Errorf("it opens %v", s.desk.Open)
+		}
+		send(in, x, y, wmMButtonDown, wmMouseLeave, wmMButtonUp) // it was away meanwhile
+	})
+	time.Sleep(100 * time.Millisecond)
+	if got := h.all(); len(got) != 0 {
+		t.Errorf("it does %+v", got)
+	}
+	s.wait(func() {
+		in, x, y := s.middle(t, app)
+		send(in, x, y, wmMouseMove, wmMButtonDown, wmMButtonUp)
+	})
+	eventually(t, "a new window", h.did(core.Action{Kind: "app", ID: st.Windows[0].App, Arg: "new"}))
+	win := fmt.Sprint(st.Windows[0].HWND)
+	s.wait(func() {
+		s.toggle(core.PanelFly)
+		s.desk.FlyApp = st.Windows[0].App
+		s.update()
+		in, x, y := s.middle(t, "w:"+win)
+		p.put(x, y)
+		send(in, x, y, wmMouseMove, wmMButtonDown, wmMButtonUp)
+	})
+	eventually(t, "the window is closed", h.did(core.Action{Kind: "closeWindow", ID: win}))
+	if n := len(h.all()); n != 2 {
+		t.Errorf("%d actions: %+v", n, h.all())
+	}
+}
+
+// The wheel over the status changes the volume and says so; not where there is none, and not down from a muted one.
+func TestWheelOnStatus(t *testing.T) {
+	p := ownPointer(t, -9000, -9000)
+	for style, key := range map[core.Style]string{core.Float: "tray", core.Bar: "tray", core.Rail: "rail/status"} {
+		for _, c := range []struct {
+			l       core.Level
+			notches int16
+			set     bool
+			say     string
+		}{
+			{core.Level{Value: 0.41, OK: true}, 1, true, "Volume 45 %"},
+			{core.Level{Value: 0.41, OK: true}, -1, true, "Volume 37 %"},
+			{core.Level{Value: 0.41, OK: true, Muted: true}, -1, false, ""},
+			{core.Level{}, 1, false, ""},
+		} {
+			st := quietDemo()
+			st.Volume = c.l
+			s, h := openReal(t, core.Settings{Style: style, Rest: core.RestAlways}, st)
+			s.wait(func() {
+				in, x, y := s.middle(t, key)
+				p.put(x, y)
+				procSendMessageW.Call(in, wmMouseWheel, uintptr(uint32(uint16(c.notches*120))<<16), uintptr(uint32(uint16(x))|uint32(uint16(y))<<16))
+				if s.desk.Say != c.say || s.shown("say") != (c.say != "") {
+					t.Errorf("%s, %+v: it says %q, not %q", style, c.l, s.desk.Say, c.say)
+				}
+				if got := s.now().Volume; (got != c.l) != c.set {
+					t.Errorf("%s, %+v: now it is %+v", style, c.l, got)
+				}
+			})
+			if c.set {
+				eventually(t, string(style)+": the PC is told", func() bool {
+					all := h.all()
+					return len(all) == 1 && all[0].Kind == "volume"
+				})
+			}
+			s.Close()
+		}
 	}
 }
 
@@ -972,7 +1128,8 @@ func TestPeekGivesKeyboardBack(t *testing.T) {
 		}
 		s.endPeek()
 		if s.desk.closeAll(); s.desk.held() {
-			t.Fatal("still open")
+			t.Error("still open")
+			return
 		}
 		s.toggle(core.PanelTray)
 		if !s.desk.held() || wants() {
@@ -1056,7 +1213,7 @@ func TestClickNoticed(t *testing.T) {
 	mon := readEnv(false).mon
 	u := putUnder(mon) // nothing of the user's can be hit
 	defer u.end()
-	s, _ := openReal(t, core.Settings{Style: core.Float}, quietDemo())
+	s, _ := openReal(t, core.Settings{Style: core.Hub}, quietDemo()) // where the pointer may be anywhere during the wait
 	procSetCursorPos.Call(uintptr((mon.l+mon.r)/2+300), uintptr((mon.t+mon.b)/2))
 	stop := make(chan struct{})
 	defer close(stop)
@@ -1101,7 +1258,8 @@ func TestClickWithoutMove(t *testing.T) {
 		p.put(x, y)
 		send(d.input, x, y, wmMouseMove)
 		if s.on != "dock" {
-			t.Fatalf("the pointer is on %q", s.on)
+			t.Errorf("the pointer is on %q", s.on)
+			return
 		}
 		r := s.phys(s.surfaces["tray"].R)
 		send(s.surfaces["tray"].input, r.l+60, (r.t+r.b)/2, wmLButtonDown, wmLButtonUp)

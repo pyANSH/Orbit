@@ -158,7 +158,7 @@ func TestEveryTileReachable(t *testing.T) {
 				if p := find(t, f, core.PanelActions, "sw:"+sw.ID); !inside(p.r, p.seen) {
 					t.Errorf("%s, %.0f: %s is cut off", s, sc.H, sw.ID)
 				}
-				if n := find(t, f, core.PanelActions, "sw:"+sw.ID+"/t"); n.n.Text != sw.Label || n.n.Size < 10 {
+				if n := find(t, f, core.PanelActions, "sw:"+sw.ID+"/t"); n.n.Text != nameOf(sw) || n.n.Size < 11.5 {
 					t.Errorf("%s: %s is called %q in %.1f", s, sw.ID, n.n.Text, n.n.Size)
 				}
 				_, mark := lookup(f, "sw:"+sw.ID+"/go")

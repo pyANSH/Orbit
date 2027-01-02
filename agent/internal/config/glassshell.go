@@ -5,8 +5,8 @@ package config
 import "orbit/internal/glass/core"
 
 // GlassShell is the Windows glass shell (PROTOCOL 70, docs/SHELL.md). Style is one of core.Styles: "off" (the
-// default), "float", "bar", "rail" or "hub". Rest is one of core.Rests: what a style shows at rest, "notch" (the default),
-// "small", "always", "none" or "clear".
+// default), "float", "bar", "rail" or "hub". Rest is one of core.Rests: what a style shows at rest, "clear" (the default:
+// all of it while no window is there, else the notch), "notch", "small", "always" or "none".
 type GlassShell struct {
 	Style       string `json:"style"`
 	Rest        string `json:"rest"`
@@ -15,7 +15,9 @@ type GlassShell struct {
 	TakeKeys    bool   `json:"takeKeys"`    // it reads the keyboard for a lone Win, Win+A, N, Tab and 1 to 0 and, in style hub, Alt+Tab (default true: it does so as soon as a style is chosen)
 }
 
-var defaultGlassShell = GlassShell{Style: string(core.Off), Rest: string(core.RestNotch), HideTaskbar: true, TakeKeys: true}
+// defaultGlassShell is for a config in which nobody chose. Every release with the shell saves all its settings, so a saved
+// rest stays as it is and only a missing one becomes this.
+var defaultGlassShell = GlassShell{Style: string(core.Off), Rest: string(core.RestClear), HideTaskbar: true, TakeKeys: true}
 
 // GlassStyles are the values of GlassShell.Style.
 func GlassStyles() []string {
@@ -42,8 +44,8 @@ func (g *GlassShell) TurnOn() {
 	}
 }
 
-// fix gives a config without the shell's settings its defaults, turns a style this version doesn't know off and takes the
-// default for such a rest.
+// fix gives a config without the shell's settings its defaults, turns a style this version doesn't know off and reads
+// such a rest as the notch: that covers the least, whatever a later version meant by it.
 func (g *GlassShell) fix() (changed bool) {
 	was := *g
 	if was == (GlassShell{}) {

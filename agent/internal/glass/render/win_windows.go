@@ -407,7 +407,8 @@ func fullScreenApp(mon box4) bool {
 
 // takeForeground makes h the active window. Windows allows it to the process the last input went to; an empty
 // mouse move of our own makes that us when it was a key another app got (as PowerToys Run does).
-func takeForeground(h uintptr) {
+// It says whether it is the active one then: Windows may keep another in front.
+func takeForeground(h uintptr) bool {
 	procShowWindow.Call(h, 5)
 	if r, _, _ := procSetForegroundWindow.Call(h); r == 0 || uintptr(windows.GetForegroundWindow()) != h {
 		var nothing [40]byte // INPUT, a mouse one, all zero
@@ -415,6 +416,7 @@ func takeForeground(h uintptr) {
 		procSetForegroundWindow.Call(h)
 	}
 	procSetFocus.Call(h)
+	return uintptr(windows.GetForegroundWindow()) == h
 }
 
 // toFront is how the shell takes the keyboard. A variable for the tests: no other program may lose it to them, and a locked PC gives it to nobody.

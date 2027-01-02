@@ -362,7 +362,7 @@ func TestFlash(t *testing.T) {
 		p.to.flash(3)
 		p.to.flash(99) // no window of ours
 		time.Sleep(time.Second)
-		if a := state(s).Apps[2]; a.Badge != 1 || !a.Flash {
+		if a := state(s).Apps[2]; a.Badge != 0 || !a.Flash {
 			t.Errorf("badge %d, flash %v", a.Badge, a.Flash)
 		}
 		p.set(func() { p.front = 3 })
@@ -395,7 +395,7 @@ func TestActApps(t *testing.T) {
 	p := newFake()
 	bubble(t, p, func(s *Sys, _ *atomic.Int32) {
 		for _, c := range []struct{ kind, id, arg, did, err string }{
-			{"app", "Edit", "", "activate 2", ""},         // two windows: the one not used for longer
+			{"app", "Edit", "", "activate 2", ""},         // two windows, one of them in front: the one not used for longer
 			{"app", "Edit", "new", "launch edit.lnk", ""}, //
 			{"app", "Term", "", "activate 3", ""},
 			{"app", "Files", "", "launch files.lnk", ""},
@@ -429,6 +429,59 @@ func TestActApps(t *testing.T) {
 		}
 		if d := p.done(); d != "" {
 			t.Error(d)
+		}
+	})
+}
+
+// Of several windows an app that isn't in front shows the one used last. The next clicks go through the others, also when
+// they come before Windows' list was read again.
+func TestClickGoesThroughWindows(t *testing.T) {
+	for _, settle := range []time.Duration{0, time.Second} {
+		p := newFake()
+		p.wins = []win{{h: 1, id: "Edit", title: "one"}, {h: 2, id: "Edit", title: "two"}, {h: 4, id: "Edit", title: "three"}, {h: 3, id: "Term", title: "sh"}}
+		bubble(t, p, func(s *Sys, _ *atomic.Int32) {
+			front := func(h uintptr) {
+				p.set(func() { p.front = h })
+				p.to.changed(partWindows)
+				time.Sleep(settle)
+			}
+			for _, h := range []uintptr{1, 4, 2, 3} { // used in this order
+				p.set(func() { p.front = h })
+				p.to.changed(partWindows)
+				time.Sleep(time.Second)
+			}
+			click := func(id, arg string, want uintptr) {
+				t.Helper()
+				if err := act(t, s, "app", id, arg, 0); err != nil {
+					t.Error(err)
+				}
+				if got := p.done(); got != fmt.Sprint("activate ", want) {
+					t.Errorf("settled %v, %s %q: %s, want window %d", settle, id, arg, got, want)
+				}
+				front(want)
+			}
+			click("Edit", "", 2) // the last used
+			click("Edit", "", 1) // it is in front: on through the others
+			click("Edit", "", 4)
+			click("Edit", "", 2)
+			click("Edit", "", 1)
+			click("Term", "", 3)
+			click("Edit", "", 1) // back to where one was
+		})
+	}
+}
+
+// One window comes to the front, and goes away when it is there.
+func TestClickOnOneWindow(t *testing.T) {
+	p := newFake()
+	bubble(t, p, func(s *Sys, _ *atomic.Int32) {
+		for _, want := range []string{"activate 3", "minimize 3", "activate 3"} {
+			if err := act(t, s, "app", "Term", "", 0); err != nil {
+				t.Error(err)
+			}
+			if got := p.done(); got != want {
+				t.Errorf("%s, want %s", got, want)
+			}
 		}
 	})
 }

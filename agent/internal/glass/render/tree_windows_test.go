@@ -66,14 +66,15 @@ func TestTreeTakesAnyChange(t *testing.T) {
 						}
 					}
 					if n := int(in.count()); n != want {
-						t.Fatalf("round %d: %s has %d visuals, not %d", round, v.key, n, want)
+						t.Errorf("round %d: %s has %d visuals, not %d", round, v.key, n, want)
+						return
 					}
 				}
 			}
 		}
 		whole = true
 	})
-	if !whole {
+	if !whole && !t.Failed() {
 		t.Fatal("the shell closed")
 	}
 }

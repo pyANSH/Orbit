@@ -461,7 +461,7 @@ func TestQuickCalm(t *testing.T) {
 			if (o.n.Color == on) != sw.On || o.n.Radius != o.r.W/2 || o.r.W != o.r.H {
 				t.Errorf("%s: %s is on: %v, and its round is %x, %.0f", s, id, sw.On, o.n.Color, o.r)
 			}
-			if name.n.Text != sw.Label || name.n.Color == 0xFF101014 {
+			if name.n.Text != nameOf(sw) || name.n.Color == 0xFF101014 {
 				t.Errorf("%s: %q in %x", s, name.n.Text, name.n.Color)
 			}
 			if i < 4 {
@@ -470,7 +470,7 @@ func TestQuickCalm(t *testing.T) {
 				}
 				continue
 			}
-			if k.n.Mat != core.None || o.r.W < 44 || o.r.W > 48 || name.r.Y < o.r.Y+o.r.H || name.n.Size < 10.5 || name.n.Lines > 2 || !inside(name.r, k.r) {
+			if k.n.Mat != core.None || o.r.W < 44 || o.r.W > 48 || name.r.Y < o.r.Y+o.r.H || name.n.Size < 11.5 || name.n.Lines > 1 || !inside(name.r, k.r) {
 				t.Errorf("%s: %s: round %.0f, name %.0f", s, id, o.r, name.r)
 			}
 		}

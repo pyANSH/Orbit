@@ -33,13 +33,21 @@ describe('the words', () => {
     expect(about).toMatch(/at the top.*three tabs.*apps.*island.*status/);
     expect(about).not.toMatch(/\bbar\b|bottom/);
   });
-  test('four ways to rest are offered; the settings file’s fifth is read, and none is marked for it', () => {
-    expect(GLASS_RESTS.map((r) => r.id)).toEqual(['always', 'small', 'notch', 'none']);
-    expect(GLASS_RESTS.every((r) => r.about.length > 0 && r.about.length < 40)).toBe(true);
-    for (const r of [...GLASS_RESTS.map((x) => x.id), 'clear']) expect(glassOf({ ...answer, rest: r })?.rest).toBe(r);
+  test('five ways to rest, the recommended one first; each saved one is read as it is', () => {
+    expect(GLASS_RESTS.map((r) => r.id)).toEqual(['clear', 'notch', 'small', 'always', 'none']);
+    expect(GLASS_RESTS[0]).toEqual({ id: 'clear', name: 'When there is room', about: 'All of it while no window is there, else a small handle.', recommended: true });
+    expect(GLASS_RESTS.filter((r) => r.recommended).map((r) => r.id)).toEqual(['clear']);
+    expect(GLASS_RESTS.every((r) => r.about.length > 0 && r.about.length < 60)).toBe(true);
+    for (const r of GLASS_RESTS.map((x) => x.id)) expect(glassOf({ ...answer, rest: r })?.rest).toBe(r);
     expect(glassOf({ supported: true })?.rest).toBe('notch');
-    expect(restLine('float', 'clear')).toContain('settings file');
-    expect(restLine('hub', 'none')).toContain('handle');
+    for (const s of ['float', 'bar', 'rail'] as const) {
+      expect(restLine(s, 'notch')).toMatch(/^Only the handle shows.*also on an empty desktop\.$/);
+      for (const r of ['clear', 'small', 'always', 'none'] as const) expect(restLine(s, r)).toBe('Your windows keep the whole screen with all of them.');
+    }
+    for (const r of GLASS_RESTS) {
+      expect(restLine('hub', r.id)).toBe('D has only its handle: Nothing hides that too, the others show it.');
+      expect(restLine('float', r.id)).not.toContain('settings file');
+    }
     expect(new Set((['always', 'small', 'notch', 'none', 'clear'] as const).map((rest) => savedLine({ rest }))).size).toBe(5);
   });
   test('each change says what it did', () => {

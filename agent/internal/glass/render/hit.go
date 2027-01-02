@@ -353,14 +353,14 @@ func cropped(w, h, tw, th int32) box4 {
 	return box4{(w - wide) / 2, 0, (w-wide)/2 + wide, h}
 }
 
-// covers says whether a window hides what is behind it at a place: a common one, no tool window and nothing of the desktop's.
+// covers says whether a window, of which r shows, hides what is behind it at a place: a common one, no tool window and nothing of the desktop's.
 func covers(r, place box4, ex uint32, class string) bool {
 	switch class {
 	case className, "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd":
 		return false
 	}
 	const tool, through, noActivate = 0x80, 0x20, 0x08000000
-	return ex&(tool|through|noActivate) == 0 && r.l < place.r && place.l < r.r && r.t < place.b && place.t < r.b
+	return !r.empty() && ex&(tool|through|noActivate) == 0 && r.l < place.r && place.l < r.r && r.t < place.b && place.t < r.b
 }
 
 // closes says whether an action leaves the shell: then its panels close.

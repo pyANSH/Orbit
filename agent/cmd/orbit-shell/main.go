@@ -8,6 +8,7 @@
 //
 //	orbit-shell -style float                    shows it until Ctrl+C
 //	orbit-shell -check styles|taskbar|idle|frames
+//	orbit-shell -check styles -rest clear       the same with another way to rest, here with a window of its own in the style's place
 //	orbit-shell -check frames -slow             the same as on a PC a quarter as fast
 //	orbit-shell -check uninstall -guard OrbitGuard.exe
 //	orbit-shell -shot DIR                       pictures of every style, at rest, open, and its other panels
@@ -144,7 +145,7 @@ func watch() (code int) {
 		return 2
 	case *shot != "":
 		for _, s := range styles() {
-			if runChild("shot", s, 60*time.Second, stop) != 0 {
+			if runChild("shot", s, 90*time.Second, stop) != 0 {
 				return 1
 			}
 		}
@@ -647,14 +648,20 @@ type onlooker struct {
 	screen core.Screen
 	ui     core.UI
 	frame  core.Frame
+	fly    string          // the app whose name and windows show when the panel for them is opened without the pointer
 	ever   map[string]bool // panels that were open since it was asked last
 }
 
 func (o *onlooker) scene(set core.Settings, sc core.Screen, st core.State, ui core.UI) core.Frame {
-	f := scene.Build(set, sc, st, ui)
 	if ui.Ahead {
-		return f
+		return scene.Build(set, sc, st, ui)
 	}
+	o.mu.Lock()
+	if ui.FlyApp == "" {
+		ui.FlyApp = o.fly
+	}
+	o.mu.Unlock()
+	f := scene.Build(set, sc, st, ui)
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.screen, o.ui, o.frame = sc, ui, f
@@ -662,6 +669,12 @@ func (o *onlooker) scene(set core.Settings, sc core.Screen, st core.State, ui co
 		o.ever[p] = true
 	}
 	return f
+}
+
+func (o *onlooker) pointAt(app string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.fly = app
 }
 
 func (o *onlooker) now() (core.Screen, core.UI, core.Frame) {

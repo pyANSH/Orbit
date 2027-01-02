@@ -5,6 +5,10 @@ package render
 import (
 	"errors"
 	"fmt"
+	"log"
+	"runtime"
+	"runtime/debug"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -16,7 +20,8 @@ import (
 )
 
 // What the shell decides without asking Windows: the numbers of the Win key, a look at the Windows taskbar, the menu, what
-// the host is told about pages, and what is said when a click fails.
+// the host is told about pages, when a style gives way to a window, what the middle button and the wheel do, when the keyboard is taken,
+// how the shell's thread ends, and what is said when a click fails.
 
 // ---- Win is held ---------------------------------------------------------------------------------------
 
@@ -224,6 +229,131 @@ func (t *teller) wait(d time.Duration) {
 	case <-idle:
 	case <-time.After(d):
 	}
+}
+
+// ---- is a window where the style stands? ---------------------------------------------------------------
+
+const (
+	coverAfter = 120 * time.Millisecond // from the last that a window did to the look at it
+	clearFor   = 500 * time.Millisecond // without a window before the style comes back
+)
+
+// cover is the rule of core.RestClear. The style gives way to a window at once, but it comes back only when its place was free for a while:
+// between two windows, or while one is dragged along, it would come and go.
+type cover struct {
+	on   bool          // a window is there, or was until just now
+	free time.Duration // since when none is, 0: one is there
+}
+
+// look takes in whether a window is there now. again is when to look once more though no window does anything, 0: no need.
+func (c *cover) look(window bool, now time.Duration) (again time.Duration) {
+	switch {
+	case window:
+		*c = cover{on: true}
+	case !c.on:
+	case c.free == 0:
+		c.free = max(now, 1)
+		return clearFor
+	case now-c.free < clearFor:
+		return clearFor - (now - c.free)
+	default:
+		*c = cover{}
+	}
+	return 0
+}
+
+// staysCalled says whether the style stays when a window comes under it, and goes by the rule of leaving then: somebody uses it. Without that
+// the second click on an app's icon would hit the window that the first one brought.
+func staysCalled(pointerOn, held bool, open []string) bool {
+	return pointerOn || held || (core.UI{Open: open}).In()
+}
+
+// shows is the part of a window that is seen. Windows counts an invisible border, some 7 px to resize it by, as a part of the window; frame is
+// without that, and ok false when Windows doesn't say it.
+func shows(window, frame box4, ok bool) box4 {
+	if !ok || frame.empty() {
+		return window
+	}
+	return frame
+}
+
+// ---- the middle button and the wheel -------------------------------------------------------------------
+
+// middleClick is what the middle button does on a node, nil: nothing. An app opens another window, a window's preview closes the window,
+// as in Windows' own taskbar.
+func middleClick(n *core.Node) *core.Action {
+	if n == nil || n.Click == nil {
+		return nil
+	}
+	switch n.Click.Kind {
+	case "app":
+		return &core.Action{Kind: "app", ID: n.Click.ID, Arg: "new"}
+	case "window", "closeWindow": // the preview, and the x on it
+		return &core.Action{Kind: "closeWindow", ID: n.Click.ID}
+	}
+	return nil
+}
+
+// turnsVolume says whether the wheel at p changes the volume: on the status capsule (A), the status tab (B) or the rail's status (C).
+func turnsVolume(surface string, ps []place, p core.Point) bool {
+	want := map[string]string{"tray": "tray", "rail": "rail/status"}[surface]
+	return want != "" && front(ps, p, func(n *core.Node) bool { return n.ID == want }) >= 0
+}
+
+// turned is a level after the wheel was turned by notches; false: it stays as it is. A notch down on a muted output would set a level above 0
+// and so end the mute.
+func turned(l core.Level, notches float64) (v float64, ok bool) {
+	if !l.OK || l.Muted && notches < 0 {
+		return l.Value, false
+	}
+	return clamp01(l.Value + notches*0.04), true
+}
+
+func volumeLine(v float64) string { return fmt.Sprintf("Volume %.0f %%", v*100) }
+
+// ---- the keyboard --------------------------------------------------------------------------------------
+
+const (
+	keysAfter  = 16 * time.Millisecond // a frame
+	keysSoon   = time.Millisecond
+	frontAgain = 30 * time.Millisecond // to the second try, when Windows kept another window in front
+)
+
+// keysWait is how long after the frame of an open panel the keyboard is taken. Who opened it by a key and can type into it types on at once:
+// what comes before the keyboard does goes to the program in front.
+func keysWait(byKey bool, open []string) time.Duration {
+	if byKey && slices.ContainsFunc(open, takesText) {
+		return keysSoon
+	}
+	return keysAfter
+}
+
+// ---- the end of the shell's thread ---------------------------------------------------------------------
+
+// errThread is the end of the shell's thread by something that neither returned nor failed (runtime.Goexit, as in a test's t.Fatal).
+var errThread = errors.New("the shell's thread ended by itself")
+
+// untilOver runs f and then over, however f ends: over gets f's error, what it panicked with, or errThread.
+func untilOver(f func() error, over func(error)) {
+	err := errThread
+	defer func() {
+		if r := recover(); r != nil {
+			err = asError(r)
+		}
+		over(err)
+	}()
+	err = f()
+}
+
+func asError(r any) error {
+	if e, ok := r.(error); ok {
+		var re runtime.Error
+		if errors.As(e, &re) {
+			log.Printf("glass: %v\n%s", e, debug.Stack())
+		}
+		return e
+	}
+	return fmt.Errorf("%v", r)
 }
 
 // ---- a click that failed -------------------------------------------------------------------------------

@@ -429,7 +429,8 @@ func TestHideInMenu(t *testing.T) {
 					s.update()
 				}
 				if f := s.surfaces[c.shows]; f == nil || f.gone != 0 {
-					t.Fatalf("no %s", c.shows)
+					t.Errorf("no %s", c.shows)
+					return
 				}
 				s.act(core.Action{Kind: "hideShell"})
 				if len(s.desk.Open) != 0 {

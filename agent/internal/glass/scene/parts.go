@@ -418,9 +418,7 @@ func (b *builder) row(kind string, apps []core.App, at, lead float64, c slot, sh
 			num = j + 1 // its place among all of them: that is what the key counts
 		}
 		n := b.appIcon(kind, &apps[j], x, y, c, mark, num)
-		if upright {
-			n.Fly = apps[j].ID
-		}
+		n.Fly = apps[j].ID
 		kids = append(kids, n)
 	}
 	if rest := len(apps) - shown; rest > 0 {
@@ -660,6 +658,27 @@ func press(n *core.Node, s *core.Switch) {
 	}
 }
 
+// state is the size of the names of the smaller switches and of every line that says how a switch is: smaller than this it tires the eye.
+const state = 11.5
+
+// brief are names that fit on one line below a switch's round, in every panel. Its tip has the whole name.
+var brief = map[string]string{"airplane": "Airplane", "energy": "Energy", "hotspot": "Hotspot", "mic": "Mute mic"}
+
+// briefer are for a panel so narrow that the switch's own name doesn't fit either.
+var briefer = map[string]string{"night": "Night", "accessibility": "Access", "shot": "Snip"}
+
+// shortName is what stands below the round of a smaller switch in a place w wide, on one line.
+func shortName(s *core.Switch, w float64) string {
+	if n := brief[s.ID]; n != "" {
+		return n
+	}
+	name := clean(s.Label, 40)
+	if n := briefer[s.ID]; n != "" && textW(name, state, false) > w {
+		return n
+	}
+	return name
+}
+
 // tileHigh is a big switch, and tileRound its corners and those of every calm row.
 const tileHigh, tileRound = 60, 17
 
@@ -682,16 +701,20 @@ func (b *builder) switchTile(s *core.Switch, x, y, w float64) *core.Node {
 	if s.Missing {
 		name = small
 	}
-	tw := w - 58 - 12
+	pad, circle, glyph, from := 12.0, 36.0, 19.0, 58.0
+	if w < 150 { // a narrow panel: the name needs the room more than the round does
+		pad, circle, glyph, from = 8, 28, 17, 41
+	}
+	tw := w - from - 12
 	page := s.Page != "" && !s.Missing
 	if page {
-		tw = w - 58 - pageWide
+		tw = w - from - pageWide
 	} else if s.Opens && !s.Missing {
 		tw -= 14
 		n.Kids = append(n.Kids, icon(id+"/go", "chevron_right", w-24, 23, 14, small))
 	}
-	n.Kids = append(n.Kids, ring(id, s, 12, 12, 36, 19, ringOff),
-		text(id+"/t", clean(s.Label, 60), 58, 13.8, tw, 13, 600, name), text(id+"/s", switchLine(s), 58, 31, tw, 11, 0, hint))
+	n.Kids = append(n.Kids, ring(id, s, pad, (tileHigh-circle)/2, circle, glyph, ringOff),
+		text(id+"/t", clean(s.Label, 60), from, 13.8, tw, 13, 600, name), text(id+"/s", switchLine(s), from, 31, tw, state, 0, hint))
 	press(n, s)
 	if page {
 		n.Kids = append(n.Kids, pageTarget(id+"/page", s.Page, w-pageWide, pageWide, tileHigh, small))
@@ -729,18 +752,18 @@ func (b *builder) tiles(w float64) *core.Node {
 	return with(n, tip)
 }
 
-// smallTiles are the smaller switches, five in a row: a round each, with its name below. The arrow at its corner says that Windows'
+// smallTiles are the smaller switches, five in a row: a round each, with its name on one line below. The arrow at its corner says that Windows'
 // own page opens. The reasons of those that are missing on this PC stand below.
 func (b *builder) smallTiles(w float64) *core.Node {
-	const per, gap, circle, high = 5, 4, 46, 46 + 4 + 27
+	const per, gap, beside, circle, high = 5, 4, 2, 46, 46 + 4 + 27
 	n := box("switches", 0, 0, w, 2*high+gap, core.None, 0)
-	each := (w - (per-1)*gap) / per
+	each := (w - (per-1)*beside) / per
 	var why []string
 	var tip *core.Node
 	for i, sid := range smallSwitches {
 		s := b.shown(sid)
 		id := b.key("sw:", s.ID)
-		x, y := float64(i%per)*(each+gap), float64(i/per)*(high+gap)
+		x, y := float64(i%per)*(each+beside), float64(i/per)*(high+gap)
 		k := box(id, x, y, each, high, core.None, 0, ring(id, s, (each-circle)/2, 0, circle, 20, 0x1AFFFFFF))
 		name := soft
 		if s.Missing {
@@ -749,8 +772,7 @@ func (b *builder) smallTiles(w float64) *core.Node {
 		} else if s.Opens { // beside the round, where that leaves the corner free
 			k.Kids = append(k.Kids, icon(id+"/go", "chevron_right", math.Min(each-11, each/2+18), 0, 11, soft))
 		}
-		t := aligned(para(id+"/t", clean(s.Label, 40), each, 10.5, 2, name), core.Center)
-		t.R.Y = circle + 4
+		t := aligned(text(id+"/t", shortName(s, each), 0, circle+4, each, state, 0, name), core.Center)
 		k.Kids = append(k.Kids, t)
 		press(k, s)
 		if b.over(id) {
@@ -766,7 +788,7 @@ func (b *builder) smallTiles(w float64) *core.Node {
 
 // why puts the reasons of missing switches below their box and makes it that much higher.
 func (b *builder) why(n *core.Node, why []string, w float64) {
-	t := para(n.ID+"/why", strings.Join(why, " · "), w-8, 11, 4, small)
+	t := para(n.ID+"/why", strings.Join(why, " · "), w-8, state, 4, small)
 	t.R.X, t.R.Y = 4, n.R.H+6
 	n.Kids, n.R.H = append(n.Kids, t), t.R.Y+t.R.H
 }

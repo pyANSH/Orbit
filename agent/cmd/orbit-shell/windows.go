@@ -55,6 +55,11 @@ var (
 	procMenuCount     = user32.NewProc("GetMenuItemCount")
 	procPeek          = user32.NewProc("PeekMessageW")
 	procDispatch      = user32.NewProc("DispatchMessageW")
+	procIsIconic      = user32.NewProc("IsIconic")
+	procSetWindowPos  = user32.NewProc("SetWindowPos")
+	procSetLayered    = user32.NewProc("SetLayeredWindowAttributes")
+	procEnumDevices   = user32.NewProc("EnumDisplayDevicesW")
+	procDpiOf         = windows.NewLazySystemDLL("shcore.dll").NewProc("GetDpiForMonitor")
 	procGetDC         = user32.NewProc("GetDC")
 	procReleaseDC     = user32.NewProc("ReleaseDC")
 	procCreateRgn     = gdi32.NewProc("CreateRectRgn")
@@ -67,6 +72,7 @@ var (
 	procDeleteDC      = gdi32.NewProc("DeleteDC")
 	procSetDIBits     = gdi32.NewProc("SetDIBitsToDevice")
 	procDwmFlush      = dwmapi.NewProc("DwmFlush")
+	procDwmAttribute  = dwmapi.NewProc("DwmGetWindowAttribute")
 	procDwmTiming     = dwmapi.NewProc("DwmGetCompositionTimingInfo")
 	procQPC           = kernel32.NewProc("QueryPerformanceCounter")
 	procQPF           = kernel32.NewProc("QueryPerformanceFrequency")
@@ -101,8 +107,6 @@ var (
 	errScreen   = errors.New("the screen is locked or off: nothing can be seen")
 	trays       = []string{"Shell_TrayWnd", "Shell_SecondaryTrayWnd"}
 )
-
-type rect struct{ l, t, r, b int32 }
 
 func wide(s string) *uint16 {
 	p, _ := windows.UTF16PtrFromString(s)
@@ -186,6 +190,39 @@ func primary() (mon, work rect) {
 	return m.mon, m.work
 }
 
+// scaleNow is the main monitor's: 1 at 96 per inch.
+func scaleNow() float64 {
+	h, _, _ := procMonitorFrom.Call(0, 1)
+	var dpi, y uint32
+	if hr, _, _ := procDpiOf.Call(h, 0, uintptr(unsafe.Pointer(&dpi)), uintptr(unsafe.Pointer(&y))); int32(hr) < 0 || dpi == 0 {
+		return 1
+	}
+	return float64(dpi) / 96
+}
+
+// adapter is the name of what draws the main screen, as core.Around.Draws has it. That one needs a running shell, and the plain window is
+// measured before there is any.
+func adapter() string {
+	for i := uintptr(0); ; i++ {
+		d := struct {
+			size  uint32
+			name  [32]uint16
+			about [128]uint16
+			flags uint32
+			id    [128]uint16
+			key   [128]uint16
+		}{}
+		d.size = uint32(unsafe.Sizeof(d))
+		if ok, _, _ := procEnumDevices.Call(0, i, uintptr(unsafe.Pointer(&d)), 0); ok == 0 {
+			return ""
+		}
+		const attached, primary = 1, 4
+		if d.flags&(attached|primary) == attached|primary {
+			return windows.UTF16ToString(d.about[:])
+		}
+	}
+}
+
 // ---- is there anything to see ----------------------------------------------------------------------------
 
 // locked says whether the user's session is locked. The input desktop doesn't tell: the lock screen's picture is still
@@ -204,11 +241,22 @@ func locked() bool {
 	return info.flags != unlocked
 }
 
-func composing() bool {
-	var info [292]byte // DWM_TIMING_INFO, packed to 1 byte: any other size is refused
+func composing() bool { _, ok := timing(); return ok }
+
+func timing() (info [292]byte, ok bool) { // DWM_TIMING_INFO, packed to 1 byte: any other size is refused
 	*(*uint32)(unsafe.Pointer(&info[0])) = uint32(len(info))
 	hr, _, _ := procDwmTiming.Call(0, uintptr(unsafe.Pointer(&info[0])))
-	return int32(hr) >= 0
+	return info, int32(hr) >= 0
+}
+
+// frameTime is how long the display shows one frame, 0 when Windows draws none.
+func frameTime() time.Duration {
+	info, ok := timing()
+	var freq int64
+	if procQPF.Call(uintptr(unsafe.Pointer(&freq))); !ok || freq == 0 {
+		return 0
+	}
+	return time.Duration(float64(*(*uint64)(unsafe.Pointer(&info[12]))) * float64(time.Second) / float64(freq))
 }
 
 func visible() bool { return !locked() && composing() }
@@ -410,8 +458,36 @@ type dibHeader struct {
 }
 
 // backdrop covers the main monitor with a picture until end is called. front also brings it to the front, as a
-// full-screen app is.
+// full-screen app is. It is a tool window, which core.RestClear gives no way to: the style stands over it as over the desktop.
 func backdrop(px []uint32, front bool) (h uintptr, end func()) {
+	const popup = 0x80000000
+	ex, show := uintptr(0x8|0x80|0x08000000), uintptr(4) // topmost, a tool window, never active
+	if front {
+		ex, show = 0x80, 5
+	}
+	return window(ex, popup, show, front, func(mon rect) rect { return mon }, func(w, h int) []uint32 { return px })
+}
+
+// appWindow is a window as any app has it, in front of all others. It is over a backdrop too.
+func appWindow(at rect) (h uintptr, end func()) {
+	const topmost, overlapped = 0x8, 0x00CF0000
+	return window(topmost, overlapped, 5, true, func(rect) rect { return at }, page)
+}
+
+// page is a sheet with lines of text.
+func page(w, h int) []uint32 {
+	px := make([]uint32, w*h)
+	for i := range px {
+		x, y := i%w, i/w
+		if px[i] = 0xF4F4F7; y > 24 && y%24 > 9 && y%24 < 16 && x > 24 && x < w*7/10 {
+			px[i] = 0x8A8DA4
+		}
+	}
+	return px
+}
+
+// window opens a window on a thread of its own until end is called: where at says on the main monitor, with a picture in it if there is one.
+func window(ex, style, show uintptr, front bool, at func(mon rect) rect, paint func(w, h int) []uint32) (h uintptr, end func()) {
 	made, quit, gone := make(chan uintptr), make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(gone)
@@ -419,22 +495,16 @@ func backdrop(px []uint32, front bool) (h uintptr, end func()) {
 		procThreadDpi.Call(perMonitorV2)
 		registerBack()
 		mon, _ := primary()
-		w, ht := mon.r-mon.l, mon.b-mon.t
-		ex, show := uintptr(0x8|0x80|0x08000000), uintptr(4) // topmost, a tool window, never active
-		if front {
-			ex, show = 0x80, 5
-		}
-		h, _, _ := procCreateWindow.Call(ex, uintptr(unsafe.Pointer(wide(backClass))), uintptr(unsafe.Pointer(wide("orbit-shell"))), 0x80000000, uintptr(mon.l), uintptr(mon.t), uintptr(w), uintptr(ht), 0, 0, 0, 0)
+		r := at(mon)
+		w, ht := r.r-r.l, r.b-r.t
+		h, _, _ := procCreateWindow.Call(ex, uintptr(unsafe.Pointer(wide(backClass))), uintptr(unsafe.Pointer(wide("orbit-shell"))), style, uintptr(r.l), uintptr(r.t), uintptr(w), uintptr(ht), 0, 0, 0, 0)
 		before := uintptr(windows.GetForegroundWindow())
 		procShow.Call(h, show)
 		if front {
 			toFront(h)
 		}
-		if px != nil {
-			dc, _, _ := procGetDC.Call(h)
-			hd := dibHeader{size: 40, w: w, h: -ht, planes: 1, bits: 32}
-			procSetDIBits.Call(dc, 0, 0, uintptr(w), uintptr(ht), 0, 0, 0, uintptr(ht), uintptr(unsafe.Pointer(&px[0])), uintptr(unsafe.Pointer(&hd)), 0)
-			procReleaseDC.Call(h, dc)
+		if px := paint(int(w), int(ht)); px != nil {
+			paintOn(h, px, w, ht)
 		}
 		made <- h
 		for {
@@ -460,6 +530,13 @@ func backdrop(px []uint32, front bool) (h uintptr, end func()) {
 	}()
 	h = <-made
 	return h, sync.OnceFunc(func() { close(quit); <-gone })
+}
+
+func paintOn(h uintptr, px []uint32, w, ht int32) {
+	dc, _, _ := procGetDC.Call(h)
+	hd := dibHeader{size: 40, w: w, h: -ht, planes: 1, bits: 32}
+	procSetDIBits.Call(dc, 0, 0, uintptr(w), uintptr(ht), 0, 0, 0, uintptr(ht), uintptr(unsafe.Pointer(&px[0])), uintptr(unsafe.Pointer(&hd)), 0)
+	procReleaseDC.Call(h, dc)
 }
 
 // toFront makes a window of this thread the one in front. Windows lets only the program the last input went to do that,

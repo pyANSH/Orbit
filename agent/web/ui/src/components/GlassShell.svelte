@@ -80,8 +80,8 @@
     <div class="row rest" id="s-glass-rest"><Icon name="moon" /><span class="grow">When you are not using it<small>{restLine(v.style, v.rest)}</small></span>
       <div class="rests" role="radiogroup" aria-label="When you are not using it">
         {#each GLASS_RESTS as r (r.id)}
-          <button type="button" role="radio" class="press" aria-checked={v.rest === r.id} aria-describedby="gr-{r.id}" disabled={!v.supported || busy}
-            onclick={() => { if (v?.rest !== r.id) put({ rest: r.id }); }}><span class="rn">{r.name}{#if v.rest === r.id}<Icon name="check" size={14} stroke={2.4} />{/if}</span><small id="gr-{r.id}">{r.about}</small></button>
+          <button type="button" role="radio" class="press" aria-checked={v.rest === r.id} aria-describedby="{r.recommended ? `gm-${r.id} ` : ''}gr-{r.id}" disabled={!v.supported || busy}
+            onclick={() => { if (v?.rest !== r.id) put({ rest: r.id }); }}><span class="rn">{r.name}{#if v.rest === r.id}<Icon name="check" size={14} stroke={2.4} />{/if}</span>{#if r.recommended}<span class="rec" id="gm-{r.id}">Recommended</span>{/if}<small id="gr-{r.id}">{r.about}</small></button>
         {/each}
       </div>
     </div>
@@ -127,6 +127,7 @@
   .rests button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
   .rests button:disabled { opacity: .6; }
   .rn { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; }
+  .rec { justify-self: start; padding: 1px 7px; font-size: var(--fs-meta); line-height: 1.35; color: var(--text); background: var(--raised); border-radius: 99px; }
   .rests small { margin: 0; font-size: var(--fs-meta); line-height: 1.35; color: var(--muted); }
 
   /* a small screen: two windows (w1, w2) on a wallpaper, and the shell's glass (p1 to p3) where the style puts it */

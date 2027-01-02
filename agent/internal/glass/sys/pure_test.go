@@ -75,16 +75,45 @@ func TestGroup(t *testing.T) {
 	if files.Running || !files.Pinned || files.Name != "Files" {
 		t.Errorf("files %+v", files)
 	}
-	if !chrome.Running || !chrome.Active || chrome.Windows != 2 || chrome.Badge != 1 {
-		t.Errorf("chrome %+v: want 2 windows, active, and a badge for the one that isn't in front", chrome)
+	if !chrome.Running || !chrome.Active || chrome.Windows != 2 || !chrome.Flash || chrome.Badge != 0 {
+		t.Errorf("chrome %+v: want 2 windows, active, and the mark without a number for the one that isn't in front", chrome)
 	}
-	if tool.Windows != 1 || !tool.Pinned || edit.Badge != 1 || edit.Pinned {
+	if tool.Windows != 1 || !tool.Pinned || !edit.Flash || edit.Badge != 0 || edit.Pinned {
 		t.Errorf("tool %+v edit %+v", tool, edit)
 	}
 	want := []core.Window{{HWND: 1, App: "Chrome", Title: "page"}, {HWND: 2, App: "Chrome._crx_x", Title: "web app"},
 		{HWND: 3, App: `C:\tool.exe`, Title: "t", Minimized: true}, {HWND: 4, App: "Chrome", Title: "more"}, {HWND: 5, App: `C:\edit.exe`, Title: "edit"}}
 	if !slices.Equal(list, want) {
 		t.Errorf("windows %+v", list)
+	}
+}
+
+func TestNextWindow(t *testing.T) {
+	w := func(h uintptr) core.Window { return core.Window{HWND: h} }
+	away := func(h uintptr) core.Window { return core.Window{HWND: h, Minimized: true} }
+	at := map[uintptr]int{1: 5, 2: 9, 3: 2} // 4 and 5 were never in front
+	for _, c := range []struct {
+		name   string
+		open   []core.Window
+		active uintptr
+		want   uintptr
+	}{
+		{"none", nil, 7, 0},
+		{"one", []core.Window{w(1)}, 7, 1},
+		{"another app is in front: the last used", []core.Window{w(2), w(1), w(3)}, 7, 2},
+		{"nothing is in front", []core.Window{w(2), w(1), w(3)}, 0, 2},
+		{"the list is older than the last click", []core.Window{w(1), w(3), w(2)}, 7, 2},
+		{"never used: as Windows stacks them", []core.Window{w(5), w(4)}, 7, 5},
+		{"in front: the one unused for longest", []core.Window{w(2), w(1), w(3)}, 2, 3},
+		{"in front, and one was never used", []core.Window{w(2), w(1), w(4), w(5)}, 2, 5},
+		{"in front: also one that was put away", []core.Window{w(2), w(1), away(3)}, 2, 3},
+		{"what was put away comes last", []core.Window{w(1), w(3), away(2)}, 7, 1},
+		{"all were put away: the last used", []core.Window{away(3), away(2), away(1)}, 7, 2},
+		{"Windows still calls the one put away active", []core.Window{w(1), away(2)}, 2, 1},
+	} {
+		if got := nextWindow(c.open, at, c.active); got != c.want {
+			t.Errorf("%s: %d, want %d", c.name, got, c.want)
+		}
 	}
 }
 

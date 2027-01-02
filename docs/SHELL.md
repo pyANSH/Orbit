@@ -9,25 +9,30 @@ few of them for itself ([The Win key](#the-win-key)).
 
 ## Styles
 
-| Style | At rest (*A notch*, the default) | Comes in, and opens |
+| Style | Its notch: what stays of it beside your windows | Comes in, and opens |
 |---|---|---|
 | **Off** | Windows' taskbar, and [the island](SYNC.md) as it is without the shell | |
-| **A Float** (the default when the shell is turned on without naming one) | A notch at the middle of the bottom edge | A search capsule, the dock and a status capsule float at the bottom. The launcher grows out of the search capsule, notifications and quick actions out of the status capsule |
-| **B Bar and island** | A notch at the middle of the top edge | Three tabs that hang from the top edge: the Start button with your apps at the left, the island in the middle, the status icons with the clock and the bell at the right. The Start button opens the launcher, the status the quick actions, the island opens itself. Between the tabs the windows' title bars stay visible and take clicks |
+| **A Float** (the default when the shell is turned on without naming one) | A notch at the middle of the bottom edge | A search capsule, the dock and a status capsule float at the bottom. The launcher grows out of the search capsule, notifications and quick actions out of the status capsule. Pointing at an app shows its name and previews of its windows above it |
+| **B Bar and island** | A notch at the middle of the top edge | Three tabs that hang from the top edge: the Start button with your apps at the left, the island in the middle, the status icons with the clock and the bell at the right. The Start button opens the launcher, the status the quick actions, the island opens itself. Pointing at an app shows its name and previews of its windows under the tab. Between the tabs the windows' title bars stay visible and take clicks |
 | **C Rail and sidecar** | A notch at the middle of the left edge | Apps on a rail at the left edge, with previews of their windows. The sidecar, also from the right edge alone, has the clock, devices, music, switches and notifications |
 | **D Nothing, then the hub** | A small bright handle, the bead | The bead, the bottom edge or the Win key opens one hub with the open windows, pinned apps, switches and notifications |
 
 **No style takes room from the windows.** A maximised window reaches all four edges, and the shell comes in over it.
 
-The pointer on the notch, or for a moment on the screen's edge there, brings the style in (in B not at the right end of the
-edge, where a maximised window has its buttons). So do the shortcut and, with *Use the Win key and Alt+Tab* on, the Win key,
-which opens the launcher with it. It goes back to its notch 0.4 seconds after the pointer has left it, and 3 seconds after the
-shortcut when the pointer doesn't come. While a panel is open or a slider is held it stays.
+While no window is in its place the whole style stands there (*When there is room*, the default; [other ways to rest](#when-you-are-not-using-it)). Beside
+a window it is its notch.
+
+The pointer that stays on the notch for a moment brings the style in: 0.08 seconds in A and C, 0.15 in B, where the title bars and browser tabs are near.
+A tap on the notch does it at once. The bare edge beside the notch does it too, after 0.15 seconds in which the pointer moves
+no more than 6 px along the edge (in B not at the right end of the edge, where a maximised window has its buttons). Moving further starts the wait again, so passing over the
+notch or along the edge opens nothing. The shortcut brings the style in too and, with *Use the Win key and Alt+Tab* on, the Win key,
+which opens the launcher with it. It goes back 0.4 seconds after the pointer has left it, 0.7 seconds while the pointer is no more than 24 px
+beyond it, as after a slip, and 3 seconds after the shortcut when the pointer doesn't come. While a panel is open or a slider is held it stays.
 
 In B the tabs lie on the screen's first row of pixels at every scale, with no gap and with square corners there. The island is as narrow as the date
 when nothing plays. Apps that don't fit in the left tab are behind *+n* at its end, never the one in front. On a narrow screen the island gives way first.
 
-Where another screen begins behind the notch's edge, the pointer has to stay on the notch (0.045 s) or at the edge beside it (0.09 s) for a moment, so that one on its way to that
+Where another screen begins behind the notch's edge, no wait is shorter than 0.09 seconds, so that a pointer on its way to that
 screen brings nothing. In A the pointer has 1.3 seconds from one of the three parts to the next. A sidecar that came from the
 right edge alone goes with the pointer and leaves the keyboard where it is; a click in it keeps it open.
 
@@ -45,12 +50,18 @@ What stays on the screen is your choice (`glassShell.rest`). It floats over the 
 
 | Setting | A, B and C | D |
 |---|---|---|
-| **Always shown** (`always`) | All of the style, in full size | The bead |
+| **When there is room** (`clear`, the default, recommended) | All of the style, in full size, while no window is where it stands. Else the notch | The bead |
+| **A notch** (`notch`) | The notch, also on an empty desktop | The bead |
 | **Small** (`small`) | A small form, about half the size. Its icons, bell and island take clicks as they are | The bead |
-| **A notch** (`notch`, the default) | The notch | The bead |
+| **Always shown** (`always`) | All of the style, in full size | The bead |
 | **Nothing** (`none`) | Nothing. The place where the notch would be brings the style in after a moment, and so do the shortcut and the Win key | Nothing. The bottom edge, the shortcut and the Win key open the hub |
 
-In the settings file there is also `clear`: the whole style while no window is where it stands, else the notch.
+With *When there is room* the style makes way 0.12 seconds after a window has come into its place, and comes back when the place was free for 0.5 seconds
+without a break, so it doesn't flicker while you move windows. When the pointer is on the style as the window comes, the style stays until the
+pointer has left it: a second click on an app in the dock reaches the dock, not the window the first one opened.
+
+The default is for who hasn't chosen yet. What you chose stays, and so does *A notch* where it was saved, as every version before this one did.
+If you have the notch and want the dock on an empty desktop, pick *When there is room* in Settings → Glass shell.
 
 The small form of A is capsules 32 high: the search icon, the dock with icons of 24, the time and the bell with its count. B has
 the same three tabs, 24 high: the round button with the app in front, the island and the time with the bell. C is a rail 40
@@ -77,7 +88,7 @@ Only with *Use the Win key and Alt+Tab* on, and the same in every style. Every o
 | **Win+A** | The quick actions, and closed again |
 | **Win+N** | The notifications with the calendar: a panel of their own in A and D, the island in B, the sidecar in C |
 | **Win+Tab** | The overview: the hub with all open windows, over a dimmed screen |
-| **Win+1** to **9**, **0** | The first ten apps of the dock, in its order. Not running: it starts. One window: it comes to the front, or is minimised when it is there already. Several: the one you haven't used for longest, so pressing again goes through them |
+| **Win+1** to **9**, **0** | The first ten apps of the dock, in its order. Not running: it starts. One window: it comes to the front, or is minimised when it is there already. Several: the one you used last comes to the front. When one of them is there already, the one you haven't used for longest, so pressing again goes through them |
 | **Shift+Win+number** | Another window of that app |
 | **Win held** for a third of a second | The dock, in B the tabs, with the numbers on the icons, in every style. Letting go opens nothing then |
 | **Alt+Tab** | In D, through the windows in the hub |
@@ -118,6 +129,17 @@ Those behind Windows' own arrow can only be clicked there, so the shell shows th
 the button, on its way, or on the taskbar and its menus, and is hidden again 0.7 seconds later. What of the shell would lie over it
 steps aside. The taskbar's own setting isn't changed for that.
 
+## Clicks on an app, and the wheel
+
+A click on an app in the dock, tab or rail does what [Win+number](#the-win-key) does: it starts the app, or brings back the window you used last. While the app is in front, each
+click goes on to its next window, and an app with one window is minimised.
+
+- **Pointing at an app** in A, B and C for 0.26 seconds shows its name, and with windows open their titles and previews. A click on one brings that window. The
+  panel doesn't come while another one is open, in the small form or in D, whose hub has the previews.
+- **Middle click**: on an app a new window of it, on the preview of a window it closes that window. Elsewhere it does nothing.
+- **The wheel** over the status (A's capsule, B's right tab, the lower end of C's rail) changes the volume by 4 % a notch and says the new value. Scrolling
+  down while the sound is muted leaves it muted. Lists and sliders scroll as always.
+
 ## Right click
 
 - On an app (dock, rail, launcher, hub): *New window*, *Close window* or *Close all windows*, and *Show Windows taskbar*. Pinning and unpinning is
@@ -128,7 +150,7 @@ steps aside. The taskbar's own setting isn't changed for that.
 *Show Windows taskbar* is there while the shell hides the taskbar. It is a switch: the taskbar stays, ticked in the menu, also when other
 settings of the shell change, and the shell makes room for it. Choose it again to hide the taskbar.
 
-An app whose window asks for attention has a long warm mark on its icon, and the notch, the bead and B's round button have a warm end or dot,
+An app whose window asks for attention has a long warm mark on its icon, without a number, and the notch, the bead and B's round button have a warm end or dot,
 not while Focus is on.
 
 ## Settings
@@ -136,7 +158,7 @@ not while Focus is on.
 | Setting | Default | |
 |---|---|---|
 | Style | Off | Applies at once |
-| When you are not using it | A notch | Always shown, Small, A notch or Nothing (above). Applies at once |
+| When you are not using it | When there is room | When there is room, A notch, Small, Always shown or Nothing (above). A saved choice stays. Applies at once |
 | Hide the Windows taskbar | On | Only while the shell is on |
 | Lighter glass | Off | A dark tint without the blur, and no light under the pointer. For a slow PC, or on battery. Applies at once |
 | Use the Win key and Alt+Tab | On | [The Win key](#the-win-key) above, and in D Alt+Tab switches windows in the hub, the last used first. Orbithread reads the keyboard for this while it is on (below) |
@@ -191,8 +213,8 @@ In the demo, with `--dry-run` and `--headless` the shell never starts and the ta
   alone, Win+A, Win+N, Win+Tab, Win+number with and without Shift, and in style D Alt+Tab. All other keys pass on unchanged, none is kept. Windows can
   drop a hook without saying so. It is installed again when the PC wakes up or is unlocked, and when it hears no key though there is input.
 
-- **A click while the shell waits**: where the pointer has to stay for a moment (an edge, the bead, a notch with a screen behind it) a click
-  means the window below, and the shell stays away. For that moment alone, a quarter of a second at most and once more after a click, it asks
+- **A click while the shell waits**: where the pointer has to stay for a moment (an edge, the bead, a notch) a click
+  means the window below, and the shell stays away. For that moment alone, a quarter of a second at most, from the start again while the pointer moves along the edge and once more after a click, it asks
   Windows every 10 ms whether a mouse button is down (`GetAsyncKeyState`), nothing else. There is no mouse hook. A tap shorter than that can be
   missed; then the shell comes over the window that was clicked, which has the click all the same.
 
@@ -230,8 +252,9 @@ In the demo, with `--dry-run` and `--headless` the shell never starts and the ta
 Everything is laid out for one size and scale. When the main screen becomes another one (a monitor wakes later than the one beside it, a game
 changes the resolution) the shell notices at once, hides, and is made again: nothing made for the last screen shows or opens. What you ask for in
 that moment comes right after. Keys, shortcuts and letters that arrive while the shell is made again, also after the PC
-woke up, are kept in order and acted on when it stands. With *Use the Win key and Alt+Tab* on, the shell takes the keyboard
-with the Win press, so what you type after it doesn't go to the program in front. A panel that only the pointer held open
+woke up, are kept in order and acted on when it stands. With *Use the Win key and Alt+Tab* on, what you type after
+the Win key goes to the launcher (in D the hub) once the shell has the keyboard. It asks Windows for it right after the first frame of the panel. Letters typed in
+the few dozen milliseconds before that, or longer on a busy PC, still go to the program in front: the shell doesn't hold back or replay any key but those [above](#the-win-key). A panel that only the pointer held open
 closes when the pointer has left meanwhile. Windows also moves windows by itself when a screen goes, and not back, so each part is checked for its place
 before it opens (`geometry.go`, `TestStaleGeometry`).
 
@@ -263,7 +286,8 @@ Everything is quick, with one small bounce when something opens and none when it
 - The shell shows itself when it can answer: when Windows has said once what is in the panels (at the latest after 2 s, until then its
   own taskbar is there) and the panels are made (at the latest after 0.4 s). That also goes for making everything again after the PC woke up.
   A panel that opened before would grow and jump while its contents come in.
-- The keyboard is taken, and given back, 16 ms after the panel began to move: Windows needs longer for that than for the first frame. An action
+- The keyboard is taken, and given back, 16 ms after the panel began to move: Windows needs longer for that than for the first frame. A panel that takes text and was
+  opened by a key has you typing already, so there it is 1 ms. When Windows refuses, the shell tries once more some 30 ms later. An action
   that closes the panel starts after that: it may minimize the window that gets the keyboard back.
 - Timers are the shell's own (`alarm_windows.go`): Windows' come up to 16 ms late.
 - What the PC or the agent reports without a difference makes no frame.

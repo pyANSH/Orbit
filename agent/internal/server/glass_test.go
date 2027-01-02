@@ -121,14 +121,14 @@ func TestGlassEndpoint(t *testing.T) {
 	waitUntil(t, func() bool { e.srv.glass.mu.Lock(); defer e.srv.glass.mu.Unlock(); return e.srv.glass.started })
 
 	w := e.req("GET", "/api/app/glass", local, testKey, "")
-	if g := glassGet(t, w.Body); w.Code != 200 || g != (glassJSON{Supported: true, Style: "off", Rest: "notch", HideTaskbar: true, TakeKeys: true, Hotkey: "Ctrl+Alt+Shift+H", Notices: "allowed"}) {
+	if g := glassGet(t, w.Body); w.Code != 200 || g != (glassJSON{Supported: true, Style: "off", Rest: "clear", HideTaskbar: true, TakeKeys: true, Hotkey: "Ctrl+Alt+Shift+H", Notices: "allowed"}) {
 		t.Fatalf("%d %+v", w.Code, g)
 	}
 	f.take()
 	for _, body := range []string{`{"style":"neon"}`, `{"style":""}`, `{"style":"Float"}`, `{"style":"neon","takeKeys":false}`, `{}`, `{"style":4}`, `{"rest":"sometimes"}`, `{"style":"float","rest":""}`} {
 		e.putGlass(t, body, 400)
 	}
-	if e.cfg.Get().GlassShell != (config.GlassShell{Style: "off", Rest: "notch", HideTaskbar: true, TakeKeys: true}) {
+	if e.cfg.Get().GlassShell != (config.GlassShell{Style: "off", Rest: "clear", HideTaskbar: true, TakeKeys: true}) {
 		t.Errorf("a refused change was kept: %+v", e.cfg.Get().GlassShell)
 	}
 	f.want(t, "refused")
@@ -137,7 +137,7 @@ func TestGlassEndpoint(t *testing.T) {
 		t.Errorf("on without a style: %+v", g)
 	}
 	f.want(t, "on", "apply float")
-	if f.set != (core.Settings{Style: core.Float, Rest: core.RestNotch, HideTaskbar: true, TakeKeys: true, Dir: glassDir(), Guard: "guard.exe"}) {
+	if f.set != (core.Settings{Style: core.Float, Rest: core.RestClear, HideTaskbar: true, TakeKeys: true, Dir: glassDir(), Guard: "guard.exe"}) {
 		t.Errorf("applied %+v", f.set)
 	}
 	if g := e.putGlass(t, `{"style":"rail","takeKeys":false,"hideTaskbar":false}`, 200); g.Style != "rail" || g.TakeKeys || g.HideTaskbar {
@@ -412,14 +412,14 @@ func TestGlassSettingsFile(t *testing.T) {
 	time.Sleep(20 * time.Millisecond)
 	f.take()
 	file := e.settingsFile(t)
-	if file["glassShell.style"] != "off" || file["glassShell.rest"] != "notch" || file["glassShell.hideTaskbar"] != true || file["glassShell.takeKeys"] != true || file["glassShell.light"] != false {
+	if file["glassShell.style"] != "off" || file["glassShell.rest"] != "clear" || file["glassShell.hideTaskbar"] != true || file["glassShell.takeKeys"] != true || file["glassShell.light"] != false {
 		t.Fatalf("%v %v %v", file["glassShell.style"], file["glassShell.hideTaskbar"], file["glassShell.takeKeys"])
 	}
 	// Turned off, a file doesn't turn it on again.
 	e.putGlass(t, `{"takeKeys":false}`, 200)
 	time.Sleep(20 * time.Millisecond)
 	f.take()
-	set := map[string]any{"glassShell": map[string]any{"style": "hub", "rest": "clear", "hideTaskbar": false, "light": true, "takeKeys": true}}
+	set := map[string]any{"glassShell": map[string]any{"style": "hub", "rest": "small", "hideTaskbar": false, "light": true, "takeKeys": true}}
 	for _, q := range []string{"?dryRun=1", ""} {
 		a := e.putSettings(t, q, set, 200)
 		if len(a.Changes) != 4 || !strings.Contains(a.skipped("glassShell.takeKeys"), "reads the keyboard") {
@@ -431,7 +431,7 @@ func TestGlassSettingsFile(t *testing.T) {
 	}
 	time.Sleep(30 * time.Millisecond)
 	f.want(t, "applied", "apply hub")
-	if g := e.cfg.Get().GlassShell; g != (config.GlassShell{Style: "hub", Rest: "clear", Light: true}) {
+	if g := e.cfg.Get().GlassShell; g != (config.GlassShell{Style: "hub", Rest: "small", Light: true}) {
 		t.Errorf("%+v", g)
 	}
 	e.putSettings(t, "", map[string]any{"glassShell.style": "neon"}, 400)

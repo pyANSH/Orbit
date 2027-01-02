@@ -63,7 +63,7 @@ func (b *builder) pageHead(name string, s *core.Switch, w float64) *core.Node {
 	}
 	t.R.Y, t.R.H = 4, 19
 	id := b.key("sw:", s.ID)
-	line := text(id+"/s", switchLine(s), 36, 24, w-36-60, 11, 0, small)
+	line := text(id+"/s", switchLine(s), 36, 24, w-36-60, state, 0, small)
 	track, knob, knobColor := uint32(0x40FFFFFF), 2.0, uint32(0)
 	if s.On && !s.Missing {
 		track, knob = ringOn, 22
@@ -97,7 +97,7 @@ func sentence(say string, w float64) *core.Node {
 func pageRow(id string, pic *core.Node, name, below string, w, room float64) *core.Node {
 	pic.R.X, pic.R.Y = 14+(20-pic.R.W)/2, (48-pic.R.H)/2
 	return flat(id, 0, 0, w, 48, 15, tileFill, pic, text(id+"/t", name, 46, 7.5, w-46-12-room, 13, 600, 0),
-		text(id+"/s", below, 46, 25.5, w-46-12-room, 11, 0, small))
+		text(id+"/s", below, 46, 25.5, w-46-12-room, state, 0, small))
 }
 
 // ---- Wi-Fi ---------------------------------------------------------------------------------------------

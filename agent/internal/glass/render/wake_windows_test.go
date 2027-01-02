@@ -184,24 +184,28 @@ func TestTypingAfterWin(t *testing.T) {
 	ownPointer(t, -9000, -9000)
 	was, takes := toFront, atomic.Int32{}
 	t.Cleanup(func() { toFront = was })
-	toFront = func(h uintptr) {
+	toFront = func(h uintptr) bool {
 		takes.Add(1)
 		procShowWindow.Call(h, 5)
 		procSetFocus.Call(h)
+		return true
 	}
 	focus := user32.NewProc("GetFocus")
 	has := func(s *Shell) bool { h, _, _ := focus.Call(); return s.keyboard && h == s.ctl } // on the UI thread
 	begin := func(t *testing.T, style core.Style, rest core.Rest) (*Shell, *fakeHost) {
 		s, h := openReal(t, core.Settings{Style: style, Rest: rest}, quietDemo())
+		var open []string
+		had := false
 		s.wait(func() {
 			env := s.env
 			s.readGeo = func() geometry { return env.geometry() }
 			s.readEnv = func(bool) screenEnv { return env }
 			s.measuring--
-			if has(s) || len(s.desk.Open) != 0 {
-				t.Fatalf("it begins with %v open, the keyboard %v", s.desk.Open, s.keyboard)
-			}
+			had, open = has(s), s.desk.Open
 		})
+		if had || len(open) != 0 {
+			t.Fatalf("it begins with %v open, the keyboard %v", open, had)
+		}
 		takes.Store(0)
 		return s, h
 	}
@@ -497,7 +501,8 @@ func TestIslandLetsGo(t *testing.T) {
 			r := s.phys(f.R)
 			p.put((r.l+r.r)/2, r.b-20)
 			if s.windowUnder(s.cursor()) != f.input {
-				t.Fatalf("%s: the pointer isn't on the open island", rest)
+				t.Errorf("%s: the pointer isn't on the open island", rest)
+				return
 			}
 			s.inside, s.on = true, "island"
 			was := f.input

@@ -823,6 +823,31 @@ func (s *Sys) moved(h uintptr, away bool) {
 	s.poke(partWindows)
 }
 
+// nextWindow is the one of an app's windows that a click on the app or Win+number brings up: the one used last, and while
+// one of them is in front the one unused for longest, so that clicking again goes through them all. open has them in the
+// order of the last reading, at says when each was last in front: that may be newer, as a second click comes before Windows'
+// list was read again.
+func nextWindow(open []core.Window, at map[uintptr]int, active uintptr) uintptr {
+	last, longest, front := -1, -1, false
+	for i, w := range open {
+		front = front || w.HWND == active && !w.Minimized
+		if longest < 0 || at[w.HWND] <= at[open[longest].HWND] {
+			longest = i
+		}
+		switch { // as recency.sort has it: what was put away comes after all that wasn't
+		case last < 0, open[last].Minimized && !w.Minimized, open[last].Minimized == w.Minimized && at[w.HWND] > at[open[last].HWND]:
+			last = i
+		}
+	}
+	switch {
+	case last < 0:
+		return 0
+	case front:
+		return open[longest].HWND
+	}
+	return open[last].HWND
+}
+
 // openApp is what core.Action says of an app, by arg: "" a click in the dock, "show", "new" or "close".
 func (s *Sys) openApp(id, arg string) error {
 	s.mu.Lock()
@@ -832,12 +857,7 @@ func (s *Sys) openApp(id, arg string) error {
 			open = append(open, w)
 		}
 	}
-	active, longest := s.f.active, uintptr(0)
-	for i, w := range open {
-		if i == 0 || s.used.at[w.HWND] <= s.used.at[longest] {
-			longest = w.HWND
-		}
-	}
+	active, next := s.f.active, nextWindow(open, s.used.at, s.f.active)
 	known, link := false, ""
 	for _, p := range s.raw {
 		if strings.EqualFold(p.id, id) {
@@ -864,7 +884,7 @@ func (s *Sys) openApp(id, arg string) error {
 	case arg == "show":
 		return s.bringUp(open[0].HWND)
 	case len(open) > 1: // never away: from the dock there would be no way back to that one
-		return s.bringUp(longest)
+		return s.bringUp(next)
 	case open[0].HWND == active && !open[0].Minimized:
 		err := s.pc.minimize(active)
 		if err == nil {

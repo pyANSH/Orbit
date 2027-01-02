@@ -29,8 +29,10 @@ const (
 	patience  = 3 * time.Second
 )
 
-func eventually(ok func() bool) bool {
-	for end := time.Now().Add(patience); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+func eventually(ok func() bool) bool { return eventuallyIn(patience, ok) }
+
+func eventuallyIn(d time.Duration, ok func() bool) bool {
+	for end := time.Now().Add(d); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		if ok() {
 			return true
 		}
@@ -44,16 +46,17 @@ type styleResult struct {
 	Check      string     `json:"check"`
 	Style      core.Style `json:"style"`
 	OK         bool       `json:"ok"`
-	Panels     []string   `json:"panels"`          // opened by the pointer and closed again
-	Whole      bool       `json:"whole"`           // it reserves nothing: a maximised window reaches all four edges
-	Notch      bool       `json:"notch"`           // it comes in from its notch and goes back to it
-	FullScreen bool       `json:"fullScreen"`      // it hid for a full-screen window and came back after it
-	Keys       []string   `json:"keys,omitempty"`  // combinations that open and close their panel
-	Pages      []string   `json:"pages,omitempty"` // of the quick actions, there and back
-	Numbers    bool       `json:"numbers"`         // Win held shows them on the dock
-	Peek       bool       `json:"peek"`            // the Windows taskbar came for its button and was hidden again
-	Menu       bool       `json:"menu"`            // a right click on an app opens its menu
-	Bar        string     `json:"bar,omitempty"`   // B: from where to where each of its tabs is drawn, px
+	Panels     []string   `json:"panels"`               // opened by the pointer and closed again
+	Whole      bool       `json:"whole"`                // it reserves nothing: a maximised window reaches all four edges
+	Notch      bool       `json:"notch"`                // it comes in from its notch and goes back to it
+	Room       float64    `json:"roomBackMs,omitempty"` // -rest clear: it gave way to a window, and was back so long after that had gone
+	FullScreen bool       `json:"fullScreen"`           // it hid for a full-screen window and came back after it
+	Keys       []string   `json:"keys,omitempty"`       // combinations that open and close their panel
+	Pages      []string   `json:"pages,omitempty"`      // of the quick actions, there and back
+	Numbers    bool       `json:"numbers"`              // Win held shows them on the dock
+	Peek       bool       `json:"peek"`                 // the Windows taskbar came for its button and was hidden again
+	Menu       bool       `json:"menu"`                 // a right click on an app opens its menu
+	Bar        string     `json:"bar,omitempty"`        // B: from where to where each of its tabs is drawn, px
 	Hotkey     string     `json:"hotkey,omitempty"`
 	Failed     []string   `json:"failed,omitempty"`
 	Untested   []string   `json:"untested,omitempty"`
@@ -80,8 +83,6 @@ func (w *worker) styles(s core.Style) error {
 	return nil
 }
 
-func (r rect) covers(o rect) bool { return r.l <= o.l && r.t <= o.t && r.r >= o.r && r.b >= o.b }
-
 func (w *worker) lookAt(s core.Style, r *styleResult, before rect, bad func(string, ...any)) {
 	mon, _ := primary()
 	// As people have it, without the Windows taskbar: the whole screen is the windows'.
@@ -102,8 +103,11 @@ func (w *worker) lookAt(s core.Style, r *styleResult, before rect, bad func(stri
 	}
 	r.Whole = true
 	full("at rest")
-	pressHotkey()
-	full("while it is in")
+	form := core.Rest(*rest).Form(false, false)
+	if form != core.FormFull { // else the hotkey hides it
+		pressHotkey()
+		full("while it is in")
+	}
 	w.peek(r, bad)
 	full("after the look at the Windows taskbar")
 	w.Stop()
@@ -133,13 +137,24 @@ func (w *worker) lookAt(s core.Style, r *styleResult, before rect, bad func(stri
 		}
 	}
 	same("at rest")
+	if s != core.Hub && *rest == string(core.RestClear) {
+		back, err := w.room(before, nil, func() error { same("under a window,"); return nil })
+		if errors.Is(err, errUntested) {
+			r.Untested = append(r.Untested, err.Error())
+			return
+		} else if err != nil {
+			bad("%v", err)
+			return
+		}
+		r.Room = millis(back)
+		_, _, idle = w.seen.now()
+	}
 
 	px := func(p core.Point) (int32, int32) {
 		return mon.l + int32(p.X*screen.Scale), mon.t + int32(p.Y*screen.Scale)
 	}
 
 	// In from the notch by the pointer, and back by itself.
-	form := core.Rest(*rest).Form(false, false)
 	in := func() bool { _, ui, _ := w.seen.now(); return s == core.Hub || form == core.FormFull || ui.In() }
 	back := func() bool { _, ui, _ := w.seen.now(); return s == core.Hub || !ui.In() }
 	bring := func() bool {
@@ -151,34 +166,36 @@ func (w *worker) lookAt(s core.Style, r *styleResult, before rect, bad func(stri
 		msg := wmMouseMove
 		if !eventually(func() bool { // what is seen is the frame it was told, and its windows come a moment later
 			_, _, now := w.seen.now()
-			at, ok := notch(now)
-			if b := buttons(now); form == core.FormSmall && len(b) > 0 {
-				at, ok = b[0].at, true
-			} else if form == core.FormNone { // something dragged there is let go: a move would wait for the real pointer
-				at, ok = edgeOf(now, screen)
-				msg = wmLButtonUp
+			if form == core.FormSmall {
+				b := buttons(now)
+				if len(b) == 0 {
+					return false
+				}
+				var ok bool
+				x, y = px(b[0].at)
+				win, ok = takes(x, y)
+				return ok
 			}
+			// The handle and the edge wait for a pointer that stays, and the real one isn't there. So it is only looked whether the handle would
+			// notice one, and something dragged to the edge is let go there: that brings the style at once.
+			if at, ok := notch(now); ok {
+				if _, ok := takes(px(at)); !ok {
+					return false
+				}
+			} else if form == core.FormNotch {
+				return false
+			}
+			at, ok := edgeOf(now, screen)
 			if ok {
 				x, y = px(at)
-				win, ok = takes(x, y)
+				win, ok = thin(x, y)
+				msg = wmLButtonUp
 			}
 			return ok
 		}) {
 			return false
 		}
 		win.mouse(x, y, msg)
-		if eventually(in) {
-			return true
-		}
-		// Another screen begins behind the edge, so the notch waits for a pointer that stays, and the real one isn't there. Something
-		// dragged to the edge and let go brings it at once.
-		_, _, now := w.seen.now()
-		if at, ok := edgeOf(now, screen); ok {
-			x, y = px(at)
-			if win, ok = thin(x, y); ok {
-				win.mouse(x, y, wmLButtonUp)
-			}
-		}
 		return eventually(in)
 	}
 	whole := idle
@@ -186,7 +203,7 @@ func (w *worker) lookAt(s core.Style, r *styleResult, before rect, bad func(stri
 		bad("the bead shows, though nothing should")
 	}
 	if s != core.Hub {
-		if why := wrongForm(idle, core.Rest(*rest)); why != "" {
+		if why := wrongForm(idle, core.Rest(*rest), false); why != "" {
 			bad("at rest: %s", why)
 		}
 		if !bring() {
@@ -345,36 +362,6 @@ func edgeOf(f core.Frame, sc core.Screen) (core.Point, bool) {
 	return core.Point{}, false
 }
 
-// wrongForm says what of a style at rest isn't as the setting has it, "" when all is.
-func wrongForm(f core.Frame, r core.Rest) string {
-	count := func(ok func(core.Surface) bool) (n int) {
-		for _, s := range f.Surfaces {
-			if ok(s) {
-				n++
-			}
-		}
-		return n
-	}
-	small := count(func(s core.Surface) bool { return s.Small })
-	notch := count(func(s core.Surface) bool { return s.Root != nil && s.Root.Call })
-	all := len(f.Surfaces)
-	ok := true
-	switch r {
-	case core.RestNotch:
-		ok = all == 1 && notch == 1
-	case core.RestSmall:
-		ok = all > 0 && small == all
-	case core.RestNone:
-		ok = all == 0
-	case core.RestAlways:
-		ok = all > 0 && small == 0 && notch == 0
-	}
-	if ok {
-		return ""
-	}
-	return fmt.Sprintf("%d surfaces, %d of them small, %d notches", all, small, notch)
-}
-
 // notch is the middle of what brings a style in.
 func notch(f core.Frame) (core.Point, bool) {
 	for _, s := range f.Surfaces {
@@ -453,14 +440,27 @@ type loadResult struct {
 	FrameBudget float64 `json:"frameP95BudgetMs,omitempty"`
 	Missed      float64 `json:"missedPercent"` // of the display's frames, while panels open and close
 	MissBudget  float64 `json:"missedBudget,omitempty"`
+	FirstBudget float64 `json:"firstBudgetMs,omitempty"`
+
+	// Where no graphics card draws the desktop the budgets of the frames are a plain window's own numbers and a little more.
+	Draws    string `json:"draws,omitempty"` // the adapter
+	Relative bool   `json:"relative,omitempty"`
+	Control  *drawn `json:"control,omitempty"` // the plain window
+	Shell    *drawn `json:"shell,omitempty"`   // what is compared with it
 
 	Over  []string `json:"over,omitempty"`
 	Error string   `json:"error,omitempty"`
 }
 
-func round(v float64) float64        { return math.Round(v*100) / 100 }
-func millis(d time.Duration) float64 { return round(float64(d) / float64(time.Millisecond)) }
-func megabytes(b uint64) float64     { return round(float64(b) / (1 << 20)) }
+func megabytes(b uint64) float64 { return round(float64(b) / (1 << 20)) }
+
+// drawn is how soon and how evenly something shows.
+type drawn struct {
+	Missed float64 `json:"missedPercent"`
+	P95    float64 `json:"frameP95ms"`
+	First  float64 `json:"firstMs"`
+}
+
 func (r *loadResult) finish() (e error) {
 	r.Screen = map[bool]string{true: "on", false: "locked or off"}[visible()]
 	r.OK = len(r.Over) == 0 && r.Error == ""
@@ -512,6 +512,15 @@ func (w *worker) frames(s core.Style) error {
 	if *slow {
 		r.Slowed = slowed()
 	}
+	var alone *plain
+	if r.Draws = adapter(); bySoftware(r.Draws) {
+		p, err := w.plain(s)
+		if err != nil {
+			r.Error = err.Error()
+			return r.finish()
+		}
+		alone = &p
+	}
 	opens, err := w.openings(s)
 	if err != nil {
 		r.Error = err.Error()
@@ -529,10 +538,20 @@ func (w *worker) frames(s core.Style) error {
 	all := <-got
 	r.Device, r.CPU, r.PrivateMB, r.Handles = rep.Device, round(rep.AnimCPU), megabytes(rep.PrivateBytes), handles()
 	rep.Opens, rep.OpenFirst, rep.OpenP95, rep.RestP95 = opens.report()
-	r.Over, r.Error = core.Over(rep), cmp.Or(rep.Error, w.unseen())
+	r.Error = cmp.Or(rep.Error, w.unseen())
+	r.Draws = w.shell().Perf().Around.Draws
+	if r.Over, err = judged(r.Draws, rep, alone); err != nil {
+		r.Error = cmp.Or(r.Error, err.Error())
+	}
 	if rep.Frames == 0 || len(all) == 0 || !visible() {
 		r.Error = errNoFrames.Error()
 		return r.finish()
+	}
+	if err == nil && bySoftware(r.Draws) {
+		r.Relative = true
+		r.Control = &drawn{round(alone.missed), millis(alone.p95), millis(alone.first)}
+		r.Shell = &drawn{round(rep.Missed), millis(rep.FrameP95), millis(max(rep.OpenFirst, rep.OpenP95))}
+		r.MissBudget, r.FrameBudget, r.FirstBudget = round(alone.mostMissed()), millis(alone.mostP95()), millis(alone.mostFirst())
 	}
 	r.Missed = round(rep.Missed)
 	r.Frames, r.P50, r.P95, r.P99 = len(all), millis(core.Percentile(all, 50)), millis(core.Percentile(all, 95)), millis(core.Percentile(all, 99))
@@ -620,16 +639,6 @@ func (w *worker) openings(s core.Style) (o openings, err error) {
 	return o, nil
 }
 
-// opens are the panels whose opening is measured. PanelDock brings B's tabs in: where they stand anyway it would show nothing, and the other
-// programs' panel is measured instead.
-func opens(s core.Style, r core.Rest) []string {
-	list := slices.Clone(openWith[s])
-	if s == core.Bar && r.Form(false, false) == core.FormFull {
-		list[slices.Index(list, core.PanelDock)] = core.PanelTray
-	}
-	return list
-}
-
 // whyNot says what is known of an opening that the screen showed nothing of: whether the shell had it open, whether it was made again
 // meanwhile, and what its record has of it. ui and was are the shell and its windows just before, from is when that was.
 func (w *worker) whyNot(panel string, ui core.UI, was []ownWindow, from time.Time) string {
@@ -708,19 +717,6 @@ func untilStill(now time.Time) time.Duration {
 		return left + after
 	}
 	return max(0, after-now.Sub(now.Truncate(time.Minute)))
-}
-
-// standsAt is where a panel is once it is open; without such a surface the style's largest part.
-func standsAt(f core.Frame, panel string) (r core.Rect, ok bool) {
-	for _, s := range f.Surfaces {
-		if s.ID == panel {
-			return s.R, true
-		}
-		if s.R.W*s.R.H > r.W*r.H {
-			r = s.R
-		}
-	}
-	return r, !r.Empty()
 }
 
 // see looks at a row and a column through a panel's middle, from the screen's edge to beyond the panel, while do opens
@@ -804,10 +800,6 @@ func differ(a, b []float64, slack int) bool {
 
 // ---- pictures --------------------------------------------------------------------------------------------
 
-// openWith are the panels a style's mockup has open.
-var openWith = map[core.Style][]string{core.Float: {core.PanelLauncher, core.PanelStatus}, core.Bar: {core.PanelIsland, core.PanelActions, core.PanelDock},
-	core.Rail: {core.PanelSide}, core.Hub: {core.PanelHub}}
-
 func (w *worker) shoot(s core.Style) error {
 	if !visible() {
 		return errScreen
@@ -822,10 +814,18 @@ func (w *worker) shoot(s core.Style) error {
 		return err
 	}
 	time.Sleep(settleFor)
-	if err := save(s, "rest"); err != nil {
+	room := s != core.Hub && *rest == string(core.RestClear)
+	if room {
+		if _, err := w.room(mon, func() error { return save(s, "room") }, func() error {
+			time.Sleep(700 * time.Millisecond)
+			return save(s, "covered")
+		}); err != nil {
+			return err
+		}
+	} else if err := save(s, "rest"); err != nil {
 		return err
 	}
-	if s != core.Hub {
+	if s != core.Hub && core.Rest(*rest).Form(false, false) != core.FormFull { // else it is in, and the hotkey hides it
 		pressHotkey()
 		time.Sleep(700 * time.Millisecond)
 		if err := save(s, "in"); err != nil {
@@ -846,12 +846,15 @@ func (w *worker) shoot(s core.Style) error {
 		time.Sleep(400 * time.Millisecond)
 		bring[name]()
 		time.Sleep(1200 * time.Millisecond)
+		if _, _, f := w.seen.now(); name == "fly" && !slices.ContainsFunc(f.Surfaces, func(su core.Surface) bool { return su.ID == core.PanelFly }) {
+			return errors.New("no names and previews over the dock")
+		}
 		if err := save(s, name); err != nil {
 			return err
 		}
 	}
 	back()
-	if s == core.Hub { // that has no small form
+	if s == core.Hub || room { // D has no small form, and the pictures of the other ways to rest have it
 		return nil
 	}
 	w.Stop()

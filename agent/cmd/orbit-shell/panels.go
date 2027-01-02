@@ -261,6 +261,10 @@ func (w *worker) scenes(s core.Style) (names []string, bring map[string]func(), 
 		"news":    func() { pressKey(core.KeyNotices, 0); w.clickOn(clicks("calendar", "")) },
 		"tray":    func() { w.shell().Toggle(core.PanelTray) },
 		"windows": key(core.KeyOverview),
+		"fly": func() { // for the real pointer on the icon, which stays where it is: the app it would be on is put in
+			w.seen.pointAt(flyApp(w.host.State()))
+			w.shell().Toggle(core.PanelFly)
+		},
 		"numbers": func() { winHeld.Store(true); pressKey(core.KeyWinDown, 0) },
 	}
 	back = func() {
@@ -271,6 +275,9 @@ func (w *worker) scenes(s core.Style) (names []string, bring map[string]func(), 
 	names = []string{"actions", "wifi", "news", "tray", "windows", "numbers"}
 	if s == core.Hub { // its own picture has that
 		names = slices.DeleteFunc(names, func(n string) bool { return n == "windows" })
+	}
+	if s == core.Float || s == core.Bar {
+		names = append(names, "fly")
 	}
 	return names, bring, back
 }

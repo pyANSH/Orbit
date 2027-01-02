@@ -96,6 +96,7 @@ func (b *builder) bar() {
 				return core.Point{X: math.Min(right.R.X, w-tabSide-tw), Y: tabPanel}
 			})
 		},
+		core.PanelFly: b.flyOver(left, tabSide, bottom-tabPanel, func(float64) float64 { return tabPanel }),
 	})
 	for _, s := range b.f.Surfaces {
 		if s.ID == "island" {

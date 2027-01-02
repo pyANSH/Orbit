@@ -596,6 +596,7 @@ func TestLoad(t *testing.T) {
 	if testing.Short() {
 		t.Skip("takes a while")
 	}
+	drawnByCard(t)
 	if os.Getenv(aloneEnv) == "" { // the budget is one shell's: in this process there is what every test before it has left
 		exe, err := os.Executable()
 		if err != nil {
@@ -625,6 +626,17 @@ func TestLoad(t *testing.T) {
 }
 
 // ---- the pointer and the keyboard, by messages to our own windows --------------------------------------
+
+// drawnByCard skips a test that judges how fast a PC draws, where no graphics card does: Windows' own software driver, as on a virtual machine,
+// shows nobody's shell, and what it takes depends on what else that machine has to do.
+func drawnByCard(t *testing.T) {
+	t.Helper()
+	draws, _, _ := displays()
+	t.Logf("the desktop is drawn by %q", draws)
+	if draws == "Microsoft Basic Render Driver" {
+		t.Skip("the desktop is drawn in software: the shell's budgets are for a graphics card")
+	}
+}
 
 var procSendMessageW = user32.NewProc("SendMessageW")
 

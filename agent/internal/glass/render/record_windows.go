@@ -109,7 +109,7 @@ func (s *Shell) beginTurn(hwnd uintptr, msg uint32, wp uintptr) core.Phase {
 		switch msg {
 		case wmMouseMove, wmMouseLeave, wmMouseWheel:
 			p.by = "pointer"
-		case wmLButtonDown, wmLButtonUp, wmRButtonUp:
+		case wmLButtonDown, wmLButtonUp, wmRButtonUp, wmMButtonUp:
 			p.by = "click"
 		case wmHotkey, wmKey, wmKeyDown, wmSysKeyDown, wmChar:
 			p.by = "key"
@@ -203,13 +203,13 @@ func (p *pace) words() string {
 		return "pointer"
 	case wmMouseWheel:
 		return "wheel"
-	case wmLButtonDown, wmLButtonUp, wmRButtonUp:
+	case wmLButtonDown, wmLButtonUp, wmRButtonUp, wmMButtonUp:
 		return "click"
 	}
 	return fmt.Sprintf("message %04x of a window", p.turn)
 }
 
-var timerNames = [...]string{"", "tick", "sweep", "dwell", "leave", "rebuild", "full", "previews", "fly", "rest", "ink", "ahead", "cover", "keyboard", "aside", "level", "numbers", "point", "peek", "say", "gone", "swallow", "strip", "clicks", "make"}
+var timerNames = [...]string{"", "tick", "sweep", "dwell", "leave", "rebuild", "full", "previews", "fly", "rest", "ink", "ahead", "cover", "keyboard", "aside", "level", "numbers", "point", "peek", "say", "gone", "swallow", "strip", "clicks", "make", "front"}
 
 // arrived notes that the pointer came to a place that calls the shell.
 func (p *pace) arrived() { p.at = p.input }

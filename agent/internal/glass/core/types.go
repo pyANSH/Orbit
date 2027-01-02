@@ -52,10 +52,12 @@ const (
 	RestSmall  Rest = "small"  // the style in a small form over the windows, until the pointer on it or a key makes it grow
 	RestAlways Rest = "always" // the whole style, over the windows
 	RestNone   Rest = "none"   // nothing: the screen's edge or a key brings it in
-	RestClear  Rest = "clear"  // the whole style while no window is where it stands, else the notch. The dashboard doesn't offer it
+	// RestClear is the whole style while no window is where it stands, else the notch: it gives way at once and comes back when its place was
+	// free for a moment. The dashboard recommends it, and a PC where nobody chose has it (config.GlassShell).
+	RestClear Rest = "clear"
 )
 
-// Rests lists them, the default first.
+// Rests lists them, first the one that "" is.
 func Rests() []Rest { return []Rest{RestNotch, RestSmall, RestAlways, RestNone, RestClear} }
 
 // ValidRest says whether s names one.
@@ -128,7 +130,7 @@ type State struct {
 	Quiet        bool // notifications only collect, none pops up
 	Private      bool // others may see the screen: no notification is shown, whoever sent it
 	FullScreen   bool
-	Covered      bool // a window is where the style stands (Frame.Place); the renderer looks, for RestClear only
+	Covered      bool // a window is where the style stands (Frame.Place), or was until a moment ago; the renderer looks, for RestClear only
 	ReduceMotion bool
 }
 
@@ -319,8 +321,9 @@ type Host interface {
 // ask (the question in Arg) settings, and
 //
 //   - app, by Arg: "" is a click in the dock or Win+number (none running: start it; one window: to the front, or minimised
-//     when it is in front; more: the one used longest ago, never minimised), "show" never minimises (the launcher, the
-//     hub, and every result), "new" starts another one, "close" asks all its windows to close.
+//     when it is in front; more: the one used last, and while one of them is in front the one used longest ago, never
+//     minimised), "show" never minimises (the launcher, the hub, and every result), "new" starts another one, "close" asks all
+//     its windows to close.
 //   - page: ID is a page, or "" for the switches. The renderer sets UI.Page, and tells the Host too, with Value 1 when a
 //     page (or, with ID PageTray, the panel PanelTray) comes into sight and 0 when it leaves: its list is read only meanwhile.
 //   - wifi (ID the network, Arg connect or disconnect), wifiMore (Windows' own list of networks, which also asks for

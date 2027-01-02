@@ -115,22 +115,49 @@ await check('the arrow keys only move, Enter picks', OPEN, '/', null, async (pag
   await until('bar', async () => (await state(page)).style === 'bar');
 });
 
-await check('what it shows while nobody uses it: four choices, kept over a reload', OPEN, '/', null, async (page) => {
+await check('what it shows while nobody uses it: five choices, the recommended one first, each saved and kept over a reload', OPEN, '/', null, async (page) => {
   const rests = page.getByRole('radiogroup', { name: 'When you are not using it' }).getByRole('radio');
   await rests.first().waitFor();
-  assert.deepEqual(await rests.locator('.rn').allInnerTexts().then((l) => l.map((s) => s.trim())), ['Always shown', 'Small', 'A notch', 'Nothing']);
+  assert.deepEqual(await rests.locator('.rn').allInnerTexts().then((l) => l.map((s) => s.trim())), ['When there is room', 'A notch', 'Small', 'Always shown', 'Nothing']);
   const marked = () => rests.evaluateAll((l) => l.findIndex((e) => e.getAttribute('aria-checked') === 'true'));
-  assert.equal(await marked(), 2);
-  for (const [i, id] of [[1, 'small'], [3, 'none'], [0, 'always'], [2, 'notch'], [1, 'small']]) {
+  const described = (i) => rests.nth(i).evaluate((e) => e.getAttribute('aria-describedby').split(' ').map((id) => document.getElementById(id).textContent).join(' '));
+  assert.equal(await marked(), 0);
+  assert.equal(await described(0), 'Recommended All of it while no window is there, else a small handle.');
+  assert.equal(await rests.nth(0).getByText('Recommended', { exact: true }).isVisible(), true);
+  for (const i of [1, 2, 3, 4]) assert.doesNotMatch(await described(i), /Recommended/);
+  const line = page.locator('#s-glass-rest > .grow small');
+  const puts = [];
+  page.on('request', (r) => { if (r.method() === 'PUT' && r.url().endsWith('/api/app/glass')) puts.push(r.postDataJSON()); });
+  for (const [i, id] of [[1, 'notch'], [2, 'small'], [3, 'always'], [4, 'none'], [0, 'clear'], [2, 'small']]) {
     await rests.nth(i).click();
+    await until(`${id} is sent`, () => puts.length > 0);
+    assert.deepEqual(puts.splice(0), [{ rest: id }]);
     await until(`${id} is kept`, async () => (await state(page)).rest === id && (await marked()) === i);
+    assert.deepEqual(await rests.evaluateAll((l) => l.map((e) => e.getAttribute('aria-checked'))), [0, 1, 2, 3, 4].map((k) => String(k === i)));
+    assert.equal(/also on an empty desktop/.test(await line.innerText()), id === 'notch');
     await until('free', () => rests.nth(i).isEnabled());
   }
   assert.equal((await state(page)).style, 'off', 'it turned the shell on');
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   await page.reload();
   await rests.first().waitFor();
-  assert.equal(await marked(), 1);
+  assert.equal(await marked(), 2);
+});
+
+for (const width of [1100, 420]) await check(`the settings at ${width} px: nothing scrolls sideways, no choice is cut`, OPEN, '/', async (page) => { await page.setViewportSize({ width, height: 900 }); }, async (page) => {
+  const rests = page.getByRole('radiogroup', { name: 'When you are not using it' });
+  await rests.waitFor();
+  const wide = await page.evaluate(() => [document.scrollingElement, ...document.querySelectorAll('body *')]
+    .filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 1 && (e === document.scrollingElement || e.querySelector('.rests') || e.closest('.rests, .tiles')))
+    .map((e) => `${e.tagName}.${e.className}: ${e.scrollWidth} in ${e.clientWidth}`));
+  assert.deepEqual(wide, []);
+  for (const b of await rests.getByRole('radio').all()) {
+    const r = await b.boundingBox();
+    assert.ok(r.x >= 0 && r.x + r.width <= width, JSON.stringify(r));
+  }
+  await rests.getByRole('radio').nth(1).click();
+  await until('notch', async () => (await state(page)).rest === 'notch');
+  if (process.env.SHOT_RESTS) { await rests.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.SHOT_RESTS}-${width}.png` }); }
 });
 
 await check('the two switches', OPEN, '/', null, async (page) => {
@@ -209,7 +236,7 @@ await check('the hotkey is another app’s: it says so, the rest works', { ...OP
 
 await check('an old Windows: the reason, and nothing to press', { ...OPEN, ORBIT_MOCK_GLASS: 'old' }, '/', null, async (page) => {
   await page.getByText('Not on this PC: the glass shell needs Windows 10 version 1903 or later').waitFor();
-  assert.equal(await page.getByRole('radio').count(), 9);
+  assert.equal(await page.getByRole('radio').count(), 10);
   assert.equal(await page.locator('[role=radio]:not([disabled])').count(), 0);
 });
 
@@ -242,4 +269,4 @@ await check('the launcher’s first report waits for the session', {}, '/#launch
 
 await browser.close();
 console.log(`${ran - failed} of ${ran} passed`);
-process.exit(failed || ran !== 13 ? 1 : 0);
+process.exit(failed || ran !== 15 ? 1 : 0);

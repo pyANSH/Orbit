@@ -180,8 +180,7 @@ func group(wins []win, pins []pin, active uintptr, flashing map[uintptr]bool, or
 		a.Windows++
 		if w.h == active {
 			a.Active = true
-		} else if flashing[w.h] {
-			a.Badge++
+		} else if flashing[w.h] { // no Badge: a number on an icon reads as so many unread messages
 			a.Flash = true
 		}
 		if i >= npins {

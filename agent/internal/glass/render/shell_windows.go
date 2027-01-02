@@ -12,7 +12,6 @@ import (
 	"math"
 	"reflect"
 	"runtime"
-	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -93,6 +92,8 @@ type Shell struct {
 	on           string        // the surface it was on last
 	offAt        time.Duration // when it left the shell last
 	edge         *edge         // a hot edge it waits at
+	dwell        dwelling      // the wait at the style's own, or at its notch
+	middleAt     spot          // where the middle button went down
 	sawClick     bool          // a button was down during that wait
 	came         came          // where the resting pointer opened the hub
 
@@ -133,7 +134,8 @@ type Shell struct {
 	pages     teller
 	leaving   []func() // actions that wait until the panels are gone from the screen
 
-	covered  bool // a window is where the style stands (core.RestClear)
+	covered  bool  // a window is where the style stands (core.RestClear), by the rule in cover
+	cover    cover // UI thread, as all of this
 	stand    core.Rect
 	covering [2]uintptr // the hooks that tell when that may change
 	byKey    bool       // brought in by a key: the pointer hasn't been on it yet
@@ -146,6 +148,8 @@ type Shell struct {
 	outdated bool
 
 	keyboard  bool     // the shell has the keyboard
+	byKeys    bool     // a key is being answered: what opens now was opened by it
+	noKeys    bool     // Windows refused it the keyboard, twice: not asked again before something else is opened or clicked
 	before    uintptr  // the window that had it
 	after     []func() // actions that wait until it is given back
 	high      uint16   // first half of a character beyond 16 bits
@@ -187,7 +191,7 @@ type surface struct {
 	calm    time.Duration // something in it moves until then
 	thumbs  map[string]thumb
 	blocked []box4 // where input takes the pointer
-	rested  bool   // style D's bead came up under the pointer, as when the hub closes: that has to leave it first
+	rested  bool   // style D's bead came up under the pointer, as when the hub closes, or somebody clicked at the notch: it has to leave first
 	fresh   bool   // restack shows its windows
 	shape   []box4 // what its region was made of, also while it is hidden
 	aside   bool   // its input window has stepped aside for the pointer
@@ -230,6 +234,7 @@ const (
 	timerStrip  // the style has stood for a moment
 	timerClicks // is a mouse button down during the wait at an edge?
 	timerMake   // the next turn of a rebuild
+	timerFront  // is the shell's window in front, now that it took the keyboard?
 	timers
 )
 
@@ -373,16 +378,25 @@ func (s *Shell) tell(change func(*core.Report)) {
 
 func (s *Shell) run(ready chan<- error) {
 	runtime.LockOSThread() // never unlocked: the thread, with all that was made on it, ends with the goroutine
+	// Whatever ends the thread, a panic or a Goexit too, the taskbar comes back, the next Open finds the place free, and whoever waits for the
+	// end hears of it, last.
 	defer close(s.done)
-	err := s.start()
-	if err == nil {
+	defer current.CompareAndSwap(s, nil)
+	runs := false
+	untilOver(func() error {
+		if err := s.start(); err != nil {
+			return err
+		}
+		runs = true
 		ready <- nil
 		s.loop()
-	}
-	s.stop(err)
-	if err != nil {
-		ready <- err
-	}
+		return nil
+	}, func(err error) {
+		s.stop(err)
+		if !runs {
+			ready <- err
+		}
+	})
 }
 
 func (s *Shell) start() (err error) {
@@ -505,17 +519,6 @@ func safely(what string, f func()) {
 		}
 	}()
 	f()
-}
-
-func asError(r any) error {
-	if e, ok := r.(error); ok {
-		var re runtime.Error
-		if errors.As(e, &re) {
-			log.Printf("glass: %v\n%s", e, debug.Stack())
-		}
-		return e
-	}
-	return fmt.Errorf("%v", r)
 }
 
 // guard runs f on the UI thread. A lost graphics device is made again; anything else that fails ends the shell,
@@ -1790,10 +1793,6 @@ const (
 	abmNew       = 0
 	abmRemove    = 1
 	abnFull      = 2
-	dwellAtEdge  = 60 * time.Millisecond  // with the first frame under 100, which feels like at once
-	dwellAtBead  = 45 * time.Millisecond  // who points at 6 px means them, and passing over them takes less
-	dwellAtSide  = 220 * time.Millisecond // a maximised window has its scroll bar there
-	dwellPassing = 90 * time.Millisecond  // another screen begins behind the edge: the pointer may be on its way there
 	stoodFor     = 200 * time.Millisecond // from then on what is between a style and its edge is the style's
 	strayFor     = 120 * time.Millisecond
 	keyStays     = 3 * time.Second // a key brought the style in: time for the pointer to get there
@@ -1806,8 +1805,7 @@ const (
 	readyIn      = 400 * time.Millisecond // of making panels before the style shows, at most: a slow PC makes the rest after it
 	warmStep     = 4 * time.Millisecond   // between two of its steps: what the user does comes first
 	warmAgain    = 20 * time.Second       // what is made ahead is brought up to date at most this often
-	coverAfter   = 120 * time.Millisecond
-	peep         = 12 // logical px of what comes over the screen's edge show at once, or its first frame would show nothing
+	peep         = 12                     // logical px of what comes over the screen's edge show at once, or its first frame would show nothing
 )
 
 // appBar registers with Explorer, which says then when an app goes full screen. It reserves nothing: no style takes

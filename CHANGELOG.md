@@ -3,6 +3,21 @@
 What changed in each Orbithread release (called Orbit up to 5.1.7). The same highlights show in the apps under **What's new**
 (`agent/web/ui/src/lib/shared/releases.json`); [docs/FEATURES.md](docs/FEATURES.md) lists everything Orbithread does.
 
+## Unreleased
+
+- **The glass shell is easier to use** (Windows, off until you choose a style):
+  - **The dock stays while there is room for it.** Settings → Glass shell → *When you are not using it* has a new choice, **When there is room**: all of
+    the shell shows while no window is in its place, else only the small handle. It is recommended, and the default for who hasn't
+    chosen yet. What you chose before stays. If you have the handle (*A notch*), pick *When there is room* there once.
+  - **A click on an app brings back the window you used last.** Click again to go on through its other windows. Win+number does the same.
+  - **Names and window previews in A and B too**, when you point at an app. Only C had them.
+  - **Middle click** on an app opens a new window, on a preview it closes that window. **The wheel** over the status changes the volume.
+  - **It doesn't come in when you only pass by.** The handle and the screen's edge wait a moment, and the shell stays a little longer when the
+    pointer slips off it.
+  - What you type right after the Win key reaches the launcher sooner.
+  - An app that wants your attention has a warm mark, no longer a number that looked like unread messages. Labels in the quick actions stay on
+    one line.
+
 ## 5.3.2
 
 - **Live calls with your AI agents.** An agent can open one call and keep it open while it works. On Android you talk or

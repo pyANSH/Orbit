@@ -125,6 +125,7 @@ func (b *builder) smallRow(s core.Surface, slack float64, upright bool) core.Sur
 		if upright {
 			n.R.X, n.R.Y = (thick-n.R.W)/2, (kid.R.Y+kid.R.H/2)*k-n.R.H/2
 		} else {
+			n.Fly = "" // pointing at it makes the whole dock come, and that one has the names
 			n.R.X, n.R.Y = (kid.R.X+kid.R.W/2)*k-n.R.W/2, (thick-n.R.H)/2
 		}
 		root.Kids = append(root.Kids, n)

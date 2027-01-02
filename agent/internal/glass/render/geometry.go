@@ -202,12 +202,104 @@ func beyond(edge string, r, mon box4) (out [3][2]int32) {
 
 const (
 	leaveAfter = 400 * time.Millisecond  // how long after the pointer has left the style goes
-	leaveSlow  = 1300 * time.Millisecond // and while the pointer is in the style's strip, on its way from one part to another
+	leaveNear  = 700 * time.Millisecond  // while it is just beside the style: a hand slips off the dock and comes back
+	leaveSlow  = 1300 * time.Millisecond // and while it is in the style's strip, on its way from one part to another
+
+	nearStyle = 24 // logical px beyond the strip that count as just beside it
 )
 
-// leaves says whether a style goes now that the pointer has been off it for since. between: the pointer is still where the
-// style stands. Not for good: with a maximised window someone may work there.
-func leaves(between bool, since time.Duration) bool { return !between || since >= leaveSlow }
+// leaves says whether a style goes now that the pointer, which is at p, has been off it for since. stand is where the style stands, at edge.
+// Not for good there either: with a maximised window someone may work in it. Beside it only the time is another one: a click there is the
+// window's.
+func leaves(edge string, stand core.Rect, p core.Point, since time.Duration) bool {
+	if stand.Contains(p) {
+		return since >= leaveSlow
+	}
+	switch edge { // towards the windows, away from the edge
+	case "top":
+		stand.H += nearStyle
+	case "bottom":
+		stand.Y, stand.H = stand.Y-nearStyle, stand.H+nearStyle
+	case "left":
+		stand.W += nearStyle
+	default:
+		return true
+	}
+	return !stand.Contains(p) || since >= leaveNear
+}
+
+// ---- the wait at an edge -------------------------------------------------------------------------------
+
+// Nothing opens for a pointer that only passes: it has to stay a moment. On the handle that is short, for who points at those few px means
+// them; on the bare edge beside it, where every throw of the mouse ends, it is longer, and the pointer has to have stopped.
+const (
+	dwellAtNotch = 80 * time.Millisecond  // the handle of styles A and C
+	dwellAtTab   = 150 * time.Millisecond // style B's: a maximised browser has its tabs under it
+	dwellAtEdge  = 150 * time.Millisecond // the bare edge
+	dwellAtHub   = 60 * time.Millisecond  // style D's edge
+	dwellAtBead  = 45 * time.Millisecond  // its bead: who points at 6 px means them, and passing over them takes less
+	dwellAtSide  = 220 * time.Millisecond // a maximised window has its scroll bar there
+	dwellPassing = 90 * time.Millisecond  // at least, where another screen begins behind the edge: the pointer may be on its way there
+
+	dwellNear = 6 // logical px along the bare edge that still count as standing
+)
+
+// waitAt is how long the pointer has to stay to call something: panel is what the edge there opens, "" the style itself; notch says that it
+// is on the handle or the bead, passes that another screen begins behind the edge.
+func waitAt(style core.Style, panel string, notch, passes bool) time.Duration {
+	wait := dwellAtEdge
+	switch {
+	case panel == core.PanelSide:
+		return dwellAtSide
+	case style == core.Hub && notch:
+		return dwellAtBead
+	case style == core.Hub:
+		wait = dwellAtHub
+	case notch && style == core.Bar:
+		wait = dwellAtTab
+	case notch:
+		wait = dwellAtNotch
+	}
+	if passes {
+		return max(wait, dwellPassing)
+	}
+	return wait
+}
+
+// spotAt is what of a calling edge the pointer is on.
+type spotAt uint8
+
+const (
+	offEdge spotAt = iota // neither, for the moment
+	onEdge                // the bare edge
+	onNotch               // the handle, also on the edge's rows
+)
+
+// dwelling is the pointer's wait at the edge of styles A to C.
+type dwelling struct {
+	edge string
+	on   spotAt
+	at   core.Point // where it began
+}
+
+// moved looks at the pointer, which is at p, in the middle of the wait, and says whether that begins anew: the pointer has gone on along the
+// bare edge, or come from that onto the handle, or left it. On the handle it may move.
+func (d *dwelling) moved(on spotAt, p core.Point) bool {
+	if on != offEdge && on == d.on && (on == onNotch || !movedAlong(d.edge, d.at, p)) {
+		return false
+	}
+	d.on, d.at = on, p
+	return true
+}
+
+// movedAlong says whether the pointer has gone on along an edge.
+func movedAlong(edge string, from, to core.Point) bool {
+	d := to.X - from.X
+	if edge == "left" || edge == "right" {
+		d = to.Y - from.Y
+	}
+	return math.Abs(d) > dwellNear
+}
 
 // ---- the Windows taskbar's strip -----------------------------------------------------------------------
 

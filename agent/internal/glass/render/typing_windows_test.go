@@ -7,8 +7,11 @@ package render
 import (
 	"runtime"
 	"slices"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
+	"unicode"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -30,6 +33,12 @@ func iconic(h uintptr) bool { r, _, _ := procIsIconic.Call(h); return r != 0 }
 // anApp opens a small window in front, on a thread of its own as another program's.
 func anApp(t *testing.T, x uintptr) uintptr {
 	t.Helper()
+	return anAppThat(t, x, func(uint32) {})
+}
+
+// anAppThat is one that tells of every message it gets, on its own thread.
+func anAppThat(t *testing.T, x uintptr, gets func(msg uint32)) uintptr {
+	t.Helper()
 	made, quit, gone := make(chan uintptr), make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(gone)
@@ -39,7 +48,13 @@ func anApp(t *testing.T, x uintptr) uintptr {
 		takeForeground(h)
 		made <- h
 		for {
-			pump()
+			for m := (winMsg{}); ; {
+				if r, _, _ := procPeekMessageW.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0, 1); r == 0 {
+					break
+				}
+				gets(m.message)
+				procDispatchMessageW.Call(uintptr(unsafe.Pointer(&m)))
+			}
 			select {
 			case <-quit:
 				procSetForegroundWindow.Call(before)
@@ -136,6 +151,99 @@ func TestKeyboardNotToMinimized(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 	if at := inFront(); at == front || at != below {
 		t.Errorf("in front is %x, not the next window %x (the minimized one is %x)", at, below, front)
+	}
+}
+
+// typeKey presses a letter's key and lets it go, as the keyboard does. Of any program: it goes to the one in front.
+func typeKey(letter rune) {
+	for _, up := range []uint32{0, 2} { // KEYEVENTF_KEYUP
+		in := struct {
+			kind, _  uint32
+			vk, scan uint16
+			flags    uint32
+			time, _  uint32
+			extra    uintptr
+			_        [8]byte
+		}{kind: 1, vk: uint16(unicode.ToUpper(letter)), flags: up}
+		procSendInput.Call(1, uintptr(unsafe.Pointer(&in)), unsafe.Sizeof(in))
+	}
+}
+
+// Who taps Win types on at once: from 30 ms after that every letter is the launcher's, and none goes to the program in front.
+func TestTypedRightAfterWin(t *testing.T) {
+	screenOn(t)
+	ownPointer(t, -9000, -9000)
+	keys := atomic.Int32{}
+	app := anAppThat(t, 40, func(msg uint32) {
+		if msg == wmKeyDown || msg == wmChar || msg == wmSysKeyDown {
+			keys.Add(1)
+		}
+	})
+	s, _ := openReal(t, core.Settings{Style: core.Float}, quietDemo())
+	eventually(t, "all is made ahead", func() (ok bool) { s.wait(func() { ok = !s.warmed.IsZero() }); return ok })
+	s.wait(func() { s.measuring-- })
+	for round := range 5 {
+		eventually(t, "the test's window is in front", func() bool { return inFront() == app })
+		if t.Failed() {
+			return // the letters would go to somebody else
+		}
+		const word, pace = "notepad", 30 * time.Millisecond // both are what this is about
+		s.post(wmKey, uintptr(core.KeyToggle))
+		time.Sleep(pace)
+		for _, r := range word {
+			typeKey(r)
+			time.Sleep(pace)
+		}
+		query := ""
+		for range 50 {
+			if s.wait(func() { query = s.desk.Query }); len(query) >= len(word) {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		if !strings.EqualFold(query, word) || keys.Load() != 0 {
+			t.Errorf("round %d: the launcher has %q, the program in front got %d messages", round, query, keys.Load())
+		}
+		keys.Store(0)
+		s.wait(func() { s.toggle(core.PanelLauncher) })
+		givenBack(t, s)
+	}
+}
+
+// Windows keeps another window in front: the shell tries once more, and then doesn't believe that it has the keyboard. An action doesn't wait for
+// it then. It tries again when a key or a click asks.
+func TestKeyboardRefused(t *testing.T) {
+	ownPointer(t, -9000, -9000)
+	was := toFront
+	t.Cleanup(func() { toFront = was })
+	takes, yes := atomic.Int32{}, atomic.Int32{} // yes: which try is granted, 0 none
+	toFront = func(uintptr) bool { return takes.Add(1) == yes.Load() }
+	s, h := openReal(t, core.Settings{Style: core.Float}, quietDemo())
+	s.wait(func() { s.measuring-- })
+	press := func() { procSendMessageW.Call(s.ctl, wmKey, uintptr(core.KeyToggle), 0) }
+	has := func() (on bool) { s.wait(func() { on = s.keyboard }); return on }
+	press()
+	eventually(t, "it gives up", func() bool { return takes.Load() == 2 && !has() })
+	s.wait(s.update)
+	time.Sleep(5 * keysAfter)
+	if n := takes.Load(); n != 2 || has() {
+		t.Errorf("refused twice, it has tried %d times, and has the keyboard: %v", n, has())
+	}
+	s.wait(func() {
+		s.act(core.Action{Kind: "app", ID: "x", Arg: "close"})
+		if len(s.after) != 0 {
+			t.Error("an action waits for a keyboard that the shell doesn't have")
+		}
+	})
+	eventually(t, "the action is done", func() bool { return len(h.all()) == 1 })
+	press() // it closes
+	takes.Store(0)
+	yes.Store(2)
+	press()
+	eventually(t, "the second try is granted", func() bool { return takes.Load() == 2 })
+	time.Sleep(2 * frontAgain)
+	if n := takes.Load(); n != 2 || !has() {
+		t.Errorf("granted at the second try: it has tried %d times, and has the keyboard: %v", n, has())
 	}
 }
 

@@ -93,9 +93,9 @@ func (s *Shell) answer(msg uint32, wp, lp uintptr) (uintptr, bool) {
 			s.guard(f)
 		}
 	case wmKey:
-		s.key(core.KeyMsg(wp), uint8(lp))
+		s.answerKey(func() { s.key(core.KeyMsg(wp), uint8(lp)) })
 	case wmHotkey:
-		s.flip()
+		s.answerKey(s.flip)
 	case wmAppBar:
 		if wp == abnFull {
 			s.timer(timerFull, 150*time.Millisecond) // Explorer's word is only a hint
@@ -224,6 +224,8 @@ func (s *Shell) onTimer(id int) {
 		s.stopEating()
 	case timerMake:
 		s.makeMore()
+	case timerFront:
+		s.lookKeyboard()
 	case timerClicks:
 		s.lookClicks()
 	case timerStrip:
@@ -269,7 +271,7 @@ func (s *Shell) watchLeave(h uintptr) {
 
 func (s *Shell) mouse(f *surface, msg uint32, wp, lp uintptr) {
 	switch msg {
-	case wmMouseMove, wmLButtonDown, wmLButtonUp, wmRButtonUp, wmMouseWheel, wmMouseHWheel:
+	case wmMouseMove, wmLButtonDown, wmLButtonUp, wmRButtonUp, wmMButtonDown, wmMButtonUp, wmMouseWheel, wmMouseHWheel:
 		s.pointer = s.at(f.input, msg, lp)
 		s.stirred(s.pointer)
 		if s.under(s.pointer)(s.stripOf(f)) {
@@ -296,6 +298,7 @@ func (s *Shell) mouse(f *surface, msg uint32, wp, lp uintptr) {
 		s.restSoon()
 	case wmMouseLeave:
 		s.isOff()
+		s.middleAt = spot{} // let go elsewhere it is no click, and nobody tells
 		s.setHover(spot{})
 		s.timer(timerLeave, leaveAfter)
 		s.restSoon()
@@ -304,6 +307,7 @@ func (s *Shell) mouse(f *surface, msg uint32, wp, lp uintptr) {
 			s.watchLeave(f.input)
 			s.inside, s.on = true, f.ID
 		}
+		s.noKeys = false // after a click Windows lets the shell take the keyboard
 		s.move(f)
 		s.press, s.pressAt = s.hover, clock()
 		s.pressed = buttonsIn(f.places, s.press.key)
@@ -359,6 +363,15 @@ func (s *Shell) mouse(f *surface, msg uint32, wp, lp uintptr) {
 		}
 	case wmRButtonUp:
 		s.menu(f)
+	case wmMButtonDown:
+		s.middleAt = s.pointedAt(f)
+	case wmMButtonUp:
+		at := s.middleAt
+		if s.middleAt = (spot{}); at == s.pointedAt(f) {
+			if a := middleClick(s.node(at)); a != nil {
+				s.act(*a)
+			}
+		}
 	case wmMouseWheel:
 		s.wheel(f, float64(int16(wp>>16))/120)
 	}
@@ -544,7 +557,7 @@ func (s *Shell) isOn(h uintptr) {
 func (s *Shell) isOff() { s.inside, s.offAt = false, clock() }
 
 func (s *Shell) leaves(at core.Point) bool {
-	return leaves(s.callsIn() && s.desk.Called && s.stand.Contains(at), clock()-s.offAt)
+	return !s.callsIn() || !s.desk.Called || leaves(styleEdge(s.set.Style), s.stand, at, clock()-s.offAt)
 }
 
 // over says whether a point is on the shell. The pointer may leave one of its windows for the next, and the two
@@ -846,14 +859,21 @@ func (s *Shell) wheel(f *surface, notches float64) {
 			if p.Node.Drag == "bright" {
 				l = st.Bright
 			}
-			// A notch down on a muted output would set a level above 0 and so end the mute: it stays as it is.
-			if l.OK && !(l.Muted && notches < 0) {
-				s.setLevel(p.Node.Drag, l.Value+notches*0.04)
+			if v, ok := turned(l, notches); ok {
+				s.setLevel(p.Node.Drag, v)
 			}
 			return
 		}
 		if s.wind(f, p.Key, math.Max(0, math.Min(scrollEnd(p.Node), s.scroll[f.ID][p.Key]-notches*64))) {
 			s.move(f)
+		}
+		return
+	}
+	if turnsVolume(f.ID, f.places, s.pointer) {
+		if v, ok := turned(s.now().Volume, notches); ok {
+			s.desk.Say = volumeLine(v) // setLevel shows it: one frame for both
+			s.timer(timerSay, sayFor)
+			s.setLevel("volume", v)
 		}
 	}
 }
@@ -900,7 +920,7 @@ func (s *Shell) atEdge(e *edge, msg uint32, wp uintptr) {
 		if s.edge != e && !e.rested && wp&0x13 == 0 {
 			s.watchClicks()
 		}
-		if s.stepAside(e.hwnd, &e.aside) {
+		if clicked, _ := s.stepAside(e.hwnd, &e.aside); clicked {
 			s.edge, e.rested = nil, true
 		}
 		if wp&0x13 != 0 { // a button is down: something is being dragged
@@ -910,17 +930,11 @@ func (s *Shell) atEdge(e *edge, msg uint32, wp uintptr) {
 		if s.edge != e && !e.rested {
 			s.pace.arrived()
 			s.edge = e
-			wait := dwellAtEdge
-			if s.passes(e.Edge.Edge, e.r) {
-				wait = dwellPassing
-			}
-			if e.Panel == core.PanelSide {
-				wait = dwellAtSide
-			}
-			if n := s.notchAt(s.cursor()); n != nil && e.Panel == "" && wait == dwellAtEdge {
-				s.edgeHeld()
+			if e.Panel == "" {
+				s.dwellAt(s.spotAt(s.cursor()))
+				s.lookRested()
 			} else {
-				s.timer(timerDwell, wait)
+				s.timer(timerDwell, waitAt(s.set.Style, e.Panel, false, s.passes(e.Edge.Edge, e.r)))
 			}
 		}
 		s.restSoon()
@@ -945,11 +959,11 @@ func (s *Shell) atEdge(e *edge, msg uint32, wp uintptr) {
 	}
 }
 
-// notchAt is the notch under a point: there the style comes at once.
-func (s *Shell) notchAt(p core.Point) *core.Node {
+// notchAt is the notch under a point.
+func (s *Shell) notchAt(p core.Point) *surface {
 	for _, f := range s.surfaces {
 		if i := hit(f.places, p); f.gone == 0 && i >= 0 && f.places[i].Node.Call {
-			return f.places[i].Node
+			return f
 		}
 	}
 	return nil
@@ -977,18 +991,30 @@ func (s *Shell) edgeHeld() {
 
 // ---- the keyboard --------------------------------------------------------------------------------------
 
-const keysAfter = 16 * time.Millisecond
-
 // grabKeyboard takes the keyboard while a panel is open that someone opened on purpose, and gives it back. Both after the first frame:
 // making a window the active one takes Windows longer than all that the frame needs.
 func (s *Shell) grabKeyboard() {
 	want := s.wantsKeyboard()
+	s.noKeys = s.noKeys && want && !s.byKeys
 	switch {
 	case want == s.keyboard:
 		s.stopTimer(timerKeys)
 		s.actNow() // a panel is open again: the keyboard stays
-	case s.alarms.at[timerKeys] == 0:
-		s.timer(timerKeys, keysAfter)
+	case want && s.noKeys:
+	case want:
+		s.timerBy(timerKeys, keysWait(s.byKeys, s.desk.Open))
+	default:
+		s.timerBy(timerKeys, keysAfter)
+	}
+}
+
+// answerKey does what a key asks for. The frame goes to the compositor by a message that this thread gets after the turn, so a short wait for the
+// keyboard is counted from the turn's end: that message is first.
+func (s *Shell) answerKey(do func()) {
+	s.byKeys = true
+	defer func() { s.byKeys = false }()
+	if do(); s.alarms.at[timerKeys] != 0 && s.wantsKeyboard() && keysWait(true, s.desk.Open) == keysSoon {
+		s.timer(timerKeys, keysSoon)
 	}
 }
 
@@ -1009,13 +1035,31 @@ func (s *Shell) takeKeyboard() {
 		s.before = uintptr(windows.GetForegroundWindow())
 		s.keyboard = true
 		defer s.pace.Enter(s.pace.Enter(core.PhaseKeyboard))
-		toFront(s.ctl)
+		if !toFront(s.ctl) {
+			s.timer(timerFront, frontAgain)
+		}
 	}
+}
+
+// lookKeyboard is the second try, when Windows left another window in front at the first. Refused again, the shell doesn't believe that it has
+// the keyboard: an action doesn't wait for it to be given back then.
+func (s *Shell) lookKeyboard() {
+	if !s.keyboard {
+		return
+	}
+	defer s.pace.Enter(s.pace.Enter(core.PhaseKeyboard))
+	if toFront(s.ctl) {
+		return
+	}
+	s.lostKeyboard()
+	s.before, s.noKeys = 0, true
+	s.actNow()
 }
 
 // lostKeyboard: another window has it now.
 func (s *Shell) lostKeyboard() {
 	s.keyboard = false
+	s.stopTimer(timerFront)
 	procShowWindow.Call(s.ctl, 0)
 }
 
@@ -1025,6 +1069,7 @@ func (s *Shell) giveBack() {
 		return
 	}
 	s.keyboard = false
+	s.stopTimer(timerFront)
 	defer s.pace.Enter(s.pace.Enter(core.PhaseKeyboard))
 	if s.before != 0 && uintptr(windows.GetForegroundWindow()) == s.ctl {
 		ok, _, _ := procIsWindow.Call(s.before)

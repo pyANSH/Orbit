@@ -113,6 +113,7 @@ func TestPace(t *testing.T) {
 // that TestLoad would take for the shell's.
 func TestFramesAgainstCapture(t *testing.T) {
 	screenOn(t)
+	drawnByCard(t)
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	defer procSetThreadDpiContext.Call(must1(procSetThreadDpiContext.Call(^uintptr(3))))

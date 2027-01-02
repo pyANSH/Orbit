@@ -8999,7 +8999,7 @@ paired devices get 403.
 `GET /api/app/glass` answers
 
 ```json
-{"supported": true, "style": "float", "rest": "notch", "hideTaskbar": true, "light": false, "takeKeys": true, "running": true,
+{"supported": true, "style": "float", "rest": "clear", "hideTaskbar": true, "light": false, "takeKeys": true, "running": true,
  "hotkey": "Ctrl+Alt+Shift+H", "notices": "allowed",
  "speed": {"openings": 12, "opensInMs": 262, "missedPercent": 0.4, "stuttered": 0, "slow": false, "glass": "blur", "glassWhy": "0 of the last 5 openings stuttered"}}
 ```
@@ -9008,7 +9008,7 @@ paired devices get 403.
 | --- | --- |
 | `supported`, `reason` | `false` with why: not Windows, a Windows before 10 version 1903, the ARM64 program, the demo or `--dry-run`. |
 | `style` | `off` \| `float` \| `bar` \| `rail` \| `hub`. |
-| `rest` | What shows while nobody uses it: `notch` (a small handle at the edge of `float`, `bar` and `rail`, the default) \| `small` (a small form of them, which grows when the pointer is on it) \| `always` (the whole style, over the windows) \| `none` (nothing: the edge where the handle would be, the shortcut and Win bring it in) \| `clear` (the whole style while no window is where it stands, else the handle; the dashboard doesn't offer it). `hub` has only its bead, which `none` hides too. None takes room from the windows. The handle, the bead and the hot edges only notice the pointer: clicks and the wheel there go to the window below. The small form takes clicks itself. |
+| `rest` | What shows while nobody uses it: `clear` (the whole style while no window is where it stands, else the handle; the default) \| `notch` (a small handle at the edge of `float`, `bar` and `rail`, also on an empty desktop) \| `small` (a small form of them, which grows when the pointer is on it) \| `always` (the whole style, over the windows) \| `none` (nothing: the edge where the handle would be, the shortcut and Win bring it in). `hub` has only its bead, which `none` hides too. None takes room from the windows. The handle, the bead and the hot edges only notice the pointer: clicks and the wheel there go to the window below. The small form takes clicks itself. |
 | `hideTaskbar` | Windows' taskbar is hidden while the shell runs. Default `true`. |
 | `light` | Lighter glass: a tint without blur and without the light under the pointer. Default `false`. |
 | `takeKeys` | The shell takes a lone Win (the launcher, or the hub), Win+A (quick actions), Win+N (notifications), Win+Tab (the overview), Win+1 to 9 and 0 of the row above the letters (the first ten apps in the dock's order, as Windows' taskbar does; with Shift a new instance) and, in `hub`, Alt+Tab. Each is taken whole: press, repeats and release. Every other combination, also these with Ctrl or Alt, or Win+A, N or Tab with Shift, stays Windows'. While Win is held alone for about a third of a second the dock shows the numbers. Nothing is taken over a full-screen app, nor while no style is chosen. Default `true`. |
@@ -9035,8 +9035,8 @@ program's icon, neither in its pages nor on its switches (those say only *Connec
 The shell's *Ask an agent* opens the quick launcher (23.4) with what was typed: the next `POST /api/voice/key/now`
 `{"op":"shown"}` (49.20) of an unlocked launcher page within 15 s has it as `query`, once.
 
-The config holds `"glassShell": {"style": "off", "rest": "notch", "hideTaskbar": true, "light": false, "takeKeys": true}`. It is never synced. A style this
-version doesn't know is read as `off`, such a rest as `notch`. The settings file (59) has `glassShell.style`, `glassShell.rest`, `glassShell.hideTaskbar`, `glassShell.light` and
+The config holds `"glassShell": {"style": "off", "rest": "clear", "hideTaskbar": true, "light": false, "takeKeys": true}`. It is never synced. A style this
+version doesn't know is read as `off`, such a rest as `notch`. A missing `rest` is `clear`; a saved one is never changed. The settings file (59) has `glassShell.style`, `glassShell.rest`, `glassShell.hideTaskbar`, `glassShell.light` and
 `glassShell.takeKeys` on a PC that supports it. A file can turn `takeKeys` off but not on again, since it reads the keyboard. Where it was never turned off, a style chosen by a file brings it along.
 
 ## 71. Live calls

@@ -83,6 +83,7 @@ func TestNotchLive(t *testing.T) {
 	monitorAt = func(int32, int32) bool { return false } // no screen behind the edge (TestPassingNotch has one)
 	for style, all := range map[core.Style][]string{core.Float: {"dock", "notch", "search", "tray"}, core.Bar: {"bar", "island", "notch", "tray"}, core.Rail: {"notch", "rail"}} {
 		t.Run(string(style), func(t *testing.T) {
+			p := ownPointer(t, -9000, -9000)
 			s, _ := openReal(t, core.Settings{Style: style}, quietDemo())
 			if got := s.names(); !slices.Equal(got, []string{"notch"}) {
 				t.Fatalf("at rest: %v", got)
@@ -90,6 +91,7 @@ func TestNotchLive(t *testing.T) {
 			pointerAway(t, s)
 			touch := func(buttons uintptr) {
 				h, x, y := whereIs(t, s, "notch")
+				s.wait(func() { r := s.surfaces["notch"].blocked[0]; p.put((r.l+r.r)/2, (r.t+r.b)/2) })
 				procSendMessageW.Call(h, wmMouseMove, buttons, uintptr(uint32(uint16(x))|uint32(uint16(y))<<16))
 			}
 			touch(1)
@@ -97,10 +99,9 @@ func TestNotchLive(t *testing.T) {
 				t.Errorf("something dragged past it brings %v", got)
 			}
 			touch(0)
-			if got := s.names(); !slices.Equal(got, all) {
-				t.Fatalf("the pointer on the notch brings %v", got)
-			}
-			// The real pointer isn't there, and Windows says so: it goes, once, and stays away.
+			eventually(t, "the pointer on the notch brings it", func() bool { return slices.Equal(s.names(), all) })
+			// The pointer leaves: it goes, once, and stays away.
+			p.put(-9000, -9000)
 			from := time.Now()
 			eventually(t, "back to the notch", func() bool { return len(s.names()) == 1 })
 			if d := time.Since(from); d < leaveAfter/2 || d > 2*leaveAfter {
@@ -340,7 +341,7 @@ func TestRestNoneLive(t *testing.T) {
 			})
 			x, y := (e.l+e.r)/2, (e.t+e.b)/2
 			procSetCursorPos.Call(uintptr(x), uintptr(y))
-			time.Sleep(dwellAtEdge / 3)
+			time.Sleep(dwellAtHub / 3)
 			away()
 			time.Sleep(3 * dwellAtEdge)
 			if !nothing() {
@@ -419,6 +420,15 @@ func TestRestLive(t *testing.T) {
 	if n := len(s.names()); n != 1 {
 		t.Errorf("clear, a window there: %d surfaces", n)
 	}
+	from := clock()
+	look(false)
+	if n := len(s.names()); n != 1 {
+		t.Errorf("clear, the window has only just gone: %d surfaces", n)
+	}
+	eventually(t, "clear, the window is gone", func() bool { return len(s.names()) == 4 })
+	if d := clock() - from; d < clearFor {
+		t.Errorf("it comes back after %v", d)
+	}
 	s.Set(core.Settings{Style: core.Float, Rest: core.RestAlways})
 	if got := s.names(); !slices.Equal(got, []string{"dock", "search", "tray"}) {
 		t.Errorf("always: %v", got)
@@ -444,6 +454,82 @@ func TestCoveredBy(t *testing.T) {
 	}
 	if coveredBy(box4{-30000, -30000, -29000, -29000}) {
 		t.Error("something covers a place that is on no screen")
+	}
+	// A window that can be dragged larger has a border that nobody sees, and it doesn't count.
+	h, _, _ := procCreateWindowExW.Call(wsExNoActivate, uintptr(unsafe.Pointer(wide("Static"))), 0, wsCaption|wsThickFrame, 300, 300, 400, 300, 0, 0, 0, 0)
+	defer procDestroyWindow.Call(h)
+	procShowWindow.Call(h, 4)
+	eventually(t, "its border doesn't count", func() bool {
+		pump()
+		all, seen := windowRect(h), seenRect(h)
+		return !seen.empty() && seen.l >= all.l && seen.r <= all.r && seen.b < all.b
+	})
+}
+
+// A window comes under the style while somebody uses it: it stays where it is, without a movement, so that the next click on an app's icon is
+// one on the icon. With the pointer it goes.
+func TestCoveredWhileUsed(t *testing.T) {
+	was := coveredBy
+	defer func() { coveredBy = was }()
+	over := false // UI thread only
+	coveredBy = func(box4) bool { return over }
+	for _, style := range []core.Style{core.Float, core.Bar, core.Rail} {
+		t.Run(string(style), func(t *testing.T) {
+			p := ownPointer(t, -9000, -9000)
+			over = false // the last shell has closed
+			s, h := openReal(t, core.Settings{Style: style, Rest: core.RestClear}, quietDemo())
+			parts := func() []string { // the style's: the icon under the pointer may show its name meanwhile
+				return slices.DeleteFunc(s.names(), func(id string) bool { return id == core.PanelFly })
+			}
+			eventually(t, "it stands", func() (ok bool) {
+				s.wait(func() { ok = !s.covered && !s.moves() && !s.warmed.IsZero() })
+				return ok
+			})
+			whole := parts()
+			click := func() {
+				in, x, y := s.middle(t, "app:"+quietDemo().Apps[0].ID)
+				p.put(x, y)
+				send(in, x, y, wmMouseMove, wmLButtonDown, wmLButtonUp)
+			}
+			s.wait(click)
+			eventually(t, "the first click is done, and all stands", func() (ok bool) {
+				s.wait(func() { ok = len(h.all()) == 1 && !s.moves() })
+				return ok
+			})
+			s.wait(func() {
+				over = true // the app's window
+				s.pace.act = nil
+				s.checkCover()
+				if !s.covered || !s.desk.Called || s.pace.act != nil {
+					t.Errorf("covered %v, called in %v, seen as a movement %v", s.covered, s.desk.Called, s.pace.act != nil)
+				}
+				for id, f := range s.surfaces {
+					if id != core.PanelFly && (f.gone != 0 || !f.st.top.pos.rest || !f.st.top.zoom.rest) {
+						t.Errorf("%s moves", id)
+					}
+				}
+				click()
+			})
+			if got := parts(); !slices.Equal(got, whole) {
+				t.Errorf("under the pointer there is %v, not %v", got, whole)
+			}
+			eventually(t, "the second click reaches the icon", func() bool { return len(h.all()) == 2 })
+			p.put(-9000, -9000)
+			eventually(t, "it goes with the pointer", func() bool { return slices.Equal(s.names(), []string{"notch"}) })
+
+			// Nobody is there: it gives way at once.
+			s.wait(func() { over = false; s.checkCover() })
+			eventually(t, "it is back", func() bool { return slices.Equal(parts(), whole) })
+			s.wait(func() {
+				over = true
+				if s.checkCover(); s.desk.Called {
+					t.Error("it stays over the window for nobody")
+				}
+			})
+			if got := s.names(); !slices.Equal(got, []string{"notch"}) {
+				t.Errorf("under a window it shows %v", got)
+			}
+		})
 	}
 }
 
@@ -495,7 +581,8 @@ func TestMadeAhead(t *testing.T) {
 		time.Sleep(time.Second)
 		s.wait(func() {
 			if s.surfaces[core.PanelLauncher] != nil || s.parked[core.PanelLauncher] == nil {
-				t.Fatal("the closed launcher isn't kept")
+				t.Error("the closed launcher isn't kept")
+				return
 			}
 			s.toggle(core.PanelLauncher)
 			if s.surfaces[core.PanelLauncher].hwnd != hwnd {
@@ -727,10 +814,12 @@ func regionOf(h uintptr) string {
 // What comes over the screen's edge shows in its first frame, not in the second.
 func TestPeep(t *testing.T) {
 	s, _ := openReal(t, core.Settings{Style: core.Rail}, quietDemo())
+	still := false
+	s.wait(func() { still = s.env.still || s.k.jump })
+	if still {
+		t.Skip("nothing moves")
+	}
 	s.wait(func() {
-		if s.env.still || s.k.jump {
-			t.Skip("nothing moves")
-		}
 		s.toggle(core.PanelSide)
 		side := s.surfaces[core.PanelSide]
 		if x, end := side.st.top.pos.x.From, s.px(s.env.screen().W); x > end-1 {
@@ -800,13 +889,13 @@ func previewsFollow(t *testing.T, noMotion bool) {
 	}
 	for round := range rounds {
 		s.do(func() { s.toggle(core.PanelHub) })
-		moving, shown, full := 0, 0, false
+		moving, shown, full, gone, early := 0, 0, false, false, ""
 		for from := clock(); clock()-from < 700*time.Millisecond; time.Sleep(3 * time.Millisecond) {
 			pump() // our window lives on this thread
 			s.wait(func() {
 				f := s.surfaces[core.PanelHub]
-				if f == nil {
-					t.Fatal("no hub")
+				if gone = f == nil; gone {
+					return
 				}
 				still := f.rests() <= clock()
 				if !still {
@@ -815,11 +904,14 @@ func previewsFollow(t *testing.T, noMotion bool) {
 				for k, th := range f.thumbs {
 					shown++
 					if p := s.place(spot{core.PanelHub, k}); !still || p == nil || th.at != s.inWindow(p.r) {
-						t.Fatalf("a preview at %v while its panel moves (still %v)", th.at, still)
+						early = fmt.Sprintf("a preview at %v while its panel moves (still %v)", th.at, still)
 					}
 				}
 				full = len(f.thumbs) == 2
 			})
+			if gone || early != "" {
+				t.Fatalf("no hub: %v. %s", gone, early)
+			}
 		}
 		if moving < 3 || shown == 0 || !full {
 			t.Errorf("round %d: %d looks while it moved, %d previews seen, both at the end: %v", round, moving, shown, full)
@@ -980,7 +1072,7 @@ func TestHubWholeInTime(t *testing.T) {
 		s.wait(func() {
 			f := s.parked[core.PanelHub]
 			if f == nil {
-				t.Fatal("the hub isn't there yet")
+				return
 			}
 			for _, p := range layout(f.Surface, f.st.items, nil) {
 				if p.Node.Kind == core.Thumb && row == (box4{}) {
@@ -989,6 +1081,9 @@ func TestHubWholeInTime(t *testing.T) {
 				}
 			}
 		})
+		if row == (box4{}) {
+			t.Fatal("the hub with its pictures isn't there yet")
+		}
 		type look struct {
 			at  time.Duration
 			img *image.RGBA

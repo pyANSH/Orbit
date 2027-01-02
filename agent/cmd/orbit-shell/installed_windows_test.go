@@ -37,7 +37,6 @@ import (
 var (
 	procCursorSet = user32.NewProc("SetCursorPos")
 	procThreadPid = user32.NewProc("GetWindowThreadProcessId")
-	procDpiOf     = windows.NewLazySystemDLL("shcore.dll").NewProc("GetDpiForMonitor")
 	procTimes     = kernel32.NewProc("GetProcessTimes")
 	procMemory    = windows.NewLazySystemDLL("psapi.dll").NewProc("GetProcessMemoryInfo")
 )
@@ -470,10 +469,7 @@ func TestInstalled(t *testing.T) {
 		t.Fatalf("the style is %q before the test, not off", p.was)
 	}
 	mon, _ := primary()
-	h, _, _ := procMonitorFrom.Call(0, 1)
-	var dpi, dy uint32
-	procDpiOf.Call(h, 0, uintptr(unsafe.Pointer(&dpi)), uintptr(unsafe.Pointer(&dy)))
-	scale := float64(dpi) / 96
+	scale := scaleNow()
 	before := look()
 	var pointer struct{ x, y int32 }
 	procCursorPos.Call(uintptr(unsafe.Pointer(&pointer)))
@@ -620,12 +616,8 @@ func TestInstalled(t *testing.T) {
 			// "quick, little bouncy, 0.5 s or under": from the pointer's arrival, with the wait at the bead and, in the hub, the
 			// windows' previews.
 			slices.Sort(rests)
-			// Of the first frame each one counts. What the pointer waits on purpose before the style comes is the design's: at style D's bead,
-			// which one passes on the way to the edge, and at a notch with another screen behind it.
-			wait := time.Duration(0)
-			if s == "hub" || s == "bar" && screenAt(x, n.t-1) || s == "float" && screenAt(x, n.b) || s == "rail" && screenAt(n.l-1, y) {
-				wait = waitAtNotch
-			}
+			// Of the first frame each one counts. What the pointer waits on purpose before the style comes is the design's.
+			wait := waitAtNotch(core.Style(s), s == "bar" && screenAt(x, n.t-1) || s == "float" && screenAt(x, n.b) || s == "rail" && screenAt(n.l-1, y))
 			if limit := wait + core.MaxFirstFrame; slices.Max(firsts) > limit {
 				t.Errorf("%s: the first frame comes up to %v after the pointer, at most %v: %v of waiting on purpose and %v", s, slices.Max(firsts), limit, wait, core.MaxFirstFrame)
 			}
@@ -697,8 +689,6 @@ func notTabs(l []rect, mon rect, scale float64) string {
 	}
 	return ""
 }
-
-const waitAtNotch = 45 * time.Millisecond // render's dwellAtBead
 
 // screenAt says whether a screen shows that point.
 func screenAt(x, y int32) bool {

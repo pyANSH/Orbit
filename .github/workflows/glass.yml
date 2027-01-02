@@ -25,8 +25,10 @@ jobs:
       matrix:
         include:
           - { name: Pictures, run: '.\orbit-shell.exe -shot out\shots' }
+          - { name: 'Pictures, room', run: '.\orbit-shell.exe -shot out\shots -rest clear' }
           - { name: Film, run: '.\orbit-shell.exe -tour out\tour' }
           - { name: Styles, run: '.\orbit-shell.exe -check styles' }
+          - { name: 'Styles, room', run: '.\orbit-shell.exe -check styles -rest clear' }
           - { name: Taskbar, run: '.\orbit-shell.exe -check taskbar' }
           - { name: Idle, run: '.\orbit-shell.exe -check idle' }
           - { name: Frames, run: '.\orbit-shell.exe -check frames' }
@@ -45,6 +47,108 @@ jobs:
           cache-dependency-path: agent/go.sum
       - name: Build
         run: go build -o orbit-shell.exe ./cmd/orbit-shell
+      # GitHub's desktop comes without animations, and the shell then shows fades alone. Its screen is 1024x768.
+      - name: The desktop as people have it
+        shell: pwsh
+        run: |
+          Add-Type -IgnoreWarnings -TypeDefinition @'
+          using System;
+          using System.Collections.Generic;
+          using System.Runtime.InteropServices;
+          using System.Text;
+
+          public static class Desk {
+              [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+              struct Mode { // DEVMODEW, as a display has it
+                  [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Device;
+                  public ushort Spec, Driver, Size, Extra;
+                  public uint Fields;
+                  public int X, Y;
+                  public uint Turned, Fixed;
+                  public short Color, Duplex, YResolution, TTOption, Collate;
+                  [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Form;
+                  public ushort LogPixels;
+                  public uint Bits, Width, Height, Flags, Hz, ICMMethod, ICMIntent, Media, Dither, R1, R2, PanWidth, PanHeight;
+              }
+              [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+              struct Device { // DISPLAY_DEVICEW
+                  public uint Size;
+                  [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name;
+                  [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string About;
+                  public uint Flags;
+                  [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Id;
+                  [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Key;
+              }
+              delegate bool Each(IntPtr window, IntPtr arg);
+
+              [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)] static extern bool Set(uint what, uint a, IntPtr value, uint how);
+              [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)] static extern bool Get(uint what, uint a, out int value, uint how);
+              [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplayDevicesW(string of, uint i, ref Device d, uint flags);
+              [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettingsW(string of, int i, ref Mode m);
+              [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsExW(string of, ref Mode m, IntPtr window, uint flags, IntPtr arg);
+              [DllImport("user32.dll")] static extern bool EnumWindows(Each f, IntPtr arg);
+              [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+              [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+              [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int how);
+              [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr h, int what);
+              [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder name, int size);
+
+              public static bool Animate() {
+                  if (!Set(0x1043, 0, (IntPtr)1, 3)) return false; // SPI_SETCLIENTAREAANIMATION, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE
+                  int on;
+                  return Get(0x1042, 0, out on, 0) && on != 0;     // SPI_GETCLIENTAREAANIMATION
+              }
+
+              // The same name as the shell's record has (core.Around.Draws): -check frames goes by it.
+              public static string Adapter() {
+                  var d = new Device();
+                  d.Size = (uint)Marshal.SizeOf(d);
+                  for (uint i = 0; EnumDisplayDevicesW(null, i, ref d, 0); i++)
+                      if ((d.Flags & 5) == 5) return d.About; // attached, primary
+                  return "";
+              }
+
+              public static string Resize(uint width, uint height) {
+                  var sizes = new List<string>();
+                  var m = new Mode();
+                  var want = new Mode();
+                  m.Size = (ushort)Marshal.SizeOf(m);
+                  for (int i = 0; EnumDisplaySettingsW(null, i, ref m); i++) {
+                      string size = m.Width + "x" + m.Height;
+                      if (!sizes.Contains(size)) sizes.Add(size);
+                      if (m.Width == width && m.Height == height && m.Bits == 32) want = m;
+                  }
+                  string all = "the driver lists " + string.Join(", ", sizes);
+                  if (want.Width == 0) return width + "x" + height + " isn't there: " + all;
+                  int got = ChangeDisplaySettingsExW(null, ref want, IntPtr.Zero, 1, IntPtr.Zero); // CDS_UPDATEREGISTRY
+                  return width + "x" + height + (got == 0 ? " is set" : " is refused (" + got + ")") + ": " + all;
+              }
+
+              // The runner's own console reaches into the place of styles A and C.
+              public static string Minimise() {
+                  var done = new List<string>();
+                  EnumWindows((h, _) => {
+                      const int style = -16, canMinimise = 0x20000;
+                      if (IsWindowVisible(h) && !IsIconic(h) && (GetWindowLongW(h, style) & canMinimise) != 0) {
+                          var name = new StringBuilder(128);
+                          GetClassNameW(h, name, name.Capacity);
+                          ShowWindow(h, 6); // SW_MINIMIZE
+                          done.Add(name + (IsIconic(h) ? "" : " (it stays)"));
+                      }
+                      return true;
+                  }, IntPtr.Zero);
+                  return string.Join(", ", done);
+              }
+          }
+          '@
+          if (-not [Desk]::Animate()) { Write-Error "Windows' animation effects are off: the shell would show fades alone"; exit 1 }
+          "animation effects are on"
+          "the desktop is drawn by '$([Desk]::Adapter())'; adapters: $((Get-CimInstance Win32_VideoController).Name -join ', ')"
+          [Desk]::Resize(1920, 1080)
+          if ($env:RUN -like '*-rest clear*') { "minimised: $([Desk]::Minimise())" }
+          exit 0
+        env:
+          RUN: ${{ matrix.run }}
       - name: A wallpaper, and the screen
         shell: pwsh
         run: |
@@ -62,7 +166,13 @@ jobs:
         shell: pwsh
         run: |
           ${{ matrix.run }} 2>&1 | Tee-Object out\log.txt
-          exit $LASTEXITCODE
+          $code = $LASTEXITCODE
+          # One test that leaves its shell open makes every later one fail or skip, and says nothing of those.
+          if ('${{ matrix.name }}' -eq 'Render tests' -and (Select-String -Path out\log.txt -SimpleMatch 'the shell is open already' -Quiet)) {
+            "a test left its shell open: the ones after it had none"
+            if ($code -eq 0) { $code = 1 }
+          }
+          exit $code
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

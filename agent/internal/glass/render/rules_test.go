@@ -527,13 +527,30 @@ func TestTypedTextStays(t *testing.T) {
 
 // Between two parts of the style the pointer has time, but not for ever.
 func TestGapKeepsStyle(t *testing.T) {
+	bottom, top, left := core.Rect{Y: 990, W: 1920, H: 90}, core.Rect{W: 1920, H: 40}, core.Rect{W: 90, H: 1080}
 	for _, c := range []struct {
-		between bool
-		since   time.Duration
-		goes    bool
-	}{{true, 500 * ms, false}, {true, 1200 * ms, false}, {true, 1300 * ms, true}, {false, 400 * ms, true}} {
-		if got := leaves(c.between, c.since); got != c.goes {
-			t.Errorf("%+v: goes %v", c, got)
+		what  string
+		edge  string
+		stand core.Rect
+		at    core.Point
+		stays time.Duration // it goes from then on
+	}{
+		{"between two parts", "bottom", bottom, core.Point{X: 500, Y: 1040}, 1300 * ms},
+		{"just above it", "bottom", bottom, core.Point{X: 500, Y: 989}, 700 * ms},
+		{"24 px above it", "bottom", bottom, core.Point{X: 500, Y: 966}, 700 * ms},
+		{"farther", "bottom", bottom, core.Point{X: 500, Y: 965}, 400 * ms},
+		{"on another screen", "bottom", bottom, core.Point{X: -5, Y: 980}, 400 * ms},
+		{"B, between two tabs", "top", top, core.Point{X: 500, Y: 20}, 1300 * ms},
+		{"B, just below", "top", top, core.Point{X: 500, Y: 63}, 700 * ms},
+		{"B, farther", "top", top, core.Point{X: 500, Y: 64}, 400 * ms},
+		{"C, beside the rail", "left", left, core.Point{X: 113, Y: 500}, 700 * ms},
+		{"C, farther", "left", left, core.Point{X: 114, Y: 500}, 400 * ms},
+		{"D has no strip", "", core.Rect{}, core.Point{X: 5, Y: 5}, 400 * ms},
+	} {
+		for since := leaveAfter; since <= 2*time.Second; since += 50 * ms { // nobody asks before
+			if got := leaves(c.edge, c.stand, c.at, since); got != (since >= c.stays) {
+				t.Errorf("%s, after %v: goes %v", c.what, since, got)
+			}
 		}
 	}
 	// 485 px from the dock to the search capsule: that is what has to count as between.

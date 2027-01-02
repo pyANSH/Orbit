@@ -36,11 +36,11 @@ var (
 func (f *surface) hovers() bool { return f.Root != nil && f.Root.Call }
 
 // stepAside takes an input window out of the pointer's way. A click that came while this thread was busy waits in its queue
-// already and would be lost with the window: it is passed on. true: there was one.
-func (s *Shell) stepAside(h uintptr, aside *bool) (clicked bool) {
+// already and would be lost with the window: it is passed on. clicked: there was one, or the wheel; tap: the left button was among them.
+func (s *Shell) stepAside(h uintptr, aside *bool) (clicked, tap bool) {
 	s.timer(timerAside, asideFor)
 	if *aside {
-		return false
+		return false, false
 	}
 	*aside = true
 	var waiting []winMsg
@@ -55,10 +55,10 @@ func (s *Shell) stepAside(h uintptr, aside *bool) (clicked bool) {
 	for _, m := range waiting {
 		if presses(m.message) {
 			passOn(m.message, m.wparam)
-			clicked = true
+			clicked, tap = true, tap || m.message == wmLButtonDown
 		}
 	}
-	return clicked
+	return clicked, tap
 }
 
 func (s *Shell) isAside(h uintptr) bool {
@@ -121,20 +121,25 @@ func (s *Shell) lookAside() {
 	s.timer(timerAside, asideFor)
 }
 
-// atNotch is the pointer on the notch: the style comes at once. A finger has no other way to call it than a tap. Style D's
-// bead waits a moment as the edge below it does: the hub covers the screen, and the way to the edge leads over the bead.
+// atNotch is the pointer on the notch or style D's bead. A tap calls at once, for a finger has no other way; the pointer alone has to stay a
+// moment: it may only be passing.
 func (s *Shell) atNotch(f *surface, msg uint32, wp, lp uintptr) {
 	switch msg {
 	case wmMouseMove:
 		s.pointer = s.at(f.input, msg, lp)
-		if !f.rested { // the next click on it calls the hub again, and only this window can tell
-			s.stepAside(f.input, &f.aside)
+		clicked, tap := false, false
+		if !f.rested { // else the next click on it calls again, and only this window can tell
+			clicked, tap = s.stepAside(f.input, &f.aside)
 		}
 		s.inside, s.on = true, f.ID
 		s.move(f)
 		s.restSoon()
-		if wp&0x13 == 0 && !f.rested { // nothing is being dragged past it
-			s.called(f, false)
+		switch {
+		case f.rested || !tap && wp&0x13 != 0: // or something is being dragged past it
+		case clicked && !tap && s.hasNotch(): // another button or the wheel came with it: meant for the window below
+			f.rested = true
+		default:
+			s.called(f, tap)
 		}
 	case wmMouseLeave:
 		s.leftNotch(f)
@@ -151,21 +156,103 @@ func (s *Shell) atNotch(f *surface, msg uint32, wp, lp uintptr) {
 	}
 }
 
-// called is the pointer on the notch or the bead. Where another screen begins behind the notch the pointer may only be passing, so it has to
-// stay a moment; tap: that was a click.
+// called is the pointer on the notch or the bead; tap: that was a click. The bead waits after that too: the hub would catch what is passed on.
 func (s *Shell) called(f *surface, tap bool) {
 	s.pace.arrived()
-	// Also after a click on the bead: the hub would catch what is passed on. And not dwellPassing at the notch: who points at those few px
-	// means them, or is through them sooner.
-	if s.hasNotch() {
-		if tap || len(f.blocked) == 0 || !s.passes(styleEdge(s.set.Style), f.blocked[0]) {
-			s.callIn(false)
-			return
+	s.edge = nil // it came from there
+	if !s.hasNotch() {
+		s.watchClicks()
+		s.timer(timerDwell, waitAt(s.set.Style, core.PanelHub, true, false))
+		return
+	}
+	if tap || s.desk.Called && !s.desk.Hidden {
+		s.stopTimer(timerDwell)
+		s.callIn(false)
+		return
+	}
+	s.watchClicks()
+	s.dwellAt(onNotch)
+}
+
+// edgeAside says whether the style's notch or its edge has stepped aside.
+func (s *Shell) edgeAside() bool {
+	for _, f := range s.surfaces {
+		if f.aside && f.hovers() && f.gone == 0 {
+			return true
 		}
 	}
-	s.edge = nil // it came from there
-	s.watchClicks()
-	s.timer(timerDwell, dwellAtBead)
+	return slices.ContainsFunc(s.edges, func(e *edge) bool { return e.aside && e.Panel == "" })
+}
+
+// dwellAt begins the wait for the style, with the pointer on its notch or on the edge beside it.
+func (s *Shell) dwellAt(on spotAt) {
+	at, edge := s.cursor(), styleEdge(s.set.Style)
+	s.dwell = dwelling{edge, on, at}
+	r := box4{}
+	if f := s.notchAt(at); f != nil && len(f.blocked) > 0 {
+		r = f.blocked[0]
+	} else if s.edge != nil {
+		r = s.edge.r
+	}
+	s.timer(timerDwell, waitAt(s.set.Style, "", on == onNotch, !r.empty() && s.passes(edge, r)))
+}
+
+// spotAt is what of the style's edge has a point.
+func (s *Shell) spotAt(p core.Point) spotAt {
+	if s.notchAt(p) != nil {
+		return onNotch
+	}
+	if s.edgeAt(p) != nil {
+		return onEdge
+	}
+	return offEdge
+}
+
+// edgeAt is the style's own hot edge under a point, if it waits for one.
+func (s *Shell) edgeAt(p core.Point) *edge {
+	in := s.under(p)
+	for _, e := range s.edges {
+		if e.Panel == "" && !e.rested && in(e.r) {
+			return e
+		}
+	}
+	return nil
+}
+
+// lookRested ends a wait on a notch that somebody has clicked at.
+func (s *Shell) lookRested() bool {
+	f := s.notchAt(s.cursor())
+	if f == nil || !f.rested {
+		return false
+	}
+	s.stopTimer(timerDwell)
+	s.edge = nil
+	s.restThere()
+	return true
+}
+
+// lookDwell has the wait begin anew when the pointer has gone on. It is looked for: the windows at the edge have stepped aside, and hear of no
+// move. One that is off the edge is waited for as well, until lookAside brings those windows back: if it came again before that nobody would
+// tell.
+func (s *Shell) lookDwell() {
+	if !s.hasNotch() || s.edge != nil && s.edge.Panel != "" || s.lookRested() {
+		return
+	}
+	at := s.cursor()
+	on := s.spotAt(at)
+	if on == offEdge && !s.edgeAside() {
+		s.stopTimer(timerDwell)
+		s.edge = nil
+		return
+	}
+	if !s.dwell.moved(on, at) {
+		return
+	}
+	if on == onEdge { // along it from the notch: no window tells of that
+		s.edge = s.edgeAt(at)
+	}
+	s.pace.at = s.pace.from // the style is called from now on
+	s.dwellAt(on)
 }
 
 // passes says whether another screen begins behind an edge, at r of it.
@@ -178,15 +265,15 @@ func (s *Shell) passes(edge string, r box4) bool {
 	return false
 }
 
-// atCallingNotch says whether the pointer is on the notch of a style that hasn't come in.
-func (s *Shell) atCallingNotch() bool {
+// callingNotch is the notch of a style that hasn't come in, when the pointer is on it.
+func (s *Shell) callingNotch() *surface {
 	in := s.under(s.cursor())
 	for _, f := range s.surfaces {
 		if f.gone == 0 && f.hovers() && s.hasNotch() && !s.desk.Called && slices.ContainsFunc(f.blocked, in) {
-			return true
+			return f
 		}
 	}
-	return false
+	return nil
 }
 
 // atBead says whether the pointer is on style D's bead, and didn't just stay there.
@@ -207,6 +294,9 @@ func (s *Shell) leftNotch(f *surface) {
 	if s.hover.surface == f.ID {
 		s.setHover(spot{})
 	}
+	if s.hasNotch() && s.edge == nil { // it waited for nothing
+		s.stopTimer(timerDwell)
+	}
 	s.timer(timerLeave, leaveAfter)
 	s.restSoon()
 }
@@ -224,8 +314,8 @@ func (s *Shell) leftEdge(e *edge) {
 	s.restSoon()
 }
 
-// dwelt is the end of the moment at a hot edge or the bead. Who clicked meanwhile at the edge meant the window there; the
-// bead can be seen, and a click on it calls the hub too.
+// dwelt is the end of the moment at a hot edge, the notch or the bead. Who clicked meanwhile at the edge or the notch meant the window there;
+// the bead can be seen, and a click on it calls the hub too.
 func (s *Shell) dwelt() {
 	s.pace.waited()
 	if s.atBead() {
@@ -240,9 +330,10 @@ func (s *Shell) dwelt() {
 	}
 	e := s.edge
 	if e == nil || !s.under(s.cursor())(e.r) {
-		if s.atCallingNotch() {
+		if f := s.callingNotch(); f != nil {
 			if s.pressedNow() {
-				s.timer(timerDwell, dwellPassing)
+				s.edge = nil
+				s.restThere()
 				return
 			}
 			s.callIn(false)
@@ -251,9 +342,23 @@ func (s *Shell) dwelt() {
 	}
 	if s.pressedNow() {
 		s.edge, e.rested = nil, true
+		s.restThere()
 		return
 	}
 	s.edgeHeld()
+}
+
+// restThere ends the wait for the style for good: its edge and its notch, where the pointer is on them, wait until it has left them. A second
+// click on the notch calls the style all the same.
+func (s *Shell) restThere() {
+	at := s.cursor()
+	if f := s.notchAt(at); f != nil && s.hasNotch() {
+		f.rested = true
+	}
+	if e := s.edgeAt(at); e != nil {
+		e.rested = true
+	}
+	s.timer(timerAside, asideFor)
 }
 
 // came is where the hub opened because the pointer rested there. It covers the screen, that place too: a click there was
@@ -320,6 +425,7 @@ func (s *Shell) lookClicks() {
 		return
 	}
 	s.sawClick = buttons(0x8001) || s.sawClick
+	s.lookDwell()
 	s.timer(timerClicks, clickEvery)
 }
 

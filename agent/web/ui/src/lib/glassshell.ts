@@ -26,11 +26,12 @@ export const GLASS_STYLES: { id: GlassStyle; name: string; about: string }[] = [
   { id: 'hub', name: 'D Nothing, then the hub', about: 'A small handle at the bottom opens everything at once.' },
 ];
 
-// What a style shows while nobody uses it. `clear` (all of it while no window is in its place) is only in the settings file.
-export const GLASS_RESTS: { id: GlassRest; name: string; about: string }[] = [
-  { id: 'always', name: 'Always shown', about: 'All of it, over your windows.' },
-  { id: 'small', name: 'Small', about: 'Grows when you point at it.' },
+// What a style shows while nobody uses it. The agent's default comes first and is the one to recommend; what was saved stays.
+export const GLASS_RESTS: { id: GlassRest; name: string; about: string; recommended?: true }[] = [
+  { id: 'clear', name: 'When there is room', about: 'All of it while no window is there, else a small handle.', recommended: true },
   { id: 'notch', name: 'A notch', about: 'A small handle at the edge.' },
+  { id: 'small', name: 'Small', about: 'Grows when you point at it.' },
+  { id: 'always', name: 'Always shown', about: 'All of it, over your windows.' },
   { id: 'none', name: 'Nothing', about: 'Point at the edge, or use a key.' },
 ];
 
@@ -53,7 +54,7 @@ export function glassOf(r: unknown): GlassView | null {
   if (typeof o.supported !== 'boolean') return null;
   return {
     supported: o.supported, reason: text(o.reason),
-    style: GLASS_STYLES.find((s) => s.id === o.style)?.id ?? 'off', rest: o.rest === 'clear' ? 'clear' : GLASS_RESTS.find((s) => s.id === o.rest)?.id ?? 'notch',
+    style: GLASS_STYLES.find((s) => s.id === o.style)?.id ?? 'off', rest: GLASS_RESTS.find((s) => s.id === o.rest)?.id ?? 'notch',
     hideTaskbar: o.hideTaskbar !== false, light: o.light === true, takeKeys: o.takeKeys === true,
     running: o.running === true, error: text(o.error),
     hotkey: text(o.hotkey), hotkeyError: text(o.hotkeyError),
@@ -78,7 +79,7 @@ export const keysLine = (s: GlassStyle) => `${s === 'hub' ? 'Win alone and Win+T
 // restLine: what the choice does in the style chosen. No style takes room from the windows. D has only its handle to show or hide.
 export const restLine = (s: GlassStyle, r: GlassRest) => (s === 'hub'
   ? 'D has only its handle: Nothing hides that too, the others show it.'
-  : r === 'clear' ? 'Your settings file has: all of it while no window is in its place.'
+  : r === 'notch' ? 'Only the handle shows until you point at it, also on an empty desktop.'
     : 'Your windows keep the whole screen with all of them.');
 
 // noticesLine says what the shell shows of Windows' own notifications. The Microsoft Store version can't read them, and

@@ -4,6 +4,7 @@ package scene
 
 import (
 	"math"
+	"slices"
 	"strconv"
 
 	"orbit/internal/glass/core"
@@ -125,6 +126,26 @@ func (b *builder) railBody(limit float64) (n *core.Node, icons map[string]core.R
 	n.Kids = append(n.Kids, k)
 	n.R.H = y + k.R.H + 10
 	return n, icons
+}
+
+// flyOver is the fly panel of a row of apps along the bottom or the top edge: its middle is over the icon's, and it stays side away
+// from the screen's sides. top says where one so high starts. nil: the app has no icon in the row, or another panel is open. That one
+// would have to go where the two cross, and a pointer that only passes by must not close what was opened on purpose.
+func (b *builder) flyOver(row core.Surface, side, limit float64, top func(high float64) float64) func() core.Surface {
+	if slices.ContainsFunc(b.ui.Open, func(p string) bool { return p != core.PanelFly }) {
+		return nil
+	}
+	for _, k := range row.Root.Kids {
+		if k.Fly == "" || k.Fly != b.ui.FlyApp {
+			continue
+		}
+		return func() core.Surface {
+			from, n := inset(row.R, k.R), b.fly(k.Fly, limit)
+			x := clamp(math.Round(from.X+(from.W-n.R.W)/2), side, math.Max(side, b.sc.W-side-n.R.W))
+			return core.Surface{ID: "fly", R: core.Rect{X: x, Y: top(n.R.H), W: n.R.W, H: n.R.H}, From: from, Order: overPanels, Root: n}
+		}
+	}
+	return nil
 }
 
 // fly shows the windows of the app pointed at; without any it is the app's name.

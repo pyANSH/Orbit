@@ -261,7 +261,7 @@ func (s *Shell) watchCover() {
 	want := s.set.Rest == core.RestClear && s.hasNotch()
 	if !want {
 		s.uncover()
-		s.covered = false
+		s.covered, s.cover = false, cover{}
 		return
 	}
 	if s.covering[0] == 0 {
@@ -299,10 +299,29 @@ func (s *Shell) checkCover() {
 	if s.covering[0] == 0 || s.stand.Empty() {
 		return
 	}
-	if on := coveredBy(s.phys(s.stand)); on != s.covered {
-		s.covered = on
-		s.update()
+	if again := s.cover.look(coveredBy(s.phys(s.stand)), clock()); again != 0 {
+		s.timer(timerCover, again)
 	}
+	if s.cover.on == s.covered {
+		return
+	}
+	s.covered = s.cover.on
+	// Called in before anything is drawn: it stands there already, so nothing moves.
+	if s.covered && !s.desk.Hidden && !s.full && staysCalled(s.onStyle(s.cursor()), s.dragging || s.inMenu, s.desk.Open) {
+		s.desk.Called = true
+	}
+	s.update()
+}
+
+// onStyle says whether a point is on a part of the style itself: its notch counts, a toast or the edge beside it doesn't.
+func (s *Shell) onStyle(p core.Point) bool {
+	h := s.windowUnder(p)
+	for _, f := range s.surfaces {
+		if h != 0 && f.input == h && f.gone == 0 {
+			return f.hovers() || ofStyle(f.Surface, s.stand)
+		}
+	}
+	return false
 }
 
 var coverProc = sync.OnceValue(func() uintptr {
@@ -336,8 +355,7 @@ var lookProc = sync.OnceValue(func() uintptr {
 		if cloaked != 0 { // on another desktop, or a sleeping app
 			return 1
 		}
-		var r box4
-		procGetWindowRect.Call(h, uintptr(unsafe.Pointer(&r)))
+		r := seenRect(h)
 		var name [64]uint16
 		n, _, _ := procGetClassNameW.Call(h, uintptr(unsafe.Pointer(&name[0])), uintptr(len(name)))
 		i := -20 // GWL_EXSTYLE
@@ -349,6 +367,14 @@ var lookProc = sync.OnceValue(func() uintptr {
 		return 1
 	})
 })
+
+// seenRect is where a window of any program is seen, without the border around it that is only there to be dragged.
+func seenRect(h uintptr) box4 {
+	var frame box4
+	const frameBounds = 9 // DWMWA_EXTENDED_FRAME_BOUNDS, always in real px, as all rects are for the shell's thread
+	hr, _, _ := procDwmGetWindowAttribute.Call(h, frameBounds, uintptr(unsafe.Pointer(&frame)), unsafe.Sizeof(frame))
+	return shows(windowRect(h), frame, int32(hr) >= 0)
+}
 
 // coveredBy says whether a window is over a part of the screen. A variable, so that tests can say so.
 var coveredBy = func(place box4) bool {

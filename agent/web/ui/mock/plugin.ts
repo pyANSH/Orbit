@@ -33,7 +33,7 @@ export function orbitMock(): Plugin {
   const mb = process.env.ORBIT_MOCK_BAR || '';
   if (mb) Object.assign(st.config as Record<string, unknown>, { onboarded: true, ...(mb === 'new' ? {} : { setupBar: mb === 'done' ? { done: true } : mb === 'later' ? { later: true, seen: ['find', 'clipboard'] } : { seen: ['find', 'clipboard', 'files', 'notifications', 'calls'] } }) });
   if (process.env.ORBIT_MOCK_PHONE_OFF === '1') for (const d of st.devices as any[]) if (d.id === 'android-9b1c4e7f20a35d68') Object.assign(d, { online: false, off: true, battery: undefined, actions: [] });
-  const glass = { style: 'off', rest: 'notch', hideTaskbar: true, light: false, takeKeys: false, notices: process.env.ORBIT_MOCK_GLASS === 'denied' ? 'denied' : process.env.ORBIT_MOCK_GLASS === 'store' ? 'unavailable' : 'allowed' }; // Settings → Glass shell
+  const glass = { style: 'off', rest: 'clear', hideTaskbar: true, light: false, takeKeys: false, notices: process.env.ORBIT_MOCK_GLASS === 'denied' ? 'denied' : process.env.ORBIT_MOCK_GLASS === 'store' ? 'unavailable' : 'allowed' }; // Settings → Glass shell
   const subs = new Set<ServerResponse>();
   const send = (res: ServerResponse, type: string, data: unknown) => res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
   const publish = (type: string, data: unknown) => { for (const r of subs) send(r, type, data); };
