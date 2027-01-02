@@ -202,6 +202,8 @@ func TestSmallLive(t *testing.T) {
 	procGetCursorPos.Call(uintptr(unsafe.Pointer(&was)))
 	defer procSetCursorPos.Call(uintptr(was.x), uintptr(was.y))
 	u := putUnder(readEnv(false).mon)
+	raw := hearPresses(t)
+	defer raw.end()
 	defer u.end()
 	for style, c := range map[core.Style]struct{ small, whole []string }{
 		core.Float: {[]string{"dock/small", "search/small", "tray/small"}, []string{"dock", "search", "tray"}},
@@ -258,7 +260,9 @@ func TestSmallLive(t *testing.T) {
 			shrink()
 			eventually(t, "small before the clicks", is(c.small))
 			for i, key := range keys {
-				for _, how := range []string{"at once", "all waiting", "a moment later", "0 ms later", "30 ms later", "60 ms later", "120 ms later", "200 ms later"} {
+				hows, dropped := []string{"at once", "all waiting", "a moment later", "0 ms later", "30 ms later", "60 ms later", "120 ms later", "200 ms later"}, 0
+				for next := 0; next < len(hows); next++ {
+					how := hows[next]
 					var after time.Duration
 					n, _ := fmt.Sscanf(how, "%d ms", &after)
 					timed := n == 1 // whatever the growth has come to by then
@@ -325,7 +329,7 @@ func TestSmallLive(t *testing.T) {
 							}
 						})
 					}
-					ours, clicked := ownerOf(x, y), clock()
+					ours, clicked, pressed := ownerOf(x, y), clock(), raw.n.Load()
 					if together {
 						clickAt(t, x, y, mon)
 					} else {
@@ -357,13 +361,25 @@ func TestSmallLive(t *testing.T) {
 					}
 					time.Sleep(60 * time.Millisecond)
 					done()
-					if n := acts() - before; [2]int{n, len(open)} != want {
+					n = acts() - before
+					if [2]int{n, len(open)} == want {
+						if raw.n.Load() == pressed {
+							t.Errorf("a click on %s %s works, and the listener beside it heard no press", key, how)
+						}
+					} else if n == 0 && len(open) == 0 && u.downs.Load() == 0 && raw.n.Load() == pressed && dropped < 2 {
+						// No press ever was in Windows: nothing that a window could have lost.
+						dropped++
+						t.Logf("Windows made no press of the click on %s %s: once more", key, how)
+						next--
+						shrink()
+						continue
+					} else {
 						var p struct{ x, y int32 }
 						procGetCursorPos.Call(uintptr(unsafe.Pointer(&p)))
 						s.wait(func() {
 							t.Errorf("a click on %s %s: %d actions, open %v; the pointer is %d, %d px off; the place was of %s before the click, after it of %s, and the window below got %d presses; "+
-								"clicks handed on so far %d; grown %v, the press came %v, on %q, over %v, press %v",
-								key, how, n, open, p.x-x, p.y-y, ours, whose(s, x, y), u.downs.Load(), s.handed, s.desk.Called, s.pressAt >= clicked, s.on, s.hover, s.press)
+								"Windows made %d presses of it; clicks handed on so far %d; grown %v, the press came %v, on %q, over %v, press %v",
+								key, how, n, open, p.x-x, p.y-y, ours, whose(s, x, y), u.downs.Load(), raw.n.Load()-pressed, s.handed, s.desk.Called, s.pressAt >= clicked, s.on, s.hover, s.press)
 							t.Logf("clicked at %v, heard: %s", clicked.Round(time.Millisecond), strings.Join(trail, "; "))
 						})
 					}

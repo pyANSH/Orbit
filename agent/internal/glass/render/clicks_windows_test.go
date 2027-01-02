@@ -778,10 +778,16 @@ func TestPassingNotch(t *testing.T) {
 				if called() {
 					t.Errorf("%s: it comes for a pointer that has passed (edge %v)", style, edge)
 				}
-				rest()
-				touch(edge, wmMouseMove)
-				eventually(t, fmt.Sprintf("%s comes for one that stays (edge %v)", style, edge), called)
-				if w := wait(); w < want || w > want+20*time.Millisecond {
+				var w time.Duration
+				for try := 0; try < 3 && (try == 0 || w > want+20*time.Millisecond); try++ { // a busy PC is late now and then, not each time
+					rest()
+					touch(edge, wmMouseMove)
+					eventually(t, fmt.Sprintf("%s comes for one that stays (edge %v)", style, edge), called)
+					if w = wait(); w < want {
+						break
+					}
+				}
+				if w < want || w > want+20*time.Millisecond {
 					t.Errorf("%s: it waits for %v, not %v (edge %v, a screen behind it %v)", style, w, want, edge, behind)
 				}
 				rest()

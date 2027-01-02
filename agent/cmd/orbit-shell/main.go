@@ -451,7 +451,8 @@ func (r *taskbarPass) run(before bars, stop <-chan os.Signal) int {
 	}
 	p.cmd.Process.Kill() // TerminateProcess
 	<-p.done
-	if !step("killed: left hidden, with the marker", func(b bars) bool { return hidden(b) && hasMarker() }) {
+	// Nothing of ours runs now, and Windows may show the taskbar by itself. What has to be there is the marker, for the next start to put it all back.
+	if !step("killed: the setting is left, with the marker", func(b bars) bool { return b.state&absAutoHide != 0 && hasMarker() }) {
 		return 1
 	}
 	if p, err = startChild("start", core.Off, true); err != nil { // what the agent does first at every start
