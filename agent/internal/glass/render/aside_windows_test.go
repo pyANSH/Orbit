@@ -166,7 +166,7 @@ func TestClicksGoThrough(t *testing.T) {
 					s.do(func() { close(busy); <-free })
 					<-busy
 				}
-				procSetCursorPos.Call(uintptr(x), uintptr(y))
+				moveMouse(x, y, mon) // in one stream with what follows, as from a hand
 				want, had := [3]int32{}, "not looked"
 				if how == "all a moment later" {
 					// Once it has stepped aside, and before the pointer has rested long enough to call: the bead does that after 45 ms, which a slow PC

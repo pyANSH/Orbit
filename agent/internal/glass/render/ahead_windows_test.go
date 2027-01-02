@@ -299,7 +299,9 @@ func TestSmallLive(t *testing.T) {
 						s.do(func() { close(busy); <-free })
 						<-busy
 					}
-					if timed { // as from a hand, in one stream with the press
+					// As from a hand, in one stream with the press. SetCursorPos isn't input: a press right behind it may come before the pointer does,
+					// and on a virtual machine neither window heard of it then.
+					if timed || together {
 						moveMouse(x, y, mon)
 						time.Sleep(after * time.Millisecond)
 					} else {
