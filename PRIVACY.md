@@ -1,6 +1,6 @@
 # Orbithread privacy
 
-*Last updated: 27 December 2026*
+*Last updated: 2 January 2027*
 
 Orbithread is free, open-source software. It connects your own PCs and phones to each other. We, its maintainer and
 contributors, run no Orbithread server and have no account system, so your data never reaches us and we store none of
@@ -44,6 +44,10 @@ local storage. Orbithread doesn't send this layout to other devices.
 
 With *Show code changes and output* on (off by default), a PC keeps what Claude Code changed, what its commands printed
 and its replies in memory only, for the devices you let see agent messages. Orbithread hides the secrets it recognizes; it can miss some.
+
+A live call with an AI agent, what you say and what it says, is kept in memory only, on the PC that runs the agent and on the
+devices that show it. The PC forgets it at most 30 minutes after the call, except the agent's opening line, which stays in
+the Agent inbox until you delete it or Orbithread restarts. Nothing of it is saved or logged by Orbithread.
 
 A PC also keeps, in Orbithread's data folder: AI agents' questions and your answers, what agents did in your last quiet
 hours for the Morning card (titles and a session's last line, until the next quiet hours; nothing of it goes to an AI), your *Ask Claude*
@@ -140,7 +144,7 @@ Each of these is listed with what is sent and to whom. Everything not listed her
 | **Dictation cleanup** (PCs) | Only with *Clean up with Claude* on, after each dictation | The dictated text, with up to 150 of the words Dictation learned from you, goes to your Claude Code, as above. Audio is never sent to Anthropic. |
 | **Meeting answers** (PCs) | Only when you ask for an answer during a meeting | The last few minutes of the meeting's transcript (at most about 8,000 characters) and your *Instructions for Claude in meetings* go to your Claude Code, as above. Until you ask, the transcript stays in memory on your PC. |
 | **Meeting notes** (PCs) | Only with *Record meetings* and *Ask Claude* on, after a recorded meeting | The whole transcript goes to your Claude Code, which may look at the meeting's screenshots and your notes to write the notes. The audio is never sent to Anthropic. |
-| **AI agents you connect** | When an agent on your PC uses Orbithread (Orbithread MCP or hooks), or you answer an agent from your phone | What Orbithread gives that agent (your answers, notes it reads) goes wherever that agent sends it. Orbithread's hooks work with Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot CLI and opencode; each sends to its own provider (for Claude Code, Anthropic). A message you write to a Claude Code session goes there too. Orbithread itself calls no AI service. |
+| **AI agents you connect** | When an agent on your PC uses Orbithread (Orbithread MCP or hooks), or you answer an agent from your phone | What Orbithread gives that agent (your answers, what you say in a live call, notes it reads) goes wherever that agent sends it. Orbithread's hooks work with Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot CLI and opencode; each sends to its own provider (for Claude Code, Anthropic). A message you write to a Claude Code session goes there too. Orbithread itself calls no AI service. |
 | **Home: Tuya's cloud** (PCs) | Only with *Home* on and a Tuya cloud project you set up | Requests signed with your project's key go to Tuya's cloud in the region you picked: your device list, device states and the commands you send. Tuya sees which devices are read or switched, and when. |
 | **Home: Hue discovery** (PCs) | Only when you press *Find bridges* with *Also ask Signify* ticked | One request with nothing of yours in it goes to Signify's `discovery.meethue.com`, which sees your network's public address. |
 | **Home: Home Assistant** (PCs) | Only with *Home* on and Home Assistant set up | Your access token and your requests go only to the Home Assistant address you typed. If that address is on the internet, your traffic goes there. |
@@ -173,7 +177,7 @@ that needs it stays off. You can take any of them back in Android's settings.
 | Nearby devices (Bluetooth) | Your earbuds' battery, ringing a tag, knowing when your phone is near your PC |
 | Calendar | Your next meetings on your PCs, if you turn that on |
 | Photos and videos | New screenshots to your PC, and browsing your photos from your PC, if you turn those on |
-| Microphone | Your phone as your PC's microphone, while you use it; and your spoken answer to an AI agent, after you tap Speak (on a call it then listens a few seconds more for “yes, send”). An agent's question is read aloud by a voice on the phone, never one that needs the internet |
+| Microphone | Your phone as your PC's microphone, while you use it; and your spoken answer to an AI agent, after you tap Speak (on a call it then listens a few seconds more for “yes, send”). In a live call you answered by voice it stays on until you hang up, mute it or go on in text, also with the screen off, and a notification shows that the whole time. Your phone writes down what you say, or your own PC does when the phone can't; the sound goes nowhere else and isn't kept. An agent's question is read aloud by a voice on the phone, never one that needs the internet |
 | Camera | Scanning a PC's pairing code, and your phone's camera on your PC, while you use it |
 | Do Not Disturb access | Do Not Disturb and focus set from your PC |
 | Screen capture (asked each time) | Your phone's screen, or its sound, on your PC |

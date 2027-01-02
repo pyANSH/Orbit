@@ -70,6 +70,7 @@ import dev.orbit.app.R
 import dev.orbit.app.agent.AgentCallCenter
 import dev.orbit.app.agent.AgentInbox
 import dev.orbit.app.agent.AgentSessionsFeed
+import dev.orbit.app.agent.LiveCallCenter
 import dev.orbit.app.agent.SpeakAnswer
 import dev.orbit.shared.AgentFilter
 import dev.orbit.shared.AgentItem
@@ -125,6 +126,12 @@ fun AgentScreen(openKey: String?, onBack: () -> Unit, onNote: (String) -> Unit) 
     BackHandler(enabled = true) { if (shownKey != null) shownKey = null else if (sessionKey != null) sessionKey = null else onBack() }
 
     val shown = state.item(shownKey)
+    // A live call has its own screen; the list is what stays behind it.
+    fun openLive(item: AgentItem) {
+        scope.launch { inbox.markRead(listOf(item)) }
+        if (!LiveCallCenter.show(context, item)) AgentInbox.toast(context, "Hang up the call you are in first")
+    }
+    LaunchedEffect(shown?.key) { shown?.takeIf { it.msg.live.isNotEmpty() }?.let { shownKey = null; openLive(it) } }
     // PROTOCOL 42.6: the PC that owns the message opens the agent's app on its chat; how it went shows as a toast.
     var opening by remember { mutableStateOf<String?>(null) } // the key of the message being opened
     fun openOnPc(item: AgentItem) {
@@ -181,7 +188,8 @@ fun AgentScreen(openKey: String?, onBack: () -> Unit, onNote: (String) -> Unit) 
         ) { key ->
             val item = state.item(key)
             when {
-                key == null -> InboxList(sessions, { sessionKey = it.key }, state, filter, { filter = it }, now, onOpen = { shownKey = it.key }, opening, ::openOnPc, onRetry = { scope.launch { runCatching { inbox.refresh() } } })
+                key == null -> InboxList(sessions, { sessionKey = it.key }, state, filter, { filter = it }, now, onOpen = { if (it.msg.live.isNotEmpty()) openLive(it) else shownKey = it.key }, opening, ::openOnPc, onRetry = { scope.launch { runCatching { inbox.refresh() } } })
+                item != null && item.msg.live.isNotEmpty() -> {} // its own screen opens
                 item != null -> MessagePage(inbox, item, now, opening == item.key, { openOnPc(item) }, onDone = { shownKey = null }, onNote = onNote)
                 !state.loaded && state.error == null -> NotesEmpty(R.drawable.ic_sparkles, "Getting the message…")
                 else -> NotesEmpty(

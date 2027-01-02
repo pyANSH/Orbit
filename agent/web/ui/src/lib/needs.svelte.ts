@@ -10,7 +10,8 @@ import { routineLog } from './routinelog.svelte';
 import { recentRuns } from './routines';
 import { conn, devices, extra, live, now, selfId } from './store.svelte';
 
-export const waitingQuestions = (t: number) => featureOn('agents') ? agents.list.filter(m => waiting(m,t)) : [];
+// A live call is no question to answer here: it has a card of its own (components/LiveCall.svelte).
+export const waitingQuestions = (t: number) => featureOn('agents') ? agents.list.filter(m => !m.live && waiting(m,t)) : [];
 export function glanceInput(t: number, mask: boolean): GlanceInput {
   const auto = featureOn('automation'), list = devices(), self = selfId();
   return {

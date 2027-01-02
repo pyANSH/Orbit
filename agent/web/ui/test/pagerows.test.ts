@@ -500,11 +500,12 @@ describe('one switch per page', () => {
 // (Find my devices 0), all shortcuts went to one page (2 rows), and Voice (41 to 16), Meetings (18 to 7), Coding and
 // power (38 to 13), Notes and AI agents kept the few rows people use. Where heavy work runs left Voice (2 rows) for a
 // page of its own, Processing device. The Windows glass shell came with a section of its own (Glass shell, 7 rows).
+// 5.3.2 added Live calls (AI agents, 1 row).
 const COUNTS = {
   features: 18, general: 8, look: 3, glass: 7, privacy: 3, perms: 3, misc: 3, keys: 2, file: 3, pair: 3, paired: 2, conn: 4, work: 2, about: 4,
   'feature:clipboard': 0, 'feature:files': 1, 'feature:notifications': 0, 'feature:find': 0, 'feature:media': 0,
   'feature:screen': 8, 'feature:voice': 16, 'feature:automation': 5, 'feature:calls': 0, 'feature:island': 3, 'feature:quick-search': 2,
-  'feature:notes': 2, 'feature:meetings': 7, 'feature:agents': 20,
+  'feature:notes': 2, 'feature:meetings': 7, 'feature:agents': 21,
   'feature:coding': 14, 'feature:home': 12, 'feature:commands': 4,
 };
 describe('feature pages: what moved (Windows)', () => {

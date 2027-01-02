@@ -8,6 +8,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { voiceUi } from './voiceui.ts';
 import { vaultMock } from './vault.ts'; // docs/NOTES.md 3
 import { agentMock } from './agentmsg.ts'; // docs/NOTES.md 6
+import { liveCallMock } from './livecall.ts'; // ORBIT_MOCK_LIVE=ring, quiet or voice starts with a live call
 import { meetingsMock } from './meetings.ts'; // the Meetings page (PROTOCOL 49.9)
 import { shareMock } from './sharemouse.ts'; // Shared mouse and keyboard (SHARE-CONTRACT 2)
 import { phoneControlMock } from './phonecontrol.ts'; // how this PC controls each phone (CTRL-CONTRACT 3)
@@ -48,6 +49,7 @@ export function orbitMock(): Plugin {
   const page = homePageMock(st, () => pubDevices()); // mock/homepage.ts
   const vm = vaultMock(publish); // Orbit Notes (docs/NOTES.md 3)
   const am = agentMock(publish); // agent messages (docs/NOTES.md 6)
+  const lcm = liveCallMock(publish, am.box); // a live call with an agent
   const meetm = meetingsMock(vm.store, vm.changed); // the Meetings page (PROTOCOL 49.9): made-up meetings in the mock vault
   const setup = setupMock(st, () => pubDevices());
   const find = (id: string) => st.devices.find((d) => d.id === id);
@@ -230,6 +232,7 @@ export function orbitMock(): Plugin {
           return json(res,200,{ok:true});
         }
         if (await vm(p, m, url, b, req, res)) return; // Orbit Notes
+        if (lcm(p, m, url, b, res)) return; // a live call with an agent
         if (am(p, m, b, res)) return; // agent messages
         if (p.startsWith('/api/voice/meeting') && featOff.has('meetings')) return json(res, 403, { error: 'module off' }); // Settings → Features
         if (meetm(p, m, url, b, res)) return; // the Meetings page (PROTOCOL 49.9)

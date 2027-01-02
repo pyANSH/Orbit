@@ -9,8 +9,10 @@
   import { fade, fly, scale } from 'svelte/transition';
   import Icon from './Icon.svelte';
   import AgentForm from './AgentForm.svelte';
+  import LiveCall from './LiveCall.svelte';
   import { ApiError } from '../lib/api';
-  import { RING_SECONDS, agents, answerForm, answerMsg, byMsgId, callLine, countdown, dismissMsg, hurry, kindIcon, leaveAll, leavePage, levelOf, loadAgentMsgs, markRead, openInApp, optionKey, pageOrder, stateOf, waiting, when } from '../lib/agentmsg.svelte';
+  import { RING_SECONDS, agents, answerForm, answerMsg, byMsgId, callLine, countdown, dismissMsg, hurry, kindIcon, leaveAll, leavePage, levelOf, loadAgentMsgs, markRead, openInApp, optionKey, pageOrder, showMsg, stateOf, waiting, when } from '../lib/agentmsg.svelte';
+  import { callOpen, livecall, loadCall } from '../lib/livecall.svelte';
   import { renderMarkdown } from '../lib/markdown';
   import { openSheet, reduced, toast, ui } from '../lib/ui.svelte';
 
@@ -32,15 +34,24 @@
     untrack(() => { if (first.id !== curId && !text.trim() && !busy && !sent && agents.pinned !== curId) curId = first.id; });
   });
   const m = $derived(byMsgId(curId));
+  // a message that opened a live call shows the call; the PC keeps an ended one for a few minutes only
+  const talk = $derived(m?.live && livecall.v?.id === m.live ? livecall.v : null);
+  let gone = $state('');
+  $effect(() => {
+    const id = m?.live;
+    if (id && !talk) loadCall(id).then((e) => { if (livecall.v?.id === id || m?.live !== id) return; if (e && e.status !== 404) err = e.message; else gone = id; });
+  });
+  // from the call to the agent's permission question, and back to the call once that is answered
+  async function openFromCall(id: string) { if (await showMsg(id)) { agents.pinned = ''; curId = id; } else err = 'That request isn’t open anymore.'; }
   const pos = $derived(order.indexOf(curId));
   const st = $derived(m ? stateOf(m, agents.now) : 'done');
   const open = $derived(!!m && waiting(m, agents.now));
   // a form's body is written for apps without forms: the page shows the agent's own text and the questions instead
   const html = $derived(m?.questions ? (m.details ? renderMarkdown(m.details) : '') : m?.body ? renderMarkdown(m.body) : '');
   const left = $derived(m && open ? countdown(m.expires, agents.now) : '');
-  const ring = $derived(m ? callLine(m, agents.now) : null);
+  const ring = $derived(m && !m.live ? callLine(m, agents.now) : null);
   const ringing = $derived(!!ring);
-  const kindName = $derived(!m ? '' : ring?.priority ? 'Priority call' : m.call && open ? 'Call' : m.kind === 'question' ? (m.urgent ? 'Urgent question' : 'Question') : m.kind === 'report' ? 'Report' : m.urgent ? 'Urgent' : 'Alert');
+  const kindName = $derived(!m ? '' : m.live ? 'Live call' : ring?.priority ? 'Priority call' : m.call && open ? 'Call' : m.kind === 'question' ? (m.urgent ? 'Urgent question' : 'Question') : m.kind === 'report' ? 'Report' : m.urgent ? 'Urgent' : 'Alert');
 
   onMount(() => {
     const from = document.activeElement as HTMLElement | null;
@@ -51,7 +62,7 @@
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); later(); return; }
       if (e.key === 'Tab') { trap(e); return; }
       const typing = ['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName);
-      if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && m && open && !busy && !m.questions) {
+      if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && m && open && !busy && !m.questions && !m.live) {
         const i = optionKey(e.key, m.options);
         if (i >= 0) { e.preventDefault(); e.stopPropagation(); answer(m.options![i]); return; }
       }
@@ -61,10 +72,10 @@
     return () => { clearInterval(t); el?.removeEventListener('keydown', key); if (from?.isConnected) from.focus({ preventScroll: true }); };
   });
   // a new message on screen: its first answer (or the text box, or the main button) has the focus
-  $effect(() => { void curId; untrack(() => { err = ''; tick().then(() => (el?.querySelector<HTMLElement>('[data-first]') || el)?.focus({ preventScroll: true })); }); });
+  $effect(() => { void curId; void !!talk; untrack(() => { err = ''; tick().then(() => (el?.querySelector<HTMLElement>('[data-first]') || el)?.focus({ preventScroll: true })); }); });
 
   function trap(e: KeyboardEvent) {
-    const f = [...(el?.querySelectorAll<HTMLElement>('button:not(:disabled), textarea, a[href]') || [])].filter((x) => x.offsetParent !== null);
+    const f = [...(el?.querySelectorAll<HTMLElement>('button:not(:disabled), textarea, a[href], [tabindex="0"]') || [])].filter((x) => x.offsetParent !== null);
     if (!f.length) return;
     const i = f.indexOf(document.activeElement as HTMLElement);
     if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
@@ -107,7 +118,8 @@
     if (!m || sent) { if (!m) leaveAll(); return; }
     const cur = m;
     leavePage(cur.id);
-    if (waiting(cur, Date.now())) toast(`Kept in the Inbox — ${cur.agent} is still waiting`);
+    if (cur.live) { if (callOpen(talk)) toast(`The call with ${cur.agent} stays open on your board`); }
+    else if (waiting(cur, Date.now())) toast(`Kept in the Inbox — ${cur.agent} is still waiting`);
     else if (!cur.read && cur.kind !== 'alert') markRead([cur.id]).catch(() => {});
   }
   function close() { if (m) { const cur = m; leavePage(cur.id); if (!cur.read) markRead([cur.id]).catch(() => {}); } }
@@ -147,13 +159,14 @@
       </div>
     {/if}
     <span class="grow"></span>
-    <button type="button" class="btn sm ghost press" onclick={later} title="Put it in the Inbox · Esc">{open ? 'Later' : 'Close'}<kbd>Esc</kbd></button>
+    <button type="button" class="btn sm ghost press" onclick={later} title={m?.live ? 'Back to Orbithread · Esc' : 'Put it in the Inbox · Esc'}>{open && !m?.live ? 'Later' : 'Close'}<kbd>Esc</kbd></button>
   </div>
 
   <div class="scroll">
     {#if m}
       {#key m.id}
         <article class="card" in:fly={{ y: 14, duration: dur(260), opacity: 0 }}>
+          {#if !talk}<!-- a live call has a header of its own -->
           <header class="who">
             <span class="av"><Icon name={kindIcon(m)} size={20} /></span>
             <div class="grow">
@@ -162,7 +175,15 @@
             </div>
             <span class="kind">{kindName}</span>
           </header>
+          {/if}
 
+          {#if m.live}
+            {#if talk}{#key talk.id}<LiveCall call={talk} full onmsg={openFromCall} />{/key}
+            {:else}
+              <h1 id="ap-t">{gone === m.live ? 'This live call is over' : 'Opening the call…'}</h1>
+              {#if gone === m.live}<p class="res"><Icon name="call_end" size={16} /><span>Orbithread doesn’t keep what was said.</span></p>{/if}
+            {/if}
+          {:else}
           {#if ring}
             <p class="ring" class:prio={ring.priority} role="status"><span class="pulse" aria-hidden="true"><i></i><i></i><Icon name="call" size={14} /></span><span><b>{ring.title}{ring.priority ? ' — breaks through Do Not Disturb' : '.'}</b> {ring.priority ? `Your phones ring at full volume for ${RING_SECONDS} seconds.` : ring.text}</span></p>
           {/if}
@@ -206,11 +227,12 @@
               {:else}<span>Dismissed{m.answeredBy ? ` on ${m.answeredBy}` : ''}.</span>{/if}
             </p>
           {/if}
+          {/if}
 
           {#if err}<p class="err" role="alert">{err}</p>{/if}
 
           <footer class="foot">
-            {#if m.kind === 'question' && open}
+            {#if m.kind === 'question' && open && !m.live}
               {#if left}<span class="left" class:hurry={hurry(m.expires, agents.now)} title="After that the agent stops waiting"><Icon name="clock" size={14} /><span>Expires in <b>{left}</b></span></span>{/if}
               <span class="grow"></span>
               {#if m.open}<button type="button" class="btn ghost press" disabled={!!busy} onclick={openApp}>{#if busy === 'app'}<span class="spin"></span>{/if}{m.open.label}</button>{/if}

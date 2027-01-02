@@ -67,6 +67,7 @@ import java.time.Instant
  *   adb shell am broadcast -n dev.orbit/dev.orbit.app.demo.DemoReceiver --es op loading    # the first sync never ends (loaded = back)
  *   adb shell am broadcast -n dev.orbit/dev.orbit.app.demo.DemoReceiver --es op deck       # as `on`, with a full launcher deck (11 keys, limits, agents at work, sound levels)
  *   adb shell am broadcast -n dev.orbit/dev.orbit.app.demo.DemoReceiver --es op ask|noask  # an agent's question on the deck, or none
+ *   adb shell am broadcast -n dev.orbit/dev.orbit.app.demo.DemoReceiver --es op live|nolive # an agent's live call rings (scripted, [DemoLiveCall])
  *   adb shell am broadcast -n dev.orbit/dev.orbit.app.demo.DemoReceiver --es op off
  *
  * Survives process restarts (marker file, re-installed by [DemoInit]).
@@ -179,7 +180,10 @@ object DemoMode {
                 UiOverrides.calls.value = null
                 LiveEvents.setCall(null, PIXEL)
             }
+            "live" -> DemoLiveCall.ring(ctx, DESK, "Desk PC")
+            "nolive" -> DemoLiveCall.clear()
             "off" -> {
+                DemoLiveCall.clear()
                 UiOverrides.calls.value = null
                 marker(ctx).delete()
                 OrbitRepository.get(ctx).demo = null

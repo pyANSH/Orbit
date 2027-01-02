@@ -273,6 +273,8 @@ type AgentCalls struct {
 	// Pace is how often agents may call, all of them together: PaceRarely, "" (normal, the default) or PaceOften.
 	// Anything else counts as normal.
 	Pace string `json:"pace,omitempty"`
+	// LiveOff: no live calls (an agent and the user talking back and forth while it works). On by default.
+	LiveOff bool `json:"liveOff,omitempty"`
 }
 
 // The paces of AgentCalls.Pace (the numbers are the server's, internal/server/agentcalls.go agentPaceOf).

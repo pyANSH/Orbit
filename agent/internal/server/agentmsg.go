@@ -94,6 +94,9 @@ type AgentMsg struct {
 	Fallback string `json:"fallback,omitempty"`
 	// Open: the app's chat to go back to ("Open in T3 Code", agentopen.go): ids only, the link is built here
 	Open *AgentOpen `json:"open,omitempty"`
+	// Live: this question is the opening of a live call with this id (livecall.go). Neither it nor its answer is ever
+	// written to disk; the answer is the user's first line.
+	Live string `json:"live,omitempty"`
 	// A form (agentform.go, PROTOCOL 67): its questions, and once answered one answer per question ("" = not
 	// answered: the answer came from an app without forms). Details is the agent's own text; Body, Options and
 	// AllowText are the first question's, for apps without forms.
@@ -103,6 +106,8 @@ type AgentMsg struct {
 	pid       int             // questions from this PC's Orbit mcp: the agent's process (its parent), to wake it (agentwake.go)
 	delivered bool            // the agent read the answer (get_answer, or a wake)
 	askedCall bool            // a call was asked for (the escalation ladder: urgent), even if it didn't ring
+	topic     string          // a live call's topic: what its card says instead of the opening
+	unsaved   bool            // never written to disk (a permission request whose input is a line of a live call)
 }
 
 type agentMsgs struct {
@@ -164,7 +169,11 @@ func (s *Server) agentLocked() *agentMsgs {
 }
 
 func (s *Server) agentSaveLocked() {
-	b, _ := json.Marshal(s.amsg.list)
+	keep := s.amsg.list
+	if slices.ContainsFunc(keep, func(m *AgentMsg) bool { return m.Live != "" || m.unsaved }) { // in memory only
+		keep = slices.DeleteFunc(slices.Clone(keep), func(m *AgentMsg) bool { return m.Live != "" || m.unsaved })
+	}
+	b, _ := json.Marshal(keep)
 	if err := config.WriteAtomic(s.agentPath(), b); err != nil {
 		logf("agents: can't save messages: %v", err)
 	}
@@ -518,6 +527,10 @@ func (s *Server) agentAnnounce(m *AgentMsg, all bool) (dnd bool) {
 // agentCard shows m on the island: an alert for 30 s; a question (or a call) as an urgent sticky card until it
 // expires, with its first answers and Open. No window comes up: the page opens from Open or the toast.
 func (s *Server) agentCard(m *AgentMsg) {
+	if m.Live != "" {
+		s.liveCard(m)
+		return
+	}
 	verb := map[string]string{"alert": "", "question": "asks: ", "report": "report: "}[m.Kind]
 	card := platform.IslandCard{ID: "agent:" + m.ID, Kind: "info", Icon: "sparkles", Title: m.Agent, Text: verb + m.Title,
 		Sticky: m.Kind == "question", Until: time.Now().Add(30 * time.Second)}
@@ -650,6 +663,10 @@ func (s *Server) agentSetAnswers(id, answer string, answers []string, by string)
 	s.events.PublishPerm("agentmsg", auth.PermNotify, out)
 	s.hookAnswered(out)
 	s.codingAnswered(out) // the watchdog's questions (coding.go)
+	s.liveNudge()
+	if out.Live != "" {
+		s.liveAnswer(out)
+	}
 	logf("agents: %s answered by %s", id, by)
 	return out, nil
 }
@@ -680,7 +697,7 @@ func (s *Server) linkAgentGet(w http.ResponseWriter, r *http.Request) {
 		s.amsg.mu.Lock()
 		a := s.agentLocked()
 		m := s.agentFind(id)
-		if m == nil || m.Ext != ext { // an agent machine sees only its own messages (PROTOCOL 46)
+		if m == nil || m.Ext != ext || m.Live != "" { // an agent machine sees only its own messages (PROTOCOL 46); a live call has its own routes
 			s.amsg.mu.Unlock()
 			writeErr(w, http.StatusNotFound, "no such message")
 			return
@@ -762,9 +779,9 @@ func (s *Server) agentAnswer(w http.ResponseWriter, r *http.Request) {
 	// asked on this PC when it is ask-first (PROTOCOL 19.5). A plain question needs no more than notify.
 	s.amsg.mu.Lock()
 	s.agentLocked()
-	var tool, title string
+	var tool, title, live string
 	if m := s.agentFind(r.PathValue("id")); m != nil {
-		tool, title = m.Tool, m.Title
+		tool, title, live = m.Tool, m.Title, m.Live
 	}
 	s.amsg.mu.Unlock()
 	if p := peerOf(r); tool != "" && !p.Local && !s.permit(w, r, auth.PermApprove, cleanText(title, agentTitleMax)) {
@@ -773,6 +790,9 @@ func (s *Server) agentAnswer(w http.ResponseWriter, r *http.Request) {
 	// the watchdog's questions throttle or kill programs: "commands", like its routes (coding.go)
 	if p := peerOf(r); !p.Local && s.codingQuestion(r.PathValue("id")) && !s.permit(w, r, auth.PermCommands, cleanText(title, agentTitleMax)) {
 		return
+	}
+	if live != "" {
+		s.liveAnsweredBy(live, peerOf(r)) // before the answer: it wakes the agent
 	}
 	m, err := s.agentSetAnswers(r.PathValue("id"), in.Answer, in.Answers, peerName(r))
 	switch {
@@ -808,6 +828,10 @@ func (s *Server) agentDismiss(w http.ResponseWriter, r *http.Request) {
 	s.agentStopRing(&out)
 	s.morningSeen([]string{id}, peerOf(r).DeviceID)
 	s.events.PublishPerm("agentmsg", auth.PermNotify, out)
+	if out.Live != "" {
+		s.liveDecline(out.Live, peerName(r))
+	}
+	s.liveNudge()
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -867,6 +891,10 @@ func (s *Server) agentDelete(w http.ResponseWriter, r *http.Request) {
 	s.amsg.mu.Lock()
 	a := s.agentLocked()
 	n := len(a.list)
+	live := ""
+	if m := s.agentFind(id); m != nil {
+		live = m.Live
+	}
 	a.list = slices.DeleteFunc(a.list, func(m *AgentMsg) bool { return m.ID == id })
 	if len(a.list) != n {
 		s.agentWakeLocked(id)
@@ -875,6 +903,10 @@ func (s *Server) agentDelete(w http.ResponseWriter, r *http.Request) {
 	s.amsg.mu.Unlock()
 	s.closeCard(id)
 	s.events.PublishPerm("agentmsg", auth.PermNotify, nil)
+	if live != "" {
+		s.liveDecline(live, peerName(r))
+	}
+	s.liveNudge()
 	ok(w)
 }
 
@@ -981,7 +1013,7 @@ func (s *Server) linkAgentCall(w http.ResponseWriter, r *http.Request) {
 	s.amsg.mu.Lock()
 	s.agentLocked()
 	m := s.agentFind(r.PathValue("id"))
-	if m == nil || m.Ext != caller.ext { // a message posted another way doesn't exist here (linkAgentGet)
+	if m == nil || m.Ext != caller.ext || m.Live != "" { // a message posted another way doesn't exist here (linkAgentGet)
 		s.amsg.mu.Unlock()
 		writeErr(w, http.StatusNotFound, "no such message")
 		return
@@ -1031,7 +1063,11 @@ func (s *Server) agentRing(m AgentMsg) {
 		quiet = m.Call != "priority" && !m.Alarm
 	}
 	if !quiet {
-		s.notify(platform.Note{Device: m.Agent, Title: "Calling: " + m.Title, Text: cmpOrStr(m.CallReason, "Needs your answer"),
+		title := "Calling: " + m.Title
+		if m.Live != "" {
+			title = "Wants to talk: " + m.topic
+		}
+		s.notify(platform.Note{Device: m.Agent, Title: title, Text: cmpOrStr(m.CallReason, "Needs your answer"),
 			Args: platform.ToastPrefix + "agent:" + m.ID, Buttons: agentOpenButtons(&m)})
 		s.agentCard(&m)
 		if s.cfg.Get().Agents.FullPage { // off (default): the island card and the toast; Open brings the page
@@ -1041,18 +1077,28 @@ func (s *Server) agentRing(m AgentMsg) {
 	if s.opt.Demo {
 		return
 	}
+	body := s.agentCallBody(m)
+	ttl := 30 * time.Minute
+	if m.Live != "" {
+		body["live"] = map[string]any{"id": m.Live, "topic": m.topic, "quiet": false}
+		ttl = liveRingFor
+	}
+	for _, d := range s.phones() {
+		s.sendFor(s.newMsg(model.MsgAgentCall, d.ID, body), ttl)
+	}
+	s.agentPush("call", m) // iPhones with a push target (iospush.go); nothing while Labs → iPhone push is off
+}
+
+// agentCallBody is the agent_call message about m.
+func (s *Server) agentCallBody(m AgentMsg) map[string]any {
 	cfg := s.cfg.Get()
-	body := map[string]any{"id": m.ID, "pc": cfg.ID, "pcName": cfg.Name, "agent": m.Agent, "title": m.Title, "body": m.Body,
+	return map[string]any{"id": m.ID, "pc": cfg.ID, "pcName": cfg.Name, "agent": m.Agent, "title": m.Title, "body": m.Body,
 		"reason": m.CallReason, "options": m.Options, "allowText": m.AllowText, "priority": m.Call == "priority", "alarm": m.Alarm,
 		"ring": max(m.Rings, 1), "expires": m.Expires, "speech": s.agentSpeechReady() && m.Questions == nil, "news": m.News,
 		"waiting": s.agentWaiting(), // calls from other agents that ring after this one (agentbatch.go)
 		"project": m.Project, "branch": m.Branch, "app": m.App, "summary": m.Summary, "command": m.Command, "fallback": m.Fallback,
 		"approve":   m.Tool != "" || s.codingQuestion(m.ID), // the answer lets something run: a phone sends it only by a tap
 		"questions": m.Questions}                            // a form (PROTOCOL 67): a phone that knows forms shows it; others the first question
-	for _, d := range s.phones() {
-		s.sendFor(s.newMsg(model.MsgAgentCall, d.ID, body), 30*time.Minute)
-	}
-	s.agentPush("call", m) // iPhones with a push target (iospush.go); nothing while Labs → iPhone push is off
 }
 
 func (s *Server) agentGetSettings(w http.ResponseWriter, r *http.Request) {
@@ -1067,6 +1113,7 @@ func (s *Server) agentPutSettings(w http.ResponseWriter, r *http.Request) {
 		Calls         *bool                     `json:"calls"`
 		Priority      *bool                     `json:"priority"`
 		Bypass        *bool                     `json:"bypass"`
+		Live          *bool                     `json:"live"` // live calls (livecall.go)
 		Pace          *string                   `json:"pace"` // rarely | normal | often
 		Questions     *string                   `json:"questions"`
 		Quiet         *config.Quiet             `json:"quiet"`
@@ -1151,6 +1198,9 @@ func (s *Server) agentPutSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.Bypass != nil {
 			c.AgentCalls.Bypass = *in.Bypass
+		}
+		if in.Live != nil {
+			c.AgentCalls.LiveOff = !*in.Live
 		}
 		if in.Pace != nil {
 			c.AgentCalls.Pace = ""

@@ -61,8 +61,12 @@ func TestProcGrabber(t *testing.T) {
 		t.Fatalf("frame %+v %v", f, err)
 	}
 	first := string(f.Pix)
-	time.Sleep(150 * time.Millisecond)
-	f, _ = g.GrabRaw()
+	for end := time.Now().Add(10 * time.Second); string(f.Pix) <= first && time.Now().Before(end); { // a busy machine is slow
+		time.Sleep(20 * time.Millisecond)
+		if f, err = g.GrabRaw(); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if string(f.Pix) <= first {
 		t.Fatalf("no newer frame: %q then %q", first, f.Pix)
 	}

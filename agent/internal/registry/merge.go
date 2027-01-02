@@ -204,6 +204,7 @@ func build(in input) []model.Device {
 		if rep.Off { // Orbit turned off on the phone (PROTOCOL 11.1): offline until a report without "off", nothing to ring
 			d.Online, d.Off, d.Battery, d.Actions = false, true, nil, []string{}
 		}
+		d.LiveCalls = rep.LiveCalls
 		if !ios {
 			d.Control = cleanControl(rep.Control, rep.Off)
 		}

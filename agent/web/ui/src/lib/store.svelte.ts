@@ -21,6 +21,7 @@ import { onShareEvent } from './sharemouse.svelte'; // Shared mouse and keyboard
 import { onPhoneControlEvent } from './phonecontrol.svelte'; // how this PC controls each phone (CTRL-CONTRACT 3)
 import { onHomeEvent } from './home.svelte'; // Home: smart devices and cameras (PROTOCOL 54)
 import { loadAgentLink, loadAgentMsgs, onAgentEvent, onAgentLinkEvent, onSessionsEvent, onTalkEvent } from './agentmsg.svelte'; // agent messages (docs/NOTES.md 6), the agents' connection (PROTOCOL 40), live sessions (PROTOCOL 42)
+import { loadLive, onLiveCallEvent } from './livecall.svelte'; // live calls with an agent
 import type { Call, Device, Media, Scene } from './types';
 import { toast } from './ui.svelte';
 
@@ -78,6 +79,7 @@ function handle(type: string, ev: MessageEvent) {
   if (type === 'agentmsg') return onAgentEvent(data); // docs/NOTES.md 6: one message, or none after bulk changes
   if (type === 'agentsessions') return onSessionsEvent(data); // PROTOCOL 42: the live agent sessions
   if (type === 'agenttalk') return onTalkEvent(data); // PROTOCOL 62: one session's page has news
+  if (type === 'livecall') return onLiveCallEvent(data); // the live call's newest lines and state
   const r = applyEvent(live, type, data);
   onLeftBehindEvent(type, data); // PROTOCOL 32
   onAgentLinkEvent(type, data); // Orbit's MCP server allowed / asking (PROTOCOL 40)
@@ -112,9 +114,10 @@ function open() {
     // A visible reconnect must keep drafts focused and Pause in place during the read.
     refreshPrivacy();
     void loadAgentMsgs();
+    void loadLive();
     handle('hello', e as MessageEvent);
   });
-  for (const t of ['devices', 'action', 'call', 'calls', 'notify', 'config', 'left_behind', 'agentlink', 'vault', 'agentmsg', 'agentsessions', 'agenttalk', 'privacy', 'sharemouse', 'phonecontrol', 'home','calendar']) s.addEventListener(t, (e) => { if (es === s) handle(t, e as MessageEvent); });
+  for (const t of ['devices', 'action', 'call', 'calls', 'notify', 'config', 'left_behind', 'agentlink', 'vault', 'agentmsg', 'agentsessions', 'agenttalk', 'livecall', 'privacy', 'sharemouse', 'phonecontrol', 'home','calendar']) s.addEventListener(t, (e) => { if (es === s) handle(t, e as MessageEvent); });
   s.onerror = () => {
     if (es !== s) return;
     s.close();
@@ -184,7 +187,7 @@ function startPolls() {
   const current = generation;
   stopPolls();
   const tickPoll = async () => {
-    await loadDevices();
+    await Promise.all([loadDevices(), loadLive()]);
     if (current === generation && !streaming() && visible()) pollT = window.setTimeout(tickPoll, slowMs(POLL_MS, saver.on)); // Orbit power saver: SLOW times less often
   };
   tickPoll();

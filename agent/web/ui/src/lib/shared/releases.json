@@ -1,5 +1,26 @@
 [
   {
+    "v": "5.3.2",
+    "title": "Live calls with your agents",
+    "items": [
+      {
+        "icon": "call",
+        "text": "Live calls: talk with an agent while it works, by voice on Android or by typing"
+      },
+      {
+        "icon": "message",
+        "text": "On Silent or Do Not Disturb a live call is text only, without a ring"
+      }
+    ],
+    "slides": [
+      {
+        "icon": "call",
+        "h": "Talk while it works",
+        "p": "An agent can keep a call open. Say or type something at any time and it changes course."
+      }
+    ]
+  },
+  {
     "v": "5.3.1",
     "title": "Home: smart devices, cameras and routines",
     "items": [

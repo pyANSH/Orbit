@@ -3,6 +3,20 @@
 What changed in each Orbithread release (called Orbit up to 5.1.7). The same highlights show in the apps under **What's new**
 (`agent/web/ui/src/lib/shared/releases.json`); [docs/FEATURES.md](docs/FEATURES.md) lists everything Orbithread does.
 
+## 5.3.2
+
+- **Live calls with your AI agents.** An agent can open one call and keep it open while it works. On Android you talk or
+  type, on the dashboard you type, whenever you want: what you say reaches the agent in the middle of its work, so it can change
+  course. You see what it does now, and can tap the answers it offers.
+  - On Android the agent's lines are read aloud. Your words go out when you pause, and talking over the agent stops its voice.
+  - On Silent, Vibrate or Do Not Disturb a live call is text only: no ring, no voice, no microphone. The same in your PC's quiet hours: it doesn't ring, and nobody
+    gets the voice until they end.
+  - Nothing you say or type in a call approves a permission request. That stays a tap.
+  - What is said is never saved or logged by Orbithread. Your phone writes down your words, or your own PC does when the phone can't.
+  - There is one live call at a time, for agents on the PC itself. Turn it off in Settings → AI agents → *Live calls*.
+  - The iPhone app and older Android apps have no live call screen yet. They show the opening as a question, and your answer is the
+    first thing the agent hears.
+
 ## 5.3.1
 
 - On iPhone, check Local Network, camera, microphone, notifications and Photos access at first launch or in

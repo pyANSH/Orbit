@@ -79,7 +79,7 @@ const callMeText = "Call the user: their phones show a full-screen incoming call
 	"first; more often only in the user's alarm mode). When a call doesn't ring, the question still reaches the user as " +
 	"a notification and the answer says when the next call is possible: that's not an error, don't retry earlier or try " +
 	"another tool, wait with get_answer. In quiet hours, a pause or gaming mode only a priority call rings, if the user " +
-	"lets it. Waits for the answer like ask."
+	"lets it. Waits for the answer like ask. To talk back and forth while you work, use live_call instead."
 
 type agentMsg struct {
 	ID, Kind, Title, State, Answer, AnsweredBy, Note, Call, Fallback string

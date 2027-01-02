@@ -280,6 +280,7 @@ func TestSettingsFileSameAsEndpoints(t *testing.T) {
 		{"/api/config", `{"island":{"bar":false}}`, "island.bar", `false`},
 		{"/api/clips/settings", `{"history":false}`, "clipboard.history", `false`},
 		{"/api/agent/settings", `{"calls":false}`, "agents.calls", `false`},
+		{"/api/agent/settings", `{"live":false}`, "agents.liveCalls", `false`},
 		{"/api/voice", `{"languages":["de","fr"]}`, "voice.languages", `["de","fr"]`},
 		{"/api/voice", `{"meeting":{"keepDays":90}}`, "voice.meeting.keepDays", `90`},
 		{"/api/meeting-wake", `{"nudge":7}`, "meetingWake.nudge", `7`},

@@ -84,7 +84,8 @@
          with the system's screen-capture consent, "Play on <PC> speakers", which records what this phone plays); the
          camera for "Use as PC webcam", or when a paired PC's dashboard asks and the user allows it. Each running link
          is a foreground service of its own type with a notification and Stop. The mic also records a spoken answer to an agent's question, only
-         while Orbit is on screen and the user tapped Speak (docs/PROTOCOL.md 40). -->
+         while Orbit is on screen and the user tapped Speak (docs/PROTOCOL.md 40), and the user's side of a live call with an
+         agent, from Answer until it ends, is muted or becomes text. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
@@ -322,6 +323,23 @@
             android:taskAffinity=""
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Orbit" />
+
+        <!-- A live call with an agent: rings like its other calls, then the transcript, the microphone and the keyboard -->
+        <activity
+            android:name=".agent.LiveCallActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Orbit" />
+        <!-- The voice of an answered live call with the screen off or another app in front: started only from its visible
+             screen after Answer, stopped when the call is text or over. -->
+        <service
+            android:name=".agent.LiveCallService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
 
         <activity
             android:name=".tel.ConsentActivity"

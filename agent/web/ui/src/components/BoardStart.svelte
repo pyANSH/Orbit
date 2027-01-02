@@ -15,6 +15,7 @@
   import { priv } from '../lib/privacy.svelte';
   import CallCard from './CallCard.svelte';
   import AskBar from './board/AskBar.svelte';
+  import LiveCallCard from './LiveCallCard.svelte';
   import { allowLan, conn, devices, extra, live, mods, selfId } from '../lib/store.svelte';
   import { guide, openSheet, reduced } from '../lib/ui.svelte';
   let { active }: { active: boolean } = $props();
@@ -33,6 +34,7 @@
 </script>
 
 <div class="start">
+  <LiveCallCard mask={priv.v?.on !== false} />
   <AskBar {active}/>
   {#each calls as call (call.phoneId)}
     <CallCard {call} privateMode={priv.v?.on !== false} />
