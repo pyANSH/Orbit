@@ -65,37 +65,42 @@ func (s *Shell) message(hwnd uintptr, msg uint32, wp, lp uintptr) (uintptr, bool
 			return 0, true
 		}
 	}
-	for _, f := range s.surfaces {
-		if f.input != hwnd {
-			continue
+	f := s.surfaceOf(hwnd)
+	if f == nil { // it was sent before the surface sank, or got another window
+		if f, lp = s.heir(hwnd, msg, lp); f == nil {
+			return 0, true
 		}
-		if f.gone != 0 { // it was sent before the surface sank
-			if f, lp = s.heir(f, msg, lp); f == nil {
-				return 0, true
-			}
-		}
-		if f.hovers() {
-			s.atNotch(f, msg, wp, lp)
-		} else {
-			s.mouse(f, msg, wp, lp)
-		}
-		return 0, true
 	}
-	return 0, false
+	if f.hovers() {
+		s.atNotch(f, msg, wp, lp)
+	} else {
+		s.mouse(f, msg, wp, lp)
+	}
+	return 0, true
 }
 
-// heir is the surface that a message for a sunk one is for now, the one under the pointer, and its lp there. nil: nobody's. That the
-// pointer left a sunk one says nothing.
-func (s *Shell) heir(sunk *surface, msg uint32, lp uintptr) (*surface, uintptr) {
+// surfaceOf is the surface on the screen that an input window belongs to, nil: none any more.
+func (s *Shell) surfaceOf(hwnd uintptr) *surface {
+	for _, f := range s.surfaces {
+		if f.input == hwnd && f.gone == 0 {
+			return f
+		}
+	}
+	return nil
+}
+
+// heir is the surface that a message for the window of a sunk one is for now, the one under the pointer, and its lp there. nil: nobody's. That
+// the pointer left a sunk one says nothing.
+func (s *Shell) heir(sunk uintptr, msg uint32, lp uintptr) (*surface, uintptr) {
 	if msg == wmMouseLeave || msg == wmCaptureChanged {
 		return nil, 0
 	}
-	f := s.surfaceUnder(s.at(sunk.input, msg, lp))
+	f := s.surfaceUnder(s.at(sunk, msg, lp))
 	if f == nil && msg == wmLButtonUp { // mouse() won't hear of it, and the hidden window would keep the pointer
 		procReleaseCapture.Call()
 	}
 	if f != nil && msg != wmMouseWheel && msg != wmMouseHWheel { // theirs are of the screen
-		lp = uintptr(carried(uint32(lp), windowRect(sunk.input), windowRect(f.input)))
+		lp = uintptr(carried(uint32(lp), windowRect(sunk), windowRect(f.input)))
 	}
 	return f, lp
 }
@@ -221,6 +226,7 @@ func (s *Shell) onTimer(id int) {
 		s.tapped()
 	case timerAside:
 		s.lookAside()
+		s.settleInputs()
 	case timerLeave:
 		s.left()
 	case timerFly:

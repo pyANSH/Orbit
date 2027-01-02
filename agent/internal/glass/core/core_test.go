@@ -136,6 +136,10 @@ func TestSpringStands(t *testing.T) {
 	if small > 265*time.Millisecond || big < 300*time.Millisecond {
 		t.Errorf("400 px stand after %v, 800 after %v", small, big)
 	}
+	// Within 3 px it is that early on any screen up to 1400 px of way.
+	if at := FeelOpen.Spring(0, 1400).Stands(3); at > 265*time.Millisecond {
+		t.Errorf("1400 px are within 3 after %v", at)
+	}
 }
 
 // The speed is the slope of the value, whatever the damping.

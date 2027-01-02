@@ -455,6 +455,9 @@ func (s *Shell) finish(w *watched, seen core.FrameWatch, whole bool, end time.Du
 	} else {
 		it.Cut = end - w.from
 	}
+	if s.pictures != nil {
+		it.Previews = s.pictures.since(w.from)
+	}
 	s.pace.rec.Interaction(it)
 	s.keepRecord(false)
 	if s.measuring == 0 && !s.k.still && !s.env.opaque && !s.flat && it.Era == s.pace.rec.Era() && it.ShowsPace() {

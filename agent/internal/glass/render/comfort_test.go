@@ -373,6 +373,15 @@ func TestSlidesFrom(t *testing.T) {
 	}
 }
 
+// The small form that has just grown keeps its window for a moment: a click may be on its way to it.
+func TestSettleLingers(t *testing.T) {
+	for _, shows := range []bool{true, false} {
+		if got := settle(false, shows, false, true); got != inputStays {
+			t.Errorf("lingers, shows %v: %d", shows, got)
+		}
+	}
+}
+
 // What stands takes the pointer and nothing else does, whatever its window was before.
 func TestSettle(t *testing.T) {
 	at := []box4{{0, 0, 10, 10}}
@@ -393,7 +402,7 @@ func TestSettle(t *testing.T) {
 		{"it stepped aside, and something showed it", at, false, true, true, true, inputHides},
 		{"nothing in it takes the pointer", nil, false, false, true, true, inputHides},
 	} {
-		if got := settle(takesPointer(c.takes, c.sunk, c.aside), c.shows, c.there); got != c.want {
+		if got := settle(takesPointer(c.takes, c.sunk, c.aside), c.shows, c.there, false); got != c.want {
 			t.Errorf("%s: %d, not %d", c.name, got, c.want)
 		}
 	}

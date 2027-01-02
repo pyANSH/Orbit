@@ -131,6 +131,12 @@ func (v *previews) drop(ids ...uint64) {
 	}
 }
 
+func (v *previews) since(from time.Duration) core.Previews {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.list.since(from)
+}
+
 func (v *previews) busy() bool {
 	v.mu.Lock()
 	defer v.mu.Unlock()
@@ -183,7 +189,7 @@ func (s *Shell) thumbsStand(failed []uint64) {
 	s.pace.thumbs = s.alarms.at[timerThumbs] != 0 || s.picturesOf().busy()
 }
 
-// makeAhead has the previews of a panel that still moves made, unseen: when it stands they only have to be shown.
+// makeAhead has the previews of a panel that still moves made, unseen: when it is nearly there they only have to be shown.
 func (s *Shell) makeAhead(f *surface) {
 	for _, p := range f.places {
 		n := p.Node

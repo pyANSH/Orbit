@@ -493,9 +493,12 @@ const (
 	inputMoves // into its place, and it shows there
 )
 
-// settle is what an input window needs to be what it has to be: shows says that it is on the screen, there that it has its place and shape.
-func settle(wants, shows, there bool) int {
+// settle is what an input window needs to be what it has to be: shows says that it is on the screen, there that it has its place and shape,
+// lingers that it has sunk and waits behind its heir for what Windows has given to it already.
+func settle(wants, shows, there, lingers bool) int {
 	switch {
+	case lingers:
+		return inputStays
 	case !wants && shows:
 		return inputHides
 	case !wants:

@@ -156,7 +156,7 @@ func (s *Shell) swapInput(f *surface, rs []box4) bool {
 	was := f.input
 	if d := s.parked[f.ID+drawnOnly]; d != nil {
 		if o := (shaped{d.input, d.shape}); o.has(rs) {
-			f.show(&o)
+			s.showOther(f, &o)
 			d.input, d.shape = o.input, o.shape
 			s.watchTraded(f, was)
 			return true
@@ -165,7 +165,7 @@ func (s *Shell) swapInput(f *surface, rs []box4) bool {
 	if s.press.surface == f.ID || !f.spare.has(rs) { // a pressed one has the mouse, and would lose it with its window
 		return false
 	}
-	f.show(&f.spare)
+	s.showOther(f, &f.spare)
 	s.watchTraded(f, was)
 	return true
 }
@@ -194,9 +194,11 @@ func (f *surface) trade(o *shaped) {
 	f.shape, o.shape = o.shape, f.shape
 }
 
-// show trades the input window of a surface that is on the screen.
-func (f *surface) show(o *shaped) {
+// showOther trades the input window of a surface that is on the screen.
+func (s *Shell) showOther(f *surface, o *shaped) {
 	if !f.fresh { // else restack shows it
+		clicks, at := takeClicks(f.input), windowRect(f.input)
+		defer func() { s.handOn(f.input, clicks, at) }()                      // the new one by then
 		procSetWindowPos.Call(o.input, f.input, 0, 0, 0, 0, swpFlags|swpShow) // where the other is
 		procShowWindow.Call(f.input, 0)
 	}

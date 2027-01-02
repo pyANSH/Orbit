@@ -63,6 +63,7 @@ type Shell struct {
 	k        *compositor
 	i        *ink
 	surfaces map[string]*surface
+	handed   int                 // clicks that were handed on to another window of ours, for the tests
 	parked   map[string]*surface // made and out of sight: they open without being made again
 	look     core.Look           // whether this PC draws the blur in time
 	flat     bool                // the glass in use was made without the blur
@@ -197,6 +198,7 @@ type surface struct {
 	rested  bool             // style D's bead came up under the pointer, as when the hub closes, or somebody clicked at the notch: it has to leave first
 	fresh   bool             // restack shows its windows
 	shape   []box4           // what its region was made of, also while it is hidden
+	lingers time.Duration    // sunk: until then its input window stays, behind what came in its place
 	aside   bool             // its input window has stepped aside for the pointer
 	spare   shaped           // with its strip while input is without, and the other way round (see spareAhead)
 }
@@ -1434,10 +1436,16 @@ func (s *Shell) openSurface(want core.Surface, playing bool) *surface {
 }
 
 // rests is when a surface and all in it stand still: nothing of it is a pixel off its place any more.
-func (f *surface) rests() time.Duration {
+func (f *surface) rests() time.Duration { return f.within(1) }
+
+// nearly is when a surface is as good as in its place.
+func (f *surface) nearly() time.Duration { return f.within(nearPx) }
+
+// within is from when on nothing of a surface is more than px pixels off its place.
+func (f *surface) within(px float64) time.Duration {
 	top := f.st.top
 	w, h := top.size.goal()
-	at := max(f.calm, top.zoom.rests(1/reach(top.cx, top.cy, w, h)), top.pos.rests(1))
+	at := max(f.calm, top.zoom.rests(px/reach(top.cx, top.cy, w, h)), top.pos.rests(px))
 	if f.gone != 0 && f.faded != 0 { // Windows draws no more pictures of what is clear, and none is missing
 		return min(at, f.faded)
 	}
@@ -1527,7 +1535,11 @@ func (s *Shell) inWindow(r core.Rect) box4 {
 func (s *Shell) sink(f *surface) {
 	s.dropThumbs(f) // before anything moves: a preview is never without its panel
 	top := f.st.top
-	f.blocked, f.aside = nil, false
+	f.blocked, f.aside, f.lingers = nil, false, 0
+	if f.Small && s.desk.In() { // it grows: a click on it that waits already, or is on its way, is for the same button of the whole one
+		s.handOn(f.input, takeClicks(f.input), windowRect(f.input))
+		f.lingers = clock() + lingerFor
+	}
 	var d time.Duration
 	f.faded = 0
 	from := comesFrom(f.Surface)
@@ -1575,8 +1587,12 @@ func (s *Shell) settleInputs() {
 	defer s.pace.Enter(s.pace.Enter(core.PhaseWindows))
 	lost := false
 	for id, f := range s.surfaces {
+		lingers := f.gone != 0 && f.lingers > clock()
+		if lingers {
+			s.timerBy(timerAside, f.lingers-clock())
+		}
 		there := slices.Equal(f.shape, f.blocked) && s.takesThere(f)
-		switch settle(takesPointer(f.blocked, f.gone != 0, f.aside), windows.IsWindowVisible(windows.HWND(f.input)), there) {
+		switch settle(takesPointer(f.blocked, f.gone != 0, f.aside), windows.IsWindowVisible(windows.HWND(f.input)), there, lingers) {
 		case inputHides:
 			procShowWindow.Call(f.input, 0)
 		case inputMoves:
@@ -1598,6 +1614,7 @@ func (s *Shell) settleInputs() {
 func (s *Shell) park(f *surface) {
 	defer s.pace.Enter(s.pace.Enter(core.PhaseWindows))
 	procShowWindow.Call(f.hwnd, 0)
+	procShowWindow.Call(f.input, 0)
 	jump := s.k.jump
 	s.k.jump = true
 	for list := range s.scroll[f.ID] {
@@ -1733,7 +1750,9 @@ func (s *Shell) locate(f *surface) {
 		if f.shape = rs; f.fresh && len(rs) > 0 {
 			cutWindow(f.input, rs)
 		} else {
+			clicks, at := takeClicks(f.input), windowRect(f.input)
 			shapeWindow(f.input, rs)
+			s.handOn(f.input, clicks, at)
 		}
 		if f.spare.input != 0 && s.alarms.at[timerWarm] == 0 { // the part has another size now, as when the clock gets wider: so has its spare
 			s.timer(timerWarm, warmAfter)
@@ -1827,7 +1846,8 @@ const (
 	abnFull      = 2
 	stoodFor     = 200 * time.Millisecond // from then on what is between a style and its edge is the style's
 	strayFor     = 120 * time.Millisecond
-	keyStays     = 3 * time.Second // a key brought the style in: time for the pointer to get there
+	lingerFor    = 50 * time.Millisecond // a click that Windows has given to the small form already finds it
+	keyStays     = 3 * time.Second       // a key brought the style in: time for the pointer to get there
 	flyAfter     = 260 * time.Millisecond
 	holdLevelFor = 1500 * time.Millisecond
 	inkFor       = 10 * time.Millisecond // of drawing letters and pictures at a time
@@ -1917,7 +1937,7 @@ var foregroundProc = sync.OnceValue(func() uintptr {
 // ---- window previews -----------------------------------------------------------------------------------
 
 // Windows draws the previews itself, over the glass: they can't grow with their panel. So a panel moves with the apps'
-// icons, and a preview fades in over its icon when everything stands. It goes before its panel does.
+// icons, and a preview fades in over its icon when everything is in its place, but for nearPx. It goes before its panel does.
 
 func (s *Shell) thumbsSoon() {
 	next := time.Duration(math.MaxInt64)
@@ -1930,8 +1950,8 @@ func (s *Shell) thumbsSoon() {
 			need = need || p.Node.Kind == core.Thumb && p.Node.HWND != 0
 		}
 		if need {
-			next = min(next, f.rests())
-			if f.rests() > clock() {
+			next = min(next, f.nearly())
+			if f.nearly() > clock() {
 				s.makeAhead(f)
 			}
 		}
@@ -1942,7 +1962,7 @@ func (s *Shell) thumbsSoon() {
 	}
 }
 
-// showThumbs shows the previews of all that stands. What Windows has to do for that is done by another thread (previews).
+// showThumbs shows the previews of all that is in its place, but for nearPx. What Windows has to do for that is done by another thread (previews).
 func (s *Shell) showThumbs() {
 	defer s.pace.Enter(s.pace.Enter(core.PhaseThumbs))
 	now, again := clock(), false
@@ -1950,7 +1970,7 @@ func (s *Shell) showThumbs() {
 		if f.gone != 0 {
 			continue
 		}
-		if f.rests() > now {
+		if f.nearly() > now {
 			if len(f.thumbs) > 0 {
 				s.dropThumbs(f)
 			}

@@ -161,6 +161,23 @@ type Interaction struct {
 	Every  time.Duration // how often the display shows one
 	Cold   bool          // it wasn't made ahead
 	Era    int           // Recorder.Era when it began
+
+	Previews Previews
+}
+
+// Previews is when the live previews of an interaction came, each time from the input. Windows puts them up, one call after the other.
+type Previews struct {
+	Count int
+	Made  time.Duration // the last one was made, unseen
+	Asked time.Duration // the first was asked to show
+	First time.Duration // the first was on its way to the screen
+	Last  time.Duration // the last was, as strong as it gets
+	Calls int           // that showed them: as many as there are previews when there was no time for a fade
+	Call  time.Duration // the longest of these
+}
+
+func (p *Previews) json() PreviewsJSON {
+	return PreviewsJSON{Count: p.Count, Made: tenths(p.Made), Asked: tenths(p.Asked), First: tenths(p.First), Last: tenths(p.Last), Calls: p.Calls, Call: tenths(p.Call)}
 }
 
 // atLeast is a time without the wait that is meant to be. One that never came counts as at least as long as it was waited for,
@@ -450,6 +467,18 @@ type ActJSON struct {
 	Gap    float64            `json:"longestFrameMs"`
 	GapAt  float64            `json:"longestFrameAtMs"` // when it began, from the input
 	Cold   bool               `json:"cold,omitempty"`
+
+	Previews PreviewsJSON `json:"previews,omitzero"`
+}
+
+type PreviewsJSON struct {
+	Count int     `json:"count"`
+	Made  float64 `json:"madeMs"`
+	Asked float64 `json:"askedMs"`
+	First float64 `json:"firstMs"`
+	Last  float64 `json:"lastMs"`
+	Calls int     `json:"calls"`
+	Call  float64 `json:"longestCallMs"`
 }
 
 type StallJSON struct {
@@ -694,7 +723,8 @@ func (rec *Recorder) Report(now time.Time) PerfReport {
 		}
 		groups[name] = append(groups[name], it)
 		out.Interactions = append(out.Interactions, ActJSON{At: it.At.Format(stamp), Kind: it.Kind, What: it.What, By: it.By, Wait: tenths(it.Wait), Queue: tenths(it.Queue),
-			First: tenths(it.First), Rest: tenths(it.Rest), Whole: tenths(it.Whole), Cut: tenths(it.Cut), Act: tenths(it.Act), Stall: tenths(it.Stall), Phases: it.Spent.millis(), Frames: it.Frames, Missed: it.Missed, Gap: tenths(it.Gap), GapAt: tenths(it.GapAt), Cold: it.Cold})
+			First: tenths(it.First), Rest: tenths(it.Rest), Whole: tenths(it.Whole), Cut: tenths(it.Cut), Act: tenths(it.Act), Stall: tenths(it.Stall), Phases: it.Spent.millis(), Frames: it.Frames, Missed: it.Missed, Gap: tenths(it.Gap), GapAt: tenths(it.GapAt), Cold: it.Cold,
+			Previews: it.Previews.json()})
 	}
 	slices.Sort(names)
 	for _, n := range names {

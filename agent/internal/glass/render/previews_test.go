@@ -7,6 +7,10 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"orbit/internal/glass/core"
+	"orbit/internal/glass/scene"
+	"orbit/internal/glass/scene/demo"
 )
 
 // worked does all there is to do, each call taking so long, and says what was done. between is asked after each.
@@ -104,6 +108,12 @@ func TestPreviewFadeFits(t *testing.T) {
 			if round > 0 && (len(did) != c.calls || now-from > c.most) || l.busy() {
 				t.Errorf("%v a call, round %d: whole after %v: %v", c.each, round, now-from, did)
 			}
+			if r := l.since(from); r.Count != 4 || r.Asked != 0 || r.Made > 0 || r.First != c.each || r.Last > now-from || r.Last <= now-from-4*c.each || r.Calls != len(did) || r.Call != c.each {
+				t.Errorf("%v a call, round %d: %v, in the record %+v", c.each, round, did, r)
+			}
+			if r := l.since(now + 1); r != (core.Previews{}) {
+				t.Errorf("what came before is in the record: %+v", r)
+			}
 			l.drop(ids)
 			worked(l, &now, 0, nil)
 		}
@@ -177,5 +187,35 @@ func TestReach(t *testing.T) {
 		if d := reach(c.x, c.y, c.w, c.h); d != c.want {
 			t.Errorf("%+v: %v", c, d)
 		}
+	}
+}
+
+// Previews come while their panel still has nearPx to go, and Windows may draw that a little late. So they are far enough from the
+// panel's sides to be inside of it all the same.
+func TestPreviewsInside(t *testing.T) {
+	const room = 2 * nearPx
+	found := map[core.Style]int{}
+	for style, ui := range map[core.Style]core.UI{
+		core.Hub:   {Open: []string{core.PanelHub}},
+		core.Float: {Called: true, Open: []string{core.PanelFly}, FlyApp: "code"},
+		core.Bar:   {Called: true, Open: []string{core.PanelFly}, FlyApp: "code"},
+		core.Rail:  {Called: true, Open: []string{core.PanelFly}, FlyApp: "code"},
+	} {
+		for _, sc := range []core.Screen{{W: 1024, H: 728, Scale: 1}, {W: 1920, H: 1080, Scale: 1}, {W: 2560, H: 1440, Scale: 1.5}} {
+			for _, s := range scene.Build(core.Settings{Style: style}, sc, demo.State(time.Now()), ui).Surfaces {
+				for _, p := range placesOf(s, nil) {
+					if p.Node.Kind != core.Thumb || overlap(p.r, p.seen) != p.r { // one that is cut has no preview
+						continue
+					}
+					found[style]++
+					if p.r.X-s.R.X < room || p.r.Y-s.R.Y < room || s.R.X+s.R.W-p.r.X-p.r.W < room || s.R.Y+s.R.H-p.r.Y-p.r.H < room {
+						t.Errorf("%s on %vx%v: %s at %v is too near to the sides of %s at %v", style, sc.W, sc.H, p.Key, p.r, s.ID, s.R)
+					}
+				}
+			}
+		}
+	}
+	if len(found) != 4 {
+		t.Errorf("previews were only in %v", found)
 	}
 }

@@ -29,11 +29,43 @@ const (
 
 var (
 	procGetAsyncKeyState = user32.NewProc("GetAsyncKeyState")
+	procGetQueueStatus   = user32.NewProc("GetQueueStatus")
 	procGetSystemMetrics = user32.NewProc("GetSystemMetrics")
 )
 
 // hovers says that a surface is only there to be pointed at.
 func (f *surface) hovers() bool { return f.Root != nil && f.Root.Call }
+
+// takeClicks takes the clicks and the wheel that wait for a window out of this thread's queue. They wait there when the thread was busy, and are
+// lost when their window is hidden before their turn.
+func takeClicks(h uintptr) (waiting []winMsg) {
+	for m := (winMsg{}); ; {
+		const removeInput = 1 | 0x407<<16 // PM_REMOVE, PM_QS_INPUT
+		if r, _, _ := procPeekMessageW.Call(uintptr(unsafe.Pointer(&m)), h, wmLButtonDown, wmMouseHWheel, removeInput); r == 0 {
+			return waiting
+		}
+		waiting = append(waiting, m)
+	}
+}
+
+// clicksWait says whether a click or the wheel is in this thread's queue, for whichever window.
+func clicksWait() bool {
+	const mouseButton = 4 // QS_MOUSEBUTTON, the wheel too
+	in, _, _ := procGetQueueStatus.Call(mouseButton)
+	return in>>16&mouseButton != 0
+}
+
+// handOn gives a window of ours clicks that were taken out of the queue, in their order and before any input that is still to come. from is
+// where the window was. If it is hidden by then, its heir gets them (see message).
+func (s *Shell) handOn(h uintptr, clicks []winMsg, from box4) {
+	for _, m := range clicks {
+		if m.message != wmMouseWheel && m.message != wmMouseHWheel {
+			m.lparam = uintptr(carried(uint32(m.lparam), from, windowRect(h)))
+		}
+		procPostMessageW.Call(h, uintptr(m.message), m.wparam, m.lparam)
+		s.handed++
+	}
+}
 
 // stepAside takes an input window out of the pointer's way. A click that came while this thread was busy waits in its queue
 // already and would be lost with the window: it is passed on. clicked: there was one, or the wheel; tap: the left button was among them.
@@ -43,15 +75,18 @@ func (s *Shell) stepAside(h uintptr, aside *bool) (clicked, tap bool) {
 		return false, false
 	}
 	*aside = true
-	var waiting []winMsg
-	for m := (winMsg{}); ; {
-		const removeInput = 1 | 0x407<<16 // PM_REMOVE, PM_QS_INPUT
-		if r, _, _ := procPeekMessageW.Call(uintptr(unsafe.Pointer(&m)), h, wmLButtonDown, wmMouseHWheel, removeInput); r == 0 {
+	waiting := takeClicks(h)
+	procShowWindow.Call(h, 0)
+	// One that came between the two is still in the queue, for a window that isn't there: it is shown again for that one.
+	for try := 0; try < 3 && clicksWait(); try++ {
+		procShowWindow.Call(h, 4)
+		more := takeClicks(h)
+		procShowWindow.Call(h, 0)
+		if len(more) == 0 { // for another window of ours
 			break
 		}
-		waiting = append(waiting, m)
+		waiting = append(waiting, more...)
 	}
-	procShowWindow.Call(h, 0)
 	for _, m := range waiting {
 		if presses(m.message) {
 			passOn(m.message, m.wparam)

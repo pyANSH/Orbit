@@ -242,7 +242,7 @@ func TestSmallLive(t *testing.T) {
 				time.Sleep(core.FadeClose + 60*time.Millisecond)
 			}
 			for i, key := range keys {
-				for _, how := range []string{"at once", "a moment later", "0 ms later", "30 ms later", "60 ms later", "120 ms later", "200 ms later"} {
+				for _, how := range []string{"at once", "all waiting", "a moment later", "0 ms later", "30 ms later", "60 ms later", "120 ms later", "200 ms later"} {
 					var after time.Duration
 					n, _ := fmt.Sscanf(how, "%d ms", &after)
 					timed := n == 1 // whatever the growth has come to by then
@@ -260,7 +260,8 @@ func TestSmallLive(t *testing.T) {
 					})
 					minute, before := time.Now().Minute(), acts()
 					busy, free := make(chan struct{}), make(chan struct{})
-					if how == "at once" { // the shell's thread finds the pointer and the click together
+					together := how == "at once" || how == "all waiting"
+					if together { // the shell's thread finds the pointer and the click together
 						s.do(func() { close(busy); <-free })
 						<-busy
 					}
@@ -291,6 +292,9 @@ func TestSmallLive(t *testing.T) {
 					ours, clicked := ownerOf(x, y), clock()
 					sendMouse(0x2, 0)
 					sendMouse(0x4, 0)
+					if how == "all waiting" { // for sure: injected input takes a moment to get into the queue
+						time.Sleep(40 * time.Millisecond)
+					}
 					close(free)
 					// It does what it does, however long a busy PC takes, and then nothing more.
 					var open []string
@@ -318,8 +322,8 @@ func TestSmallLive(t *testing.T) {
 						procGetCursorPos.Call(uintptr(unsafe.Pointer(&p)))
 						s.wait(func() {
 							t.Errorf("a click on %s %s: %d actions, open %v; the pointer is %d, %d px off; the place was of %s before the click, after it of %s, and the window below got %d presses; "+
-								"grown %v, the press came %v, on %q, over %v, press %v",
-								key, how, n, open, p.x-x, p.y-y, ours, whose(s, x, y), u.downs.Load(), s.desk.Called, s.pressAt >= clicked, s.on, s.hover, s.press)
+								"clicks handed on so far %d; grown %v, the press came %v, on %q, over %v, press %v",
+								key, how, n, open, p.x-x, p.y-y, ours, whose(s, x, y), u.downs.Load(), s.handed, s.desk.Called, s.pressAt >= clicked, s.on, s.hover, s.press)
 						})
 					}
 					if u.downs.Load() != 0 {
@@ -511,21 +515,26 @@ func TestButtonsAfterCover(t *testing.T) {
 	defer func() { coveredBy = was }()
 	over := false // UI thread only
 	coveredBy = func(box4) bool { return over }
+	known := map[core.Style][]string{core.Float: {"app:files", "app:notes", "bell", "capsule", "orb"}, core.Bar: {"bar/start", "bar/status", "bell", "island"},
+		core.Rail: {"app:files", "app:notes", "bell", "orb", "rail/status"}}
 	for _, style := range []core.Style{core.Float, core.Bar, core.Rail} {
 		t.Run(string(style), func(t *testing.T) {
 			over = false // the last shell has closed
 			s, _ := openReal(t, core.Settings{Style: style, Rest: core.RestClear}, quietDemo())
 			buttons := func(when string) { // on the UI thread
-				n := 0
+				missing := map[string]bool{}
+				for _, key := range known[style] {
+					missing[key] = true
+				}
 				for id, f := range s.surfaces {
 					if f.gone != 0 {
 						continue
 					}
 					for _, p := range f.places {
-						if p.Node.Click == nil && p.Node.Toggle == "" || p.seen != p.r {
+						if p.Node.Click == nil && p.Node.Toggle == "" || overlap(p.r, p.seen) != p.r { // not one that a list has scrolled away
 							continue
 						}
-						n++
+						delete(missing, p.Key)
 						r := s.phys(p.r)
 						x, y := (r.l+r.r)/2, (r.t+r.b)/2
 						if h, _, _ := procWindowFromPoint.Call(uintptr(uint32(x)) | uintptr(uint32(y))<<32); h != f.input {
@@ -533,8 +542,8 @@ func TestButtonsAfterCover(t *testing.T) {
 						}
 					}
 				}
-				if n < 3 {
-					t.Errorf("%s: only %d buttons", when, n)
+				if len(missing) > 0 {
+					t.Errorf("%s: not looked at, for they aren't there: %v", when, missing)
 				}
 			}
 			whole := func() bool { return !s.covered && len(s.surfaces) > 1 }
@@ -1028,7 +1037,7 @@ func TestLateInk(t *testing.T) {
 	})
 }
 
-// A preview is there only while its panel stands, inside its node, and goes before the panel does. Without movement the
+// A preview is there only while its panel is in its place, but for nearPx, inside its node, and goes before the panel does. Without movement the
 // panel still fades in, and the preview waits for that.
 func TestPreviewsFollow(t *testing.T) {
 	for _, still := range []bool{false, true} {
@@ -1062,12 +1071,23 @@ func previewsFollow(t *testing.T, noMotion bool) {
 				if gone = f == nil; gone {
 					return
 				}
-				still := f.rests() <= clock()
+				now := clock()
+				still, top := f.nearly() <= now, f.st.top
 				if !still {
 					moving++
+				} else if !top.zoom.rest { // by the spring itself
+					z, _ := top.zoom.x.At(now - top.zoom.at)
+					w, h := top.size.goal()
+					if off := math.Abs(z-1) * reach(top.cx, top.cy, w, h); off > nearPx*1.01 {
+						early = fmt.Sprintf("the panel is %.1f px off its place and said to be nearly there", off)
+					}
 				}
+				panel := s.inWindow(f.R)
 				for k, th := range f.thumbs {
 					shown++
+					if at := th.at; at.l < panel.l || at.t < panel.t || at.r > panel.r || at.b > panel.b {
+						early = fmt.Sprintf("a preview at %v, outside of its panel at %v", at, panel)
+					}
 					if p := s.place(spot{core.PanelHub, k}); !still || p == nil || th.at != s.inWindow(p.r) {
 						early = fmt.Sprintf("a preview at %v while its panel moves (still %v)", th.at, still)
 					}

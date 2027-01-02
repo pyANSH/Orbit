@@ -18,6 +18,10 @@ const (
 	hideWait   = 8 * time.Millisecond  // at most, for the previews to go before their panel moves: half a refresh
 )
 
+// nearPx is how far a panel may still be off its place when its previews come, which are in theirs from the start. It is past its overshoot
+// then. The last swing back is less than that on nearly all screens, and takes another 90 ms that nobody sees as movement.
+const nearPx = 3
+
 // preview is one window's picture in a window of the shell.
 type preview struct {
 	id     uint64
@@ -32,6 +36,11 @@ type preview struct {
 	shown  uint8         // the opacity it has now
 	stepAt time.Duration // when it got that
 	gone   bool
+
+	// For the record.
+	made, first, last time.Duration // when it was made, when it was first on its way to the screen, and when as strong as it gets
+	calls             int           // that placed it
+	call              time.Duration // the longest of them
 }
 
 // strength is the opacity at a time. It goes by the time and not by steps: what came late is no longer faint.
@@ -175,8 +184,9 @@ func (l *previewList) next(now time.Duration) (job previewJob, wait time.Duratio
 
 // did takes in how a job went: h is the preview that was made. One that has to go since then is found by the next next.
 func (l *previewList) did(j previewJob, h uintptr, ok bool, now time.Duration) {
+	took := now - j.began
 	if j.do == previewPlace {
-		l.took = now - j.began
+		l.took = took
 	}
 	p := l.find(j.p.id)
 	if p == nil {
@@ -189,13 +199,36 @@ func (l *previewList) did(j previewJob, h uintptr, ok bool, now time.Duration) {
 		l.failed = append(l.failed, p.id)
 		p.gone = true
 	case j.do == previewMake:
-		p.h = h
+		p.h, p.made = h, now
 	case j.do == previewPlace:
 		p.shown, p.stepAt = j.strength, now
+		p.calls, p.call = p.calls+1, max(p.call, took)
+		if p.first == 0 {
+			p.first = now
+		}
+		if p.last == 0 && p.shown == 255 {
+			p.last = now
+		}
 		if p.at == j.p.at && p.margin == j.p.margin {
 			p.dirty = false
 		}
 	}
+}
+
+// since is when the previews came that were asked to show from then on, counted from then.
+func (l *previewList) since(from time.Duration) (r core.Previews) {
+	for _, p := range l.all {
+		if p.gone || p.asked < from || p.last == 0 {
+			continue
+		}
+		if r.Count++; r.Count == 1 {
+			r.Asked, r.First = p.asked-from, p.first-from
+		}
+		r.Asked, r.First = min(r.Asked, p.asked-from), min(r.First, p.first-from)
+		r.Made, r.Last = max(r.Made, p.made-from), max(r.Last, p.last-from)
+		r.Calls, r.Call = r.Calls+p.calls, max(r.Call, p.call)
+	}
+	return r
 }
 
 // busy says whether something that was asked to show doesn't stand there yet.
