@@ -70,8 +70,9 @@ type Shell struct {
 	looks    int                 // how often the surroundings were looked at
 	readEnv  func(trayGone bool) screenEnv
 	readGeo  func() geometry
-	tearing  func() // for the tests: everything is about to be taken down
-	astray   bool   // the main screen is another one than all is made for: nothing shows until that is done
+	tearing  func()                         // for the tests: everything is about to be taken down
+	heard    func(hwnd uintptr, msg uint32) // for the tests: a message has come, whatever becomes of it
+	astray   bool                           // the main screen is another one than all is made for: nothing shows until that is done
 	// A rebuild takes the compositor apart, and runs the waiting messages for that: none of them may draw then.
 	rebuilding bool
 	making     time.Duration // a rebuild goes on in turns, until then at most: nothing shows yet; 0: none does

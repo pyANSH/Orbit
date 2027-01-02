@@ -29,7 +29,6 @@ const (
 
 var (
 	procGetAsyncKeyState = user32.NewProc("GetAsyncKeyState")
-	procGetQueueStatus   = user32.NewProc("GetQueueStatus")
 	procGetSystemMetrics = user32.NewProc("GetSystemMetrics")
 )
 
@@ -46,13 +45,6 @@ func takeClicks(h uintptr) (waiting []winMsg) {
 		}
 		waiting = append(waiting, m)
 	}
-}
-
-// clicksWait says whether a click or the wheel is in this thread's queue, for whichever window.
-func clicksWait() bool {
-	const mouseButton = 4 // QS_MOUSEBUTTON, the wheel too
-	in, _, _ := procGetQueueStatus.Call(mouseButton)
-	return in>>16&mouseButton != 0
 }
 
 // handOn gives a window of ours clicks that were taken out of the queue, in their order and before any input that is still to come. from is
@@ -76,17 +68,8 @@ func (s *Shell) stepAside(h uintptr, aside *bool) (clicked, tap bool) {
 	}
 	*aside = true
 	waiting := takeClicks(h)
+	// Once only: shown again for one that came between the two, it would take what it passes on, and pass that on, for ever.
 	procShowWindow.Call(h, 0)
-	// One that came between the two is still in the queue, for a window that isn't there: it is shown again for that one.
-	for try := 0; try < 3 && clicksWait(); try++ {
-		procShowWindow.Call(h, 4)
-		more := takeClicks(h)
-		procShowWindow.Call(h, 0)
-		if len(more) == 0 { // for another window of ours
-			break
-		}
-		waiting = append(waiting, more...)
-	}
 	for _, m := range waiting {
 		if presses(m.message) {
 			passOn(m.message, m.wparam)

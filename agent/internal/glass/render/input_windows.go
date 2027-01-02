@@ -21,6 +21,9 @@ import (
 // windowProc is every window of the shell.
 func windowProc(hwnd uintptr, msg uint32, wp, lp uintptr) (r uintptr) {
 	s := current.Load()
+	if s != nil && s.heard != nil {
+		s.heard(hwnd, msg)
+	}
 	if s != nil && s.rebuilding {
 		if hwnd == s.ctl && s.putOff(msg, wp, lp) {
 			return 1

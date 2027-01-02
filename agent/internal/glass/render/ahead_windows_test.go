@@ -261,6 +261,24 @@ func TestSmallLive(t *testing.T) {
 					minute, before := time.Now().Minute(), acts()
 					busy, free := make(chan struct{}), make(chan struct{})
 					together := how == "at once" || how == "all waiting"
+					var trail []string // what the mouse brought to whom, for a click that does nothing
+					s.wait(func() {
+						s.heard = func(hwnd uintptr, msg uint32) {
+							if msg < wmMouseMove || msg > wmMouseHWheel || len(trail) > 40 {
+								return
+							}
+							name := fmt.Sprintf("%#x", hwnd)
+							if hwnd == s.eat {
+								name = "eat"
+							}
+							for id, f := range s.surfaces {
+								if f.input == hwnd {
+									name = fmt.Sprintf("%s (sunk %v, aside %v)", id, f.gone != 0, f.aside)
+								}
+							}
+							trail = append(trail, fmt.Sprintf("%v %#x to %s", clock().Round(time.Millisecond), msg, name))
+						}
+					})
 					if together { // the shell's thread finds the pointer and the click together
 						s.do(func() { close(busy); <-free })
 						<-busy
@@ -324,6 +342,7 @@ func TestSmallLive(t *testing.T) {
 							t.Errorf("a click on %s %s: %d actions, open %v; the pointer is %d, %d px off; the place was of %s before the click, after it of %s, and the window below got %d presses; "+
 								"clicks handed on so far %d; grown %v, the press came %v, on %q, over %v, press %v",
 								key, how, n, open, p.x-x, p.y-y, ours, whose(s, x, y), u.downs.Load(), s.handed, s.desk.Called, s.pressAt >= clicked, s.on, s.hover, s.press)
+							t.Logf("clicked at %v, heard: %s", clicked.Round(time.Millisecond), strings.Join(trail, "; "))
 						})
 					}
 					if u.downs.Load() != 0 {
