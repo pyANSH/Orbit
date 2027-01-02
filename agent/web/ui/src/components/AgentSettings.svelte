@@ -204,6 +204,10 @@
     <div class="row" id="s-n-calls"><Icon name="call" /><span class="grow">Agents can call me<small>An agent can call your phones with a question, like an incoming call.</small><small>A question rings at most twice. News rings as a normal call.</small></span>
       <button type="button" class="switch" role="switch" aria-checked={ag.calls} aria-label="Agents can call me" disabled={agBusy} onclick={() => ag && setAgent({ calls: !ag.calls }, ag.calls ? 'Agents can’t call you' : 'Agents can call you')}></button></div>
     {#if ag.calls}
+    {#if ag.live !== undefined}<!-- an older Orbithread has no live calls -->
+    <div class="row" id="s-n-live"><Icon name="message" /><span class="grow">Live calls<small>An agent can keep a call open while it works: you talk or type whenever you want, and it answers. On Silent or Do Not Disturb it’s text only.</small><small>Nothing you say approves a permission request. That stays a tap.</small></span>
+      <button type="button" class="switch" role="switch" aria-checked={ag.live} aria-label="Live calls" disabled={agBusy} onclick={() => ag && setAgent({ live: !ag.live }, ag.live ? 'Live calls off' : 'Live calls on')}></button></div>
+    {/if}
     <div class="row" id="s-n-pace"><Icon name="clock" /><span class="grow">How often agents may call<small>{paceLine(ag.pace)}</small></span>
       <select class="input sel" aria-label="How often agents may call" value={ag.pace} disabled={agBusy} onchange={(e) => { const p = (e.currentTarget as HTMLSelectElement).value as Pace; setAgent({ pace: p }, `Agents may call ${PACES.find((x) => x.id === p)?.label.toLowerCase()}`); }}>
         {#each PACES as p (p.id)}<option value={p.id}>{p.label}</option>{/each}

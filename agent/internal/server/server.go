@@ -163,6 +163,7 @@ type Server struct {
 	events       eventHub     // live event stream (events.go)
 	vlt          vaultState   // Orbit Notes (vault.go, vault_sync.go)
 	amsg         agentMsgs    // what AI agents ask and report (agentmsg.go)
+	lcall        liveCalls    // the live call between an agent and the user (livecall.go)
 	digestDay    atomic.Value // the local date (2006-01-02) today's digest was handled on (digest.go)
 	digestTried  atomic.Value // time.Time: when Orbit last looked for reports to digest (digest.go)
 	callsWaiting atomic.Bool  // an agent's call may be waiting behind another's (agentbatch.go)
@@ -705,6 +706,7 @@ func (s *Server) Shutdown(ctx context.Context) error {
 		s.homeStop()  // cameras and devices let go, a clip being recorded finished (home.go)
 	}
 	s.talkStop() // the sessions Orbit continues in the background (agenttalk.go)
+	s.liveStop() // an open live call ends, and the long polls that wait on it (livecall.go)
 	s.StopCalls()
 	s.StopMics()
 	s.StopPhoneLinks() // phone ↔ PC media streams (phonelink.go)

@@ -58,6 +58,9 @@ object Notifier {
     /** The Morning card (PROTOCOL 63; low, no sound). */
     const val CH_MORNING = "agent_morning"
 
+    /** Live calls with agents (low, no sound): the quiet invitation and the running call or chat. */
+    const val CH_LIVE = "agent_live_calls"
+
     // Fixed notification ids; tags separate the per-item ones.
     const val ID_SERVICE = 1
     const val ID_RING = 2
@@ -82,6 +85,10 @@ object Notifier {
     const val ID_MEETING_SEND = 28
     /** The recordings being sent: progress, the send worker's foreground notification (no tag). */
     const val ID_MEETING_SENDING = 29
+
+    /** A live call with an agent: its voice service, and a text chat while its screen is closed. */
+    const val ID_LIVE_VOICE = 30
+    const val ID_LIVE = 31
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
@@ -123,6 +130,10 @@ object Notifier {
         nm.createNotificationChannel(
             ch(CH_CONTROL, "PC control", NotificationManager.IMPORTANCE_LOW,
                 "Shown while a PC controls or sees this phone through Orbithread, with Stop", silent = true),
+        )
+        nm.createNotificationChannel(
+            ch(CH_LIVE, "Live calls with agents", NotificationManager.IMPORTANCE_LOW,
+                "An AI agent on your PC wants to talk while the phone is silent, and the call or chat you are in", silent = true),
         )
         nm.createNotificationChannel(
             ch(CH_MORNING, "Morning card", NotificationManager.IMPORTANCE_LOW,

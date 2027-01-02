@@ -8,6 +8,8 @@
   import { slide } from 'svelte/transition';
   import Sheet from './Sheet.svelte';
   import InboxQuestion from './InboxQuestion.svelte';
+  import LiveCallCard from './LiveCallCard.svelte';
+  import { livecall } from '../lib/livecall.svelte';
   import Notifications from './Notifications.svelte';
   import Menu from './Menu.svelte';
   import { inboxContents, type InboxTab } from '../lib/shell';
@@ -37,12 +39,14 @@
     ui.sheetArg = next;
   }
   let stepsOpen = $state<Record<string, boolean>>({}); // the sessions whose steps are shown
+  let carded = $state(false); // the live call's card is on the page
   let openId = $state(''); // the session whose page is shown instead (PROTOCOL 62)
   const filtered = $derived(filterMsgs(agents.list, filter));
   // Keep open questions mounted across tab changes so an unsent answer survives a look at Phone.
-  const pending = $derived(agents.list.filter(m => waiting(m, agents.now)));
+  const pending = $derived(agents.list.filter(m => !m.live && waiting(m, agents.now)));
   const showPending = $derived(content.messages && (filter === 'all' || filter === 'question') && pending.length > 0);
-  const shown = $derived(filtered.filter(m => !waiting(m, agents.now)));
+  // a live call is its card at the top while it is shown, and a row that opens it afterwards: never an answer form
+  const shown = $derived(filtered.filter(m => m.live ? m.live !== livecall.v?.id || !carded : !waiting(m, agents.now)));
   const counts = $derived(Object.fromEntries(AGENT_FILTERS.map((f) => [f.id, filterMsgs(agents.list, f.id).length])) as Record<AgentFilter, number>);
   const clearable = $derived(agents.list.some((m) => !waiting(m, agents.now))); // an open question stays until it's answered
   async function openSession(id: string) {
@@ -100,6 +104,7 @@
         {/each}
         {#if phone}<button type="button" class="fc" aria-pressed={content.selected === 'phone'} onclick={() => select('phone')}>Phone{live.notifs?.length ? ' ' + live.notifs.length : ''}</button>{/if}
       </div>
+      {#if agentOn}<div class="live" hidden={!content.messages}><LiveCallCard bind:shown={carded} /></div>{/if}
       {#if agentOn && pending.length}
         <div class="questions" hidden={!showPending}>
           {#each pending as m (m.id)}
@@ -228,6 +233,7 @@
 
 <style>
   .questions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 12px; margin-bottom: 20px; }
+  .live:not(:empty) { max-width: 720px; margin: 0 auto 20px; }
   .chips { display: flex; gap: 2px; padding: 3px; background: var(--surface); border-radius: 12px; max-width: 100%; width: fit-content; margin-bottom: 16px; overflow-x: auto; scrollbar-width: thin; }
   .fc { padding: 0 12px; height: 32px; border-radius: 9px; color: var(--muted); white-space: nowrap; font-size: 13px; }
   .fc:hover, .fc[aria-pressed=true] { color: var(--text); background: var(--raised); }

@@ -43,6 +43,8 @@ data class AgentMsg(
     val questions: List<AgentQuestion> = emptyList(),
     val details: String = "",
     val answers: List<String> = emptyList(),
+    /** The id of the live call this question opened ([LiveCallView]); it opens on the call's screen. "" = an ordinary message. */
+    val live: String = "",
 ) {
     val isQuestion: Boolean get() = kind == QUESTION
     val isForm: Boolean get() = isQuestion && questions.isNotEmpty()

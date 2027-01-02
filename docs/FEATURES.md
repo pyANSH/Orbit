@@ -663,7 +663,7 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
 ## AI agents
 
 - `orbit mcp`: an MCP server for Claude Code, Codex and other local agents. Tools: `notify`, `island`, `alert`,
-  `ask`, `get_answer`, `report`, `call_me`, `presence`, `calibrate_presence`, `reach_me`, `usage`, `notifications`, `coding_mode`, `power_hogs`, `kill_process`, `pc_jobs`, `pc_job_run`, `pc_job_check`, `device_look`, `set_device_look`, and the Notes tools
+  `ask`, `get_answer`, `report`, `call_me`, `live_call`, `call_say`, `call_listen`, `call_end`, `presence`, `calibrate_presence`, `reach_me`, `usage`, `notifications`, `coding_mode`, `power_hogs`, `kill_process`, `pc_jobs`, `pc_job_run`, `pc_job_check`, `device_look`, `set_device_look`, and the Notes tools
   (`notes_*`, `db_*`, `files_put`, `files_get`, `checklist`). The first use asks you to Allow "Orbithread MCP" once; Settings → AI agents →
   *Orbithread MCP connection* shows it connected, with Revoke ([PROTOCOL.md](PROTOCOL.md) 40) [PC]
 - Agents' jobs on another of your PCs (`pc_jobs`, `pc_job_run`, `pc_job_check`): an agent starts a test suite or build on
@@ -698,6 +698,12 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   headset (or the speaker), with an offline voice only. Speak your answer, then say "yes, send" or tap; approving a
   command or a file edit always takes a tap. Settings → AI agents → Read questions aloud turns it off
   ([PROTOCOL 40.1](PROTOCOL.md)) [Android]
+- Live calls: an agent keeps one call open while it works, and you talk or type whenever you want; what you say reaches it
+  in the middle of its work. On Android by voice or text: it sends what you said when you pause, and talking over the agent's voice stops it.
+  On the dashboard by typing, with the same transcript, what the agent does now and its answers as buttons. On Silent, Vibrate
+  or Do Not Disturb it is text only, without a ring; in your PC's quiet hours it is text only too. Nothing you say approves a permission request: that
+  stays a tap. One call at a time, for agents on this PC, and nothing said is saved by Orbithread. Settings → AI agents → *Live calls*
+  (on by default) ([PROTOCOL 71](PROTOCOL.md)) [PC/Android]
 - `orbit hook`: Claude Code hooks without MCP. A short status when Claude finishes or needs you (island at this computer,
   else your phones and the computer you're using), and tool permission prompts as Allow / Deny / Terminal on the island or a question on your phone;
   no answer in time = Claude asks in its terminal (Orbithread never allows by itself). Answering a tool prompt from
@@ -897,7 +903,8 @@ Features (those that need an iOS permission start off).
   questions, the PC's screen, the phone as a PC microphone, Turn Orbithread off, widgets and the share sheet [iPhone]
 - AI agents' questions: what is being approved, Allow and Deny or the options, Reply, and when it expires; a question
   answered elsewhere or gone closes by itself, and a PC that can't be reached is named instead of an empty list. An
-  agent's call rings while Orbithread is open [iPhone]
+  agent's call rings while Orbithread is open. There is no live call screen yet: a live call arrives as a question, and your
+  answer is the first thing the agent hears [iPhone]
 - AI agents while Orbithread is closed (preview, off by default, never tried on an iPhone): questions as notifications
   with answer buttons, and calls that ring like a phone call (CallKit) and speak the question. Needs a push relay you
   or someone you trust runs, and a build signed for push ([PROTOCOL 44](PROTOCOL.md)) [iPhone]

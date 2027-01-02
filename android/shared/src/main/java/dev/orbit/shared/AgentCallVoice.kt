@@ -40,6 +40,20 @@ object AgentCallVoice {
         return out.flatMap { pieces(it) }.filter { p -> p.any { it.isLetterOrDigit() } }
     }
 
+    /**
+     * What is said for one line of a live call: its words (Markdown read as plain text, code named, not read), then the
+     * answers it offers unless the line names them all already. Nothing to say = empty.
+     */
+    fun line(text: String, options: List<String> = emptyList()): List<String> {
+        val said = bodyText(text)
+        val out = mutableListOf<String>()
+        if (said.isNotEmpty()) out += pieces(said)
+        val heard = " ${AgentSpeech.phrase(said)} "
+        val names = options.map { plain(it) }.filter { it.isNotEmpty() }
+        if (names.isNotEmpty() && names.any { " ${AgentSpeech.phrase(it)} " !in heard }) out += pieces(sentence("You can say: ${names.joinToString(", ")}"))
+        return out.filter { p -> p.any { it.isLetterOrDigit() } }
+    }
+
     private fun bodyText(md: String): String = Markdown.parse(md).mapNotNull { b ->
         when (b) {
             is MdBlock.Heading -> sentence(spans(b.spans))

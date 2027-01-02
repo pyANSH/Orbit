@@ -290,6 +290,7 @@ type Report struct {
 	Location    *Location   `json:"location,omitempty"`
 	BtName      string      `json:"btName,omitempty"`    // the phone's Bluetooth name (PROTOCOL 14)
 	Telephony   bool        `json:"telephony,omitempty"` // it can send SMS and place calls
+	LiveCalls   bool        `json:"liveCalls,omitempty"` // its app has the live call screen (an older app gets the opening as a question)
 	Media       *Media      `json:"media,omitempty"`     // its active MediaSession (PROTOCOL 22.1)
 	DNDState                // Do Not Disturb; dndSettable = the phone has DND access (docs/SYNC.md 4)
 	Via         string      `json:"via,omitempty"`     // set by the agent: transport the report came over ("lan" | "bt"; "" = Tailscale)
@@ -365,9 +366,10 @@ type Device struct {
 	Features      *FeatureState  `json:"features,omitempty"`   // agents: from Status (PROTOCOL 48.5)
 	Look          *Look          `json:"look,omitempty"`       // agents: from Status (PROTOCOL 69); others: what was chosen for them (69.1)
 	Volume        *Volume        `json:"volume,omitempty"`
-	Media         *Media         `json:"media,omitempty"`   // agents: from Status; phones: from their report (PROTOCOL 22.1)
-	Via           string         `json:"via,omitempty"`     // phones: transport of their last report, "lan" | "bt" (PROTOCOL 20.3)
-	Control       *Control       `json:"control,omitempty"` // phones: what their Orbit app can do for control (PROTOCOL 52.1)
+	Media         *Media         `json:"media,omitempty"`     // agents: from Status; phones: from their report (PROTOCOL 22.1)
+	Via           string         `json:"via,omitempty"`       // phones: transport of their last report, "lan" | "bt" (PROTOCOL 20.3)
+	Control       *Control       `json:"control,omitempty"`   // phones: what their Orbit app can do for control (PROTOCOL 52.1)
+	LiveCalls     bool           `json:"liveCalls,omitempty"` // phones: their app has the live call screen
 	DNDState                     // Do Not Disturb (docs/SYNC.md 4)
 	Caps          []string       `json:"caps"`              // what UIs offer for it (docs/V3-API.md 3, Cap*)
 	Trust         string         `json:"trust,omitempty"`   // paired devices, local session only: full | control | ask | custom

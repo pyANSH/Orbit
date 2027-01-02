@@ -64,6 +64,9 @@ import java.time.Instant
  * quiet "missed call" notification stays that still opens the question. Android itself takes the ringing notification
  * away then (its own timeout), so the ring ends even when this process is frozen or gone and its ticker never runs:
  * the question's expiry (30 minutes after a ring) is never what ends the noise.
+ *
+ * A **live call** ([AgentCallBody.live]) rings here in the same way, but only on a phone that isn't silent; the call
+ * itself, and the quiet invitation instead of a ring, are [LiveCallCenter]'s.
  */
 object AgentCallCenter {
     /** The call channel with Orbit's own soft tone. A channel's sound can't be changed once made, hence the new id. */
@@ -100,14 +103,31 @@ object AgentCallCenter {
     /** `agent_call` from paired PC [pcId] (the sender is who gets the answer, whatever the body names). */
     fun onCall(context: Context, pcId: String, pcName: String, body: AgentCallBody) {
         if (body.id.isBlank() || dev.orbit.shared.OrbitOff.off || !dev.orbit.shared.Features.isOn(dev.orbit.shared.Features.AGENTS)) return
-        apply(context.applicationContext, AgentCalls.Event.Incoming(body.copy(pc = pcId, pcName = pcName.ifBlank { body.pcName }.take(64),
-            agent = body.agent.take(60), title = body.title.take(200), reason = body.reason.take(500), options = body.options.take(6))))
+        val call = body.copy(pc = pcId, pcName = pcName.ifBlank { body.pcName }.take(64),
+            agent = body.agent.take(60), title = body.title.take(200), reason = body.reason.take(500), options = body.options.take(6))
+        // A live call: LiveCallCenter decides whether it rings ([ringLive]) or only shows quietly.
+        if (call.live?.id.isNullOrBlank()) apply(context.applicationContext, AgentCalls.Event.Incoming(call.copy(live = null)))
+        else if (!AgentCalls.expired(call, Instant.now())) LiveCallCenter.onCall(context, call.copy(priority = false, alarm = false))
+    }
+
+    /** Rings for live call [call], like an ordinary call of an agent. False = a more important call rings already. */
+    fun ringLive(app: Context, call: AgentCallBody): Boolean {
+        apply(app, AgentCalls.Event.Incoming(call))
+        return _active.value?.call?.let { it.pc == call.pc && it.id == call.id } == true
+    }
+
+    /** Live call [msg] of PC [pc] doesn't ring any more: it was answered, declined or ended. [missed]: nobody did. */
+    fun liveRingOver(app: Context, pc: String, msg: String, missed: Boolean) {
+        if (missed) apply(app, AgentCalls.Event.RangOut(pc, msg))
+        if (_active.value?.call?.pc == pc) apply(app, AgentCalls.Event.Ended(msg, AgentCalls.ANSWERED))
+        if (!missed) Notifier.cancel(app, "$TAG_MISSED$pc/$msg", Notifier.ID_ITEM)
     }
 
     /** `agent_call_end`: only the PC that owns the call ends it. */
     fun onEnd(context: Context, pcId: String, end: AgentCallEndBody) {
         val app = context.applicationContext
         if (_active.value?.call?.pc == pcId) apply(app, AgentCalls.Event.Ended(end.id, end.state))
+        LiveCallCenter.onRingEnd(app, pcId, end)
         // Settled somewhere: a "missed call" left behind for it is no longer true.
         if (end.state == AgentCalls.ANSWERED || end.state == AgentCalls.DISMISSED) Notifier.cancel(app, TAG_MISSED + "$pcId/${end.id}", Notifier.ID_ITEM)
     }
@@ -138,6 +158,7 @@ object AgentCallCenter {
             if (pc.isNullOrBlank() || id.isNullOrBlank() || id.startsWith(TEST)) return null
             return AgentInbox.get(app).dismiss(AgentItem(pc, "your PC", AgentMsg(id, AgentMsg.QUESTION)))
         }
+        if (call.live != null) { LiveCallCenter.hangUp(app, call.pc, call.live!!.id); return null }
         if (!call.id.startsWith(TEST)) {
             AgentInbox.get(app).dismiss(AgentItem(call.pc, call.pcName, call.question()))?.let { return it }
         }
@@ -190,6 +211,10 @@ object AgentCallCenter {
             _active.value = new?.takeIf { !it.over }
         }
         if (new == null) return
+        if (old != null && !old.over && old.call.live != null) {
+            if (new.call.id != old.call.id || new.call.pc != old.call.pc) LiveCallCenter.onPushedAside(old.call.pc, old.call.id)
+            else if (new.missed) LiveCallCenter.onRangOut(new.call.pc, new.call.id)
+        }
         val started = old == null || old.call.id != new.call.id || old.call.pc != new.call.pc || old.call.ring != new.call.ring
         when {
             // Answered, dismissed, rang out or expired: everything that alerts goes; a quiet "missed call" may stay.
@@ -215,7 +240,9 @@ object AgentCallCenter {
 
     fun key(c: AgentCallBody) = "${c.pc}/${c.id}"
 
-    private fun alertNow(app: Context, call: AgentCallBody): CallAlert = AgentCalls.alert(call.breaksThrough, ringerMode(app), dnd(app))
+    /** During a live call another agent's ordinary call is only a quiet notification, as on a silent phone. */
+    private fun alertNow(app: Context, call: AgentCallBody): CallAlert =
+        AgentCalls.alert(call.breaksThrough, if (LiveCallCenter.busy) RingerMode.Silent else ringerMode(app), dnd(app))
 
     private fun start(app: Context, a: AgentCalls.Active) {
         val alert = alertNow(app, a.call)
@@ -227,7 +254,7 @@ object AgentCallCenter {
         val locked = app.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
         // Unlocked and in use, Android shows the heads-up (with Answer) instead of the full screen: open it ourselves
         // when Android lets us. Locked without the full-screen right: at least light the screen.
-        if (!locked) openScreen(screenIntent(app)) else if (surface == CallSurface.HeadsUp) wakeScreen(app)
+        if (!locked) openScreen(screenOf(app, a.call)) else if (surface == CallSurface.HeadsUp) wakeScreen(app)
     }
 
     // ---- notifications ----
@@ -237,8 +264,13 @@ object AgentCallCenter {
         return PendingIntent.getActivity(app, 0x61636c, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
+    /** The screen of [call]: a live call has its own. */
+    private fun screenOf(app: Context, call: AgentCallBody): PendingIntent =
+        if (call.live != null) LiveCallCenter.screenIntent(app, call) else screenIntent(app)
+
     /** "Answer" on the notification: the call screen, which reads the question aloud right away (PROTOCOL 40.1). */
     private fun answerIntent(app: Context, call: AgentCallBody): PendingIntent {
+        if (call.live != null) return LiveCallCenter.screenIntent(app, call, answered = true)
         val i = Intent(app, AgentCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
             .putExtra(EXTRA_ANSWERED, key(call))
         return PendingIntent.getActivity(app, 0x61636e, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -247,7 +279,7 @@ object AgentCallCenter {
     private fun post(app: Context, a: AgentCalls.Active, ringing: Boolean, alert: CallAlert) {
         channels(app)
         val call = a.call
-        val screen = screenIntent(app)
+        val screen = screenOf(app, call)
         val text = listOf(call.title, call.reason).filter { it.isNotBlank() }.joinToString("\n")
         val b = Notifier.builder(app, if (alert.channel == CallChannel.Priority) priorityChannel(app) else CH_CALL)
             .setContentTitle("${AgentCalls.label(call)} · ${AgentCalls.caller(call)}")
@@ -298,7 +330,7 @@ object AgentCallCenter {
     private fun postMissed(app: Context, call: AgentCallBody) {
         if (call.id.startsWith(TEST)) return
         channels(app)
-        val open = AgentInbox.openIntent(app, key(call))
+        val open = if (call.live != null) LiveCallCenter.screenIntent(app, call) else AgentInbox.openIntent(app, key(call))
         val n = Notifier.builder(app, if (call.breaksThrough) priorityChannel(app) else Notifier.CH_ALERTS)
             .setContentTitle("${AgentCalls.missedTitle(call)} from ${AgentCalls.caller(call)}")
             .setContentText(call.title)
@@ -370,9 +402,9 @@ object AgentCallCenter {
         if (!ok) LeftBehindHealth.open(context, LeftBehindHealth.Fix.NOTIFICATIONS)
     }
 
-    private fun dnd(app: Context): Boolean = (nm(app)?.currentInterruptionFilter ?: NotificationManager.INTERRUPTION_FILTER_ALL) > NotificationManager.INTERRUPTION_FILTER_ALL
+    internal fun dnd(app: Context): Boolean = (nm(app)?.currentInterruptionFilter ?: NotificationManager.INTERRUPTION_FILTER_ALL) > NotificationManager.INTERRUPTION_FILTER_ALL
 
-    private fun ringerMode(app: Context): RingerMode = when (app.getSystemService(AudioManager::class.java)?.ringerMode) {
+    internal fun ringerMode(app: Context): RingerMode = when (app.getSystemService(AudioManager::class.java)?.ringerMode) {
         AudioManager.RINGER_MODE_SILENT -> RingerMode.Silent
         AudioManager.RINGER_MODE_VIBRATE -> RingerMode.Vibrate
         else -> RingerMode.Normal

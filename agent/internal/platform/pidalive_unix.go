@@ -2,12 +2,12 @@
 
 //go:build !windows
 
-package main
+package platform
 
 import "syscall"
 
-// pidAlive: a process with this id is running.
-func pidAlive(pid int) bool {
+// PIDAlive: a process with this id is running.
+func PIDAlive(pid int) bool {
 	err := syscall.Kill(pid, 0)
 	return err == nil || err == syscall.EPERM // EPERM: it exists, we just may not signal it
 }

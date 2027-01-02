@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package main
+package platform
 
 import "golang.org/x/sys/windows"
 
-// pidAlive: a process with this id is running.
-func pidAlive(pid int) bool {
+// PIDAlive: a process with this id is running.
+func PIDAlive(pid int) bool {
 	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
 	if err != nil {
 		return err == windows.ERROR_ACCESS_DENIED // it exists, we just may not look at it

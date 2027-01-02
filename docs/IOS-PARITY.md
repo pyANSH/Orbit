@@ -36,6 +36,7 @@ No PC change.
 | Live updates while the app is open | The app refreshes every 10 s and never opens `GET /api/events`. Build this first: sessions, media and actions all use it. | M |
 | Agent sessions: list, replies, steps, changed files, output | `GET /api/agent/sessions` and one session. | M |
 | Write to a session, continue it, stop it | `POST` and `DELETE /api/agent/prompts`. `agent_prompt` is denied until the person allows it on the PC, so the screen has to say that. Claude Code sessions only. | M |
+| Live calls: talk or write with an agent while it works | PROTOCOL 71, on Android since 5.3.2. Today the iPhone gets the opening as an ordinary question; the answer is the first line, and the agent is told the iPhone shows no more. Text first: the routes and the `livecall` event are there, and the report has to say `liveCalls`. Voice with the iPhone locked needs background audio (stage 7). | M, voice L |
 | Open the note or the PC session a message is about | Fields exist on the message. | S |
 | Morning summary | The iPhone must say it can show one when it asks for its inbox. | S to M |
 

@@ -55,6 +55,7 @@ type claudeHook struct {
 	Source           string            `json:"source"`        // SessionStart: startup, resume, clear, compact, fork
 	Response         json.RawMessage   `json:"tool_response"` // PostToolUse: what the tool gave back (hook_talk.go)
 	Error            string            `json:"error"`
+	AgentID          string            `json:"agent_id"` // only inside a subagent
 }
 
 // hookPost is the body of POST /api/x/v1/agent/hook (server.hookEvent).
@@ -90,6 +91,9 @@ type hookPost struct {
 	TalkID     string `json:"talkId,omitempty"`
 	Woke       bool   `json:"woke,omitempty"`
 	StopActive bool   `json:"stopActive,omitempty"`
+	Live       bool   `json:"live,omitempty"` // words of a live call may come with the answer: they go to the agent at once (mcp_live.go)
+	// inner: a subagent ran the tool. What the hook prints would reach that one, not the agent that talks with the user.
+	inner bool
 	// content is the change, output or reply Orbit may ask for (hookAnswer.Content), command the whole command of an
 	// output; neither is in the event itself
 	content *server.AgentItem
@@ -217,7 +221,7 @@ func runHook(args []string) (code int) {
 		os.Stdout.Write(append(out, '\n'))
 	}
 	if *remote == "" && src == "claude" && (ev.hookName == "Stop" || ev.hookName == "SessionStart") {
-		if text := hookWait(ctx, o, ev, *wake && ev.Event == "stop"); text != "" {
+		if text := hookWait(ctx, o, ev, *wake && ev.hookName == "Stop"); text != "" {
 			fmt.Fprintln(os.Stderr, text) // Claude Code shows it to Claude as a system reminder
 			return 2                      // asyncRewake: wakes the idle session
 		}
@@ -240,7 +244,7 @@ func parseClaudeHook(b []byte) (claudeHook, error) {
 	}
 	str("hook_event_name", &h.Event)
 	for k, dst := range map[string]*string{"session_id": &h.SessionID, "cwd": &h.Cwd, "tool_name": &h.ToolName, "message": &h.Message, "prompt": &h.Prompt,
-		"notification_type": &h.NotificationType, "last_assistant_message": &h.LastMessage, "error": &h.Error, "source": &h.Source} {
+		"notification_type": &h.NotificationType, "last_assistant_message": &h.LastMessage, "error": &h.Error, "source": &h.Source, "agent_id": &h.AgentID} {
 		str(k, dst)
 	}
 	h.ToolInput, h.Response = raw["tool_input"], raw["tool_response"]
@@ -276,6 +280,7 @@ func claudeEvent(h claudeHook) (hookPost, bool) {
 			ev.Done, ev.Total = planProgress(h.ToolName, h.ToolInput)
 		}
 		ev.content, ev.command = toolItem(h)
+		ev.inner = h.AgentID != ""
 	case "PermissionRequest":
 		if h.ToolName == "AskUserQuestion" || h.ToolName == "ExitPlanMode" { // answered in the terminal only (they need updatedInput)
 			ev.Event, ev.Kind, ev.Text = "needs", "input", map[bool]string{true: "Claude has a question for you", false: "Claude wants to leave plan mode"}[h.ToolName == "AskUserQuestion"]
@@ -565,6 +570,7 @@ func deliverHook(ctx context.Context, o *mcpOrbit, ev hookPost, suggestions []js
 			var cancel context.CancelFunc
 			ctx, cancel = context.WithTimeout(ctx, hookContextWait)
 			defer cancel()
+			ev.Live = ev.Event == "tool_done" && o.remote == nil && !ev.inner
 		}
 		st, b, err = o.do(ctx, http.MethodPost, "/api/x/v1/agent/hook", tok, ev)
 	} else {
@@ -578,8 +584,12 @@ func deliverHook(ctx context.Context, o *mcpOrbit, ev hookPost, suggestions []js
 	case st != http.StatusOK:
 		log.Print(refusal(st, b))
 	default:
+		words := ""
+		if ev.Live { // acknowledged first, printed after
+			words = liveHookWords(ctx, o, b)
+		}
 		sendContent(ctx, o, ev, b)
-		return hookContext(ev.hookName, b)
+		return hookContext(ev.hookName, b, words)
 	}
 	return nil
 }
@@ -604,17 +614,20 @@ var hookContextEvents = map[string]func(note string) any{
 // hookContextWait: the most a synchronous PostToolUse hook keeps the agent waiting for Orbit.
 const hookContextWait = 2 * time.Second
 
-// hookContext is the hook's stdout for Orbit's answer b: the presence news as context for the agent, nil = none.
-func hookContext(event string, b []byte) []byte {
+// hookContext is the hook's stdout for Orbit's answer b: the presence news and the user's words in a live call (acknowledged
+// already) as context for the agent, nil = none.
+func hookContext(event string, b []byte, words ...string) []byte {
 	shape := hookContextEvents[event]
 	if shape == nil {
 		return nil
 	}
 	var a hookAnswer
-	if json.Unmarshal(b, &a) != nil || strings.TrimSpace(a.Presence) == "" {
+	_ = json.Unmarshal(b, &a)
+	text := joinNonEmpty(append([]string{a.Presence}, words...)...)
+	if text == "" {
 		return nil
 	}
-	out, _ := json.Marshal(shape(a.Presence))
+	out, _ := json.Marshal(shape(text))
 	return out
 }
 
@@ -712,35 +725,17 @@ func hookExe() string {
 // hookWakeFor: how long Claude Code's Stop hook waits in the background for a late answer (its timeout is longer).
 var hookWakeFor = 30 * time.Minute
 
-// hookWake waits for the answer to an Orbit question of agent process pid that the agent stopped waiting for, and
-// returns what Claude is told; "" = nothing to wait for, or no answer in time.
+// hookWake waits for the answer to an Orbit question of agent process pid that the agent stopped waiting for, and for
+// the user's words in its live call (mcp_live.go), and returns what Claude is told; "" = nothing to wait for, or nothing in
+// time.
 func hookWake(ctx context.Context, o *mcpOrbit, pid int) string {
-	tok := o.loadToken()
-	if tok == "" || pid <= 0 {
-		return ""
+	return hookWakeLive(ctx, o, pid, "", false)
+}
+
+// wokeText is what Claude is told of a late answer.
+func wokeText(title, by, answer string) string {
+	if by != "" {
+		by = " on " + by
 	}
-	until := time.Now().Add(hookWakeFor)
-	for time.Now().Before(until) && ctx.Err() == nil {
-		st, b, err := o.do(ctx, http.MethodGet, fmt.Sprintf("/api/x/v1/agent/wake?pid=%d&wait=25", pid), tok, nil)
-		if err != nil || st != http.StatusOK {
-			return "" // an older Orbit (404), or Orbit stopped: nothing to wake with
-		}
-		var a struct{ State, Title, Answer, By string }
-		if json.Unmarshal(b, &a) != nil {
-			return ""
-		}
-		switch a.State {
-		case "answered":
-			by := ""
-			if a.By != "" {
-				by = " on " + a.By
-			}
-			return fmt.Sprintf("Orbithread: the user answered your question %q%s: %s", a.Title, by, a.Answer)
-		case "open":
-			continue
-		default:
-			return ""
-		}
-	}
-	return ""
+	return fmt.Sprintf("Orbithread: the user answered your question %q%s: %s", title, by, answer)
 }

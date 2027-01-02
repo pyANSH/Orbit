@@ -176,6 +176,7 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'ai', label: 'Let AI agents read phone notifications', anchor: 'n-read-notifs', words: 'phone notifications read whatsapp messages missed codes numbers privacy mcp claude codex agents', feat: 'agents' },
     { cat: 'ai', label: 'At my PC or away', anchor: 'n-presence', words: 'presence desk benchmark wifi bluetooth idle here', feat: 'agents' },
     { cat: 'ai', label: 'Agents can call me', anchor: 'n-calls', words: 'call ring phone agents', feat: 'agents' },
+    { cat: 'ai', label: 'Live calls', anchor: 'n-live', words: 'live call talk conversation voice speak back and forth transcript phone agents claude codex', feat: 'agents' },
     { cat: 'ai', label: 'How often agents may call', anchor: 'n-pace', words: 'pace often rarely normal limit budget calls per hour day ring phone agents', feat: 'agents' },
     { cat: 'ai', label: 'Daily digest', anchor: 'n-digest', words: 'digest daily summary routines reports morning time off', feat: 'agents' },
     ...(names.has('island') ? [{ cat: 'ai', label: 'Answers stay', anchor: 'i-answers', words: 'claude answer seconds keep close island read', feat: 'agents' }] : []),

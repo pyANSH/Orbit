@@ -97,6 +97,7 @@ the code is wrong.
   "battery": { … },
   "network": { … },               // includes tailscaleIp when the phone has one
   "accessories": [ … ],           // the phone's bonded Bluetooth devices: earbuds, a watch, …
+  "liveCalls": true,              // optional: this app has the live call screen (71)
   "time": "2026-11-01T10:00:00Z" }
 
 // Device — one row of GET /api/devices
@@ -3106,6 +3107,7 @@ an event with a link, marked busy, or a work meeting; never all-day events. `age
 - **Coding mode** (5.2, 53.6–53.7): the tools `coding_mode` (status, pause for 1–60 min, resume), `power_hogs`
   and `kill_process` on `/api/x/v1/coding/*`, gated by the feature `coding` (`403 module off`).
 - **Jobs on another PC** (64): the tools `pc_jobs`, `pc_job_run` and `pc_job_check` on `/api/x/v1/jobs`.
+- **Live calls** (71): the tools `live_call`, `call_say`, `call_listen` and `call_end` on `/api/x/v1/agent/live`.
 - **How this PC looks** (69): the tools `device_look` and `set_device_look` on `/api/x/v1/look`.
 - **Reading phone notifications** (5.1): `GET /api/x/v1/notifications?limit=20&since=<RFC 3339>&app=<text>` →
   `{notifications: [{app, title, text, time, device}], private: false}`, newest first, from the feed of mirrored phone
@@ -3243,6 +3245,7 @@ is never read. Nothing of it goes over the network and no PC takes part.
   or a coding-mode question that acts on a process). Only a tap sends that answer, never "yes, send". A call from an
   older PC counts as one when it has a `command` or an answer such as "Allow".
 - Settings → AI agents → **Read questions aloud** (on this phone, on by default) turns the reading and "yes, send" off.
+- A live call (71) has its own screen and rules: what is said goes out at a pause, without "yes, send", and never approves anything.
 
 ## 41. Images in clipboard sync (v4.9)
 
@@ -3441,6 +3444,9 @@ connected yet, any error, or the hook is stopped (it closes its question first).
 The hook always exits 0, also after an internal error (no decision); logs go to stderr. It reads the event field by
 field: a field of an unexpected type is logged and left empty. Only `stop` and `needs` may start the connect flow (section 40) when
 there is no token yet (they run as async hooks); the others, and permission requests, never wait for an approval.
+
+In a live call (71) the synchronous `PostToolUse` hook also prints what the user said, as context for the agent, and the
+`Stop` hook that waits in the background (`--wake`, docs/NOTES.md 6.2) wakes Claude Code with it (exit code 2).
 
 Run by Cursor (`CURSOR_VERSION` set: Cursor runs `~/.claude/settings.json` hooks too, its "third-party hooks", on
 by default), it reads the event as Cursor's (42.5) and names the agent "Cursor"; when Orbithread's own Cursor hooks are in
@@ -9032,3 +9038,142 @@ The shell's *Ask an agent* opens the quick launcher (23.4) with what was typed: 
 The config holds `"glassShell": {"style": "off", "rest": "notch", "hideTaskbar": true, "light": false, "takeKeys": true}`. It is never synced. A style this
 version doesn't know is read as `off`, such a rest as `notch`. The settings file (59) has `glassShell.style`, `glassShell.rest`, `glassShell.hideTaskbar`, `glassShell.light` and
 `glassShell.takeKeys` on a PC that supports it. A file can turn `takeKeys` off but not on again, since it reads the keyboard. Where it was never turned off, a style chosen by a file brings it along.
+
+## 71. Live calls
+
+One open call between an AI agent and the user that lasts while the agent works. The agent opens it, a phone rings, and
+from then on both say lines whenever they like: the user by voice (Android) or by typing (Android and the dashboard). Go: `server/livecall.go` (the
+call), `livecall_routes.go` (the user's side), `livecall_agent.go` (the agent's side), `cmd/orbit/mcp_live.go` (the tools).
+
+There is **one live call at a time** over all agents. It lives in this PC's memory only, and so does the inbox message with its opening
+(gone when it is deleted or Orbithread restarts). Neither the lines, the opening nor an answer to it is ever written to disk; the log has ids, states
+and counts.
+
+### 71.1 States and limits
+
+`state`: `ringing` (nobody joined yet, also for an invitation that doesn't ring) → `live` (a phone holds the voice) or `text`, and back and
+forth between the two → `ended`, with `endReason`:
+
+| `endReason` | When |
+|---|---|
+| `user` | hung up, or declined while it rang |
+| `agent` | `call_end` |
+| `missed` | nobody joined: 210 s after it rang, 30 min after an invitation without a ring |
+| `expired` | 30 min without a line, a tool call or a hook event of the agent, or 4 h in all |
+| `gone` | the agent's session ended, or its process is gone (looked at every 2 s) |
+| `off` | Orbithread, AI agents or live calls were turned off, the agent was muted, or Orbithread stopped; while it rings also *Agents can call me* off |
+
+Limits: a line of the agent's 1,000 characters, of the user's 4,000; 6 options; 50 lines the agent hasn't taken (429);
+500 lines kept (the oldest the agent said or heard go first). An ended call can be read for 10 min, and what
+the agent hasn't heard of it can be taken for 30 min, so "do that, bye" isn't lost.
+
+### 71.2 When it rings
+
+- It rings like a normal call and **never as a priority call or an alarm**: nothing makes it ring through Silent or Do
+  Not Disturb. The ring counts against the call budget (40), the lines don't. While another
+  agent's call rings or waits to ring, it is refused (409).
+- **Quiet hours** of this PC: an invitation instead of a ring. It counts against the budget, goes only to phones whose
+  report says `liveCalls`, and shows no toast or card here. The agent is told that it is text.
+  **Text only**: while the PC is in its daily quiet hours (not a pause alone), whenever the call was opened, `join` with
+  `voice` joins as text and `mode` `voice` answers 200 without giving the voice. The call is then `text`, without a
+  `voiceBy` (a phone that had the voice loses it), `quiet` true, and the agent's `why` is `quiet`. The view says
+  `quietHours` true, and the phone offers no *Talk*. A voice call that runs when they begin goes on as text within
+  seconds. After they end, voice works again by a tap.
+- **Silent, Vibrate or Do Not Disturb on the phone**: no ring, no speech, no microphone. The phone shows a quiet notification
+  "<agent> wants to talk" that opens the same call as a text chat, and tells the PC (`mode` `text`), which makes it an
+  invitation with the long expiry. That holds for the call, not only for that phone. When the phone turns silent
+  during a call, it goes on as text at once and says so; the voice comes back only by a tap, and only once the phone isn't silent.
+- **It may not ring at all** (calls off, the budget, the ladder, a pause, gaming mode, a muted agent, Orbithread off): the opening goes
+  out as an ordinary question, as `call_me`'s would, and the agent waits for it with `get_answer`. Such a question is kept in the inbox like any other.
+- **Live calls off** (Settings → AI agents → *Live calls*, on by default; `PUT /api/agent/settings {live}`, config
+  `agentCalls.liveOff`, settings file `agents.liveCalls`): 403 `{error, setting: "agents.liveCalls"}`, and an open call ends.
+
+The opening is an `AgentMsg` (kind `question`) with `live: "<call id>"`, and the phones get the usual `agent_call` with
+`live: {id, topic, quiet}`, `priority` and `alarm` false. `agent_call_end` only stops the ring; it never ends a call.
+
+### 71.3 The user's side
+
+For this PC's dashboard and paired devices with the permission `notify`, as for answering a question. Errors are `{error}`; 404 unknown, 409 ended.
+
+| Route | |
+|---|---|
+| `GET /api/agent/live` | `{call: view \| null}`: the open call, else the last one that ended under 10 min ago |
+| `GET /api/agent/live/{id}?rev=N&wait=0..25` | the view as soon as its `rev` is over N, else after `wait` seconds as it is |
+| `POST …/{id}/join` `{mode: voice \| text}` | the view. The first join stops the ring everywhere. `voice` takes the voice over from another device, which goes on as text. The dashboard has no microphone and always joins as text |
+| `POST …/{id}/mode` `{mode, why?: silent \| dnd \| phone \| user}` | the view. Before a join `text` means "shown here without a ring" (71.2). After it, the device with the voice can go on as text, and any phone can take the voice |
+| `POST …/{id}/lines` `{cid, text, spoken?, interrupted?}` | `{ok, seq}`. `cid`: a random id of at most 64 characters; the same one again from the same device adds nothing and answers the same `seq`. Joins as text when nobody had. 400 empty or too long, 429 too many not taken |
+| `POST …/{id}/end` | the view; while it rings, this declines. Again: nothing more happens |
+| `POST …/{id}/speech` | the sound of one sentence, as in 40 (*Speaking an answer*) → `{text}`. It never adds a line: the phone sends the text with `lines` |
+
+The view: `{id, agent, topic, reason?, device, project?, branch?, app?, state, endReason?, quiet, voiceBy?, voiceName?, started, joined?,
+ended?, rev, first, last, lines, doing?, pending?, speech, msg, quietHours}`. A line is `{seq, from: agent | user, text, options?, by?, spoken?, interrupted?,
+heard?, at}`; `seq` counts both sides together from 1, `interrupted` was said while the agent's voice spoke, and `heard` means the
+agent has it. `first` and `last` are the numbers of the first line included and of the newest. `doing` `{state: working | needs | idle | done, tool?, text?}` is what the agent's session does now
+(42.4, secrets hidden). `speech`: this PC can write down speech. `msg`: the question with the opening.
+
+The event `livecall` on `GET /api/events` (permission `notify`) carries the view with its newest 30 lines after every change. A client joins lines by `seq`,
+ignores a lower `rev`, and asks for the whole call when lines are missing.
+
+**Words never approve.** None of these routes touches a permission request. `pending` `{id, title}` names the open one of the same session;
+it shows as "Needs your tap", opens its own page, and stays open until it is answered there (42.2, permission `approve`). While a
+call is open the dashboard doesn't bring up a permission request by itself, so that Enter in the call can't press *Allow*.
+
+### 71.4 The agent's side
+
+With the agents' token (40), for agents on this PC only. An agent machine (46) gets 403: what the user says also reaches an agent
+through its hooks, which run on that other machine.
+
+| Route | |
+|---|---|
+| `POST /api/x/v1/agent/live` `{topic, opening, options?, reason, agent, session, pid, project, branch, app, open, sayId?}` | `{call}`, or `{call: null, message}` when it went out as a question (71.2). 409 another call is open or ringing. Counted with `/notify` (10 a minute) |
+| `GET …/live/{id}?wait=0..25&until=joined \| words` | `{call, take?}` as soon as there are words or the call ended; with `joined` also when somebody joined or it became an invitation (600 a minute, with `ack`) |
+| `POST …/live/{id}/say` `{sayId, text, options?}` | `{call}`; the same `sayId` adds nothing (60 a minute, with `end`) |
+| `POST …/live/{id}/end` `{sayId, text?}` | `{call, take?}` |
+| `POST …/live/ack` `{lease}` | `{ok: true}`, also a second time; 409 when it ran out |
+
+`call` is `{id, state, mode: voice | text, endReason?, joined, limited, quiet, why?}` (`why`, for text: `silent | dnd | phone | user | quiet`).
+
+**Exactly once.** What the user says waits here until the agent takes it. A `take` `{lease, call, lines: [{seq, text, by?, spoken?, interrupted?,
+at}], ended?}` leases all of it to one consumer for 5 s. The consumer acknowledges the lease first and shows the words to the agent only
+after `ok`. Without that they go back and the next one gets them; on 409 it drops them. While a
+lease is out nobody else gets words, so they stay in order. (A consumer that is killed between the two loses what it had.) The consumers:
+
+- **the four tools**, each answer of which ends with what the user said since;
+- **the `PostToolUse` hook** in the middle of other work, for the agents whose hook can hand over context (Claude Code, Codex, Gemini CLI, Cursor, Copilot CLI):
+  `POST /api/x/v1/agent/hook` with `live: true` answers `live: <take>`. A subagent's tools don't take any;
+- **the wake hook** once Claude Code's turn has ended: `GET /api/x/v1/agent/wake?pid=&wait=&live=1&session=&waiter=` (`first=1` on a hook's first request; `live=only`: nothing but the call) answers `state: "live"` with
+  `take`, or `open` with `live: true` while the call is open. An agent at work gets its words this way only when nothing took them for 15 s.
+
+A hook belongs to the call when the same process started it and the `Orbit mcp` that opened the call; when that can't be seen, when it is the only hook
+session of the same agent in the same folder. In doubt the words wait for a tool: another session never gets them.
+
+**The tools.** `live_call` (topic, opening, reason, options) waits up to 4 min for the user to pick up, and within that up to 90 s more for their first
+words (45 s for an invitation). `call_say` (call_id, text, wait 0–240 s, default 0, options), `call_listen` (call_id, wait, default 60 s), `call_end` (call_id, closing).
+They tell the agent whether its lines are read aloud or it may write normally, to keep working between lines, to take
+what the user says as new direction, to confirm before anything destructive, and that words approve no permission prompt.
+
+### 71.5 Older apps and the iPhone
+
+An app that doesn't know `live` shows the opening as an ordinary agent's call and question. Its answer becomes the user's first line, the call goes on
+as text, and the agent is told `limited`: this app shows no further lines, so it should use `ask` and `notify`. The
+dashboard can still take part. In quiet hours such a phone isn't invited.
+
+**The iPhone app has no live call screen yet** and is such an app ([IOS-PARITY.md](IOS-PARITY.md)).
+
+### 71.6 On the Android phone
+
+- **The screen** (`agent/LiveCallActivity`): *Answer*, *Text instead*, *Decline*; then the transcript, what the agent does now, its options as buttons,
+  *Mute*, *Speaker*, *Type*, *Text only* and *Hang up*. On a securely locked phone it shows who calls and the topic only;
+  answering, reading and writing wait for the unlock.
+- **Listening**: from *Answer* (or *Talk* in a text chat) until the call ends, is muted or becomes text. A pause ends a sentence and sends it, without a tap. Android's on-device recognizer writes it
+  down; a phone without one sends the sound of each sentence to the call's PC (`speech`). Never a cloud recognizer. With neither, or
+  without the microphone permission, the call is text and says why.
+- **Speaking over the agent** stops its voice. What the microphone hears of that voice is filtered out by comparing the words
+  (`LiveCallHearing.kt`), so words of the user that repeat what the voice just said can be dropped too. Where the PC writes the speech down, the voice stops only once the sentence is read.
+- **The voice** follows 40.1: an installed voice that needs no internet, on a headset or the earpiece, or the speaker. With *Read questions aloud* off the
+  lines aren't spoken, and listening goes on.
+- **The service** (`agent/LiveCallService`, type `microphone`) starts from the visible call screen only, so that the voice can go on with the screen off. Its notification has *Hang up* and *Mute*.
+  It stops when the call ends or becomes text. When Android refuses it, the call goes on as text. A phone call pauses the voice.
+- Another agent's ordinary call is a quiet notification during a live call.
+
+As built: the rules above are covered by unit tests and a test with the real `orbit` program and a pretend phone. The Android screen, voice and service haven't run on a real phone yet.

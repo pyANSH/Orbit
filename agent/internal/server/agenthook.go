@@ -79,6 +79,8 @@ type AgentSession struct {
 	once     map[string]bool // tools the user answered "Allow once" for in this session (hookAsk offers the session first)
 	alive    time.Time       // its hook waited for the user's text (agenttalk.go): it is open, however long it rests
 	resting  bool            // its turn is over: it waits for the user's next prompt
+	sentPID  int             // the process that started its last hook, as the hook said (livecall_agent.go matches by it)
+	steady   bool            // … the same for two hooks in a row: the agent itself, not a shell in between
 	open     *AgentOpen      // the app's chat to go back to (agentopen.go), as the last event that had one said
 }
 
@@ -118,6 +120,7 @@ func (s *Server) publishSessions(list []AgentSession) {
 		pub[i].Steps = nil
 	}
 	s.events.PublishPerm("agentsessions", auth.PermNotify, pub)
+	s.liveNudge()       // what the agent of the live call does now (livecall_agent.go)
 	s.morningNote(list) // what finished in the quiet hours, for the Morning card (agentmorning.go)
 }
 
@@ -220,6 +223,8 @@ type hookEvent struct {
 	TalkID     string `json:"talkId"`     // prompt: it is this text of the user's, handed over by the hook
 	Woke       bool   `json:"woke"`       // prompt: Orbit woke the session with a late answer (agentwake.go)
 	StopActive bool   `json:"stopActive"` // working: a stop that Claude Code marks as following a stop hook
+	// Live: this hook hands the words of a live call to the agent at once (only synchronous context hooks)
+	Live bool `json:"live"`
 }
 
 // hookAnswer is what the endpoint answers.
@@ -232,8 +237,9 @@ type hookAnswer struct {
 	// Presence: the user left this PC or came back since the session was last told (tool_done only).
 	// The hook hands it to the agent as context (Claude Code: additionalContext), so an agent can save its
 	// questions for one call while the user is away. Text for the agent, "" = nothing new.
-	Presence string `json:"presence,omitempty"`
-	Content  bool   `json:"content,omitempty"` // the hook should send the change, output or reply (POST …/hook/content)
+	Presence string    `json:"presence,omitempty"`
+	Live     *liveTake `json:"live,omitempty"`    // the user's words in the live call: acknowledged first, then told (livecall_agent.go)
+	Content  bool      `json:"content,omitempty"` // the hook should send the change, output or reply (POST …/hook/content)
 }
 
 // linkAgentHook: POST /api/x/v1/agent/hook (hookEvent) → hookAnswer.
@@ -276,9 +282,13 @@ func (s *Server) linkAgentHook(w http.ResponseWriter, r *http.Request) {
 	default: // the agent moved on, or asks again: a question still open was answered in its terminal (one per session)
 		s.hookCloseAsks(key, "")
 	}
+	if liveTool(in.Tool) && in.Event == "tool_done" { // the words of a call stay in the call
+		in.Summary = ""
+	}
 	steps := s.talkEvent(key, agent, &in) // agenttalk.go; it may turn a "working" into the "stop" it is
 	if in.Event == "end" {
 		if !s.talkStillOpen(key) {
+			s.liveSessionEnd(key, in.Source)
 			s.hookForget(key)
 		}
 		writeJSON(w, http.StatusOK, hookAnswer{Shown: "none"})
@@ -307,6 +317,9 @@ func (s *Server) linkAgentHook(w http.ResponseWriter, r *http.Request) {
 		}
 		if pid > 0 {
 			ss.PID = pid
+		}
+		if in.PID > 0 && caller.ext == linkID && onThisPC(r) {
+			ss.sentPID, ss.steady = in.PID, ss.sentPID == in.PID
 		}
 		switch in.Event {
 		case "start":
@@ -372,6 +385,9 @@ func (s *Server) linkAgentHook(w http.ResponseWriter, r *http.Request) {
 		// the same finish told twice (Codex's notify program and its Stop hook): shown once; an error or abort always shows
 	case in.Event == "stop":
 		out.Shown = s.hookStatus(r.Context(), sess, "Finished", sess.Detail, "live")
+	}
+	if take := s.liveHook(key, in.Source, in.Live && in.Source == "hook" && caller.ext == linkID && onThisPC(r) && r.Context().Err() == nil); take != nil {
+		out.Live = take // last of all: the lease runs from here
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -753,7 +769,8 @@ func (s *Server) hookAsk(ctx context.Context, key string, ss AgentSession, in ho
 		Device: s.hookDevice(key), Ext: hookExt(key), Session: key, Tool: tool, Review: review, Quiet: hushed, Until: until.UTC(), Repeat: repeat,
 		Project: ss.Project, Branch: ss.Branch, App: ss.App, Open: ss.open, Summary: platform.CleanDisplay(in.Note, 140), Command: summary,
 		Fallback:  hookFallback(away),
-		AllowText: true} // a typed answer is a Deny that tells the agent what to do instead (permissionDecision)
+		AllowText: true,           // a typed answer is a Deny that tells the agent what to do instead (permissionDecision)
+		unsaved:   liveTool(tool)} // its input is a line of the live call
 	m.Title, m.Body = splitTitle(m.Title, m.Body)
 	s.amsg.mu.Lock()
 	a := s.agentLocked()
@@ -765,6 +782,7 @@ func (s *Server) hookAsk(ctx context.Context, key string, ss AgentSession, in ho
 		s.hookWatchAsk(out.ID)
 	}
 	s.agentAnnounce(&out, away)
+	s.liveNudge()
 	return out, nil
 }
 
@@ -874,6 +892,7 @@ func (s *Server) agentClose(id, ext string) (AgentMsg, bool) {
 	s.closeCard(id)
 	s.agentStopRing(&out)
 	s.events.PublishPerm("agentmsg", auth.PermNotify, out)
+	s.liveNudge()
 	return out, true
 }
 

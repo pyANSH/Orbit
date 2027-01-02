@@ -279,6 +279,7 @@ var settingKeys = slices.Concat([]settingKey{
 	setBoolKey("agents.calls", "agents", "calls", "AI agents may call my phone when they need me.", func(c config.Config) bool { return !c.AgentCalls.Off }),
 	setBoolKey("agents.priorityCalls", "agents", "priority", "Their important calls ring through Silent and Do Not Disturb.", func(c config.Config) bool { return !c.AgentCalls.PriorityOff }),
 	setBoolKey("agents.alarm", "agents", "bypass", "A call I miss rings again every 2 minutes, up to 5 times, as an alarm.", func(c config.Config) bool { return c.AgentCalls.Bypass }),
+	setBoolKey("agents.liveCalls", "agents", "live", "Live calls: an agent may open a call in which we talk back and forth while it works.", func(c config.Config) bool { return !c.AgentCalls.LiveOff }),
 	setTextKey("agents.pace", "agents", "pace", "How often they may call.", []string{config.PaceRarely, "normal", config.PaceOften}, func(c config.Config) string { return paceName(c.AgentCalls.Pace) }),
 	setBoolKey("agents.quiet.hours", "agents", "quiet.hours", "Quiet hours for agents: their messages wait in the inbox between the two times.", func(c config.Config) bool { return c.Agents.Quiet.Hours }),
 	setTextKey("agents.quiet.from", "agents", "quiet.from", `They begin, like "22:00".`, nil, func(c config.Config) string { return cmp.Or(c.Agents.Quiet.From, config.QuietFrom) }),

@@ -114,6 +114,7 @@ object OrbitPower {
         runCatching { dev.orbit.app.find.AccessoryRinger.stopTone(app) }
         runCatching { dev.orbit.app.find.LeftBehindAlert.silence(app) }
         runCatching { dev.orbit.app.agent.AgentCallCenter.silence(app) }
+        runCatching { dev.orbit.app.agent.LiveCallCenter.stop() } // a live call ends here: no microphone, no voice
         OrbitNotificationListener.unbind()
     }
 

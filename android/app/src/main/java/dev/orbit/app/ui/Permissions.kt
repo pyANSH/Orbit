@@ -138,7 +138,7 @@ private val PERM_TEXTS = listOf(
     PermText(PermFeatures.BLUETOOTH, "Nearby devices",
         "Earbud and watch battery, left-behind alerts, Bluetooth tags. Without it, none of these.", R.drawable.ic_bluetooth),
     PermText(PermFeatures.MIC, "Microphone",
-        "Use this phone as a PC's microphone, and speak your answers to AI agents. Without it, neither.", R.drawable.ic_mic),
+        "Use this phone as a PC's microphone, speak your answers to AI agents, and talk in live calls with them. Without it, none of these.", R.drawable.ic_mic),
     PermText(PermFeatures.CAMERA, "Camera",
         "Scan the pairing code, and use this phone as a PC's camera or webcam when you say yes. Without it, neither.", R.drawable.ic_camera),
     PermText(PermFeatures.PHOTOS, "Photos", "Your new screenshots and your photos on your PCs. Without it, neither shows there.", R.drawable.ic_file),
@@ -639,6 +639,10 @@ internal val LEAVES: List<Triple<Int, String, String>> = listOf(
     Triple(R.drawable.ic_sparkles, "AI agents on your PC",
         "Answers and messages you send to an AI agent on your PC (Claude Code, Codex …) go to that agent, which may " +
             "send them to its provider (for Claude, Anthropic). Without an agent, nothing goes anywhere."),
+    Triple(R.drawable.ic_mic, "Live calls with an AI agent",
+        "The microphone is on only in a call you answered by voice, also with the screen off; a notification shows it, " +
+            "with Mute and Hang up. This phone writes your words down itself if it can; otherwise the sound goes to your PC " +
+            "for that. It is never stored, and never goes to a cloud recognizer."),
     Triple(R.drawable.ic_pc, "Control from your PC",
         "Only if you turn it on, and only while a PC you paired controls this phone (a notification names it, with " +
             "Stop): text you copy there goes to that PC, and this screen only after Android's own prompt. Nothing else " +

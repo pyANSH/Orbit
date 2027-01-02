@@ -27,7 +27,7 @@
   const groups = $derived(['All',...new Set(list.map(d => d.group))]);
   const shown = $derived(list.filter(d => query.trim() ? [d.name,d.group,d.words].join(' ').toLowerCase().includes(query.trim().toLowerCase()) : group === 'All' || group === d.group));
   const devs = $derived(boardDevices());
-  const question = $derived(agents.list.find(m => waiting(m,agents.now)));
+  const question = $derived(agents.list.find(m => !m.live && waiting(m,agents.now)));
   const player = $derived(players()[0]?.media);
   const descriptions:Record<string,string> = {
     hub:'Device cards, music and everyday tools',

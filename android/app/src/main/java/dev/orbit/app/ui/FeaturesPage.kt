@@ -239,6 +239,6 @@ private fun stopNow(context: Context, id: String) {
     links.forEach { k -> runCatching { LinkService.live[k]?.stopLink(tellPc = true) } }
     when (id) {
         Features.FIND -> runCatching { Ringer.stop(context) }
-        Features.AGENTS -> runCatching { AgentCallCenter.silence(context) }
+        Features.AGENTS -> runCatching { AgentCallCenter.silence(context); dev.orbit.app.agent.LiveCallCenter.stop() }
     }
 }

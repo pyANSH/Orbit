@@ -4,8 +4,9 @@
 // — a new message "from an agent" two seconds later (the palette's "Mock: …" commands). Never built.
 import type { ServerResponse } from 'node:http';
 
-type Msg = {
+export type Msg = {
   session?: string; // the live session it came from
+  live?: string; tool?: string; // the live call it opened (mock/livecall.ts); a permission request's tool
   id: string; kind: 'alert' | 'question' | 'report'; agent: string; title: string; body?: string; level?: string; options?: string[]; allowText?: boolean; urgent?: boolean; call?: string; callReason?: string;
   state: string; answer?: string; answeredBy?: string; answeredAt?: string; expires?: string; note?: string; device: string; created: string; read: boolean;
 };
@@ -46,6 +47,13 @@ export function agentMock(publish: (type: string, data?: unknown) => void) {
     { id: id(), kind: 'report', agent: 'Codex', title: 'Dependency audit', body: 'Two packages need a major upgrade:\n\n1. `vite` 7 → 8\n2. `typescript` 5.8 → 5.9\n\nNo known vulnerabilities.', level: 'warn', state: 'done', device: 'Laptop', created: iso(4 * 86400000), read: true },
   ];
   if (process.env.ORBIT_MOCK_QUIET) list = [];
+  // box: how the live call's mock (mock/livecall.ts) puts messages in and hears what became of them
+  const box = {
+    id,
+    put(m: Msg) { list = [...list.filter((x) => x.id !== m.id), m]; publish('agentmsg', m); },
+    find: (mid: string) => list.find((x) => x.id === mid),
+    changed: (_m: Msg, _what: 'answered' | 'dismissed' | 'deleted') => {},
+  };
   const sorted = () => [...list].sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
   const expire = () => { for (const m of list) if (m.state === 'open' && m.expires && Date.parse(m.expires) <= Date.now()) m.state = 'expired'; };
   const json = (res: ServerResponse, code: number, x: unknown) => { res.statusCode = code; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(x)); return true; };
@@ -70,7 +78,7 @@ export function agentMock(publish: (type: string, data?: unknown) => void) {
     publish('agentmsg', m);
   }
 
-  const settings = { calls: true, priority: true, bypass: false, pace: 'normal', questions: 'auto', quiet: { hours: false, from: '22:00', to: '07:00' } as { hours?: boolean; from?: string; to?: string; until?: string },
+  const settings = { calls: true, priority: true, bypass: false, pace: 'normal', live: true, questions: 'auto', quiet: { hours: false, from: '22:00', to: '07:00' } as { hours?: boolean; from?: string; to?: string; until?: string },
     muted: ['Backup agent'] as string[], fullPage: true, finishedOnly: false, readNotifications: false, talk: true, content: true, morning: true };
   let morningClosed = false;
   // settingsOut: what GET answers: the stored members, what is quiet now (the pause; the mock keeps no clock for the hours) and who wrote.
@@ -141,6 +149,7 @@ export function agentMock(publish: (type: string, data?: unknown) => void) {
         if (Array.isArray(b?.muted)) settings.muted = b.muted.filter((n: unknown) => typeof n === 'string'); if (typeof b?.fullPage === 'boolean') settings.fullPage = b.fullPage;
         if (typeof b?.finishedOnly === 'boolean') settings.finishedOnly = b.finishedOnly;
         if (typeof b?.morning === 'boolean') settings.morning = b.morning;
+        if (typeof b?.live === 'boolean') settings.live = b.live;
         if (typeof b?.readNotifications === 'boolean') settings.readNotifications = b.readNotifications;
         if (typeof b?.talk === 'boolean') settings.talk = b.talk; if (typeof b?.content === 'boolean') settings.content = b.content; }
       return json(res, 200, settingsOut());
@@ -184,7 +193,7 @@ export function agentMock(publish: (type: string, data?: unknown) => void) {
     const mm = /^\/([^/]+)(\/answer|\/dismiss)?$/.exec(rest);
     const m = mm && list.find((x) => x.id === decodeURIComponent(mm[1]));
     if (!mm || !m) return json(res, 404, { error: 'no such message' });
-    if (!mm[2] && method === 'DELETE') { list = list.filter((x) => x !== m); publish('agentmsg', null); return json(res, 200, { ok: true }); }
+    if (!mm[2] && method === 'DELETE') { list = list.filter((x) => x !== m); publish('agentmsg', null); box.changed(m, 'deleted'); return json(res, 200, { ok: true }); }
     if (mm[2] === '/answer' && method === 'POST') {
       const a = String(b?.answer ?? '').trim();
       if (m.kind !== 'question') return json(res, 409, { error: 'only questions take an answer' });
@@ -192,15 +201,17 @@ export function agentMock(publish: (type: string, data?: unknown) => void) {
       if (!a || (!m.allowText && !(m.options || []).includes(a))) return json(res, 409, { error: 'choose one of the answers' });
       Object.assign(m, { urgent: !!m.urgent && !m.call, state: 'answered', answer: a, answeredBy: 'Desk PC', answeredAt: new Date().toISOString(), read: true });
       publish('agentmsg', m);
+      box.changed(m, 'answered');
       return json(res, 200, m);
     }
     if (mm[2] === '/dismiss' && method === 'POST') {
       if (m.kind === 'question' && m.state === 'open') Object.assign(m, { state: 'dismissed', answeredBy: 'Desk PC', answeredAt: new Date().toISOString() });
       m.read = true;
       publish('agentmsg', m);
+      box.changed(m, 'dismissed');
       return json(res, 200, m);
     }
     return json(res, 404, { error: 'not found' });
   };
-  return Object.assign(handle, { link: () => link });
+  return Object.assign(handle, { link: () => link, box });
 }

@@ -53,7 +53,7 @@ fun AgentCallsSection(label: Boolean = true) {
             }
             IndexedRow("Read questions aloud") {
             Divider()
-            SettingRow("Read questions aloud", "After you answer a call, on the earpiece or your headset. A spoken answer then goes when you say “yes, send”",
+            SettingRow("Read questions aloud", "After you answer a call, on the earpiece or your headset. A spoken answer then goes when you say “yes, send”. Off, a live call still listens, but its lines aren’t spoken",
                 { set(!read) }, icon = R.drawable.ic_speaker) { OrbitSwitch(read, set) }
             }
             Hint("An agent calls with a question it needs answered, once per question, and Orbithread limits how often. Which agents may call, and whether priority calls are on, is set on the PC: Settings → AI agents.")

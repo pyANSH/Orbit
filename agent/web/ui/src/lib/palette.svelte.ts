@@ -116,6 +116,7 @@ export class PaletteState {
         { label: 'Mock: an agent calls me (urgent)', icon: 'call', words: 'mock dev agent urgent call me alert incoming', run: () => { post('/api/dev/agentmsg', { kind: 'urgent' }).catch(() => {}); } },
         { label: 'Mock: an agent calls about its question', icon: 'call', words: 'mock dev agent call escalate incoming', run: () => { post('/api/dev/agentmsg', { kind: 'call' }).catch(() => {}); } },
         { label: 'Mock: an agent makes a priority call', icon: 'alert', words: 'mock dev agent priority call emergency incoming', run: () => { post('/api/dev/agentmsg', { kind: 'priority' }).catch(() => {}); } },
+        { label: 'Mock: an agent opens a live call', icon: 'call', words: 'mock dev agent live call talk incoming', run: () => { post('/api/dev/livecall', { do: 'start' }).catch(() => {}); } },
         { label: 'Mock: an agent sends an alert', icon: 'bell', words: 'mock dev agent alert incoming', run: () => { post('/api/dev/agentmsg', { kind: 'alert' }).catch(() => {}); } },
       ] : []),
       // Privacy mode and Pause Orbit (lib/privacy.svelte.ts), where the agent has them

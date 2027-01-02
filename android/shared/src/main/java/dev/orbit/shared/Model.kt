@@ -220,6 +220,8 @@ data class Report(
      * your PC"). A report without it comes from an older app.
      */
     val control: ControlCaps? = null,
+    /** This app has the live call screen ([LiveCallView]): the PC may also invite it without ringing. Older apps omit it. */
+    val liveCalls: Boolean? = null,
 )
 
 @Serializable

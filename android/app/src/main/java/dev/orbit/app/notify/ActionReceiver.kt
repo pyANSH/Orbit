@@ -67,6 +67,17 @@ class ActionReceiver : BroadcastReceiver() {
             }
             // Mute on an agent's ringing call: this phone stops ringing, the call stays open.
             AGENT_CALL_SILENCE -> dev.orbit.app.agent.AgentCallCenter.silence(context)
+            // A live call's notification: Hang up / End / Decline, and Mute. Hanging up works on a locked phone, like a phone call.
+            LIVE_CALL_END -> {
+                val pc = intent.getStringExtra(EXTRA_FROM) ?: return
+                val id = intent.getStringExtra(EXTRA_ID) ?: return
+                val app = context.applicationContext
+                val pending = goAsync()
+                scope.launch(Dispatchers.Main) {
+                    try { kotlinx.coroutines.withTimeoutOrNull(9000) { dev.orbit.app.agent.LiveCallCenter.hangUp(app, pc, id) } } finally { pending.finish() }
+                }
+            }
+            LIVE_CALL_MUTE -> dev.orbit.app.agent.LiveCallCenter.ui.value?.let { dev.orbit.app.agent.LiveCallCenter.mute(!it.muted) }
             // The ringing notification went: its 30 s timeout (kept by Android even while Orbit's process is frozen) or
             // a swipe. The call rang out; a quiet "missed call" takes its place.
             AGENT_CALL_RANG_OUT -> dev.orbit.app.agent.AgentCallCenter.rangOut(context, intent.getStringExtra(EXTRA_FROM).orEmpty(),
@@ -156,6 +167,8 @@ class ActionReceiver : BroadcastReceiver() {
     companion object {
         const val STOP_RING = "dev.orbit.STOP_RING"
         const val AGENT_CALL_DISMISS = "dev.orbit.AGENT_CALL_DISMISS"
+        const val LIVE_CALL_END = "dev.orbit.LIVE_CALL_END"
+        const val LIVE_CALL_MUTE = "dev.orbit.LIVE_CALL_MUTE"
         const val AGENT_CALL_SILENCE = "dev.orbit.AGENT_CALL_SILENCE"
         const val AGENT_OPEN = "dev.orbit.AGENT_OPEN"
         const val AGENT_MORNING_SEEN = "dev.orbit.AGENT_MORNING_SEEN"

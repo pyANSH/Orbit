@@ -291,7 +291,7 @@ func (s *Server) agentSettings(c config.Config) map[string]any {
 	if p.Gaming.On(now) {
 		gaming["until"] = p.Gaming.Until.UTC()
 	}
-	out := map[string]any{"calls": !c.AgentCalls.Off, "priority": !c.AgentCalls.PriorityOff, "bypass": c.AgentCalls.Bypass, "pace": paceName(c.AgentCalls.Pace),
+	out := map[string]any{"calls": !c.AgentCalls.Off, "priority": !c.AgentCalls.PriorityOff, "bypass": c.AgentCalls.Bypass, "pace": paceName(c.AgentCalls.Pace), "live": !c.AgentCalls.LiveOff,
 		"questions": questionsMode(c), "quiet": q, "muted": append([]string{}, p.Muted...),
 		"fullPage": p.FullPage, "finishedOnly": p.FinishedOnly, "quietPriority": !p.QuietPriorityOff, "gaming": gaming, "gamingNow": s.gamingNow(p, now),
 		"quietNow": q.Active(now), "known": s.agentKnown(), "readNotifications": p.ReadNotifications,

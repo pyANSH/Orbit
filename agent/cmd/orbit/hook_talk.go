@@ -64,6 +64,9 @@ func talkPrompt(prompt string) (line, id string, woke bool) {
 	if m := talkHeadRe.FindStringSubmatch(prompt); m != nil {
 		return "", m[1], false
 	}
+	if strings.Contains(prompt, liveHead) { // its words stay in the call
+		return "the live call goes on", "", true
+	}
 	if i := strings.Index(prompt, wokeHead); i >= 0 {
 		text, _, _ := strings.Cut(prompt[i:], "\n")
 		return promptText(strings.TrimPrefix(text, "Orbithread: ")), "", true
@@ -71,7 +74,10 @@ func talkPrompt(prompt string) (line, id string, woke bool) {
 	return "", "", false
 }
 
-// hookWait waits for a late answer (late) and for what the user writes (ev.listen), whichever comes first; both when
+// parentGone: the agent that started this hook is gone (killed, its terminal closed).
+func parentGone(parent int) bool { return runtime.GOOS != "windows" && os.Getppid() != parent }
+
+// hookWait waits for a late answer and a live call's words (late) and for what the user writes (ev.listen), whichever comes first; both when
 // they come together. "" = nothing to tell Claude Code.
 func hookWait(ctx context.Context, o *mcpOrbit, ev hookPost, late bool) string {
 	ctx, cancel := context.WithCancel(ctx)
@@ -92,7 +98,8 @@ func hookWait(ctx context.Context, o *mcpOrbit, ev hookPost, late bool) string {
 		}()
 	}
 	if late {
-		run(func() string { return hookWake(ctx, o, ppid) })
+		// a stop that follows a stop hook (Orbit's own waking too): only a live call still counts
+		run(func() string { return hookWakeLive(ctx, o, ppid, ev.Session, ev.StopActive) })
 	}
 	if ev.Talks && !ev.Headless && ev.Run == "" {
 		run(func() string { return hookTalk(ctx, o, ev) })
@@ -114,8 +121,8 @@ func hookTalk(ctx context.Context, o *mcpOrbit, ev hookPost) string {
 	until, down := time.Now().Add(hookTalkFor), time.Time{}
 	first, told := "&first=1", 0
 	for time.Now().Before(until) && ctx.Err() == nil {
-		if runtime.GOOS != "windows" && os.Getppid() != parent {
-			return "" // Claude Code is gone (killed, its terminal closed)
+		if parentGone(parent) {
+			return ""
 		}
 		tok := o.loadToken()
 		if tok == "" {
