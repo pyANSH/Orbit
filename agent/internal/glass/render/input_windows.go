@@ -91,6 +91,9 @@ func (s *Shell) heir(sunk *surface, msg uint32, lp uintptr) (*surface, uintptr) 
 		return nil, 0
 	}
 	f := s.surfaceUnder(s.at(sunk.input, msg, lp))
+	if f == nil && msg == wmLButtonUp { // mouse() won't hear of it, and the hidden window would keep the pointer
+		procReleaseCapture.Call()
+	}
 	if f != nil && msg != wmMouseWheel && msg != wmMouseHWheel { // theirs are of the screen
 		lp = uintptr(carried(uint32(lp), windowRect(sunk.input), windowRect(f.input)))
 	}
@@ -257,6 +260,7 @@ func (s *Shell) onTimer(id int) {
 				s.locate(f)
 			}
 		}
+		s.settleInputs()
 	}
 }
 

@@ -67,6 +67,37 @@ func (s Spring) Settle(eps float64) time.Duration {
 	return time.Duration(t * float64(time.Second))
 }
 
+// Stands is the same without Settle's margin: the value is further than eps from To until then, and never again. Settle goes by the swing's
+// envelope, which a fast spring is well inside of for most of its last swing.
+func (s Spring) Stands(eps float64) time.Duration {
+	end := s.Settle(eps)
+	if end == 0 {
+		return 0
+	}
+	off := func(t time.Duration) bool {
+		v, _ := s.At(t)
+		return math.Abs(v-s.To) > eps
+	}
+	const step = 4 * time.Millisecond // far shorter than a swing
+	for end > 0 && !off(end) {
+		end -= step
+	}
+	if end <= 0 {
+		if end = 0; !off(0) {
+			return 0
+		}
+	}
+	in := end + step
+	for in-end > 50*time.Microsecond {
+		if mid := (end + in) / 2; off(mid) {
+			end = mid
+		} else {
+			in = mid
+		}
+	}
+	return in
+}
+
 // Turn sends the spring somewhere else t after its start: the new one sets off with the place and the speed the
 // old one had.
 func (s Spring) Turn(t time.Duration, to float64) Spring {

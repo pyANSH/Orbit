@@ -277,6 +277,7 @@ Everything is quick, with one small bounce when something opens and none when it
   first, and the shape of the window that takes the pointer is cut out ahead too: that alone took as long as the rest.
 - The first frame shows something: a fade starts at a quarter (`FadeHead`), and what comes over the screen's edge sets off a third of its size from its place.
 - What sinks gives up the pointer only when what comes in its place has it: a click while the small form grows is never lost between the two.
+  Each update ends with a look at all of these windows (`settleInputs`): what stands takes the pointer, whatever hid or moved its window.
 - Windows draws the previews of windows itself, over the glass, so they can't grow with a panel. The app's icon does, and the
   preview fades in over it when no part of the panel is a pixel off its place any more, or has faded in where animation effects are off.
   It goes before the panel does. A preview fills its tile: what doesn't fit is cut off, at the bottom or at both sides. Windows can't round

@@ -502,6 +502,79 @@ func TestRestLive(t *testing.T) {
 	}
 }
 
+// Whenever the style comes back after a window, each of its buttons takes the pointer: as soon as it is there, and when it has settled. So it
+// does when something hid or moved its windows meanwhile.
+func TestButtonsAfterCover(t *testing.T) {
+	screenOn(t)
+	ownPointer(t, -9000, -9000)
+	was := coveredBy
+	defer func() { coveredBy = was }()
+	over := false // UI thread only
+	coveredBy = func(box4) bool { return over }
+	for _, style := range []core.Style{core.Float, core.Bar, core.Rail} {
+		t.Run(string(style), func(t *testing.T) {
+			over = false // the last shell has closed
+			s, _ := openReal(t, core.Settings{Style: style, Rest: core.RestClear}, quietDemo())
+			buttons := func(when string) { // on the UI thread
+				n := 0
+				for id, f := range s.surfaces {
+					if f.gone != 0 {
+						continue
+					}
+					for _, p := range f.places {
+						if p.Node.Click == nil && p.Node.Toggle == "" || p.seen != p.r {
+							continue
+						}
+						n++
+						r := s.phys(p.r)
+						x, y := (r.l+r.r)/2, (r.t+r.b)/2
+						if h, _, _ := procWindowFromPoint.Call(uintptr(uint32(x)) | uintptr(uint32(y))<<32); h != f.input {
+							t.Errorf("%s: %s in %s (%d,%d) is of %s; aside %v, takes %v", when, p.Key, id, x, y, whose(s, x, y), f.aside, f.blocked)
+						}
+					}
+				}
+				if n < 3 {
+					t.Errorf("%s: only %d buttons", when, n)
+				}
+			}
+			whole := func() bool { return !s.covered && len(s.surfaces) > 1 }
+			eventually(t, "it stands", func() (ok bool) { s.wait(func() { ok = whole() && !s.moves() }); return ok })
+			s.wait(func() { buttons("at the start") })
+			for round := range 5 {
+				s.wait(func() { over = true; s.checkCover() })
+				if round%2 == 0 { // else it is called back while it sinks
+					eventually(t, "only its handle is there", func() (ok bool) { s.wait(func() { ok = len(s.surfaces) == 1 }); return ok })
+				}
+				s.wait(func() {
+					over = false
+					s.checkCover()
+					s.cover.free = clock() - clearFor
+					s.checkCover()
+					if !whole() {
+						t.Errorf("round %d: it isn't back", round)
+						return
+					}
+					buttons(fmt.Sprintf("round %d, at once", round))
+				})
+				eventually(t, "it stands again", func() (ok bool) { s.wait(func() { ok = !s.moves() }); return ok })
+				s.wait(func() { buttons(fmt.Sprintf("round %d, settled", round)) })
+			}
+			s.wait(func() {
+				for _, f := range s.surfaces {
+					procShowWindow.Call(f.input, 0)
+				}
+				s.update()
+				buttons("after they were hidden")
+				for _, f := range s.surfaces {
+					procSetWindowPos.Call(f.input, 0, uintptr(s.env.mon.l-700), 0, 0, 0, swpNoActivate|0x1|0x4)
+				}
+				s.update()
+				buttons("after they were moved")
+			})
+		})
+	}
+}
+
 // The real look at the windows: one of our own over the place counts, unless it is the shell's.
 func TestCoveredBy(t *testing.T) {
 	runtime.LockOSThread()
@@ -683,11 +756,23 @@ func TestMadeAhead(t *testing.T) {
 
 // With as much in them as a PC in use has, the panels still open in less than a frame of the shell's thread, with nothing left to draw.
 func TestHeavyPanelsOpenAtOnce(t *testing.T) {
-	st := demo.Heavy(time.Now())
+	now := time.Now() // it stands still: with the next minute the clock is drawn anew, and what is made ahead gets that a little later
+	st := demo.Heavy(now)
 	st.Media.Playing, st.Quiet = false, true
 	for style, panels := range aheadOf {
 		s, _ := openReal(t, core.Settings{Style: style}, st)
-		eventually(t, string(style)+" is ready", func() (ok bool) { s.wait(func() { ok = !s.warmed.IsZero() }); return ok })
+		s.wait(func() {
+			s.opt.Scene = func(a core.Settings, b core.Screen, st core.State, ui core.UI) core.Frame {
+				st.Now = now
+				return scene.Build(a, b, st, ui)
+			}
+			s.update()
+			s.warmAll(0)
+		})
+		eventually(t, string(style)+" is ready", func() (ok bool) {
+			s.wait(func() { ok = !s.warmed.IsZero() && s.alarms.at[timerWarm] == 0 })
+			return ok
+		})
 		for _, p := range panels {
 			if p == "" {
 				continue
@@ -695,11 +780,11 @@ func TestHeavyPanelsOpenAtOnce(t *testing.T) {
 			var took []time.Duration
 			for range 5 {
 				s.wait(func() {
-					minute, drawn := time.Now().Minute(), s.i.drawn
+					drawn := s.i.drawn
 					from := clock()
 					s.toggle(p)
 					took = append(took, clock()-from)
-					if n := s.i.drawn - drawn; n > 0 && minute == time.Now().Minute() {
+					if n := s.i.drawn - drawn; n > 0 {
 						t.Errorf("%s: %s draws %d pictures as it opens", style, p, n)
 					}
 					s.toggle(p)

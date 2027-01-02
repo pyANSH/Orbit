@@ -56,18 +56,37 @@ type previewJob struct {
 	do       previewDo
 	p        preview
 	strength uint8
+	began    time.Duration
 }
 
 // toPlace also notes that it may be on the screen from now on.
-func (p *preview) toPlace(now time.Duration) previewJob {
+func (l *previewList) toPlace(p *preview, now time.Duration) previewJob {
+	j := previewJob{do: previewPlace, p: *p, strength: p.strength(now), began: now}
+	if p.shown == 0 && l.tooSlow(p) {
+		j.strength = 255
+	}
 	p.shown = max(p.shown, 1)
-	return previewJob{do: previewPlace, p: *p, strength: p.strength(now)}
+	j.p.shown = p.shown
+	return j
+}
+
+// tooSlow says whether there is no time for a fade: it takes two rounds through all that come with this one, and by the last call's time these
+// outlast it. Each then comes at once, and all of them stand a round earlier.
+func (l *previewList) tooSlow(p *preview) bool {
+	n := time.Duration(0)
+	for _, o := range l.all {
+		if !o.gone && o.asked != 0 && (o.asked-p.asked).Abs() < core.FadeThumb {
+			n++
+		}
+	}
+	return 2*n*l.took > core.FadeThumb
 }
 
 type previewList struct {
 	all    []*preview
 	last   uint64
-	failed []uint64 // Windows has no picture of them: the icon under them stays
+	took   time.Duration // the last call that put one in its place
+	failed []uint64      // Windows has no picture of them: the icon under them stays
 }
 
 func (l *previewList) find(id uint64) *preview {
@@ -123,7 +142,7 @@ func (l *previewList) next(now time.Duration) (job previewJob, wait time.Duratio
 		case p.h == 0:
 			return previewJob{do: previewMake, p: *p}, 0
 		default:
-			return p.toPlace(now), 0
+			return l.toPlace(p, now), 0
 		}
 	}
 	later := func(at time.Duration) {
@@ -138,7 +157,7 @@ func (l *previewList) next(now time.Duration) (job previewJob, wait time.Duratio
 		if at := p.stepAt + thumbStep; at > now {
 			later(at)
 		} else {
-			return p.toPlace(now), 0
+			return l.toPlace(p, now), 0
 		}
 	}
 	for _, p := range l.all {
@@ -156,6 +175,9 @@ func (l *previewList) next(now time.Duration) (job previewJob, wait time.Duratio
 
 // did takes in how a job went: h is the preview that was made. One that has to go since then is found by the next next.
 func (l *previewList) did(j previewJob, h uintptr, ok bool, now time.Duration) {
+	if j.do == previewPlace {
+		l.took = now - j.began
+	}
 	p := l.find(j.p.id)
 	if p == nil {
 		return

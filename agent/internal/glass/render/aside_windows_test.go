@@ -137,7 +137,7 @@ func TestClicksGoThrough(t *testing.T) {
 							ok = ok && !e.aside && !e.rested
 						}
 						for _, f := range s.surfaces {
-							ok = ok && !f.aside && f.gone == 0
+							ok = ok && !f.aside && !f.rested && f.gone == 0
 						}
 					})
 					return ok
@@ -167,10 +167,43 @@ func TestClicksGoThrough(t *testing.T) {
 					<-busy
 				}
 				procSetCursorPos.Call(uintptr(x), uintptr(y))
-				want := [3]int32{}
+				want, had := [3]int32{}, "not looked"
 				if how == "all a moment later" {
+					// Once it has stepped aside, and before the pointer has rested long enough to call: the bead does that after 45 ms, which a slow PC
+					// can take to get here. Then it is the hub's click by right, and it is tried again. The shell's thread does nothing between the look
+					// and the press.
+					pressed, early := false, 0
+					for end := time.Now().Add(5 * time.Second); !pressed && time.Now().Before(end); {
+						called := false
+						s.wait(func() {
+							had = whose(s, x, y)
+							if called = s.desk.Called || len(s.desk.Open) > 0; called {
+								s.desk.closeAll()
+								s.desk.Called = false
+								s.update()
+							} else if over, _, _ := procWindowFromPoint.Call(uintptr(uint32(x)) | uintptr(uint32(y))<<32); over == u.hwnd {
+								sendMouse(0x8, 0)
+								pressed = true
+							}
+						})
+						if called {
+							early++
+							procSetCursorPos.Call(uintptr((mon.l+mon.r)/2+300), uintptr((mon.t+mon.b)/2))
+							eventually(t, string(style)+" is at rest again", rest)
+							procSetCursorPos.Call(uintptr(x), uintptr(y))
+						} else if !pressed {
+							time.Sleep(time.Millisecond)
+						}
+					}
+					if early > 0 {
+						t.Logf("%s, the %s: called %d times before the click came", style, what, early)
+					}
+					if !pressed {
+						t.Errorf("%s: the %s never steps aside, the point is of %s", style, what, had)
+						sendMouse(0x8, 0)
+					}
 					time.Sleep(30 * time.Millisecond)
-					press(0x8, 0x10)
+					sendMouse(0x10, 0)
 					want = [3]int32{1, 1, 0}
 				}
 				if how != "the wheel at once" {
@@ -188,7 +221,10 @@ func TestClicksGoThrough(t *testing.T) {
 				close(free)
 				time.Sleep(dwellAtEdge + 60*time.Millisecond)
 				if got := [3]int32{u.downs.Load(), u.ups.Load(), u.wheels.Load()}; got != want {
-					t.Errorf("%s, %s at the %s: the window under it got %v presses, releases and notches, not %v", style, how, what, got, want)
+					t.Errorf("%s, %s at the %s: the window under it got %v presses, releases and notches, not %v; the point was of %s", style, how, what, got, want, had)
+					s.wait(func() {
+						t.Logf("now it is of %s, called %v, open %v, on %q", whose(s, x, y), s.desk.Called, s.desk.Open, s.on)
+					})
 				}
 				s.wait(func() {
 					if what == "bead" { // it can be seen: a click on it calls the hub too, once the window has got it

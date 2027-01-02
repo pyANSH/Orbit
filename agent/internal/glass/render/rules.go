@@ -483,6 +483,31 @@ func frontmost(all []layer, x, y int32) int {
 	return top
 }
 
+// takesPointer says whether the input window of a surface has to show: takes is where it has the pointer.
+func takesPointer(takes []box4, sunk, aside bool) bool { return len(takes) > 0 && !sunk && !aside }
+
+const (
+	inputStays = iota
+	inputHides
+	inputShows
+	inputMoves // into its place, and it shows there
+)
+
+// settle is what an input window needs to be what it has to be: shows says that it is on the screen, there that it has its place and shape.
+func settle(wants, shows, there bool) int {
+	switch {
+	case !wants && shows:
+		return inputHides
+	case !wants:
+		return inputStays
+	case !there:
+		return inputMoves
+	case !shows:
+		return inputShows
+	}
+	return inputStays
+}
+
 // carried is a mouse message's place, two signed halves from the corner of one window, from that of another.
 func carried(at uint32, from, to box4) uint32 {
 	x, y := int32(int16(at))+from.l-to.l, int32(int16(at>>16))+from.t-to.t

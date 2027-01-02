@@ -63,14 +63,14 @@ type Shell struct {
 	k        *compositor
 	i        *ink
 	surfaces map[string]*surface
-	sunk     []*surface          // told to go in this update: their input windows still have to be hidden
 	parked   map[string]*surface // made and out of sight: they open without being made again
 	look     core.Look           // whether this PC draws the blur in time
 	flat     bool                // the glass in use was made without the blur
 	looks    int                 // how often the surroundings were looked at
 	readEnv  func(trayGone bool) screenEnv
 	readGeo  func() geometry
-	astray   bool // the main screen is another one than all is made for: nothing shows until that is done
+	tearing  func() // for the tests: everything is about to be taken down
+	astray   bool   // the main screen is another one than all is made for: nothing shows until that is done
 	// A rebuild takes the compositor apart, and runs the waiting messages for that: none of them may draw then.
 	rebuilding bool
 	making     time.Duration // a rebuild goes on in turns, until then at most: nothing shows yet; 0: none does
@@ -1128,6 +1128,9 @@ func (s *Shell) tearDown(env screenEnv) bool {
 		s.timer(timerRebuild, time.Second)
 		return false
 	}
+	if s.tearing != nil {
+		s.tearing()
+	}
 	s.making = 0
 	s.stale, s.lost, s.astray, s.rebuilding = false, false, false, true
 	done := func() {
@@ -1292,7 +1295,7 @@ func (s *Shell) update() {
 	if made := s.showEdges(f.HotEdges); added || made && in {
 		s.restack()
 	}
-	s.hideSunk()
+	s.settleInputs()
 	s.sweepSoon()
 	s.thumbsSoon()
 	s.inkSoon()
@@ -1432,7 +1435,9 @@ func (s *Shell) openSurface(want core.Surface, playing bool) *surface {
 
 // rests is when a surface and all in it stand still: nothing of it is a pixel off its place any more.
 func (f *surface) rests() time.Duration {
-	at := max(f.calm, f.st.top.zoom.rests(1/math.Max(1, math.Max(f.st.top.size.goal()))), f.st.top.pos.rests(1))
+	top := f.st.top
+	w, h := top.size.goal()
+	at := max(f.calm, top.zoom.rests(1/reach(top.cx, top.cy, w, h)), top.pos.rests(1))
 	if f.gone != 0 && f.faded != 0 { // Windows draws no more pictures of what is clear, and none is missing
 		return min(at, f.faded)
 	}
@@ -1522,7 +1527,6 @@ func (s *Shell) inWindow(r core.Rect) box4 {
 func (s *Shell) sink(f *surface) {
 	s.dropThumbs(f) // before anything moves: a preview is never without its panel
 	top := f.st.top
-	s.sunk = append(s.sunk, f)
 	f.blocked, f.aside = nil, false
 	var d time.Duration
 	f.faded = 0
@@ -1564,19 +1568,30 @@ func (s *Shell) sink(f *surface) {
 	}
 }
 
-// hideSunk takes the pointer away from what has just sunk. Only after what comes in its place has its windows on the screen: between
-// the two a click would find the program below, and be lost.
-func (s *Shell) hideSunk() {
-	if len(s.sunk) == 0 {
-		return
-	}
+// settleInputs makes the input windows what the surfaces are by now, whatever happened to them on the way here: what stands takes the
+// pointer, what sank doesn't. It comes after restack: what sinks gives up the pointer only when what comes in its place has it, for a click
+// between the two would find the program below, and be lost.
+func (s *Shell) settleInputs() {
 	defer s.pace.Enter(s.pace.Enter(core.PhaseWindows))
-	for _, f := range s.sunk {
-		if f.gone != 0 { // else it is back already
+	lost := false
+	for id, f := range s.surfaces {
+		there := slices.Equal(f.shape, f.blocked) && s.takesThere(f)
+		switch settle(takesPointer(f.blocked, f.gone != 0, f.aside), windows.IsWindowVisible(windows.HWND(f.input)), there) {
+		case inputHides:
 			procShowWindow.Call(f.input, 0)
+		case inputMoves:
+			log.Printf("glass: %s took the pointer in another place than its own", id)
+			f.shape = f.blocked
+			cutWindow(f.input, f.shape)
+			lost = true
+		case inputShows:
+			log.Printf("glass: %s stood without taking the pointer", id)
+			lost = true
 		}
 	}
-	s.sunk = nil
+	if lost {
+		s.restack()
+	}
 }
 
 // park keeps a surface that has sunk for the next time.
@@ -1669,7 +1684,7 @@ func (s *Shell) restack() {
 	hs := make([]uintptr, 0, 2*len(list))
 	for _, f := range list {
 		f.fresh = false
-		if len(f.blocked) > 0 && !f.aside {
+		if takesPointer(f.blocked, f.gone != 0, f.aside) {
 			hs = append(hs, f.input)
 		}
 	}

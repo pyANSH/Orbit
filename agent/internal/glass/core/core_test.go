@@ -102,6 +102,42 @@ func TestSpringSettles(t *testing.T) {
 	}
 }
 
+// Stands is the last moment that the value is off its place: not a moment too early, and no later than Settle.
+func TestSpringStands(t *testing.T) {
+	for _, s := range []Spring{
+		FeelOpen.Spring(0, 250),
+		FeelOpen.Spring(0, 800),
+		FeelOpen.Spring(800, 0),
+		FeelClose.Spring(0, 800),
+		{From: 40, To: -10, V0: 900, Period: 200 * time.Millisecond, Damping: 0.5},
+		{From: 100, To: 0, V0: -3000, Period: 250 * time.Millisecond, Damping: 1},
+		{From: 5, To: 5, V0: 400, Period: 250 * time.Millisecond, Damping: 0.7},
+	} {
+		for _, eps := range []float64{0.1, 1, 3} {
+			at := s.Stands(eps)
+			if at <= 0 || at > s.Settle(eps)+5*time.Millisecond {
+				t.Errorf("%+v stands within %v after %v, settles after %v", s, eps, at, s.Settle(eps))
+			}
+			if v, _ := s.At(at - 100*time.Microsecond); math.Abs(v-s.To) < eps*0.99 {
+				t.Errorf("%+v: within %v (%v) before %v", s, eps, v, at)
+			}
+			for d := at; d < at+time.Second; d += time.Millisecond {
+				if v, _ := s.At(d); math.Abs(v-s.To) > eps*1.01 {
+					t.Fatalf("%+v: %v at %v, and it stood at %v", s, v, d, at)
+				}
+			}
+		}
+	}
+	if at := (Spring{From: 5, To: 5, Period: time.Second, Damping: 0.7}).Stands(0.1); at != 0 {
+		t.Errorf("what doesn't move stands after %v", at)
+	}
+	// The swing back after the overshoot is a 470th of the way: a panel whose furthest corner has less to go than that many px stands before it.
+	small, big := FeelOpen.Spring(0, 400).Stands(1), FeelOpen.Spring(0, 800).Stands(1)
+	if small > 265*time.Millisecond || big < 300*time.Millisecond {
+		t.Errorf("400 px stand after %v, 800 after %v", small, big)
+	}
+}
+
 // The speed is the slope of the value, whatever the damping.
 func TestSpringSpeed(t *testing.T) {
 	for _, z := range []float64{0.3, 0.8, 1} {

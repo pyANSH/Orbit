@@ -124,8 +124,9 @@ type visual struct {
 	kids            unsafe.Pointer // IVisualCollection, once asked for
 	sprite          unsafe.Pointer // ISpriteVisual of a sprite
 	pos, size, zoom mover
-	lit             bool // a sheen that is on
-	faded           bool // its opacity is an animation's
+	cx, cy          float64 // what it grows around
+	lit             bool    // a sheen that is on
+	faded           bool    // its opacity is an animation's
 }
 
 func (k *compositor) wrap(o unsafe.Pointer) *visual {
@@ -199,6 +200,7 @@ func (v *visual) setZoom(s float64) {
 }
 
 func (v *visual) setCenter(x, y float64) {
+	v.cx, v.cy = x, y
 	p := [3]float32{float32(x), float32(y)}
 	must("SetCenterPoint", call(v.v, 13, uintptr(unsafe.Pointer(&p))))
 }
@@ -278,7 +280,7 @@ func (m *mover) rests(eps float64) time.Duration {
 	if m.rest || !m.any {
 		return 0
 	}
-	return m.at + max(m.x.Settle(eps), m.y.Settle(eps))
+	return m.at + max(m.x.Stands(eps), m.y.Stands(eps))
 }
 
 func (v *visual) stop(m *mover, prop string) {

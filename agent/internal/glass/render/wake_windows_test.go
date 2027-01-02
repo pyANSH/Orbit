@@ -1050,7 +1050,14 @@ func TestMakingGivesWay(t *testing.T) {
 			return ok
 		})
 		builds := atomic.Int64{} // frames made ahead
+		torn := false            // the UI thread's. It is asked right then: between two looks it may have come to rest and been taken down
 		s.wait(func() {
+			s.tearing = func() {
+				if torn = true; s.surfaces[panel] == nil || s.moves() {
+					t.Errorf("%s: it is taken down while it opens", style)
+				}
+				s.tearing = nil
+			}
 			env, build := s.env, s.opt.Scene
 			s.readGeo = func() geometry { return env.geometry() }
 			s.readEnv = func(bool) screenEnv { return env }
@@ -1072,9 +1079,11 @@ func TestMakingGivesWay(t *testing.T) {
 		steps, end := 0, false
 		for !end {
 			s.wait(func() {
-				f := s.surfaces[panel]
-				if f == nil || s.making != 0 {
-					t.Errorf("%s: it is taken down while it opens", style)
+				if end = torn; end {
+					return
+				}
+				if s.surfaces[panel] == nil {
+					t.Errorf("%s: it is gone while it opens", style)
 				} else if s.moves() {
 					steps++
 					if n := builds.Load(); n == 0 {

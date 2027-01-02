@@ -372,3 +372,29 @@ func TestSlidesFrom(t *testing.T) {
 		}
 	}
 }
+
+// What stands takes the pointer and nothing else does, whatever its window was before.
+func TestSettle(t *testing.T) {
+	at := []box4{{0, 0, 10, 10}}
+	for _, c := range []struct {
+		name                      string
+		takes                     []box4
+		sunk, aside, shows, there bool
+		want                      int
+	}{
+		{"it stands", at, false, false, true, true, inputStays},
+		{"it stands, and its window was hidden", at, false, false, false, true, inputShows},
+		{"Windows moved it", at, false, false, true, false, inputMoves},
+		{"hidden and of another shape", at, false, false, false, false, inputMoves},
+		{"it has just sunk", nil, true, false, true, false, inputHides},
+		{"it sank before", nil, true, false, false, false, inputStays},
+		{"sunk, whatever it took", at, true, false, true, true, inputHides},
+		{"it stepped aside", at, false, true, false, true, inputStays},
+		{"it stepped aside, and something showed it", at, false, true, true, true, inputHides},
+		{"nothing in it takes the pointer", nil, false, false, true, true, inputHides},
+	} {
+		if got := settle(takesPointer(c.takes, c.sunk, c.aside), c.shows, c.there); got != c.want {
+			t.Errorf("%s: %d, not %d", c.name, got, c.want)
+		}
+	}
+}

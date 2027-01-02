@@ -27,13 +27,15 @@ jobs:
           - { name: Pictures, run: '.\orbit-shell.exe -shot out\shots' }
           - { name: 'Pictures, room', run: '.\orbit-shell.exe -shot out\shots -rest clear' }
           - { name: Film, run: '.\orbit-shell.exe -tour out\tour' }
-          - { name: Styles, run: '.\orbit-shell.exe -check styles' }
-          - { name: 'Styles, room', run: '.\orbit-shell.exe -check styles -rest clear' }
+          - { name: Styles, times: 3, run: '.\orbit-shell.exe -check styles' }
+          - { name: 'Styles, room', times: 3, run: '.\orbit-shell.exe -check styles -rest clear' }
           - { name: Taskbar, run: '.\orbit-shell.exe -check taskbar' }
           - { name: Idle, run: '.\orbit-shell.exe -check idle' }
           - { name: Frames, run: '.\orbit-shell.exe -check frames' }
           - { name: Shell tests, run: 'go test ./cmd/orbit-shell ./internal/glass/sys ./internal/glass/scene/... ./internal/glass/core ./internal/glass/run -count=1 -v' }
           - { name: Render tests, run: 'go test ./internal/glass/render -count=1 -v -timeout 20m' }
+          # What once failed by chance, or is about clicks: each of them four times.
+          - { name: 'Clicks, again', run: 'go test ./internal/glass/render -count=4 -v -timeout 20m -run ''^(TestSmallLive|TestClicksGoThrough|TestBead|TestCoveredWhileUsed|TestNotchLive|TestRestLive|TestHeavyPanelsOpenAtOnce|TestMakingGivesWay|TestHubWholeInTime|TestRecordOfStall|TestSpringOnScreen|TestInput.*Live|TestButtonsAfterCover)$''' }
     defaults:
       run:
         working-directory: agent
@@ -165,10 +167,15 @@ jobs:
       - name: Run
         shell: pwsh
         run: |
-          ${{ matrix.run }} 2>&1 | Tee-Object out\log.txt
-          $code = $LASTEXITCODE
+          $code = 0
+          $times = ${{ matrix.times || 1 }}
+          foreach ($n in 1..$times) {
+            if ($times -gt 1) { "---- run $n of $times" | Tee-Object out\log.txt -Append }
+            ${{ matrix.run }} 2>&1 | Tee-Object out\log.txt -Append
+            if ($LASTEXITCODE -ne 0) { $code = $LASTEXITCODE }
+          }
           # One test that leaves its shell open makes every later one fail or skip, and says nothing of those.
-          if ('${{ matrix.name }}' -eq 'Render tests' -and (Select-String -Path out\log.txt -SimpleMatch 'the shell is open already' -Quiet)) {
+          if ('${{ matrix.name }}' -in 'Render tests', 'Clicks, again' -and (Select-String -Path out\log.txt -SimpleMatch 'the shell is open already' -Quiet)) {
             "a test left its shell open: the ones after it had none"
             if ($code -eq 0) { $code = 1 }
           }

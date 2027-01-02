@@ -81,6 +81,35 @@ func TestPreviewOrder(t *testing.T) {
 	}
 }
 
+// Four previews, and Windows takes its time for each call. The first time nobody knows that. After that they come without a fade if it
+// would take longer than it is meant to, and only then.
+func TestPreviewFadeFits(t *testing.T) {
+	const ms = time.Millisecond
+	for _, c := range []struct {
+		each, most time.Duration
+		calls      int
+	}{{ms, 45 * ms, 12}, {5 * ms, 50 * ms, 10}, {12 * ms, 48 * ms, 4}, {30 * ms, 120 * ms, 4}} {
+		l, now := &previewList{}, time.Second
+		for round := range 3 {
+			var ids []uint64
+			for i := range 4 {
+				ids = append(ids, l.add(1, uintptr(10+i), 0))
+			}
+			worked(l, &now, 0, nil) // made ahead
+			from := now
+			for _, id := range ids {
+				l.show(id, box4{0, 0, 100, 60}, 0, false, now)
+			}
+			did := worked(l, &now, c.each, nil)
+			if round > 0 && (len(did) != c.calls || now-from > c.most) || l.busy() {
+				t.Errorf("%v a call, round %d: whole after %v: %v", c.each, round, now-from, did)
+			}
+			l.drop(ids)
+			worked(l, &now, 0, nil)
+		}
+	}
+}
+
 // The user does something while Windows is at work: what goes is next, whatever else there is to do, and nothing stays behind.
 func TestPreviewsGoFirst(t *testing.T) {
 	at, to := box4{0, 0, 100, 60}, box4{50, 0, 150, 60}
@@ -136,6 +165,17 @@ func TestPreviewFails(t *testing.T) {
 		}
 		if !slices.Equal(l.failed, []uint64{id}) || len(l.all) != 0 || l.busy() || freed != (when == previewPlace) {
 			t.Errorf("%d: failed %v, %d left, freed %v", when, l.failed, len(l.all), freed)
+		}
+	}
+}
+
+// A panel that grows out of a handle below it: its upper side has the longest way, and no side a longer one than that.
+func TestReach(t *testing.T) {
+	for _, c := range []struct{ x, y, w, h, want float64 }{
+		{440, 669, 880, 590, 669}, {440, 295, 880, 590, 440}, {0, 0, 880, 590, 880}, {440, -85, 880, 590, 675}, {0, 0, 0, 0, 1},
+	} {
+		if d := reach(c.x, c.y, c.w, c.h); d != c.want {
+			t.Errorf("%+v: %v", c, d)
 		}
 	}
 }

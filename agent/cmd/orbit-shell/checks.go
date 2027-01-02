@@ -230,8 +230,9 @@ func (w *worker) lookAt(s core.Style, r *styleResult, before rect, bad func(stri
 			return
 		}
 		x, y := px(at)
-		win, ok := takes(x, y)
-		if !ok {
+		// What was seen is the frame that the shell was told: its windows come a moment later in the same turn, 10 ms and more on a slow PC.
+		var win ownWindow
+		if !eventually(func() (ok bool) { win, ok = takes(x, y); return ok }) {
 			bad("%s: no window of the shell takes the pointer at its %s (%d,%d)", panel, how, x, y)
 			return
 		}

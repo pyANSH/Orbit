@@ -94,6 +94,11 @@ func growsAround(s core.Surface) core.Point {
 	return core.Point{X: at.X - s.R.X, Y: at.Y - s.R.Y}
 }
 
+// reach is how far the furthest side of something w by h is from the point that it grows around: what a change of its size moves most.
+func reach(x, y, w, h float64) float64 {
+	return max(1, math.Abs(x), math.Abs(w-x), math.Abs(y), math.Abs(h-y))
+}
+
 func bounds(rs []box4) (b box4) {
 	for i, r := range rs {
 		if b = (box4{min(b.l, r.l), min(b.t, r.t), max(b.r, r.r), max(b.b, r.b)}); i == 0 {
@@ -289,7 +294,7 @@ func waitAt(style core.Style, panel string, notch, passes bool) time.Duration {
 }
 
 // tapWait is how long a style waits after a tap on its handle, which the window below gets. Style B's island comes to the very place that was
-// tapped: there at once, it would take that click itself, or the second of a double click. The others come beside the handle.
+// tapped: there at once, it would take that click itself. The others come beside the handle.
 func tapWait(style core.Style) time.Duration {
 	if style == core.Bar {
 		return dwellAtTab
