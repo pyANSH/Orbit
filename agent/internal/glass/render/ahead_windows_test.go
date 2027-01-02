@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 	"unsafe"
@@ -241,6 +242,21 @@ func TestSmallLive(t *testing.T) {
 				s.wait(func() { s.desk.closeAll(); s.desk.Called, s.inside = false, false; s.update() })
 				time.Sleep(core.FadeClose + 60*time.Millisecond)
 			}
+			// Windows may bring no mouse input at all to windows this new for most of a second, and drops a press in that time: seen on a virtual
+			// machine, with every window of ours listening. Only from then on is a lost click the shell's.
+			var flows atomic.Bool
+			s.wait(func() {
+				s.heard = func(_ uintptr, msg uint32) {
+					if msg == wmMouseMove {
+						flows.Store(true)
+					}
+				}
+			})
+			x0, y0 := at(keys[0])
+			moveMouse(x0, y0, mon)
+			eventually(t, "the mouse reaches the shell", flows.Load)
+			shrink()
+			eventually(t, "small before the clicks", is(c.small))
 			for i, key := range keys {
 				for _, how := range []string{"at once", "all waiting", "a moment later", "0 ms later", "30 ms later", "60 ms later", "120 ms later", "200 ms later"} {
 					var after time.Duration

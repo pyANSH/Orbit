@@ -70,6 +70,9 @@ func (s *Shell) message(hwnd uintptr, msg uint32, wp, lp uintptr) (uintptr, bool
 	}
 	f := s.surfaceOf(hwnd)
 	if f == nil { // it was sent before the surface sank, or got another window
+		if !s.wasInput(hwnd) { // nothing of a surface's: what it got is nobody else's
+			return 0, false
+		}
 		if f, lp = s.heir(hwnd, msg, lp); f == nil {
 			return 0, true
 		}
@@ -90,6 +93,16 @@ func (s *Shell) surfaceOf(hwnd uintptr) *surface {
 		}
 	}
 	return nil
+}
+
+// wasInput says whether a window took the pointer for a surface that has sunk, or for one that has another window for it now.
+func (s *Shell) wasInput(hwnd uintptr) bool {
+	for _, f := range s.surfaces {
+		if f.input == hwnd || f.spare.input == hwnd {
+			return hwnd != 0
+		}
+	}
+	return false
 }
 
 // heir is the surface that a message for the window of a sunk one is for now, the one under the pointer, and its lp there. nil: nobody's. That
