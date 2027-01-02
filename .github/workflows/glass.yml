@@ -1,0 +1,71 @@
+name: Glass shell
+
+# The real glass shell (agent/cmd/orbit-shell, docs/SHELL.md) on a Windows desktop of GitHub's own: pictures, a film,
+# its live checks and its tests. Nobody's screen is needed.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["feat/glass-**"]
+    paths: ["agent/internal/glass/**", "agent/cmd/orbit-shell/**", ".github/workflows/glass.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: glass-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  live:
+    name: ${{ matrix.name }}
+    runs-on: windows-2025
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Pictures, run: '.\orbit-shell.exe -shot out\shots' }
+          - { name: Film, run: '.\orbit-shell.exe -tour out\tour' }
+          - { name: Styles, run: '.\orbit-shell.exe -check styles' }
+          - { name: Taskbar, run: '.\orbit-shell.exe -check taskbar' }
+          - { name: Idle, run: '.\orbit-shell.exe -check idle' }
+          - { name: Frames, run: '.\orbit-shell.exe -check frames' }
+          - { name: Shell tests, run: 'go test ./cmd/orbit-shell ./internal/glass/sys ./internal/glass/scene/... ./internal/glass/core ./internal/glass/run -count=1 -v' }
+          - { name: Render tests, run: 'go test ./internal/glass/render -count=1 -v -timeout 20m' }
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: agent/go.mod
+          cache-dependency-path: agent/go.sum
+      - name: Build
+        run: go build -o orbit-shell.exe ./cmd/orbit-shell
+      - name: A wallpaper, and the screen
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' EnableTransparency 1 -Type DWord
+          Get-Process explorer, LogonUI -ErrorAction SilentlyContinue | Format-Table Name, Id, SessionId
+          $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          "screen $($s.Width)x$($s.Height), session $((Get-Process -Id $PID).SessionId)"
+          $b = New-Object System.Drawing.Bitmap $s.Width, $s.Height
+          $g = [System.Drawing.Graphics]::FromImage($b)
+          $g.CopyFromScreen(0, 0, 0, 0, $b.Size)
+          $b.Save("$PWD\out\desktop-before.png")
+      - name: Run
+        shell: pwsh
+        run: |
+          ${{ matrix.run }} 2>&1 | Tee-Object out\log.txt
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: glass-${{ matrix.name }}
+          path: agent/out
+          if-no-files-found: ignore
