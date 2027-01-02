@@ -4,7 +4,7 @@
 // network of its own; ORBIT_E2E_BIN is the binary, ORBIT_E2E_DIR a folder to throw away.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, X509Certificate } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { request } from 'node:https';
 import { join } from 'node:path';
@@ -41,8 +41,13 @@ async function until(what, fn) {
 }
 
 // ---- the phone ------------------------------------------------------------------------------------------------------
+// It trusts this PC's own certificate and no other, as the app does after pairing. The certificate names no address.
+const crt = join(cfgFile, '..', 'tls.crt');
 const phone = (method, path, body, token = phoneToken) => new Promise((done) => {
-  const r = request({ host: ip, port: lan, method, path, rejectUnauthorized: false, headers: token ? { Authorization: `Bearer ${token}` } : {} }, (res) => {
+  if (!existsSync(crt)) { done({ status: 0, body: 'no certificate yet' }); return; }
+  const ca = readFileSync(crt);
+  const pinned = (_host, cert) => (cert.raw.equals(new X509Certificate(ca).raw) ? undefined : new Error('not the certificate of this PC'));
+  const r = request({ host: ip, port: lan, method, path, ca, checkServerIdentity: pinned, headers: token ? { Authorization: `Bearer ${token}` } : {} }, (res) => {
     let b = ''; res.on('data', (d) => { b += d; });
     res.on('end', () => { let json; try { json = JSON.parse(b); } catch { /* text */ } done({ status: res.statusCode, json, body: b }); });
   });
