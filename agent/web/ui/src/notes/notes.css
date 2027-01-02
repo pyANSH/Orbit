@@ -29,3 +29,11 @@
 .nview { animation: nview 180ms ease-out; }
 @keyframes nview { from { opacity: 0; transform: translateY(3px); } }
 @media (prefers-reduced-motion: reduce) { .nview { animation: none; } }
+
+/* Touch: the CRM, its dialogs and boards get fingertip-sized controls. 16px text in fields, so iOS doesn't zoom in on
+   focus. Mouse and trackpad keep the dense layout. The repeated class outranks the components' own styles. */
+@media (pointer: coarse) {
+  .touch.touch.touch .btn.sm { min-height: 44px; padding: 0 14px; font-size: 14px; }
+  .touch.touch.touch .input { height: auto; min-height: 44px; font-size: 16px; }
+  .touch.touch.touch .nl { min-height: 32px; }
+}

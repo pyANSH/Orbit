@@ -8,11 +8,14 @@
   import { onDestroy, tick, untrack } from 'svelte';
   import Icon from '../components/Icon.svelte';
   import BaseView from './BaseView.svelte';
+  import LinkText from './LinkText.svelte';
+  import { addType } from './crmdata.svelte';
   import OneBook from './OneBook.svelte';
   import Menu, { type MenuItem } from './Menu.svelte';
   import { api, ApiError } from '../lib/api';
   import { continueList, indentLines, relPath, renderMarkdown, splitEmbeds, toggleTask, wordCount, wrapSelection, type TextEdit } from '../lib/markdown';
   import { hereWay, markBroken, paperHtml, pdfMenuItem, savePdf } from '../lib/notepdf';
+  import { KINDS, kindInfo, linksIn, prop, recordKind, type Kind } from '../lib/crm';
   import { nextSpeed, speedLabel } from '../lib/fileview';
   import { askReveal, baseName, canReveal, cellText, copyPath, fmtWhen, joinPath, noteFile, parentOf, propText, reveal, revealName, shownProps, vault, vaultLive, type Note } from '../lib/notes.svelte';
   import { host } from '../lib/session.svelte';
@@ -25,7 +28,7 @@
   const pref = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
   let note = $state<Note | null>(null), err = $state(''), mode = $state<'read' | 'book' | 'edit'>(untrack(() => (edit ? 'edit' : 'read')));
   let text = $state(''), saving = $state(false), conflict = $state(false), stale = $state(false), offline = $state(false);
-  let mono = $state(pref('orbit.notes.mono', '0') === '1'), menu = $state(false);
+  let mono = $state(pref('orbit.notes.mono', '0') === '1'), menu = $state(false), kinds = $state(false); // kinds: the menu of Add to CRM
   let saveT = 0, area = $state<HTMLTextAreaElement>();
   let pdfBusy = $state(false), saved = $state(''), savedT = 0;
   const way = hereWay(); // how this page makes a PDF (null: Orbit's Mac window can't)
@@ -170,12 +173,30 @@
     note = null;
     try { await vault.del(p); toast('Moved to the trash'); ongone(); } catch (e) { toast((e as Error).message, { error: true }); load(true); }
   }
+  // the CRM (docs/NOTES.md 11): a note becomes a record by its `type`; one that has another type is left alone
+  const isRecord = $derived(!!note && !!recordKind(note));
+  const KIND_ITEMS: MenuItem[] = KINDS.map((k) => ({ id: k.id, label: k.label, icon: k.icon }));
+  function askKind() {
+    const has = cellText(prop(note!, 'type')).trim();
+    if (has) toast(`This note already has the type “${has}”.`); else tick().then(() => (kinds = true));
+  }
+  async function addToCrm(kind: Kind) {
+    if (!note || !(await save())) return;
+    const { path: p, title } = note;
+    try {
+      const has = await addType(p, kind);
+      if (has) { toast(`This note already has the type “${has}”.`); return; }
+      toast(`“${title}” is in the CRM as a ${kindInfo(kind).label.toLowerCase()}`);
+      await load();
+    } catch (e) { toast((e as ApiError).status === 409 ? 'The note changed somewhere else. Try again.' : (e as Error).message, { error: true }); load(); }
+  }
   const items = $derived<MenuItem[]>([
     { id: 'rename', label: 'Rename or move…', icon: 'edit' },
     { id: 'copy', label: 'Copy link to this note', icon: 'link' },
     { id: 'agent', label: 'Copy path for agent', icon: 'sparkles' },
     ...(canReveal.ok ? [{ id: 'reveal', label: `Reveal in ${revealName(host)}`, icon: 'folder' }] : []),
     ...pdfMenuItem(way),
+    ...(note && !isRecord && !baseName(note.path).startsWith('_') ? [{ id: 'crm', label: 'Add to CRM…', icon: 'briefcase' }] : []),
     { id: 'mono', label: 'Monospace editor', icon: 'type', checked: mono },
     { id: 'delete', label: 'Delete', icon: 'trash', danger: true, sep: true },
   ]);
@@ -197,6 +218,7 @@
     if (id === 'rename') rename();
     else if (id === 'delete') remove();
     else if (id === 'pdf') pdf();
+    else if (id === 'crm') askKind();
     else if (id === 'agent') copyPath(note!.path);
     else if (id === 'reveal') reveal(note!.path);
     else if (id === 'mono') { mono = !mono; try { localStorage.setItem('orbit.notes.mono', mono ? '1' : '0'); } catch { /* private mode */ } }
@@ -230,9 +252,11 @@
         <button type="button" role="radio" aria-checked={mode === 'book'} onclick={async () => { if (whole && onbook) { if (!offline) await save(); mode = 'read'; onbook(); } else setMode('book'); }} disabled={!note.content.trim()} title={whole ? `Read “${baseName(whole)}” as a book, from here` : 'Book: pages that turn'}><Icon name="book" size={14} /><span>Book</span></button>
         <button type="button" role="radio" aria-checked={mode === 'edit'} onclick={() => setMode('edit')} title={`Edit · ${mod} E`}><Icon name="pen" size={14} /><span>Edit</span></button>
       </div>
+      {#if isRecord}<button type="button" class="btn sm ghost press oc" onclick={async () => { if (await save()) onopen(`crm:${note!.path}`); }} title="Open in CRM"><Icon name="briefcase" size={14} /><span>Open in CRM</span></button>{/if}
       <div class="mw">
         <button type="button" class="ib sm press" class:on={menu} onclick={() => (menu = !menu)} onpointerenter={askReveal} onfocus={askReveal} aria-label="More" aria-haspopup="menu" aria-expanded={menu} title="More"><Icon name="ellipsis" size={17} /></button>
         {#if menu}<Menu label="Note" {items} onpick={act} onclose={() => (menu = false)} />{/if}
+        {#if kinds}<Menu label="Add to CRM as" items={KIND_ITEMS} onpick={(id) => addToCrm(id as Kind)} onclose={() => (kinds = false)} />{/if}
       </div>
     </div>
 
@@ -264,7 +288,7 @@
       {#if propList.length || note.tags.length}
         <dl class="props">
           {#each propList as [k, v] (k)}
-            <dt>{k}</dt><dd>{#if typeof v === 'boolean'}<Icon name={v ? 'check' : 'close'} size={14} />{:else if Array.isArray(v)}{#each v as x, i (i)}<span class="pill">{cellText(x)}</span>{/each}{:else}{propText(v)}{/if}</dd>
+            <dt>{k}</dt><dd>{#if typeof v === 'boolean'}<Icon name={v ? 'check' : 'close'} size={14} />{:else if linksIn(v).length}<LinkText value={v} from={note.path} />{:else if Array.isArray(v)}{#each v as x, i (i)}<span class="pill">{cellText(x)}</span>{/each}{:else}{propText(v)}{/if}</dd>
           {/each}
           {#if note.tags.length}
             <dt>tags</dt><dd>{#each note.tags as t (t)}<button type="button" class="pill tagp press" onclick={() => ontag(t)}>#{t}</button>{/each}</dd>
@@ -316,7 +340,7 @@
   .st.saved :global(svg) { color: var(--live); }
   .st.offline { color: var(--bad); }
   .st.conflict { color: var(--warn); }
-  @media (max-width: 480px) { .seg span { display: none; } .seg > button { padding: 0 10px; } }
+  @media (max-width: 480px) { .seg span, .oc span { display: none; } .seg > button { padding: 0 10px; } }
   .warn { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 12px; margin-bottom: 12px; border-radius: 12px; background: color-mix(in srgb, var(--warn) 12%, var(--surface)); color: var(--text); font-size: 13px; }
   .warn .grow { flex: 1 1 200px; }
   .pdfst { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 8px 8px 12px; margin-bottom: 12px; border-radius: 12px; background: color-mix(in srgb, var(--live) 10%, var(--surface)); color: var(--text); font-size: 13px; }

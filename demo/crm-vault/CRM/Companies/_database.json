@@ -1,0 +1,30 @@
+{
+  "name": "Companies",
+  "description": "Companies and organisations",
+  "fields": [
+    {
+      "name": "type",
+      "type": "select",
+      "options": [
+        "company"
+      ],
+      "default": "company"
+    },
+    {
+      "name": "website",
+      "type": "url"
+    },
+    {
+      "name": "phone",
+      "type": "text"
+    },
+    {
+      "name": "email",
+      "type": "text"
+    },
+    {
+      "name": "last_contact",
+      "type": "date"
+    }
+  ]
+}

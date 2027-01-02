@@ -1,17 +1,21 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
   // One property value, read-only, as the base views show it on cards: select and list values as colored chips,
-  // dates as dates, checkboxes as a tick, links shortened, anything else as text.
+  // dates as dates, checkboxes as a tick, links shortened, links to notes by their name, anything else as text.
   import Icon from '../components/Icon.svelte';
+  import LinkText from './LinkText.svelte';
+  import { linksIn } from '../lib/crm';
   import { cellText, chipHue, fmtDate } from '../lib/notes.svelte';
   import type { Column } from '../lib/bases';
 
-  let { col, value }: { col: Column; value: unknown } = $props();
+  let { col, value, from = '' }: { col: Column; value: unknown; from?: string } = $props(); // from: the note it is a property of
   const list = $derived(Array.isArray(value) ? value.map(cellText).filter(Boolean) : value === null || value === undefined || value === '' ? [] : [cellText(value)]);
 </script>
 
 {#if col.type === 'checkbox' || typeof value === 'boolean'}
   <span class="ck" class:on={value === true}><Icon name={value === true ? 'check' : 'close'} size={12} /></span>
+{:else if linksIn(value).length}
+  <LinkText {value} {from} />
 {:else if col.type === 'select' || col.type === 'multi' || Array.isArray(value)}
   {#each list as x, i (i)}{@const h = chipHue(x, col.options)}<span class="nchip" class:n={h < 0} style:--h={h}>{x}</span>{/each}
 {:else if col.type === 'date'}

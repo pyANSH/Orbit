@@ -50,6 +50,20 @@ func (f *frontMatter) del(k string) {
 	f.props = slices.DeleteFunc(f.props, func(p prop) bool { return p.key == k && k != "" })
 }
 
+// spelling is the key of the property called k in any case ("Status" for "status"), or k when there is none: one
+// property is never written twice, as Obsidian's names ignore case too.
+func (f *frontMatter) spelling(k string) string {
+	if _, ok := f.get(k); ok {
+		return k
+	}
+	for _, p := range f.props {
+		if p.key != "" && strings.EqualFold(p.key, k) {
+			return p.key
+		}
+	}
+	return k
+}
+
 func (f *frontMatter) asMap() map[string]any {
 	m := make(map[string]any, len(f.props))
 	for _, p := range f.props {
@@ -133,8 +147,8 @@ func parseFrontMatter(lines []string) frontMatter {
 		block := lines[i+1 : j]
 		raw := append([]string{line}, block...)
 		var val any
-		switch {
-		case v == "" && len(block) > 0 && allListItems(block):
+		switch propForm(v, block) {
+		case formList:
 			items := make([]any, 0, len(block))
 			for _, b := range block {
 				if b = strings.TrimSpace(b); b != "" {
@@ -142,9 +156,10 @@ func parseFrontMatter(lines []string) frontMatter {
 				}
 			}
 			val = items
-		case len(block) > 0 || strings.HasPrefix(v, "|") || strings.HasPrefix(v, ">") || strings.HasPrefix(v, "{"):
+		case formRaw:
 			val = rawValue(v, block)
-		case strings.HasPrefix(v, "[") && strings.HasSuffix(v, "]"):
+		case formInline:
+			v, _ = inlineSource(v)
 			val = inlineList(v[1 : len(v)-1])
 		default:
 			val = scalar(v)
@@ -153,6 +168,39 @@ func parseFrontMatter(lines []string) frontMatter {
 		i = j // j > i: the loop always advances
 	}
 	return f
+}
+
+// How a property's value is written.
+const (
+	formScalar = iota
+	formList   // a block list
+	formInline // [a, b]
+	formRaw    // kept as text: block strings, maps, values over several lines
+)
+
+// propForm is how a property is written: v follows its key, block is its more indented lines.
+func propForm(v string, block []string) int {
+	switch {
+	case v == "" && len(block) > 0 && allListItems(block):
+		return formList
+	case len(block) > 0 || strings.HasPrefix(v, "|") || strings.HasPrefix(v, ">") || strings.HasPrefix(v, "{"):
+		return formRaw
+	}
+	if _, ok := inlineSource(v); ok {
+		return formInline
+	}
+	return formScalar
+}
+
+// inlineSource is the [a, b] that v is, without a comment after it.
+func inlineSource(v string) (string, bool) {
+	if !strings.HasPrefix(v, "[") {
+		return "", false
+	}
+	if !strings.HasSuffix(v, "]") {
+		v = stripYAMLComment(v)
+	}
+	return v, len(v) > 1 && strings.HasSuffix(v, "]")
 }
 
 // cutKey splits "key: value", where the key may be quoted (and then hold ":").
@@ -228,9 +276,26 @@ func unquote(s string) string {
 	return strings.ReplaceAll(s[1:len(s)-1], "''", "'")
 }
 
-// scalar reads one YAML scalar: quoted strings, null, booleans, numbers, else the plain string.
+// quotedToken is the quoted string v starts with when only a comment follows it; ok=false otherwise.
+func quotedToken(v string) (tok string, ok bool) {
+	if v == "" || v[0] != '"' && v[0] != '\'' {
+		return "", false
+	}
+	e := quotedEnd(v)
+	if e < 0 {
+		return "", false
+	}
+	rest := strings.TrimLeft(v[e+1:], " \t")
+	return v[:e+1], rest == "" || rest[0] == '#' && len(rest) < len(v[e+1:])
+}
+
+// scalar reads one YAML scalar: quoted strings, null, booleans, numbers, else the plain string. A number with a
+// leading "+" or 0 is text (phoneLike).
 func scalar(v string) any {
 	v = strings.TrimSpace(v)
+	if tok, ok := quotedToken(v); ok {
+		return unquote(tok)
+	}
 	if isQuoted(v) {
 		return unquote(v)
 	}
@@ -245,12 +310,22 @@ func scalar(v string) any {
 	case "false", "False", "FALSE":
 		return false
 	}
-	if looksNumeric(v) {
+	if looksNumeric(v) && !phoneLike(v) {
 		if f, err := strconv.ParseFloat(v, 64); err == nil && !math.IsInf(f, 0) && !math.IsNaN(f) {
 			return f
 		}
 	}
 	return v
+}
+
+// phoneLike: v is digits with a leading "+", or a 0 before another digit. As a number it would lose those (phone
+// numbers, codes), so it is text.
+func phoneLike(v string) bool {
+	if len(v) < 2 || v[0] != '+' && (v[0] != '0' || v[1] < '0' || v[1] > '9') || !looksNumeric(v) {
+		return false
+	}
+	_, err := strconv.ParseFloat(v, 64)
+	return err == nil
 }
 
 func looksNumeric(v string) bool {
@@ -365,14 +440,22 @@ func yamlScalar(v any) string {
 		return strconv.FormatInt(x, 10)
 	case string:
 		if needsQuote(x) {
-			b, _ := json.Marshal(x)
-			return string(b)
+			return jsonText(x)
 		}
 		return x
 	default:
 		b, _ := json.Marshal(x)
 		return string(b)
 	}
+}
+
+// jsonText is s as a double-quoted string, with &, < and > as they are ("[[R & D]]").
+func jsonText(s string) string {
+	var b strings.Builder
+	e := json.NewEncoder(&b)
+	e.SetEscapeHTML(false)
+	_ = e.Encode(s)
+	return strings.TrimSuffix(b.String(), "\n")
 }
 
 func needsQuote(s string) bool {
@@ -386,8 +469,8 @@ func needsQuote(s string) bool {
 	if strings.Contains(s, ": ") || strings.Contains(s, " #") || strings.HasSuffix(s, ":") {
 		return true
 	}
-	if _, isStr := scalar(s).(string); !isStr {
-		return true // "true", "12", "null" stay strings
+	if _, isStr := scalar(s).(string); !isStr || phoneLike(s) {
+		return true // "true", "12", "null" stay strings; other apps would read +15550100 as a number
 	}
 	return false
 }
@@ -402,7 +485,10 @@ var (
 )
 
 // stripCode blanks fenced code blocks and inline code so tags and links inside them aren't read.
-func stripCode(body string) string {
+func stripCode(body string) string { return blankCode(body, false) }
+
+// blankCode is stripCode; sameLen: fenced lines become as many spaces, so every offset stays.
+func blankCode(body string, sameLen bool) string {
 	if !strings.Contains(body, "`") {
 		return body
 	}
@@ -410,18 +496,27 @@ func stripCode(body string) string {
 	b.Grow(len(body))
 	inFence := false
 	fence := ""
+	blank := func(line string) {
+		if sameLen {
+			n := len(strings.TrimSuffix(line, "\n"))
+			b.WriteString(strings.Repeat(" ", n))
+			b.WriteString(line[n:])
+			return
+		}
+		b.WriteString("\n")
+	}
 	for _, line := range strings.SplitAfter(body, "\n") {
 		t := strings.TrimSpace(line)
 		if !inFence && (strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~")) {
 			inFence, fence = true, t[:3]
-			b.WriteString("\n")
+			blank(line)
 			continue
 		}
 		if inFence {
 			if strings.HasPrefix(t, fence) {
 				inFence = false
 			}
-			b.WriteString("\n")
+			blank(line)
 			continue
 		}
 		// inline code spans
@@ -500,8 +595,9 @@ func isAllDigits(s string) bool {
 	return true
 }
 
-// noteLinks: the raw targets of [[wiki links]], ![[embeds]] and relative markdown links, in order, deduplicated.
-func noteLinks(body string) []string {
+// noteLinks: the raw targets of the [[wiki links]] in the properties, then of the body's [[wiki links]], ![[embeds]]
+// and relative markdown links, in order, deduplicated.
+func noteLinks(fm *frontMatter, body string) []string {
 	body = stripCode(body)
 	var out []string
 	seen := map[string]bool{}
@@ -512,6 +608,22 @@ func noteLinks(body string) []string {
 		}
 		seen[t] = true
 		out = append(out, t)
+	}
+	prop := func(v any) {
+		if s, ok := v.(string); ok {
+			for _, m := range wikiRe.FindAllStringSubmatch(s, -1) {
+				add(m[1])
+			}
+		}
+	}
+	for _, p := range fm.props {
+		if l, ok := p.value.([]any); ok {
+			for _, it := range l {
+				prop(it)
+			}
+		} else if p.key != "" {
+			prop(p.value)
+		}
 	}
 	for _, m := range wikiRe.FindAllStringSubmatch(body, -1) {
 		add(m[1])
@@ -552,8 +664,19 @@ func urlUnescape(s string) (string, error) {
 	return b.String(), nil
 }
 
-// SetProps merges props into a note's front matter (a nil value removes the key) and returns the new content.
+// SetProps merges props into a note's front matter (a nil value removes the key) and returns the new content. A
+// property the note has in another case keeps its spelling; a byte order mark and Windows line ends stay.
 func SetProps(content string, props map[string]any) string {
+	plain, bom := strings.CutPrefix(content, "\ufeff")
+	first, _, _ := strings.Cut(plain, "\n")
+	out := setProps(plain, props, strings.HasSuffix(first, "\r"))
+	if bom {
+		out = "\ufeff" + out
+	}
+	return out
+}
+
+func setProps(content string, props map[string]any, crlf bool) string {
 	lines, body := splitFrontMatter(content)
 	fm := parseFrontMatter(lines)
 	keys := make([]string, 0, len(props))
@@ -567,15 +690,19 @@ func SetProps(content string, props map[string]any) string {
 		}
 		v := normalizeValue(props[k])
 		if props[k] == nil {
-			fm.del(k)
+			fm.del(fm.spelling(k))
 			continue
 		}
-		fm.set(k, v)
+		fm.set(fm.spelling(k), v)
 	}
 	if lines == nil {
 		body = content
 	}
-	return fm.render() + body
+	head := fm.render()
+	if crlf {
+		head = strings.ReplaceAll(head, "\n", "\r\n")
+	}
+	return head + body
 }
 
 // normalizeValue turns JSON values into front matter values: numbers to float64, lists to []any of scalars,

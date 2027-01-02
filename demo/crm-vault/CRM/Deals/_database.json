@@ -1,0 +1,46 @@
+{
+  "name": "Deals",
+  "description": "Deals, by stage",
+  "fields": [
+    {
+      "name": "type",
+      "type": "select",
+      "options": [
+        "deal"
+      ],
+      "default": "deal"
+    },
+    {
+      "name": "company",
+      "type": "text"
+    },
+    {
+      "name": "person",
+      "type": "text"
+    },
+    {
+      "name": "stage",
+      "type": "select",
+      "options": [
+        "lead",
+        "talking",
+        "proposal",
+        "won",
+        "lost"
+      ],
+      "default": "lead"
+    },
+    {
+      "name": "value",
+      "type": "number"
+    },
+    {
+      "name": "close",
+      "type": "date"
+    },
+    {
+      "name": "last_contact",
+      "type": "date"
+    }
+  ]
+}

@@ -549,6 +549,10 @@ class OrbitApi(
         exchange("POST", "/api/vault/base/query", readTimeoutMs = 20_000, idempotent = true,
             write = jsonBody(encodeJson(VaultBaseQueryRequest(path, view, text?.takeIf { it.isNotBlank() })))) { conn -> decodeVault<VaultBaseResult>(conn) }
 
+    /** `POST /api/vault/crm/setup` (docs/NOTES.md 11): adds the CRM's folders and bases; a file that is there stays as it is. */
+    suspend fun vaultCrmSetup(): ApiResult<VaultCrmSetup> =
+        exchange("POST", "/api/vault/crm/setup", readTimeoutMs = 20_000, idempotent = true, write = jsonBody("")) { conn -> decodeVault<VaultCrmSetup>(conn) }
+
     /** `GET /api/vault/file`: [sink] gets the body and its size (it must cap what it reads itself). */
     suspend fun <T> vaultFile(path: String, sink: (InputStream, Long?) -> T): ApiResult<T> =
         exchange("GET", "/api/vault/file?download=1&path=${queryEscape(path)}", readTimeoutMs = 60_000, replayable = false, write = null) { conn ->

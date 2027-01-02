@@ -78,9 +78,10 @@ var mcpNoteTools = []map[string]any{
 			"path":        str(`Folder; default "Databases/<name>".`),
 			"description": str("What it is for."),
 			"fields": map[string]any{"type": "array", "description": `e.g. [{"name":"status","type":"select","options":["todo","done"]},{"name":"due","type":"date"}]. ` +
-				"Types: text, number, date, checkbox, select, multi, url.",
+				"Types: text, number, date, checkbox, select, multi, url. When you change a database, a field sent without default keeps the one it has.",
 				"items": map[string]any{"type": "object", "properties": map[string]any{"name": map[string]any{"type": "string"},
-					"type": map[string]any{"type": "string"}, "options": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}},
+					"type": map[string]any{"type": "string"}, "options": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+					"default": map[string]any{"type": "string", "description": "What a new row gets when it names no value."}},
 					"required": []string{"name", "type"}}}}, "name", "fields")},
 	{"name": "db_query", "description": "Query a database's rows by field values (works on any folder of notes), or the rows of " +
 		"one view of a base (an Obsidian .base file: path ends in .base; where and sort are then the base's own).",

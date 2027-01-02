@@ -19,7 +19,7 @@
   import NoteView from './NoteView.svelte';
   import { ApiError } from '../lib/api';
   import {
-    OPS, VIEW_TYPES, bases, buildFilters, condText, filterChips, filterText, groupRows, propKey, propLabel, valueOf, withValue,
+    OPS, VIEW_TYPES, bases, buildFilters, condText, filterChips, filterText, groupRows, propKey, propLabel, valueOf, viewKind, withValue,
     type Base, type BaseFile, type BaseQuery, type BaseResult, type BaseRow, type BaseViewDef, type Column, type Cond, type Op, type ViewType,
   } from '../lib/bases';
   import { baseName, cellText, parentOf, stem, vault, vaultLive } from '../lib/notes.svelte';
@@ -43,7 +43,7 @@
   const canEdit = $derived(!!path && !!file && !embedded);
   const views = $derived(file?.base.views?.length ? file.base.views.map((v) => ({ name: String(v.name ?? ''), type: String(v.type ?? 'table') })) : res?.views || []);
   const def = $derived<BaseViewDef | undefined>(file?.base.views?.[viewIdx]);
-  const vtype = $derived(String(def?.type ?? res?.view.type ?? views[viewIdx]?.type ?? 'table'));
+  const vtype = $derived(viewKind(String(def?.type ?? res?.view.type ?? views[viewIdx]?.type ?? 'table')));
   const known = $derived(VIEW_TYPES.some((t) => t.id === vtype));
   const columns = $derived(res?.columns || []);
   const rows = $derived(res?.rows || []);
@@ -260,7 +260,7 @@
     });
   }
   function setGroup(id: string, dir?: string) {
-    change((_, v) => { if (!id) delete v.groupBy; else v.groupBy = { ...(v.groupBy || {}), property: id, direction: dir || v.groupBy?.direction || 'ASC' }; });
+    change((_, v) => { if (v.groupBy?.property !== id) delete v.groupOrder; if (!id) delete v.groupBy; else v.groupBy = { ...(v.groupBy || {}), property: id, direction: dir || v.groupBy?.direction || 'ASC' }; });
   }
   function setOpt(k: 'date' | 'image', id: string) { change((_, v) => { if (id) v[k] = id; else delete v[k]; }); }
   function toggleProp(id: string) {
@@ -366,7 +366,7 @@
     <div class="tabs">
       <div class="tl" role="tablist" aria-label="Views">
         {#each views as v, i (i)}
-          {@const t = VIEW_TYPES.find((x) => x.id === v.type)}
+          {@const t = VIEW_TYPES.find((x) => x.id === viewKind(v.type))}
           <button type="button" class="tab press" role="tab" data-tab={i} aria-selected={i === viewIdx} tabindex={i === viewIdx ? 0 : -1} onclick={() => pickView(i)} onkeydown={(e) => tabKey(e, i)}>
             <Icon name={t?.icon || 'list'} size={14} /><span>{v.name || t?.label || v.type}</span>
           </button>

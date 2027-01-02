@@ -21,7 +21,7 @@ export const FIELD_TYPES: { id: FieldType; label: string }[] = [
   { id: 'text', label: 'Text' }, { id: 'number', label: 'Number' }, { id: 'date', label: 'Date' }, { id: 'checkbox', label: 'Checkbox' },
   { id: 'select', label: 'Select' }, { id: 'multi', label: 'Multi-select' }, { id: 'url', label: 'URL' },
 ];
-export interface Field { name: string; type: FieldType; options?: string[] }
+export interface Field { name: string; type: FieldType; options?: string[]; default?: string }
 export interface DB { path: string; name: string; description?: string; fields: Field[]; rows: number }
 export interface Row { path: string; title: string; props: Record<string, unknown>; mtime: number; hash: string }
 export interface Filter { field: string; op: string; value?: unknown }

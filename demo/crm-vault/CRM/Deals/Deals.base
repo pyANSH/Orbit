@@ -1,0 +1,65 @@
+filters:
+  and:
+    - 'type == "deal"'
+    - '!file.name.startsWith("_")'
+properties:
+  file.name:
+    displayName: Name
+  company:
+    displayName: Company
+  person:
+    displayName: Person
+  stage:
+    displayName: Stage
+  value:
+    displayName: Value
+  close:
+    displayName: Expected close
+views:
+  - type: table
+    name: Open deals
+    filters:
+      and:
+        - 'stage != "won"'
+        - 'stage != "lost"'
+    order:
+      - file.name
+      - company
+      - person
+      - stage
+      - value
+      - close
+    sort:
+      - property: close
+        direction: ASC
+    summaries:
+      value: Sum
+  - type: kanban
+    name: Pipeline
+    groupBy:
+      property: stage
+      direction: ASC
+    groupOrder:
+      - lead
+      - talking
+      - proposal
+      - won
+      - lost
+      - null
+    order:
+      - file.name
+      - company
+      - value
+      - close
+  - type: table
+    name: All deals
+    order:
+      - file.name
+      - company
+      - person
+      - stage
+      - value
+      - close
+    sort:
+      - property: file.name
+        direction: ASC

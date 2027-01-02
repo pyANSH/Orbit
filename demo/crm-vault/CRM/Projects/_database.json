@@ -1,0 +1,41 @@
+{
+  "name": "Projects",
+  "description": "Projects, by status",
+  "fields": [
+    {
+      "name": "type",
+      "type": "select",
+      "options": [
+        "project"
+      ],
+      "default": "project"
+    },
+    {
+      "name": "company",
+      "type": "text"
+    },
+    {
+      "name": "person",
+      "type": "text"
+    },
+    {
+      "name": "deal",
+      "type": "text"
+    },
+    {
+      "name": "status",
+      "type": "select",
+      "options": [
+        "planned",
+        "active",
+        "paused",
+        "done"
+      ],
+      "default": "planned"
+    },
+    {
+      "name": "due",
+      "type": "date"
+    }
+  ]
+}

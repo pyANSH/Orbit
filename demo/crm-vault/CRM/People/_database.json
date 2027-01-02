@@ -1,0 +1,34 @@
+{
+  "name": "People",
+  "description": "People you know or work with",
+  "fields": [
+    {
+      "name": "type",
+      "type": "select",
+      "options": [
+        "person"
+      ],
+      "default": "person"
+    },
+    {
+      "name": "company",
+      "type": "text"
+    },
+    {
+      "name": "role",
+      "type": "text"
+    },
+    {
+      "name": "phone",
+      "type": "text"
+    },
+    {
+      "name": "email",
+      "type": "text"
+    },
+    {
+      "name": "last_contact",
+      "type": "date"
+    }
+  ]
+}

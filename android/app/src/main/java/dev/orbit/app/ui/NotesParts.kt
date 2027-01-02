@@ -117,7 +117,7 @@ internal fun NotesRow(
         }
         if (waiting) {
             Spacer(Modifier.width(8.dp))
-            Box(Modifier.size(8.dp).clip(CircleShape).background(c.warn).semantics { contentDescription = "Not on your PCs yet" })
+            WaitingDot()
         }
         if (meta != null) {
             Spacer(Modifier.width(8.dp))
@@ -125,6 +125,10 @@ internal fun NotesRow(
         }
     }
 }
+
+/** An edit of this note waits for a PC. */
+@Composable
+internal fun WaitingDot() = Box(Modifier.size(8.dp).clip(CircleShape).background(Orbit.colors.warn).semantics { contentDescription = "Not on your PCs yet" })
 
 @Composable
 internal fun NotesRow(

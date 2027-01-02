@@ -94,6 +94,8 @@ import dev.orbit.app.notes.NotesPicker
 import dev.orbit.app.notes.NotesVault
 import dev.orbit.shared.ApiResult
 import dev.orbit.shared.Checklists
+import dev.orbit.shared.Crm
+import dev.orbit.shared.CrmValue
 import dev.orbit.shared.Format
 import dev.orbit.shared.Markdown
 import dev.orbit.shared.MdBlock
@@ -115,11 +117,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.time.LocalDate
 
 // Orbit Notes on the phone (docs/NOTES.md): the vault every paired PC holds, read from the phone's own copy
 // (notes/NotesVault.kt) — so browsing, reading, searching and editing work with no PC in reach. Search, recent notes,
 // folders, a note in reading view, an editor that saves by itself, quick capture to the Inbox, files (fetched when
-// opened), bulk import (files, a folder, a .zip), databases and bases (NotesBases.kt; these need a PC).
+// opened), bulk import (files, a folder, a .zip), the CRM (NotesCrm.kt), databases and bases (NotesBases.kt; these two
+// need a PC).
 
 private sealed interface NotesPage {
     data object Home : NotesPage
@@ -130,6 +134,8 @@ private sealed interface NotesPage {
     data class Db(val db: VaultDb) : NotesPage
     data object Bases : NotesPage
     data class Base(val path: String) : NotesPage
+    data object Crm : NotesPage
+    data class CrmRecord(val path: String) : NotesPage
 }
 
 private class Snack(val text: String, val action: String? = null, val onAction: (() -> Unit)? = null)
@@ -173,6 +179,9 @@ fun NotesScreen(preferredPc: String?, openNote: String? = null, onBack: () -> Un
     val page = stack.last()
     val c = Orbit.colors
     val reduced = Orbit.reducedMotion
+    val crm = remember { CrmPlace() }
+    val crmOps = remember { CrmOps(vault, scope) { text, action, run -> snack = Snack(text, action, run) } }
+    val today = remember(now) { LocalDate.now().toString() }
 
     LaunchedEffect(Unit) { vault.load() }
     LaunchedEffect(openNote) {
@@ -229,6 +238,7 @@ fun NotesScreen(preferredPc: String?, openNote: String? = null, onBack: () -> Un
                 for (i in stack.indices) {
                     val p = stack[i]
                     if (p is NotesPage.Note && p.path == e.path) stack[i] = NotesPage.Note(to)
+                    if (p is NotesPage.CrmRecord && p.path == e.path) stack[i] = NotesPage.CrmRecord(to)
                     if (p is NotesPage.Folder && (p.path == e.path || p.path.startsWith(e.path + "/"))) stack[i] = NotesPage.Folder(to + p.path.removePrefix(e.path))
                 }
                 snack = Snack("Renamed to ${to.substringAfterLast('/').removeSuffix(".md")}")
@@ -241,7 +251,7 @@ fun NotesScreen(preferredPc: String?, openNote: String? = null, onBack: () -> Un
             snack = Snack(if (removing) "Removing…" else "Deleting…")
             val why = vault.delete(e)
             if (why != null) { snack = Snack(why); return@launch }
-            while (stack.size > 1 && stack.last().let { p -> (p is NotesPage.Note && (p.path == e.path || p.path.startsWith(e.path + "/"))) || (p is NotesPage.Folder && (p.path == e.path || p.path.startsWith(e.path + "/"))) }) {
+            while (stack.size > 1 && stack.last().let { p -> (p is NotesPage.CrmRecord && p.path == e.path) || (p is NotesPage.Note && (p.path == e.path || p.path.startsWith(e.path + "/"))) || (p is NotesPage.Folder && (p.path == e.path || p.path.startsWith(e.path + "/"))) }) {
                 lists.remove(stack.removeAt(stack.lastIndex))
             }
             snack = Snack("${if (removing) "Removed" else "Deleted"} ${e.label}. It is in the vault's trash on your PCs.")
@@ -309,11 +319,13 @@ fun NotesScreen(preferredPc: String?, openNote: String? = null, onBack: () -> Un
                     is NotesPage.Db -> page.db.name.ifBlank { page.db.path.substringAfterLast('/') }
                     NotesPage.Bases -> "Bases"
                     is NotesPage.Base -> page.path.substringAfterLast('/').removeSuffix(VaultBases.EXT)
+                    NotesPage.Crm, is NotesPage.CrmRecord -> "CRM"
                     is NotesPage.Edit -> ""
                 }
                 NotesHeader(title, VaultSync.statusText(state.status, now), statusTint(state.status, c), onBack = ::pop) {
                     when (page) {
                         NotesPage.Home -> IconBtn(R.drawable.ic_plus, "New note or import", { adding = "" }, tint = c.text)
+                        NotesPage.Crm -> IconBtn(R.drawable.ic_plus, "New person, company, deal, project or follow-up", { crm.adding = true }, tint = c.text)
                         is NotesPage.Folder -> IconBtn(R.drawable.ic_plus, "Add to this folder", { adding = page.path }, tint = c.text)
                         is NotesPage.Note -> if (page.path in state.notes && liveLists.any { it.note.path == page.path }) {
                             val list = liveLists.first { it.note.path == page.path }.list
@@ -340,8 +352,18 @@ fun NotesScreen(preferredPc: String?, openNote: String? = null, onBack: () -> Un
                             IconBtn(R.drawable.ic_edit, "Edit", { push(NotesPage.Edit(page.path)) }, tint = c.text)
                             Box {
                                 var menu by remember { mutableStateOf(false) }
-                                IconBtn(R.drawable.ic_more, "More: download, rename or delete", { menu = true }, tint = c.text)
+                                // Its properties, read again when the note changes: whether it is a record of the CRM.
+                                val props by produceState<Map<String, CrmValue>?>(null, page.path, state.revision) { value = vault.heads(listOf(page.path))[page.path]?.let(Crm::props) }
+                                IconBtn(R.drawable.ic_more, "More: CRM, download, rename or delete", { menu = true }, tint = c.text)
                                 OrbitMenu(menu, { menu = false }) {
+                                    props?.let { p ->
+                                        val type = Crm.shown(Crm.prop(p, "type"))
+                                        if (Crm.recordKind(page.path, p) != null) MenuItem("Open in CRM", R.drawable.ic_briefcase) { menu = false; push(NotesPage.CrmRecord(page.path)) }
+                                        else if (!page.path.substringAfterLast('/').startsWith("_")) MenuItem("Add to CRM", R.drawable.ic_briefcase) {
+                                            menu = false
+                                            if (type.isEmpty()) crm.typing = page.path else snack = Snack(hasType(type))
+                                        }
+                                    }
                                     MenuItem("Download", R.drawable.ic_download) { menu = false; state.notes[page.path]?.entry()?.let(fileActions.save) }
                                     MenuItem("Rename", R.drawable.ic_edit) { menu = false; renaming = state.notes[page.path]?.entry() }
                                     MenuItem("Delete", R.drawable.ic_trash, danger = true) { menu = false; deleting = state.notes[page.path]?.entry() }
@@ -366,7 +388,7 @@ fun NotesScreen(preferredPc: String?, openNote: String? = null, onBack: () -> Un
                         HomePage(
                             vault, state, list, query, { query = it }, liveLists, gone, now, onOpen = ::open, onRetry = ::refresh,
                             onRetryEdits = { scope.launch { vault.retryFailed() } }, onNew = { naming = "" }, onImport = { adding = "" },
-                            onDbs = { push(NotesPage.Dbs) }, onBases = { push(NotesPage.Bases) }, onCaptured = { snack = Snack(it) }, onMore = { acting = it },
+                            onCrm = { push(NotesPage.Crm) }, onDbs = { push(NotesPage.Dbs) }, onBases = { push(NotesPage.Bases) }, onCaptured = { snack = Snack(it) }, onMore = { acting = it },
                         )
                     }
                     is NotesPage.Folder -> Refreshable(refreshing, ::refresh) { FolderPage(state, shown.path, list, gone, onOpen = ::open, onAdd = { adding = shown.path }, onMore = { acting = it }) }
@@ -389,6 +411,10 @@ fun NotesScreen(preferredPc: String?, openNote: String? = null, onBack: () -> Un
                     is NotesPage.Db -> DbPage(vault, shown.db, list, onOpen = ::open)
                     NotesPage.Bases -> BasesPage(vault, list) { push(NotesPage.Base(it.path)) }
                     is NotesPage.Base -> BasePage(vault, shown.path, list, onOpen = ::open)
+                    NotesPage.Crm -> Refreshable(refreshing, ::refresh) { CrmPage(vault, state, crm, list, today, crmOps) { push(NotesPage.CrmRecord(it)) } }
+                    is NotesPage.CrmRecord -> Refreshable(refreshing, ::refresh) {
+                        CrmRecordPage(vault, state, crm, shown.path, list, today, crmOps, context, onRecord = { push(NotesPage.CrmRecord(it)) }, onNote = { open(it) }, onBack = ::pop)
+                    }
                 }
             }
             // Sound plays under the page, so a meeting's notes stay readable while listening.
@@ -412,6 +438,7 @@ fun NotesScreen(preferredPc: String?, openNote: String? = null, onBack: () -> Un
         }
     }
 
+    CrmSheets(vault, state, crm, today, crmOps) { push(NotesPage.CrmRecord(it)) }
     viewing?.let { (path, alt) -> PictureViewer(path, alt, state) { viewing = null } }
     opened?.let { e ->
         when (VaultFiles.kind(e.path)) {
@@ -613,7 +640,7 @@ private fun HomePage(
     vault: NotesVault, state: NotesVault.State, list: LazyListState, query: String, onQuery: (String) -> Unit,
     checklists: List<NotesVault.ChecklistNote>, gone: Set<String>, now: Instant,
     onOpen: (String, List<String>) -> Unit, onRetry: () -> Unit, onRetryEdits: () -> Unit, onNew: () -> Unit, onImport: () -> Unit,
-    onDbs: () -> Unit, onBases: () -> Unit, onCaptured: (String) -> Unit, onMore: (VaultEntry) -> Unit,
+    onCrm: () -> Unit, onDbs: () -> Unit, onBases: () -> Unit, onCaptured: (String) -> Unit, onMore: (VaultEntry) -> Unit,
 ) {
     val c = Orbit.colors
     val scope = rememberCoroutineScope()
@@ -687,6 +714,7 @@ private fun HomePage(
         item("chips") {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextChip("New note", icon = R.drawable.ic_plus, onClick = onNew)
+                TextChip("CRM", icon = R.drawable.ic_briefcase, onClick = onCrm)
                 TextChip("Files", icon = R.drawable.ic_folder) { onOpen(Vault.FILES, emptyList()) }
                 TextChip("Inbox", icon = R.drawable.ic_notes) { onOpen(Vault.INBOX, emptyList()) }
                 TextChip("Databases", icon = R.drawable.ic_table, onClick = onDbs)

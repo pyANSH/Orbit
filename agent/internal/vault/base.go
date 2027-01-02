@@ -553,6 +553,20 @@ func viewSorts(view YMap) []baseSort {
 	return out
 }
 
+// isBoard: a view of columns by a property. kanban is Obsidian's own (1.14 and later), board is Orbit's.
+func isBoard(typ string) bool { return typ == "board" || typ == "kanban" }
+
+// groupOrder is a view's groupOrder: the groups that come first, in order ("" for null, the notes without a value).
+func groupOrder(view YMap) []string {
+	v, _ := view.Get("groupOrder")
+	l, _ := v.([]any)
+	out := make([]string, 0, len(l))
+	for _, it := range l {
+		out = append(out, strings.TrimSpace(toText(it)))
+	}
+	return out
+}
+
 func viewGroup(view YMap) (string, bool) {
 	g, _ := view.Get("groupBy")
 	switch x := g.(type) {
@@ -984,6 +998,7 @@ func (v *Vault) QueryBase(q BaseQuery) (BaseResult, error) {
 	// groups
 	if group != "" {
 		res.GroupBy = group
+		first := groupOrder(view)
 		var options []string
 		if schema != nil && !strings.Contains(group, ".") {
 			if fl := schema.field(group); fl != nil && (fl.Type == FSelect || fl.Type == FMulti) {
@@ -999,8 +1014,21 @@ func (v *Vault) QueryBase(q BaseQuery) (BaseResult, error) {
 			}
 			byKey[k] = append(byKey[k], i)
 		}
+		if isBoard(res.View.Type) { // every option is a column, rows or not; without options, every group of groupOrder
+			columns := options
+			if len(columns) == 0 {
+				columns = first
+			}
+			for _, o := range columns {
+				if _, ok := byKey[o]; !ok && o != "" {
+					keys = append(keys, o)
+					byKey[o] = []int{}
+				}
+			}
+		}
 		slices.SortStableFunc(keys, func(a, b string) int {
 			ia, ib := slices.Index(options, a), slices.Index(options, b)
+			fa, fb := slices.Index(first, a), slices.Index(first, b)
 			switch {
 			case a == "" && b == "":
 				return 0
@@ -1008,6 +1036,12 @@ func (v *Vault) QueryBase(q BaseQuery) (BaseResult, error) {
 				return 1
 			case b == "":
 				return -1
+			case fa >= 0 && fb >= 0:
+				return fa - fb
+			case fa >= 0:
+				return -1
+			case fb >= 0:
+				return 1
 			case ia >= 0 && ib >= 0:
 				return ia - ib
 			case ia >= 0:
@@ -1021,21 +1055,6 @@ func (v *Vault) QueryBase(q BaseQuery) (BaseResult, error) {
 			}
 			return c
 		})
-		if res.View.Type == "board" { // every option is a column, rows or not
-			var withOpts []string
-			for _, o := range options {
-				withOpts = append(withOpts, o)
-				if _, ok := byKey[o]; !ok {
-					byKey[o] = []int{}
-				}
-			}
-			for _, k := range keys {
-				if !slices.Contains(options, k) {
-					withOpts = append(withOpts, k)
-				}
-			}
-			keys = withOpts
-		}
 		res.Groups = []BaseGroup{}
 		for _, k := range keys {
 			res.Groups = append(res.Groups, BaseGroup{Key: k, Rows: byKey[k]})
@@ -1095,7 +1114,7 @@ type BaseRowReq struct {
 
 // AddBaseRow creates a note for a base: in Folder, else the first file.inFolder("…") of the filters, else the
 // base's folder. Its properties: Props, plus what the filters' simple ANDed conditions need (status == "todo",
-// file.hasTag("x")) so it shows in the view.
+// file.hasTag("x")) so it shows in the view, plus the defaults of the folder's database.
 func (v *Vault) AddBaseRow(r BaseRowReq, o Origin) (Note, error) {
 	if strings.TrimSpace(r.Title) == "" {
 		return Note{}, errors.New("title is required")
@@ -1145,19 +1164,24 @@ func (v *Vault) AddBaseRow(r BaseRowReq, o Origin) (Note, error) {
 		props["tags"] = mergeTags(props["tags"], tags)
 	}
 	for k, val := range r.Props {
+		for have := range props { // props win over the filters' values, in any case
+			if have != k && strings.EqualFold(have, k) && have != "tags" {
+				delete(props, have)
+			}
+		}
 		if strings.EqualFold(k, "tags") && len(tags) > 0 {
 			props["tags"] = mergeTags(val, tags)
 			continue
 		}
 		props[k] = val
 	}
+	if d, err := v.DB(folder); err == nil && folder != "" {
+		props = d.Schema.withDefaults(props)
+	}
 	for k, val := range props {
 		if val == nil {
 			delete(props, k)
 		}
-	}
-	if d, err := v.DB(folder); err == nil && folder != "" {
-		props = d.Schema.coerceAll(props)
 	}
 	name := SafeName(r.Title) + ".md"
 	if folder != "" {

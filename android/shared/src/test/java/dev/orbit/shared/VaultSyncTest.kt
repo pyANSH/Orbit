@@ -170,6 +170,24 @@ class VaultSyncTest {
         assertEquals(listOf("Other.md", "Trip/Day 1.md"), links.backlinks("Trip/Plan.md", docs))
     }
 
+    @Test fun linksInPropertiesComeFirst() {
+        val note = "---\ncompany: \"[[Acme|the shop]]\"\nabout:\n  - '[[Ann]]'\n  - see [[Plan#Later]]\n---\n[[Body]] and [[Acme]]\n"
+        assertEquals(listOf("Acme", "Ann", "Plan", "Body"), VaultLocal.linkTargets(note))
+        val links = VaultLinks(listOf("CRM/Acme.md", "Ada.md"))
+        assertEquals(listOf("Ada.md"), links.backlinks("CRM/Acme.md", mapOf("Ada.md" to note, "CRM/Acme.md" to "")))
+    }
+
+    /** As the PC resolves them (docs/NOTES.md): the folders of a partial path count, and ./ and ../ never leave the note's side. */
+    @Test fun partialPathsAndRelativeTargets() {
+        val links = VaultLinks(listOf("Longer folder/Note.md", "a/b/Note.md", "x/y/Note.md", "Cal.com.md"))
+        assertEquals("a/b/Note.md", links.resolve("Note")) // the shortest path, not the fewest folders
+        assertEquals("x/y/Note.md", links.resolve("y/Note"))
+        assertNull(links.resolve("nowhere/Note"))
+        assertNull(links.resolve("./Note", from = "a/Other.md"))
+        assertNull(links.resolve("../../Note", from = "a/Other.md"))
+        assertEquals("Cal.com.md", links.resolve("Cal.com", from = "a/b/Note.md"))
+    }
+
     private val docs = listOf(
         VaultSearch.Doc("Trip/Italy.md", "note", "Italy plan", listOf("travel/italy"), 30, "---\nx: 1\n---\nFly to Rome on Monday. The romantic part: Trastevere at night.\n\nBook the train to Florence."),
         VaultSearch.Doc("Work/Roadmap.md", "note", "Roadmap", listOf("work"), 20, "Q1: ship sync. Q2: rome office move."),

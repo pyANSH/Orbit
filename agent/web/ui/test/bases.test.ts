@@ -4,6 +4,7 @@ import {
   addDays, buildFilters, cardImage, condText, dayOf, filterChips, filterText, groupKey, groupRows, monthGrid, moveDay, parseCond, parseLit,
   propKey, propLabel, valueForKey, valueOf, withValue, type BaseRow,
 } from '../src/lib/bases';
+import { viewKind } from '../src/lib/bases';
 import { splitEmbeds, renderMarkdown } from '../src/lib/markdown';
 
 describe('filter chips', () => {
@@ -103,12 +104,23 @@ describe('groups', () => {
     expect(groupRows(rows, (r) => r.v, ['todo', 'done'], false).map((x) => x.key)).toEqual(['todo', 'alpha', 'doing', 'zeta', '']);
     expect(groupRows(rows, (r) => r.v, [], false, true).map((x) => x.key)).toEqual(['zeta', 'todo', 'doing', 'alpha', '']);
   });
+  it('keeps the order the agent answers (a view’s groupOrder), then what the board adds', () => {
+    const agent = ['zeta', 'todo', 'doing', 'alpha', ''], options = ['todo', 'doing', 'done'];
+    expect(groupRows(rows, (r) => r.v, [...agent, ...options]).map((x) => x.key)).toEqual(['zeta', 'todo', 'doing', 'alpha', 'done', '']);
+  });
   it('gives the value that puts a row in a group', () => {
     expect(valueForKey('', 'select')).toBeNull();
     expect(valueForKey('done', 'select')).toBe('done');
     expect(valueForKey('3', 'number')).toBe(3);
     expect(valueForKey('true', 'checkbox')).toBe(true);
     expect(valueForKey('a, b', 'multi')).toEqual(['a', 'b']);
+  });
+});
+
+describe('view types', () => {
+  it('shows Obsidian’s kanban as the board, and leaves the other names alone', () => {
+    expect(viewKind('kanban')).toBe('board');
+    for (const t of ['board', 'table', 'cards', 'calendar', 'map']) expect(viewKind(t)).toBe(t);
   });
 });
 
