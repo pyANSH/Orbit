@@ -12,11 +12,13 @@ export const VIEW_TYPES: { id: ViewType; label: string; icon: string }[] = [
   { id: 'table', label: 'Table', icon: 'list' }, { id: 'board', label: 'Board', icon: 'dashboard' },
   { id: 'calendar', label: 'Calendar', icon: 'calendar' }, { id: 'cards', label: 'Cards', icon: 'grid' },
 ];
+// viewKind: how a view's type is shown: Obsidian's kanban is the board here (the file keeps its own word).
+export const viewKind = (type: string): string => (type === 'kanban' ? 'board' : type);
 export interface SortRule { property: string; direction?: 'ASC' | 'DESC' | string }
 // A view as the file has it. Unknown keys (Obsidian-only settings) are kept as they are.
 export interface BaseViewDef {
   type: string; name: string; limit?: number; filters?: unknown; order?: string[]; sort?: SortRule[];
-  groupBy?: { property: string; direction?: string }; image?: string; date?: string; [k: string]: unknown;
+  groupBy?: { property: string; direction?: string }; groupOrder?: (string | null)[]; image?: string; date?: string; [k: string]: unknown;
 }
 export interface Base { filters?: unknown; formulas?: Record<string, string>; properties?: Record<string, { displayName?: string; [k: string]: unknown }>; views?: BaseViewDef[]; [k: string]: unknown }
 export interface BaseFile { path: string; name: string; hash: string; base: Base }
@@ -28,7 +30,7 @@ export interface BaseResult {
   view: { name: string; type: string; index: number }; views: { name: string; type: string }[]; columns: Column[];
   groupBy?: string; groups?: { key: string; rows: number[] }[]; rows: BaseRow[]; total: number; errors?: { expr: string; error: string }[];
 }
-export interface BaseQuery { path?: string; base?: string; view?: string | number; text?: string; limit?: number; from?: string }
+export interface BaseQuery { path?: string; base?: string | Base; view?: string | number; text?: string; limit?: number; from?: string }
 
 const q = (p: string) => `?path=${enc(p)}`;
 export const bases = {

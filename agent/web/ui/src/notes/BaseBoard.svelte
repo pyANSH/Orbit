@@ -11,8 +11,8 @@
   import { chipHue } from '../lib/notes.svelte';
   import { valueForKey, valueOf, type BaseRow, type Column, type Group } from '../lib/bases';
 
-  let { groups, groupCol, shown, cur = '', loaded = true, onset, onopen, onadd }: {
-    groups: Group<BaseRow>[]; groupCol: Column; shown: Column[]; cur?: string; loaded?: boolean;
+  let { groups, groupCol, shown, cur = '', loaded = true, totals, onset, onopen, onadd }: {
+    groups: Group<BaseRow>[]; groupCol: Column; shown: Column[]; cur?: string; loaded?: boolean; totals?: Record<string, string>; // totals: a text per column, by its key, under its name
     onset: (r: BaseRow, c: Column, v: unknown) => void; onopen: (r: BaseRow) => void; onadd?: (title: string, props: Record<string, unknown>) => Promise<boolean>;
   } = $props();
 
@@ -24,6 +24,7 @@
   const label = (k: string) => k || `No ${groupCol.name}`;
   const rowOf = (p: string) => groups.flatMap((g) => g.rows).find((r) => r.path === p);
   const menuRow = $derived(menuFor ? rowOf(menuFor.path) : undefined);
+  let menuPath = ''; // the menu closes before it says what was picked, and menuFor is empty by then
 
   function move(r: BaseRow, key: string) {
     const v = valueForKey(key, groupCol.type);
@@ -53,6 +54,7 @@
   function openMove(e: MouseEvent, r: BaseRow) {
     if (menuFor?.path === r.path) { menuFor = null; return; }
     const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    menuPath = r.path;
     menuFor = { path: r.path, x: b.left, y: b.top, w: b.width, h: b.height };
   }
   $effect(() => {
@@ -83,14 +85,14 @@
     {@const h = chipHue(g.key, groupCol.options)}
     <section class="col" class:over={over === g.key && drag !== null} role="listitem" aria-label={`${label(g.key)}, ${g.rows.length}`}
       ondragover={(e) => dragOver(e, g.key)} ondragleave={(e) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) over = null; }} ondrop={(e) => drop(e, g.key)}>
-      <h3 class="ch">{#if g.key}<span class="nchip" class:n={h < 0} style:--h={h}>{g.key}</span>{:else}<span class="nov">{label('')}</span>{/if}<small>{g.rows.length}</small></h3>
+      <h3 class="ch">{#if g.key}<span class="nchip" class:n={h < 0} style:--h={h}>{g.key}</span>{:else}<span class="nov">{label('')}</span>{/if}<small>{g.rows.length}</small>{#if totals?.[g.key]}<small class="tot">{totals[g.key]}</small>{/if}</h3>
       <ul class="cards">
         {#each g.rows as r (r.path)}
           <li class="card" class:cur={cur === r.path} class:dragging={drag === r.path} draggable={movable} ondragstart={(e) => dragStart(e, r)} ondragend={() => { drag = null; over = null; }}>
             <button type="button" class="ct" data-card={r.path} onclick={() => onopen(r)} title="Open this row’s note">{r.title}</button>
             {#each shown as c (c.id)}
               {@const v = valueOf(r, c.id)}
-              {#if v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)}<div class="pv" title={c.name}><PropValue col={c} value={v} /></div>{/if}
+              {#if v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)}<div class="pv" title={c.name}><PropValue col={c} value={v} from={r.path} /></div>{/if}
             {/each}
             {#if movable}
               <button type="button" class="ib sm mv" class:on={menuFor?.path === r.path} onclick={(e) => openMove(e, r)} aria-haspopup="menu" aria-expanded={menuFor?.path === r.path} aria-label={`Move ${r.title} to…`} title="Move to…"><Icon name="swap" size={14} /></button>
@@ -117,7 +119,7 @@
 {#if menuFor && menuRow}
   {@const r = menuRow}
   <div class="fixm" style:left={`${menuFor.x}px`} style:top={`${menuFor.y}px`} style:width={`${menuFor.w}px`} style:height={`${menuFor.h}px`}>
-    <Menu label={`Move ${r.title} to`} items={moveItems(r)} onpick={(id) => move(r, id.slice(2))} onclose={() => (menuFor = null)} />
+    <Menu label={`Move ${r.title} to`} items={moveItems(r)} onpick={(id) => { const to = rowOf(menuPath); if (to) move(to, id.slice(2)); }} onclose={() => (menuFor = null)} />
   </div>
 {/if}
 
@@ -128,6 +130,7 @@
   @media (max-width: 560px) { .col { flex-basis: 78vw; } }
   .ch { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 4px; font-size: 13px; font-weight: 500; }
   .ch small { color: var(--faint); font-size: 11.5px; font-weight: 400; }
+  .ch .tot { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
   .nov { color: var(--muted); }
   .cards { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; overflow-y: auto; min-height: 8px; scrollbar-width: thin; }
   .card { position: relative; display: grid; gap: 5px; padding: 9px 10px; border-radius: 11px; background: var(--surface); border: 1px solid var(--line); font-size: 12.5px; cursor: grab; transition: box-shadow 120ms ease-out, opacity 120ms ease-out; }

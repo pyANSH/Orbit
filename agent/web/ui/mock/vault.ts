@@ -8,6 +8,7 @@ import { filterChips, filterText, groupRows, parseCond, valueOf } from '../src/l
 
 type Item = { content?: string; bytes?: Buffer; mtime: number };
 const now = Date.now();
+const day = (n: number) => { const d = new Date(now + n * 86400000), two = (x: number) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
 // png: a small RGB picture drawn by fn (the demo's screenshots and photos), so thumbnails show something.
 export function png(w: number, h: number, fn: (x: number, y: number) => [number, number, number]): Buffer {
   const rawPx = Buffer.alloc((w * 3 + 1) * h);
@@ -86,6 +87,17 @@ function seed(): Map<string, Item> {
     `- [x] Back up the old laptop\n  Settings → Backup → Back up now. About 20 minutes.\n- [x] Sign in to the new laptop with your account\n- [x] Install Orbithread and pair it with your phone\n` +
     `- [ ] Copy the Documents folder\n  Use the USB drive, not the cloud: it is faster.\n- [ ] Install the printer driver\n- [ ] Turn on disk encryption\n- [ ] Sign out of the old laptop\n`, 110);
   put('Checklists/Ship 5.1.md', `---\ntype: checklist\nmade: ${iso(26 * 60)}\nby: Codex\nkeep: 3\n---\n- [x] Merge the release branch\n- [x] Build the installers\n- [x] Upload them\n  Windows, macOS and Linux.\n- [x] Post the release notes\n`, 60);
+  // the CRM (docs/NOTES.md 11), not set up yet: a few records, and a meeting that names one. All made up.
+  put('CRM/Companies/Harbour Coffee.md', `---\ntype: company\nwebsite: https://harbour.example.com\nphone: +1 555 0120\nlast_contact: ${day(-6)}\n---\n\nTwo coffee shops by the harbour.\n`, 400);
+  put('CRM/People/Ada Brook.md', `---\ntype: person\ncompany: "[[Harbour Coffee]]"\nrole: Owner\nphone: +1 555 0101\nemail: ada@harbour.example.com\nlast_contact: ${day(-6)}\n---\n\nPrefers a call before ten.\n\n## Contact log\n\n- ${day(-6)} Agreed on the menu layout.\n- ${day(-24)} Sent the first draft.\n`, 390);
+  put('CRM/People/Ben Castell.md', `---\ntype: person\ncompany: "[[Harbour Coffee]]"\nrole: Manager\nphone: +1 555 0102\nlast_contact: ${day(-48)}\n---\n`, 380);
+  put('Notes/Priya Nair.md', `---\ntype: person\nrole: Accountant\nemail: priya@example.com\n---\n\nDoes the yearly accounts.\n`, 9000);
+  for (const [n, stage, value, close] of [['Harbour website', 'proposal', 4800, 11], ['Loyalty cards', 'lead', 600, 40], ['Menu boards', 'won', 950, -20], ['Second shop', 'talking', '', 70]] as const)
+    put(`CRM/Deals/${n}.md`, `---\ntype: deal\ncompany: "[[Harbour Coffee]]"\nperson: "[[Ada Brook]]"\nstage: ${stage}\n${value ? `value: ${value}\n` : ''}close: ${day(close)}\n---\n`, 370);
+  put('CRM/Projects/Harbour site build.md', `---\ntype: project\ncompany: "[[Harbour Coffee]]"\ndeal: "[[Harbour website]]"\nstatus: active\ndue: ${day(30)}\n---\n`, 360);
+  for (const [n, about, due] of [['Send the poster sizes', 'Ben Castell', day(-2)], ['Call Ada about the menu', 'Ada Brook', `${day(0)}T09:30`], ['Write the proposal', 'Second shop', day(3)], ['Ask for the photos', 'Harbour site build', day(21)], ['Find a printer', '', '']])
+    put(`CRM/Follow-ups/${n}.md`, `---\ntype: follow-up\n${about ? `about: "[[${about}]]"\n` : ''}${due ? `due: ${due}\n` : ''}status: open\n---\n`, 350);
+  put('Meetings/Harbour menu review.md', `---\ntype: meeting\ndate: ${day(-6)}T10:00\nwith: [Ada Brook, Ben Castell]\n---\n# Harbour menu review\n\n- The menu gets its own page.\n`, 340);
   return m;
 }
 
@@ -111,6 +123,15 @@ function unzip(buf: Buffer): { name: string; data: Buffer | null }[] {
   return out;
 }
 
+// what /crm/setup adds (docs/NOTES.md 11)
+const CRM: { type: string; folder: string; fields: { name: string; type: string; options?: string[]; default?: string }[] }[] = [
+  { type: 'person', folder: 'CRM/People', fields: [...['company', 'role', 'phone', 'email'].map((name) => ({ name, type: 'text' })), { name: 'last_contact', type: 'date' }] },
+  { type: 'company', folder: 'CRM/Companies', fields: [{ name: 'website', type: 'url' }, { name: 'phone', type: 'text' }, { name: 'email', type: 'text' }, { name: 'last_contact', type: 'date' }] },
+  { type: 'deal', folder: 'CRM/Deals', fields: [{ name: 'company', type: 'text' }, { name: 'person', type: 'text' }, { name: 'stage', type: 'select', options: ['lead', 'talking', 'proposal', 'won', 'lost'], default: 'lead' }, { name: 'value', type: 'number' }, { name: 'close', type: 'date' }, { name: 'last_contact', type: 'date' }] },
+  { type: 'project', folder: 'CRM/Projects', fields: [{ name: 'company', type: 'text' }, { name: 'person', type: 'text' }, { name: 'deal', type: 'text' }, { name: 'status', type: 'select', options: ['planned', 'active', 'paused', 'done'], default: 'planned' }, { name: 'due', type: 'date' }] },
+  { type: 'follow-up', folder: 'CRM/Follow-ups', fields: [{ name: 'about', type: 'text' }, { name: 'due', type: 'date' }, { name: 'status', type: 'select', options: ['open', 'done'], default: 'open' }] },
+];
+
 const parent = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 const base = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
@@ -123,7 +144,7 @@ function fm(content: string): { props: Record<string, unknown>; order: string[];
     if (i < 1) continue;
     const k = l.slice(0, i).trim(), v = l.slice(i + 1).trim();
     order.push(k);
-    props[k] = v.startsWith('[') ? v.slice(1, -1).split(',').map((x) => x.trim()).filter(Boolean)
+    props[k] = /^".*"$/.test(v) ? JSON.parse(v) : v.startsWith('[') ? v.slice(1, -1).split(',').map((x) => x.trim().replace(/^"(.*)"$/, '$1')).filter(Boolean)
       : v === 'true' || v === 'false' ? v === 'true' : v !== '' && !isNaN(Number(v)) ? Number(v) : v || null;
   }
   return { props, order, body: content.slice(m[0].length) };
@@ -131,7 +152,7 @@ function fm(content: string): { props: Record<string, unknown>; order: string[];
 function render(props: Record<string, unknown>, order: string[], body: string): string {
   const keys = [...order.filter((k) => k in props), ...Object.keys(props).filter((k) => !order.includes(k))];
   if (!keys.length) return body;
-  return `---\n${keys.map((k) => { const v = props[k]; return `${k}: ${Array.isArray(v) ? `[${v.join(', ')}]` : v ?? ''}`; }).join('\n')}\n---\n${body}`;
+  return `---\n${keys.map((k) => { const v = props[k], q = (x: unknown) => (typeof x === 'string' && /^\[|^[+\d]\d*$|: /.test(x) ? JSON.stringify(x) : x); return `${k}: ${Array.isArray(v) ? `[${v.map(q).join(', ')}]` : q(v) ?? ''}`; }).join('\n')}\n---\n${body}`;
 }
 const titleOf = (p: string, c: string) => (fm(c).props.title as string) || /^#\s+(.+)$/m.exec(fm(c).body)?.[1]?.trim() || base(p).replace(/\.md$/, '');
 const tagsOf = (c: string) => {
@@ -140,7 +161,7 @@ const tagsOf = (c: string) => {
   for (const m of body.matchAll(/(?:^|\s)#([\p{L}\p{N}_/-]+)/gu)) if (!/^\d+$/.test(m[1])) t.add(m[1]);
   return [...t];
 };
-const linksOf = (c: string) => [...new Set([...fm(c).body.matchAll(/!?\[\[([^\]|#]+)/g)].map((m) => m[1].trim()))];
+const linksOf = (c: string) => [...new Set([...`${JSON.stringify(fm(c).props)}\n${fm(c).body}`.matchAll(/!?\[\[([^\]|#]+)/g)].map((m) => m[1].trim()))];
 
 export function vaultMock(publish: (type: string, data?: unknown) => void) {
   const v = seed();
@@ -175,7 +196,7 @@ export function vaultMock(publish: (type: string, data?: unknown) => void) {
     const s = JSON.parse(v.get(k)!.content!), d = parent(k);
     return { path: d, ...s, rows: [...v.keys()].filter((x) => parent(x) === d && x.endsWith('.md') && !base(x).startsWith('_')).length };
   });
-  const rows = (d: string) => [...v.keys()].filter((x) => parent(x) === d && x.endsWith('.md') && !base(x).startsWith('_')).map((p) => ({ path: p, title: titleOf(p, v.get(p)!.content!), props: fm(v.get(p)!.content!).props, mtime: v.get(p)!.mtime, hash: hash(p) }));
+  const rows = (d?: string) => [...v.keys()].filter((x) => (d === undefined || parent(x) === d) && x.endsWith('.md') && !base(x).startsWith('_')).map((p) => ({ path: p, title: titleOf(p, v.get(p)!.content!), props: fm(v.get(p)!.content!).props, mtime: v.get(p)!.mtime, hash: hash(p) }));
   const write = (p: string, content: string) => { v.set(p, { content, mtime: Date.now() }); changed(); };
   const free = (p: string) => { let q = p; for (let i = 2; find(q); i++) q = p.replace(/(\.[^./]+)?$/, ` ${i}$1`); return q; };
   // put2: uploaded bytes; text-like files are kept as text so notes read back
@@ -197,6 +218,25 @@ export function vaultMock(publish: (type: string, data?: unknown) => void) {
     }
     if (r === '/checklists') return json(res, 200, { checklists: liveChecklists([...v.keys()].filter((k) => k.endsWith('.md')).map(entry) as { checklist?: ReturnType<typeof checklist> }[]) }), true;
     if (r === '/tree') return json(res, 200, { entries: [...[...folders()].map((f) => ({ path: f, kind: 'folder' })), ...[...v.keys()].map(entry), ...[...bmap].map(([k, x]) => ({ path: k, kind: 'file', size: 300, mtime: x.mtime }))] }), true;
+    if (r === '/crm/setup') { // as the agent: only what isn't there yet
+      const created: string[] = [], kept: string[] = [];
+      for (const k of CRM) {
+        const schema = `${k.folder}/_database.json`, bp = `${k.folder}/${base(k.folder)}.base`;
+        if (find(schema)) kept.push(schema); else { v.set(schema, { content: JSON.stringify({ name: base(k.folder), fields: [{ name: 'type', type: 'select', options: [k.type], default: k.type }, ...k.fields] }, null, 2), mtime: Date.now() }); created.push(schema); }
+        if (bmap.has(bp)) kept.push(bp); else {
+          const g = k.fields.find((f) => f.type === 'select')?.name, order = ['file.name', ...k.fields.map((f) => f.name)];
+          bmap.set(bp, { mtime: Date.now(), base: { filters: { and: [`type == "${k.type}"`] }, views: [{ type: 'table', name: base(k.folder), order }, ...(g && k.type !== 'follow-up' ? [{ type: 'kanban', name: 'Board', order, groupBy: { property: g, direction: 'ASC' } }] : [])] } });
+          created.push(bp);
+        }
+      }
+      changed();
+      return json(res, 200, { created, kept }), true;
+    }
+    if (r === '/base/query' && b.base && typeof b.base === 'object') { // the CRM's questions: a list of or-ed type / with / link conditions
+      const or: string[] = b.base.filters?.or || [];
+      const all = rows().filter((x) => or.some((c) => { const t = /^type == "(.+)"$/.exec(c), l = /^file\.hasLink\("(.+)"\)$/.exec(c); return t ? String(x.props.type ?? '').toLowerCase() === t[1] : l ? linksOf(v.get(x.path)!.content!).some((y) => resolve(y) === l[1]) : 'with' in x.props; }));
+      return json(res, 200, { view: { name: 'all', type: 'table', index: 0 }, views: [], columns: [], rows: all.map((x) => ({ ...x, values: { 'file.links': linksOf(v.get(x.path)!.content!) } })), total: all.length }), true;
+    }
     if (r.startsWith('/base')) {
       const bname = (k: string) => base(k).replace(/\.base$/i, '');
       const bfile = (k: string) => ({ path: k, name: bname(k), hash: `b${bmap.get(k)!.mtime}`, base: bmap.get(k)!.base });

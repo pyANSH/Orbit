@@ -1,0 +1,44 @@
+filters:
+  and:
+    - 'type == "person"'
+    - '!file.name.startsWith("_")'
+properties:
+  file.name:
+    displayName: Name
+  company:
+    displayName: Company
+  role:
+    displayName: Role
+  phone:
+    displayName: Phone
+  email:
+    displayName: Email
+  last_contact:
+    displayName: Last contact
+views:
+  - type: table
+    name: People
+    order:
+      - file.name
+      - company
+      - role
+      - phone
+      - email
+      - last_contact
+    sort:
+      - property: file.name
+        direction: ASC
+  - type: table
+    name: Not contacted lately
+    filters:
+      and:
+        - 'if(last_contact, last_contact < today() - "30d", true)'
+    order:
+      - file.name
+      - company
+      - phone
+      - email
+      - last_contact
+    sort:
+      - property: last_contact
+        direction: ASC

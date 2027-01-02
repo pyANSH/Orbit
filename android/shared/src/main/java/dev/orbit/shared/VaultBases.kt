@@ -63,6 +63,9 @@ data class VaultBaseResult(
 object VaultBases {
     const val EXT = ".base"
 
+    /** The view a type is shown as: Obsidian's `kanban` is the board. */
+    fun viewType(type: String): String = if (type == "kanban") "board" else type
+
     fun isBase(path: String): Boolean = path.endsWith(EXT, ignoreCase = true)
 
     /** The front matter key behind a property id ("note.status" and "status" → "status"); null for file.*, formula.*, this.*. */

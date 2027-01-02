@@ -278,29 +278,51 @@ object VaultLocal {
         return out.toList()
     }
 
-    /** The link targets a note names: `[[Note]]`, `[[Folder/Note|label]]`, `![[image.png]]`, `[text](Note.md)`. */
+    /**
+     * The link targets a note names: the `[[links]]` in its properties first (a text or a list's items), then those of
+     * its text: `[[Note]]`, `[[Folder/Note|label]]`, `![[image.png]]`, `[text](Note.md)`.
+     */
     fun linkTargets(content: String): List<String> {
         val out = LinkedHashSet<String>()
         val body = Markdown.body(content)
-        wiki.findAll(body).mapTo(out) { it.groupValues[1].substringBefore('|').substringBefore('#').trim() }
+        fun add(text: String) { wiki.findAll(text).mapTo(out) { it.groupValues[1].substringBefore('|').substringBefore('#').trim() } }
+        if (body.length < content.length) for (v in Crm.props(content).values) when (v) {
+            is CrmValue.Text -> add(v.value)
+            is CrmValue.Items -> v.values.forEach { if (it is CrmValue.Text) add(it.value) }
+            else -> {}
+        }
+        add(body)
         mdLink.findAll(body).forEach { m -> (Markdown.target(m.groupValues[1].substringBefore(" \"")) as? MdTarget.Note)?.let { out += it.target } }
         return out.filter { it.isNotEmpty() }
     }
 }
 
-/** Resolves link targets against the vault's paths, the way Obsidian does: a path, else the note of that name. */
+/**
+ * Resolves link targets against the vault's paths as the PC does: next to the linking note, from the vault's root, then
+ * the shortest path that ends in the target; each as written first, then with `.md`. Any case.
+ */
 class VaultLinks(paths: Collection<String>) {
     private val byPath = paths.associateBy { it.lowercase() }
     private val byName: Map<String, List<String>> = paths.groupBy { it.substringAfterLast('/').lowercase() }
-        .mapValues { (_, v) -> v.sortedWith(compareBy({ it.count { ch -> ch == '/' } }, { it })) }
+        .mapValues { (_, v) -> v.sortedWith(compareBy({ it.length }, { it })) }
 
     fun resolve(target: String, from: String = ""): String? {
-        val t = target.trim().replace('\\', '/').trim('/')
+        var t = target.replace('\\', '/').trim()
+        val near = t == "." || t == ".." || t.startsWith("./") || t.startsWith("../") // only ever next to the note
+        t = t.trim('/')
         if (t.isEmpty()) return null
-        // Next to the note first, then from the vault's root (Vault.candidates: never out of the vault).
-        for (c in listOf(t, "$t.md")) for (p in Vault.candidates(from, c)) byPath[p.lowercase()]?.let { return it }
-        val name = t.substringAfterLast('/').lowercase()
-        return (byName[name] ?: byName["$name.md"])?.firstOrNull()
+        val tries = listOf(t, "$t.md")
+        val dir = from.substringBeforeLast('/', "")
+        for (c in tries) {
+            Vault.normalize("$dir/$c")?.let { byPath[it.lowercase()] }?.let { return it }
+            if (!near) byPath[c.lowercase()]?.let { return it }
+        }
+        if (near) return null
+        for (c in tries) {
+            val end = "/" + c.lowercase()
+            byName[end.substringAfterLast('/')]?.firstOrNull { "/$it".lowercase().endsWith(end) }?.let { return it }
+        }
+        return null
     }
 
     /**

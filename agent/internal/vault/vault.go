@@ -455,7 +455,7 @@ func parseDoc(p, content string) *doc {
 	d := &doc{fm: parseFrontMatter(lines), body: body}
 	d.title = noteTitle(&d.fm, body, path.Base(p))
 	d.tags = noteTags(&d.fm, body)
-	d.links = noteLinks(body)
+	d.links = noteLinks(&d.fm, body)
 	d.check = docChecklist(d)
 	d.index(p)
 	return d
@@ -621,10 +621,7 @@ func (v *Vault) resolve(target, from string) string {
 	if t == "" {
 		return ""
 	}
-	cands := []string{t}
-	if path.Ext(t) == "" || !v.hasKnownExt(t) {
-		cands = append(cands, t+".md")
-	}
+	cands := []string{t, t + ".md"} // [[Cal.com]] is the note Cal.com.md when there is no file Cal.com
 	for _, c := range cands {
 		if p := inVault(path.Dir(from), c); p != "" {
 			if it := v.lookup(p); it != nil && !it.dir {
@@ -667,11 +664,6 @@ func inVault(dir, target string) string {
 		return ""
 	}
 	return p
-}
-
-func (v *Vault) hasKnownExt(t string) bool {
-	e := strings.ToLower(path.Ext(t))
-	return e != "" && len(e) <= 6 && !strings.ContainsAny(e, " ")
 }
 
 func (v *Vault) backlinks(p string) []Ref {
@@ -721,6 +713,9 @@ func (v *Vault) WriteBy(p, content, ifHash string, o Origin) (Note, error) {
 		return Note{}, ErrRefused
 	}
 	v.refresh()
+	if ifHash != "" && v.staleLocked(p) {
+		v.scan()
+	}
 	if it := v.lookup(p); it != nil {
 		if it.dir {
 			v.mu.Unlock()
@@ -753,6 +748,27 @@ func (v *Vault) WriteBy(p, content, ifHash string, o Origin) (Note, error) {
 	}
 	v.wrote(p)
 	return v.Read(p)
+}
+
+// staleLocked: the file at p isn't what the index has: another program (Obsidian) wrote, made or removed it since the
+// last scan. A write that depends on what is there must not go by the old answer.
+func (v *Vault) staleLocked(p string) bool {
+	it := v.lookup(p)
+	if it != nil {
+		if it.dir {
+			return false
+		}
+		p = it.path
+	}
+	fp, err := v.abs(p)
+	if err != nil {
+		return false
+	}
+	h, err := hashFile(fp)
+	if it == nil {
+		return err == nil
+	}
+	return err != nil || h != it.hash
 }
 
 // Append adds text at the end of a note (creating it), on its own line(s).
@@ -1105,8 +1121,8 @@ func (v *Vault) trashSince(now time.Time) time.Time {
 	return now
 }
 
-// Move renames a note, file or folder. Links to a moved note keep working where they name it by file name;
-// links written as a path are rewritten.
+// Move renames a note, file or folder. Wikilinks to a moved note, in text and in properties, that would no longer
+// find it are rewritten (relink.go).
 func (v *Vault) Move(from, to string) error { return v.MoveBy(from, to, ByUser) }
 
 // MoveBy is Move by o: ByPeer may not move to a refused name, and a file it moves gets the Mark rule.
@@ -1154,7 +1170,7 @@ func (v *Vault) MoveBy(from, to string, o Origin) error {
 		v.mu.Unlock()
 		return err
 	}
-	// rewrite path-style links to the moved notes
+	// what linked to the moved notes, as it resolved before the move
 	moved := map[string]string{}
 	for k, x := range v.items {
 		if k == from || strings.HasPrefix(k, from+"/") {
@@ -1163,49 +1179,30 @@ func (v *Vault) MoveBy(from, to string, o Origin) error {
 			}
 		}
 	}
-	var rewrite []string
+	linked := map[string]map[string]string{} // linking note (where it is now) → link target → the moved note's new path
 	for k, x := range v.items {
 		if x.doc == nil {
 			continue
 		}
 		for _, l := range x.doc.links {
-			if _, ok := moved[v.resolve(l, k)]; ok && strings.Contains(l, "/") {
-				rewrite = append(rewrite, k)
-				break
+			nu, ok := moved[v.resolve(l, k)]
+			if !ok {
+				continue
 			}
-		}
-	}
-	type change struct{ path, content string }
-	var changes []change
-	for _, k := range rewrite {
-		cur := k
-		if nk, ok := moved[k]; ok { // already renamed on disk with its folder
-			cur = nk
-		}
-		fp, err := v.abs(cur)
-		if err != nil {
-			continue
-		}
-		b, err := os.ReadFile(fp)
-		if err != nil {
-			continue
-		}
-		c := string(b)
-		for old, nu := range moved {
-			c = replaceLinkPath(c, old, nu)
-		}
-		if c != string(b) {
-			newK := k
+			cur := k
 			if nk, ok := moved[k]; ok {
-				newK = nk
+				cur = nk
 			}
-			changes = append(changes, change{newK, c})
+			if linked[cur] == nil {
+				linked[cur] = map[string]string{}
+			}
+			linked[cur][l] = nu
 		}
 	}
 	v.dirty = true
 	v.scan()
-	for _, c := range changes {
-		_ = v.writeLocked(c.path, strings.NewReader(c.content), time.Time{})
+	for p, targets := range linked {
+		v.relinkLocked(p, targets)
 	}
 	if !it.dir {
 		v.markLocked(o, to)
@@ -1213,25 +1210,6 @@ func (v *Vault) MoveBy(from, to string, o Origin) error {
 	v.mu.Unlock()
 	v.wrote(to)
 	return nil
-}
-
-// replaceLinkPath rewrites [[old]] / [[old.md]] style links (with or without .md) to nu.
-func replaceLinkPath(c, old, nu string) string {
-	oldNoExt, nuNoExt := strings.TrimSuffix(old, ".md"), strings.TrimSuffix(nu, ".md")
-	return wikiRe.ReplaceAllStringFunc(c, func(m string) string {
-		sub := wikiRe.FindStringSubmatch(m)
-		t := strings.TrimSpace(sub[1])
-		var repl string
-		switch {
-		case strings.EqualFold(t, old):
-			repl = nu
-		case strings.EqualFold(t, oldNoExt):
-			repl = nuNoExt
-		default:
-			return m
-		}
-		return strings.Replace(m, sub[1], repl, 1)
-	})
 }
 
 // ---- files ------------------------------------------------------------------------------------------------
@@ -1310,6 +1288,12 @@ func (v *Vault) PutFileBy(p string, r io.Reader, ifNew bool, o Origin) (Entry, e
 			return Entry{}, ErrExists
 		}
 		p = it.path
+	} else if fp, err := v.abs(p); ifNew && err == nil {
+		if _, err := os.Lstat(fp); err == nil { // made by another app since the last scan
+			v.dirty = true
+			v.mu.Unlock()
+			return Entry{}, ErrExists
+		}
 	}
 	undo, err := v.keepLocked(o, v.lookup(p), hash)
 	if err == nil {

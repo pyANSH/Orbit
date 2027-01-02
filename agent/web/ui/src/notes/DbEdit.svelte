@@ -10,10 +10,10 @@
 
   let { db = null, onclose }: { db?: DB | null; onclose: (saved?: DB) => void } = $props();
   const ms = (n: number) => (reduced() ? 0 : n);
-  type F = { name: string; type: FieldType; options: string };
+  type F = { name: string; type: FieldType; options: string; default?: string }; // default: what a new row gets, kept as it is
   const init = untrack(() => db);
   let name = $state(init?.name || ''), desc = $state(init?.description || ''), busy = $state(false), err = $state('');
-  let fields = $state<F[]>(init ? init.fields.map((f) => ({ name: f.name, type: f.type, options: (f.options || []).join(', ') }))
+  let fields = $state<F[]>(init ? init.fields.map((f) => ({ name: f.name, type: f.type, options: (f.options || []).join(', '), default: f.default }))
     : [{ name: 'status', type: 'select', options: 'todo, doing, done' }, { name: 'due', type: 'date', options: '' }]);
   const folder = $derived(init ? init.path : `Databases/${cleanName(name) || 'Untitled'}`);
 
@@ -22,7 +22,7 @@
     if (!name.trim()) { err = 'Give it a name'; return; }
     busy = true; err = '';
     const fs: Field[] = fields.filter((f) => f.name.trim()).map((f) => ({ name: f.name.trim(), type: f.type,
-      ...(f.type === 'select' || f.type === 'multi' ? { options: f.options.split(',').map((x) => x.trim()).filter(Boolean) } : {}) }));
+      ...(f.type === 'select' || f.type === 'multi' ? { options: f.options.split(',').map((x) => x.trim()).filter(Boolean) } : {}), ...(f.default ? { default: f.default } : {}) }));
     try { const d = await vault.createDb(folder, name.trim(), fs, desc.trim()); toast(init ? 'Database saved' : `${d.name} created`); onclose(d); }
     catch (er) { err = (er as Error).message; }
     finally { busy = false; }

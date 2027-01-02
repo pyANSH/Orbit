@@ -6,6 +6,13 @@ import dev.orbit.app.data.OrbitRepository
 import dev.orbit.shared.ApiResult
 import dev.orbit.shared.Checklist
 import dev.orbit.shared.Checklists
+import dev.orbit.shared.Crm
+import dev.orbit.shared.CrmInputError
+import dev.orbit.shared.CrmKind
+import dev.orbit.shared.CrmNote
+import dev.orbit.shared.CrmOptions
+import dev.orbit.shared.CrmRecord
+import dev.orbit.shared.CrmValue
 import dev.orbit.shared.OrbitApi
 import dev.orbit.shared.OrbitJson
 import dev.orbit.shared.Vault
@@ -67,7 +74,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * PC's note changed meanwhile, the phone's text is saved next to it as a conflict copy — never lost, never
  * overwriting. Other files are only listed; they are fetched when opened.
  *
- * Files: `files/vault/notes/<hash of the path>.md`, `index.json`, `queue.json`, `recent.json`.
+ * Files: `files/vault/notes/<hash of the path>.md`, `index.json`, `queue.json`, `recent.json`, `crm.json`.
  */
 class NotesVault private constructor(private val app: Context) {
     data class State(
@@ -118,6 +125,7 @@ class NotesVault private constructor(private val app: Context) {
     private val indexFile = File(dir, "index.json")
     private val queueFile = File(dir, "queue.json")
     private val recentFile = File(dir, "recent.json")
+    private val crmFile = File(dir, "crm.json")
 
     /** Guards the index, the queue and the note files. Never held across a network call. */
     private val lock = Mutex()
@@ -312,6 +320,140 @@ class NotesVault private constructor(private val app: Context) {
             removing[g.note.path] = at
             scope.launch { if (delete(g.note.entry()) == null) removing.remove(g.note.path) }
         }
+    }
+
+    // ---- the CRM (docs/NOTES.md 11; shared/Crm.kt): worked out from the copy, so it needs no PC ----
+
+    private val _crm = MutableStateFlow<List<CrmRecord>?>(null)
+    /** The copy's records, by path; null = not read yet. Kept in step with the copy once [startCrm] ran. */
+    val crm: StateFlow<List<CrmRecord>?> = _crm
+    private val _crmOptions = MutableStateFlow(CrmOptions())
+    /** The stages and statuses a PC last told (`crm.json`); empty = the usual ones. */
+    val crmOptions: StateFlow<CrmOptions> = _crmOptions
+
+    /** Per note: what it was when last looked at, and what the CRM needs of it: null when it is no record and names nobody in `with`. */
+    private val crmSeen = HashMap<String, Pair<Triple<VaultLocalNote, Long, Long>, CrmNote?>>()
+    private val crmStarted = AtomicBoolean(false)
+    /** One change of a record at a time: each starts from the text the one before it left. */
+    private val crmLock = Mutex()
+
+    /** The first use of the CRM: reads the records, and again whenever the copy's notes change. */
+    fun startCrm() {
+        if (!crmStarted.compareAndSet(false, true)) return
+        scope.launch {
+            lock.withLock { read(crmFile) }?.let { t -> runCatching { OrbitJson.decodeFromString(CrmOptions.serializer(), t) }.getOrNull() }?.let { _crmOptions.value = it }
+        }
+        scope.launch {
+            // A sync stores notes one by one: what changes while this looks or waits is seen by the next look.
+            _state.map { if (it.loaded) it.notes else null }.distinctUntilChanged { a, b -> a === b }.collect { if (it != null) { checkCrm(); delay(CRM_SETTLE_MS) } }
+        }
+        scope.launch { load() }
+    }
+
+    /** Only a note's start is read, and only of notes that changed since the last look. */
+    private suspend fun checkCrm() = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val notes = _state.value.notes
+            crmSeen.keys.retainAll(notes.keys)
+            for (n in notes.values) {
+                val f = noteFile(n.path)
+                val seen = Triple(n, f.length(), f.lastModified())
+                if (crmSeen[n.path]?.first == seen) continue
+                val props = readHead(f, HEAD_MAX)?.let(Crm::props).orEmpty()
+                val wanted = Crm.recordKind(n.path, props) != null || Crm.prop(props, "with") != CrmValue.None
+                crmSeen[n.path] = seen to if (wanted) CrmNote(n.path, n.label, props, n.mtime) else null
+            }
+            _crm.value = Crm.recordsOf(crmSeen.values.mapNotNull { it.second })
+        }
+    }
+
+    /** The other notes of a record: those that link to it, and those (meetings) that name it in `with`. */
+    suspend fun crmNotes(r: CrmRecord): List<CrmNote> {
+        val linking = backlinks(r.path)
+        val all = allTexts()
+        val named = lock.withLock { crmSeen.values.mapNotNull { it.second } }
+        val links = _state.value.links
+        return withContext(Dispatchers.Default) {
+            val first = linking.mapNotNull { n -> all[n.path]?.let { CrmNote(n.path, n.label, Crm.props(it), n.mtime, VaultLocal.linkTargets(it)) } }
+            val have = first.mapTo(HashSet()) { it.path }
+            Crm.notesOf(r, first + named.filter { it.path !in have }) { t, from -> links.resolve(t, from) }
+        }
+    }
+
+    /** Asks a PC for the stages and statuses its databases have; the last answer stays when none is in reach. */
+    suspend fun refreshCrmOptions() {
+        val r = online { vaultDbs() }.first as? ApiResult.Ok ?: return
+        val o = Crm.optionsOf(r.value.dbs)
+        if (o == _crmOptions.value) return
+        _crmOptions.value = o
+        withContext(Dispatchers.IO) { lock.withLock { runCatching { write(crmFile, OrbitJson.encodeToString(CrmOptions.serializer(), o)) } } }
+    }
+
+    /** Adds the CRM's folders and bases on a PC. Null = done, else why not. */
+    suspend fun setUpCrm(): String? {
+        val (r, pc) = online { vaultCrmSetup() }
+        return when {
+            r is ApiResult.Ok -> { sync(); null }
+            r is ApiResult.Err && r.code == 0 -> "Setting up the CRM needs one of your PCs in reach."
+            r is ApiResult.Err && (r.code == 404 || r.code == 405) -> "Update Orbithread on ${pc.ifBlank { "your PC" }} to use the CRM."
+            else -> errorText(r as ApiResult.Err, pc)
+        }
+    }
+
+    /** Changes a note of the CRM: [edit] gets its text and answers the new one (null = leave it). False: nothing was changed or it isn't here. */
+    suspend fun editCrm(path: String, edit: (String) -> String?): Boolean = crmLock.withLock { editLocked(path, edit) }
+
+    private suspend fun editLocked(path: String, edit: (String) -> String?): Boolean {
+        val cur = text(path) ?: return false
+        val next = edit(cur) ?: return false
+        if (next != cur) {
+            save(path, next, cur)
+            checkCrm()
+            requestSync()
+        }
+        return true
+    }
+
+    private fun crmPaths(): List<String> = _state.value.let { s -> s.entries.filter { !it.isFolder }.map { it.path } + s.queue.map { it.path } }
+
+    /** Call with [crmLock] held. A new record's note under a free name; its path. */
+    private suspend fun createLocked(kind: CrmKind, title: String, props: Map<String, CrmValue>, body: String): String {
+        val taken = _state.value.entries.map { it.path } + _state.value.queue.map { it.path }
+        val path = Crm.freePath(kind, title, taken) ?: throw CrmInputError("Give it a name")
+        // from "": should a sync bring a note of that name right now, the PC keeps it and this one goes next to it.
+        val text = Crm.newRecord(kind, props, body)
+        val keep = Crm.keptTitle(kind, title, taken)
+        save(path, if (keep.isEmpty()) text else Crm.setProp(text, "title", CrmValue.Text(keep)), "")
+        return path
+    }
+
+    /**
+     * Saves a record's form: a new record ([r] null, its path is returned) or the fields of [r] that differ from [start].
+     * Companies and people that are new are added first. Throws [CrmInputError] when it can't be saved as it is.
+     */
+    suspend fun saveCrm(kind: CrmKind, r: CrmRecord?, values: Map<String, String>, start: Map<String, String> = emptyMap(), title: String = "", body: String = ""): String = crmLock.withLock {
+        load()
+        if (_crm.value == null) checkCrm() // a name typed for a link must be looked up before a new record is made for it
+        val change = Crm.changeOf(kind, values, start, _crm.value.orEmpty(), crmPaths())
+        val changed = change.props.keys + change.make.map { it.first }
+        // A newer value of a field (from a PC, since the form opened) is never written over unseen.
+        fun moved(text: String) = Crm.props(text).let { now -> changed.any { Crm.prop(now, it) != Crm.prop(r!!, it) } }
+        if (r == null && Crm.cleanName(title).isEmpty()) throw CrmInputError(if (kind == CrmKind.FOLLOW_UP) "Say what to do" else "Give it a name")
+        if (r != null) {
+            val cur = text(r.path) ?: throw CrmInputError("This record isn't on this phone any more")
+            if (moved(cur)) throw CrmInputError(CRM_MOVED)
+        }
+        val props = LinkedHashMap(change.props)
+        for ((field, k, name) in change.make) {
+            val path = createLocked(k, name, emptyMap(), "")
+            props[field] = CrmValue.Text(Crm.linkTo(path, crmPaths()))
+        }
+        val path = if (r == null) createLocked(kind, title, props, body.trim()) else r.path.also {
+            if (!editLocked(it) { cur -> if (moved(cur)) null else Crm.setProps(cur, props) }) throw CrmInputError(CRM_MOVED)
+        }
+        checkCrm()
+        requestSync()
+        path
     }
 
     // ---- editing (always on the copy; a PC gets it when one is in reach) ----
@@ -862,6 +1004,9 @@ class NotesVault private constructor(private val app: Context) {
         private const val REMOVE_RETRY_MS = 10 * 60_000L
         /** What is read of a note to tell whether it is a checklist: its front matter is short. */
         private const val CHECKLIST_HEAD = 4 * 1024
+        /** Between two looks for records while the copy keeps changing. */
+        private const val CRM_SETTLE_MS = 250L
+        private const val CRM_MOVED = "It changed on another device meanwhile. Nothing was overwritten: check the fields and save again."
 
         @Volatile private var instance: NotesVault? = null
 

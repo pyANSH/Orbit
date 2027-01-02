@@ -3,6 +3,16 @@
 What changed in each Orbithread release (called Orbit up to 5.1.7). The same highlights show in the apps under **What's new**
 (`agent/web/ui/src/lib/shared/releases.json`); [docs/FEATURES.md](docs/FEATURES.md) lists everything Orbithread does.
 
+## Unreleased
+
+- **A CRM in Orbithread Notes**, on the dashboard and on Android: people, companies, deals, projects and follow-ups, linked
+  to each other. See today's follow-ups, deals by stage with totals and who you haven't contacted in 30 days, and log a
+  contact. Records are ordinary notes that also work in Obsidian, and a note you already have can join where it is. On
+  Android it works without a PC, except for setting it up. The iPhone shows the records as ordinary notes.
+  ([docs/NOTES.md](docs/NOTES.md#11-crm))
+- Moving or renaming a note keeps the wikilinks to it working, in properties too, and a link in a property counts as a
+  backlink. `[[Cal.com]]` finds `Cal.com.md`, and a phone number that starts with + or 0 keeps every digit.
+
 ## 5.3.2
 
 - **Live calls with your AI agents.** An agent can open one call and keep it open while it works. On Android you talk or

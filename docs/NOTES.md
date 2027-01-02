@@ -10,14 +10,24 @@ the same folder in Obsidian and everything works both ways.
   `Inbox/`, `Files/` and `Databases/`.
 - Notes are `.md` files. Optional YAML front matter holds **properties**; `tags` there and `#tags` in the text are
   tags (`#a/b` is nested; `tag:a` also matches `a/b`). `[[Note]]`, `[[Folder/Note|label]]`, `![[image.png]]` and
-  relative `[text](Note.md)` are links; backlinks are computed. The reading view shows a property that is only a
+  relative `[text](Note.md)` are links; backlinks are computed. A `[[Note]]` in a property's text or list counts too
+  (`company: "[[Acme]]"`, quoted, as Obsidian writes it), before the links of the text. The reading view shows a property that is only a
   date, or a date and time, as a date ("Dec 9, 10:30"; the year when it isn't this one).
 - A link's target is looked for relative to the linking note's folder (`./` and `../` work, never out of the vault),
-  then from the vault root, then (for `[[name]]`) as the shortest path with that name. A target starting with `./` or
+  then from the vault root, then (for `[[name]]`) as the shortest path with that name; each time as written first, then
+  with `.md` (`[[Cal.com]]` finds `Cal.com.md`). A target starting with `./` or
   `../` is relative only. `[text](<a path with spaces>)` works too. A recorded meeting's note links its screenshots
   and transcript this way: `![Pricing slide](2026-12-09%20—%20Pricing%20review/shots/0007.jpg)` — the path relative to
   the note's folder, `/` between parts, and in each part a space written `%20`, `(` `%28`, `)` `%29`, `%` `%25`, `#`
   `%23`, `?` `%3F`, `<` `%3C`, `>` `%3E`, `"` `%22`.
+- **Moving or renaming** a note or folder in Orbithread keeps the wikilinks to it working, in text and in properties:
+  each one that would no longer find the note is rewritten. A link without a folder becomes the new file name, or the
+  full path when that name leads elsewhere; a link with a folder becomes the full path (with `.md` only if it had it).
+  `|label` and `#heading` stay, as do links that still find the note, links in code, `[text](Note.md)` links, and
+  every other byte of the note. A name holding `#`, `[` or `]` can't be written in a wikilink: links to it stay as
+  they were.
+- In front matter a number with a leading `+`, or a 0 before another digit, is text (`phone: +15550100`); Orbithread
+  writes such text quoted. Changing properties keeps the spelling of their names, a byte order mark and the line ends.
 - The reading view shows a picture from the vault (`![caption](path)`, `![[image.png|caption]]`) where it is written:
   never wider than the text, its caption under it; a click opens it large. One that can't be loaded shows its caption.
   Web pictures (`https://…`) are never loaded: they stay links.
@@ -70,7 +80,8 @@ A database is a folder with `_database.json`:
 ```
 
 Field types: `text`, `number`, `date` (`2026-11-14` or `2026-11-14T09:30`), `checkbox`, `select`, `multi` (a list),
-`url`. Each row is a note directly in the folder (names starting with `_` aren't rows): its properties are the
+`url`. A field may have a `default` (text): a row added without naming the field gets it, as the field's type; one
+sent as `null` stays empty. Changing a database without naming a field's `default` keeps it. Each row is a note directly in the folder (names starting with `_` aren't rows): its properties are the
 fields, its body is the row's page, its title is the note's title. `title`, `path` and `mtime` are built-in fields.
 
 Queries: `where` is a list of `{field, op, value}` (all must match). Ops: `eq`, `ne`, `gt`, `gte`, `lt`, `lte`
@@ -101,7 +112,7 @@ segments, control or bidi characters, `<>:"|?*`, a trailing space or dot, or a W
 | POST | `/api/vault/append?path=` | `{text}` | Note (created if missing) |
 | PATCH | `/api/vault/props?path=` | `{props, body?, ifHash?}` | Note. `props` merge into front matter; `null` removes a key; `body` replaces the text under the front matter |
 | POST | `/api/vault/folder?path=` | | `{ok}` |
-| POST | `/api/vault/move` | `{from, to}` | `{ok}` (path-style links to moved notes are rewritten) |
+| POST | `/api/vault/move` | `{from, to}` | `{ok}` (wikilinks that would break are rewritten, section 1) |
 | DELETE | `/api/vault/entry?path=` | | `{ok}` (to `.trash`) |
 | GET | `/api/vault/search?q=&limit=&notes=1` | | `{hits: [{path, kind, title, score, snippet, tags, mtime}]}`. Query: words (prefix match), `"phrase"`, `-word`, `tag:x` / `#x`, `in:folder` / `path:folder` |
 | GET | `/api/vault/tags` | | `{tags: [{tag, count}]}` |
@@ -120,6 +131,7 @@ segments, control or bidi characters, `<>:"|?*`, a trailing space or dot, or a W
 | POST | `/api/vault/base/query` | `{path?, base?, view?, text?, limit?, from?}` | Result (section 9). `base` instead of `path`: a ```` ```base ```` block of a note (its YAML text, or the tree as JSON), `from` that note's path |
 | POST | `/api/vault/base/row` | `{path, view?, title, props?, folder?}` | Note (the new row, section 9) |
 | POST | `/api/vault/base/from-db?path=` | | `{path}`: writes `<database folder>/<name>.base` for the database (section 9); 409 if it exists |
+| POST | `/api/vault/crm/setup` | | `{created: [path], kept: [path]}`: adds the CRM's ten files (section 11). One that exists, in any case, is left as it is and listed in `kept` |
 | GET | `/api/vault/books` | | the books made with a `_book.json` title (section 10) |
 | POST | `/api/vault/books` | `{path, title?, description?, order?}` | the book: makes the folder `path` a book, or changes it |
 | GET | `/api/vault/marks?path=` | | the bookmarks and highlights in a folder or note |
@@ -623,13 +635,14 @@ formulas:
 properties:                   # display settings per property id
   status: { displayName: Status }
 views:
-  - type: table               # Obsidian: table, cards. Orbithread also: board, calendar
+  - type: table               # Obsidian: table, cards, kanban. Orbithread also: board, calendar
     name: Open
     limit: 100
     filters: 'priority > 1'   # ANDed with the base's filters
     order: [file.name, status, due, formula.overdue]   # the columns, in order
     sort: [{property: due, direction: ASC}]
-    groupBy: {property: status, direction: ASC}         # board: its columns
+    groupBy: {property: status, direction: ASC}         # board, kanban: its columns
+    groupOrder: [todo, doing, null]                     # the groups that come first
     image: note.cover         # cards
     date: due                 # calendar
 ```
@@ -686,6 +699,12 @@ before `limit`. `groupBy` and `groups` only when the view groups: `groups` index
 notes without a value (last); the options of a `select` field come first in their order, then other values in
 order; a board also gets an empty group for each option with no rows.
 
+**`kanban`** (Obsidian's own board, since 1.14) is handled as `board`; the answer and the file keep the type `kanban`.
+`groupOrder` lists the groups that come first, in that order (`null`: notes without a value), then come the options
+of the field, then other values; `""` is always last. On a board whose field has no options, each group of
+`groupOrder` is a column, with rows or not. Orbithread never hides a group; Obsidian hides those that `groupOrder`
+doesn't list.
+
 **New rows** (`POST /api/vault/base/row`): a note named after `title` (a taken name gets " 2"…) in `folder`, else
 the first `file.inFolder("…")` of the filters (the base's, then the view's), else the base's folder. Its properties:
 `props`, plus what the filters need when they are simple ANDed conditions, `prop == "value"` (or `value == prop`)
@@ -714,3 +733,80 @@ A folder of notes that reads from start to end, in the dashboard on Windows, mac
   changed. It syncs like any file; marks from both sides of a sync conflict are merged by id, the latest edit wins.
   Moving or renaming a chapter or folder in Orbithread moves its marks.
 - Phones show the chapters as notes, without the reader or the marks.
+
+## 11. CRM
+
+People, companies, deals, projects and follow-ups, kept as ordinary notes. There is no other store: the dashboard,
+Android, AI agents and Obsidian all read and write the same files.
+
+- **A record** is any note whose front matter says `type: person`, `company`, `deal`, `project` or `follow-up` (any
+  case, one value, not a list), wherever it lies. Names starting with `_` are never records. A note becomes a record by
+  getting a `type`; it doesn't move.
+- **Setup** (`POST /api/vault/crm/setup`, section 3) adds a database (section 2) and a base (section 9) per kind and
+  never changes, moves or renames a file that is there. New records go to these folders:
+
+| `type` | Folder and base | Other properties |
+|---|---|---|
+| `person` | `CRM/People/People.base` | `company`, `role`, `phone`, `email`, `last_contact` (date) |
+| `company` | `CRM/Companies/Companies.base` | `website` (url), `phone`, `email`, `last_contact` (date) |
+| `deal` | `CRM/Deals/Deals.base` | `company`, `person`, `stage` (lead, talking, proposal, won, lost; default lead), `value` (number), `close` (date), `last_contact` (date) |
+| `project` | `CRM/Projects/Projects.base` | `company`, `person`, `deal`, `status` (planned, active, paused, done; default planned), `due` (date) |
+| `follow-up` | `CRM/Follow-ups/Follow-ups.base` | `about` (any record), `due` (date, may have a time), `status` (open, done; default open) |
+
+```
+---
+type: deal
+company: "[[Harbour Coffee]]"
+person: "[[Ada Brook]]"
+stage: proposal
+value: 4800
+close: 2027-01-15
+---
+```
+
+- **Where**: **CRM** in Notes, in the dashboard and on Android. **New** adds a record; a record's page shows its
+  fields, linked records, its contact log and other notes (meetings) that link to it, with buttons to reach it. A note
+  that is there joins with **Add to CRM** in its menu (the dashboard also has **New → Add existing notes…** for several
+  at once); one with another `type` stays as it is. Android works from its own copy of the vault, without a PC, except
+  for setup; changes wait until they reach a PC.
+- **Links** between records are one quoted wikilink in a property; a list of them counts item by item. They are
+  backlinks and survive a rename (section 1). A `value` is a plain number in the user's own currency.
+- **Defaults**: `type`, `stage` and `status` have a `default`, so a row added by an agent (`db_add_row`), on the
+  Databases page or in a base shows in the CRM.
+- The bases filter by `type` only, so records outside `CRM/` show too, and their `stage` and `status` still have
+  their options (the base's own folder gives them).
+
+**Rules** that the dashboard and Android share; the cases both must agree on are in
+`agent/web/ui/src/lib/shared/crm-cases.json`, and the agent's tests run the bases over the same notes. "Today" is the
+device's local date. Property names are read in any case, and a write keeps the note's spelling.
+
+- **Follow-ups**: `status: done` is done, anything else is open. Open ones are *overdue* (before today), *today*, *next
+  7 days* (up to today + 7), *later* or without a date. A time never makes one of today overdue. Moving one changes the
+  day and keeps the time.
+- **Pipeline**: the stages of `CRM/Deals/_database.json` in order, then other stages found, then "No stage". Each has
+  its count and the sum of its values; a value that is no number (`12,000`) is counted apart. Open deals are all but
+  `won` and `lost`.
+- **Not contacted lately**: people whose `last_contact` is more than 30 days ago or missing, oldest first, those never
+  contacted last.
+- **A new record's file** takes a name no file of the whole vault has (`Acme 2`), so that `[[Acme]]` keeps meaning
+  the older note; when the other one lies elsewhere, the typed name is kept as `title`. A typed name finds a record by
+  title or file name, also as a file would be named (`Acme Inc.` finds `Acme Inc.md`).
+- **A date** is `YYYY-MM-DD`, alone or followed by `T` or a space and a time. Anything else is no date.
+- **Linked records**: the records with a property that links to this one. Open follow-ups come first, by date.
+- **Contact log**: the section `## Contact log` of a person, company or deal, lines `- YYYY-MM-DD text`. A new line goes
+  above the first one, after one blank line under the heading when there is none yet (a blank line that is there is
+  used). A note without the section gets it at its end. `last_contact` moves forward to that day, never back.
+- **Edits** change one property's lines, or add the log line, and nothing else in the note. They are saved with the
+  hash that was read, so a newer edit is never overwritten. A form does not save a field that got another value since
+  it opened: it shows that value first.
+- **Conflict copies** of a record (section 4) are records too and show under their own file name, to be sorted out.
+
+**In Obsidian** the same files work as notes and bases. From Obsidian's help pages: links in properties must be quoted
+and count as links, the functions these filters use exist, `table` and `kanban` are its views, and the first view opens
+by default. That is why each base starts with a table. Not tried in Obsidian itself: how versions before 1.14 show
+a `kanban` view, whether a missing property counts as `!= "done"`, whether its New button fills in `type`, and the view
+key `sort`, which Obsidian writes but its help doesn't list. The follow-up groups, totals and the contact log
+button are Orbithread's.
+
+**Sample**: `node demo/crm-vault.mjs <empty folder> [--today YYYY-MM-DD]` writes a made-up vault (`demo/crm-vault`) with
+its dates moved to that day.

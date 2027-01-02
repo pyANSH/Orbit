@@ -83,6 +83,16 @@ class OrbitApiTest {
         assertEquals("bytes=5-", reqs[3].headers["range"])
     }
 
+    @Test fun setsUpTheCrm() = runBlocking {
+        handler = { 200 to """{"created":["CRM/People/_database.json"],"kept":["CRM/People/People.base"]}""" }
+        val r = assertIs<ApiResult.Ok<VaultCrmSetup>>(api().vaultCrmSetup())
+        assertEquals(VaultCrmSetup(listOf("CRM/People/_database.json"), listOf("CRM/People/People.base")), r.value)
+        assertEquals("POST /api/vault/crm/setup", requests.single().let { "${it.method} ${it.path}" })
+        // An older Orbithread doesn't know it.
+        handler = { 404 to """{"error":"not found"}""" }
+        assertEquals(404, assertIs<ApiResult.Err>(api().vaultCrmSetup()).code)
+    }
+
     // PROTOCOL 42: clearing the agent inbox, and one message at a time on a PC without that route.
     @Test fun deletesAgentMessages() = runBlocking {
         handler = { r -> if (r.path == "/api/agent/messages") 405 to "" else 200 to """{"ok":true}""" }

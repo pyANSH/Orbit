@@ -1,0 +1,31 @@
+{
+  "name": "Follow-ups",
+  "description": "What to do next, and when",
+  "fields": [
+    {
+      "name": "type",
+      "type": "select",
+      "options": [
+        "follow-up"
+      ],
+      "default": "follow-up"
+    },
+    {
+      "name": "about",
+      "type": "text"
+    },
+    {
+      "name": "due",
+      "type": "date"
+    },
+    {
+      "name": "status",
+      "type": "select",
+      "options": [
+        "open",
+        "done"
+      ],
+      "default": "open"
+    }
+  ]
+}

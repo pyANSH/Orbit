@@ -862,7 +862,7 @@ func plainNeedsQuote(s string) bool {
 	if strings.Contains(s, ": ") || strings.Contains(s, " #") || strings.HasSuffix(s, ":") {
 		return true
 	}
-	if _, isStr := scalar(s).(string); !isStr {
+	if _, isStr := scalar(s).(string); !isStr || phoneLike(s) {
 		return true
 	}
 	return false

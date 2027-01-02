@@ -1,0 +1,27 @@
+filters:
+  and:
+    - 'type == "company"'
+    - '!file.name.startsWith("_")'
+properties:
+  file.name:
+    displayName: Name
+  website:
+    displayName: Website
+  phone:
+    displayName: Phone
+  email:
+    displayName: Email
+  last_contact:
+    displayName: Last contact
+views:
+  - type: table
+    name: Companies
+    order:
+      - file.name
+      - website
+      - phone
+      - email
+      - last_contact
+    sort:
+      - property: file.name
+        direction: ASC

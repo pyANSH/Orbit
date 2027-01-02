@@ -39,6 +39,7 @@ type Field struct {
 	Name    string   `json:"name"`
 	Type    string   `json:"type"`
 	Options []string `json:"options,omitempty"` // select / multi: the known values
+	Default string   `json:"default,omitempty"` // what a new row gets when it doesn't name the field
 }
 
 // Schema is a database's _database.json.
@@ -132,6 +133,7 @@ func cleanSchema(s Schema) (Schema, error) {
 			}
 		}
 		f.Options = opts
+		f.Default = strings.TrimSpace(f.Default)
 		out = append(out, f)
 	}
 	s.Fields = out
@@ -146,6 +148,14 @@ func (v *Vault) CreateDB(p string, s Schema) (DB, error) {
 	}
 	if s, err = cleanSchema(s); err != nil {
 		return DB{}, err
+	}
+	// A caller that doesn't know defaults (an agent, an older app) must not drop them: CRM rows need theirs.
+	if old, err := v.DB(p); err == nil {
+		for i, f := range s.Fields {
+			if o := old.field(f.Name); f.Default == "" && o != nil && o.Type == f.Type && (len(f.Options) == 0 || slices.Contains(f.Options, o.Default)) {
+				s.Fields[i].Default = o.Default
+			}
+		}
 	}
 	b, _ := json.MarshalIndent(s, "", "  ")
 	if _, err := v.PutFile(p+"/"+SchemaFile, bytes.NewReader(append(b, '\n')), false); err != nil {
@@ -538,7 +548,7 @@ func (s *Schema) field(name string) *Field {
 }
 
 // AddRow creates a row (a note named after title) in database p. Property names follow the schema's spelling;
-// unknown properties are kept too.
+// unknown properties are kept too, and fields it doesn't name get their default.
 func (v *Vault) AddRow(p, title string, props map[string]any, body string) (Note, error) {
 	d, err := v.DB(p)
 	if err != nil {
@@ -548,7 +558,7 @@ func (v *Vault) AddRow(p, title string, props map[string]any, body string) (Note
 	if err != nil {
 		return Note{}, err
 	}
-	content := SetProps("", d.Schema.coerceAll(props))
+	content := SetProps("", d.Schema.withDefaults(props))
 	if body = strings.TrimSpace(body); body != "" {
 		content += "\n" + body + "\n"
 	}
@@ -562,6 +572,22 @@ func (s *Schema) coerceAll(props map[string]any) map[string]any {
 			out[f.Name] = coerce(f, val)
 		} else {
 			out[k] = val
+		}
+	}
+	return out
+}
+
+// withDefaults is props for a new row: as the fields' types, plus the default of each field that props doesn't name.
+// One named with no value (nil) stays empty.
+func (s *Schema) withDefaults(props map[string]any) map[string]any {
+	out := s.coerceAll(props)
+	for i := range s.Fields {
+		f := &s.Fields[i]
+		if f.Default == "" {
+			continue
+		}
+		if _, named := out[f.Name]; !named { // coerceAll gave every named field the schema's spelling
+			out[f.Name] = coerce(f, f.Default)
 		}
 	}
 	return out

@@ -106,6 +106,7 @@ export class PaletteState {
       // the Meetings page (PROTOCOL 49.9), where meetings exist (the filter below: lib/shared/features.json)
       { feat: 'meetings', label: 'Meetings', icon: 'users', words: 'meetings meeting notes transcript recordings calls minutes summary', run: () => open('meetings') },
       { feat: 'notes', label: 'Notes', icon: 'note', words: 'notes vault notebook obsidian markdown files share database databases inbox journal', run: () => open('notes') }, // docs/NOTES.md
+      { feat: 'notes', label: 'CRM', icon: 'briefcase', words: 'crm customers contacts people companies deals pipeline projects follow-ups followups sales notes', run: () => open('notes', 'crm:') }, // docs/NOTES.md 11
       { feat: 'notes', label: 'Checklists', icon: 'list_checks', words: 'checklists checklist steps to do todo tick ai agent notes', run: () => open('notes') }, // docs/NOTES.md 8: Home lists them
       ...this.checklists.map((c) => ({ feat: 'notes', label: c.title || c.path, icon: 'list_checks', words: `checklist ${c.title || ''} ${c.checklist ? progressText(c.checklist) : ''}`, run: () => open('notes', c.path) })),
       { feat: 'claude', label: 'Claude’s last answer', icon: 'message', words: 'claude chat conversation reply continue session ask resume terminal last answer', run: () => this.ask.last(), stay: true }, // PROTOCOL 49.14

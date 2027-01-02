@@ -598,6 +598,10 @@ normal note. The Notes settings page has one more row for it (4 in all).
 **Books**: a folder of numbered chapters, or of units with chapters inside, reads as one book on the PC, Mac and Linux:
 pages turn from chapter to chapter, with contents, bookmarks, highlights in four colours and notes on them. It is found
 by itself, or an AI agent makes one (`book_create`) and reads your marks (`book_marks`). Phones show the chapters as notes.
+**CRM**: people, companies, deals, projects and follow-ups as ordinary notes that also open in Obsidian. One button adds
+its folders and never changes a file you have; an existing note joins by getting a type, where it is. See today's
+follow-ups, deals by stage with totals, and people not contacted for 30 days; log a contact; open a record with all
+that links to it. On the PC's dashboard and on Android, there also without a PC ([NOTES.md](NOTES.md) 11).
 Details: [NOTES.md](NOTES.md).
 
 ## Home: smart devices and cameras

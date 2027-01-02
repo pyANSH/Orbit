@@ -6,6 +6,8 @@
   // in the .base file). With a group-by property the rows come in groups, each under its header.
   import { tick } from 'svelte';
   import Icon from '../components/Icon.svelte';
+  import LinkText from './LinkText.svelte';
+  import { linksIn } from '../lib/crm';
   import { safeHref } from '../lib/markdown';
   import { FIELD_ICON, cellText, chipHue, fmtDate, parseCell, type FieldType } from '../lib/notes.svelte';
   import { valueOf, type BaseRow, type Column, type Group, type SortRule } from '../lib/bases';
@@ -37,7 +39,7 @@
   const focus = (el: HTMLInputElement) => { el.focus(); if (el.type === 'date' || el.type === 'datetime-local') { try { el.showPicker(); } catch { /* needs a user gesture */ } } else el.select(); };
 
   function startEdit(r: BaseRow, c: Column) { pop = null; cell = { path: r.path, col: c.id, value: cellText(valueOf(r, c.id)) }; }
-  function commit(r: BaseRow, c: Column, v: string) { if (!live(r, c)) return; cell = null; onset(r, c, parseCell((c.type as FieldType) || 'text', v)); }
+  function commit(r: BaseRow, c: Column, v: string) { if (!live(r, c)) return; const was = cell?.value; cell = null; if (v !== was) onset(r, c, parseCell((c.type as FieldType) || 'text', v)); }
   function cellKey(e: KeyboardEvent, r: BaseRow, c: Column) {
     if (e.key === 'Enter') { e.preventDefault(); commit(r, c, (e.currentTarget as HTMLInputElement).value); refocus(r, c); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cell = null; refocus(r, c); }
@@ -124,10 +126,11 @@
                     aria-label={`${c.name}, ${r.title}`} onkeydown={(e) => cellKey(e, r, c)} onblur={(e) => commit(r, c, (e.currentTarget as HTMLInputElement).value)} />
                 {:else}
                   <button type="button" class="cv" data-c={id(r, c)} onclick={() => startEdit(r, c)} aria-label={`${c.name}, ${r.title}: ${cellText(v) || 'empty'}`}>
-                    {#if c.type === 'date'}<span class="tx">{fmtDate(v)}</span>
+                    {#if linksIn(v).length}<!-- the links lie over the cell -->{:else if c.type === 'date'}<span class="tx">{fmtDate(v)}</span>
                     {:else if c.type === 'url' && v}<span class="tx url">{cellText(v).replace(/^https?:\/\/(www\.)?/i, '')}</span>
                     {:else}<span class="tx">{cellText(v)}</span>{/if}
                   </button>
+                  {#if linksIn(v).length}<span class="lks"><LinkText value={v} from={r.path} /></span>{/if}
                   {#if c.type === 'url' && safeHref(cellText(v))}<a class="go" href={safeHref(cellText(v))} target="_blank" rel="noopener noreferrer" aria-label={`Open ${cellText(v)}`} title="Open link"><Icon name="external" size={13} /></a>{/if}
                 {/if}
               </td>
@@ -202,6 +205,8 @@
   .cv.act { box-shadow: inset 0 0 0 1.5px var(--live); }
   .tx { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .url { color: var(--live); }
+  .lks { position: absolute; inset: 0 34px 0 12px; display: flex; align-items: center; gap: 4px; overflow: hidden; pointer-events: none; } /* beside the links a click edits */
+  .lks :global(.nl) { pointer-events: auto; }
   td.url .cv { padding-right: 30px; }
   .go { position: absolute; right: 5px; top: 7px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); opacity: 0; }
   td:hover .go, .go:focus-visible { opacity: 1; }

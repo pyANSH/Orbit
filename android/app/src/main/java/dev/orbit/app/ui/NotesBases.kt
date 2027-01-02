@@ -66,7 +66,7 @@ private fun viewsText(views: List<VaultBaseView>): String = when {
     else -> "${views.size} views"
 }
 
-private fun typeName(type: String) = when (type) {
+private fun typeName(type: String) = when (VaultBases.viewType(type)) {
     "board" -> "Board"
     "cards" -> "Cards"
     "calendar" -> "Calendar"
@@ -155,7 +155,7 @@ internal fun BasePage(vault: NotesVault, path: String, list: LazyListState, onOp
         item("count") {
             SectionLabel((if (r.total == 1) "1 note" else "${r.total} notes") + if (r.total > r.rows.size) " · ${r.rows.size} shown" else "")
         }
-        when (r.view.type) {
+        when (VaultBases.viewType(r.view.type)) {
             "board" -> boardView(r, open)
             "cards" -> cardsView(r, open)
             "calendar" -> calendarView(r, open)

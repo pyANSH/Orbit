@@ -1,0 +1,42 @@
+filters:
+  and:
+    - 'type == "project"'
+    - '!file.name.startsWith("_")'
+properties:
+  file.name:
+    displayName: Name
+  company:
+    displayName: Company
+  person:
+    displayName: Person
+  status:
+    displayName: Status
+  due:
+    displayName: Due
+views:
+  - type: table
+    name: Projects
+    order:
+      - file.name
+      - company
+      - person
+      - status
+      - due
+    sort:
+      - property: due
+        direction: ASC
+  - type: kanban
+    name: By status
+    groupBy:
+      property: status
+      direction: ASC
+    groupOrder:
+      - planned
+      - active
+      - paused
+      - done
+      - null
+    order:
+      - file.name
+      - company
+      - due

@@ -119,6 +119,10 @@ The normal build has no background mode; only `ios/project-push.yml` has `audio`
 Find on a map, control of other devices' players, answering an Android phone's call, the iPhone's photos on a PC,
 Live Activities for music, battery thresholds, a Home page with looks and movable sections (tabs replaced it in PR 80).
 
+| Item | Notes | Size |
+|---|---|---|
+| CRM: follow-ups, deals, people | On the PC and Android ([NOTES.md](NOTES.md) 11). On the iPhone its records are ordinary notes. | L |
+
 Try these before promising them:
 
 - Waking a PC with no other PC on. iOS needs Apple's multicast entitlement for a broadcast. A direct packet may not

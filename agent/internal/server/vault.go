@@ -217,6 +217,7 @@ func (s *Server) vaultRoutes() {
 		{"POST", "/base/query", s.vaultQueryBase},
 		{"POST", "/base/row", s.vaultBaseRow},
 		{"POST", "/base/from-db", s.vaultBaseFromDB},
+		{"POST", "/crm/setup", s.vaultCRMSetup},
 	}
 	for _, rt := range routes {
 		s.mux.Handle(rt.method+" /api/vault"+rt.path, s.vaultDev(rt.h))
@@ -801,6 +802,20 @@ func (s *Server) vaultBaseFromDB(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"path": f.Path})
+}
+
+// vaultCRMSetup adds the CRM's databases and bases (docs/NOTES.md 11); files that exist stay as they are.
+func (s *Server) vaultCRMSetup(w http.ResponseWriter, r *http.Request) {
+	v := s.vaultOr(w)
+	if v == nil {
+		return
+	}
+	created, kept, err := v.SetupCRM(vaultOrigin(r))
+	if err != nil {
+		vaultErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string][]string{"created": created, "kept": kept})
 }
 
 // ---- settings (dashboard) -----------------------------------------------------------------------------------

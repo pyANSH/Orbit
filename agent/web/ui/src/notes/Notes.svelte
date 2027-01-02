@@ -12,6 +12,8 @@
   import Ask from './Ask.svelte';
   import BaseView from './BaseView.svelte';
   import ChecklistView from './ChecklistView.svelte';
+  import Crm from './Crm.svelte';
+  import CrmRecord from './CrmRecord.svelte';
   import DbEdit from './DbEdit.svelte';
   import DbView from './DbView.svelte';
   import FileView from './FileView.svelte';
@@ -21,8 +23,10 @@
   import Menu, { type MenuItem } from './Menu.svelte';
   import NoteView from './NoteView.svelte';
   import Tree from './Tree.svelte';
+  import { data as crmData } from './crmdata.svelte';
+  import { provideLinks } from './links';
   import { ApiError } from '../lib/api';
-  import { bases as basesApi, isBasePath, type BaseInfo } from '../lib/bases';
+  import { bases as basesApi, isBasePath, isoDay, type BaseInfo } from '../lib/bases';
   import { bookFinder, shelfOf, type BookInfo } from '../lib/folderbook';
   import { goesWhen, liveChecklists, progressText } from '../lib/checklist';
   import { buildTree, fileIcon, fmtSize, fmtWhen, highlight, joinPath, noteFile, parentOf, stem, syncStatus, vault, vaultLive, type DB, type Entry, type Hit, type VaultInfo } from '../lib/notes.svelte';
@@ -30,7 +34,7 @@
   import { host } from '../lib/session.svelte';
   import { backPage, enterPage, reduced, toast, ui } from '../lib/ui.svelte';
 
-  type View = { kind: 'home' | 'note' | 'file' | 'folder' | 'db' | 'base'; path: string; edit?: boolean; raw?: boolean }; // raw: a checklist as a plain note
+  type View = { kind: 'home' | 'note' | 'file' | 'folder' | 'db' | 'base' | 'crm'; path: string; edit?: boolean; raw?: boolean }; // raw: a checklist as a plain note; crm: the CRM's page, or the record of a note (path)
   type ImportKind = 'files' | 'folder' | 'zip';
   const ms = (n: number) => (reduced() ? 0 : n);
   const mod = host.mac ? '⌘' : 'Ctrl';
@@ -64,7 +68,7 @@
     try {
       // bases: an older Orbit has no such route; the rest works without them
       const [e, d, t, r, i, b, k] = await Promise.all([vault.tree(), vault.dbs(), vault.tags(), vault.recent(8), vault.info(), basesApi.list().catch(() => [] as BaseInfo[]), vault.books().catch(() => [] as BookInfo[])]);
-      entries = e; dbs = d; tags = t; recent = r; info = i; bases = b; books = k; err = ''; loaded = true; now = Date.now();
+      entries = e; dbs = d; crmData.use(e, d); tags = t; recent = r; info = i; bases = b; books = k; err = ''; loaded = true; now = Date.now();
     } catch (e) { err = (e as ApiError).status === 404 ? 'Update Orbithread on this PC to use Notes.' : (e as Error).message; loaded = true; }
   }
   let reloadT = 0;
@@ -83,6 +87,9 @@
     return () => { clearTimeout(reloadT); clearInterval(tick); };
   });
 
+  // a [[link]] in a property opens its note, wherever it shows
+  provideLinks({ open: (target, from) => { const p = crmData.resolve(target, from); if (p) go(p); else toast(`There is no note called ${target}`); } });
+
   // kindOf: what a path is, from the tree (a database is a folder with _database.json)
   function kindOf(p: string): View['kind'] {
     if (!p) return 'home';
@@ -98,7 +105,8 @@
     if (!wide) drawer = false;
     for (let d = parentOf(v.path); d; d = parentOf(d)) open[d] = true; // reveal it in the tree
   }
-  function go(p: string, edit = false) { show({ kind: kindOf(p), path: p, edit }); }
+  // "crm:" is the CRM's page and "crm:<path>" a record's (no vault path holds a ":"); anything else is a path
+  function go(p: string, edit = false) { show(p.startsWith('crm:') ? { kind: 'crm', path: p.slice(4) } : { kind: kindOf(p), path: p, edit }); }
   function goBack() { const v = back.at(-1); if (!v) return; back = back.slice(0, -1); view = v; }
   function gone(newPath?: string) {
     loadAll();
@@ -284,6 +292,7 @@
             <button type="button" class="nav press" class:on={view.kind === 'home'} onclick={() => show({ kind: 'home', path: '' })}><Icon name="home" size={15} /><span class="grow">Home</span></button>
             <button type="button" class="nav press" class:on={view.kind === 'folder' && view.path === 'Inbox'} data-drop="Inbox" class:drop={dropAt === 'Inbox'} onclick={() => show({ kind: 'folder', path: 'Inbox' })}><Icon name="inbox" size={15} /><span class="grow">Inbox</span></button>
             <button type="button" class="nav press" class:on={view.kind === 'folder' && view.path === 'Files'} data-drop="Files" class:drop={dropAt === 'Files'} onclick={() => show({ kind: 'folder', path: 'Files' })}><Icon name="folder" size={15} /><span class="grow">Shared files</span></button>
+            <button type="button" class="nav press" class:on={view.kind === 'crm'} onclick={() => go('crm:')}><Icon name="briefcase" size={15} /><span class="grow">CRM</span></button>
 
             {#if checklists.length}
               <div class="sec"><h3 class="label">Checklists</h3></div>
@@ -336,7 +345,7 @@
     {/if}
 
     <main class="main">
-      <div class="inner {view.kind}">
+      <div class="inner {view.kind}" class:one={!!view.path}>
         {#if err}<p class="err banner" role="alert"><Icon name="alert" size={15} />{err}<button type="button" class="btn sm press" onclick={loadAll}>Try again</button></p>{/if}
         {#if view.kind === 'note'}
           {#key `${view.path}|${!!view.raw}`}
@@ -357,6 +366,9 @@
           {#key view.path}<DbView path={view.path} onopen={(p, ed) => go(p, ed)} ongone={gone} onbase={async (p) => { await loadAll(); show({ kind: 'base', path: p }); }} {ask} />{/key}
         {:else if view.kind === 'base'}
           {#key view.path}<BaseView path={view.path} onopen={(p, ed) => go(p, ed)} ontag={tag} ongone={gone} {ask} />{/key}
+        {:else if view.kind === 'crm'}
+          {#if view.path}{#key view.path}<CrmRecord path={view.path} today={isoDay(new Date(now))} ready={loaded} onopen={(p) => go(p)} onchange={loadAll} />{/key}
+          {:else}<Crm today={isoDay(new Date(now))} ready={loaded} onopen={(p) => go(p)} onchange={loadAll} />{/if}
         {:else}
           <section class="hm nview">
             <form class="cap" onsubmit={captureIt}>
@@ -453,7 +465,8 @@
   .main { flex: 1; min-width: 0; overflow-y: auto; scrollbar-gutter: stable; }
   .inner { max-width: 860px; margin: 0 auto; padding: 16px var(--pad) 96px; }
   .inner.note, .inner.file { max-width: 780px; }
-  .inner.db { max-width: 1320px; }
+  .inner.db, .inner.crm { max-width: 1320px; }
+  .inner.crm.one { max-width: 780px; }
   .inner.base { max-width: 1680px; }
   .sr-box { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 10px; margin: 12px 10px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); transition: border-color 140ms ease-out, box-shadow 140ms ease-out; }
   .sr-box:focus-within { border-color: color-mix(in srgb, var(--live) 70%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 18%, transparent); }

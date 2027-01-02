@@ -1,0 +1,51 @@
+filters:
+  and:
+    - 'type == "follow-up"'
+    - '!file.name.startsWith("_")'
+properties:
+  file.name:
+    displayName: Name
+  about:
+    displayName: About
+  due:
+    displayName: Due
+  status:
+    displayName: Status
+views:
+  - type: table
+    name: Open
+    filters:
+      and:
+        - 'status != "done"'
+    order:
+      - file.name
+      - about
+      - due
+    sort:
+      - property: due
+        direction: ASC
+  - type: table
+    name: Due now
+    filters:
+      and:
+        - 'status != "done"'
+        - 'if(due, due < today() + "1d", false)'
+    order:
+      - file.name
+      - about
+      - due
+    sort:
+      - property: due
+        direction: ASC
+  - type: table
+    name: Done
+    filters:
+      and:
+        - 'status == "done"'
+    order:
+      - file.name
+      - about
+      - due
+    sort:
+      - property: due
+        direction: DESC
