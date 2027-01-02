@@ -70,6 +70,18 @@ var (
 	procEndMenu         = user32.NewProc("EndMenu")
 )
 
+// moveMouse moves the pointer on the main screen as a hand does: the move waits in one line with the clicks.
+func moveMouse(x, y int32, mon box4) {
+	in := struct {
+		kind, _     uint32
+		x, y        int32
+		data, flags uint32
+		time, _     uint32
+		extra       uintptr
+	}{x: ((x-mon.l)*65536 + 32768) / (mon.r - mon.l), y: ((y-mon.t)*65536 + 32768) / (mon.b - mon.t), flags: 0x8001} // MOVE, ABSOLUTE
+	procSendInput.Call(1, uintptr(unsafe.Pointer(&in)), unsafe.Sizeof(in))
+}
+
 // press is a click as a hand makes it: the button is down for a moment.
 func press(down, up uint32) {
 	sendMouse(down, 0)

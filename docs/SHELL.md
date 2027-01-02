@@ -275,7 +275,8 @@ Everything is quick, with one small bounce when something opens and none when it
 - Panels are made ahead, in small steps while nothing else happens, and kept when they close. Nothing waits for letters or
   pictures: what isn't drawn in 10 ms comes a moment later, into a panel that moves already. What the pointer can reach first is made
   first, and the shape of the window that takes the pointer is cut out ahead too: that alone took as long as the rest.
-- The first frame shows something: a fade starts at a quarter (`FadeHead`), and what comes over the screen's edge looks in a little.
+- The first frame shows something: a fade starts at a quarter (`FadeHead`), and what comes over the screen's edge sets off a third of its size from its place.
+- What sinks gives up the pointer only when what comes in its place has it: a click while the small form grows is never lost between the two.
 - Windows draws the previews of windows itself, over the glass, so they can't grow with a panel. The app's icon does, and the
   preview fades in over it when no part of the panel is a pixel off its place any more, or has faded in where animation effects are off.
   It goes before the panel does. A preview fills its tile: what doesn't fit is cut off, at the bottom or at both sides. Windows can't round
@@ -365,7 +366,7 @@ this PC's own setting back at the end, however it ends. If it is killed, the nex
 exits with 1 when one is over or couldn't be tested. `frames`, `-shot` and `-tour` need an unlocked screen that is on, and so
 do the full-screen part of `styles`, its look at the taskbar and at the edges of B's tabs: on a locked PC they fail and say why. `idle` and `frames` also fail when the shell isn't
 on the screen, behind a full-screen app for example. `styles` covers the screen for a second or two for each style. How soon a panel shows and rests is read from the screen itself, over a still picture. Where Direct3D has no graphics card at all, as on most
-virtual machines, `frames` compares how evenly and how soon the frames come with a plain window there instead, and says so (`relative`). `-slow` stops
+virtual machines, `frames` compares how evenly and how soon the frames come with a plain window there instead, measured before and after the shell, and says so (`relative`). `-slow` stops
 the shell's process for 3 of every 4 ms. It says how a slow processor does. Windows' compositor and the graphics card run at
 full speed, so it says nothing about a weak graphics card. The numbers are of the shell with made-up content, for `frames` as much as
 a PC in use has: 26 notifications, 12 windows and 12 pinned apps. In

@@ -360,18 +360,26 @@ func TestSpringOnScreen(t *testing.T) {
 			t.Errorf("it should rest after %v; at %v the dock is at %d, its place is %d", up.Round(time.Millisecond), (up + 60*time.Millisecond).Round(time.Millisecond), early, rest)
 		}
 
-		// It goes: the last that is seen of it is at the edge, not half way.
-		s.Hide(true)
-		last := rest
+		// It goes: the last that is seen of it is at the edge, not half way. On a slow PC a look takes as long as half of the way: then it has to be
+		// where its spring can have brought it since the look before.
+		var goes core.Spring
+		s.wait(func() { s.hide(true); goes = s.surfaces["dock"].st.top.pos.y })
+		last, lastAt, goneAt := rest, clock(), clock()
 		for from := time.Now(); time.Since(from) < 3*time.Second; time.Sleep(4 * time.Millisecond) {
+			began := clock()
 			y := top()
+			goneAt = clock()
 			if y < 0 {
 				break
 			}
-			last = y
+			last, lastAt = y, began
 		}
-		if h := int(at.b - at.t); h-last > h/3 {
-			t.Errorf("the dock vanishes with its top %d px above the screen's edge, of %d", h-last, h-rest)
+		h := int(at.b - at.t)
+		blind := goneAt - lastAt + refreshPeriod()
+		if left := leftAfter(goes, float64(last-rest), blind, float64(h-rest)); h-last > h/3 && left > float64(h)/3 {
+			t.Errorf("the dock vanishes with its top %d px above the screen's edge, of %d; %v later %.0f px of it should still be seen", h-last, h-rest, blind, left)
+		} else if h-last > h/3 {
+			t.Logf("nobody looked for %v, in which the dock went from %d px above the edge to %.0f", blind, h-last, left)
 		}
 	})
 }

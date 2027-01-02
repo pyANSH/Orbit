@@ -312,17 +312,17 @@ func TestLook(t *testing.T) {
 		savePNG(t, dir+`\win_`+id+`.png`, grabWindow(h, rel))
 	}
 	// Windows' own picture of each window, put over the wallpaper.
-	var on []thumb
+	var on []uintptr
 	for _, id := range []string{"dock", "launcher"} {
-		th, ok := newThumb(h, hs[id])
-		if ok && th.place(box4{0, 0, at.r - at.l - 1, at.b - at.t}, 0, 255) {
+		th, ok := registerThumb(h, hs[id])
+		if ok && placeThumb(th, box4{0, 0, at.r - at.l - 1, at.b - at.t}, 0, 255) {
 			on = append(on, th)
 		}
 	}
 	time.Sleep(200 * time.Millisecond)
 	savePNG(t, dir+`\both.png`, grabWindow(h, rel))
 	for _, th := range on {
-		th.free()
+		freeThumb(th)
 	}
 	t.Logf("report %+v", s.Stats())
 }

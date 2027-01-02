@@ -125,24 +125,31 @@ func TestFlyApp(t *testing.T) {
 func TestJudged(t *testing.T) {
 	const ms = time.Millisecond
 	// As GitHub's desktop was on 2 January 2027.
-	shell := core.Report{Device: "software", AnimFor: 10 * time.Second, AnimCPU: 2, Frames: 474, Missed: 26, FrameP95: 32 * ms, Opens: 15, OpenFirst: 50 * ms, OpenP95: 60 * ms, RestP95: 220 * ms, PrivateBytes: 64 << 20}
-	alone := &plain{missed: 24, p95: 30 * ms, first: 45 * ms, frame: 16 * ms}
+	shell := core.Report{Device: "software", AnimFor: 10 * time.Second, AnimCPU: 2, Frames: 600, Missed: 26, FrameP95: 32 * ms, Opens: 15, OpenFirst: 63 * ms, OpenP95: 81 * ms, RestP95: 220 * ms, PrivateBytes: 64 << 20}
+	alone := &plain{missed: 24, p95: 30 * ms, first: 62 * ms, worst: 78 * ms, frame: 16 * ms, frames: 600}
 	with := func(f func(*core.Report)) core.Report { r := shell; f(&r); return r }
+	panel := func(each ...time.Duration) []panelFirsts {
+		return []panelFirsts{{"good", []time.Duration{62 * ms, 64 * ms, 63 * ms}}, {"side", each}}
+	}
+	good := panel(61*ms, 63*ms, 78*ms, 81*ms, 64*ms)
+	// Of 600 frames and 600 chance makes 4.06 points at 24 %.
 	for name, c := range map[string]struct {
 		r    core.Report
 		p    *plain
+		o    []panelFirsts
 		says []string // a part of each line, nil: nothing is over
 	}{
-		"as good as the plain window":  {shell, alone, nil},
-		"at the limits":                {with(func(r *core.Report) { r.Missed, r.FrameP95, r.OpenFirst, r.OpenP95 = 29, 46*ms, 77*ms, 77*ms }), alone, nil},
-		"too many missing":             {with(func(r *core.Report) { r.Missed = 29.1 }), alone, []string{"are missing"}},
-		"one frame and more too late":  {with(func(r *core.Report) { r.FrameP95 = 47 * ms }), alone, []string{"frame interval"}},
-		"the very first one late":      {with(func(r *core.Report) { r.OpenFirst = 78 * ms }), alone, []string{"an opening shows"}},
-		"the others late":              {with(func(r *core.Report) { r.OpenP95 = 78 * ms }), alone, []string{"an opening shows"}},
-		"processor, memory and rest":   {with(func(r *core.Report) { r.AnimCPU, r.PrivateBytes, r.RestP95 = 11, 81<<20, 451*ms }), alone, []string{"private memory", "CPU while animating", "rests after"}},
-		"a plain window without a bar": {with(func(r *core.Report) { r.RestP95 = 451 * ms }), &plain{missed: 90, p95: time.Second, first: time.Second, frame: 16 * ms}, []string{"rests after"}},
+		"as good as the plain window":  {shell, alone, good, nil},
+		"at the limits":                {with(func(r *core.Report) { r.Missed, r.FrameP95 = 33, 46*ms }), alone, panel(110*ms, 110*ms, 142*ms), nil},
+		"too many missing":             {with(func(r *core.Report) { r.Missed = 33.1 }), alone, good, []string{"are missing"}},
+		"one frame and more too late":  {with(func(r *core.Report) { r.FrameP95 = 47 * ms }), alone, good, []string{"frame interval"}},
+		"C's rail, late every time":    {shell, alone, panel(141*ms, 126*ms, 142*ms, 140*ms, 139*ms), []string{"side shows after 140 ms as a rule"}},
+		"late once, by little":         {shell, alone, panel(62*ms, 109*ms, 64*ms, 142*ms, 63*ms), nil},
+		"late once, by much":           {shell, alone, panel(62*ms, 64*ms, 143*ms, 61*ms, 63*ms), []string{"side shows after 143 ms once"}},
+		"processor, memory and rest":   {with(func(r *core.Report) { r.AnimCPU, r.PrivateBytes, r.RestP95 = 11, 81<<20, 451*ms }), alone, good, []string{"private memory", "CPU while animating", "rests after"}},
+		"a plain window without a bar": {with(func(r *core.Report) { r.RestP95 = 451 * ms }), &plain{missed: 90, p95: time.Second, first: time.Second, worst: time.Second, frame: 16 * ms, frames: 600}, good, []string{"rests after"}},
 	} {
-		over, err := judged(true, c.r, c.p)
+		over, err := judged(true, c.r, c.p, c.o)
 		if err != nil || len(over) != len(c.says) {
 			t.Errorf("%s: %q, %v", name, over, err)
 			continue
@@ -153,17 +160,34 @@ func TestJudged(t *testing.T) {
 			}
 		}
 	}
+	// C's rail as it was in the second run, with the worst plain window of that day.
+	day := alone.worse(plain{missed: 31.6, p95: 32 * ms, first: 78 * ms, worst: 108 * ms, frame: 16 * ms, frames: 590})
+	for _, each := range [][]time.Duration{{141 * ms, 126 * ms, 157 * ms, 156 * ms, 142 * ms}, {125 * ms, 141 * ms, 155 * ms, 173 * ms, 141 * ms}} {
+		if over, _ := judged(true, shell, &day, panel(each...)); len(over) == 0 {
+			t.Errorf("%v passes", each)
+		}
+	}
 	// A graphics card: core.Over's word, whatever a plain window did.
 	for _, p := range []*plain{nil, alone} {
-		if over, err := judged(false, shell, p); err != nil || !slices.Equal(over, core.Over(shell)) || len(over) != 3 {
+		if over, err := judged(false, shell, p, panel(time.Second)); err != nil || !slices.Equal(over, core.Over(shell)) || len(over) != 4 {
 			t.Errorf("%q, %v", over, err)
 		}
 	}
 	// Nothing to compare with is no pass.
-	for _, p := range []*plain{nil, {}, {missed: 24, p95: 30 * ms, first: 45 * ms}, {p95: 30 * ms, frame: 16 * ms}} {
-		if _, err := judged(true, shell, p); err == nil {
+	for _, p := range []*plain{nil, {}, {missed: 24, p95: 30 * ms, first: 45 * ms, worst: 50 * ms, frames: 9}, {p95: 30 * ms, frame: 16 * ms}, {p95: 30 * ms, first: 45 * ms, worst: 50 * ms, frame: 16 * ms}} {
+		if _, err := judged(true, shell, p, good); err == nil {
 			t.Errorf("judged by %+v", p)
 		}
+	}
+}
+
+func TestWorse(t *testing.T) {
+	a, b := plain{missed: 24, p95: 32, first: 60, worst: 90, frame: 16, frames: 600}, plain{missed: 30, p95: 31, first: 62, worst: 80, frame: 16, frames: 590}
+	if want := (plain{missed: 30, p95: 32, first: 62, worst: 90, frame: 16, frames: 590}); a.worse(b) != want || b.worse(a) != want {
+		t.Errorf("%+v", a.worse(b))
+	}
+	if few, many := byChance(25, 100, 100), byChance(25, 10000, 10000); few < 10 || few > 10.2 || many < 1 || many > 1.02 || byChance(0, 600, 600) != 0 {
+		t.Errorf("%v of few frames, %v of many", few, many)
 	}
 }
 

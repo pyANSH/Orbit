@@ -66,6 +66,36 @@ func openingOver(it core.ActJSON, hz float64, software bool) (over []string) {
 	return over
 }
 
+// leftAfter is how much is still to be seen of something that sinks by a spring and shows high px at rest, a while after it was seen off px down.
+func leftAfter(s core.Spring, off float64, while time.Duration, high float64) float64 {
+	at := time.Duration(0)
+	for v := s.From; v-s.From < off && at < s.Settle(1); at += time.Millisecond {
+		v, _ = s.At(at)
+	}
+	v, _ := s.At(at + while)
+	return max(0, high-(v-s.From))
+}
+
+func TestLeftAfter(t *testing.T) {
+	s := core.FeelClose.Spring(700, 800)
+	for _, c := range []struct {
+		off      float64
+		while    time.Duration
+		min, max float64
+	}{
+		{0, 0, 76, 77},                         // it hasn't moved
+		{41, 0, 30, 36},                        // as it was seen
+		{41, 17 * time.Millisecond, 10, 25.6},  // a quick look later
+		{41, 100 * time.Millisecond, 0, 0},     // a slow one: it is gone
+		{0, 10 * time.Millisecond, 60, 77},     // vanished as it set off: a jump
+		{5, 17 * time.Millisecond, 25.7, 72.1}, // and here
+	} {
+		if got := leftAfter(s, c.off, c.while, 77); got < c.min || got > c.max {
+			t.Errorf("%v px down, %v later: %.1f px left", c.off, c.while, got)
+		}
+	}
+}
+
 func TestOpeningOver(t *testing.T) {
 	good := core.ActJSON{First: 30, Rest: 320, Whole: 330, Stall: 2, Frames: 18, Missed: 2, Gap: 30}
 	with := func(f func(*core.ActJSON)) core.ActJSON { it := good; f(&it); return it }

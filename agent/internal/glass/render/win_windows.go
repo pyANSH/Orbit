@@ -212,6 +212,9 @@ func shapeWindow(h uintptr, rs []box4) {
 		procShowWindow.Call(h, 0)
 		return
 	}
+	if b, old := bounds(rs), windowRect(h); (b.l != old.l || b.t != old.t) && windows.IsWindowVisible(windows.HWND(h)) {
+		procSetWindowRgn.Call(h, 0, 0) // moved, its old shape would be off its place for a moment, and a click there would be lost
+	}
 	cutWindow(h, rs)
 	procShowWindow.Call(h, 4) // SW_SHOWNOACTIVATE
 }
@@ -436,28 +439,20 @@ func fullSpeed() bool {
 
 // ---- window previews -----------------------------------------------------------------------------------
 
-type thumb struct {
-	h    uintptr // HTHUMBNAIL
-	hwnd uintptr
-	born time.Duration // when it began to fade in
-	at   box4          // what it was put into
-}
-
 // thumbProps is DWM_THUMBNAIL_PROPERTIES, which dwmapi.h packs without gaps: flags, two rects, the opacity in one
 // byte, visible, client area only.
 type thumbProps [45]byte
 
-func newThumb(on, of uintptr) (thumb, bool) {
-	var h uintptr
-	hr, _, _ := procDwmRegisterThumbnail.Call(on, of, uintptr(unsafe.Pointer(&h)))
-	return thumb{h: h, hwnd: of}, int32(hr) >= 0 && h != 0
+func registerThumb(on, of uintptr) (h uintptr, ok bool) {
+	p := new(uintptr)
+	hr, _, _ := procDwmRegisterThumbnail.Call(on, of, uintptr(unsafe.Pointer(p)))
+	return *p, int32(hr) >= 0 && *p != 0
 }
 
-// place fills r with the preview, but for a margin on each side; false: the window has no picture.
-func (t *thumb) place(r box4, margin int32, opacity uint8) bool {
-	t.at = r
+// placeThumb fills r with the preview, but for a margin on each side; false: the window has no picture.
+func placeThumb(h uintptr, r box4, margin int32, opacity uint8) bool {
 	var size struct{ w, h int32 }
-	if hr, _, _ := procDwmQueryThumbSize.Call(t.h, uintptr(unsafe.Pointer(&size))); int32(hr) < 0 || size.w <= 0 || size.h <= 0 {
+	if hr, _, _ := procDwmQueryThumbSize.Call(h, uintptr(unsafe.Pointer(&size))); int32(hr) < 0 || size.w <= 0 || size.h <= 0 {
 		return false
 	}
 	to := box4{r.l + margin, r.t + margin, r.r - margin, r.b - margin}
@@ -467,11 +462,11 @@ func (t *thumb) place(r box4, margin int32, opacity uint8) bool {
 		binary.LittleEndian.PutUint32(p[i*4:], uint32(v))
 	}
 	p[36], p[37] = opacity, 1
-	hr, _, _ := procDwmUpdateThumbnail.Call(t.h, uintptr(unsafe.Pointer(&p)))
+	hr, _, _ := procDwmUpdateThumbnail.Call(h, uintptr(unsafe.Pointer(&p)))
 	return int32(hr) >= 0
 }
 
-func (t thumb) free() { procDwmUnregisterThumb.Call(t.h) }
+func freeThumb(h uintptr) { procDwmUnregisterThumb.Call(h) }
 
 var (
 	procSetThreadPriority    = kernel32.NewProc("SetThreadPriority")

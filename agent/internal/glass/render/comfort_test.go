@@ -304,3 +304,71 @@ func TestMayFly(t *testing.T) {
 		}
 	}
 }
+
+// A click while the small form grows belongs to what stands at its place by then, never to what has just sunk.
+func TestFrontmost(t *testing.T) {
+	pill, bar, panel := []box4{{100, 0, 300, 40}}, []box4{{20, 0, 500, 50}}, []box4{{0, 0, 400, 400}}
+	for _, c := range []struct {
+		name string
+		all  []layer
+		want int
+	}{
+		{"nothing there", nil, -1},
+		{"beside it", []layer{{takes: []box4{{300, 0, 400, 40}}}}, -1},
+		{"the small form at rest", []layer{{takes: pill}}, 0},
+		{"it sank, the whole one is there", []layer{{takes: pill, sunk: true, order: 9}, {takes: bar}}, 1},
+		{"the other way round in the list", []layer{{takes: bar}, {takes: pill, sunk: true, order: 9}}, 0},
+		{"it sank for nothing", []layer{{takes: pill, sunk: true}}, -1},
+		{"a panel over the bar", []layer{{takes: panel, order: 5}, {takes: bar, order: 1}}, 0},
+		{"of the same order the later one", []layer{{takes: panel, born: 2}, {takes: bar, born: 1}}, 0},
+		{"one that stepped aside comes last", []layer{{takes: panel, order: 5, aside: true}, {takes: bar, order: 1}}, 1},
+		{"also when it comes later in the list", []layer{{takes: bar, order: 1}, {takes: panel, order: 5, aside: true}}, 0},
+		{"alone it has the point", []layer{{takes: panel, aside: true}}, 0},
+	} {
+		if got := frontmost(c.all, 200, 20); got != c.want {
+			t.Errorf("%s: %d, not %d", c.name, got, c.want)
+		}
+	}
+}
+
+func TestCarried(t *testing.T) {
+	pack := func(x, y int16) uint32 { return uint32(uint16(x)) | uint32(uint16(y))<<16 }
+	pill, bar := box4{100, 8, 300, 40}, box4{20, 0, 500, 50}
+	for _, c := range []struct {
+		from, to box4
+		at, want uint32
+	}{
+		{pill, bar, pack(5, 6), pack(85, 14)},
+		{bar, pill, pack(85, 14), pack(5, 6)},
+		{bar, pill, pack(10, 2), pack(-70, -6)},
+		{box4{-1920, 0, -1000, 40}, box4{-1900, 10, -1000, 40}, pack(-3, 20), pack(-23, 10)},
+	} {
+		if got := carried(c.at, c.from, c.to); got != c.want {
+			t.Errorf("%v to %v: %#x becomes %#x, not %#x", c.from, c.to, c.at, got, c.want)
+		}
+	}
+}
+
+// What comes over the screen's edge shows in its first frame, and where the user looks: its middle is on the screen.
+func TestSlidesFrom(t *testing.T) {
+	sc := core.Screen{W: 1920, H: 1080}
+	for name, c := range map[string]struct {
+		r      core.Rect
+		dx, dy float64
+	}{
+		"rail": {core.Rect{X: 12, Y: 300, W: 63, H: 480}, -21, 0},
+		"side": {core.Rect{X: 1528, Y: 12, W: 380, H: 1056}, 380.0 / 3, 0},
+		"dock": {core.Rect{X: 700, Y: 1005, W: 520, H: 63}, 0, 21},
+		"bar":  {core.Rect{X: 12, Y: 8, W: 600, H: 42}, 0, -14},
+	} {
+		dx, dy := slidesFrom(c.r, sc)
+		if dx != c.dx || dy != c.dy {
+			t.Errorf("%s sets off %v, %v from its place, not %v, %v", name, dx, dy, c.dx, c.dy)
+		}
+		from := c.r
+		from.X, from.Y = from.X+dx, from.Y+dy
+		if seen := overlap(from, core.Rect{W: sc.W, H: sc.H}); seen.W*seen.H < c.r.W*c.r.H*0.6 {
+			t.Errorf("%s: only %v of it shows first", name, seen)
+		}
+	}
+}

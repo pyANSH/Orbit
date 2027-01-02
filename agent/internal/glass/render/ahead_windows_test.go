@@ -160,6 +160,36 @@ func ownsPoint(x, y int32) bool {
 	return pid == windows.GetCurrentProcessId()
 }
 
+// whose says which window of the shell has a point, on the shell's thread.
+func whose(s *Shell, x, y int32) string {
+	h, _, _ := procWindowFromPoint.Call(uintptr(uint32(x)) | uintptr(uint32(y))<<32)
+	for id, f := range s.surfaces {
+		if f.input == h {
+			return fmt.Sprintf("%s (sunk %v)", id, f.gone != 0)
+		}
+	}
+	for _, e := range s.edges {
+		if e.hwnd == h {
+			return "the edge " + e.Edge.Edge
+		}
+	}
+	if h == s.eat {
+		return "the window that takes a second click"
+	}
+	return "no surface"
+}
+
+// ownerOf says the same from any thread, and only whether it is the shell's.
+func ownerOf(x, y int32) (who string) {
+	h, _, _ := procWindowFromPoint.Call(uintptr(uint32(x)) | uintptr(uint32(y))<<32)
+	var pid uint32
+	windows.GetWindowThreadProcessId(windows.HWND(h), &pid)
+	if who = fmt.Sprintf("window %#x", h); pid == windows.GetCurrentProcessId() {
+		who += ", ours"
+	}
+	return who
+}
+
 // The small form stands there. The pointer on it makes it grow at once with nothing left to draw, under the pointer is the same as
 // before, and a click there acts once. A moment after the pointer has left it is small again.
 func TestSmallLive(t *testing.T) {
@@ -212,7 +242,10 @@ func TestSmallLive(t *testing.T) {
 				time.Sleep(core.FadeClose + 60*time.Millisecond)
 			}
 			for i, key := range keys {
-				for _, how := range []string{"at once", "a moment later"} {
+				for _, how := range []string{"at once", "a moment later", "0 ms later", "30 ms later", "60 ms later", "120 ms later", "200 ms later"} {
+					var after time.Duration
+					n, _ := fmt.Sscanf(how, "%d ms", &after)
+					timed := n == 1 // whatever the growth has come to by then
 					// Not across the end of a minute: the clock is drawn anew then, a little after it.
 					now := time.Now()
 					if end := now.Truncate(time.Minute).Add(time.Minute); end.Sub(now) < time.Second {
@@ -231,8 +264,13 @@ func TestSmallLive(t *testing.T) {
 						s.do(func() { close(busy); <-free })
 						<-busy
 					}
-					point(x, y)
-					if how != "at once" {
+					if timed { // as from a hand, in one stream with the press
+						moveMouse(x, y, mon)
+						time.Sleep(after * time.Millisecond)
+					} else {
+						point(x, y)
+					}
+					if how == "a moment later" {
 						eventually(t, "it grows", is(c.whole))
 						s.wait(func() {
 							for k := range s.i.cache {
@@ -250,7 +288,7 @@ func TestSmallLive(t *testing.T) {
 							}
 						})
 					}
-					ours, clicked := ownsPoint(x, y), clock()
+					ours, clicked := ownerOf(x, y), clock()
 					sendMouse(0x2, 0)
 					sendMouse(0x4, 0)
 					close(free)
@@ -261,7 +299,10 @@ func TestSmallLive(t *testing.T) {
 						want = [2]int{1, 0}
 					}
 					done := func() bool {
-						s.wait(func() { open = slices.Clone(s.desk.Open) })
+						s.wait(func() {
+							// The preview of what the pointer rests on is not the click's.
+							open = slices.DeleteFunc(slices.Clone(s.desk.Open), func(p string) bool { return p == core.PanelFly })
+						})
 						return app && acts() != before || !app && len(open) != 0
 					}
 					for !done() && clock()-clicked < 2*time.Second {
@@ -276,16 +317,16 @@ func TestSmallLive(t *testing.T) {
 						var p struct{ x, y int32 }
 						procGetCursorPos.Call(uintptr(unsafe.Pointer(&p)))
 						s.wait(func() {
-							t.Errorf("a click on %s %s: %d actions, open %v; the pointer is %d, %d px off; the place was ours before the click %v, after it %v; "+
+							t.Errorf("a click on %s %s: %d actions, open %v; the pointer is %d, %d px off; the place was of %s before the click, after it of %s, and the window below got %d presses; "+
 								"grown %v, the press came %v, on %q, over %v, press %v",
-								key, how, n, open, p.x-x, p.y-y, ours, ownsPoint(x, y), s.desk.Called, s.pressAt >= clicked, s.on, s.hover, s.press)
+								key, how, n, open, p.x-x, p.y-y, ours, whose(s, x, y), u.downs.Load(), s.desk.Called, s.pressAt >= clicked, s.on, s.hover, s.press)
 						})
 					}
 					if u.downs.Load() != 0 {
 						t.Errorf("a click on %s goes to the window below", key)
 						u.downs.Store(0)
 					}
-					if i > 0 || how == "at once" {
+					if i > 0 || how != "a moment later" {
 						shrink()
 						continue
 					}
@@ -861,8 +902,8 @@ func TestPeep(t *testing.T) {
 	s.wait(func() {
 		s.toggle(core.PanelSide)
 		side := s.surfaces[core.PanelSide]
-		if x, end := side.st.top.pos.x.From, s.px(s.env.screen().W); x > end-1 {
-			t.Errorf("it starts at %v of %v", x, end)
+		if x, end := side.st.top.pos.x.From, s.px(s.env.screen().W); x > end-s.px(side.R.W)/2 {
+			t.Errorf("it starts at %v of %v, less than half of it shows", x, end)
 		}
 	})
 }
@@ -961,6 +1002,12 @@ func previewsFollow(t *testing.T, noMotion bool) {
 			if f.gone == 0 || len(f.thumbs) != 0 {
 				t.Errorf("it closes with %d previews", len(f.thumbs))
 			}
+		})
+		eventually(t, "Windows has let go of the previews", func() bool {
+			v := s.pictures
+			v.mu.Lock()
+			defer v.mu.Unlock()
+			return len(v.list.all) == 0
 		})
 		time.Sleep(600 * time.Millisecond)
 	}
@@ -1167,7 +1214,7 @@ func TestHubWholeInTime(t *testing.T) {
 	slices.Sort(took)
 	t.Logf("whole after %v", took)
 	// Until Windows was told of the last picture is the shell's part; from then until it is on the screen is Windows'.
-	var told []time.Duration
+	var told, stalls []time.Duration
 	r := s.Perf()
 	for _, it := range r.Interactions {
 		if it.Kind == "open" && it.What == core.PanelHub {
@@ -1177,10 +1224,11 @@ func TestHubWholeInTime(t *testing.T) {
 				whole = math.Inf(1)
 			}
 			told = append(told, time.Duration(min(whole, 1e6)*float64(time.Millisecond)))
-			if every := 1000 / max(r.Around.Hz, 1); it.Stall > every {
-				t.Logf("the shell's thread was busy for %.1f ms of it, longer than a refresh", it.Stall)
-			}
+			stalls = append(stalls, time.Duration(it.Stall*float64(time.Millisecond)))
 		}
+	}
+	if most := core.Percentile(stalls, 50); most > core.StallOver {
+		t.Errorf("the shell's thread was busy for %v at once, at most %v: Windows' work on the previews is another thread's", stalls, core.StallOver)
 	}
 	if drawnInSoftware(t, "when the pictures are on the screen. When the shell has handed over the last of them is") {
 		slices.Sort(told)

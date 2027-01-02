@@ -45,7 +45,11 @@ func TestRecordOfOpening(t *testing.T) {
 	if open == nil || shut == nil {
 		t.Fatalf("in the record: %+v", r.Interactions)
 	}
-	if open.First <= 0 || open.First > 100 || open.Rest < 150 || open.Rest > 450 || open.Whole < open.Rest || open.Frames < 10 || open.By != "agent" {
+	drew := 10
+	if drawnInSoftware(t, "how many of the opening's frames Windows drew. That all are counted, drawn or missing, is") {
+		drew = 1
+	}
+	if open.First <= 0 || open.First > 100 || open.Rest < 150 || open.Rest > 450 || open.Whole < open.Rest || open.Frames < drew || open.Frames+open.Missed < 10 || open.By != "agent" {
 		t.Errorf("opened: %+v", open)
 	}
 	// The frames it counts are the display's: as many as there is time for between the first and the last.
@@ -120,22 +124,32 @@ func TestCountsHere(t *testing.T) {
 // Every stop of the thread is booked, on what it was busy with.
 func TestRecordOfStall(t *testing.T) {
 	s, h := openReal(t, core.Settings{Style: core.Float}, quietDemo())
-	draw := s.opt.Scene
+	// Only the turn that hears of the battery stops. The panels that are made ahead ask for scenes too, and the record keeps the 20 longest stops.
+	eventually(t, "all is made ahead", func() (ok bool) {
+		s.wait(func() { ok = !s.warmed.IsZero() && s.alarms.at[timerWarm] == 0 })
+		return ok
+	})
+	draw, slept := s.opt.Scene, false
 	s.wait(func() {
 		s.opt.Scene = func(a core.Settings, b core.Screen, c core.State, d core.UI) core.Frame {
-			time.Sleep(60 * time.Millisecond)
+			if !slept && c.Battery != nil && c.Battery.Percent == 7 {
+				slept = true
+				time.Sleep(200 * time.Millisecond)
+			}
 			return draw(a, b, c, d)
 		}
 	})
 	h.change(func(st *core.State) { st.Battery = &core.Battery{Percent: 7} })
-	eventually(t, "the stall", func() bool {
-		for _, x := range s.Perf().Stalls {
-			if x.Phase == "scene" && x.Turn == "state" && x.Took >= 60 && x.CPU < 50 {
-				return true
-			}
-		}
-		return false
+	var stalls []core.StallJSON
+	eventually(t, "200 ms of the scene, in a turn for the state", func() bool {
+		stalls = s.Perf().Stalls
+		return slices.ContainsFunc(stalls, func(x core.StallJSON) bool {
+			return x.Phase == "scene" && x.Turn == "state" && x.Took >= 200 && x.CPU < 150
+		})
 	})
+	if t.Failed() {
+		t.Logf("the record has %+v", stalls)
+	}
 }
 
 // The lock that others hold is named.

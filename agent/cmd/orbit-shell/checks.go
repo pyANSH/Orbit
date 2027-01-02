@@ -443,12 +443,14 @@ type loadResult struct {
 	Missed      float64 `json:"missedPercent"` // of the display's frames, while panels open and close
 	MissBudget  float64 `json:"missedBudget,omitempty"`
 	FirstBudget float64 `json:"firstBudgetMs,omitempty"`
+	WorstBudget float64 `json:"worstBudgetMs,omitempty"`
 
 	// Where no graphics card draws the desktop the budgets of the frames are a plain window's own numbers and a little more.
-	Draws    string `json:"draws,omitempty"` // the adapter
-	Relative bool   `json:"relative,omitempty"`
-	Control  *drawn `json:"control,omitempty"` // the plain window
-	Shell    *drawn `json:"shell,omitempty"`   // what is compared with it
+	Draws    string  `json:"draws,omitempty"` // the adapter
+	Relative bool    `json:"relative,omitempty"`
+	Control  *drawn  `json:"control,omitempty"`  // the plain window, the worse of each of
+	Controls []drawn `json:"controls,omitempty"` // before the shell and after it
+	Shell    *drawn  `json:"shell,omitempty"`    // what is compared with it
 
 	Over  []string `json:"over,omitempty"`
 	Error string   `json:"error,omitempty"`
@@ -460,7 +462,12 @@ func megabytes(b uint64) float64 { return round(float64(b) / (1 << 20)) }
 type drawn struct {
 	Missed float64 `json:"missedPercent"`
 	P95    float64 `json:"frameP95ms"`
-	First  float64 `json:"firstMs"`
+	First  float64 `json:"firstMs"` // the median
+	Worst  float64 `json:"worstMs"`
+}
+
+func (c plain) drawn() drawn {
+	return drawn{round(c.missed), millis(c.p95), millis(c.first), millis(c.worst)}
 }
 
 func (r *loadResult) finish() (e error) {
@@ -542,7 +549,18 @@ func (w *worker) frames(s core.Style) error {
 	r.Device, r.CPU, r.PrivateMB, r.Handles = rep.Device, round(rep.AnimCPU), megabytes(rep.PrivateBytes), handles()
 	rep.Opens, rep.OpenFirst, rep.OpenP95, rep.RestP95 = opens.report()
 	r.Error = cmp.Or(rep.Error, w.unseen())
-	if r.Over, err = judged(software, rep, alone); err != nil {
+	if rep.Frames > 0 && software && r.Error == "" { // and once more without the shell: what else this desktop has to do isn't the same all the time
+		w.Stop()
+		after, err := w.plain(s)
+		if err != nil {
+			r.Error = err.Error()
+			return r.finish()
+		}
+		r.Controls = []drawn{alone.drawn(), after.drawn()}
+		both := alone.worse(after)
+		alone = &both
+	}
+	if r.Over, err = judged(software, rep, alone, opens.panels); err != nil {
 		r.Error = cmp.Or(r.Error, err.Error())
 	}
 	if rep.Frames == 0 || len(all) == 0 || !visible() {
@@ -551,9 +569,14 @@ func (w *worker) frames(s core.Style) error {
 	}
 	if err == nil && software {
 		r.Relative = true
-		r.Control = &drawn{round(alone.missed), millis(alone.p95), millis(alone.first)}
-		r.Shell = &drawn{round(rep.Missed), millis(rep.FrameP95), millis(max(rep.OpenFirst, rep.OpenP95))}
-		r.MissBudget, r.FrameBudget, r.FirstBudget = round(alone.mostMissed()), millis(alone.mostP95()), millis(alone.mostFirst())
+		control := alone.drawn()
+		r.Control = &control
+		r.Shell = &drawn{Missed: round(rep.Missed), P95: millis(rep.FrameP95)}
+		for _, p := range opens.panels { // the slowest panel
+			r.Shell.First = max(r.Shell.First, millis(core.Percentile(slices.Clone(p.took), 50)))
+			r.Shell.Worst = max(r.Shell.Worst, millis(core.Percentile(slices.Clone(p.took), 100)))
+		}
+		r.MissBudget, r.FrameBudget, r.FirstBudget, r.WorstBudget = round(alone.mostMissed(rep.Frames)), millis(alone.mostP95()), millis(alone.mostFirst()), millis(alone.mostWorst())
 	}
 	r.Missed = round(rep.Missed)
 	r.Frames, r.P50, r.P95, r.P99 = len(all), millis(core.Percentile(all, 50)), millis(core.Percentile(all, 95)), millis(core.Percentile(all, 99))
@@ -578,6 +601,7 @@ type opening struct {
 }
 
 type openings struct {
+	panels             []panelFirsts
 	list               []opening
 	first, every, rest []time.Duration
 }
@@ -644,6 +668,7 @@ func (w *worker) openings(s core.Style) (o openings, err error) {
 			time.Sleep(900 * time.Millisecond) // the style is back in its notch too
 		}
 		o.first = append(o.first, every[0])
+		o.panels = append(o.panels, panelFirsts{p, slices.Clone(every)})
 		o.every, o.rest = append(o.every, every...), append(o.rest, rests...)
 		it := opening{Panel: p, First: each[0], P95: millis(core.Percentile(every, 95)), Rest: millis(core.Percentile(rests, 95)), Look: millis(core.Percentile(looks, 50)), Every: each}
 		kind := "open " + p

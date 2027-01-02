@@ -66,16 +66,35 @@ func (s *Shell) message(hwnd uintptr, msg uint32, wp, lp uintptr) (uintptr, bool
 		}
 	}
 	for _, f := range s.surfaces {
-		if f.input == hwnd && f.hovers() {
+		if f.input != hwnd {
+			continue
+		}
+		if f.gone != 0 { // it was sent before the surface sank
+			if f, lp = s.heir(f, msg, lp); f == nil {
+				return 0, true
+			}
+		}
+		if f.hovers() {
 			s.atNotch(f, msg, wp, lp)
-			return 0, true
-		}
-		if f.input == hwnd {
+		} else {
 			s.mouse(f, msg, wp, lp)
-			return 0, true
 		}
+		return 0, true
 	}
 	return 0, false
+}
+
+// heir is the surface that a message for a sunk one is for now, the one under the pointer, and its lp there. nil: nobody's. That the
+// pointer left a sunk one says nothing.
+func (s *Shell) heir(sunk *surface, msg uint32, lp uintptr) (*surface, uintptr) {
+	if msg == wmMouseLeave || msg == wmCaptureChanged {
+		return nil, 0
+	}
+	f := s.surfaceUnder(s.at(sunk.input, msg, lp))
+	if f != nil && msg != wmMouseWheel && msg != wmMouseHWheel { // theirs are of the screen
+		lp = uintptr(carried(uint32(lp), windowRect(sunk.input), windowRect(f.input)))
+	}
+	return f, lp
 }
 
 func (s *Shell) control(msg uint32, wp, lp uintptr) (uintptr, bool) {
@@ -255,7 +274,7 @@ func (s *Shell) logical(x, y int32) core.Point {
 // at is where a mouse message happened; wheel messages have screen coordinates, the others the window's.
 func (s *Shell) at(hwnd uintptr, msg uint32, lp uintptr) core.Point {
 	p := struct{ x, y int32 }{int32(int16(lp)), int32(int16(lp >> 16))}
-	if msg != wmMouseWheel {
+	if msg != wmMouseWheel && msg != wmMouseHWheel { // theirs are of the screen
 		procClientToScreen.Call(hwnd, uintptr(unsafe.Pointer(&p)))
 	}
 	return s.logical(p.x, p.y)
@@ -571,22 +590,31 @@ func (s *Shell) over(p core.Point) bool { return s.windowUnder(p) != 0 }
 // windowUnder is the shell's window that has a point, 0 without one: the one in front, and one that has stepped aside only
 // where there is no other.
 func (s *Shell) windowUnder(p core.Point) uintptr {
+	if f := s.surfaceUnder(p); f != nil {
+		return f.input
+	}
 	in := s.under(p)
-	var top *surface
-	for _, f := range s.surfaces {
-		if f.gone == 0 && slices.ContainsFunc(f.blocked, in) && (top == nil || top.aside && !f.aside || top.aside == f.aside && f.Order > top.Order) {
-			top = f
-		}
-	}
-	if top != nil {
-		return top.input
-	}
 	for _, e := range s.edges {
 		if in(e.r) {
 			return e.hwnd
 		}
 	}
 	return 0
+}
+
+// surfaceUnder is the front-most surface that takes the pointer at p.
+func (s *Shell) surfaceUnder(p core.Point) *surface {
+	var all []*surface
+	var layers []layer
+	for _, f := range s.surfaces {
+		all = append(all, f)
+		layers = append(layers, layer{takes: f.blocked, order: f.Order, born: f.born, sunk: f.gone != 0, aside: f.aside})
+	}
+	x, y := pixelAt(p, s.env.scale(), s.env.area)
+	if i := frontmost(layers, x, y); i >= 0 {
+		return all[i]
+	}
+	return nil
 }
 
 // under gives the test whether a box of the screen has the point.

@@ -63,6 +63,7 @@ type Shell struct {
 	k        *compositor
 	i        *ink
 	surfaces map[string]*surface
+	sunk     []*surface          // told to go in this update: their input windows still have to be hidden
 	parked   map[string]*surface // made and out of sight: they open without being made again
 	look     core.Look           // whether this PC draws the blur in time
 	flat     bool                // the glass in use was made without the blur
@@ -114,11 +115,12 @@ type Shell struct {
 	wasIn      bool
 	wasOpen    []string // the panels, at the last update
 
-	numbers numbers
-	peek    peeker
-	peekBar box4       // where the Windows taskbar shows
-	turning sync.Mutex // who shows or hides that: one after another, and each does what is wanted by then
-	peekOn  atomic.Bool
+	numbers  numbers
+	pictures *previews // nil until there is the first one
+	peek     peeker
+	peekBar  box4       // where the Windows taskbar shows
+	turning  sync.Mutex // who shows or hides that: one after another, and each does what is wanted by then
+	peekOn   atomic.Bool
 	// returning counts the peeks that are ending: until the user's window is in front again the shell must not take the keyboard, or
 	// it would remember the taskbar as the one to give it back to.
 	returning int
@@ -188,14 +190,15 @@ type surface struct {
 	gone    time.Duration // sinking: when it can go; 0: it is here
 	faded   time.Duration // sinking: from then on nothing of it is seen, though it still moves; 0: it sinks by moving away
 	born    time.Duration
-	calm    time.Duration // something in it moves until then
-	thumbs  map[string]thumb
-	blocked []box4 // where input takes the pointer
-	rested  bool   // style D's bead came up under the pointer, as when the hub closes, or somebody clicked at the notch: it has to leave first
-	fresh   bool   // restack shows its windows
-	shape   []box4 // what its region was made of, also while it is hidden
-	aside   bool   // its input window has stepped aside for the pointer
-	spare   shaped // with its strip while input is without, and the other way round (see spareAhead)
+	calm    time.Duration    // something in it moves until then
+	thumbs  map[string]thumb // the live previews that show
+	ahead   map[string]thumb // those that are only made, while it moves
+	blocked []box4           // where input takes the pointer
+	rested  bool             // style D's bead came up under the pointer, as when the hub closes, or somebody clicked at the notch: it has to leave first
+	fresh   bool             // restack shows its windows
+	shape   []box4           // what its region was made of, also while it is hidden
+	aside   bool             // its input window has stepped aside for the pointer
+	spare   shaped           // with its strip while input is without, and the other way round (see spareAhead)
 }
 
 type edge struct {
@@ -484,6 +487,9 @@ func (s *Shell) stop(err error) {
 		s.giveBack()
 		s.uncover()
 		s.freeScene()
+		if s.pictures != nil {
+			s.pictures.close()
+		}
 		if s.hook != 0 {
 			procUnhookWinEvent.Call(s.hook)
 		}
@@ -1286,6 +1292,7 @@ func (s *Shell) update() {
 	if made := s.showEdges(f.HotEdges); added || made && in {
 		s.restack()
 	}
+	s.hideSunk()
 	s.sweepSoon()
 	s.thumbsSoon()
 	s.inkSoon()
@@ -1413,11 +1420,12 @@ func (s *Shell) openSurface(want core.Surface, playing bool) *surface {
 		top.zoomTo(1, core.FeelOpen)
 		top.fadeTo(1, core.FadeOpen)
 	default:
-		dx, dy := s.away(want.R, -peep)
+		dx, dy := slidesFrom(want.R, s.env.screen())
 		top.setZoom(1)
-		top.setOpacity(1)
-		top.setOffset(x+dx, y+dy)
+		top.setOpacity(core.FadeHead)
+		top.setOffset(x+s.px(dx), y+s.px(dy))
 		top.moveTo(x, y, core.FeelOpen)
+		top.fadeTo(1, core.FadeOpen)
 	}
 	return f
 }
@@ -1450,18 +1458,8 @@ func (s *Shell) seed(w core.Surface) float64 {
 
 // away is how far a surface has to go to be off the screen, over the nearest edge, and past px further.
 func (s *Shell) away(r core.Rect, past float64) (dx, dy float64) {
-	sc := s.env.screen()
-	l, t, rr, b := r.X+r.W, r.Y+r.H, sc.W-r.X, sc.H-r.Y
-	switch math.Min(math.Min(l, rr), math.Min(t, b)) {
-	case b:
-		return 0, s.px(b + past)
-	case t:
-		return 0, -s.px(t + past)
-	case l:
-		return -s.px(l + past), 0
-	default:
-		return s.px(rr + past), 0
-	}
+	x, y, way := overEdge(r, s.env.screen())
+	return x * s.px(way+past), y * s.px(way+past)
 }
 
 func (s *Shell) changeSurface(f *surface, want core.Surface, playing bool) {
@@ -1500,12 +1498,17 @@ func (s *Shell) changeSurface(f *surface, want core.Surface, playing bool) {
 // loosen takes away the previews whose place changed: Windows draws them, so they can't move along. They come again when
 // all stands.
 func (s *Shell) loosen(f *surface) {
+	var ids []uint64
 	for k, t := range f.thumbs {
 		if p := s.place(spot{f.ID, k}); p == nil || s.inWindow(p.r) != t.at {
-			t.free()
+			ids = append(ids, t.id)
 			delete(f.thumbs, k)
 			f.calm = max(f.calm, clock()+core.FeelMove.Spring(0, 1000).Settle(1))
 		}
+	}
+	if len(ids) > 0 {
+		defer s.pace.Enter(s.pace.Enter(core.PhaseThumbs))
+		s.picturesOf().drop(ids...)
 	}
 }
 
@@ -1519,9 +1522,7 @@ func (s *Shell) inWindow(r core.Rect) box4 {
 func (s *Shell) sink(f *surface) {
 	s.dropThumbs(f) // before anything moves: a preview is never without its panel
 	top := f.st.top
-	in := s.pace.Enter(core.PhaseWindows)
-	procShowWindow.Call(f.input, 0)
-	s.pace.Enter(in)
+	s.sunk = append(s.sunk, f)
 	f.blocked, f.aside = nil, false
 	var d time.Duration
 	f.faded = 0
@@ -1561,6 +1562,21 @@ func (s *Shell) sink(f *surface) {
 		f.st.shine(s.shined.key, 0, 0, false)
 		s.shined = spot{}
 	}
+}
+
+// hideSunk takes the pointer away from what has just sunk. Only after what comes in its place has its windows on the screen: between
+// the two a click would find the program below, and be lost.
+func (s *Shell) hideSunk() {
+	if len(s.sunk) == 0 {
+		return
+	}
+	defer s.pace.Enter(s.pace.Enter(core.PhaseWindows))
+	for _, f := range s.sunk {
+		if f.gone != 0 { // else it is back already
+			procShowWindow.Call(f.input, 0)
+		}
+	}
+	s.sunk = nil
 }
 
 // park keeps a surface that has sunk for the next time.
@@ -1806,7 +1822,6 @@ const (
 	readyIn      = 400 * time.Millisecond // of making panels before the style shows, at most: a slow PC makes the rest after it
 	warmStep     = 4 * time.Millisecond   // between two of its steps: what the user does comes first
 	warmAgain    = 20 * time.Second       // what is made ahead is brought up to date at most this often
-	peep         = 12                     // logical px of what comes over the screen's edge show at once, or its first frame would show nothing
 )
 
 // appBar registers with Explorer, which says then when an app goes full screen. It reserves nothing: no style takes
@@ -1901,6 +1916,9 @@ func (s *Shell) thumbsSoon() {
 		}
 		if need {
 			next = min(next, f.rests())
+			if f.rests() > clock() {
+				s.makeAhead(f)
+			}
 		}
 	}
 	s.pace.thumbs = next != math.MaxInt64
@@ -1909,22 +1927,24 @@ func (s *Shell) thumbsSoon() {
 	}
 }
 
+// showThumbs shows the previews of all that stands. What Windows has to do for that is done by another thread (previews).
 func (s *Shell) showThumbs() {
 	defer s.pace.Enter(s.pace.Enter(core.PhaseThumbs))
 	now, again := clock(), false
-	defer func() { s.pace.thumbs = again }()
 	for _, f := range s.surfaces {
 		if f.gone != 0 {
 			continue
 		}
 		if f.rests() > now {
-			s.dropThumbs(f)
-			for _, p := range f.places {
-				again = again || p.Node.Kind == core.Thumb && p.Node.HWND != 0
+			if len(f.thumbs) > 0 {
+				s.dropThumbs(f)
 			}
+			s.makeAhead(f)
+			again = again || len(f.ahead) > 0
 			continue
 		}
 		want := map[string]bool{}
+		var ids []uint64
 		for _, p := range f.places {
 			n := p.Node
 			if n.Kind != core.Thumb || n.HWND == 0 || overlap(p.r, p.seen) != p.r {
@@ -1932,56 +1952,42 @@ func (s *Shell) showThumbs() {
 			}
 			t, ok := f.thumbs[p.Key]
 			if ok && t.hwnd != n.HWND {
-				t.free()
-				delete(f.thumbs, p.Key)
-				ok = false
+				ids, ok = append(ids, t.id), false
 			}
 			if !ok {
-				if t, ok = newThumb(f.hwnd, n.HWND); !ok {
-					continue // the icon under it stays
+				if t, ok = f.ahead[p.Key]; ok && t.hwnd == n.HWND {
+					delete(f.ahead, p.Key)
+				} else {
+					t = thumb{id: s.picturesOf().add(f.hwnd, n.HWND, now), hwnd: n.HWND}
 				}
-				t.born = now
 			}
-			seen := clamp01(float64(now-t.born+thumbStep) / float64(core.FadeThumb))
-			if s.k.still || s.k.jump {
-				seen = 1
-			}
-			if !t.place(s.inWindow(p.r), s.cornerless(n), uint8(255*seen)) {
-				t.free()
-				delete(f.thumbs, p.Key)
-				continue
-			}
-			again = again || seen < 1
+			t.at = s.inWindow(p.r)
+			s.picturesOf().show(t.id, t.at, s.cornerless(n), s.k.still || s.k.jump)
 			f.thumbs[p.Key] = t
 			want[p.Key] = true
 		}
 		for k, t := range f.thumbs {
 			if !want[k] {
-				t.free()
+				ids = append(ids, t.id)
 				delete(f.thumbs, k)
 			}
+		}
+		for _, t := range f.ahead { // for something that isn't there any more
+			ids = append(ids, t.id)
+		}
+		clear(f.ahead)
+		if len(ids) > 0 {
+			s.picturesOf().drop(ids...)
 		}
 	}
 	if again {
 		s.timer(timerThumbs, thumbStep)
 	}
+	s.pace.thumbs = again || s.pictures != nil && s.pictures.busy()
 }
 
 // cornerless is how far a preview stays inside its tile (px): Windows can't round it, and its corners mustn't stick out of the
 // tile's round ones.
 func (s *Shell) cornerless(n *core.Node) int32 {
 	return int32(math.Ceil(n.Radius * s.env.scale() * (1 - math.Sqrt2/2)))
-}
-
-const thumbStep = 15 * time.Millisecond
-
-func (s *Shell) dropThumbs(f *surface) {
-	if len(f.thumbs) == 0 {
-		return
-	}
-	defer s.pace.Enter(s.pace.Enter(core.PhaseThumbs))
-	for k, t := range f.thumbs {
-		t.free()
-		delete(f.thumbs, k)
-	}
 }

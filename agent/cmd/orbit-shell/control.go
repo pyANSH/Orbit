@@ -6,6 +6,7 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"runtime"
 	"time"
 	"unsafe"
@@ -17,11 +18,11 @@ import (
 // The plain window that the shell is compared with where no graphics card draws the desktop: what it can't do there, nobody can.
 
 const (
-	plainFor   = 4 * time.Second
+	plainFor   = animFor                // as long as the shell is measured
 	plainEvery = 420 * time.Millisecond // as render.Shell.Measure opens and closes the panels
 )
 
-// plain measures a window of the size of the style's largest panel, in its place, before there is a shell.
+// plain measures a window of the size of the style's largest panel, in its place, while there is no shell.
 func (w *worker) plain(s core.Style) (p plain, err error) {
 	mon, _ := primary()
 	_, end := backdrop(wallpaper(int(mon.r-mon.l), int(mon.b-mon.t)), false)
@@ -62,7 +63,9 @@ func (w *worker) plain(s core.Style) (p plain, err error) {
 	if len(frames) == 0 || p.frame == 0 {
 		return p, errNoFrames
 	}
-	p.missed, p.p95, p.first = core.MissedOf(frames, p.frame), core.Percentile(frames, 95), core.Percentile(firsts, 95)
+	p.missed, p.p95 = core.MissedOf(frames, p.frame), core.Percentile(frames, 95)
+	p.frames = int(math.Round(float64(len(frames)) / (1 - p.missed/100)))
+	p.first, p.worst = core.Percentile(firsts, 50), core.Percentile(firsts, 100)
 	return p, nil
 }
 

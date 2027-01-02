@@ -451,3 +451,40 @@ func meant(ps []place, i int, young func(key string) bool) int {
 func released(ps []place, i int, press string, had map[string]bool) bool {
 	return i >= 0 && press != "" && (ps[i].Key == press || !had[ps[i].Key] && isBelow(ps, ps[i].Key, press))
 }
+
+// layer is a surface as the pointer finds it: where it takes it, and what lies over what.
+type layer struct {
+	takes       []box4
+	order       int
+	born        time.Duration
+	sunk, aside bool
+}
+
+// frontmost is the layer that has a point, -1: none. A sunk one has nothing any more, even if its window is still told of a click. One
+// that stepped aside comes last.
+func frontmost(all []layer, x, y int32) int {
+	top := -1
+	for i, l := range all {
+		if l.sunk || !slices.ContainsFunc(l.takes, func(b box4) bool { return b.has(x, y) }) {
+			continue
+		}
+		if top >= 0 {
+			t := all[top]
+			if l.aside != t.aside {
+				if l.aside {
+					continue
+				}
+			} else if l.order < t.order || l.order == t.order && l.born <= t.born {
+				continue
+			}
+		}
+		top = i
+	}
+	return top
+}
+
+// carried is a mouse message's place, two signed halves from the corner of one window, from that of another.
+func carried(at uint32, from, to box4) uint32 {
+	x, y := int32(int16(at))+from.l-to.l, int32(int16(at>>16))+from.t-to.t
+	return uint32(uint16(x)) | uint32(uint16(y))<<16
+}

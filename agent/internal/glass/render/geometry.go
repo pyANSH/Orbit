@@ -59,6 +59,28 @@ func comesFrom(s core.Surface) core.Rect {
 	return s.From
 }
 
+// overEdge is the way off the screen over the nearest edge: its direction, and how far until nothing of r is left.
+func overEdge(r core.Rect, screen core.Screen) (x, y, way float64) {
+	left, top, right, bottom := r.X+r.W, r.Y+r.H, screen.W-r.X, screen.H-r.Y
+	switch way = math.Min(math.Min(left, right), math.Min(top, bottom)); way {
+	case bottom:
+		return 0, 1, way
+	case top:
+		return 0, -1, way
+	case left:
+		return -1, 0, way
+	default:
+		return 1, 0, way
+	}
+}
+
+// slidesFrom is how far from its place a surface sets off that comes over the screen's edge: a third of its size. From beyond the edge
+// its first frames would show a narrow line of it, far from where the user looks.
+func slidesFrom(r core.Rect, screen core.Screen) (dx, dy float64) {
+	x, y, way := overEdge(r, screen)
+	return x * math.Min(way, r.W/3), y * math.Min(way, r.H/3)
+}
+
 // growsAround is the point of a surface that holds still meanwhile, in its own logical px.
 func growsAround(s core.Surface) core.Point {
 	at := s.Hold
