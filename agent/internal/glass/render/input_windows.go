@@ -166,6 +166,9 @@ func (s *Shell) onTimer(id int) {
 		s.update()
 		s.warmAll(warmAfter)
 		s.retry()
+		if tray, _ := s.takeovers(); tray != nil {
+			go tray.Keep() // Explorer may have shown it, and no event told
+		}
 	case timerLevel:
 		if s.dragging { // it is held anyway, and the end of the drag looks again
 			s.timer(timerLevel, holdLevelFor)
@@ -192,13 +195,14 @@ func (s *Shell) onTimer(id int) {
 		s.lookAround()
 	case timerDwell:
 		s.dwelt()
+	case timerTap:
+		s.tapped()
 	case timerAside:
 		s.lookAside()
 	case timerLeave:
 		s.left()
 	case timerFly:
-		// Not beside the launcher: there is no room for it, and the pointer only passes.
-		if n := s.node(s.hover); n != nil && n.Fly != "" && !s.desk.IsOpen(core.PanelLauncher) {
+		if n := s.node(s.hover); n != nil && n.Fly != "" && mayFly(s.set.Style, s.desk.Open) {
 			s.pace.waited()
 			s.desk.open(core.PanelFly, true)
 			s.desk.FlyApp = n.Fly
@@ -815,6 +819,7 @@ func (s *Shell) appear(hidden, full bool) {
 func (s *Shell) putAway() {
 	s.endPeek()
 	s.endNumbers()
+	s.stopTimer(timerTap)
 	s.desk.closeAll()
 	s.desk.Called, s.byKey = false, false
 	under := s.under(s.cursor())

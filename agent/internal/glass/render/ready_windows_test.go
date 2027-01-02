@@ -9,6 +9,7 @@ import (
 	"math"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -191,6 +192,7 @@ func TestOpeningAcrossMinute(t *testing.T) {
 	defer procSetThreadDpiContext.Call(must1(procSetThreadDpiContext.Call(^uintptr(3))))
 	_, end := curtain(readEnv(false).mon)
 	defer end()
+	software := drawnInSoftware(t, "how many frames are missing and the longest pause between two")
 	for style, panel := range map[core.Style]string{core.Float: core.PanelStatus, core.Bar: core.PanelLauncher, core.Rail: core.PanelSide, core.Hub: core.PanelHub} {
 		s, _ := openReal(t, core.Settings{Style: style, Rest: core.RestAlways}, quietDemo())
 		if s.env.still {
@@ -238,11 +240,9 @@ func TestOpeningAcrossMinute(t *testing.T) {
 			}
 			opened++
 			share := 100 * float64(it.Missed) / float64(max(1, it.Frames+it.Missed))
-			gap := max(float64(core.MaxGap)/1e6, 2.5*1000/max(r.Around.Hz, 1))
 			t.Logf("%s, %s: first frame %.0f ms, stands %.0f ms, whole %.0f ms, %.0f %% of the frames missing, longest pause %.0f ms", style, it.What, it.First, it.Rest, it.Whole, share, it.Gap)
-			if limit := float64(core.MaxRest / time.Millisecond); it.First <= 0 || it.First > float64(core.MaxFirstFrame/time.Millisecond) || it.Rest <= 0 || it.Rest > limit ||
-				it.Whole <= 0 || it.Whole > limit || share > core.MaxMissed || it.Gap > gap || it.Cold {
-				t.Errorf("%s: over a budget: %+v", style, it)
+			if over := openingOver(it, r.Around.Hz, software); len(over) > 0 {
+				t.Errorf("%s: over a budget: %s: %+v", style, strings.Join(over, ", "), it)
 			}
 		}
 		if opened != rounds {

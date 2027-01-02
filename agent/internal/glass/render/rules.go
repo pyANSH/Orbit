@@ -319,6 +319,17 @@ const (
 	frontAgain = 30 * time.Millisecond // to the second try, when Windows kept another window in front
 )
 
+// mayFly says whether pointing at an app shows its windows beside what is open. Not beside the launcher: there is no room for it, and the
+// pointer only passes. In A and B not beside any panel, for the scene draws none there and one that nobody sees would count as open.
+func mayFly(style core.Style, open []string) bool {
+	for _, p := range open {
+		if p == core.PanelLauncher || style != core.Rail && p != core.PanelFly {
+			return false
+		}
+	}
+	return true
+}
+
 // keysWait is how long after the frame of an open panel the keyboard is taken. Who opened it by a key and can type into it types on at once:
 // what comes before the keyboard does goes to the program in front.
 func keysWait(byKey bool, open []string) time.Duration {

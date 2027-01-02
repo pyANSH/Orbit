@@ -56,8 +56,11 @@ func (s *Shell) names() (out []string) {
 
 func screenOn(t *testing.T) {
 	t.Helper()
-	if platform.ScreenLocked() || !displayOn(t) {
-		t.Skip("the PC is locked or the display is off")
+	if platform.ScreenLocked() {
+		t.Skip("the PC is locked")
+	}
+	if !displayOn(t) {
+		t.Skip("the display is off")
 	}
 }
 
@@ -247,22 +250,36 @@ func TestSmallLive(t *testing.T) {
 							}
 						})
 					}
-					ours := ownsPoint(x, y)
+					ours, clicked := ownsPoint(x, y), clock()
 					sendMouse(0x2, 0)
 					sendMouse(0x4, 0)
 					close(free)
-					time.Sleep(120 * time.Millisecond)
+					// It does what it does, however long a busy PC takes, and then nothing more.
 					var open []string
-					s.wait(func() { open = s.desk.Open })
-					if app := strings.HasPrefix(key, "app:"); app && (acts() != before+1 || len(open) != 0) || !app && (acts() != before || len(open) != 1) {
-						n, is := acts()-before, ownsPoint(x, y)
+					app, want := strings.HasPrefix(key, "app:"), [2]int{0, 1}
+					if app {
+						want = [2]int{1, 0}
+					}
+					done := func() bool {
+						s.wait(func() { open = slices.Clone(s.desk.Open) })
+						return app && acts() != before || !app && len(open) != 0
+					}
+					for !done() && clock()-clicked < 2*time.Second {
+						time.Sleep(5 * time.Millisecond)
+					}
+					if d := clock() - clicked; d > 120*time.Millisecond {
+						t.Logf("a click on %s %s does something after %v", key, how, d)
+					}
+					time.Sleep(60 * time.Millisecond)
+					done()
+					if n := acts() - before; [2]int{n, len(open)} != want {
 						var p struct{ x, y int32 }
 						procGetCursorPos.Call(uintptr(unsafe.Pointer(&p)))
-						time.Sleep(400 * time.Millisecond)
-						var later []string
-						s.wait(func() { later = slices.Clone(s.desk.Open) })
-						t.Errorf("a click on %s %s: %d actions, open %v (400 ms later %v); the pointer is %d, %d px off; the place was ours before the click %v, after it %v",
-							key, how, n, open, later, p.x-x, p.y-y, ours, is)
+						s.wait(func() {
+							t.Errorf("a click on %s %s: %d actions, open %v; the pointer is %d, %d px off; the place was ours before the click %v, after it %v; "+
+								"grown %v, the press came %v, on %q, over %v, press %v",
+								key, how, n, open, p.x-x, p.y-y, ours, ownsPoint(x, y), s.desk.Called, s.pressAt >= clicked, s.on, s.hover, s.press)
+						})
 					}
 					if u.downs.Load() != 0 {
 						t.Errorf("a click on %s goes to the window below", key)
@@ -466,6 +483,22 @@ func TestCoveredBy(t *testing.T) {
 	})
 }
 
+// ways are the movements of the style's parts and of all in them, the last one of each: once it has arrived it stays what it was until the next
+// begins. For the UI thread.
+func (s *Shell) ways() map[string][3]mover {
+	out := map[string][3]mover{}
+	for id, f := range s.surfaces {
+		if id == core.PanelFly {
+			continue
+		}
+		out[id] = [3]mover{f.st.top.pos, f.st.top.size, f.st.top.zoom}
+		for key, v := range f.st.views {
+			out[id+" "+key] = [3]mover{v.base.pos, v.base.size, v.base.zoom}
+		}
+	}
+	return out
+}
+
 // A window comes under the style while somebody uses it: it stays where it is, without a movement, so that the next click on an app's icon is
 // one on the icon. With the pointer it goes.
 func TestCoveredWhileUsed(t *testing.T) {
@@ -497,15 +530,21 @@ func TestCoveredWhileUsed(t *testing.T) {
 				return ok
 			})
 			s.wait(func() {
+				before := s.ways()
 				over = true // the app's window
 				s.pace.act = nil
 				s.checkCover()
 				if !s.covered || !s.desk.Called || s.pace.act != nil {
 					t.Errorf("covered %v, called in %v, seen as a movement %v", s.covered, s.desk.Called, s.pace.act != nil)
 				}
+				for what, is := range s.ways() {
+					if was, ok := before[what]; !ok || is != was {
+						t.Errorf("%s moves: %+v, it was %+v", what, is, was)
+					}
+				}
 				for id, f := range s.surfaces {
-					if id != core.PanelFly && (f.gone != 0 || !f.st.top.pos.rest || !f.st.top.zoom.rest) {
-						t.Errorf("%s moves", id)
+					if id != core.PanelFly && (f.gone != 0 || f.rests() > clock() || f.st.moves(clock())) {
+						t.Errorf("%s moves, or goes", id)
 					}
 				}
 				click()
@@ -1127,6 +1166,29 @@ func TestHubWholeInTime(t *testing.T) {
 	}
 	slices.Sort(took)
 	t.Logf("whole after %v", took)
+	// Until Windows was told of the last picture is the shell's part; from then until it is on the screen is Windows'.
+	var told []time.Duration
+	r := s.Perf()
+	for _, it := range r.Interactions {
+		if it.Kind == "open" && it.What == core.PanelHub {
+			t.Logf("by the record: %+v", it)
+			whole := it.Whole
+			if whole <= 0 { // it never was
+				whole = math.Inf(1)
+			}
+			told = append(told, time.Duration(min(whole, 1e6)*float64(time.Millisecond)))
+			if every := 1000 / max(r.Around.Hz, 1); it.Stall > every {
+				t.Logf("the shell's thread was busy for %.1f ms of it, longer than a refresh", it.Stall)
+			}
+		}
+	}
+	if drawnInSoftware(t, "when the pictures are on the screen. When the shell has handed over the last of them is") {
+		slices.Sort(told)
+		if len(told) != len(took) || told[len(told)/2] > core.MaxHub {
+			t.Errorf("the shell has the hub with its pictures whole after %v, at most %v", told, core.MaxHub)
+		}
+		return
+	}
 	if took[len(took)/2] > core.MaxHub {
 		t.Errorf("the hub with its pictures stands after %v, at most %v", took, core.MaxHub)
 	}

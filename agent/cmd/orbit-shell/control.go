@@ -35,7 +35,7 @@ func (w *worker) plain(s core.Style) (p plain, err error) {
 
 	var firsts []time.Duration
 	for range openRounds {
-		first, _, err := see(at, mon, sc.Scale, toggle)
+		first, _, _, err := see(at, mon, sc.Scale, toggle)
 		if err != nil {
 			return p, fmt.Errorf("the plain window: %w", err)
 		}

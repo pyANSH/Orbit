@@ -23,7 +23,7 @@ While no window is in its place the whole style stands there (*When there is roo
 a window it is its notch.
 
 The pointer that stays on the notch for a moment brings the style in: 0.08 seconds in A and C, 0.15 in B, where the title bars and browser tabs are near.
-A tap on the notch does it at once. The bare edge beside the notch does it too, after 0.15 seconds in which the pointer moves
+A tap on the notch does it at once, in B after 0.15 seconds: the window below gets the tap, and B's island comes to the same place. The bare edge beside the notch does it too, after 0.15 seconds in which the pointer moves
 no more than 6 px along the edge (in B not at the right end of the edge, where a maximised window has its buttons). Moving further starts the wait again, so passing over the
 notch or along the edge opens nothing. The shortcut brings the style in too and, with *Use the Win key and Alt+Tab* on, the Win key,
 which opens the launcher with it. It goes back 0.4 seconds after the pointer has left it, 0.7 seconds while the pointer is no more than 24 px
@@ -134,7 +134,7 @@ steps aside. The taskbar's own setting isn't changed for that.
 A click on an app in the dock, tab or rail does what [Win+number](#the-win-key) does: it starts the app, or brings back the window you used last. While the app is in front, each
 click goes on to its next window, and an app with one window is minimised.
 
-- **Pointing at an app** in A, B and C for 0.26 seconds shows its name, and with windows open their titles and previews. A click on one brings that window. The
+- **Pointing at an app** in A, B and C for 0.26 seconds shows its name, and with windows open their titles and previews (in A and B a single one is as wide as the panel). A click on one brings that window. The
   panel doesn't come while another one is open, in the small form or in D, whose hub has the previews.
 - **Middle click**: on an app a new window of it, on the preview of a window it closes that window. Elsewhere it does nothing.
 - **The wheel** over the status (A's capsule, B's right tab, the lower end of C's rail) changes the volume by 4 % a notch and says the new value. Scrolling
@@ -179,7 +179,8 @@ and *Copy details* copies the shell's record of its own speed (below).
 1. What the taskbar was set to (hide by itself or not) is written to `glass-taskbar.json` in Orbithread's data folder
    (`%LOCALAPPDATA%\Orbit`), before anything is changed.
 2. The taskbar is set to hide by itself, so that Windows gives its strip of the screen back, and its windows are
-   hidden on every monitor. When Explorer restarts or shows them again, they are hidden again.
+   hidden on every monitor. When Explorer restarts or shows them again, they are hidden again. The shell looks again for 3 seconds after
+   each hide, and every minute, in case Explorer did it late or didn't tell.
 3. Turning the shell off, quitting Orbithread, an update, uninstalling and signing out show the taskbar, put its
    setting back and delete the file.
 
@@ -363,7 +364,8 @@ Add `-style NAME -only` for one style, and `-rest small`, `always`, `none` or `c
 this PC's own setting back at the end, however it ends. If it is killed, the next run of `orbit-shell` does that. Each check prints a JSON line per style with the numbers and the budgets, and
 exits with 1 when one is over or couldn't be tested. `frames`, `-shot` and `-tour` need an unlocked screen that is on, and so
 do the full-screen part of `styles`, its look at the taskbar and at the edges of B's tabs: on a locked PC they fail and say why. `idle` and `frames` also fail when the shell isn't
-on the screen, behind a full-screen app for example. `styles` covers the screen for a second or two for each style. How soon a panel shows and rests is read from the screen itself, over a still picture. `-slow` stops
+on the screen, behind a full-screen app for example. `styles` covers the screen for a second or two for each style. How soon a panel shows and rests is read from the screen itself, over a still picture. Where Direct3D has no graphics card at all, as on most
+virtual machines, `frames` compares how evenly and how soon the frames come with a plain window there instead, and says so (`relative`). `-slow` stops
 the shell's process for 3 of every 4 ms. It says how a slow processor does. Windows' compositor and the graphics card run at
 full speed, so it says nothing about a weak graphics card. The numbers are of the shell with made-up content, for `frames` as much as
 a PC in use has: 26 notifications, 12 windows and 12 pinned apps. In

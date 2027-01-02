@@ -266,6 +266,15 @@ func waitAt(style core.Style, panel string, notch, passes bool) time.Duration {
 	return wait
 }
 
+// tapWait is how long a style waits after a tap on its handle, which the window below gets. Style B's island comes to the very place that was
+// tapped: there at once, it would take that click itself, or the second of a double click. The others come beside the handle.
+func tapWait(style core.Style) time.Duration {
+	if style == core.Bar {
+		return dwellAtTab
+	}
+	return 0
+}
+
 // spotAt is what of a calling edge the pointer is on.
 type spotAt uint8
 

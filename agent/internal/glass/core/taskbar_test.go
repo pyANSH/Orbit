@@ -177,6 +177,73 @@ func TestTaskbarStaysHidden(t *testing.T) {
 	}
 }
 
+// Explorer does a hide late, or shows the taskbar once more and no event tells: it is noticed and hidden, and only while it has to be.
+func TestTaskbarLooks(t *testing.T) {
+	defer func(w []time.Duration) { hideLooks = w }(hideLooks)
+	hideLooks = []time.Duration{20 * time.Millisecond, 20 * time.Millisecond, 20 * time.Millisecond, 20 * time.Millisecond}
+	shows := func(f *fakeExplorer) { f.mu.Lock(); f.vis[1], f.vis[2] = true, true; f.mu.Unlock() }
+	hidden := func(f *fakeExplorer) bool { return !f.visible(1) && !f.visible(2) }
+	soon := func(f *fakeExplorer, what string) {
+		t.Helper()
+		for end := time.Now().Add(2 * time.Second); !hidden(f); time.Sleep(time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatalf("%s: the taskbar stays on the screen", what)
+			}
+		}
+	}
+	stays := func(f *fakeExplorer, what string) {
+		t.Helper()
+		if time.Sleep(150 * time.Millisecond); hidden(f) {
+			t.Errorf("%s: hidden", what)
+		}
+	}
+
+	f, tb, _ := peeking(t)
+	shows(f)
+	soon(f, "after the start")
+	tb.Peek(true)
+	stays(f, "a peek")
+	tb.Peek(false)
+	shows(f)
+	soon(f, "after a peek")
+	if err := tb.ShowWindows(true); err != nil {
+		t.Fatal(err)
+	}
+	stays(f, "the user wants to see it")
+	tb.Keep()
+	stays(f, "the user wants to see it, a minute later")
+	tb.ShowWindows(false)
+	shows(f)
+	soon(f, "hidden by the user")
+
+	time.Sleep(150 * time.Millisecond) // the last look is over: the minute is what notices
+	shows(f)
+	stays(f, "no look runs for ever")
+	tb.Keep()
+	soon(f, "a minute later")
+	tb.Restore()
+	stays(f, "given back")
+	tb.Keep()
+	stays(f, "given back, a minute later")
+
+	(*Taskbar)(nil).Keep()
+	(&Taskbar{}).Keep()
+}
+
+func TestOneAtATime(t *testing.T) {
+	var o oneAtATime
+	var did []string
+	o.do(func() {
+		o.do(func() { did = append(did, "second") }) // while the first still waits for Explorer
+		o.do(func() { did = append(did, "third") })
+		did = append(did, "first")
+	})
+	o.do(func() { did = append(did, "fourth") })
+	if !slices.Equal(did, []string{"first", "second", "third", "fourth"}) {
+		t.Error(did)
+	}
+}
+
 func TestTaskbarAfterCrash(t *testing.T) {
 	for _, st := range []uint32{0, 1} {
 		dir := t.TempDir()

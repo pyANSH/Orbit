@@ -121,8 +121,8 @@ func (s *Shell) lookAside() {
 	s.timer(timerAside, asideFor)
 }
 
-// atNotch is the pointer on the notch or style D's bead. A tap calls at once, for a finger has no other way; the pointer alone has to stay a
-// moment: it may only be passing.
+// atNotch is the pointer on the notch or style D's bead. A tap always calls, for a finger has no other way (see tapWait); the pointer alone has
+// to stay a moment: it may only be passing.
 func (s *Shell) atNotch(f *surface, msg uint32, wp, lp uintptr) {
 	switch msg {
 	case wmMouseMove:
@@ -165,8 +165,12 @@ func (s *Shell) called(f *surface, tap bool) {
 		s.timer(timerDwell, waitAt(s.set.Style, core.PanelHub, true, false))
 		return
 	}
-	if tap || s.desk.Called && !s.desk.Hidden {
+	if here := s.desk.Called && !s.desk.Hidden; tap || here {
 		s.stopTimer(timerDwell)
+		if wait := tapWait(s.set.Style); wait > 0 && !here {
+			s.timer(timerTap, wait)
+			return
+		}
 		s.callIn(false)
 		return
 	}
@@ -346,6 +350,18 @@ func (s *Shell) dwelt() {
 		return
 	}
 	s.edgeHeld()
+}
+
+// tapped is the end of the moment after a tap on a handle that the style would cover. The pointer may be gone: a finger is.
+func (s *Shell) tapped() {
+	if buttons(0x8000) { // another click or a drag has begun, for the window there
+		s.timer(timerTap, tapWait(s.set.Style))
+		return
+	}
+	s.pace.waited()
+	if s.hasNotch() && !s.desk.Hidden && !s.full {
+		s.callIn(false)
+	}
 }
 
 // restThere ends the wait for the style for good: its edge and its notch, where the pointer is on them, wait until it has left them. A second

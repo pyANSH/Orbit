@@ -19,6 +19,7 @@ import (
 	"unsafe"
 
 	"orbit/internal/glass/core"
+	"orbit/internal/glass/render"
 	"orbit/internal/glass/scene"
 )
 
@@ -46,17 +47,18 @@ type styleResult struct {
 	Check      string     `json:"check"`
 	Style      core.Style `json:"style"`
 	OK         bool       `json:"ok"`
-	Panels     []string   `json:"panels"`               // opened by the pointer and closed again
-	Whole      bool       `json:"whole"`                // it reserves nothing: a maximised window reaches all four edges
-	Notch      bool       `json:"notch"`                // it comes in from its notch and goes back to it
-	Room       float64    `json:"roomBackMs,omitempty"` // -rest clear: it gave way to a window, and was back so long after that had gone
-	FullScreen bool       `json:"fullScreen"`           // it hid for a full-screen window and came back after it
-	Keys       []string   `json:"keys,omitempty"`       // combinations that open and close their panel
-	Pages      []string   `json:"pages,omitempty"`      // of the quick actions, there and back
-	Numbers    bool       `json:"numbers"`              // Win held shows them on the dock
-	Peek       bool       `json:"peek"`                 // the Windows taskbar came for its button and was hidden again
-	Menu       bool       `json:"menu"`                 // a right click on an app opens its menu
-	Bar        string     `json:"bar,omitempty"`        // B: from where to where each of its tabs is drawn, px
+	Panels     []string   `json:"panels"`                   // opened by the pointer and closed again
+	Whole      bool       `json:"whole"`                    // it reserves nothing: a maximised window reaches all four edges
+	Notch      bool       `json:"notch"`                    // it comes in from its notch and goes back to it
+	Room       float64    `json:"roomBackMs,omitempty"`     // -rest clear: it gave way to a window, and was back so long after that had gone
+	FullScreen bool       `json:"fullScreen"`               // it hid for a full-screen window and came back after it
+	Keys       []string   `json:"keys,omitempty"`           // combinations that open and close their panel
+	Pages      []string   `json:"pages,omitempty"`          // of the quick actions, there and back
+	Numbers    bool       `json:"numbers"`                  // Win held shows them on the dock
+	Peek       bool       `json:"peek"`                     // the Windows taskbar came for its button and was hidden again
+	Shown      float64    `json:"taskbarShownMs,omitempty"` // it was on the screen when it should have been hidden, and went so long after that
+	Menu       bool       `json:"menu"`                     // a right click on an app opens its menu
+	Bar        string     `json:"bar,omitempty"`            // B: from where to where each of its tabs is drawn, px
 	Hotkey     string     `json:"hotkey,omitempty"`
 	Failed     []string   `json:"failed,omitempty"`
 	Untested   []string   `json:"untested,omitempty"`
@@ -513,7 +515,8 @@ func (w *worker) frames(s core.Style) error {
 		r.Slowed = slowed()
 	}
 	var alone *plain
-	if r.Draws = adapter(); bySoftware(r.Draws) {
+	software, draws := render.SoftwareDesktop() // before there is a shell, which the plain window would be measured with
+	if r.Draws = draws; software {
 		p, err := w.plain(s)
 		if err != nil {
 			r.Error = err.Error()
@@ -539,15 +542,14 @@ func (w *worker) frames(s core.Style) error {
 	r.Device, r.CPU, r.PrivateMB, r.Handles = rep.Device, round(rep.AnimCPU), megabytes(rep.PrivateBytes), handles()
 	rep.Opens, rep.OpenFirst, rep.OpenP95, rep.RestP95 = opens.report()
 	r.Error = cmp.Or(rep.Error, w.unseen())
-	r.Draws = w.shell().Perf().Around.Draws
-	if r.Over, err = judged(r.Draws, rep, alone); err != nil {
+	if r.Over, err = judged(software, rep, alone); err != nil {
 		r.Error = cmp.Or(r.Error, err.Error())
 	}
 	if rep.Frames == 0 || len(all) == 0 || !visible() {
 		r.Error = errNoFrames.Error()
 		return r.finish()
 	}
-	if err == nil && bySoftware(r.Draws) {
+	if err == nil && software {
 		r.Relative = true
 		r.Control = &drawn{round(alone.missed), millis(alone.p95), millis(alone.first)}
 		r.Shell = &drawn{round(rep.Missed), millis(rep.FrameP95), millis(max(rep.OpenFirst, rep.OpenP95))}
@@ -566,6 +568,13 @@ type opening struct {
 	First float64 `json:"firstMs"` // the first frame that shows it, the very first time
 	P95   float64 `json:"p95Ms"`   // the same, every time
 	Rest  float64 `json:"restMs"`  // until it stands still, p95
+	// To tell the shell's part from the display's and from this program's own: the 95th percentiles of the shell's record until Windows drew its first
+	// frame and until it stood, its thread's longest turn, and the time between two looks at the screen, by which the numbers above may be late.
+	Told  float64   `json:"shellFirstMs"`
+	Stood float64   `json:"shellRestMs"`
+	Busy  float64   `json:"shellStallMs"`
+	Look  float64   `json:"lookMs"`
+	Every []float64 `json:"eachFirstMs"`
 }
 
 type openings struct {
@@ -620,21 +629,35 @@ func (w *worker) openings(s core.Style) (o openings, err error) {
 		if !ok {
 			return o, fmt.Errorf("%s has no surface", p)
 		}
-		var every, rests []time.Duration
+		var every, rests, looks []time.Duration
+		var each []float64
 		for range openRounds {
 			time.Sleep(untilStill(time.Now())) // the clock's minute would be a movement
 			was, uiWas, from := own(), w.ui(), time.Now()
-			first, rest, err := see(r, mon, screen.Scale, do)
+			first, rest, look, err := see(r, mon, screen.Scale, do)
 			if err != nil {
 				return o, fmt.Errorf("%s: %w: %s", p, err, w.whyNot(p, uiWas, was, from))
 			}
-			every, rests = append(every, first), append(rests, rest)
+			every, rests, looks = append(every, first), append(rests, rest), append(looks, look)
+			each = append(each, millis(first))
 			back()
 			time.Sleep(900 * time.Millisecond) // the style is back in its notch too
 		}
 		o.first = append(o.first, every[0])
 		o.every, o.rest = append(o.every, every...), append(o.rest, rests...)
-		o.list = append(o.list, opening{p, millis(every[0]), millis(core.Percentile(every, 95)), millis(core.Percentile(rests, 95))})
+		it := opening{Panel: p, First: each[0], P95: millis(core.Percentile(every, 95)), Rest: millis(core.Percentile(rests, 95)), Look: millis(core.Percentile(looks, 50)), Every: each}
+		kind := "open " + p
+		if p == panels[0] && comesIn {
+			if kind = "in"; *rest == string(core.RestSmall) {
+				kind = "grow"
+			}
+		}
+		for _, k := range w.shell().Perf().Kinds {
+			if k.Kind == kind {
+				it.Told, it.Stood, it.Busy = k.FirstP95, k.RestP95, k.StallMax
+			}
+		}
+		o.list = append(o.list, it)
 	}
 	return o, nil
 }
@@ -720,8 +743,8 @@ func untilStill(now time.Time) time.Duration {
 }
 
 // see looks at a row and a column through a panel's middle, from the screen's edge to beyond the panel, while do opens
-// it. first: something shows. rest: from then on nothing moves by more than a pixel.
-func see(at core.Rect, mon rect, scale float64, do func()) (first, rest time.Duration, err error) {
+// it. first: something shows. rest: from then on nothing moves by more than a pixel. look: the time from one look to the next.
+func see(at core.Rect, mon rect, scale float64, do func()) (first, rest, look time.Duration, err error) {
 	px := func(v float64) int32 { return int32(v * scale) }
 	cut := func(r rect) rect { return rect{max(r.l, mon.l), max(r.t, mon.t), min(r.r, mon.r), min(r.b, mon.b)} }
 	const beyond = 40
@@ -761,9 +784,9 @@ func see(at core.Rect, mon rect, scale float64, do func()) (first, rest time.Dur
 		}
 	}
 	if first == 0 {
-		return 0, 0, errNothingSeen
+		return 0, 0, 0, errNothingSeen
 	}
-	return first, rest, nil
+	return first, rest, last.at / time.Duration(len(all)), nil
 }
 
 // profile is the brightness along a strip, averaged across it.

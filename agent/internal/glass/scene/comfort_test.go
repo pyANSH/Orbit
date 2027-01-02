@@ -97,6 +97,57 @@ func TestFlyInDockAndTab(t *testing.T) {
 	}
 }
 
+// A window that is alone has the whole width of the panel, in the shape of a screen; on a low one it keeps clear of the top. C's stay as they are.
+func TestFlyOneWindow(t *testing.T) {
+	for _, c := range []struct {
+		style   core.Style
+		high    float64 // of the screen
+		windows int
+		w, h    float64 // of the first picture
+	}{
+		{core.Float, 810, 1, 272, 153}, {core.Float, 810, 2, 130, 76}, {core.Float, 810, 3, 130, 76},
+		{core.Bar, 810, 1, 272, 153}, {core.Bar, 810, 2, 130, 76},
+		{core.Float, 300, 1, 272, 128.25}, {core.Bar, 250, 1, 272, 118.25},
+		{core.Rail, 810, 1, 130, 76}, {core.Rail, 810, 2, 130, 76},
+	} {
+		name := fmt.Sprintf("%s, %.0f high, %d windows", c.style, c.high, c.windows)
+		st := demo.State(now)
+		st.Windows = nil
+		for i := range c.windows {
+			st.Windows = append(st.Windows, core.Window{HWND: uintptr(i + 1), App: "code", Title: "Title"})
+		}
+		sc := core.Screen{W: 1440, H: c.high, Scale: 1}
+		f := build(c.style, sc, st, fly("code"))
+		p, pic, title := surface(t, f, "fly").R, find(t, f, "fly", "w:1/p").r, find(t, f, "fly", "w:1/t").r
+		if pic.W != c.w || math.Abs(pic.H-c.h) > 0.01 {
+			t.Errorf("%s: the picture is %.2f x %.2f", name, pic.W, pic.H)
+		}
+		if c.windows == 1 && c.style != core.Rail && (pic.X-p.X != 12 || p.X+p.W-pic.X-pic.W != 12) {
+			t.Errorf("%s: the picture is at %.0f in a panel at %.0f", name, pic, p)
+		}
+		if under := p.Y + p.H - title.Y - title.H; c.windows <= 2 && (title.Y < pic.Y+pic.H || math.Abs(under-12) > 0.01) {
+			t.Errorf("%s: the title is at %.0f under %.0f, %.2f from the panel's end", name, title, pic, under)
+		}
+		if p.Y < 12 || p.Y+p.H > c.high-12 {
+			t.Errorf("%s: the panel is at %.0f", name, p)
+		}
+	}
+}
+
+// A style that stays over a window because somebody uses it (core.RestClear) looks just as it did before the window came.
+func TestCoveredLooksTheSame(t *testing.T) {
+	for _, s := range []core.Style{core.Float, core.Bar, core.Rail} {
+		for _, ui := range []core.UI{{}, {Open: []string{core.PanelFly}, FlyApp: "code"}, {Open: []string{core.PanelLauncher}}} {
+			st := demo.State(now)
+			free := rests(s, core.RestClear, mock, st, ui)
+			st.Covered, ui.Called = true, true
+			if got := rests(s, core.RestClear, mock, st, ui); !reflect.DeepEqual(got, free) {
+				t.Errorf("%s with %v open: it is another picture", s, ui.Open)
+			}
+		}
+	}
+}
+
 // What was opened on purpose stays, and who has no icon has no panel.
 func TestFlyStaysAway(t *testing.T) {
 	st := demo.State(now)

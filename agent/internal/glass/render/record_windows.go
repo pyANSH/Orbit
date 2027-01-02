@@ -209,7 +209,7 @@ func (p *pace) words() string {
 	return fmt.Sprintf("message %04x of a window", p.turn)
 }
 
-var timerNames = [...]string{"", "tick", "sweep", "dwell", "leave", "rebuild", "full", "previews", "fly", "rest", "ink", "ahead", "cover", "keyboard", "aside", "level", "numbers", "point", "peek", "say", "gone", "swallow", "strip", "clicks", "make", "front"}
+var timerNames = [...]string{"", "tick", "sweep", "dwell", "leave", "rebuild", "full", "previews", "fly", "rest", "ink", "ahead", "cover", "keyboard", "aside", "level", "numbers", "point", "peek", "say", "gone", "swallow", "strip", "clicks", "make", "front", "tap"}
 
 // arrived notes that the pointer came to a place that calls the shell.
 func (p *pace) arrived() { p.at = p.input }

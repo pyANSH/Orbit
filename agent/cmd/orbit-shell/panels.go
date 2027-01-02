@@ -5,10 +5,15 @@
 package main
 
 import (
+	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
 
 	"orbit/internal/glass/core"
 	"orbit/internal/glass/render"
@@ -169,6 +174,14 @@ func (w *worker) pages(r *styleResult, bad func(string, ...any)) {
 	}
 }
 
+const hiddenWithin = time.Second // from a look that finds the Windows taskbar shown
+
+func classOf(h windows.HWND) string {
+	var name [64]uint16
+	n, _, _ := procClassName.Call(uintptr(h), uintptr(unsafe.Pointer(&name[0])), uintptr(len(name)))
+	return windows.UTF16ToString(name[:n])
+}
+
 // peek has the button in the panel of the other programs' icons show the real Windows taskbar. The user's pointer isn't on the button, so it
 // is hidden again a moment later.
 func (w *worker) peek(r *styleResult, bad func(string, ...any)) {
@@ -176,10 +189,16 @@ func (w *worker) peek(r *styleResult, bad func(string, ...any)) {
 		r.Untested = append(r.Untested, "the look at the Windows taskbar: the PC is locked or the display is off")
 		return
 	}
-	before := look()
+	// Explorer shows its taskbar by itself now and then, as for an app that wants attention, and hides it in its own time when the shell says so.
+	before, from := look(), time.Now()
 	if !before.hidden() {
-		bad("the taskbar isn't hidden: %+v", before)
-		return
+		first := before
+		if !eventuallyIn(hiddenWithin, func() bool { before = look(); return before.hidden() }) {
+			bad("the taskbar isn't hidden, and not %v later either: %+v, %s is in front", hiddenWithin, before, classOf(windows.GetForegroundWindow()))
+			return
+		}
+		r.Shown = millis(time.Since(from))
+		fmt.Fprintf(os.Stderr, "orbit-shell: styles: the taskbar showed for %.0f ms more: %+v, then hidden\n", r.Shown, first)
 	}
 	w.shell().Toggle(core.PanelTray)
 	if !w.clickOn(clicks("peekTaskbar", "")) {

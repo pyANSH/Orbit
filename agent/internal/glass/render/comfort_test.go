@@ -110,6 +110,21 @@ func TestWaitAt(t *testing.T) {
 	}
 }
 
+// A tap on the handle goes to the window below. A style that comes over the very place has to let it get there first.
+func TestTapWait(t *testing.T) {
+	for _, style := range []core.Style{core.Float, core.Bar, core.Rail} {
+		f := scene.Build(core.Settings{Style: style}, core.Screen{W: 1920, H: 1080, Scale: 1}, demo.State(time.Now()), core.UI{Called: true})
+		i := slices.IndexFunc(f.Surfaces, func(s core.Surface) bool { return s.Root.Call })
+		if i < 0 {
+			t.Fatalf("%s: no handle", style)
+		}
+		over := slices.ContainsFunc(f.Surfaces, func(s core.Surface) bool { return !s.Root.Call && !overlap(s.R, f.Surfaces[i].R).Empty() })
+		if wait := tapWait(style); wait > 0 != over || wait > 150*ms {
+			t.Errorf("%s: it waits %v, and comes over its handle: %v", style, wait, over)
+		}
+	}
+}
+
 // A pointer that goes along the edge never stays long enough; one that stands, or is on the handle, does.
 func TestDwelling(t *testing.T) {
 	p := func(x, y float64) core.Point { return core.Point{X: x, Y: y} }
@@ -267,6 +282,25 @@ func TestUntilOver(t *testing.T) {
 		<-done
 		if times != 1 || c.want == "" && got != nil || c.want != "" && (got == nil || got.Error() != c.want) {
 			t.Errorf("%s: cleaned up %d times, with %v", c.what, times, got)
+		}
+	}
+}
+
+func TestMayFly(t *testing.T) {
+	for _, c := range []struct {
+		style core.Style
+		open  []string
+		want  bool
+	}{
+		{core.Float, nil, true},
+		{core.Float, []string{core.PanelFly}, true},
+		{core.Float, []string{core.PanelActions}, false},
+		{core.Bar, []string{core.PanelFly, core.PanelStatus}, false},
+		{core.Rail, []string{core.PanelSide}, true},
+		{core.Rail, []string{core.PanelLauncher}, false},
+	} {
+		if got := mayFly(c.style, c.open); got != c.want {
+			t.Errorf("%v with %v open: %v", c.style, c.open, got)
 		}
 	}
 }

@@ -74,7 +74,7 @@ func (b *builder) rail() {
 	}
 	if at, ok := icons[b.ui.FlyApp]; ok && !b.ui.IsOpen(core.PanelLauncher) { // the pointer passing by moves no open launcher
 		all[core.PanelFly] = func() core.Surface {
-			n := b.fly(b.ui.FlyApp, h-24)
+			n := b.fly(b.ui.FlyApp, h-24, false)
 			y := clamp(r.Y+at.Y-47, 12, h-12-n.R.H)
 			if n.R.H < 60 { // only the name: beside its icon
 				y = r.Y + at.Y + (at.H-n.R.H)/2
@@ -140,7 +140,7 @@ func (b *builder) flyOver(row core.Surface, side, limit float64, top func(high f
 			continue
 		}
 		return func() core.Surface {
-			from, n := inset(row.R, k.R), b.fly(k.Fly, limit)
+			from, n := inset(row.R, k.R), b.fly(k.Fly, limit, true)
 			x := clamp(math.Round(from.X+(from.W-n.R.W)/2), side, math.Max(side, b.sc.W-side-n.R.W))
 			return core.Surface{ID: "fly", R: core.Rect{X: x, Y: top(n.R.H), W: n.R.W, H: n.R.H}, From: from, Order: overPanels, Root: n}
 		}
@@ -148,8 +148,8 @@ func (b *builder) flyOver(row core.Surface, side, limit float64, top func(high f
 	return nil
 }
 
-// fly shows the windows of the app pointed at; without any it is the app's name.
-func (b *builder) fly(id string, limit float64) *core.Node {
+// fly shows the windows of the app pointed at; without any it is the app's name. fill: a window that is alone is as wide as the panel.
+func (b *builder) fly(id string, limit float64, fill bool) *core.Node {
 	const w = 296
 	wins := b.windowsOf(id)
 	name := id
@@ -172,7 +172,14 @@ func (b *builder) fly(id string, limit float64) *core.Node {
 	h1 := text("fly/h", upperAll(name), 14, 12, nw, 11, 600, head)
 	h2 := text("fly/c", upperAll(say[1:]), 14+nw, 12, w-28-nw, 11, 600, head)
 	h1.Spacing, h2.Spacing = 0.06, 0.06
-	c := b.previews(wins, w-24, 76, 10, false)
+	var c *column
+	if fill && len(wins) == 1 {
+		const title = 25 // under the picture, which is 16:9, or what a low screen has room for
+		high := clamp(limit-34.75-12-title, 76, (w-24)*9/16)
+		c = &column{kids: []*core.Node{b.preview(&wins[0], 0, 0, w-24, high, 10, false)}, y: high + title}
+	} else {
+		c = b.previews(wins, w-24, 76, 10, false)
+	}
 	body := list("fly/all", c, w-24, math.Max(101, limit-34.75-12), 6)
 	body.R.X += 12
 	body.R.Y += 34.75

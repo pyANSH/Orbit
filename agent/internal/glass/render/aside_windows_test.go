@@ -67,6 +67,7 @@ func (u *underneath) end() { close(u.quit); <-u.gone }
 var (
 	procSetCursorPos    = user32.NewProc("SetCursorPos")
 	procWindowFromPoint = user32.NewProc("WindowFromPoint")
+	procEndMenu         = user32.NewProc("EndMenu")
 )
 
 // press is a click as a hand makes it: the button is down for a moment.
@@ -132,7 +133,11 @@ func TestClicksGoThrough(t *testing.T) {
 				eventually(t, string(style)+" is at rest", rest)
 				if !rest() {
 					s.wait(func() {
-						t.Logf("called %v, open %v, inside %v on %q, pointer %v", s.desk.Called, s.desk.Open, s.inside, s.on, s.cursor())
+						t.Logf("called %v, open %v, inside %v on %q, pointer %v, in its menu %v, press %v", s.desk.Called, s.desk.Open, s.inside, s.on, s.cursor(), s.inMenu, s.press)
+						procEndMenu.Call() // what this round left open would fail all the others
+						s.desk.closeAll()
+						s.desk.Called = false
+						s.update()
 					})
 				}
 				// Not the middle: at the edge that is the notch's.
@@ -245,8 +250,8 @@ func TestBead(t *testing.T) {
 	u := putUnder(readEnv(false).mon)
 	defer u.end()
 	s, _ := openReal(t, core.Settings{Style: core.Hub}, quietDemo())
-	var bead, mon box4
-	s.wait(func() { bead, mon = s.surfaces["bead"].blocked[0], s.env.mon })
+	var bead, edge, mon box4
+	s.wait(func() { bead, edge, mon = s.surfaces["bead"].blocked[0], s.edges[0].r, s.env.mon }) // where the Windows taskbar is, the edge is above it
 	point := func(x, y int32) { procSetCursorPos.Call(uintptr(x), uintptr(y)) }
 	away := func() { point((mon.l+mon.r)/2+300, (mon.t+mon.b)/2); time.Sleep(3 * asideFor) }
 	open := func() (ok bool) {
@@ -296,7 +301,7 @@ func TestBead(t *testing.T) {
 	}
 	shut := func() { s.wait(func() { s.desk.closeAll(); s.update() }) }
 	for _, later := range []time.Duration{200 * time.Millisecond, 700 * time.Millisecond} {
-		for what, at := range map[string][2]int32{"the bead": {x, y}, "the edge": {bead.l - 200, mon.b - 1}} {
+		for what, at := range map[string][2]int32{"the bead": {x, y}, "the edge": {bead.l - 200, edge.b - 1}} {
 			shut()
 			away()
 			point(at[0], at[1])

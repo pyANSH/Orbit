@@ -17,6 +17,7 @@ func TestMain(m *testing.M) {
 	if strings.HasPrefix(filepath.Base(os.Args[0]), guardCopy) {
 		os.Exit(runGuard(newFake(os.TempDir(), 0), os.Stdin, os.Stdout))
 	}
+	hideLooks = nil // TestTaskbarLooks has them; the others change the fake without its lock
 	os.Exit(m.Run())
 }
 

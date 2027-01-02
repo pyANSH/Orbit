@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -133,19 +134,12 @@ func largest(s core.Style, r core.Rest, sc core.Screen, st core.State) (out core
 
 // ---- a desktop without a graphics card -------------------------------------------------------------------
 
-// softwareDesktop is the adapter of a desktop that Windows draws with the processor, as on a virtual machine.
-const softwareDesktop = "Microsoft Basic Render Driver"
-
 // Nothing holds the shell's budgets there, a plain window neither: what the shell may take more than one.
 const (
 	relMissed = 5.0 // points
 	relFrame  = 1   // frames of the display, for the time from one to the next
 	relFirst  = 2   // the same, until the first that shows something
 )
-
-// bySoftware says whether the desktop is drawn so, by the name of its adapter (core.Around.Draws). core.Report.Device doesn't tell: it is what
-// draws the shell's letters, "software" on every PC.
-func bySoftware(draws string) bool { return draws == softwareDesktop }
 
 // plain is how a plain window does on this desktop, without the shell.
 type plain struct {
@@ -161,14 +155,15 @@ func (c plain) mostFirst() time.Duration { return c.first + relFirst*c.frame }
 func millis(d time.Duration) float64     { return round(float64(d) / float64(time.Millisecond)) }
 func round(v float64) float64            { return math.Round(v*100) / 100 }
 
-// judged is what is over budget in a report. On a desktop that a graphics card draws that is core.Over's word and c is nil. On one without, how
+// judged is what is over budget in a report. software is render.SoftwareDesktop's word (core.Report.Device doesn't tell: it is what draws the
+// shell's letters, "software" on every PC). On a desktop that a graphics card draws that is core.Over's word and c is nil. On one without, how
 // fast frames come is compared with the plain window; the processor time, the memory and the time until a panel rests are judged as anywhere.
-func judged(draws string, r core.Report, c *plain) (over []string, err error) {
-	if !bySoftware(draws) {
+func judged(software bool, r core.Report, c *plain) (over []string, err error) {
+	if !software {
 		return core.Over(r), nil
 	}
 	if c == nil || c.frame <= 0 || c.p95 <= 0 || c.first <= 0 {
-		return nil, fmt.Errorf("the desktop is drawn by %q, and there is no plain window to compare with", draws)
+		return nil, errors.New("the desktop is drawn in software, and there is no plain window to compare with")
 	}
 	alone := r
 	alone.Frames, alone.OpenFirst, alone.OpenP95 = 0, 0, 0 // core.Over skips what nobody measured

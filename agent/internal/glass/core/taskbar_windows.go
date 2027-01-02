@@ -183,6 +183,7 @@ var guard struct {
 	again, ending func()
 	hwnd, hook    uintptr
 	pid           uint32
+	turn          oneAtATime
 	created       uint32 // the "TaskbarCreated" message: Explorer (re)started
 }
 
@@ -227,6 +228,7 @@ func (realExplorer) watch(again, ending func()) (func(), error) {
 			return
 		}
 		guard.again, guard.ending, guard.pid, guard.hook = again, ending, 0, 0
+		guard.turn = oneAtATime{}
 		m, _, _ := procRegisterWindowMsg.Call(uintptr(unsafe.Pointer(utf16("TaskbarCreated"))))
 		guard.created = uint32(m)
 		// Hidden but top level: broadcasts skip message-only windows.
@@ -292,7 +294,7 @@ func guardFollow() {
 
 func guardShown(_ uintptr, _ uint32, hwnd uintptr, object, child int32, _, _ uint32) uintptr {
 	if object == 0 && child == 0 && hwnd != 0 && isTray(hwnd) {
-		guard.again()
+		guard.turn.do(guard.again)
 	}
 	return 0
 }
@@ -301,10 +303,10 @@ func guardWindow(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 	switch {
 	case msg == guard.created && msg != 0:
 		guardFollow()
-		guard.again()
+		guard.turn.do(guard.again)
 		return 0
 	case msg == wmEndSession && wp != 0:
-		guard.ending()
+		guard.turn.do(guard.ending)
 		return 0
 	case msg == wmClose:
 		procDestroyWindow.Call(hwnd)

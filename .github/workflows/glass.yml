@@ -99,7 +99,7 @@ jobs:
                   return Get(0x1042, 0, out on, 0) && on != 0;     // SPI_GETCLIENTAREAANIMATION
               }
 
-              // The same name as the shell's record has (core.Around.Draws): -check frames goes by it.
+              // The same name as the shell's record has (core.Around.Draws). -check frames asks Direct3D whether a graphics card is behind it.
               public static string Adapter() {
                   var d = new Device();
                   d.Size = (uint)Marshal.SizeOf(d);

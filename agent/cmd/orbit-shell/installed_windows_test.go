@@ -603,7 +603,7 @@ func TestInstalled(t *testing.T) {
 				p.step(fmt.Sprintf("%s, opening %d", s, i+1))
 				time.Sleep(900 * time.Millisecond)
 				was := shellOf(pid)
-				first, stands, err := see(at, mon, scale, func() { point(x, y) })
+				first, stands, _, err := see(at, mon, scale, func() { point(x, y) })
 				if err != nil {
 					t.Fatalf("%v: it has %v now, made again meanwhile: %v", err, parts(pid), madeAgain(was, shellOf(pid)))
 				}

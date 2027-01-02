@@ -113,7 +113,7 @@ func TestPace(t *testing.T) {
 // that TestLoad would take for the shell's.
 func TestFramesAgainstCapture(t *testing.T) {
 	screenOn(t)
-	drawnByCard(t)
+	software := drawnInSoftware(t, "whether the capture has as many pictures as the statistics: it gets only some of them. The pause is compared")
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	defer procSetThreadDpiContext.Call(must1(procSetThreadDpiContext.Call(^uintptr(3))))
@@ -150,6 +150,9 @@ func TestFramesAgainstCapture(t *testing.T) {
 	// left out.
 	const few = 5
 	agrees := func(seen core.FrameWatch, at []time.Duration, gap time.Duration) bool {
+		if software {
+			return (seen.Gap - gap).Abs() <= 3*f.every
+		}
 		left := int((at[len(at)-1]-at[0]+f.every/2)/f.every) + 1 - len(at)
 		return math.Abs(float64(seen.Frames+1-len(at))) <= few && math.Abs(float64(seen.Missed-left)) <= few && (seen.Gap-gap).Abs() <= 3*f.every
 	}

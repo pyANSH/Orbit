@@ -235,6 +235,7 @@ const (
 	timerClicks // is a mouse button down during the wait at an edge?
 	timerMake   // the next turn of a rebuild
 	timerFront  // is the shell's window in front, now that it took the keyboard?
+	timerTap    // the window below has had the tap on the handle
 	timers
 )
 

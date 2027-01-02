@@ -711,17 +711,27 @@ func TestSideByPointer(t *testing.T) {
 	})
 }
 
-// waited is how long the last coming-in waited on purpose.
-func waited(s *Shell) (d time.Duration) {
+// waited says how long the last coming-in waited on purpose. It is noted as that begins: the record lets go of it as soon as the screen seems to
+// show no frames, which a busy PC's does for a moment.
+func waited(s *Shell) func() time.Duration {
+	last := time.Duration(0) // UI thread only
 	s.wait(func() {
-		if s.pace.act != nil && s.pace.act.it.Kind == "in" {
-			d = s.pace.act.it.Wait
+		build := s.opt.Scene
+		s.opt.Scene = func(a core.Settings, b core.Screen, c core.State, ui core.UI) core.Frame {
+			if s.pace.act != nil && s.pace.act.it.Kind == "in" {
+				last = s.pace.act.it.Wait
+			}
+			return build(a, b, c, ui)
 		}
 	})
-	return d
+	return func() (d time.Duration) {
+		s.wait(func() { d, last = last, 0 })
+		return d
+	}
 }
 
-// A pointer that passes the notch or its edge brings nothing, the one that stays does, after the wait that waitAt says. A click does at once.
+// A pointer that passes the notch or its edge brings nothing, the one that stays does, after the wait that waitAt says. A click does
+// always: at once, but for style B, whose island would come over what was clicked (tapWait).
 func TestPassingNotch(t *testing.T) {
 	was := monitorAt
 	defer func() { monitorAt = was }()
@@ -730,7 +740,7 @@ func TestPassingNotch(t *testing.T) {
 	p := ownPointer(t, -9000, -9000)
 	for _, style := range []core.Style{core.Float, core.Bar, core.Rail} {
 		s, _ := openReal(t, core.Settings{Style: style}, quietDemo())
-		called := func() (on bool) { s.wait(func() { on = s.desk.Called }); return on }
+		called, wait := func() (on bool) { s.wait(func() { on = s.desk.Called }); return on }, waited(s)
 		touch := func(edge bool, msg uint32) {
 			var h uintptr
 			var x, y int32
@@ -771,7 +781,7 @@ func TestPassingNotch(t *testing.T) {
 				rest()
 				touch(edge, wmMouseMove)
 				eventually(t, fmt.Sprintf("%s comes for one that stays (edge %v)", style, edge), called)
-				if w := waited(s); w < want || w > want+20*time.Millisecond {
+				if w := wait(); w < want || w > want+20*time.Millisecond {
 					t.Errorf("%s: it waits for %v, not %v (edge %v, a screen behind it %v)", style, w, want, edge, behind)
 				}
 				rest()
@@ -790,10 +800,11 @@ func TestPassingNotch(t *testing.T) {
 		rest()
 		s.wait(func() { // a tap, without the click that it passes on
 			n := s.surfaces["notch"]
-			if s.called(n, true); !s.desk.Called {
-				t.Errorf("%s: a tap has to call it at once", style)
+			if s.called(n, true); s.desk.Called != (tapWait(style) == 0) {
+				t.Errorf("%s: called at once by a tap: %v", style, s.desk.Called)
 			}
 		})
+		eventually(t, string(style)+" comes for a tap, though the pointer is away", called)
 		s.Close()
 	}
 }
@@ -806,7 +817,7 @@ func TestAlongTheEdge(t *testing.T) {
 	for _, style := range []core.Style{core.Float, core.Rail} { // style B's edge is no longer than its notch
 		p := ownPointer(t, -9000, -9000)
 		s, _ := openReal(t, core.Settings{Style: style}, quietDemo())
-		called := func() (on bool) { s.wait(func() { on = s.desk.Called }); return on }
+		called, wait := func() (on bool) { s.wait(func() { on = s.desk.Called }); return on }, waited(s)
 		var e box4
 		step := int32(0)
 		touch := func() (x, y int32) {
@@ -842,7 +853,7 @@ func TestAlongTheEdge(t *testing.T) {
 		}
 		if !late {
 			eventually(t, string(style)+" comes when it stands", called)
-			if w := waited(s); w < dwellAtEdge || w > dwellAtEdge+40*time.Millisecond {
+			if w := wait(); w < dwellAtEdge || w > dwellAtEdge+40*time.Millisecond {
 				t.Errorf("%s: it waits for %v from where the pointer stood", style, w)
 			}
 		}
@@ -1024,6 +1035,10 @@ func TestPeekLive(t *testing.T) {
 		s.mu.Lock()
 		s.tray, s.trayGone = &core.Taskbar{}, true
 		s.mu.Unlock()
+		// The taskbar's place is the shell's now: where this PC's taskbar shows, the dock would stand above it, and have no reason to go.
+		env := s.env
+		env.area = env.mon
+		s.rebuild(env)
 	})
 	defer s.wait(func() { s.mu.Lock(); s.tray = nil; s.mu.Unlock() })
 	click := func(key string) {
@@ -1048,7 +1063,8 @@ func TestPeekLive(t *testing.T) {
 			wants := s.wantsKeyboard()
 			s.measuring++
 			if s.shown("dock") || !s.shown(core.PanelTray) || wants {
-				t.Errorf("%s: something lies over it, the panel is gone, or the keyboard is taken from it", key)
+				t.Errorf("%s: the dock lies over it: %v, the panel is there: %v, the keyboard is taken from it: %v (the taskbar is in %v)",
+					key, s.shown("dock"), s.shown(core.PanelTray), wants, s.peekBar)
 			}
 			p.put((s.env.mon.l+s.env.mon.r)/2, s.env.mon.b-5)
 			on.Store(true)

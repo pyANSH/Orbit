@@ -72,6 +72,7 @@ type Taskbar struct {
 	peek    bool          // Peek(true): it shows while the pointer is on it
 	last    uintptr       // the window that was active before the peek
 	done    bool          // Restore was called
+	round   int           // which row of looks counts (lookOn)
 	back    chan struct{} // closed when backErr says how the restore went; made by the first Restore
 	backErr error
 }
@@ -139,6 +140,11 @@ func (t *Taskbar) hideAgain() {
 	if t.done || t.shown {
 		return
 	}
+	t.hide()
+	t.lookOn()
+}
+
+func (t *Taskbar) hide() {
 	if st, ok := t.ex.state(); ok && st&absAutoHide == 0 {
 		t.ex.setState(t.orig | absAutoHide)
 	}
@@ -149,6 +155,59 @@ func (t *Taskbar) hideAgain() {
 		if t.ex.visible(h) {
 			t.ex.show(h, false)
 		}
+	}
+}
+
+// hideLooks are the times between the looks that follow each hide. Explorer does what it is told later, while it slides the taskbar much later,
+// and it may show the taskbar once more without an event that tells. Nothing runs after the last look.
+var hideLooks = []time.Duration{100 * time.Millisecond, 200 * time.Millisecond, 400 * time.Millisecond, 800 * time.Millisecond, 1600 * time.Millisecond}
+
+// lookOn begins the looks anew; those that were under way end. With the lock held.
+func (t *Taskbar) lookOn() {
+	t.round++
+	t.lookIn(hideLooks, t.round)
+}
+
+func (t *Taskbar) lookIn(waits []time.Duration, round int) {
+	if len(waits) == 0 {
+		return
+	}
+	time.AfterFunc(waits[0], func() {
+		t.mu.Lock()
+		defer t.mu.Unlock()
+		if t.done || t.shown || t.peek || t.round != round {
+			return
+		}
+		t.hide()
+		t.lookIn(waits[1:], round)
+	})
+}
+
+// Keep hides the taskbar if it shows though it shouldn't, whatever the reason: the shell calls it every minute. Explorer may take its time: not on
+// the thread that draws.
+func (t *Taskbar) Keep() {
+	if t != nil && t.ex != nil {
+		t.hideAgain()
+	}
+}
+
+// oneAtATime is for the thread that hears of Explorer. While that waits for Explorer's answer Windows may call it with the next event, and the
+// lock it holds then would never come free: such an event is answered after the one before. Its thread only.
+type oneAtATime struct {
+	busy  bool
+	later []func() // what came meanwhile
+}
+
+func (o *oneAtATime) do(f func()) {
+	if o.busy {
+		o.later = append(o.later, f)
+		return
+	}
+	o.busy = true
+	defer func() { o.busy = false }()
+	for f(); len(o.later) > 0; {
+		f, o.later = o.later[0], o.later[1:]
+		f()
 	}
 }
 
@@ -222,6 +281,7 @@ func (t *Taskbar) Peek(on bool) {
 			for _, h := range bars { // also one that is not visible yet: Explorer may just be showing it
 				t.ex.show(h, false)
 			}
+			t.lookOn()
 		}
 		return
 	}

@@ -115,7 +115,7 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'look', label: 'Colour', anchor: 'colour', words: 'color accent palette' },
     { cat: 'look', label: 'Customise board', anchor: 'home-look', words: 'customize home widgets layouts order cards tiles size' },
     { cat: 'glass', label: 'Glass shell', anchor: 'glass-style', words: 'taskbar dock float bar rail sidecar hub style off' },
-    { cat: 'glass', label: 'When you are not using it', anchor: 'glass-rest', words: 'glass shell always shown small notch nothing hide rest compact size' },
+    { cat: 'glass', label: 'When you are not using it', anchor: 'glass-rest', words: 'glass shell when there is room clear dock handle always shown small notch nothing hide rest compact size' },
     { cat: 'glass', label: 'Hide the Windows taskbar', anchor: 'glass-taskbar', words: 'taskbar tray system' },
     { cat: 'glass', label: 'Lighter glass', anchor: 'glass-light', words: 'glass shell blur slow lag fast speed battery performance tint' },
     { cat: 'glass', label: 'Use the Win key and Alt+Tab', anchor: 'glass-keys', words: 'windows key start switch windows shortcuts win+a win+n win+tab win+1 numbers quick actions notifications' },

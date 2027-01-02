@@ -122,14 +122,6 @@ func TestFlyApp(t *testing.T) {
 	}
 }
 
-func TestBySoftware(t *testing.T) {
-	for name, want := range map[string]bool{"Microsoft Basic Render Driver": true, "": false, "software": false, "Microsoft Hyper-V Video": false, "NVIDIA GeForce RTX 4060": false, "Intel(R) Iris(R) Xe Graphics": false} {
-		if bySoftware(name) != want {
-			t.Errorf("%q: %v", name, !want)
-		}
-	}
-}
-
 func TestJudged(t *testing.T) {
 	const ms = time.Millisecond
 	// As GitHub's desktop was on 2 January 2027.
@@ -137,21 +129,20 @@ func TestJudged(t *testing.T) {
 	alone := &plain{missed: 24, p95: 30 * ms, first: 45 * ms, frame: 16 * ms}
 	with := func(f func(*core.Report)) core.Report { r := shell; f(&r); return r }
 	for name, c := range map[string]struct {
-		draws string
-		r     core.Report
-		p     *plain
-		says  []string // a part of each line, nil: nothing is over
+		r    core.Report
+		p    *plain
+		says []string // a part of each line, nil: nothing is over
 	}{
-		"as good as the plain window":  {softwareDesktop, shell, alone, nil},
-		"at the limits":                {softwareDesktop, with(func(r *core.Report) { r.Missed, r.FrameP95, r.OpenFirst, r.OpenP95 = 29, 46*ms, 77*ms, 77*ms }), alone, nil},
-		"too many missing":             {softwareDesktop, with(func(r *core.Report) { r.Missed = 29.1 }), alone, []string{"are missing"}},
-		"one frame and more too late":  {softwareDesktop, with(func(r *core.Report) { r.FrameP95 = 47 * ms }), alone, []string{"frame interval"}},
-		"the very first one late":      {softwareDesktop, with(func(r *core.Report) { r.OpenFirst = 78 * ms }), alone, []string{"an opening shows"}},
-		"the others late":              {softwareDesktop, with(func(r *core.Report) { r.OpenP95 = 78 * ms }), alone, []string{"an opening shows"}},
-		"processor, memory and rest":   {softwareDesktop, with(func(r *core.Report) { r.AnimCPU, r.PrivateBytes, r.RestP95 = 11, 81<<20, 451*ms }), alone, []string{"private memory", "CPU while animating", "rests after"}},
-		"a plain window without a bar": {softwareDesktop, with(func(r *core.Report) { r.RestP95 = 451 * ms }), &plain{missed: 90, p95: time.Second, first: time.Second, frame: 16 * ms}, []string{"rests after"}},
+		"as good as the plain window":  {shell, alone, nil},
+		"at the limits":                {with(func(r *core.Report) { r.Missed, r.FrameP95, r.OpenFirst, r.OpenP95 = 29, 46*ms, 77*ms, 77*ms }), alone, nil},
+		"too many missing":             {with(func(r *core.Report) { r.Missed = 29.1 }), alone, []string{"are missing"}},
+		"one frame and more too late":  {with(func(r *core.Report) { r.FrameP95 = 47 * ms }), alone, []string{"frame interval"}},
+		"the very first one late":      {with(func(r *core.Report) { r.OpenFirst = 78 * ms }), alone, []string{"an opening shows"}},
+		"the others late":              {with(func(r *core.Report) { r.OpenP95 = 78 * ms }), alone, []string{"an opening shows"}},
+		"processor, memory and rest":   {with(func(r *core.Report) { r.AnimCPU, r.PrivateBytes, r.RestP95 = 11, 81<<20, 451*ms }), alone, []string{"private memory", "CPU while animating", "rests after"}},
+		"a plain window without a bar": {with(func(r *core.Report) { r.RestP95 = 451 * ms }), &plain{missed: 90, p95: time.Second, first: time.Second, frame: 16 * ms}, []string{"rests after"}},
 	} {
-		over, err := judged(c.draws, c.r, c.p)
+		over, err := judged(true, c.r, c.p)
 		if err != nil || len(over) != len(c.says) {
 			t.Errorf("%s: %q, %v", name, over, err)
 			continue
@@ -163,16 +154,14 @@ func TestJudged(t *testing.T) {
 		}
 	}
 	// A graphics card: core.Over's word, whatever a plain window did.
-	for _, draws := range []string{"NVIDIA GeForce RTX 4060", "", "Microsoft Hyper-V Video"} {
-		for _, p := range []*plain{nil, alone} {
-			if over, err := judged(draws, shell, p); err != nil || !slices.Equal(over, core.Over(shell)) || len(over) != 3 {
-				t.Errorf("%q: %q, %v", draws, over, err)
-			}
+	for _, p := range []*plain{nil, alone} {
+		if over, err := judged(false, shell, p); err != nil || !slices.Equal(over, core.Over(shell)) || len(over) != 3 {
+			t.Errorf("%q, %v", over, err)
 		}
 	}
 	// Nothing to compare with is no pass.
 	for _, p := range []*plain{nil, {}, {missed: 24, p95: 30 * ms, first: 45 * ms}, {p95: 30 * ms, frame: 16 * ms}} {
-		if _, err := judged(softwareDesktop, shell, p); err == nil {
+		if _, err := judged(true, shell, p); err == nil {
 			t.Errorf("judged by %+v", p)
 		}
 	}

@@ -596,7 +596,6 @@ func TestLoad(t *testing.T) {
 	if testing.Short() {
 		t.Skip("takes a while")
 	}
-	drawnByCard(t)
 	if os.Getenv(aloneEnv) == "" { // the budget is one shell's: in this process there is what every test before it has left
 		exe, err := os.Executable()
 		if err != nil {
@@ -620,6 +619,9 @@ func TestLoad(t *testing.T) {
 	if r.Frames == 0 {
 		t.Log("the display is off: no frames measured")
 	}
+	if drawnInSoftware(t, "the time between two frames and how many are missing") {
+		r.Frames = 0 // core.Over skips what nobody measured
+	}
 	for _, o := range core.Over(r) {
 		t.Error(o)
 	}
@@ -627,15 +629,16 @@ func TestLoad(t *testing.T) {
 
 // ---- the pointer and the keyboard, by messages to our own windows --------------------------------------
 
-// drawnByCard skips a test that judges how fast a PC draws, where no graphics card does: Windows' own software driver, as on a virtual machine,
-// shows nobody's shell, and what it takes depends on what else that machine has to do.
-func drawnByCard(t *testing.T) {
+// drawnInSoftware says whether the processor draws this desktop, as on a virtual machine: how fast pictures come there shows nobody's shell. What a
+// test doesn't judge then it says in the log.
+func drawnInSoftware(t *testing.T, notJudged string) bool {
 	t.Helper()
-	draws, _, _ := displays()
-	t.Logf("the desktop is drawn by %q", draws)
-	if draws == "Microsoft Basic Render Driver" {
-		t.Skip("the desktop is drawn in software: the shell's budgets are for a graphics card")
+	software, draws := SoftwareDesktop()
+	t.Logf("the desktop is drawn by %q, in software: %v; Direct3D has %+v", draws, software, cards())
+	if software {
+		t.Logf("NOT JUDGED, for no graphics card draws here: %s", notJudged)
 	}
+	return software
 }
 
 var procSendMessageW = user32.NewProc("SendMessageW")
@@ -1146,17 +1149,26 @@ func TestComposing(t *testing.T) {
 	}
 }
 
-// displayOn takes the time of a few of the display's frames: DwmFlush returns at once while it is off.
+// displayOn takes the time of a few of the display's frames: DwmFlush returns at once while it is off. It does too, for a few frames, when a
+// busy PC makes up for a pause, and then the display is on: so it counts as off only when it seems so for a second.
 func displayOn(t *testing.T) bool {
 	t.Helper()
-	procDwmFlush.Call()
-	from := clock()
-	for range 5 {
-		if hr, _, _ := procDwmFlush.Call(); int32(hr) < 0 {
-			return false
+	took, failed := time.Duration(0), uint32(0)
+	for begin := clock(); clock()-begin < time.Second; time.Sleep(20 * time.Millisecond) {
+		procDwmFlush.Call()
+		from := clock()
+		failed = 0
+		for range 5 {
+			if hr, _, _ := procDwmFlush.Call(); int32(hr) < 0 {
+				failed = uint32(hr)
+			}
+		}
+		if took = clock() - from; failed == 0 && took > 5*time.Millisecond {
+			return true
 		}
 	}
-	return clock()-from > 5*time.Millisecond
+	t.Logf("the display seems to be off: 5 frames in %v, error %#x", took, failed)
+	return false
 }
 
 // The pointer rests at the edge while the hotkey puts the shell away: Windows reports it as a move at the new edge, and the

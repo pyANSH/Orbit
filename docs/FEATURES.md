@@ -553,9 +553,11 @@ so Windows' shortcuts keep working.
   from the top edge: apps, the island, status; windows' title bars stay visible between them), **C Rail and sidecar** (apps on the
   left; clock, devices, music, switches and notifications on the right), **D Nothing, then the hub** (only a bead,
   which opens one hub with everything) [PC]
-- *When you are not using it*: always shown, small (about half the size, it grows when you point at it), a notch at the
-  edge (the default) or nothing. The pointer on it, or the shortcut, brings the style in over the windows, and it goes
+- *When you are not using it*: when there is room (the default: all of it while no window is there, else a notch at the
+  edge), only the notch, small (about half the size, it grows when you point at it), always shown or nothing. The pointer on it, or the shortcut, brings the style in over the windows, and it goes
   back when the pointer leaves. Windows keep the whole screen [PC]
+- Pointing at an app in A, B and C shows its name and windows. A click brings the window used last, a middle click opens a
+  new one, and the wheel over the status icons changes the volume [PC]
 - The settings say how soon it opens on this PC and what is slow. *Lighter glass* does without the blur [PC]
 - In all of them: running and pinned apps, notifications of Windows, phones and AI agents (questions with their
   answers), what plays on any device, brightness, volume, Wi-Fi, Bluetooth, Focus and Coding mode. What this PC doesn't

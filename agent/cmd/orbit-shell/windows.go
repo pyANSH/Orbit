@@ -58,7 +58,6 @@ var (
 	procIsIconic      = user32.NewProc("IsIconic")
 	procSetWindowPos  = user32.NewProc("SetWindowPos")
 	procSetLayered    = user32.NewProc("SetLayeredWindowAttributes")
-	procEnumDevices   = user32.NewProc("EnumDisplayDevicesW")
 	procDpiOf         = windows.NewLazySystemDLL("shcore.dll").NewProc("GetDpiForMonitor")
 	procGetDC         = user32.NewProc("GetDC")
 	procReleaseDC     = user32.NewProc("ReleaseDC")
@@ -198,29 +197,6 @@ func scaleNow() float64 {
 		return 1
 	}
 	return float64(dpi) / 96
-}
-
-// adapter is the name of what draws the main screen, as core.Around.Draws has it. That one needs a running shell, and the plain window is
-// measured before there is any.
-func adapter() string {
-	for i := uintptr(0); ; i++ {
-		d := struct {
-			size  uint32
-			name  [32]uint16
-			about [128]uint16
-			flags uint32
-			id    [128]uint16
-			key   [128]uint16
-		}{}
-		d.size = uint32(unsafe.Sizeof(d))
-		if ok, _, _ := procEnumDevices.Call(0, i, uintptr(unsafe.Pointer(&d)), 0); ok == 0 {
-			return ""
-		}
-		const attached, primary = 1, 4
-		if d.flags&(attached|primary) == attached|primary {
-			return windows.UTF16ToString(d.about[:])
-		}
-	}
 }
 
 // ---- is there anything to see ----------------------------------------------------------------------------
