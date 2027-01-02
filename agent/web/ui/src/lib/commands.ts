@@ -56,6 +56,9 @@ export const createCommand = (d: Draft, at?: number) => api<CommandList>(BASE, {
 export const updateCommand = (d: Draft) => api<CommandList>(`${BASE}/${d.id}`, { method: 'PUT', body: body(d) });
 export const deleteCommand = (id: string) => api<CommandList>(`${BASE}/${id}`, { method: 'DELETE' });
 export const orderCommands = (ids: string[]) => api<CommandList>(`${BASE}/order`, { method: 'PUT', body: { ids } });
+// A completed run may already have been evicted by the time its widget is shown again.
+export const runGone = (e: unknown) => (e as {status?:number})?.status === 404;
+export const needsRunConfirmation = (command: Pick<SavedCommand,'oneTap'>) => command.oneTap !== true;
 export const testCommand = (id: string) => api<Run>(`${BASE}/${id}/run`, { method: 'POST' });
 export const getRun = (id: string) => api<Run>(`${BASE}/runs/${id}`);
 export const stopRun = (id: string) => api(`${BASE}/runs/${id}/stop`, { method: 'POST' });

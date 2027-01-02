@@ -95,21 +95,15 @@ struct LiveConnectionsState {
     }
 }
 
-/// No event announces clipboard, files or Find my phone. The full refresh
-/// includes the same inbox read, so only poll separately between full reads.
+/// The inbox stays responsive even with live device updates or a slow PC.
 struct ForegroundSchedule {
-    enum Work { case full, inbox, none }
-
-    static let interval: Duration = .seconds(10)
+    static let inboxInterval: Duration = .seconds(2)
     private var lastFull: ContinuousClock.Instant?
-    private var lastInbox: ContinuousClock.Instant?
 
-    mutating func due(at now: ContinuousClock.Instant, refreshSeconds: Int) -> Work {
-        if let lastInbox, now - lastInbox < Self.interval { return .none }
-        lastInbox = now
-        if let lastFull, now - lastFull < .seconds(refreshSeconds) { return .inbox }
+    mutating func refreshDue(at now: ContinuousClock.Instant, refreshSeconds: Int) -> Bool {
+        if let lastFull, now - lastFull < .seconds(refreshSeconds) { return false }
         lastFull = now
-        return .full
+        return true
     }
 }
 

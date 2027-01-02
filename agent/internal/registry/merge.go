@@ -182,7 +182,16 @@ func build(in input) []model.Device {
 		d := model.Device{ID: rep.ID, Name: orDefault(rep.Name, rep.ID), Kind: orDefault(rep.Kind, "phone"), OS: rep.OS,
 			Source: "report", Battery: rep.Battery, Network: &n, Host: n.TailscaleIP, Location: rep.Location, UpdatedAt: sr.Received.UTC(),
 			Actions: []string{model.ActRing, model.ActRingStop}}
-		if rep.Telephony {
+		ios := strings.EqualFold(rep.OS, "ios")
+		if ios && rep.IOS != nil {
+			status := *rep.IOS
+			status.Foreground = sr.foreground(in.now)
+			d.IOS = &status
+			if !status.Find {
+				d.Actions = []string{}
+			}
+		}
+		if !ios && rep.Telephony {
 			d.Actions = append(d.Actions, model.ActCall, model.ActSMS)
 		}
 		p := peerFor(n.TailscaleIP)
@@ -195,10 +204,15 @@ func build(in input) []model.Device {
 		if rep.Off { // Orbit turned off on the phone (PROTOCOL 11.1): offline until a report without "off", nothing to ring
 			d.Online, d.Off, d.Battery, d.Actions = false, true, nil, []string{}
 		}
-		d.Control = cleanControl(rep.Control, rep.Off)
+		d.LiveCalls = rep.LiveCalls
+		if !ios {
+			d.Control = cleanControl(rep.Control, rep.Off)
+		}
 		if d.Online && in.now.Sub(sr.Received) < reportFresh {
-			d.Media = rep.Media // phones report media on change (PROTOCOL 22.1)
-			d.DNDState = cleanDND(rep.DNDState)
+			if !ios {
+				d.Media = rep.Media // phones report media on change (PROTOCOL 22.1)
+				d.DNDState = cleanDND(rep.DNDState)
+			}
 			d.Via = rep.Via
 		}
 		add(d)
@@ -329,6 +343,13 @@ func build(in input) []model.Device {
 				d.Wake = &w
 			}
 		}
+		if d.Source == "agent" {
+			if p, ok := in.cfg.Device(d.ID); !ok || !p.Agent() || p.OutToken == "" || d.Note == notPaired {
+				d.Look = nil
+			} else if !d.Online && d.Look == nil && p.LastLook != (model.Look{}) {
+				d.Look = p.LastLook.Clean()
+			}
+		}
 		if l, ok := in.cfg.Looks[d.ID]; ok && !d.HasOwnLook() { // PROTOCOL 69.1
 			look := l.Look()
 			d.Look = &look
@@ -369,15 +390,18 @@ func ownPhones(in input) phoneIDs {
 		}
 	}
 	for _, d := range in.cfg.Devices {
+		if d.Kind == "phone" || d.Kind == "tablet" {
+			name(d.Name)
+			name(in.cfg.Overrides[d.ID].Name)
+		}
 		if a := model.NormMAC(d.BtAddr); a != "" {
 			p.addrs[a] = true
 		}
 	}
 	for _, sr := range in.reports {
 		name(sr.Report.BtName)
-		if sr.Report.BtName == "" {
-			name(sr.Report.Name)
-		}
+		name(sr.Report.Name)
+		name(in.cfg.Overrides[sr.Report.ID].Name)
 	}
 	for _, a := range in.agents {
 		if a.status != nil {
@@ -420,7 +444,7 @@ func caps(d model.Device, cfg config.Config) []string {
 	add(model.CapRemote, screen && cfg.Modules.Remote) // trackpad + keyboard ride the screen session (PROTOCOL 19.6)
 	add(model.CapScreen, screen)
 	add(model.CapCalls, phone && has(model.ActCall) && cfg.Modules.Calls)
-	add(model.CapNotify, phone && cfg.Modules.Notifications)
+	add(model.CapNotify, phone && !strings.EqualFold(d.OS, "ios") && cfg.Modules.Notifications)
 	add(model.CapDND, d.DND != nil && d.DNDSettable && (d.Online || d.Source == "self"))
 	return out
 }

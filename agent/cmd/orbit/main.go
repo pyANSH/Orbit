@@ -155,10 +155,29 @@ func run(args []string) int {
 		fmt.Fprintln(os.Stderr, "Orbithread runs on Windows, macOS and Linux (and Android). On "+runtime.GOOS+" only the development demo runs: --demo")
 		return 2
 	}
+	if f.demo {
+		done, err := demoFolders()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "demo:", err)
+			return 1
+		}
+		defer done()
+	}
 	if guiOS(runtime.GOOS) && !f.headless {
 		return runGUI(f)
 	}
 	return runHeadless(f)
+}
+
+// demoFolders gives the demo empty folders of its own, so it never opens this computer's real inbox, notes or files;
+// done deletes them.
+func demoFolders() (done func(), err error) {
+	dir, err := os.MkdirTemp("", "orbit-demo-")
+	if err != nil {
+		return nil, err
+	}
+	platform.UseSandbox(dir)
+	return func() { platform.UseSandbox(""); _ = os.RemoveAll(dir) }, nil
 }
 
 func flagSet(name string, f *flags, sub bool) *flag.FlagSet {

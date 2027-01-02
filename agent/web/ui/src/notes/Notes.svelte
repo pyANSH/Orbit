@@ -28,7 +28,7 @@
   import { buildTree, fileIcon, fmtSize, fmtWhen, highlight, joinPath, noteFile, parentOf, stem, syncStatus, vault, vaultLive, type DB, type Entry, type Hit, type VaultInfo } from '../lib/notes.svelte';
   import { fromDrop, fromFileList, hasFiles, importArchive, importBusy, importFiles, importer, isZip, topFolder, type ImportItem } from '../lib/vaultImport.svelte';
   import { host } from '../lib/session.svelte';
-  import { closeSheet, reduced, toast, ui } from '../lib/ui.svelte';
+  import { backPage, enterPage, reduced, toast, ui } from '../lib/ui.svelte';
 
   type View = { kind: 'home' | 'note' | 'file' | 'folder' | 'db' | 'base'; path: string; edit?: boolean; raw?: boolean }; // raw: a checklist as a plain note
   type ImportKind = 'files' | 'folder' | 'zip';
@@ -236,10 +236,13 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="notes" class:wide class:dragging role="dialog" aria-modal="true" aria-label="Notes" tabindex="-1" bind:this={rootEl} onkeydown={key}
+<div class="notes board-page" class:wide class:dragging role="dialog" aria-label="Notes" tabindex="-1" bind:this={rootEl} {@attach enterPage} onkeydown={key}
   ondragenter={dragEnter} ondragover={dragOver} ondragleave={dragLeave} ondrop={drop}>
   <header>
-    <button type="button" class="ib back press" onclick={() => closeSheet()} aria-label="Back" title="Back · Esc"><Icon name="chevron_left" size={20} /></button>
+    {#if !ui.visibleButtons.includes('notes') && !ui.canBack}
+      <button type="button" class="ib press" onclick={backPage} aria-label="Close Notes"><Icon name="close" size={20}/></button>
+    {/if}
+    {#if ui.canBack && !back.length}<button type="button" class="ib back press" onclick={backPage} aria-label="Back" title="Back"><Icon name="chevron_left" size={20} /></button>{/if}
     {#if !wide}<button type="button" class="ib press" onclick={() => (drawer = !drawer)} aria-label="Notes list" aria-expanded={drawer}><Icon name="menu" size={18} /></button>{/if}
     <h2><button type="button" class="home" onclick={() => show({ kind: 'home', path: '' })}>Notes</button></h2>
     {#if !wide && sync}<button type="button" class="dot {sync.tone}" onclick={() => show({ kind: 'home', path: '' })} aria-label={sync.text} title={`${sync.text}\n${sync.detail}`}></button>{/if}
@@ -434,7 +437,7 @@
 {#if newDb}<DbEdit onclose={async (d) => { newDb = false; if (d) { await loadAll(); show({ kind: 'db', path: d.path }); } }} />{/if}
 
 <style>
-  .notes { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg); view-transition-name: vt-sheet; outline: none; }
+  .notes { display: flex; flex-direction: column; outline: none; }
   .notes.dragging::after { content: ''; position: absolute; inset: 4px; z-index: 50; border: 2px dashed color-mix(in srgb, var(--live) 70%, transparent); border-radius: 14px; pointer-events: none; }
   header { display: flex; align-items: center; gap: 2px; padding: 8px calc(var(--pad) - 6px) 8px; border-bottom: 1px solid var(--line); }
   h2 { flex: 1; min-width: 0; font-size: 17px; font-weight: 600; padding-left: 4px; }
@@ -443,7 +446,7 @@
   .dot { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; }
   .dot::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
   .cols { flex: 1; display: flex; min-height: 0; position: relative; }
-  .side { width: 288px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--bg); min-height: 0; }
+  .side { width: 288px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--board-bg); min-height: 0; }
   .notes:not(.wide) .side { position: absolute; z-index: 3; top: 0; bottom: 0; left: 0; width: min(320px, 86vw); box-shadow: 20px 0 50px -20px #000a; }
   .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 10px 24px; display: flex; flex-direction: column; gap: 1px; scrollbar-width: thin; }
   .scrim { position: absolute; inset: 0; z-index: 2; background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: blur(1px); }

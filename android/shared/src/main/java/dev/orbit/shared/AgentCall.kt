@@ -48,15 +48,17 @@ data class AgentCallBody(
     val open: AgentOpen? = null,
     /** An answer lets something run (a command, a file edit): it needs a tap, a spoken "yes, send" never sends it ([AgentCallVoice.tapOnly]). */
     val approve: Boolean = false,
+    /** A live call ([LiveCallView]): this rings for one; the call itself is read from the PC. Null = an ordinary question's call. */
+    val live: LiveCallRef? = null,
 ) {
     /** "api · feat/billing · T3 Code", "" when there's no context. */
     val where: String get() = listOf(project, branch, app).filter { it.isNotBlank() }.joinToString(" · ")
-    /** Rings through Silent / Do Not Disturb. */
-    val breaksThrough: Boolean get() = priority || alarm
+    /** Rings through Silent / Do Not Disturb. Never a live call, whatever the body says. */
+    val breaksThrough: Boolean get() = live == null && (priority || alarm)
     val expiresAt: Instant? get() = Times.parse(expires)
     /** The call as the question it is, for the inbox's answer / dismiss. */
     fun question(): AgentMsg = AgentMsg(id, AgentMsg.QUESTION, agent, title, body, options = options, allowText = allowText || options.isEmpty(),
-        state = AgentMsg.OPEN, expires = expires, speech = speech, open = open)
+        state = AgentMsg.OPEN, expires = expires, speech = speech, open = open, live = live?.id.orEmpty())
 }
 
 /** `agent_call_end`: [state] answered | dismissed | expired. */

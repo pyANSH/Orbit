@@ -18,7 +18,7 @@
   import { cmpVersion, guideSlides, newReleases, parseGuideArg, parseVersion, startIndex, stepScene, swipeDir, tourCounter, tourTiming, unseen, type SlideKind } from '../lib/guide';
   import { KG, load, save } from '../lib/prefs';
   import { host, session } from '../lib/session.svelte';
-  import { closeSheet, openSheet, reduced, ui } from '../lib/ui.svelte';
+  import { closeSheet, enterPage, openSheet, reduced, ui } from '../lib/ui.svelte';
 
   const arg = parseGuideArg(ui.sheetArg);
   const cur = session.boot?.version || '';
@@ -79,13 +79,11 @@
   onMount(() => {
     // this version's notes count as seen (a dev build without a version never records one)
     if (parseVersion(cur) && cmpVersion(cur, load(KG.seenVersion, '')) > 0) save(KG.seenVersion, cur);
-    const from = document.activeElement as HTMLElement | null;
     root.focus({ preventScroll: true });
-    return () => { if (from?.isConnected) from.focus({ preventScroll: true }); };
   });
 </script>
 
-<div class="tour" class:still={t.still} role="dialog" aria-modal="true" aria-labelledby="tour-h" aria-roledescription="carousel" tabindex="-1"
+<div class="tour board-page" {@attach enterPage} class:still={t.still} role="dialog" aria-labelledby="tour-h" aria-roledescription="carousel" tabindex="-1"
   bind:this={root} onkeydown={onKey} onfocusin={focusIn} onfocusout={() => (kbd = false)}>
   <div class="glow" aria-hidden="true"></div>
 
@@ -180,8 +178,8 @@
 
 <style>
   .tour {
-    position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--bg); outline: none;
-    view-transition-name: vt-sheet; overflow: hidden auto; --tour-ms: 4500ms;
+    display: flex; flex-direction: column; outline: none;
+    overflow: hidden auto; --tour-ms: 4500ms;
   }
   .glow {
     position: absolute; inset: -20% -10% auto; height: 70%; z-index: 0; pointer-events: none;

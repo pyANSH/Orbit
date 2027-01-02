@@ -338,6 +338,10 @@ func (s *Server) getDevicePhotos(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid before")
 		return
 	}
+	if s.readsPhone(d) {
+		s.listPhonePhotos(w, r, d, body)
+		return
+	}
 	h := s.photos()
 	q, a, aerr := s.askPhone(r.Context(), d, body, photoListWait)
 	if q != nil {
@@ -448,6 +452,10 @@ func (s *Server) getDevicePhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	original := r.URL.Query().Get("original") == "1"
+	if s.readsPhone(d) {
+		s.showPhonePhoto(w, r, d, mid, original)
+		return
+	}
 	q, f, ok := s.fetchPhoto(w, r, d, mid, !original)
 	if q != nil {
 		defer s.photos().finish(q)
@@ -518,6 +526,10 @@ func (s *Server) saveDevicePhoto(w http.ResponseWriter, r *http.Request) {
 	dir := s.downloadsDir()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		writeErr(w, http.StatusInternalServerError, "couldn't create the Downloads folder")
+		return
+	}
+	if s.readsPhone(d) {
+		s.savePhonePhoto(w, r, d, mid, dir)
 		return
 	}
 	q, f, ok := s.fetchPhoto(w, r, d, mid, false)
@@ -608,6 +620,10 @@ func (s *Server) deleteDevicePhotos(w http.ResponseWriter, r *http.Request) {
 	ids := slices.Compact(slices.Sorted(slices.Values(in.IDs)))
 	if len(ids) == 0 || len(ids) > maxPhotoDelete || !allOf(ids, validPhotoID) {
 		writeErr(w, http.StatusBadRequest, "ids: 1 to 100 photo ids")
+		return
+	}
+	if s.readsPhone(d) {
+		writeErr(w, http.StatusNotImplemented, "Photos on an iPhone can only be deleted on the iPhone")
 		return
 	}
 	http.NewResponseController(w).SetWriteDeadline(time.Now().Add(photoDeleteWait + 30*time.Second))

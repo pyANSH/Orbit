@@ -10,6 +10,19 @@ struct DeviceLook: Codable, Hashable {
     /// Ids of its images, which change when the image does.
     var wallpaper: String?
     var picture: String?
+    var wallpaperAt: String?
+    var phoneWallpapers: Bool?
+
+    // Older PCs send only the picture revision. A wallpaper removal has its own date.
+    // Keep local image ids when the same revision arrives from another PC.
+    func merging(_ new: DeviceLook) -> DeviceLook {
+        guard new.at != nil else { return new }
+        var result = (new.at ?? "") > (at ?? "") ? new : self
+        let wall = (new.wallpaperAt ?? "") > (wallpaperAt ?? "") ? new : self
+        result.wallpaper = wall.wallpaper
+        result.wallpaperAt = wall.wallpaperAt
+        return result
+    }
     /// A PC's own look: it keeps the looks of other devices too.
     var devices: Bool?
     /// Another device's look: when it was last changed, in UTC, so two of them compare as text.
@@ -115,9 +128,9 @@ extension AgentClient {
         try await forPrompt.send("PUT", lookPath(device), body: Choice(form: form, finish: finish))
     }
 
-    func setLookPicture(_ data: Data, type: String, of device: String?) async throws -> DeviceLook {
-        try decode(try await forPrompt.raw("PUT", "\(lookPath(device))/picture", body: data, headers: ["Content-Type": type]))
+    func setLookPicture(_ data: Data, type: String, of device: String?, image: DeviceLook.Image = .picture) async throws -> DeviceLook {
+        try decode(try await forPrompt.raw("PUT", "\(lookPath(device))/\(image.rawValue)", body: data, headers: ["Content-Type": type]))
     }
 
-    func removeLookPicture(of device: String?) async throws -> DeviceLook { try await forPrompt.send("DELETE", "\(lookPath(device))/picture") }
+    func removeLookPicture(of device: String?, image: DeviceLook.Image = .picture) async throws -> DeviceLook { try await forPrompt.send("DELETE", "\(lookPath(device))/\(image.rawValue)") }
 }

@@ -53,12 +53,12 @@ final class LiveEventTests: XCTestCase {
     func testFullAndInboxCadence() {
         var schedule = ForegroundSchedule()
         let start = ContinuousClock.now
-        XCTAssertEqual(schedule.due(at: start, refreshSeconds: 30), .full)
-        XCTAssertEqual(schedule.due(at: start + .seconds(9), refreshSeconds: 30), .none)
-        XCTAssertEqual(schedule.due(at: start + .seconds(10), refreshSeconds: 30), .inbox)
-        XCTAssertEqual(schedule.due(at: start + .seconds(20), refreshSeconds: 30), .inbox)
-        XCTAssertEqual(schedule.due(at: start + .seconds(30), refreshSeconds: 30), .full)
-        XCTAssertEqual(schedule.due(at: start + .seconds(40), refreshSeconds: 10), .full)
+        XCTAssertEqual(ForegroundSchedule.inboxInterval, .seconds(2))
+        XCTAssertTrue(schedule.refreshDue(at: start, refreshSeconds: 30))
+        XCTAssertFalse(schedule.refreshDue(at: start + .seconds(10), refreshSeconds: 30))
+        XCTAssertFalse(schedule.refreshDue(at: start + .seconds(20), refreshSeconds: 30))
+        XCTAssertTrue(schedule.refreshDue(at: start + .seconds(30), refreshSeconds: 30))
+        XCTAssertTrue(schedule.refreshDue(at: start + .seconds(40), refreshSeconds: 10))
     }
 
     func testSnapshotKeepsOtherPCsAndRoutes() {

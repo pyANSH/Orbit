@@ -273,6 +273,8 @@ type AgentCalls struct {
 	// Pace is how often agents may call, all of them together: PaceRarely, "" (normal, the default) or PaceOften.
 	// Anything else counts as normal.
 	Pace string `json:"pace,omitempty"`
+	// LiveOff: no live calls (an agent and the user talking back and forth while it works). On by default.
+	LiveOff bool `json:"liveOff,omitempty"`
 }
 
 // The paces of AgentCalls.Pace (the numbers are the server's, internal/server/agentcalls.go agentPaceOf).
@@ -714,6 +716,7 @@ type Device struct {
 	NodeID    string                   `json:"nodeId"`
 	TokenHash string                   `json:"tokenHash"`
 	OutToken  string                   `json:"outToken,omitempty"`
+	LastLook  model.Look               `json:"lastLook,omitzero"` // paired PC's last drawing and image ids, even after a restart
 	Perms     map[string]auth.Decision `json:"perms"`
 	PairedAt  time.Time                `json:"pairedAt"`
 	Host      string                   `json:"host,omitempty"`   // last Tailscale IP it was seen at

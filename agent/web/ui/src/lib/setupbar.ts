@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Home's "Set up Orbit" bar (docs/ONBOARDING.md 5) and the feature counts on Home. After first-run setup the bar walks
+// The board’s "Set up Orbit" bar (docs/ONBOARDING.md 5) and the feature counts on the board. After first-run setup the bar walks
 // every shown feature this computer has (lib/featuregroups.ts), in the groups' order, one at a time: turn it on (one
 // that sets up first: "Set up", which opens its page), keep it, or "I don't want it"; then "Finishing up Orbit" and
 // Done. The agent keeps where it is (config "setupBar": done, later, seen: the features already decided), so it
@@ -29,6 +29,7 @@ export function firstOpen(steps: ShownHere[], seen: string[]): number {
 
 // barShows: the bar opens by itself once setup is finished, until it was done or put away (Later). The count chip
 // opens it again either way (open).
+export const setupExpanded = (seen:string[], expanded?:boolean) => expanded ?? seen.length === 0;
 export const barShows = (onboarded: boolean, bar: SetupBar, loaded: boolean) => onboarded && loaded && !bar.done && !bar.later;
 
 // decide: the bar after a step was decided (that feature seen once).

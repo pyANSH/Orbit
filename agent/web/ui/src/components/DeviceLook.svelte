@@ -3,7 +3,7 @@
   // "Change its picture" on a device's page (PROTOCOL 69.1): a drawing (accessories) or a picture file, for this and
   // every other device of the user. PUT /api/look/device/{id}, PUT|DELETE …/picture. A computer's own is PcLook.svelte.
   import { api } from '../lib/api';
-  import { ACC_FORMS, drawing, lookPath, shownForm, type AccForm } from '../lib/devicelook';
+  import { ACC_FORMS, drawing, lookPath, mobileLook, shownForm, type AccForm } from '../lib/devicelook';
   import { isAcc, nameOf } from '../lib/devices';
   import { pictureError } from '../lib/pclook';
   import { toast } from '../lib/ui.svelte';
@@ -27,13 +27,18 @@
     } catch (e) { toast((e as Error).message, { error: true }); }
     finally { busy = false; }
   }
+  let image: 'picture' | 'wallpaper' = 'picture';
+  function select(which: typeof image) {
+    image = which;
+    picker?.click();
+  }
   function pick() {
     const f = picker?.files?.[0];
     if (picker) picker.value = '';
     if (!f) return;
     const no = pictureError(f);
     if (no) toast(no, { error: true });
-    else change('Picture saved', ['PUT', '/picture', f]);
+    else change(image === 'picture' ? 'Picture saved' : 'Wallpaper saved', ['PUT', '/' + image, f]);
   }
   // the picture goes last: until then it hides the drawing
   const noPicture = (): [string, string][] => (look?.picture ? [['DELETE', '/picture']] : []);
@@ -54,9 +59,17 @@
       {/each}
     </div>
   {/if}
-  <p class="hint">A picture from the front or the top on a transparent background fits best.</p>
+  {#if mobileLook(d)}
+    <p class="hint">A picture replaces the drawing. A wallpaper fills its screen.</p>
+  {:else}
+    <p class="hint">A picture from the front or the top on a transparent background fits best.</p>
+  {/if}
   <div class="do">
-    <button type="button" class="btn sm press" bind:this={choose} onclick={() => picker?.click()}>Choose picture</button>
+    <button type="button" class="btn sm press" bind:this={choose} onclick={() => select('picture')}>Choose picture</button>
+    {#if mobileLook(d)}
+      <button type="button" class="btn sm press" onclick={() => select('wallpaper')}>Choose wallpaper</button>
+      {#if look?.wallpaper}<button type="button" class="btn sm ghost press" onclick={() => change('Wallpaper removed', ['DELETE','/wallpaper'])}>Remove wallpaper</button>{/if}
+    {/if}
     {#if look?.picture || look?.form}<button type="button" class="btn sm ghost press" onclick={reset}>{acc ? 'Use the default' : 'Remove picture'}</button>{/if}
     <button type="button" class="btn sm ghost press done" onclick={onclose}>Done</button>
   </div>

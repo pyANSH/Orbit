@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Permissions and work between two Windows PCs (PROTOCOL 65), and that a Mac, Linux or a phone sees none of it.
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { ASK_WAIT, accessLine, accessOf, askAccess, askedText, bothWindows, canAsk, getAccess, noteRefusal, refusalIn, refusalOf, thereRows, waitFor } from '../src/lib/access';
+import { ASK_WAIT, accessLine, accessOf, askAccess, askedText, bothWindows, showAccess, canAsk, getAccess, noteRefusal, refusalIn, refusalOf, thereRows, waitFor } from '../src/lib/access';
 import { api } from '../src/lib/api';
 import { PERM_TEXT, permRows } from '../src/lib/perms';
 import { canAskIt, deviceLine, whereText, workOf } from '../src/lib/work';
@@ -32,11 +31,14 @@ describe('only between two Windows PCs', () => {
     const listen = (win?: boolean) => permRows(Object.keys(PERM_TEXT), all('ask'), { pc: true, win }).find((r) => r.name === 'listen')!.other;
     expect([listen(), listen(false), listen(true)]).toEqual([true, true, false]);
   });
-  test('the section and the link to it are behind that check', () => {
-    const view = readFileSync(new URL('../src/components/DeviceView.svelte', import.meta.url), 'utf8');
-    expect(view).toMatch(/\{#if bothWindows\([^}]*\}<PcAccess /);
-    expect(view.match(/<PcAccess /g)).toHaveLength(1);
-    expect(readFileSync(new URL('../src/components/PermsSettings.svelte', import.meta.url), 'utf8')).toMatch(/\{#if winPC\(p\)\}<button/);
+  test('only a paired Windows peer on a Windows host offers access controls', () => {
+    const peer = pc('windows');
+    expect(showAccess(true,peer,undefined,false,false)).toBe(true);
+    expect(showAccess(true,pc(''),'windows',false,false)).toBe(true);
+    expect(showAccess(true,peer,undefined,true,false)).toBe(false);
+    expect(showAccess(true,peer,undefined,false,true)).toBe(false);
+    expect(showAccess(false,peer,undefined,false,false)).toBe(false);
+    expect(showAccess(true,pc('darwin'),'windows',false,false)).toBe(false);
   });
 });
 

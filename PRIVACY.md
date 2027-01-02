@@ -1,6 +1,6 @@
 # Orbithread privacy
 
-*Last updated: 27 December 2026*
+*Last updated: 2 January 2027*
 
 Orbithread is free, open-source software. It connects your own PCs and phones to each other. We, its maintainer and
 contributors, run no Orbithread server and have no account system, so your data never reaches us and we store none of
@@ -39,8 +39,15 @@ Settings, pairings, logs, clipboard history, Orbithread Notes, meeting recording
 device they belong to. Logs leave out message text, phone numbers and tokens; on a PC with voice on, they do note
 the commands and questions you say to Orbithread.
 
+The Board saves your widget choices, device selections and arrangement for each window size in the desktop window's
+local storage. Orbithread doesn't send this layout to other devices.
+
 With *Show code changes and output* on (off by default), a PC keeps what Claude Code changed, what its commands printed
 and its replies in memory only, for the devices you let see agent messages. Orbithread hides the secrets it recognizes; it can miss some.
+
+A live call with an AI agent, what you say and what it says, is kept in memory only, on the PC that runs the agent and on the
+devices that show it. The PC forgets it at most 30 minutes after the call, except the agent's opening line, which stays in
+the Agent inbox until you delete it or Orbithread restarts. Nothing of it is saved or logged by Orbithread.
 
 A PC also keeps, in Orbithread's data folder: AI agents' questions and your answers, what agents did in your last quiet
 hours for the Morning card (titles and a session's last line, until the next quiet hours; nothing of it goes to an AI), your *Ask Claude*
@@ -65,8 +72,8 @@ send to it are saved in Files › On My iPhone › Orbithread. For its Inbox the
 in the last 30 days (text, links, file names, agents' questions and your answers), and for Search up to 30 actions,
 devices and notes (their ids and paths) you opened from it in that time. For a PC whose screen you opened it keeps the
 last picture for up to 7 days, to show on that PC's page. To draw your devices it keeps a small copy of each PC's
-wallpaper and of the picture you or an agent set for it; a photo you choose is cut out on the iPhone and sent only to
-that PC. One you choose for a phone, a tablet or an accessory goes to one of your PCs, and your PCs keep it and share
+wallpaper and of the picture you or an agent set for it. The iPhone can cut out a device picture before sending
+it to the PC. A picture or wallpaper for a phone or tablet, or an accessory picture, goes to one PC. Your PCs keep it and share
 it with each other and with the devices paired with them. The iPhone sends none of the rest anywhere. The Inbox and
 the pictures are left out of its backup; the short list for Search is in it. Removing a PC deletes its pictures and
 what it sent from the Inbox; files you saved stay in Files. A PC shows its wallpaper only to devices you paired with
@@ -98,6 +105,19 @@ This is on by default; turn it off on the PC in Settings → General → *Show t
 choose a picture for the PC, it goes to the same devices, and the PC keeps its own copy in Orbithread's data folder until
 you remove it. An AI agent on that PC can see the form, maker and model, and can change the picture.
 
+**How your iPhone looks.** If your iPhone or iPad trusts a computer with Orbithread (the *Trust This Computer* question), that
+computer reads the picture of its Home Screen now and then, icons, widgets and badges included, and shows it on the drawing of the phone.
+It stays on your paired devices. *Remove wallpaper* on the phone's page stops it.
+
+The same computer can show that phone's photos. It reads them straight from the phone while you look at them, never deletes any, and keeps
+only the ones you save.
+
+A paired PC keeps a copy of the picture and wallpaper it shows for another PC, even while that PC sleeps.
+Only its own dashboard can read this copy. It clears the old copy when the other PC reports a change or you
+unpair it. Pause stops these requests. For a phone or tablet you can choose a photo for the drawing’s screen.
+iPhone apps can’t read your wallpaper. Orbithread sends the chosen image to your paired PC, which shares it
+with your other PCs like a device picture. Privacy mode leaves these drawings and chosen pictures visible.
+
 **Heavy work on another of your PCs** is off until you choose it (Settings → *Processing device*) and allow it on
 the PC that does the work. The sound of a dictation or meeting, or the text for Claude, then goes to that paired PC, over
 your home network or Tailscale only, never Bluetooth. When Tailscale can't go straight there, it uses one of its relays,
@@ -124,7 +144,7 @@ Each of these is listed with what is sent and to whom. Everything not listed her
 | **Dictation cleanup** (PCs) | Only with *Clean up with Claude* on, after each dictation | The dictated text, with up to 150 of the words Dictation learned from you, goes to your Claude Code, as above. Audio is never sent to Anthropic. |
 | **Meeting answers** (PCs) | Only when you ask for an answer during a meeting | The last few minutes of the meeting's transcript (at most about 8,000 characters) and your *Instructions for Claude in meetings* go to your Claude Code, as above. Until you ask, the transcript stays in memory on your PC. |
 | **Meeting notes** (PCs) | Only with *Record meetings* and *Ask Claude* on, after a recorded meeting | The whole transcript goes to your Claude Code, which may look at the meeting's screenshots and your notes to write the notes. The audio is never sent to Anthropic. |
-| **AI agents you connect** | When an agent on your PC uses Orbithread (Orbithread MCP or hooks), or you answer an agent from your phone | What Orbithread gives that agent (your answers, notes it reads) goes wherever that agent sends it. Orbithread's hooks work with Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot CLI and opencode; each sends to its own provider (for Claude Code, Anthropic). A message you write to a Claude Code session goes there too. Orbithread itself calls no AI service. |
+| **AI agents you connect** | When an agent on your PC uses Orbithread (Orbithread MCP or hooks), or you answer an agent from your phone | What Orbithread gives that agent (your answers, what you say in a live call, notes it reads) goes wherever that agent sends it. Orbithread's hooks work with Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot CLI and opencode; each sends to its own provider (for Claude Code, Anthropic). A message you write to a Claude Code session goes there too. Orbithread itself calls no AI service. |
 | **Home: Tuya's cloud** (PCs) | Only with *Home* on and a Tuya cloud project you set up | Requests signed with your project's key go to Tuya's cloud in the region you picked: your device list, device states and the commands you send. Tuya sees which devices are read or switched, and when. |
 | **Home: Hue discovery** (PCs) | Only when you press *Find bridges* with *Also ask Signify* ticked | One request with nothing of yours in it goes to Signify's `discovery.meethue.com`, which sees your network's public address. |
 | **Home: Home Assistant** (PCs) | Only with *Home* on and Home Assistant set up | Your access token and your requests go only to the Home Assistant address you typed. If that address is on the internet, your traffic goes there. |
@@ -157,7 +177,7 @@ that needs it stays off. You can take any of them back in Android's settings.
 | Nearby devices (Bluetooth) | Your earbuds' battery, ringing a tag, knowing when your phone is near your PC |
 | Calendar | Your next meetings on your PCs, if you turn that on |
 | Photos and videos | New screenshots to your PC, and browsing your photos from your PC, if you turn those on |
-| Microphone | Your phone as your PC's microphone, while you use it; and your spoken answer to an AI agent, after you tap Speak (on a call it then listens a few seconds more for “yes, send”). An agent's question is read aloud by a voice on the phone, never one that needs the internet |
+| Microphone | Your phone as your PC's microphone, while you use it; and your spoken answer to an AI agent, after you tap Speak (on a call it then listens a few seconds more for “yes, send”). In a live call you answered by voice it stays on until you hang up, mute it or go on in text, also with the screen off, and a notification shows that the whole time. Your phone writes down what you say, or your own PC does when the phone can't; the sound goes nowhere else and isn't kept. An agent's question is read aloud by a voice on the phone, never one that needs the internet |
 | Camera | Scanning a PC's pairing code, and your phone's camera on your PC, while you use it |
 | Do Not Disturb access | Do Not Disturb and focus set from your PC |
 | Screen capture (asked each time) | Your phone's screen, or its sound, on your PC |

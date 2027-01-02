@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -158,5 +159,43 @@ func TestIOSPushOptIn(t *testing.T) {
 	register()
 	e.reg.AddReport(model.Report{ID: "iph", OS: "ios", Kind: "phone"})
 	e.srv.msgPush(note)
+	relay.none(t)
+}
+
+func TestIPhoneBackgroundRing(t *testing.T) {
+	oldHTTP := pushLocalHTTP
+	pushLocalHTTP = true
+	t.Cleanup(func() { pushLocalHTTP = oldHTTP })
+	e := newLinkEnv(t)
+	pair, _ := pushrelay.NewPairKey()
+	box, _ := pushrelay.NewBoxKey()
+	relay := newFakeRelay(t, pair.Public().(ed25519.PublicKey))
+	b64 := base64.RawURLEncoding.EncodeToString
+	reg := `{"relay":"` + relay.srv.URL + `","key":"` + b64(pair.Seed()) + `","box":"` + b64(box.PublicKey().Bytes()) + `"}`
+	e.req("PUT", "/api/config", local, "session", `{"labs":{"iosPush":true}}`)
+	if w := e.phone("PUT", "/api/push", reg); w.Code != 200 {
+		t.Fatalf("register: %d", w.Code)
+	}
+	report := model.Report{ID: "ph1", OS: "ios", Kind: "phone", IOS: &model.IOSStatus{Find: true, Notifications: "denied", Push: "on"}}
+	e.reg.AddReport(report)
+	ring := func() (int, string) {
+		w := e.req("POST", "/api/devices/ph1/action", local, "session", `{"action":"ring"}`)
+		return w.Code, w.Body.String()
+	}
+	if code, body := ring(); code != 409 || !strings.Contains(body, "Allow notifications") {
+		t.Fatalf("denial: %d %s", code, body)
+	}
+	report.IOS = &model.IOSStatus{Find: true, Notifications: "allowed", Push: "on"}
+	e.reg.AddReport(report)
+	if code, body := ring(); code != 200 || !strings.Contains(body, `"canStop":false`) {
+		t.Fatalf("alert: %d %s", code, body)
+	}
+	relay.wait(t)
+	if w := e.phone("GET", "/api/inbox", ""); !strings.Contains(w.Body.String(), `"msgs":[]`) {
+		t.Fatal("reopening triggered a second ring")
+	}
+	if code, body := ring(); code != 200 || !strings.Contains(body, `"canStop":true`) {
+		t.Fatalf("foreground: %d %s", code, body)
+	}
 	relay.none(t)
 }

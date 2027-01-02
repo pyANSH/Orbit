@@ -240,7 +240,7 @@ func (w *Watchdog) Hogs(env Env, n int) []Hog {
 	shown := map[pkey]bool{}
 	for k, t := range w.tracks {
 		h := w.hogLocked(t, env)
-		if h.Hog || w.ladders[k] != nil || h.CPU >= 1 || h.GPU >= 1 {
+		if h.Hog || w.ladders[k] != nil || h.CPU >= 0.1 || h.GPU >= 0.5 { // the list always names what is busiest, even on a quiet computer
 			out = append(out, h)
 			shown[k] = true
 		}

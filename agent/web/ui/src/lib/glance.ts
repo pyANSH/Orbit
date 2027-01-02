@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// What the top of Home says ("Right now", "At a glance", "Needs you"): one headline chosen from the state, most
+// What the top of the board says ("Right now", "At a glance", "Needs you"): one headline chosen from the state, most
 // pressing first, the other things that need you, and what is only worth knowing. The computer's sibling of the
 // phone's HomeGlance (android HomeGlance.kt): same rules where the facts are the same (what counts as low, who is
 // left behind, accessories and this computer don't count as "offline" news). Every input is data the window already
@@ -21,7 +21,7 @@ export const NOTES_MAX = 3;
 /** urgent: someone is waiting for you (a call, a question); bad / warn: something is wrong or about to be; good; info; quiet: nothing to say yet. */
 export type Tone = 'urgent' | 'bad' | 'warn' | 'good' | 'info' | 'quiet';
 export type GlanceKind = 'loading' | 'call' | 'question' | 'pending' | 'left' | 'battery' | 'failed' | 'ran' | 'next' | 'playing' | 'first' | 'status';
-/** What a button does: Home.svelte runs it (lib/glance.ts only names it). arg: a device id, a message id, a rule id or a link. */
+/** What a button does: lib/glanceact.svelte.ts runs it (lib/glance.ts only names it). arg: a device id, a message id, a rule id or a link. */
 export type ActId = 'answer' | 'decline' | 'hangup' | 'ask' | 'cancel' | 'map' | 'open' | 'rule' | 'media' | 'player' | 'pair' | 'wake';
 export interface GlanceAct { id: ActId; label: string; icon: string; arg: string }
 
@@ -51,6 +51,9 @@ export interface Glance {
   notes: GlanceItem[]; // worth knowing, not pressing (at most NOTES_MAX)
   count: number; // how many things need you, the headline included
 }
+
+/** What was left behind, wherever the glance put it (the board shows these above its cards). */
+export const leftItems = (g: Glance): GlanceItem[] => [g.head, ...g.needs].filter((i) => i.kind === 'left');
 
 /** Morning until noon, afternoon until six, evening after (a 2 a.m. "Good night" reads like a goodbye). */
 export const greeting = (hour: number) => (hour >= 5 && hour < 12 ? 'Good morning' : hour >= 12 && hour < 18 ? 'Good afternoon' : 'Good evening');
@@ -111,13 +114,13 @@ export function statusItem(i: Pick<GlanceInput, 'loaded' | 'devices' | 'selfId' 
       ? { ...base, tone: 'warn', icon: 'wifi_off', label: 'Offline', lead: nameOf(list[0]), rest: list[0].off === true ? 'is off' : 'is offline', detail: list[0].lastSeen ? `Seen ${ago(list[0].lastSeen, i.now)}` : '', acts, device: list[0].id }
       : { ...base, tone: 'warn', icon: 'wifi_off', label: 'Offline', lead: 'None of your devices', rest: 'answer', detail: `Only ${self ? nameOf(self) : 'this computer'} is online`, acts };
   }
-  // who is not here, by name: the "n of m online" count is At a glance's alone (one place on Home)
+  // who is not here, by name: the "n of m online" count is At a glance's alone (one place on the board)
   if (off.length === 1) {
     const d = off[0];
-    return { ...base, tone: 'good', label: 'Online', lead: nameOf(d), rest: d.off === true ? 'is off' : 'is offline',
+    return { ...base, tone: 'good', label: '', lead: nameOf(d), rest: d.off === true ? 'is off' : 'is offline',
       detail: d.lastSeen ? `Seen ${ago(d.lastSeen, i.now)}; the rest are online` : 'The rest are online', acts, device: d.id };
   }
-  return { ...base, tone: 'good', label: 'Online', lead: names(off), rest: 'are offline', detail: on === 1 ? `${nameOf(list.find(here) || list[0])} is online` : 'The rest are online', acts };
+  return { ...base, tone: 'good', label: '', lead: names(off), rest: 'are offline', detail: on === 1 ? `${nameOf(list.find(here) || list[0])} is online` : 'The rest are online', acts };
 }
 
 /** Everything the glance could say, in order: what needs you first (`needs`), then what is worth knowing (`notes`). */

@@ -13,8 +13,18 @@ export class ClaudeAsk {
   err = $state(''); // why it couldn't be asked, or read
   private id = 0; // the turn asked for (0: the newest one)
   private timer = 0;
+  private hidden = false;
+  private reading = false;
+  // Pausing observation does not stop the agent or forget the turn we asked for.
+  observe(visible: boolean) {
+    if (this.hidden === !visible) return;
+    this.hidden = !visible;
+    clearTimeout(this.timer);
+    if (visible && !this.reading && this.busy && this.id) void this.read(this.gen);
+  }
   private gen = 0;
-  busy = $derived(this.open && !this.err && (!this.turn || this.turn.state === 'asking'));
+  // A widget's conversation outlives the component that first displayed it.
+  get busy() { return this.open && !this.err && (!this.turn || this.turn.state === 'asking'); }
 
   // ask: resolves once Claude has it (or why not is in err).
   async ask(text: string): Promise<void> {
@@ -31,10 +41,13 @@ export class ClaudeAsk {
   async last(): Promise<void> { const g = this.start(''); await this.read(g); if (g === this.gen && !this.turn && !this.err) this.err = 'Claude hasn’t answered anything yet. Type a question.'; }
   private start(q: string) {
     this.close();
+    this.reading = false;
     this.q = q; this.turn = null; this.view = null; this.err = ''; this.id = 0; this.open = true;
     return this.gen;
   }
   private async read(g: number) {
+    clearTimeout(this.timer);
+    this.reading = true;
     let soon = true;
     try {
       const v = await getChat();
@@ -47,8 +60,8 @@ export class ClaudeAsk {
     } catch (e) {
       if (g !== this.gen) return;
       if (!(e as ApiError).network) { this.err = (e as Error).message; return; }
-    }
-    if (soon) this.timer = window.setTimeout(() => this.read(g), pollMs(true, true));
+    } finally { if (g === this.gen) this.reading = false; }
+    if (soon && !this.hidden) this.timer = window.setTimeout(() => this.read(g), pollMs(true, true));
   }
   stop() { return stopChat().catch(() => {}); }
   close() { clearTimeout(this.timer); this.gen++; this.open = false; }

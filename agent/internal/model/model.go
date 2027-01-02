@@ -263,7 +263,20 @@ func NormMAC(s string) string {
 	return h
 }
 
+// IOSStatus describes the iPhone app, separately from the phone's network reachability.
+// Foreground is derived locally from reads of this PC's inbox, never from a report.
+type IOSStatus struct {
+	Foreground    bool   `json:"foreground"`
+	Find          bool   `json:"find"`
+	CameraEnabled bool   `json:"cameraEnabled"`
+	Camera        string `json:"camera"`
+	Microphone    string `json:"microphone"`
+	Notifications string `json:"notifications"`
+	Push          string `json:"push"`
+}
+
 type Report struct {
+	IOS         *IOSStatus  `json:"ios,omitempty"`
 	ClipImages  bool        `json:"clipImages,omitempty"` // iPhone accepts image clips (41)
 	PCShots     bool        `json:"pcShots,omitempty"`    // iPhone wants saved screenshots (31.1)
 	ID          string      `json:"id"`
@@ -277,6 +290,7 @@ type Report struct {
 	Location    *Location   `json:"location,omitempty"`
 	BtName      string      `json:"btName,omitempty"`    // the phone's Bluetooth name (PROTOCOL 14)
 	Telephony   bool        `json:"telephony,omitempty"` // it can send SMS and place calls
+	LiveCalls   bool        `json:"liveCalls,omitempty"` // its app has the live call screen (an older app gets the opening as a question)
 	Media       *Media      `json:"media,omitempty"`     // its active MediaSession (PROTOCOL 22.1)
 	DNDState                // Do Not Disturb; dndSettable = the phone has DND access (docs/SYNC.md 4)
 	Via         string      `json:"via,omitempty"`     // set by the agent: transport the report came over ("lan" | "bt"; "" = Tailscale)
@@ -316,6 +330,7 @@ type ControlScreen struct {
 }
 
 type Device struct {
+	IOS           *IOSStatus     `json:"ios,omitempty"`
 	ID            string         `json:"id"`
 	Name          string         `json:"name"`
 	Kind          string         `json:"kind"`
@@ -351,9 +366,10 @@ type Device struct {
 	Features      *FeatureState  `json:"features,omitempty"`   // agents: from Status (PROTOCOL 48.5)
 	Look          *Look          `json:"look,omitempty"`       // agents: from Status (PROTOCOL 69); others: what was chosen for them (69.1)
 	Volume        *Volume        `json:"volume,omitempty"`
-	Media         *Media         `json:"media,omitempty"`   // agents: from Status; phones: from their report (PROTOCOL 22.1)
-	Via           string         `json:"via,omitempty"`     // phones: transport of their last report, "lan" | "bt" (PROTOCOL 20.3)
-	Control       *Control       `json:"control,omitempty"` // phones: what their Orbit app can do for control (PROTOCOL 52.1)
+	Media         *Media         `json:"media,omitempty"`     // agents: from Status; phones: from their report (PROTOCOL 22.1)
+	Via           string         `json:"via,omitempty"`       // phones: transport of their last report, "lan" | "bt" (PROTOCOL 20.3)
+	Control       *Control       `json:"control,omitempty"`   // phones: what their Orbit app can do for control (PROTOCOL 52.1)
+	LiveCalls     bool           `json:"liveCalls,omitempty"` // phones: their app has the live call screen
 	DNDState                     // Do Not Disturb (docs/SYNC.md 4)
 	Caps          []string       `json:"caps"`              // what UIs offer for it (docs/V3-API.md 3, Cap*)
 	Trust         string         `json:"trust,omitempty"`   // paired devices, local session only: full | control | ask | custom
@@ -445,6 +461,7 @@ type ActionEvent struct {
 }
 
 type ActionResult struct {
+	CanStop *bool  `json:"canStop,omitempty"` // ring: false for an iPhone push alert
 	OK      bool   `json:"ok"`
 	Action  string `json:"action"`
 	Message string `json:"message"`

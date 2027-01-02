@@ -144,7 +144,7 @@
       {#if !notifsOn}<small>Turn on Phone notifications first.</small>{/if}</span>
       <button type="button" class="switch" role="switch" aria-checked={notifsOn && ag.readNotifications} aria-label="Let AI agents read phone notifications" disabled={agBusy || !notifsOn} onclick={() => ag && setAgent({ readNotifications: !ag.readNotifications }, ag.readNotifications ? 'Agents can’t read phone notifications' : 'Agents can read phone notifications')}></button></div>
     <div class="row" id="s-n-talk"><Icon name="message" /><span class="grow">Write to Claude Code sessions
-      <small>Send a message to a session from the Agent inbox. An open session gets it when it’s next listening, marked as not typed by you, so Claude may refuse it or ask you to confirm. An ended one continues in the background on {host.here}.</small>
+      <small>Send a message to a session from the Inbox. An open session gets it when it’s next listening, marked as not typed by you, so Claude may refuse it or ask you to confirm. An ended one continues in the background on {host.here}.</small>
       <small>A phone or another PC can write only after you allow it in Permissions. Claude Code still asks before it runs what it always asks about. Codex and other agents can’t be written to.</small></span>
       <button type="button" class="switch" role="switch" aria-checked={ag.talk} aria-label="Write to Claude Code sessions" disabled={agBusy} onclick={() => ag && setAgent({ talk: !ag.talk }, ag.talk ? 'Nobody can write to sessions' : 'You can write to Claude Code sessions')}></button></div>
     <div class="row" id="s-n-content"><Icon name="file" /><span class="grow">Show code changes and output
@@ -174,7 +174,7 @@
     <div class="row" id="s-n-morning"><Icon name="sun" /><span class="grow">Morning card<small>Once a day, when you’re back after quiet hours: what agents finished, what failed and what waits for you. Made on {host.here}, without AI.</small></span>
       <button type="button" class="switch" role="switch" aria-checked={ag.morning} aria-label="Morning card" disabled={agBusy} onclick={() => ag && setAgent({ morning: !ag.morning }, ag.morning ? 'Morning card off' : 'Morning card on')}></button></div>
     <!-- gaming mode (docs/NOTES.md 6): agents stay quiet, only priority calls ring; meetings and voice are off -->
-    <div class="row" id="s-n-gaming"><Icon name="gamepad" /><span class="grow">Gaming mode<small>Agents show nothing and normal calls don’t ring. Messages wait in the Agent inbox. {ag.quietPriority && ag.priority ? 'Priority calls still ring.' : 'Nothing rings.'}</small>
+    <div class="row" id="s-n-gaming"><Icon name="gamepad" /><span class="grow">Gaming mode<small>Agents show nothing and normal calls don’t ring. Messages wait in the Inbox. {ag.quietPriority && ag.priority ? 'Priority calls still ring.' : 'Nothing rings.'}</small>
       {#if ag.gaming.on && ag.gaming.until}<small>On until {hm(ag.gaming.until)}.</small>{:else if ag.gamingNow}<small>On now: a full-screen game is running.</small>{/if}</span>
       {#if ag.gaming.on}
         <button type="button" class="btn sm press" disabled={agBusy} onclick={() => setAgent({ gaming: { on: false } }, 'Gaming mode off')}>Turn off</button>
@@ -185,7 +185,7 @@
     <div class="row" id="s-n-gaming-auto"><Icon name="app_window" /><span class="grow">Gaming mode during full-screen games<small>Turns on while a game or another app runs full screen on {host.here}, and off when it closes. Windows only.</small></span>
       <button type="button" class="switch" role="switch" aria-checked={ag.gaming.auto} aria-label="Gaming mode during full-screen games" disabled={agBusy} onclick={() => ag && setAgent({ gaming: { auto: !ag.gaming.auto } }, ag.gaming.auto ? 'Full-screen games don’t turn on gaming mode' : 'Full-screen games turn on gaming mode')}></button></div>
     {/if}
-    <div class="row col" id="s-n-muted"><Icon name="mute" /><span class="grow">Muted agents<small>A muted agent’s messages go only to the Agent inbox. Nothing shows or rings on any device.</small></span>
+    <div class="row col" id="s-n-muted"><Icon name="mute" /><span class="grow">Muted agents<small>A muted agent’s messages go only to the Inbox. Nothing shows or rings on any device.</small></span>
       {#if muteNames.length}
         <ul class="ml" aria-label="Agents">
           {#each muteNames as n (n)}
@@ -204,6 +204,10 @@
     <div class="row" id="s-n-calls"><Icon name="call" /><span class="grow">Agents can call me<small>An agent can call your phones with a question, like an incoming call.</small><small>A question rings at most twice. News rings as a normal call.</small></span>
       <button type="button" class="switch" role="switch" aria-checked={ag.calls} aria-label="Agents can call me" disabled={agBusy} onclick={() => ag && setAgent({ calls: !ag.calls }, ag.calls ? 'Agents can’t call you' : 'Agents can call you')}></button></div>
     {#if ag.calls}
+    {#if ag.live !== undefined}<!-- an older Orbithread has no live calls -->
+    <div class="row" id="s-n-live"><Icon name="message" /><span class="grow">Live calls<small>An agent can keep a call open while it works: you talk or type whenever you want, and it answers. On Silent or Do Not Disturb it’s text only.</small><small>Nothing you say approves a permission request. That stays a tap.</small></span>
+      <button type="button" class="switch" role="switch" aria-checked={ag.live} aria-label="Live calls" disabled={agBusy} onclick={() => ag && setAgent({ live: !ag.live }, ag.live ? 'Live calls off' : 'Live calls on')}></button></div>
+    {/if}
     <div class="row" id="s-n-pace"><Icon name="clock" /><span class="grow">How often agents may call<small>{paceLine(ag.pace)}</small></span>
       <select class="input sel" aria-label="How often agents may call" value={ag.pace} disabled={agBusy} onchange={(e) => { const p = (e.currentTarget as HTMLSelectElement).value as Pace; setAgent({ pace: p }, `Agents may call ${PACES.find((x) => x.id === p)?.label.toLowerCase()}`); }}>
         {#each PACES as p (p.id)}<option value={p.id}>{p.label}</option>{/each}
@@ -239,10 +243,10 @@
         {/each}
       </div></div>
   {/each}
-  {#if limits && !limits.some((l) => l.agent === 'claude')}
+  {#if limits && !limits.some((l) => l.agent.startsWith('claude'))}
     <div class="row col"><Icon name="gauge" /><span class="grow">Claude’s limits
-      <small>Claude Code tells Orbithread what’s left of your plan through its status line. To turn it on, run this in {host.win ? 'PowerShell' : 'a terminal'}, then use Claude Code once:</small>
-      <small class="mono cmd">{statusCommand(host.win)}</small>
+      <small>Orbithread asks Claude Code on this computer, and it gave none: it isn’t installed, or isn’t signed in with a subscription. Its status line can send them too. Run this in {host.win ? 'PowerShell' : 'a terminal'}, then use Claude Code once:</small>
+      <small class="mono cmd">{statusCommand(host.win, host.mac)}</small>
       {#if host.win}<small>Claude Code in WSL? Run “Orbit.exe statusline install” there to see its command.</small>{/if}</span></div>
   {/if}
   <div class="row col"><Icon name="gauge" /><span class="grow">What Orbithread used

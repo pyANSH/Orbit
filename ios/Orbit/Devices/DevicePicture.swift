@@ -18,9 +18,12 @@ struct DevicePicture: View {
             } else if device.isAccessory {
                 AccessoryPicture(device: device, large: true).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let form = DeviceForm.of(kind: device.kind, look: look) {
-                DeviceArt(form: form, finish: .of(os: device.os, look: look),
-                          wallpaper: (screen ?? looks.image(.wallpaper, of: device)?.image).map(Image.init), on: here)
+                let wallpaper = screen ?? looks.image(.wallpaper, of: device)?.image
+                // A phone is often out of reach in a pocket. That says nothing about its screen, so it keeps its wallpaper.
+                let away = !here && wallpaper != nil && (form == .phone || form == .tablet)
+                DeviceArt(form: form, finish: .of(os: device.os, look: look), wallpaper: wallpaper.map(Image.init), on: here || away)
                     .equatable()
+                    .opacity(away ? 0.65 : 1)
             } else {
                 Color.clear.overlay { Image(systemName: device.symbol).resizable().scaledToFit().fontWeight(.ultraLight).padding(.vertical, 24) }
                     .foregroundStyle(here ? Palette.text : Palette.muted)

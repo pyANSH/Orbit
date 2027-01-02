@@ -7,21 +7,21 @@
   import { callAct, extra, now } from '../lib/store.svelte';
   import type { Call } from '../lib/types';
 
-  let { call, bare = false }: { call: Call & { endedAt?: number }; bare?: boolean } = $props(); // bare: inside Home's glance panel, which is its surface
+  let { call, compact = false, privateMode = false }: { compact?:boolean; call: Call & { endedAt?: number }; privateMode?: boolean } = $props();
 
-  const who = $derived(call.name || call.number || 'Unknown caller');
+  const who = $derived(privateMode ? 'Phone call' : call.name || call.number || 'Unknown caller');
   const since = $derived(Date.parse(call.since || ''));
   const elapsed = $derived(Number.isFinite(since) ? fmtMs(Math.max(0, (call.endedAt ?? extra.tick) - since - (call.endedAt ? 0 : Date.now() - now()))) : '');
   const state = $derived(call.endedAt ? 'ended' : call.state);
   const line = $derived(
-    state === 'ringing' ? `Incoming call · ${call.phoneName || 'phone'}`
+    state === 'ringing' ? `Incoming call · ${privateMode ? 'phone' : call.phoneName || 'phone'}`
       : state === 'answering' ? 'Answering…'
         : state === 'ended' ? `Call ended${elapsed ? ` · ${elapsed}` : ''}`
-          : `${elapsed} · on ${call.phoneName || 'phone'}`,
+          : `${elapsed} · on ${privateMode ? 'phone' : call.phoneName || 'phone'}`,
   );
 </script>
 
-<section class="call s-{state}" class:bare aria-label={`Call with ${who}`} aria-live="polite">
+<section class="call s-{state}" class:compact aria-label={privateMode ? 'Phone call' : 'Call with '+who} aria-live="polite">
   <div class="av" class:sweep={state === 'answering'}>
     <span>{initialOf(who)}</span>
   </div>
@@ -33,7 +33,7 @@
     {#if state === 'ringing'}
       <button type="button" class="btn sm danger press" onclick={() => callAct(call.phoneId, 'decline')}><Icon name="call_end" size={15} />Decline</button>
       <button type="button" class="btn sm answer press" onclick={() => callAct(call.phoneId, 'answer')}>
-        <Icon name="call" size={15} />Answer on phone
+        <Icon name="call" size={15} />{compact ? 'Answer' : 'Answer on phone'}
       </button>
     {:else if state === 'ended'}
       {#if call.number}<button type="button" class="btn sm press" onclick={() => callAct(call.phoneId, 'dial', { number: call.number })}><Icon name="call" size={15} />Call back</button>{/if}
@@ -48,10 +48,14 @@
     display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 10px 10px 12px; border-radius: var(--r-island);
     background: var(--raised); border: 1px solid var(--line); box-shadow: 0 12px 30px -16px #000;
   }
-  .call.bare { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
-  .bare .av { width: 52px; height: 52px; font-size: 20px; background: var(--raised); }
-  .bare .tx b { font-size: var(--fs-title); letter-spacing: -.01em; white-space: normal; overflow-wrap: anywhere; }
-  .bare .tx small { font-size: var(--fs-body); }
+  .compact { flex-wrap:nowrap; gap:8px; padding:5px 8px; }
+  .compact .tx { flex:1; }
+  .compact .tx small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .compact .acts { flex:none; }
+  @media (width<510px) {
+    .compact .av { display:none; }
+    .compact .btn { gap:3px; padding-inline:7px; }
+  }
   .s-ringing { border-color: color-mix(in srgb, var(--live) 45%, var(--line)); }
   .s-ended { opacity: .75; }
   .av { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface); font-weight: 600; flex: none; }

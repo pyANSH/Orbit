@@ -19,7 +19,13 @@ export type Trust = 'everything' | 'full' | 'control' | 'ask' | 'custom';
 // moves it.
 export interface Upcoming { rule: string; name: string; what: string; at: string; idle?: boolean; pending?: string }
 
+type IOSPermission = 'allowed' | 'ask' | 'denied';
 export interface Device {
+  ios?: {
+    foreground: boolean; find: boolean; cameraEnabled: boolean;
+    camera: IOSPermission; microphone: IOSPermission; notifications: IOSPermission;
+    push: 'unavailable' | 'off' | 'on';
+  };
   id: string; name?: string; kind?: string; os?: string; source?: string; agent?: boolean; online?: boolean;
   off?: boolean; // Orbit was turned off there (PROTOCOL 11.1)
   lastSeen?: string; host?: string; dns?: string; port?: number; battery?: Battery; network?: Network;
@@ -66,7 +72,7 @@ export interface IslandPos { monitor: string; x: number; y: number }
 export interface Island {
   media: boolean; thisPc: boolean; snoozeUntil: string | null; snoozedDevices: string[]; pos: IslandPos | null;
   hideAfter: number; callHideAfter: number; bar: boolean; reveal: boolean; popUp: boolean; // quiet island (2a)
-  shortcuts: boolean; // Home's shortcuts on the island (SYNC 2b)
+  shortcuts: boolean; // The board’s shortcuts on the island (SYNC 2b)
   opening: Opening; // how the island opens and folds, on Windows and the Mac (SYNC 2a)
   side: Side; // where on the top edge the Mac Island sits (SYNC 2a)
   width: IslandWidth; // how wide the open island is
@@ -103,7 +109,7 @@ export interface Quiet { hours?: boolean; from?: string; to?: string; until?: st
 
 // How a PC looks (PROTOCOL 69), or a device that isn't one: form, picture and at, when it was changed (69.1). wallpaper and
 // picture are ids that change with the image; devices: this PC keeps the looks of the others.
-export interface Look { form?: string; finish?: string; model?: string; maker?: string; wallpaper?: string; picture?: string; devices?: boolean; at?: string }
+export interface Look { form?: string; finish?: string; model?: string; maker?: string; wallpaper?: string; picture?: string; devices?: boolean; phoneWallpapers?: boolean; wallpaperAt?: string; at?: string }
 
 export interface Config {
   name?: string; kind?: string; autostart?: boolean; lanAuto?: boolean; leftHomeNotice?: boolean;

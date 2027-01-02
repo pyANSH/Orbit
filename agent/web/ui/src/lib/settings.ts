@@ -28,7 +28,7 @@ export const GROUPS: { id: string; label: string }[] = [
 export const CATS: SettingsCat[] = [
   { id: 'features', label: 'Features', icon: 'toggle', group: '', words: 'features turn on off enable disable switch use what orbit can do add' }, // lib/features.ts
   { id: 'general', label: 'General', icon: 'settings', group: 'pc', words: 'this pc this mac computer' },
-  { id: 'look', label: 'Appearance', icon: 'sun', group: 'pc', words: 'look theme colour color customise customize home blocks order background wallpaper' },
+  { id: 'look', label: 'Appearance', icon: 'sun', group: 'pc', words: 'look theme colour color customise customize board widgets order background' },
   // Windows only (GlassShell.svelte, docs/SHELL.md): elsewhere it has no rows, so it isn't listed (sectionGone)
   { id: 'glass', label: 'Glass shell', icon: 'app_window', group: 'pc', words: 'taskbar dock start menu replace desktop' },
   { id: 'privacy', label: 'Privacy mode', icon: 'hide', group: 'pc', words: 'private screen share sharing presenting meeting' },
@@ -113,7 +113,7 @@ function allItems(h: SettingsHost): SettingsItem[] {
     ...(names.has('voice') ? [{ cat: 'general', label: 'Your own commands', anchor: 'voice-own', words: 'own commands phrase phrases custom add remember voice say type', feat: 'quick-search' }] : []),
     { cat: 'look', label: 'Theme', anchor: 'theme', words: 'dark light system mode' },
     { cat: 'look', label: 'Colour', anchor: 'colour', words: 'color accent palette' },
-    { cat: 'look', label: 'Home page', anchor: 'home-look', words: 'customise customize home background wallpaper blocks order cards bubble tiles size' },
+    { cat: 'look', label: 'Customise board', anchor: 'home-look', words: 'customize home widgets layouts order cards tiles size' },
     { cat: 'glass', label: 'Glass shell', anchor: 'glass-style', words: 'taskbar dock float bar rail sidecar hub style off' },
     { cat: 'glass', label: 'When you are not using it', anchor: 'glass-rest', words: 'glass shell always shown small notch nothing hide rest compact size' },
     { cat: 'glass', label: 'Hide the Windows taskbar', anchor: 'glass-taskbar', words: 'taskbar tray system' },
@@ -176,6 +176,7 @@ function allItems(h: SettingsHost): SettingsItem[] {
     { cat: 'ai', label: 'Let AI agents read phone notifications', anchor: 'n-read-notifs', words: 'phone notifications read whatsapp messages missed codes numbers privacy mcp claude codex agents', feat: 'agents' },
     { cat: 'ai', label: 'At my PC or away', anchor: 'n-presence', words: 'presence desk benchmark wifi bluetooth idle here', feat: 'agents' },
     { cat: 'ai', label: 'Agents can call me', anchor: 'n-calls', words: 'call ring phone agents', feat: 'agents' },
+    { cat: 'ai', label: 'Live calls', anchor: 'n-live', words: 'live call talk conversation voice speak back and forth transcript phone agents claude codex', feat: 'agents' },
     { cat: 'ai', label: 'How often agents may call', anchor: 'n-pace', words: 'pace often rarely normal limit budget calls per hour day ring phone agents', feat: 'agents' },
     { cat: 'ai', label: 'Daily digest', anchor: 'n-digest', words: 'digest daily summary routines reports morning time off', feat: 'agents' },
     ...(names.has('island') ? [{ cat: 'ai', label: 'Answers stay', anchor: 'i-answers', words: 'claude answer seconds keep close island read', feat: 'agents' }] : []),

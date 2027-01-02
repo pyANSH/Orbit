@@ -6,7 +6,7 @@ import SwiftUI
 /// The shared features file (bundled by project.yml), as Set up Orbit reads it (SetupTour).
 enum SetupFile {
     static let data: Data? = Bundle.main.url(forResource: "features", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
-    static let steps: [SetupTour.Step] = SetupTour.steps(data)
+    @MainActor static let steps: [SetupTour.Step] = SetupTour.steps(data).filter { PushCenter.available || $0.parts != ["push"] }
     static let shown: [SetupTour.ShownParts] = SetupTour.shown(data)
 
     /// A part's switch: push is PushCenter's, the others Features'.

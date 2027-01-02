@@ -8,6 +8,22 @@ There is no Orbithread server.
 Tags: **PC** = desktop agent and dashboard · **Phone** = Android app · **iPhone** = iPhone app · **All** = every client. Platform limits are
 listed per platform below; the details for macOS are in [MAC-FEATURES.md](MAC-FEATURES.md).
 
+## The board [PC]
+
+- Open a device from the board or the bar. Hover over its ring or focus it and press ↓ for quick controls.
+  The device page has the rest, including Power on supported PCs. Use the strip at the bottom to switch devices.
+- Press the same button in the bar to close a page. In a narrow window the area buttons sit along the bottom.
+  Inbox brings agent messages and phone notifications together. Home opens your smart devices.
+- Type to search or press Ctrl+K (⌘K on Mac). Keys 1–9 run your first nine shortcuts.
+- *Customise* lets you start with Hub, Overview, Focus, Console or Rings. Add widgets, drag to move them or
+  drag the corner to resize. With a widget focused, use the arrows to move it, Shift+arrows to resize and
+  Enter for options. Undo works while you edit. The layout stays in this browser.
+- The board and the iPhone app show the same device pictures. On a phone or tablet, choose *More → Change its
+  picture → Choose wallpaper* to put a photo on the drawing’s screen. A picture of the whole device takes
+  precedence. Remove it to see the drawing again. This leaves the device’s actual wallpaper alone.
+  For this iPhone, use *Settings → This iPhone → Picture*. Choose the wallpaper once because iPhone apps
+  can’t read it. An agent on your PC can use `set_device_look` with `wallpaper_path` or `remove_wallpaper`.
+
 ## Platforms
 
 | Platform | Status | Notes |
@@ -647,7 +663,7 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
 ## AI agents
 
 - `orbit mcp`: an MCP server for Claude Code, Codex and other local agents. Tools: `notify`, `island`, `alert`,
-  `ask`, `get_answer`, `report`, `call_me`, `presence`, `calibrate_presence`, `reach_me`, `usage`, `notifications`, `coding_mode`, `power_hogs`, `kill_process`, `pc_jobs`, `pc_job_run`, `pc_job_check`, `device_look`, `set_device_look`, and the Notes tools
+  `ask`, `get_answer`, `report`, `call_me`, `live_call`, `call_say`, `call_listen`, `call_end`, `presence`, `calibrate_presence`, `reach_me`, `usage`, `notifications`, `coding_mode`, `power_hogs`, `kill_process`, `pc_jobs`, `pc_job_run`, `pc_job_check`, `device_look`, `set_device_look`, and the Notes tools
   (`notes_*`, `db_*`, `files_put`, `files_get`, `checklist`). The first use asks you to Allow "Orbithread MCP" once; Settings → AI agents →
   *Orbithread MCP connection* shows it connected, with Revoke ([PROTOCOL.md](PROTOCOL.md) 40) [PC]
 - Agents' jobs on another of your PCs (`pc_jobs`, `pc_job_run`, `pc_job_check`): an agent starts a test suite or build on
@@ -682,6 +698,12 @@ Off until you turn it on in Settings → Features ([PROTOCOL.md](PROTOCOL.md) 57
   headset (or the speaker), with an offline voice only. Speak your answer, then say "yes, send" or tap; approving a
   command or a file edit always takes a tap. Settings → AI agents → Read questions aloud turns it off
   ([PROTOCOL 40.1](PROTOCOL.md)) [Android]
+- Live calls: an agent keeps one call open while it works, and you talk or type whenever you want; what you say reaches it
+  in the middle of its work. On Android by voice or text: it sends what you said when you pause, and talking over the agent's voice stops it.
+  On the dashboard by typing, with the same transcript, what the agent does now and its answers as buttons. On Silent, Vibrate
+  or Do Not Disturb it is text only, without a ring; in your PC's quiet hours it is text only too. Nothing you say approves a permission request: that
+  stays a tap. One call at a time, for agents on this PC, and nothing said is saved by Orbithread. Settings → AI agents → *Live calls*
+  (on by default) ([PROTOCOL 71](PROTOCOL.md)) [PC/Android]
 - `orbit hook`: Claude Code hooks without MCP. A short status when Claude finishes or needs you (island at this computer,
   else your phones and the computer you're using), and tool permission prompts as Allow / Deny / Terminal on the island or a question on your phone;
   no answer in time = Claude asks in its terminal (Orbithread never allows by itself). Answering a tool prompt from
@@ -874,14 +896,15 @@ Features (those that need an iOS permission start off).
   iPhone. An AI agent on the PC can set it too ([PROTOCOL 69](PROTOCOL.md)) [iPhone]
 - Accessories drawn as what they are, told from their name and kind (AirPods, AirPods Pro, AirPods Max, mice, keyboards,
   controllers and more), side by side with name and battery; those not connected are behind one row. *Change its
-  picture* on an accessory's page chooses another drawing or a photo; a phone's or tablet's page takes a photo. The
-  PC's dashboard and an AI agent on the PC can do the same, and your PCs and iPhone all show it
+  picture* on an accessory's page chooses another drawing or a photo. A phone or tablet can have a picture or show a
+  wallpaper inside its drawing. The PC's dashboard and an AI agent on the PC can do the same, and your PCs and iPhone all show it
   ([PROTOCOL 69.1](PROTOCOL.md)) [PC/iPhone]
 - Battery, actions, media and volume, scenes, Send (text, links, files), Files, Notes, Meetings, AI agents'
   questions, the PC's screen, the phone as a PC microphone, Turn Orbithread off, widgets and the share sheet [iPhone]
 - AI agents' questions: what is being approved, Allow and Deny or the options, Reply, and when it expires; a question
   answered elsewhere or gone closes by itself, and a PC that can't be reached is named instead of an empty list. An
-  agent's call rings while Orbithread is open [iPhone]
+  agent's call rings while Orbithread is open. There is no live call screen yet: a live call arrives as a question, and your
+  answer is the first thing the agent hears [iPhone]
 - AI agents while Orbithread is closed (preview, off by default, never tried on an iPhone): questions as notifications
   with answer buttons, and calls that ring like a phone call (CallKit) and speak the question. Needs a push relay you
   or someone you trust runs, and a build signed for push ([PROTOCOL 44](PROTOCOL.md)) [iPhone]

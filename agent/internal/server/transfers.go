@@ -289,6 +289,10 @@ func walkFolder(root string) ([]folderFile, error) {
 // online: the device can be sent to now (an agent: its status answered lately; a phone: seen lately).
 func (s *Server) online(id string) bool {
 	d, ok := s.reg.Device(id)
+	if d.IOS != nil {
+		// Keep files in the durable queue while the app can't pick them up.
+		return !s.iPhoneFilesDenied(id) && (d.IOS.Foreground || s.canAlertIPhone(d))
+	}
 	return ok && d.Online
 }
 
@@ -391,6 +395,9 @@ func (s *Server) SendPaths(id string, paths []string) (t SendTarget, sent int, q
 	t, err = s.sendTarget(id)
 	if err != nil {
 		return t, 0, false, err
+	}
+	if s.iPhoneFilesDenied(id) {
+		return t, 0, false, errors.New(allowIPhoneFiles)
 	}
 	if len(paths) > maxSendFiles {
 		return t, 0, false, fmt.Errorf("at most %d files at a time", maxSendFiles)
@@ -707,6 +714,10 @@ func (s *Server) postTransferSend(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err := s.sendTarget(in.To); err != nil {
 		writeErr(w, http.StatusNotFound, err.Error())
+		return
+	}
+	if s.iPhoneFilesDenied(in.To) {
+		writeErr(w, http.StatusConflict, allowIPhoneFiles)
 		return
 	}
 	if len(in.Files) == 0 || len(in.Files) > maxFolderFiles {

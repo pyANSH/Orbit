@@ -50,16 +50,23 @@ func (l *Look) fix() (changed bool) {
 // DeviceLook is what was chosen for a device that isn't a PC (PROTOCOL 69.1). Without a form and a picture it was set
 // back: the entry stays, so an older one of another PC doesn't return.
 type DeviceLook struct {
-	Form    string `json:"form,omitempty"`    // model.AccessoryForms
-	Picture string `json:"picture,omitempty"` // as Look.Picture
-	At      string `json:"at"`                // model.LookTime of the last change
+	Form            string `json:"form,omitempty"`    // model.AccessoryForms
+	Picture         string `json:"picture,omitempty"` // as Look.Picture
+	Wallpaper       string `json:"wallpaper,omitempty"`
+	WallpaperAt     string `json:"wallpaperAt,omitempty"`
+	WallpaperFuture string `json:"wallpaperFuture,omitempty"`
+	// model.Look.WallpaperFrom; "" also when none was ever set (server/lookphone.go)
+	WallpaperFrom string `json:"wallpaperFrom,omitempty"`
+	At            string `json:"at"` // model.LookTime of the last change
 	// Future is the newest time of another PC's entry that lay in the future when it was taken and so counted as then:
 	// the same entry isn't newer again at the next look.
 	Future string `json:"future,omitempty"`
 }
 
 // Look is l as other devices see it.
-func (l DeviceLook) Look() model.Look { return model.Look{Form: l.Form, Picture: l.Picture, At: l.At} }
+func (l DeviceLook) Look() model.Look {
+	return model.Look{Form: l.Form, Picture: l.Picture, Wallpaper: l.Wallpaper, WallpaperAt: l.WallpaperAt, WallpaperFrom: l.WallpaperFrom, At: l.At}
+}
 
 // LookAhead is how far in the future a change may lie before it counts as now: clocks differ.
 const LookAhead = time.Minute
@@ -73,6 +80,9 @@ func (l DeviceLook) Changed(now time.Time) DeviceLook {
 		}
 	}
 	l.At = at
+	if l.WallpaperAt > at {
+		l.WallpaperAt = at
+	}
 	return l
 }
 
@@ -101,7 +111,7 @@ func (c *Config) OldestLook() string {
 // fixLooks drops entries this version can't use.
 func (c *Config) fixLooks() (changed bool) {
 	for id, l := range c.Looks {
-		if v, ok := l.Look().DeviceLook(id); !ok || v.At != l.At || l.Picture != "" && !ValidLookPicture(l.Picture) {
+		if v, ok := l.Look().DeviceLook(id); !ok || v.At != l.At || l.Picture != "" && !ValidLookPicture(l.Picture) || l.Wallpaper != "" && !ValidLookPicture(l.Wallpaper) {
 			delete(c.Looks, id)
 			changed = true
 		}

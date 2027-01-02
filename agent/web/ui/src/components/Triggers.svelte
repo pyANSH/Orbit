@@ -50,15 +50,24 @@
   const soon = $derived(extra.tick >= 0 ? comingUp(devs.find((d) => d.id === selfId())?.upcoming, now()) : []);
 
   async function loadRuns() { try { runs = (await api('/api/rules/log')).runs || []; } catch { /* keep the last list */ } }
+  function rulesOf(r: { rules: Rule[] | null }) {
+    if (r.rules !== null && !Array.isArray(r.rules)) throw new Error('Couldn’t read the triggers.');
+    return r.rules || [];
+  }
+  async function loadRules() {
+    err = '';
+    try { list = rulesOf(await api('/api/rules')); openArg(); }
+    catch (e) { err = (e as Error).message; }
+  }
   onMount(() => {
-    api('/api/rules').then((r) => { list = r.rules || []; openArg(); }).catch((e) => { err = (e as Error).message; list = []; });
+    loadRules();
     api('/api/scenes?local=1').then((r) => (scenes = r.scenes || [])).catch(() => { /* none to offer */ });
     loadRuns();
     const t = setInterval(loadRuns, 15000);
     return () => clearInterval(t);
   });
 
-  // Opened on one rule (Home's Routines card: ui.sheetArg = its id): edit it, in view.
+  // Opened on one rule (the Automations widget: ui.sheetArg = its id): edit it, in view.
   let edForm = $state<HTMLFormElement | null>(null);
   async function openArg() {
     const r = ui.sheetArg && list?.find((x) => x.id === ui.sheetArg);
@@ -72,7 +81,7 @@
     busy = true;
     try {
       const r = await api('/api/rules', { method: 'PUT', body: { rules: next.map(cleanRule) } });
-      list = r.rules || [];
+      list = rulesOf(r);
       toast(msg);
       return list;
     } catch (e) { toast((e as Error).message, { error: true }); return null; }
@@ -326,10 +335,10 @@
 {/snippet}
 
 <h3 class="label first" id="s-triggers">Your triggers</h3>
-{#if err}<p class="err" role="alert">{err}</p>{/if}
+{#if err}<p class="err" role="alert">{err} <button type="button" class="btn sm press" onclick={loadRules}>Try again</button></p>{/if}
 <ul class="group lst">
-  {#if !list}<li class="row"><span class="spin"></span></li>
-  {:else if !list.length && !draft}<li class="row"><small>None yet. Add one, and {host.here} runs it by itself.</small></li>{/if}
+  {#if !list && !err}<li class="row"><span class="spin"></span></li>
+  {:else if list && !list.length && !draft}<li class="row"><small>None yet. Add one, and {host.here} runs it by itself.</small></li>{/if}
   {#each list || [] as r (r.id)}
     {@const open = draft?.id === r.id}
     <li class="row">

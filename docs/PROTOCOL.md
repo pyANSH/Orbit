@@ -97,6 +97,7 @@ the code is wrong.
   "battery": { … },
   "network": { … },               // includes tailscaleIp when the phone has one
   "accessories": [ … ],           // the phone's bonded Bluetooth devices: earbuds, a watch, …
+  "liveCalls": true,              // optional: this app has the live call screen (71)
   "time": "2026-11-01T10:00:00Z" }
 
 // Device — one row of GET /api/devices
@@ -250,6 +251,33 @@ For each **online** peer not yet known as an agent: `GET http://<ip>:17800/api/p
 The Wear OS app and its Wearable Data Layer protocol were dropped on 2026-11-04 (docs/REDESIGN.md 9.6).
 
 ## 8. Phone sync cadence
+
+### iPhone availability
+
+While Orbithread is active, the iPhone checks each paired PC's inbox every two seconds, independently of the
+device refresh. A full refresh also sends this optional field in the phone's `POST /api/report`.
+
+```json
+{"ios":{"find":true,"cameraEnabled":true,"camera":"ask","microphone":"allowed","notifications":"denied","push":"unavailable"}}
+```
+
+- `find` and `cameraEnabled` reflect Find my devices and Phone microphone and camera. Permissions are
+  `ask`, `allowed` or `denied`. The push setting is `unavailable` in a build without push, otherwise `on` or `off`.
+  Delivery also needs a registered relay and iPhone push enabled on the PC.
+- The local dashboard's device list and events add `foreground` inside `ios`. The PC sets it while an inbox read
+  is pending and for five seconds after it ends. It is a recent activity signal. Neither Tailscale presence nor
+  a battery report from Shortcuts proves the app can respond. Other peers don't receive this object.
+- With this field, `POST /api/devices/{id}/action` for `ring` returns `canStop:true` for the open app or
+  `canStop:false` for a push alert. Acceptance alone does not confirm playback. Section 50 describes the ring
+  acknowledgement. The open app plays a system alert without notification permission. A push alert can only
+  be silenced on the phone. A missing route or notification permission returns HTTP 409 with instructions.
+  If the app stops polling immediately after a read, the PC withdraws unread foreground ring and camera
+  requests after five seconds. A tracked ring emits a failed action event. A camera prompt already shown
+  to the user keeps its normal approval window.
+- Builds that omit `ios` keep the earlier behavior. The app's optional local network check browses
+  `_orbithread._tcp` only on request. It never uses a browse result for pairing or connection.
+
+### Android refresh
 
 - App in foreground: refresh every 10 s. Widgets: refresh button + WorkManager every 15 min (network constraint).
 - Each refresh: collect own status → `POST /api/report` to every known agent (parallel, 3 s timeout) →
@@ -2640,11 +2668,12 @@ to one phone, expires from the inbox after 2 min (like `ring`). The phone acts o
   `Content-Type` (falling back to the `POST /api/phone/link` reply); `speakers` (AudioPlaybackCapture) also needs
   RECORD_AUDIO, so the phone asks for it along with the screen-capture consent; the "handoff" kind gated on Bluetooth
   is `speakers`; camera `captureMs` is the phone encoder's timestamp (wrapping at 32 bits), not the agent's clock.
-- iPhone (5.0.0): only `mic`, started from the PC's page ("Use as microphone"). AVAudioEngine with the voiceChat
-  audio mode (echo cancelling), converted to 16 kHz mono PCM16 and sent in one chunked upload; at most 0.5 s waits
-  when the network is slow (the oldest goes). It stops when the screen closes or Orbithread leaves the screen: iOS would
-  allow an audio background mode, but a microphone that keeps going after you leave is not what anyone expects.
-  PC-started links (`media_link`) are not handled on the iPhone.
+- On iPhone, start `mic` and `listen` on the PC's page in Orbithread. The microphone can continue in the
+  background if the user enables that option. A PC can request only `camera` via `media_link`. The iPhone
+  asks each time and streams only in the foreground. A disabled camera feature, denied access or inactive app
+  returns HTTP 409 when known at start. If the phone refuses after the request, it can append
+  `?reason=permission`, `background`, `disabled` or `busy` to `DELETE /api/phone/link/camera`.
+  The PC displays the corresponding error in `links.camera.error`.
 <!-- §29 phone-pc-media: end -->
 
 ### 29.7 Earbuds on both the phone and the PC (v4.1.5)
@@ -3078,6 +3107,7 @@ an event with a link, marked busy, or a work meeting; never all-day events. `age
 - **Coding mode** (5.2, 53.6–53.7): the tools `coding_mode` (status, pause for 1–60 min, resume), `power_hogs`
   and `kill_process` on `/api/x/v1/coding/*`, gated by the feature `coding` (`403 module off`).
 - **Jobs on another PC** (64): the tools `pc_jobs`, `pc_job_run` and `pc_job_check` on `/api/x/v1/jobs`.
+- **Live calls** (71): the tools `live_call`, `call_say`, `call_listen` and `call_end` on `/api/x/v1/agent/live`.
 - **How this PC looks** (69): the tools `device_look` and `set_device_look` on `/api/x/v1/look`.
 - **Reading phone notifications** (5.1): `GET /api/x/v1/notifications?limit=20&since=<RFC 3339>&app=<text>` →
   `{notifications: [{app, title, text, time, device}], private: false}`, newest first, from the feed of mirrored phone
@@ -3215,6 +3245,7 @@ is never read. Nothing of it goes over the network and no PC takes part.
   or a coding-mode question that acts on a process). Only a tap sends that answer, never "yes, send". A call from an
   older PC counts as one when it has a `command` or an answer such as "Allow".
 - Settings → AI agents → **Read questions aloud** (on this phone, on by default) turns the reading and "yes, send" off.
+- A live call (71) has its own screen and rules: what is said goes out at a pause, without "yes, send", and never approves anything.
 
 ## 41. Images in clipboard sync (v4.9)
 
@@ -3413,6 +3444,9 @@ connected yet, any error, or the hook is stopped (it closes its question first).
 The hook always exits 0, also after an internal error (no decision); logs go to stderr. It reads the event field by
 field: a field of an unexpected type is logged and left empty. Only `stop` and `needs` may start the connect flow (section 40) when
 there is no token yet (they run as async hooks); the others, and permission requests, never wait for an approval.
+
+In a live call (71) the synchronous `PostToolUse` hook also prints what the user said, as context for the agent, and the
+`Stop` hook that waits in the background (`--wake`, docs/NOTES.md 6.2) wakes Claude Code with it (exit code 2).
 
 Run by Cursor (`CURSOR_VERSION` set: Cursor runs `~/.claude/settings.json` hooks too, its "third-party hooks", on
 by default), it reads the event as Cursor's (42.5) and names the agent "Cursor"; when Orbithread's own Cursor hooks are in
@@ -3667,7 +3701,9 @@ Permission `files` (like `POST /api/files`); an upload belongs to the device tha
   reports (8 tries, 2 s … 60 s); the SHA-256 goes with `/done` and the `share` Msg. Receives like the phone above
   into the app's private `incoming/<via>-<fileId>.part` (kept 24 h), in ranges of the same sizes, then saves into
   Files › On My iPhone › Orbithread (a folder send in its own folder). iOS stops a transfer about 30 s after the app
-  leaves the screen; **Retry** goes on from the bytes that arrived.
+  leaves the screen. **Retry** continues from the bytes that arrived. When the PC sees an inactive iPhone
+  without a push route, it keeps new sends in the offline queue until the next inbox read. If the PC explicitly
+  denies Files for that pairing, `POST /api/transfers/send` returns HTTP 409 before offering the file.
 
 ### 43.3 Folders
 
@@ -3971,6 +4007,11 @@ type `photos_req` from a phone is 403.
   `sheet:photos:<id>`): filter chips All / Camera / Screenshots / Videos, days, the next page when the end scrolls
   into view; the lightbox (← / →, Esc) shows a blurred thumbnail until the full photo arrives; Save to PC, Show in
   folder, Delete (asks here, then on the phone). Dragging a tile out uses Chromium's `DownloadURL`.
+- An iPhone's app can't answer while it is closed, so the PC reads an iPhone's photos itself (`photosphone.go`,
+  `internal/iphone/afc.go`): `/DCIM` and iOS's own small pictures, through `usbmuxd` and the `com.apple.afc` service, only from a
+  phone that trusts this computer (69.1). The same endpoints and items. 409 with what to do when no such phone is in reach, or
+  when more than one iPhone (or iPad) is paired: nothing tells which is which. A HEIC photo is shown as a JPEG made here (`sips`
+  on a Mac; elsewhere the phone's small picture). DELETE is 501.
 - Not built: photo backup to a PC folder, browsing the phone's other files.
 <!-- §45 phone-photos: end -->
 
@@ -7138,7 +7179,7 @@ dropped.
 | `watchdog.autoKill.killOrphansOfProtected` | true | |
 | `watchdog.autoKill.neverKill` | `[]` | patterns |
 | `nightSleep` | `{enabled: false, afterIdleMinutes: 30, onlyWhenNoAgentRunning: true}` | `afterIdleMinutes` 1–720 |
-| `meter.enabled` / `meter.source` | false / `none` | `none` · `tuya-local` · `manual-watts` (53.9) |
+| `meter.enabled` / `meter.source` | false / `none` | `none` · `computer` · `tuya-local` · `manual-watts` (53.9) |
 | `meter.tuya` | `{deviceId: "", localKey: "", ip: "", version: "3.3"}` | each ≤ 64 characters |
 | `meter.manualWatts` | 0 | 0–5000 |
 | `meter.ratePerUnit` / `cheapRatePerUnit` | 15.0 / 14.15 | 0–1000 per kWh |
@@ -7393,7 +7434,9 @@ accepts the same fixed arguments.
 
 ### 53.9 Power meter
 
-Hidden until set up (`meter.enabled` and a `source`). `tuya-local`: a Tuya-type smart plug read over the home network
+Without a plug or a fixed number the source is `computer`: what the computer says it draws, a Mac laptop always
+(`ioreg`, `SystemLoad`) and a Windows laptop on battery (`CallNtPowerInformation`), else nothing. `meter.source` in `GET /api/coding`
+says which one the watts come from. `tuya-local`: a Tuya-type smart plug read over the home network
 with its local protocol (TCP 6668, versions 3.3 and 3.4), no cloud, every 30 s; `deviceId`, `localKey` and `ip`
 come from the user. `manual-watts`: a fixed `manualWatts`. The day's kWh is split between the cheap windows (`cheapRatePerUnit`)
 and the rest (`ratePerUnit`), kept in `coding-meter.json` (data folder) so a restart doesn't lose it, and shows as
@@ -8054,13 +8097,16 @@ GET /api/deck →
   question, for a launcher polls on its own. The signed-in dashboard on this PC may read it too. An older PC answers 404.
 - `used` is a whole number 0 to 100; `at` and `resetsAt` are epoch seconds. A window whose `resetsAt` has passed is left
   out, and so is an agent with no window; `limits` is `[]` when nothing is known.
-- **claude**: only what Claude Code hands its status line (60.2); kept in memory, so nothing is known after Orbithread starts
-  until the next answer in a Claude Code with Orbithread's status line. Within a window only a higher share counts: an idle
-  session repeats old numbers.
-- **codex**: the newest `rate_limits` of the account in the last 1 MB of the newest
-  `<CODEX_HOME or ~/.codex>/sessions/YYYY/MM/DD/*.jsonl` (`primary`, `secondary`), looked at every 30 s at most; the label
+- **claude**: `claude -p "/usage" --output-format json --safe-mode --no-session-persistence`, a command of Claude Code itself (no
+  model, no cost), at most every 5 minutes and only while somebody asks for the deck. Once for each account: each
+  `~/.claude-<name>` with a `.claude.json`, `CLAUDE_CONFIG_DIR` and `~/.claude` (windows that end together are one account). One account is `claude`; with several each is
+  `claude-<name>`, "Claude <name>". A model's own weekly limit shows once it is used. The dashboard's first request waits up
+  to 8 s for it. Without any answer, what Claude Code hands its status line (60.2). Within a window only a higher share of
+  that counts: an idle session repeats old numbers.
+- **codex**: the newest `rate_limits` of the account in the last 1 MB of the newest six files in
+  `<CODEX_HOME or ~/.codex>/sessions/YYYY/MM/DD/*.jsonl` and `archived_sessions/*.jsonl` (`primary`, `secondary`), looked at every 30 s at most; the label
   is made of `window_minutes`. A Codex in WSL writes in its own home: an Orbithread on Windows doesn't see it.
-- No credentials are read and nobody's API is called for either.
+- Orbithread reads no credentials and calls nobody's API for either. Claude Code asks Anthropic for its own account.
 - `working`: the sessions on this PC the agents' hooks (42) say are working, each until 30 min without a word. When no
   hook session is known: the processes named as in Coding mode's `agents.processNames`, a child of one not counted (Windows
   only; these may be waiting for the user). Agents on other machines (46) don't count. Feature `agents` off: `[]` and 0.
@@ -8867,7 +8913,8 @@ A device list can show a PC as what it is: a drawing of its form with its own wa
 user chose. The PC holds all of it, so every phone shows the same and an agent on the PC can change it.
 
 - `Status.look`, copied to the PC's `Device.look` (agents only; absent from an older PC):
-  `{"form","finish","model","maker","wallpaper","picture"}`, each left out when unknown.
+  `{"form","finish","model","maker","wallpaper","picture","devices","phoneWallpapers"}`, each left out when unknown.
+  See 69.1 for the last two flags.
   - `form`: `laptop` | `gamingLaptop` (a thick one, found by its model's name) | `tower` (a computer beside its screen) |
     `allInOne` | `mini` (a small box beside its screen) | `server` (no screen). `finish`: `silver` | `graphite` | `black`. Both are found by the PC (chassis type, model) unless
     the user or an agent set them.
@@ -8889,38 +8936,60 @@ user chose. The PC holds all of it, so every phone shows the same and an agent o
   shared by default, with paired devices only.
 - MCP: `device_look` reads the look of this PC and `set_device_look` changes it, its picture from a file on this PC or back to the drawing.
   They use `GET|PUT /api/x/v1/look` and `PUT|DELETE /api/x/v1/look/picture` (40), 20 calls a minute, for agents of this PC only.
+- The local dashboard reads `GET /api/look/pc/{id}/picture?v={imageId}` or `…/wallpaper?v={imageId}` for a paired PC.
+  Only its last authenticated look can name an image. The local agent asks that PC through the paired client,
+  checks the ETag and limits above, re-encodes the pixels and keeps the copy in `Look/Peers`. A sleeping PC keeps
+  its drawing and picture. A changed or withdrawn id or unpairing retires the copy. No access during Pause.
+  Other devices cannot use this route.
 
 ### 69.1 The picture of a device that isn't a PC
 
 An accessory, a phone or a tablet can't say how it looks, so the user's PCs keep it: another drawing or a picture, set
 once on any PC's dashboard, on the iPhone or by an agent, and shown the same everywhere.
 
-- `Device.look` of a device that isn't a PC: `{"form"?,"picture"?,"at"}`, absent when nothing was ever set. A desktop,
+- `Device.look` of a device that isn't a PC: `{"form"?,"picture"?,"wallpaper"?,"wallpaperAt"?,"at"}`, absent when nothing was ever set. A desktop,
   laptop or server is a PC here with or without an agent. `at` is when it was last changed: RFC 3339 in UTC with
-  exactly three decimals (`2026-01-02T15:04:05.000Z`), so two of them compare as strings. With neither `form` nor `picture` it was set back: the UI decides
+  exactly three decimals (`2026-01-02T15:04:05.000Z`), so two of them compare as strings. With neither `form` nor `picture` the UI decides
   from the device's name and kind.
   - `form` of an accessory: `airPods` | `airPodsPro` | `earbuds` | `airPodsMax` | `headphones` | `mouse` | `ergonomicMouse` |
-    `flatMouse` | `trackpad` | `keyboard` | `controller` | `speaker` | `watch` | `phone` | `tag`. Phones and tablets have
-    a picture only.
-- A PC that knows this section has `"devices": true` in its own look.
+    `flatMouse` | `trackpad` | `keyboard` | `controller` | `speaker` | `watch` | `phone` | `tag`. A phone or tablet can have a picture of the whole device and a wallpaper for the screen
+    of its drawing. A picture takes precedence. Neither changes the device’s actual wallpaper.
+  - An iPhone's or iPad's own wallpaper: its app can't read it, so a PC the phone trusts (Finder, or Apple Devices on
+    Windows) reads the Home Screen's picture itself, 20 seconds after it starts and every 15 minutes, through Apple's `usbmuxd` and the phone's
+    `com.apple.springboardservices`, read only (`internal/iphone`). It is kept and passed on like a chosen wallpaper, and
+    replaced only when it looks different. With an iOS 16 or newer wallpaper the phone draws the Home Screen, icons included. Every PC the phone trusts does this. `wallpaperFrom` tells them they may:
+    `"phone"` = read this way, `"off"` = one read this way was removed, absent = chosen. Only with one iPhone
+    (or one iPad) both in the list and in reach. A chosen wallpaper wins. Removing one that was read stops the reading for that phone; choosing
+    one and removing it starts it again.
+- A PC that knows this section has `"devices": true` in its own look. One that accepts phone and tablet wallpapers
+  also has `"phoneWallpapers": true`.
 - `PUT /api/look/device/{id}` `{"form"}`, `PUT` and `DELETE /api/look/device/{id}/picture`: as their namesakes above (same
   permission, limits and re-encoding); `{id}` is the `Device.id`, percent-encoded, at most 128 bytes. `form` `""` = by name and kind; a form is
   kept beside a picture, which is shown before it. 404 for a device that isn't in this PC's list, 400 for a PC, a longer
   id, a body without `form` or a form it can't have. They answer with the device's new look.
 - `GET /api/look/device/{id}/picture` (any paired device) → the image, with the ETag rules above, also for a device that
   only another PC lists.
+- `PUT|DELETE|GET /api/look/device/{id}/wallpaper` follows the picture routes above, including the `files`
+  permission for changes, byte and pixel limits, ETag and 304. The result is always JPEG. 400 for PCs and
+  accessories. iOS cannot read the wallpaper, so the user chooses a photo once. The iPhone sends the whole
+  image for a wallpaper and can cut out the background for a device picture.
+- A wallpaper change sets both `at` and `wallpaperAt` to the same time. A removal keeps `wallpaperAt` and
+  omits `wallpaper`. Other changes advance only `at`. Compare `wallpaperAt` separately, even for equal or
+  older `at`. An older PC ignores both wallpaper fields and passes on the picture and `at`. Missing both
+  means no wallpaper update, so even a later picture from that PC preserves the wallpaper. Updated PCs
+  must hear from each other for wallpapers to travel. Older iPhones can keep using picture controls.
 - Every PC keeps its own copy: `Status.looks` is `{"<Device.id>": look}` of all it has. A paired PC takes an entry whose
-  `at` is newer than its own, and the picture with it (read from that PC with the `GET` above) before it shows it. It
-  draws the picture anew, as an upload, so the same picture has another id on each PC: `at` tells whether two entries are
-  the same, not `picture`. At most 200 entries; the oldest go first.
-  - An `at` more than a minute in the future counts as now, once: the same entry isn't taken again at the next status.
+  `at` or `wallpaperAt` is newer than its own, and the images with it (read from that PC with the `GET` above) before it shows it. It
+  draws the picture anew, as an upload, so a picture may have another id on each PC. Compare the times above, never the image ids. At most 200 entries; the oldest go first.
+  - A revision time more than a minute in the future counts as now once. The next status skips that same revision.
   - An entry that isn't valid is skipped and the others are still taken. One whose picture can't be read keeps what this
     PC had, and is tried again after a minute, then after twice as long each time, up to 6 hours.
   - Nothing is taken from a PC whose permission `files` is `deny` here, nor while Orbithread is paused.
 - MCP: `device_look` and `set_device_look` take `device`, a name or id from the list; without it they mean this PC. They
   use `GET /api/x/v1/look/devices` → `{"devices":[{"id","name","kind","pc"?,"self"?,"look"?}]}` (`pc`: it isn't one of
   those kept here), `PUT /api/x/v1/look/device/{id}` and `PUT|DELETE /api/x/v1/look/device/{id}/picture`, for agents of
-  this PC only. The changes count towards the 20 calls a minute above, the list has 20 of its own.
+  this PC only. The changes count towards the 20 calls a minute above, the list has 20 of its own. For a phone or tablet, `wallpaper_path` or `remove_wallpaper`
+  uses `PUT|DELETE /api/x/v1/look/device/{id}/wallpaper` under the same rules.
 
 ## 70. The Windows glass shell
 
@@ -8969,3 +9038,142 @@ The shell's *Ask an agent* opens the quick launcher (23.4) with what was typed: 
 The config holds `"glassShell": {"style": "off", "rest": "notch", "hideTaskbar": true, "light": false, "takeKeys": true}`. It is never synced. A style this
 version doesn't know is read as `off`, such a rest as `notch`. The settings file (59) has `glassShell.style`, `glassShell.rest`, `glassShell.hideTaskbar`, `glassShell.light` and
 `glassShell.takeKeys` on a PC that supports it. A file can turn `takeKeys` off but not on again, since it reads the keyboard. Where it was never turned off, a style chosen by a file brings it along.
+
+## 71. Live calls
+
+One open call between an AI agent and the user that lasts while the agent works. The agent opens it, a phone rings, and
+from then on both say lines whenever they like: the user by voice (Android) or by typing (Android and the dashboard). Go: `server/livecall.go` (the
+call), `livecall_routes.go` (the user's side), `livecall_agent.go` (the agent's side), `cmd/orbit/mcp_live.go` (the tools).
+
+There is **one live call at a time** over all agents. It lives in this PC's memory only, and so does the inbox message with its opening
+(gone when it is deleted or Orbithread restarts). Neither the lines, the opening nor an answer to it is ever written to disk; the log has ids, states
+and counts.
+
+### 71.1 States and limits
+
+`state`: `ringing` (nobody joined yet, also for an invitation that doesn't ring) → `live` (a phone holds the voice) or `text`, and back and
+forth between the two → `ended`, with `endReason`:
+
+| `endReason` | When |
+|---|---|
+| `user` | hung up, or declined while it rang |
+| `agent` | `call_end` |
+| `missed` | nobody joined: 210 s after it rang, 30 min after an invitation without a ring |
+| `expired` | 30 min without a line, a tool call or a hook event of the agent, or 4 h in all |
+| `gone` | the agent's session ended, or its process is gone (looked at every 2 s) |
+| `off` | Orbithread, AI agents or live calls were turned off, the agent was muted, or Orbithread stopped; while it rings also *Agents can call me* off |
+
+Limits: a line of the agent's 1,000 characters, of the user's 4,000; 6 options; 50 lines the agent hasn't taken (429);
+500 lines kept (the oldest the agent said or heard go first). An ended call can be read for 10 min, and what
+the agent hasn't heard of it can be taken for 30 min, so "do that, bye" isn't lost.
+
+### 71.2 When it rings
+
+- It rings like a normal call and **never as a priority call or an alarm**: nothing makes it ring through Silent or Do
+  Not Disturb. The ring counts against the call budget (40), the lines don't. While another
+  agent's call rings or waits to ring, it is refused (409).
+- **Quiet hours** of this PC: an invitation instead of a ring. It counts against the budget, goes only to phones whose
+  report says `liveCalls`, and shows no toast or card here. The agent is told that it is text.
+  **Text only**: while the PC is in its daily quiet hours (not a pause alone), whenever the call was opened, `join` with
+  `voice` joins as text and `mode` `voice` answers 200 without giving the voice. The call is then `text`, without a
+  `voiceBy` (a phone that had the voice loses it), `quiet` true, and the agent's `why` is `quiet`. The view says
+  `quietHours` true, and the phone offers no *Talk*. A voice call that runs when they begin goes on as text within
+  seconds. After they end, voice works again by a tap.
+- **Silent, Vibrate or Do Not Disturb on the phone**: no ring, no speech, no microphone. The phone shows a quiet notification
+  "<agent> wants to talk" that opens the same call as a text chat, and tells the PC (`mode` `text`), which makes it an
+  invitation with the long expiry. That holds for the call, not only for that phone. When the phone turns silent
+  during a call, it goes on as text at once and says so; the voice comes back only by a tap, and only once the phone isn't silent.
+- **It may not ring at all** (calls off, the budget, the ladder, a pause, gaming mode, a muted agent, Orbithread off): the opening goes
+  out as an ordinary question, as `call_me`'s would, and the agent waits for it with `get_answer`. Such a question is kept in the inbox like any other.
+- **Live calls off** (Settings → AI agents → *Live calls*, on by default; `PUT /api/agent/settings {live}`, config
+  `agentCalls.liveOff`, settings file `agents.liveCalls`): 403 `{error, setting: "agents.liveCalls"}`, and an open call ends.
+
+The opening is an `AgentMsg` (kind `question`) with `live: "<call id>"`, and the phones get the usual `agent_call` with
+`live: {id, topic, quiet}`, `priority` and `alarm` false. `agent_call_end` only stops the ring; it never ends a call.
+
+### 71.3 The user's side
+
+For this PC's dashboard and paired devices with the permission `notify`, as for answering a question. Errors are `{error}`; 404 unknown, 409 ended.
+
+| Route | |
+|---|---|
+| `GET /api/agent/live` | `{call: view \| null}`: the open call, else the last one that ended under 10 min ago |
+| `GET /api/agent/live/{id}?rev=N&wait=0..25` | the view as soon as its `rev` is over N, else after `wait` seconds as it is |
+| `POST …/{id}/join` `{mode: voice \| text}` | the view. The first join stops the ring everywhere. `voice` takes the voice over from another device, which goes on as text. The dashboard has no microphone and always joins as text |
+| `POST …/{id}/mode` `{mode, why?: silent \| dnd \| phone \| user}` | the view. Before a join `text` means "shown here without a ring" (71.2). After it, the device with the voice can go on as text, and any phone can take the voice |
+| `POST …/{id}/lines` `{cid, text, spoken?, interrupted?}` | `{ok, seq}`. `cid`: a random id of at most 64 characters; the same one again from the same device adds nothing and answers the same `seq`. Joins as text when nobody had. 400 empty or too long, 429 too many not taken |
+| `POST …/{id}/end` | the view; while it rings, this declines. Again: nothing more happens |
+| `POST …/{id}/speech` | the sound of one sentence, as in 40 (*Speaking an answer*) → `{text}`. It never adds a line: the phone sends the text with `lines` |
+
+The view: `{id, agent, topic, reason?, device, project?, branch?, app?, state, endReason?, quiet, voiceBy?, voiceName?, started, joined?,
+ended?, rev, first, last, lines, doing?, pending?, speech, msg, quietHours}`. A line is `{seq, from: agent | user, text, options?, by?, spoken?, interrupted?,
+heard?, at}`; `seq` counts both sides together from 1, `interrupted` was said while the agent's voice spoke, and `heard` means the
+agent has it. `first` and `last` are the numbers of the first line included and of the newest. `doing` `{state: working | needs | idle | done, tool?, text?}` is what the agent's session does now
+(42.4, secrets hidden). `speech`: this PC can write down speech. `msg`: the question with the opening.
+
+The event `livecall` on `GET /api/events` (permission `notify`) carries the view with its newest 30 lines after every change. A client joins lines by `seq`,
+ignores a lower `rev`, and asks for the whole call when lines are missing.
+
+**Words never approve.** None of these routes touches a permission request. `pending` `{id, title}` names the open one of the same session;
+it shows as "Needs your tap", opens its own page, and stays open until it is answered there (42.2, permission `approve`). While a
+call is open the dashboard doesn't bring up a permission request by itself, so that Enter in the call can't press *Allow*.
+
+### 71.4 The agent's side
+
+With the agents' token (40), for agents on this PC only. An agent machine (46) gets 403: what the user says also reaches an agent
+through its hooks, which run on that other machine.
+
+| Route | |
+|---|---|
+| `POST /api/x/v1/agent/live` `{topic, opening, options?, reason, agent, session, pid, project, branch, app, open, sayId?}` | `{call}`, or `{call: null, message}` when it went out as a question (71.2). 409 another call is open or ringing. Counted with `/notify` (10 a minute) |
+| `GET …/live/{id}?wait=0..25&until=joined \| words` | `{call, take?}` as soon as there are words or the call ended; with `joined` also when somebody joined or it became an invitation (600 a minute, with `ack`) |
+| `POST …/live/{id}/say` `{sayId, text, options?}` | `{call}`; the same `sayId` adds nothing (60 a minute, with `end`) |
+| `POST …/live/{id}/end` `{sayId, text?}` | `{call, take?}` |
+| `POST …/live/ack` `{lease}` | `{ok: true}`, also a second time; 409 when it ran out |
+
+`call` is `{id, state, mode: voice | text, endReason?, joined, limited, quiet, why?}` (`why`, for text: `silent | dnd | phone | user | quiet`).
+
+**Exactly once.** What the user says waits here until the agent takes it. A `take` `{lease, call, lines: [{seq, text, by?, spoken?, interrupted?,
+at}], ended?}` leases all of it to one consumer for 5 s. The consumer acknowledges the lease first and shows the words to the agent only
+after `ok`. Without that they go back and the next one gets them; on 409 it drops them. While a
+lease is out nobody else gets words, so they stay in order. (A consumer that is killed between the two loses what it had.) The consumers:
+
+- **the four tools**, each answer of which ends with what the user said since;
+- **the `PostToolUse` hook** in the middle of other work, for the agents whose hook can hand over context (Claude Code, Codex, Gemini CLI, Cursor, Copilot CLI):
+  `POST /api/x/v1/agent/hook` with `live: true` answers `live: <take>`. A subagent's tools don't take any;
+- **the wake hook** once Claude Code's turn has ended: `GET /api/x/v1/agent/wake?pid=&wait=&live=1&session=&waiter=` (`first=1` on a hook's first request; `live=only`: nothing but the call) answers `state: "live"` with
+  `take`, or `open` with `live: true` while the call is open. An agent at work gets its words this way only when nothing took them for 15 s.
+
+A hook belongs to the call when the same process started it and the `Orbit mcp` that opened the call; when that can't be seen, when it is the only hook
+session of the same agent in the same folder. In doubt the words wait for a tool: another session never gets them.
+
+**The tools.** `live_call` (topic, opening, reason, options) waits up to 4 min for the user to pick up, and within that up to 90 s more for their first
+words (45 s for an invitation). `call_say` (call_id, text, wait 0–240 s, default 0, options), `call_listen` (call_id, wait, default 60 s), `call_end` (call_id, closing).
+They tell the agent whether its lines are read aloud or it may write normally, to keep working between lines, to take
+what the user says as new direction, to confirm before anything destructive, and that words approve no permission prompt.
+
+### 71.5 Older apps and the iPhone
+
+An app that doesn't know `live` shows the opening as an ordinary agent's call and question. Its answer becomes the user's first line, the call goes on
+as text, and the agent is told `limited`: this app shows no further lines, so it should use `ask` and `notify`. The
+dashboard can still take part. In quiet hours such a phone isn't invited.
+
+**The iPhone app has no live call screen yet** and is such an app ([IOS-PARITY.md](IOS-PARITY.md)).
+
+### 71.6 On the Android phone
+
+- **The screen** (`agent/LiveCallActivity`): *Answer*, *Text instead*, *Decline*; then the transcript, what the agent does now, its options as buttons,
+  *Mute*, *Speaker*, *Type*, *Text only* and *Hang up*. On a securely locked phone it shows who calls and the topic only;
+  answering, reading and writing wait for the unlock.
+- **Listening**: from *Answer* (or *Talk* in a text chat) until the call ends, is muted or becomes text. A pause ends a sentence and sends it, without a tap. Android's on-device recognizer writes it
+  down; a phone without one sends the sound of each sentence to the call's PC (`speech`). Never a cloud recognizer. With neither, or
+  without the microphone permission, the call is text and says why.
+- **Speaking over the agent** stops its voice. What the microphone hears of that voice is filtered out by comparing the words
+  (`LiveCallHearing.kt`), so words of the user that repeat what the voice just said can be dropped too. Where the PC writes the speech down, the voice stops only once the sentence is read.
+- **The voice** follows 40.1: an installed voice that needs no internet, on a headset or the earpiece, or the speaker. With *Read questions aloud* off the
+  lines aren't spoken, and listening goes on.
+- **The service** (`agent/LiveCallService`, type `microphone`) starts from the visible call screen only, so that the voice can go on with the screen off. Its notification has *Hang up* and *Mute*.
+  It stops when the call ends or becomes text. When Android refuses it, the call goes on as text. A phone call pauses the voice.
+- Another agent's ordinary call is a quiet notification during a live call.
+
+As built: the rules above are covered by unit tests and a test with the real `orbit` program and a pretend phone. The Android screen, voice and service haven't run on a real phone yet.

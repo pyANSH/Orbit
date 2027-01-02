@@ -11,13 +11,14 @@
   import { api, enc, post, type ApiError } from '../lib/api';
   import { nameOf } from '../lib/devices';
   import {
-    PHOTO_FILTERS, deleteUrl, details, dragUrl, duration, groupByDay, listUrl, mergePage, needMore, neighbour, pageOf, photoUrl,
+    PHOTO_FILTERS, deleteUrl, details, dragUrl, duration, groupByDay, listPhotos, mergePage, needMore, neighbour, photoUrl,
     photosError, saveUrl, thumbUrl, afterDelete, type PhotoFilter, type PhotoItem,
   } from '../lib/photos';
   import { byId } from '../lib/store.svelte';
-  import { closeSheet, toast } from '../lib/ui.svelte';
+  import { backPage, enterPage, toast, ui } from '../lib/ui.svelte';
 
   let { id }: { id: string } = $props();
+  const iphone = $derived(byId(id)?.os === 'ios');
   const name = $derived(nameOf(byId(id)) || 'the phone');
 
   let filter = $state<PhotoFilter>('all');
@@ -39,7 +40,7 @@
     if (done) return;
     loading = true;
     try {
-      const p = pageOf(await api(listUrl(id, filter, next), { timeout: 40000 }));
+      const p = await listPhotos(id, filter, next);
       if (g !== gen) return;
       items = mergePage(items, p.items);
       next = p.next;
@@ -124,8 +125,9 @@
   });
 </script>
 
-<div class="ph" role="dialog" aria-modal="true" aria-label={`${name}’s photos`}>
+<div class="ph board-page" {@attach enterPage} tabindex="-1" {@attach (el) => { el.focus({ preventScroll: true }); }} role="dialog" aria-label={`${name}’s photos`}>
   <div class="bar">
+    {#if ui.canBack}<button type="button" class="ib sm" onclick={backPage} aria-label="Back"><Icon name="chevron_left" /></button>{/if}
     <span class="nm" title={name}><Icon name="image" size={15} />{name}’s photos</span>
     <div class="chips" role="radiogroup" aria-label="Show">
       {#each PHOTO_FILTERS as f (f.id)}
@@ -133,8 +135,6 @@
       {/each}
     </div>
     <button type="button" class="ib sm" onclick={() => load(true)} disabled={loading} title="Refresh" aria-label="Refresh"><Icon name="refresh" size={16} /></button>
-    <span class="sep"></span>
-    <button type="button" class="ib sm bye" onclick={() => closeSheet()} title="Close · Esc" aria-label="Close photos"><Icon name="close" size={16} /></button>
   </div>
 
   <div class="body" bind:this={scroller}>
@@ -173,7 +173,7 @@
         {#if saved}<button type="button" class="btn sm ghost press" onclick={reveal}><Icon name="folder" size={14} />Show in folder</button>{/if}
         <button type="button" class="btn sm press" disabled={!!busy} aria-busy={busy === 'save'} onclick={() => save(cur)} title="Save the original to Downloads/Orbit">
           {#if busy === 'save'}<span class="spin"></span>{:else}<Icon name="download" size={14} />{/if}Save to PC</button>
-        <button type="button" class="btn sm ghost danger press" disabled={!!busy} onclick={() => (asking = true)}><Icon name="trash" size={14} />Delete</button>
+        {#if !iphone}<button type="button" class="btn sm ghost danger press" disabled={!!busy} onclick={() => (asking = true)}><Icon name="trash" size={14} />Delete</button>{/if}
         <span class="sep"></span>
         <button type="button" class="ib sm" onclick={close} title="Back to the grid · Esc" aria-label="Back to the grid"><Icon name="close" size={16} /></button>
       </div>
@@ -210,7 +210,7 @@
 </div>
 
 <style>
-  .ph { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; background: var(--bg); color: var(--text); }
+  .ph { display: flex; flex-direction: column; color: var(--text); }
   .bar, .lbar { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 8px; background: var(--glass); backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); }
   .nm { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 6px; font-size: 13px; font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .lbar .nm { flex-direction: column; align-items: flex-start; gap: 0; }
@@ -220,7 +220,6 @@
   .chip { height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 12.5px; cursor: pointer; white-space: nowrap; }
   .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
   .sep { width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
-  .bye:hover { color: var(--danger) !important; }
   .body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 24px; }
   .day { margin: 16px 2px 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 4px; }
@@ -230,7 +229,7 @@
   .ph-ic { display: grid; place-items: center; width: 100%; height: 100%; color: var(--muted); }
   .dur { position: absolute; right: 5px; bottom: 5px; display: flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 6px; background: #000a; color: #fff; font-size: 11px; font-variant-numeric: tabular-nums; }
   .st { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 24px 12px; font-size: 13px; color: var(--muted); text-align: center; }
-  .st.err { color: var(--bad); }
+  .st.err { color: var(--bad); flex-wrap: wrap; overflow-wrap: anywhere; }
   .sentinel { height: 1px; }
   .lb { position: fixed; inset: 0; z-index: 46; display: flex; flex-direction: column; background: #0b0b0d; }
   .stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }

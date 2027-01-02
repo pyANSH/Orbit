@@ -29,7 +29,7 @@
   async function save(quiet: Quiet, msg: string) {
     busy = true;
     try {
-      await api('/api/config', { method: 'PUT', body: { popups: { ...pop, quiet } } });
+      await api('/api/config', { method: 'PUT', body: { popups: { quiet } } });
       applyConfig({ popups: { ...pop, quiet } });
       if (agents) agents = (await putAgentSettings({ quiet })).quiet;
       toast(msg);

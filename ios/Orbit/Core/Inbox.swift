@@ -136,7 +136,7 @@ struct InboxState: Equatable {
                 ringAt = now
             case "media_link":
                 // The PC's camera viewer asks for this iPhone's camera (CameraLink); Store checks the PC is paired.
-                guard Features.isOn("phone-mic"), !OrbitOff.isOff else { continue }
+                guard !OrbitOff.isOff else { continue } // CameraCenter tells the PC if the feature is off
                 mediaLinks.append(m)
                 if mediaLinks.count > 8 { mediaLinks.removeFirst(mediaLinks.count - 8) }
             case "agent_call", "agent_call_end":

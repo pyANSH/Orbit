@@ -3,18 +3,26 @@
   // A question form (PROTOCOL 67): an agent's open questions one below another, each with its own buttons and, where
   // allowed, a typed answer; one Send sends every answer together. A button picks (another click unpicks); typing
   // replaces the picked button. Send waits until every question has an answer, so the agent never gets half a form.
+  import { forms } from '../lib/drafts';
   import Icon from './Icon.svelte';
   import { formReady, type AgentQuestion } from '../lib/agentmsg.svelte';
   import { renderMarkdown } from '../lib/markdown';
 
-  let { questions, agent, busy = false, onsend }: { questions: AgentQuestion[]; agent: string; busy?: boolean; onsend: (answers: string[]) => void } = $props();
-  let picked = $state<string[]>([]), typed = $state<string[]>([]);
+  let { id, questions, agent, busy = false, onsend }: { id:string; questions: AgentQuestion[]; agent: string; busy?: boolean; onsend: (answers: string[]) => void } = $props();
+  const picked = $derived(forms.get(id)?.picked || []);
+  const typed = $derived(forms.get(id)?.typed || []);
+  function update(i:number, choice:string, text:string) {
+    const next = {picked:[...picked],typed:[...typed]};
+    next.picked[i] = choice;
+    next.typed[i] = text;
+    forms.set(id,next);
+  }
   const answers = $derived(questions.map((_, i) => (typed[i] || '').trim() || picked[i] || ''));
   const ready = $derived(formReady(questions, answers));
   const missing = $derived(answers.filter((a) => !a).length);
 
-  function pick(i: number, o: string) { picked[i] = picked[i] === o ? '' : o; typed[i] = ''; }
-  function type(i: number, v: string) { typed[i] = v; if (v.trim()) picked[i] = ''; }
+  function pick(i: number, o: string) { update(i,picked[i] === o ? '' : o,''); }
+  function type(i: number, v: string) { update(i,v.trim() ? '' : picked[i],v); }
   function send(e: SubmitEvent) { e.preventDefault(); if (ready && !busy) onsend(answers); }
   // Ctrl/⌘ Enter sends from any text box; Enter alone is a new line (several boxes: Enter shouldn't send half-typed ones)
   function key(e: KeyboardEvent) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); if (ready && !busy) onsend(answers); } }

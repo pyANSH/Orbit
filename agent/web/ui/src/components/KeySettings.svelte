@@ -36,7 +36,7 @@
       ...(share.how === 'keys' ? [{ keys: [...jumpKeys(share.back), 'Arrow'], what: 'Move the mouse to the device on that side', global: true }] : [])] : []),
     { keys: [host.mod, 'K'], what: 'Search and run anything' },
     { keys: [host.mod, 'Shift', 'V'], what: 'Clipboard history, while searching' },
-    { keys: ['1', '–', '9'], what: 'Run a shortcut on Home' },
+    { keys: ['1', '–', '9'], what: 'Run a shortcut on the board' },
     { keys: ['N'], what: 'Notifications' },
     { keys: [host.mod, 'Z'], what: 'Undo' },
     { keys: ['/'], what: 'Search settings' },

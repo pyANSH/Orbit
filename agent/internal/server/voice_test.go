@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -214,6 +215,7 @@ func TestVoiceOpen(t *testing.T) {
 type fakeVoiceEngine struct {
 	texts map[int]string
 	timed map[int]float64
+	taken *atomic.Int64 // counts the samples the listener took, when set
 }
 
 func (e *fakeVoiceEngine) Transcribe(samples []float32) (string, error) {
@@ -240,15 +242,19 @@ func (e *fakeVoiceEngine) Transcribe(samples []float32) (string, error) {
 	}
 	return strings.Join(out, " "), nil
 }
-func (e *fakeVoiceEngine) Detector() (voiceVAD, error) { return &fakeVoiceVAD{}, nil }
+func (e *fakeVoiceEngine) Detector() (voiceVAD, error) { return &fakeVoiceVAD{taken: e.taken}, nil }
 func (e *fakeVoiceEngine) Close()                      {}
 
 type fakeVoiceVAD struct {
 	loud, quiet int
 	on          bool
+	taken       *atomic.Int64
 }
 
 func (v *fakeVoiceVAD) Accept(samples []float32) {
+	if v.taken != nil {
+		v.taken.Add(int64(len(samples)))
+	}
 	for _, s := range samples {
 		if s != 0 {
 			v.loud, v.quiet = v.loud+1, 0
@@ -309,7 +315,7 @@ func TestVoiceListenMidSpeech(t *testing.T) {
 	pcm := append(fakePCM(0, 1), fakeTimedPCM(1, 8.4)...)
 	pcm = append(pcm, fakePCM(0, 1.5)...)
 	eng := &fakeVoiceEngine{texts: map[int]string{1: "so I think we should ship it on Friday, Orbit, pause, and then tell the team about it and the plan"},
-		timed: map[int]float64{1: 8.4}}
+		timed: map[int]float64{1: 8.4}, taken: new(atomic.Int64)}
 	fed := make(chan struct{})
 	audioCapture = func(id string, on func([]byte)) (audio.Stream, error) {
 		st := &fakeMic{done: make(chan struct{})}
@@ -317,8 +323,9 @@ func TestVoiceListenMidSpeech(t *testing.T) {
 			defer close(fed)
 			for i := 0; i < len(pcm); i += 320 {
 				on(slices.Clone(pcm[i:min(i+320, len(pcm))]))
-				if i%640 == 0 {
-					time.Sleep(time.Millisecond)
+				// as live sound: a listener that is behind doesn't look for commands in the middle
+				for end := time.Now().Add(10 * time.Second); eng.taken.Load() < int64(min(i+320, len(pcm))/2) && time.Now().Before(end); {
+					time.Sleep(50 * time.Microsecond)
 				}
 			}
 		}()
@@ -329,7 +336,10 @@ func TestVoiceListenMidSpeech(t *testing.T) {
 	done := make(chan struct{})
 	go func() { defer close(done); v.listenOnce(ctx, eng) }()
 	<-fed
-	time.Sleep(200 * time.Millisecond) // the listener catches up
+	for end := time.Now().Add(3 * time.Second); len(v.status().Recent) == 0 && time.Now().Before(end); { // the listener catches up
+		time.Sleep(10 * time.Millisecond)
+	}
+	time.Sleep(200 * time.Millisecond) // and acts only once
 	cancel()
 	<-done
 	var heard []string

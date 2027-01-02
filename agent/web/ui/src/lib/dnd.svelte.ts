@@ -19,9 +19,9 @@ export async function toggleDND() {
   try {
     const p = popupsOf(live.config?.popups), t = dndToggled(p.quiet, Date.now());
     const popups = { ...p, quiet: t.quiet };
-    await api('/api/config', { method: 'PUT', body: { popups } });
+    await api('/api/config', { method: 'PUT', body: { popups: { quiet: t.quiet } } });
     applyConfig({ popups });
-    toast(t.on ? 'Do Not Disturb for an hour' : 'Do Not Disturb off');
+    toast(t.on ? 'Alerts paused for an hour' : 'Manual pause ended');
     return true;
   } catch (e) { toast((e as Error).message, { error: true }); return false; }
   finally { busy = false; }

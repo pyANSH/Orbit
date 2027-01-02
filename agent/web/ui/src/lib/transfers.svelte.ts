@@ -5,6 +5,8 @@
 // and what other devices are fetching from here; each row has Cancel.
 import { api, enc, hooks, post } from './api';
 import { fromDrop, fromFileList, topFolder } from './vaultImport.svelte';
+import { saver } from './saver.svelte';
+import { slowMs } from './saver';
 import { toast } from './ui.svelte';
 
 export const MAX_FILE = 8 * 1024 ** 3; // the agent's maxFile
@@ -16,7 +18,7 @@ export interface Queued { id: string; to: string; toName: string; name: string; 
 export interface OutFile { id: string; to: string; name: string; size: number; done: number; active: boolean }
 export interface Upload { key: number; to: string; toName: string; label: string; total: number; done: number; files: number; cur: number; ctl: AbortController }
 
-export const xfer = $state({ incoming: [] as InTransfer[], queue: [] as Queued[], outgoing: [] as OutFile[], uploads: [] as Upload[] });
+export const xfer = $state({ error: '', incoming: [] as InTransfer[], queue: [] as Queued[], outgoing: [] as OutFile[], uploads: [] as Upload[] });
 
 export interface SendItem { file: File; path: string } // path: "Trip/day 1/a.jpg" inside a folder, else the name
 
@@ -104,7 +106,7 @@ export async function uploadResumable(file: File, signal: AbortSignal, onp: (don
 let seq = 0;
 
 // sendItems uploads the files (in parts) and hands them to device `to`: sent now, or waiting for it while offline.
-export async function sendItems(to: string, toName: string, items: SendItem[]) {
+export async function sendItems(to: string, toName: string, items: SendItem[], os?: string) {
   const p = plan(items);
   for (const r of p.refused) toast(r, { error: true });
   if (!p.items.length) return;
@@ -124,9 +126,9 @@ export async function sendItems(to: string, toName: string, items: SendItem[]) {
       files.push({ fileId: r.fileId, ...(p.folder ? { rel: it.rel } : {}) });
     }
     const r = await post<{ sent?: number; queued?: boolean }>('/api/transfers/send', { to, folder: p.folder, files });
-    toast(r.queued ? `Waiting for ${toName} · ${label} goes when it’s back` : `Sent ${label} to ${toName}`);
+    toast(r.queued && os === 'ios' ? 'Waiting for iPhone. Open Orbithread on it.' : r.queued ? `Waiting for ${toName} · ${label} goes when it’s back` : `Sent ${label} to ${toName}`);
   } catch (e) {
-    if ((e as Error).name !== 'AbortError' && !u.ctl.signal.aborted) toast(`${label}: ${(e as Error).message}`, { error: true });
+    if ((e as Error).name !== 'AbortError' && !u.ctl.signal.aborted) toast((e as Error).message, { error: true });
     else toast(`Stopped sending ${label}`);
   } finally {
     xfer.uploads = xfer.uploads.filter((x) => x.key !== u.key);
@@ -135,13 +137,13 @@ export async function sendItems(to: string, toName: string, items: SendItem[]) {
 }
 
 // sendFileList: an <input type=file> pick (webkitdirectory gives a folder's paths).
-export const sendFileList = (to: string, toName: string, files: FileList | File[] | null | undefined) =>
-  sendItems(to, toName, fromFileList(files ? [...files] : []).map((i) => ({ file: i.file, path: i.path })));
+export const sendFileList = (to: string, toName: string, files: FileList | File[] | null | undefined, os?: string) =>
+  sendItems(to, toName, fromFileList(files ? [...files] : []).map((i) => ({ file: i.file, path: i.path })), os);
 
 // sendDrop: dropped files and folders. The entries are taken before the first await.
-export async function sendDrop(to: string, toName: string, dt: DataTransfer | null) {
+export async function sendDrop(to: string, toName: string, dt: DataTransfer | null, os?: string) {
   const items = await fromDrop(dt);
-  return sendItems(to, toName, items.map((i) => ({ file: i.file, path: i.path })));
+  return sendItems(to, toName, items.map((i) => ({ file: i.file, path: i.path })), os);
 }
 
 // ---- the list ------------------------------------------------------------------------------------------------
@@ -156,7 +158,8 @@ export async function refreshTransfers() {
     xfer.incoming = r.incoming || [];
     xfer.queue = r.queue || [];
     xfer.outgoing = r.outgoing || [];
-  } catch { /* an older agent, or a moment offline */ } finally { inflight = false; }
+    xfer.error = '';
+  } catch (e) { xfer.error = (e as Error).message; } finally { inflight = false; }
 }
 
 export const busy = () => xfer.uploads.length > 0 || xfer.incoming.some((t) => t.state === 'receiving') || xfer.outgoing.some((o) => o.active) || xfer.queue.some((q) => q.sending);
@@ -167,7 +170,7 @@ export function watchTransfers(): () => void {
   const tick = async () => {
     if (stop) return;
     if (document.visibilityState === 'visible') await refreshTransfers();
-    timer = window.setTimeout(tick, busy() ? 2000 : 15000);
+    timer = window.setTimeout(tick, slowMs(busy() ? 2000 : 15000, saver.on));
   };
   tick();
   return () => { stop = true; clearTimeout(timer); };

@@ -18,13 +18,13 @@ const step = (id: string, ev: PcCamEv) => { cams.set(id, pcCamStep(pcCam(id), ev
 const url = (id: string) => `/api/devices/${enc(id)}/webcam`;
 
 const START_WAIT = 110_000; // the other PC's question, then the camera (server/webcam_send.go startCamera)
-const watched = new Map<string, { n: number; timer: number }>();
+const watched = new Map<string, { n: number; timer: number; ctl: AbortController; checked?: () => void }>();
 let acts = 0; // counts requests: an answer to a poll from before one says nothing about now
 
-async function poll(id: string, list: boolean) {
+async function poll(id: string, list: boolean, signal: AbortSignal) {
   const at = acts;
   try {
-    const info = pcCamInfoOf(await api(`${url(id)}${list ? '?list=1' : ''}`));
+    const info = pcCamInfoOf(await api(`${url(id)}${list ? '?list=1' : ''}`, { signal }));
     if (at === acts) step(id, { t: 'server', info });
   } catch { /* the next poll tries again; an older agent has no such page: never shown */ }
 }
@@ -33,19 +33,22 @@ function schedule(id: string, after: number, list = false) {
   if (!w) return;
   clearTimeout(w.timer);
   w.timer = window.setTimeout(async () => {
-    await poll(id, list);
+    await poll(id, list, w.ctl.signal);
     if (watched.get(id) !== w) return;
+    w.checked?.();
+    w.checked = undefined;
     const c = pcCam(id);
     schedule(id, pcCamPoll(c), list && !c.cameras); // the cameras are listed once per opening, not on every poll
   }, after);
 }
 // watchPcCam: keeps PC id's state fresh until the returned function is called.
-export function watchPcCam(id: string): () => void {
-  const w = watched.get(id) ?? { n: 0, timer: 0 };
-  if (++w.n === 1) untrack(() => { if (pcCam(id).phase === 'error') step(id, { t: 'stopped' }); }); // an old failure
+export function watchPcCam(id: string, checked?: () => void, resuming = false): () => void {
+  const w = watched.get(id) ?? { n: 0, timer: 0, ctl: new AbortController() };
+  if (++w.n === 1 && !resuming) untrack(() => { if (pcCam(id).phase === 'error') step(id, { t: 'stopped' }); }); // an old failure
+  if (checked) w.checked = checked;
   watched.set(id, w);
   schedule(id, 0, true);
-  return () => { if (--w.n === 0) { clearTimeout(w.timer); watched.delete(id); } };
+  return () => { if (--w.n === 0) { clearTimeout(w.timer); w.ctl.abort(); watched.delete(id); } };
 }
 
 // setPcCam: this PC's camera on PC id (name: for messages) on or off. On while it runs: with the camera picked now.

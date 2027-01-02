@@ -28,7 +28,12 @@ final class CameraCenter: ObservableObject {
     func handle(_ a: CameraAsk) {
         switch a.op {
         case "start":
-            guard running == nil, !starting else { return }
+            if !Features.isOn("phone-mic") { decline(a, reason: "disabled"); return }
+            if UIApplication.shared.applicationState == .background { decline(a, reason: "background"); return }
+            if running != nil || starting || (ask != nil && ask?.pc != a.pc) {
+                if running?.pc != a.pc && ask?.pc != a.pc { decline(a, reason: "busy") }
+                return
+            }
             error = nil
             ask = a
         case "stop":
@@ -55,7 +60,7 @@ final class CameraCenter: ObservableObject {
         guard granted else {
             ask = nil
             error = "Orbithread can’t use the camera. Allow it in Settings → Orbithread → Camera."
-            try? await store.client(pc).stopCamera()
+            try? await store.client(pc).stopCamera(reason: "permission")
             return
         }
         let c = store.client(pc)
@@ -87,13 +92,17 @@ final class CameraCenter: ObservableObject {
     }
 
     /// Don't allow: the PC shows it at once.
-    func deny() {
+    func deny(reason: String? = nil) {
         guard let a = ask else { return }
         ask = nil
         attempt += 1
+        decline(a, reason: reason)
+    }
+
+    private func decline(_ a: CameraAsk, reason: String?) {
         if let store, let pc = store.agent(a.pc) {
             let c = store.client(pc)
-            Task { try? await c.stopCamera() }
+            Task { try? await c.stopCamera(reason: reason) }
         }
     }
 
@@ -154,7 +163,7 @@ struct CameraLinkView: View {
         .padding(24)
         .onChange(of: scenePhase) { _, p in
             // Inactive is also iOS's own camera question: only a start left behind in the background is taken back.
-            if p == .background && center.starting { center.deny() }
+            if p == .background { center.deny(reason: "background") }
             if p != .active { center.end() }
         }
     }

@@ -3,6 +3,44 @@
 What changed in each Orbithread release (called Orbit up to 5.1.7). The same highlights show in the apps under **What's new**
 (`agent/web/ui/src/lib/shared/releases.json`); [docs/FEATURES.md](docs/FEATURES.md) lists everything Orbithread does.
 
+## 5.3.2
+
+- **Live calls with your AI agents.** An agent can open one call and keep it open while it works. On Android you talk or
+  type, on the dashboard you type, whenever you want: what you say reaches the agent in the middle of its work, so it can change
+  course. You see what it does now, and can tap the answers it offers.
+  - On Android the agent's lines are read aloud. Your words go out when you pause, and talking over the agent stops its voice.
+  - On Silent, Vibrate or Do Not Disturb a live call is text only: no ring, no voice, no microphone. The same in your PC's quiet hours: it doesn't ring, and nobody
+    gets the voice until they end.
+  - Nothing you say or type in a call approves a permission request. That stays a tap.
+  - What is said is never saved or logged by Orbithread. Your phone writes down your words, or your own PC does when the phone can't.
+  - There is one live call at a time, for agents on the PC itself. Turn it off in Settings → AI agents → *Live calls*.
+  - The iPhone app and older Android apps have no live call screen yet. They show the opening as a question, and your answer is the
+    first thing the agent hears.
+
+### The board
+
+- **The board starts with what you have.** It shows your devices and only the cards that have a use here. A question,
+  music or a photo gets its card when there is one. An earlier Home look isn’t carried over; its layouts are in *Customise*.
+- **Make the dashboard yours.** Pick a starting layout in *Customise*, then drag the widgets you use most into
+  place. A device opens under the bar. Press its button again to go back to the board. Your agents’ questions
+  and phone notifications now share one Inbox.
+- The board shows the same device pictures as your iPhone.
+- **Every card lines up.** Cards come in half, one or more columns, show whole lines, and scroll with the page. Lines and buttons
+  light up under the pointer. A board you arranged keeps its cards in their order.
+- **Your iPhone's photos open on the computer** when it trusts it, with the iPhone app closed.
+- **The power meter works without a plug** on a Mac laptop, and on a Windows laptop on battery.
+- *Power use* always names the busiest programs, and *Agent limits* shows how much of each Claude and Codex plan is used.
+- **Your iPhone shows its own Home Screen.** A Mac your iPhone trusts reads it over the cable or Wi-Fi and keeps it up to
+  date on all your devices. You can also choose a wallpaper for any phone or tablet.
+- Devices you left behind show above the board.
+
+### Also in this release
+
+- On iPhone, check Local Network, camera, microphone, notifications and Photos access at first launch or in
+  Settings under Permissions and privacy. The PC tells you when to open Orbithread or allow access. Files
+  wait in the PC's queue when the iPhone app is closed and push is unavailable.
+- `orbit --demo` keeps to temporary folders of its own. It opened this computer's real agent inbox and notes before.
+
 ## 5.3.1
 
 Home: smart lights and plugs, cameras that record when something moves, and routines for them. It is off until

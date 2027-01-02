@@ -9,7 +9,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"time"
 
 	"orbit/internal/cocoa"
 	"orbit/internal/model"
@@ -20,13 +19,11 @@ type btPaired struct {
 	id, name  string
 	connected bool
 	class     int64
-	lastSeen  *time.Time
 }
 
 var errNoIOBluetooth = errors.New("bluetooth: IOBluetooth is not available")
 
-// btScan reads the paired devices from IOBluetooth (read-only: name, address, class of device, connected,
-// recentAccessDate). The Info.plist of the app must carry NSBluetoothAlwaysUsageDescription (macOS asks once).
+// btScan reads the paired devices from IOBluetooth (read-only: name, address, class of device, connected). The Info.plist of the app must carry NSBluetoothAlwaysUsageDescription (macOS asks once).
 func btScan(ctx context.Context) ([]btPaired, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -50,12 +47,6 @@ func btScan(ctx context.Context) ([]btPaired, error) {
 			}
 			p := btPaired{id: id, name: strings.TrimSpace(cocoa.GoString(cocoa.Send(d, "name"))),
 				connected: cocoa.Get[bool](d, "isConnected"), class: int64(cocoa.Get[uint32](d, "classOfDevice"))}
-			if date := cocoa.Send(d, "recentAccessDate"); date != 0 {
-				if s := cocoa.Get[float64](date, "timeIntervalSince1970"); s > 0 {
-					t := time.Unix(0, int64(s*1e9)).UTC()
-					p.lastSeen = &t
-				}
-			}
 			out = append(out, p)
 		}
 	})
@@ -84,7 +75,7 @@ func PairedBluetooth(ctx context.Context) ([]BTDevice, error) {
 }
 
 // Accessories lists every Bluetooth device paired with this Mac, connected or not, with its kind (name, then
-// class of device) and IOBluetooth's last access time. A connected accessory's battery is what macOS shows for it
+// class of device) and connection state. The registry tracks observed connections. A connected accessory's battery is what macOS shows for it
 // (btbattery_darwin.go: ioreg, system_profiler); one macOS doesn't report has none, rather than a guess. No ring:
 // audio.Ring is Windows only.
 func Accessories(ctx context.Context) []model.Accessory {
@@ -103,10 +94,11 @@ func Accessories(ctx context.Context) []model.Accessory {
 		if name == "" {
 			name = "Bluetooth device"
 		}
-		a := model.Accessory{ID: d.id, Name: name, Kind: guessKind(name, d.class, 0), Connected: d.connected}
-		if d.lastSeen != nil && !d.connected {
-			a.LastConnected = d.lastSeen
+		kind := guessKind(name, d.class, 0)
+		if (d.class>>8)&0x1f == 0x02 { // a phone even if its name resembles an accessory
+			kind = "phone"
 		}
+		a := model.Accessory{ID: d.id, Name: name, Kind: kind, Connected: d.connected}
 		if n, ok := levels[d.id]; ok && d.connected {
 			a.Battery = &model.Battery{Level: n}
 		}

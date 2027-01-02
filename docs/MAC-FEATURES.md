@@ -4,6 +4,13 @@
 the docs/MAC.md checklist has been run. Phone-only features (Android app, widgets, tiles, phone ↔ phone link, tags)
 don't depend on the computer and work the same with a Mac.
 
+## The board on Mac
+
+The board replaces the dashboard’s earlier Home layouts. The menu bar window has the same widgets and
+puts the area buttons at the bottom when narrow. Press ⌘K to find a device or action. The board shows
+the same device pictures as the iPhone app. Open a phone or tablet and choose *More → Change its picture*
+to put a wallpaper on its drawing. In *Settings → General*, choose how this Mac looks on your other devices.
+
 ## Devices & status
 - ✅ One list of all devices (computers, phones, tablets, Bluetooth devices), online/offline, last seen, "4 of 6 online"
 - ✅ Home groups Charging / Online / Offline, skeletons, empty state, compact popover layout, keyboard ↑/↓

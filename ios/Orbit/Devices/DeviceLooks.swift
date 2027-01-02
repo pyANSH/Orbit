@@ -47,14 +47,15 @@ final class DeviceLooks {
     /// What a PC says about itself or about another device: remembers it and gets the images that changed.
     func heard(_ look: DeviceLook, of d: Device, client: AgentClient) {
         let old = looks[d.id]
-        guard old?.givesWay(to: look) != false else { return }
-        // Two PCs that keep the same look give its picture ids of their own.
-        if old != look, look.at == nil || old?.at != look.at {
-            looks[d.id] = look
+        let merged = old?.merging(look) ?? look
+        if old != merged {
+            looks[d.id] = merged
             save()
             clean() // the image before, or one that is no longer shared
         }
-        for i in DeviceLook.Image.allCases { load(i, of: d.id, from: (client, d.isAgent ? nil : d.id)) }
+        for i in DeviceLook.Image.allCases where merged.id(of: i) == look.id(of: i) {
+            load(i, of: d.id, from: (client, d.isAgent ? nil : d.id))
+        }
     }
 
     /// Reads what is kept for the devices still `listed`, and deletes the rest.

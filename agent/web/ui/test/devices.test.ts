@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Device semantics: capabilities, the tile's primary action, meta lines, left-behind, trust levels, Home order.
 import { describe, expect, test } from 'vitest';
-import { FIND_HUB_URL, TRUST_LEVELS, TRUST_TEXT, can, capsOf, clock, homeList, hostLabel, isFindHub, kindIcon, leftBehind, metaLine, normMac, pairedTitle, pendingText, primaryOf, spotMap, trustHint, trustOf, trustPerms } from '../src/lib/devices';
+import { FIND_HUB_URL, TRUST_LEVELS, TRUST_TEXT, can, canMirror, capsOf, deviceFeature, deviceStrip, clock, homeList, hostLabel, isFindHub, kindIcon, leftBehind, metaLine, normMac, pairedTitle, pendingText, primaryOf, spotMap, trustHint, trustOf, trustPerms } from '../src/lib/devices';
+import { orderDevices } from '../src/lib/core';
 import type { Device } from '../src/lib/types';
 
 const SELF = 'self';
@@ -11,6 +12,26 @@ const lap: Device = { id: 'lap', name: 'Laptop', kind: 'laptop', source: 'agent'
 const phone: Device = { id: 'px', name: 'Pixel', kind: 'phone', source: 'report', online: true, actions: ['ring', 'ring_stop', 'sms', 'call'] };
 const buds: Device = { id: 'acc:b', name: 'Buds', kind: 'earbuds', source: 'accessory', parentId: 'px', online: true, connected: true, actions: ['ring'] };
 const PROTO = ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf'];
+
+describe('device page', () => {
+  test('only the open accessory joins its host, and network devices remain reachable', () => {
+    const nas = { id:'nas', source:'tailscale' }, watch = { ...buds, id:'watch' };
+    const rows = orderDevices([nas, buds, phone, desk, watch], SELF);
+    expect(deviceStrip(rows, phone)).toEqual([desk, phone, nas]);
+    expect(deviceStrip(rows, buds)).toEqual([desk, phone, buds, nas]);
+    expect(deviceStrip(orderDevices([desk, buds], SELF), buds)).toEqual([desk, buds]);
+  });
+  test('a switch on either side can disable an action, older peers rely on local switches', () => {
+    expect(deviceFeature(lap, 'files', true)).toBe(true);
+    expect(deviceFeature(lap, 'files', false)).toBe(false);
+    expect(deviceFeature({ ...lap, features:{ on:[], off:['files'] } }, 'files', true)).toBe(false);
+  });
+  test('iPhones and unpaired Android phones do not offer adb', () => {
+    expect(canMirror({ ...phone, os:'ios' })).toBe(false);
+    expect(canMirror({ ...phone, note:'not paired' })).toBe(false);
+    expect(canMirror(phone)).toBe(true);
+  });
+});
 
 describe('capabilities', () => {
   test('server caps win; older agents derive them from actions', () => {

@@ -46,9 +46,11 @@ var mcpLookTools = []map[string]any{
 		"this PC and look at it yourself; 4. call this with the file's path. Orbithread takes no web address. PNG or JPEG, at most 12 MB and " +
 		"40 megapixels (a progressive JPEG: 10); it is shown at most 1600 pixels long. Changes only what you pass.",
 		"inputSchema": schema(map[string]any{
-			"device":         str(lookDeviceArg),
-			"picture_path":   str("The full path of a PNG or JPEG file on this PC. Not in a hidden folder."),
-			"remove_picture": map[string]any{"type": "boolean", "description": "true: go back to the drawing."},
+			"device":           str(lookDeviceArg),
+			"wallpaper_path":   str("A PNG or JPEG on this PC for a phone or tablet drawing. Its real wallpaper stays the same."),
+			"remove_wallpaper": map[string]any{"type": "boolean", "description": "Clear the wallpaper on a phone or tablet drawing."},
+			"picture_path":     str("The full path of a PNG or JPEG file on this PC. Not in a hidden folder."),
+			"remove_picture":   map[string]any{"type": "boolean", "description": "true: go back to the drawing."},
 			"form": map[string]any{"type": "string", "enum": slices.Concat([]string{"auto"}, model.LookForms, model.AccessoryForms),
 				"description": "What is drawn while there is no picture. auto: what fits best. This PC: " + strings.Join(model.LookForms, ", ") +
 					" (tower is a computer beside its screen, mini a small box beside its screen, server has no screen). An accessory: " +
@@ -214,6 +216,9 @@ func (d lookDevice) line() string {
 	case !model.AccessoryID(d.ID):
 		shown = "the usual drawing of its kind"
 	}
+	if l.Wallpaper != "" {
+		shown += ". The drawing has a wallpaper"
+	}
 	return fmt.Sprintf("%s (%s, id %s). Shown as %s.", d.Name, d.Kind, d.ID, shown)
 }
 
@@ -240,21 +245,27 @@ func (s *mcpServer) deviceLook(ctx context.Context, raw json.RawMessage) (string
 
 func (s *mcpServer) setDeviceLook(ctx context.Context, raw json.RawMessage) (string, error) {
 	var a struct {
-		Device        string `json:"device"`
-		PicturePath   string `json:"picture_path"`
-		RemovePicture bool   `json:"remove_picture"`
-		Form          string `json:"form"`
-		Finish        string `json:"finish"`
+		Device          string `json:"device"`
+		WallpaperPath   string `json:"wallpaper_path"`
+		RemoveWallpaper bool   `json:"remove_wallpaper"`
+		PicturePath     string `json:"picture_path"`
+		RemovePicture   bool   `json:"remove_picture"`
+		Form            string `json:"form"`
+		Finish          string `json:"finish"`
 	}
 	if err := args(raw, &a); err != nil {
 		return "", err
 	}
 	a.PicturePath = strings.TrimSpace(a.PicturePath)
+	a.WallpaperPath = strings.TrimSpace(a.WallpaperPath)
+	wall := a.WallpaperPath != "" || a.RemoveWallpaper
 	switch {
 	case a.PicturePath != "" && a.RemovePicture:
 		return "", errors.New("give picture_path or remove_picture, not both")
-	case a.PicturePath == "" && !a.RemovePicture && a.Form == "" && a.Finish == "":
-		return "", errors.New("give picture_path, remove_picture, form or finish")
+	case a.WallpaperPath != "" && a.RemoveWallpaper:
+		return "", errors.New("give wallpaper_path or remove_wallpaper, not both")
+	case !wall && a.PicturePath == "" && !a.RemovePicture && a.Form == "" && a.Finish == "":
+		return "", errors.New("give picture_path, remove_picture, wallpaper_path, remove_wallpaper, form or finish")
 	}
 	var picture []byte
 	if a.PicturePath != "" { // read first: with a wrong path nothing changes
@@ -278,6 +289,20 @@ func (s *mcpServer) setDeviceLook(ctx context.Context, raw json.RawMessage) (str
 		}
 		if a.Finish != "" {
 			return "", errors.New("finish is for this PC only, not with device")
+		}
+	}
+	if wall && (d == nil || model.AccessoryID(d.ID) || d.Kind != "phone" && d.Kind != "tablet") {
+		return "", errors.New("choose a phone or tablet for a wallpaper")
+	}
+	var wallpaper []byte
+	if a.WallpaperPath != "" {
+		source, err := s.orbit.sourcePath(a.WallpaperPath)
+		if err != nil {
+			return "", err
+		}
+		wallpaper, err = readLookFile(source)
+		if err != nil {
+			return "", err
 		}
 	}
 	if a.Form != "" && a.Form != "auto" && !slices.Contains(forms, a.Form) {
@@ -308,6 +333,16 @@ func (s *mcpServer) setDeviceLook(ctx context.Context, raw json.RawMessage) (str
 	}
 	if err != nil {
 		return "", err
+	}
+	if wall {
+		method := http.MethodPut
+		if a.RemoveWallpaper {
+			method = http.MethodDelete
+		}
+		l, err = s.lookCall(ctx, "set_device_look", method, path+"/wallpaper", wallpaper)
+		if err != nil {
+			return "", err
+		}
 	}
 	if d != nil {
 		d.Look = &l

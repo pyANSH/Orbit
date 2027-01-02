@@ -418,7 +418,14 @@ a call that didn't ring answers "Not called: … Sent as a notification instead.
 id to wait on). The tool texts give agents the ladder: `notify` for news, `ask` when blocked and it can wait,
 `call_me` when it can't, priority only when waiting costs something real.
 
-Settings: `GET/PUT /api/agent/settings` (dashboard) `{calls: bool, priority: bool, bypass: bool, pace: "rarely"|"normal"|"often", questions:
+**Live calls** (docs/PROTOCOL.md 71): when the work needs more than one answer, `live_call` (topic, opening, reason, options) opens
+one call that lasts while the agent works. `call_say` (call_id, text, wait, options) says a line, `call_listen` (call_id, wait) waits for the
+user's words, `call_end` (call_id, closing) hangs up. The user talks or types at any time; their words reach the agent once, with the next
+of these tools, through its `PostToolUse` hook, or through the wake hook (6.2). A live call rings as a normal call, never a priority one, and
+counts as one ring; on Silent, Vibrate or Do Not Disturb it is a text chat without a ring. One at a time, and only for agents on this
+PC. An AgentMsg with `live` (the call's id) is such a call's opening; it isn't kept on disk.
+
+Settings: `GET/PUT /api/agent/settings` (dashboard) `{calls: bool, live: bool (live calls), priority: bool, bypass: bool, pace: "rarely"|"normal"|"often", questions:
 "auto"|"orbit", quiet: {hours: bool, from: "22:00", to: "07:00", until?: RFC 3339}, muted: [name…], fullPage: bool,
 finishedOnly: bool (agents' hooks show only that they finished, PROTOCOL 42), quietPriority: bool, readNotifications: bool, morning: bool (the Morning card, PROTOCOL 63), gaming: {auto?: bool, on?: bool, hours?: number}}` (PUT `gaming.on: true` = on for `hours`,
 default 3, at most 12; `on: false` = off now). PUT:
@@ -514,7 +521,8 @@ only) while a question Orbithread mcp posted from the same Claude process is ope
 `ask` / `call_me`), for at most 30 minutes. When one is answered and Claude hasn't read the answer (no `get_answer`
 saw it), the hook prints "Orbithread: the user answered your question "…" on Pixel: …" on stderr and exits 2: Claude Code
 wakes the idle session and shows it to Claude ("An asyncRewake hook that exits with code 2 wakes an idle session
-immediately", code.claude.com/docs/en/hooks). Each answer wakes once. A Claude Code without `asyncRewake` keeps the
+immediately", code.claude.com/docs/en/hooks). Each answer wakes once. What the user says in a live call wakes it the same way
+(docs/PROTOCOL.md 71.4); while one is open the hook waits up to 12 h. A Claude Code without `asyncRewake` keeps the
 hook in the background and ignores the exit code.
 
 **T3 Code.** Sessions an agent runs in T3 Code are tagged (`app: "T3 Code"`, above). Not built: pairing Orbithread with

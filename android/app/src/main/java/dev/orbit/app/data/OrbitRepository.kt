@@ -670,7 +670,8 @@ class OrbitRepository private constructor(private val app: Context) {
             btName = Tel.btName(app), telephony = (s.shareTelephony && Tel.capable(app)).takeIf { it }, time = now, media = media,
             dnd = dev.orbit.app.phonelink.PhoneControls.dnd(app), // SYNC §4: flat dnd + dndSettable
             dndSettable = dev.orbit.app.phonelink.PhoneControls.dndAccess(app),
-            control = dev.orbit.app.control.ControlState.caps(app)) // CTRL-CONTRACT 2
+            control = dev.orbit.app.control.ControlState.caps(app), // CTRL-CONTRACT 2
+            liveCalls = true) // this app has the live call screen
 
         val extrasJob = async { s.extraDevices.map { x -> async { x to TcpProbe.reachable(x.host) } }.awaitAll() }
         val phonesJob = async { runCatching { phoneLink.refresh() } } // PHONE-LINK 1: paired phones, directly
@@ -1275,6 +1276,7 @@ class OrbitRepository private constructor(private val app: Context) {
         // PROTOCOL 29: every media link to that PC stops, its "Always allow" and screenshot target are forgotten.
         dev.orbit.app.medialink.PcMedia.stopAllFor(app, id)
         dev.orbit.app.control.ControlLink.stopFor(app, id) // CTRL-CONTRACT: its control stream and screen capture end
+        dev.orbit.app.agent.LiveCallCenter.stop(id) // a live call with one of its agents
         settings.forgetMediaFor(id)
         settings.forgetTelFor(id)
         settings.removeAgent(id)

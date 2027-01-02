@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// How much of an agent's plan is left (GET /api/deck limits; agent/internal/server/deck.go): Claude Code tells it
-// through its status line (`orbit statusline`), Codex through its own files. Shown on Settings → AI agents. Pure
+// How much of an agent's plan is left (GET /api/deck limits; agent/internal/server/deck.go): the agent asks Claude
+// Code for each account (else its status line tells, `orbit statusline`), Codex writes it in its own files. Shown on Settings → AI agents. Pure
 // except getLimits; covered by test/limits.test.ts.
 import { api, ApiError } from './api';
 
@@ -30,5 +30,5 @@ export function resetText(at: number, now: number): string {
 export const limitTone = (used: number): '' | 'warn' | 'bad' => (used >= 95 ? 'bad' : used >= 80 ? 'warn' : '');
 
 // statusCommand: what turns Claude's numbers on, to run where Claude Code is: in a terminal of this computer.
-export const statusCommand = (win: boolean) =>
-  (win ? 'Orbit.exe statusline install --write --settings "$env:USERPROFILE\\.claude\\settings.json"' : 'orbit statusline install --write');
+export const statusCommand = (win: boolean, mac = false) =>
+  (win ? 'Orbit.exe statusline install --write --settings "$env:USERPROFILE\\.claude\\settings.json"' : (mac ? '/Applications/Orbit.app/Contents/MacOS/Orbit' : 'orbit') + ' statusline install --write'); // a Mac app isn't on PATH

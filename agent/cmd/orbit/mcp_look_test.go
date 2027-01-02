@@ -130,9 +130,18 @@ func TestMCPLookOfDevice(t *testing.T) {
 	if text, isErr := toolText(t, got["1"]); isErr || !strings.Contains(text, "AirPods Max") || !strings.Contains(text, "its own picture") {
 		t.Errorf("set: %q", text)
 	}
+	for _, c := range []struct {
+		args string
+		bad  bool
+	}{{`{"device":"Pocket","wallpaper_path":` + string(file) + `}`, false}, {`{"device":"ph","remove_wallpaper":true}`, false}, {`{"device":"acc:bt:1","remove_wallpaper":true}`, true}} {
+		got = session(t, o, initLine, callLine(1, "set_device_look", c.args)) // one at a time: a session's calls run together
+		if text, bad := toolText(t, got["1"]); bad != c.bad {
+			t.Errorf("wallpaper %s: %s", c.args, text)
+		}
+	}
 	mu.Lock()
 	defer mu.Unlock()
-	if strings.Join(calls, "|") != `PUT /api/x/v1/look/device/acc:bt:1 {"form":"airPodsMax"}|PUT /api/x/v1/look/device/acc:bt:1/picture PIXELS` {
+	if strings.Join(calls, "|") != `PUT /api/x/v1/look/device/acc:bt:1 {"form":"airPodsMax"}|PUT /api/x/v1/look/device/acc:bt:1/picture PIXELS|PUT /api/x/v1/look/device/ph/wallpaper PIXELS|DELETE /api/x/v1/look/device/ph/wallpaper ` {
 		t.Errorf("calls: %q", calls)
 	}
 }

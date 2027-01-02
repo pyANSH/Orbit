@@ -59,8 +59,9 @@ final class Store: ObservableObject {
     @PublishedChange private(set) var lastError: String?
     /// The devices are being asked for.
     @PublishedChange private(set) var refreshing = false
-    /// A PC is being asked, for its devices or only for its messages: one at a time.
+    /// One full refresh at a time. Inbox reads are serialized per PC.
     private var asking = false
+    private var readingInbox = Set<String>()
     @PublishedChange private(set) var tailscaleUp = true
     @PublishedChange private(set) var health = AgentHealth()
     /// Kept between starts, so a scene's quick action, widget and shortcut last while its PC is off.
@@ -145,6 +146,10 @@ final class Store: ObservableObject {
         }
         if let d = defaults.data(forKey: "health"), let h = try? JSONDecoder().decode(AgentHealth.self, from: d) {
             health = h
+        }
+        Features.changed.append { [weak self] feature in
+            guard feature == "find" || feature == "phone-mic" else { return }
+            Task { @MainActor in await self?.refresh(now: true) }
         }
         readInbox()
         UIDevice.current.isBatteryMonitoringEnabled = true
@@ -339,7 +344,6 @@ final class Store: ObservableObject {
     private struct Fetched {
         var agent: PairedAgent
         var devices: Result<[Device], Error>
-        var msgs: [Msg] = []
         var scenes: [SceneInfo]?
         var agentMsgs: [AgentMsg]?
         /// The PC refused this iPhone its agent messages.
@@ -385,7 +389,7 @@ final class Store: ObservableObject {
         // Every turn while a question waits, so an answer given elsewhere closes it here.
         let wantAgentMsgs = Features.isOn("agents") && (force || urgent || openQuestions > 0 || now.timeIntervalSince(agentMsgsAt) >= 30)
         if wantAgentMsgs { agentMsgsAt = now }
-        let rep = currentReport()
+        let rep = await currentReport()
         let pairedAs = pairing
         let paired = agents.filter { health.shouldAsk($0.id, now: now) }
         var results: [Fetched] = []
@@ -451,7 +455,7 @@ final class Store: ObservableObject {
                         f.connect = (try? await c.connectInfo())?.connect
                     }
                     // Optional parts: a PC that denies this iPhone "scenes" or "notify" just has none.
-                    f.msgs = await Self.takeInbox(c)
+                    await self.pollInbox(a.id, client: c, generation: pairedAs[a.id])
                     do { f.scenes = try await c.scenes() } catch {
                         // Refused: this iPhone gets none. Anything else says nothing about them.
                         if [401, 403, 404].contains((error as? APIError)?.status) { f.scenes = [] }
@@ -473,33 +477,28 @@ final class Store: ObservableObject {
         merge(results, now: now)
     }
 
-    // Full and inbox-only reads share the main actor's refresh gate. Taking
-    // the queue consumes it, so finish an issued read even on backgrounding.
-    private static func takeInbox(_ client: AgentClient) async -> [Msg] {
-        await Task {
-            let active = UIApplication.shared.applicationState == .active && Features.isOn("agents")
-            return (try? await client.inbox(screen: active)) ?? []
-        }.value
+    // Reading consumes the messages. Finish a started read even on backgrounding.
+    // A slow or sleeping PC must not hold back a ring from a different PC.
+    private func pollInbox(_ id: String, client: AgentClient, generation: Int?) {
+        guard !orbitOff, agent(id) != nil, pairing[id] == generation,
+              UIApplication.shared.applicationState == .active, readingInbox.insert(id).inserted else { return }
+        Task {
+            defer { readingInbox.remove(id) }
+            guard let messages = try? await client.inbox(screen: Features.isOn("agents")),
+                  !messages.isEmpty, !orbitOff, agent(id) != nil, pairing[id] == generation else { return }
+            let now = Date()
+            receiveInbox(messages, from: id, now: now)
+            finishInbox(now)
+        }
     }
 
-    func refreshInbox() async {
-        guard !asking, !OrbitOff.isOff, !agents.isEmpty else { return }
-        asking = true
-        defer { asking = false }
+    func refreshInbox() {
+        guard !OrbitOff.isOff, !agents.isEmpty else { return }
         checkTailscale()
         let now = Date()
-        let pairedAs = pairing
-        await withTaskGroup(of: (String, [Msg]).self) { group in
-            for pc in agents where health.shouldAsk(pc.id, now: now) {
-                let client = client(pc)
-                group.addTask { (pc.id, await Self.takeInbox(client)) }
-            }
-            for await (id, messages) in group {
-                guard agent(id) != nil, pairedAs[id] == pairing[id] else { continue }
-                receiveInbox(messages, from: id, now: now)
-            }
+        for pc in agents where !readingInbox.contains(pc.id) && health.shouldAsk(pc.id, now: now) {
+            pollInbox(pc.id, client: client(pc), generation: pairing[pc.id])
         }
-        finishInbox(now)
     }
 
     /// HOMEFIRST: asks both clients at once (report, then devices: both harmless twice) and returns the first that
@@ -570,6 +569,7 @@ final class Store: ObservableObject {
                    let i = agents.firstIndex(where: { $0.id == agent.id }), agents[i].host != ip { agents[i].host = ip }
                 // Only a status over Tailscale may change the PC's key; over the home network only its addresses.
                 if f.statusRead { home.learn(agent.id, f.connect, trusted: f.overHome == false, now: now) }
+                hearPhoneLooks(list, from: agent)
                 for d in list where d.id != phoneId && !(d.hidden ?? false) {
                     if let old = byId[d.id] {
                         // An agent describes itself best; otherwise prefer the copy that is online.
@@ -578,7 +578,6 @@ final class Store: ObservableObject {
                         byId[d.id] = d; order.append(d.id); newVia[d.id] = agent.id
                     }
                 }
-                receiveInbox(f.msgs, from: agent.id, now: now)
                 for s in f.scenes ?? [] where !sceneList.contains(where: { $0.scene.id == s.id }) {
                     sceneList.append(SceneItem(scene: s, agentId: agent.id))
                 }
@@ -648,7 +647,15 @@ final class Store: ObservableObject {
         }
     }
 
+    // A PC lists this phone even though the Devices tab deliberately omits it.
+    private func hearPhoneLooks(_ list: [Device], from pc: PairedAgent) {
+        for d in list where !d.isAgent && !d.isAccessory && (d.kind == "phone" || d.kind == "tablet") {
+            if let look = d.look { DeviceLooks.shared.heard(look, of: d, client: client(pc)) }
+        }
+    }
+
     func liveDevices(_ list: [Device], from pc: String) {
+        if let a = agent(pc) { hearPhoneLooks(list, from: a) }
         let old = devices.map { Reach.Listed(device: $0, via: via[$0.id] ?? "") }
         let rows = Reach.snapshot(list, from: pc, phone: phoneId, old: old)
         guard rows != old else { return }
@@ -673,7 +680,7 @@ final class Store: ObservableObject {
         }
     }
 
-    private func currentReport() -> Report {
+    private func currentReport() async -> Report {
         let lvl = UIDevice.current.batteryLevel
         let st = UIDevice.current.batteryState
         let battery: Battery? = lvl < 0 ? nil : Battery(level: Int((lvl * 100).rounded()),
@@ -681,7 +688,7 @@ final class Store: ObservableObject {
                                                        plugged: st == .charging || st == .full)
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         return Report(id: phoneId, name: phoneName, kind: "phone", os: "ios", version: version, battery: battery,
-                      time: IDs.iso(Date()))
+                      time: IDs.iso(Date()), ios: await IOSStatus.current())
     }
 
     // MARK: actions
@@ -747,22 +754,27 @@ final class Store: ObservableObject {
     }
 
     /// The devices whose looks this iPhone keeps: the paired PCs, and everything that isn't a PC.
-    var looksKept: Set<String> { Set(agents.map(\.id)).union(devices.filter { !$0.isAgent }.map(\.id)) }
+    var looksKept: Set<String> {
+        Set(agents.map(\.id)).union(devices.filter { !$0.isAgent }.map(\.id)).union(agents.isEmpty ? [] : [phoneId])
+    }
+
+    var thisPhone: Device { Device(id: phoneId, name: phoneName, kind: "phone", os: "ios", source: "report", online: true) }
 
     /// The PC that keeps how `d` looks: a PC its own, and for another device the one that listed it, else any that can
     /// (they tell each other).
-    func lookKeeper(of d: Device) -> PairedAgent? {
+    func lookKeeper(of d: Device, wallpaper: Bool = false) -> PairedAgent? {
         if d.isAgent { return agent(d.id) }
         let able = agents.filter { a in
             guard let pc = devices.first(where: { $0.id == a.id }) else { return false }
-            return pc.isOnline && reachable(pc) && DeviceLooks.shared.look(of: pc)?.devices == true
+            let look = DeviceLooks.shared.look(of: pc)
+            return pc.isOnline && reachable(pc) && look?.devices == true && (!wallpaper || look?.phoneWallpapers == true)
         }
         return able.first { $0.id == via[d.id] } ?? able.first { $0.id == d.parentId } ?? able.first
     }
 
     /// Changes how a device looks, on the PC that keeps it, so it looks the same everywhere (PROTOCOL 69). True when it did.
-    func changeLook(of d: Device, _ change: (AgentClient) async throws -> DeviceLook) async -> Bool {
-        guard let a = lookKeeper(of: d) else { return false }
+    func changeLook(of d: Device, wallpaper: Bool = false, _ change: (AgentClient) async throws -> DeviceLook) async -> Bool {
+        guard let a = lookKeeper(of: d, wallpaper: wallpaper) else { return false }
         let c = client(a)
         do {
             DeviceLooks.shared.heard(try await change(c), of: d, client: c)

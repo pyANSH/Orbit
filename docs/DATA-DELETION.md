@@ -66,8 +66,11 @@ You don't have to uninstall to delete one kind of data:
 | What | How |
 |---|---|
 | Island site extension (Mac) | *Settings → Island → Extensions → Remove* clears the local profile, installation and reminder history. An external browser keeps its own cookies. Contact the site to delete an account there. |
+| Board layout (PC) | Choose *Customise → Layouts → Hub* to replace your saved arrangement and device selections. Quit Orbithread to clear its undo history. |
 | A paired device | Unpair it in Orbithread, on the PC or the phone. Its token stops working at once. |
 | Clipboard history (PC) | *Settings → Clipboard → Clear history*, or turn *Clipboard history* off: that deletes the file. |
+| A phone or tablet wallpaper or a device picture | On a PC, open the device → *More → Change its picture → Remove wallpaper* or *Remove picture*. For this iPhone, use *Settings → This iPhone → Picture*. Paired PCs take the removal when they next connect. The original photo stays in your library. |
+| Cached images of another PC | Unpair it, or remove the picture or stop sharing the wallpaper there. Other PCs clear the old copy when they next hear from it. |
 | The picture you chose for a PC | *Settings → General → How this PC looks → Remove picture* on that PC. |
 | Words Dictation learned (PC) | *Settings → Voice → Dictation → Your words → Delete all*. |
 | Meeting recordings (PC) | Delete them in your notes folder. Orbithread deletes their audio and screenshots after 30 days unless you changed that. |

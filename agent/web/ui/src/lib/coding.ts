@@ -46,6 +46,7 @@ export interface CodingHog {
 // The power meter now: watts only from a reading under 2 minutes old; the saved local key never comes back (hasKey).
 export interface CodingMeter {
   watts?: number; kwhToday: number; cheapKWhToday: number; costToday: number; currency: string; lastReading?: string; error?: string; hasKey: boolean;
+  source?: 'computer' | 'tuya-local' | 'manual-watts' | string; // computer: what this computer reports about itself
 }
 export interface CodingView {
   config: CodingConfig; problems?: string[]; status: CodingStatus | null; reason: string; steps: CodingStep[]; hogs: CodingHog[];
@@ -83,7 +84,7 @@ export function hm(iso: string | undefined, now = Date.now()): string {
 
 const paused = (s: CodingStatus, now: number) => !!s.pausedUntil && Date.parse(s.pausedUntil) > now;
 
-// codingChip: the Home header's chip, '' when it shows nothing (off and not paused):
+// codingChip: the coding chip in the bar, '' when it shows nothing (off and not paused):
 // "Coding mode · auto · 96 W · ₹11 today", "Coding mode · until 09:00", "Coding mode · paused by Claude Code".
 export function codingChip(s: CodingStatus | null | undefined, now = Date.now()): string {
   if (!s) return '';
@@ -250,7 +251,7 @@ export const limitText = (key: LimitKey) => `${LIMITS[key][0]}–${LIMITS[key][1
 // The schedule's words.
 export const MODES: [string, string, string][] = [
   ['auto', 'Automatic', 'Turns on by itself when the rules below are met, and off when you come back.'],
-  ['manual', 'By hand', 'Only when you turn it on, from Home, the tray, the island or a phone.'],
+  ['manual', 'By hand', 'Only when you turn it on, from the board, the tray, the island or a phone.'],
   ['off', 'Off', 'The schedule is off. You can still turn it on by hand.'],
 ];
 export const AUTO_ON: [string, string][] = [

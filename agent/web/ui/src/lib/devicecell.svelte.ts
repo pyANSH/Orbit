@@ -4,12 +4,13 @@
 // once. Call deviceCell() while a component sets up (it holds $derived state).
 import { away } from './away.svelte'; // 5.1: a phone not at home while away is off
 import { batteryState, own } from './core';
-import { ACT, FIND_HUB_URL, actLabel, can, canMirror, canSend, hostLabel, isAcc, isFindHub, isSelf, kindIcon, leftBehind, metaLine, nameOf, pendingText, primaryOf, spotMap } from './devices';
+import { ACT, FIND_HUB_URL, actLabel, can, canMirror, canSendFiles, hostLabel, isAcc, isFindHub, isSelf, kindIcon, leftBehind, metaLine, nameOf, pendingText, primaryOf, spotMap } from './devices';
 import { picOf } from './devicelook';
 import { NOT_HOME, NOT_HOME_WHY, notAtHome } from './homefirst';
 import { ringOf } from './ring';
 import { countLine, countOf, someOff } from './setupbar';
 import { host as thisHost } from './session.svelte';
+import { priv } from './privacy.svelte';
 import { byId, extra, media, now, openUrl, ringOfAction, run, selfId, sendDropTo } from './store.svelte';
 import { featureOn } from './features.svelte';
 import { actionNeed } from './gate.svelte';
@@ -29,7 +30,7 @@ export function deviceCell(get: () => Device) {
   const lost = $derived(acc ? leftBehind(d, now(), host) : null);
   const spot = $derived(acc ? spotMap(d) : ''); // where it dropped: a left-behind alert (phones) or just a map (PCs)
   const notHome = $derived(notAtHome(d, away.on)); // "Not at home", actions off with why (no Tailscale here)
-  const base = $derived(pend || lost?.text || (notHome ? NOT_HOME : metaLine(d, now(), hostLabel(host, selfId(), thisHost.here))));
+  const base = $derived(acc && spot && priv.v?.on !== false ? (lost ? 'Left behind' : 'Not connected') : pend || lost?.text || (notHome ? NOT_HOME : metaLine(d, now(), hostLabel(host, selfId(), thisHost.here))));
   const primary = $derived(primaryOf(d, selfId()));
   const ringing = $derived(!!own(extra.ringing, d.id));
   // a phone's button is its screen, with the rest (ring, files, photos) in its menu (homepage/PhoneMore.svelte); while
@@ -37,7 +38,7 @@ export function deviceCell(get: () => Device) {
   const phone = $derived(!acc && !self && !fh && d.kind === 'phone' && d.source === 'report');
   const shown = $derived(primary === 'ring' ? (ringing ? 'ring_stop' : phone ? (d.online && featureOn('phone-screen') && canMirror(d) ? 'mirror' : '') : 'ring') : primary);
   const playing = $derived(d.media?.state === 'playing');
-  const sendable = $derived(canSend(d, selfId()));
+  const sendable = $derived(canSendFiles(d, selfId()));
   // another PC's "9 of 14 features on" (its status says, lib/setupbar.ts countOf) while one is off; this PC has Home's
   // chip, and a phone or an older PC says nothing
   const cnt = $derived(self || acc ? null : countOf(d));
@@ -66,7 +67,7 @@ export function deviceCell(get: () => Device) {
     /** where and how it is connected, whatever else is going on ("Home · 18 ms", "Seen 3 h ago", "With Pixel 8") */
     get where() { return metaLine(d, now(), hostLabel(host, selfId(), thisHost.here)); },
     /** what it plays right now: "Hey Jude · The Beatles", '' when nothing plays */
-    get playing() { const m = d.media; return playing && m && (m.title || m.app) ? [m.title || m.app, m.artist].filter(Boolean).join(' · ') : ''; },
+    get playing() { const m = d.media; return priv.v?.on === false && playing && m && (m.title || m.app) ? [m.title || m.app, m.artist].filter(Boolean).join(' · ') : ''; },
     /** "9 of 14 features on" for another PC that says and has one off, '' otherwise */
     get feats() { return cnt && someOff(cnt) ? countLine(cnt) : ''; },
     get warn() { return !!pend || !!lost; },

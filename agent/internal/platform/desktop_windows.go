@@ -173,6 +173,9 @@ func SetClipboardText(text string) error {
 
 // DownloadsDir is the user's Downloads folder (wherever they moved it) + \Orbit.
 func DownloadsDir() string {
+	if d, ok := inSandbox("downloads"); ok {
+		return d
+	}
 	dl, err := windows.KnownFolderPath(windows.FOLDERID_Downloads, 0)
 	if err != nil || dl == "" {
 		dl = filepath.Join(os.Getenv("USERPROFILE"), "Downloads")
@@ -182,6 +185,9 @@ func DownloadsDir() string {
 
 // DocumentsDir is the user's Documents folder (wherever they moved it, OneDrive included).
 func DocumentsDir() string {
+	if d, ok := inSandbox("documents"); ok {
+		return d
+	}
 	d, err := windows.KnownFolderPath(windows.FOLDERID_Documents, 0)
 	if err != nil || d == "" {
 		d = filepath.Join(os.Getenv("USERPROFILE"), "Documents")

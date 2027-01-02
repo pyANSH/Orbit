@@ -9,7 +9,7 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "5.3.1" # keep equal to ../VERSION (ios/build.sh passes that file's version; this is for Xcode)
+    MARKETING_VERSION: "5.3.2" # keep equal to ../VERSION (ios/build.sh passes that file's version; this is for Xcode)
     CURRENT_PROJECT_VERSION: "50000"
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: ""
@@ -65,6 +65,7 @@ targets:
           NSAllowsArbitraryLoads: true
         NSFaceIDUsageDescription: Orbithread uses Face ID to confirm the actions you lock.
         NSLocalNetworkUsageDescription: Orbithread talks to your own PCs and Macs over Tailscale or, with Home network on, over your Wi-Fi.
+        NSBonjourServices: ["_orbithread._tcp"]
         CFBundleURLTypes:
           - CFBundleURLName: dev.orbit.pair
             CFBundleURLSchemes: [orbit]

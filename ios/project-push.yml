@@ -17,6 +17,7 @@ targets:
           - $(AppIdentifierPrefix)dev.orbit.shared
     info:
       properties:
+        OrbitPushEnabled: true
         # XcodeGen appends this to the audio mode inherited from project.yml.
         UIBackgroundModes: [voip]
   OrbitPush:

@@ -23,10 +23,17 @@
   const devs = $derived(sceneDevices(devices(), selfId()));
   const ms = (n: number) => (reduced() ? 0 : n);
 
-  onMount(async () => {
-    try { const r = await api('/api/scenes?local=1'); local = (r.scenes || []).map((s: Scene) => ({ ...s, id: String(s.id), steps: Array.isArray(s.steps) ? s.steps : [] })); }
-    catch { local = []; }
-  });
+  function localScenes(r: { scenes: Scene[] | null }) {
+    if (r.scenes !== null && !Array.isArray(r.scenes)) throw new Error('Couldn’t read the shortcuts.');
+    return (r.scenes || []).map(s => ({ ...s, id: String(s.id), steps: Array.isArray(s.steps) ? s.steps : [] }));
+  }
+  let loadError = $state('');
+  onMount(loadLocal);
+  async function loadLocal() {
+    loadError = '';
+    try { const r = await api('/api/scenes?local=1'); local = localScenes(r); }
+    catch (e) { loadError = (e as Error).message; }
+  }
 
   function move(id: string, dir: number) {
     const ids = list.map((s) => s.id), i = ids.indexOf(id), j = i + dir;
@@ -84,7 +91,7 @@
     busy = true;
     try {
       const r = await api('/api/scenes', { method: 'PUT', body: { scenes: next.map((s) => ({ id: s.id || '', name: s.name, icon: s.icon || '', steps: s.steps.filter((x) => x.deviceId && x.action).map(cleanStep) })) } });
-      local = (r.scenes || []).map((s: Scene) => ({ ...s, id: String(s.id), steps: s.steps || [] }));
+      local = localScenes(r);
       if (remove) setOrder(order.ids.filter((x) => x !== `scene:${draft!.id}`));
       toast(remove ? 'Shortcut deleted' : 'Shortcut saved');
       editing = '';
@@ -98,7 +105,8 @@
 
 <Sheet title="Shortcuts">
   <div class="se">
-    <p class="hint">One tap on Home runs a shortcut; keys 1–9 run the first nine. Pin any device action from here, from a device’s pin button, or from the screen viewer’s ⋯ menu.</p>
+    <p class="hint">One tap on the board runs a shortcut. Keys 1–9 run the first nine. Pin any device action from here, from a device’s pin button, or from the screen viewer’s ⋯ menu.</p>
+    {#if loadError}<p role="alert">{loadError} <button type="button" class="btn sm press" onclick={loadLocal}>Try again</button></p>{/if}
     <ul class="group lst">
       {#each list as s, i (s.id)}
         <li class="row" animate:flip={{ duration: ms(260) }}>
@@ -116,7 +124,7 @@
         </li>
       {/each}
     </ul>
-    <h3 class="label" id="se-add">Add to Home{#if full}<span class="full"> · Home is full ({MAX_SHORTCUTS}); remove one first</span>{/if}</h3>
+    <h3 class="label" id="se-add">Add to the board{#if full}<span class="full"> · The board is full ({MAX_SHORTCUTS}); remove one first</span>{/if}</h3>
     <div class="seg tabs" role="tablist" aria-labelledby="se-add">
       {#each TABS as [k, l] (k)}
         <button type="button" role="tab" id={`se-t-${k}`} aria-selected={tab === k} aria-controls="se-panel" tabindex={tab === k ? 0 : -1}

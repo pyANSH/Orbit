@@ -7,20 +7,26 @@ white primary button, small muted meta text, generous spacing, nothing decorativ
 
 | token | dark (default) | light | use |
 |---|---|---|---|
-| `bg` | `#09090b` | `#ffffff` | canvas |
-| `panel` | `#18181b` | `#f4f4f5` | cards, inputs, sheets |
-| `panel-hover` | `#1f1f23` | `#ececee` | hover/pressed |
-| `line` | `#27272a` | `#e4e4e7` | 1 px borders, dividers |
+| `bg` | `#09090b` | `#fafafa` | canvas |
+| `board-bg` | `#09090b` | `#eeeeef` | board and page backdrop |
+| `surface` | `#131316` | `#ffffff` | widgets and pages |
+| `raised` | `#1c1c20` | `#f4f4f5` | controls and menus |
+| `raised-hover` | `#232328` | `#ececee` | hover and pressed controls |
+| `line` | `#27272a` | `#e4e4e7` | borders and dividers |
 | `text` | `#fafafa` | `#09090b` | primary text |
-| `muted` | `#a1a1aa` | `#52525b` | secondary text, icons |
-| `faint` | `#71717a` | `#a1a1aa` | tertiary, offline text |
-| `ok` | `#22c55e` | `#16a34a` | online dot, charging |
-| `warn` | `#eab308` | `#ca8a04` | battery 15–30 % |
-| `bad` | `#f97316` | `#ea580c` | battery < 15 %, errors |
-| `danger` | `#ef4444` | `#dc2626` | destructive confirm state |
-| `accent` | `#fafafa` | `#18181b` | primary button bg |
+| `muted` | `#a1a1aa` | `#52525b` | secondary text and icons |
+| `faint` | `#8b8b94` | `#6b6b74` | tertiary text |
+| `live` | `#34d399` | `#059669` | live activity |
+| `ok` | `#22c55e` | `#16a34a` | charging |
+| `warn` | `#eab308` | `#ca8a04` | low battery |
+| `amber` | `#f0b64a` | `#f3bd55` | question background |
+| `amber-text` | `#211706` | `#211706` | text on amber |
+| `bad` | `#f97316` | `#ea580c` | very low battery |
+| `danger` | `#ef4444` | `#dc2626` | destructive actions |
+| `accent` | `#fafafa` | `#18181b` | primary button |
 | `accent-text` | `#09090b` | `#fafafa` | primary button text |
 | `offline` | `#52525b` | `#a1a1aa` | offline dot |
+| `glass` | `#18181bcc` | `#ffffffcc` | translucent panel |
 
 - Font: **Geist** (web: `agent/web/ui/public/fonts/geist.woff2`, variable; Android: `android/shared/src/main/res/font/geist_*.ttf`).
   Fallback `system-ui, 'Segoe UI Variable', 'Segoe UI', sans-serif`. Numbers use `font-variant-numeric: tabular-nums`.
@@ -39,6 +45,23 @@ white primary button, small muted meta text, generous spacing, nothing decorativ
 - Network meta: `Wi-Fi · Home · 34 ms`, `Ethernet · 12 ms`, `Cellular`, `Offline · seen 2 h ago`. Dashboard: a 12 px
   transport glyph first (wifi / ethernet / cellular / bluetooth / globe = Tailscale), the SSID instead of "Wi-Fi",
   4 signal bars after it, `via Bluetooth` / `via home network` for phones on those transports.
+
+## Desktop board
+
+The board replaces the earlier Windows dashboard and desktop Home layout described below. Home in the
+bar now means smart devices. The board and its pages share a background. Cards use the surface colour.
+
+- Keep each bar button in place when it becomes Close. As space runs out, shorten the chips, hide area names,
+  tighten the gaps, shorten Search, then hide offline devices and finally the rest of the device rings.
+- Pages open below the bar. The board keeps its scroll position and stops accepting input until the page closes.
+  Move focus into the page and return it to the opener. Search floats above the board. Setup, screen control,
+  phone windows and the camera need the whole window.
+- Below 560 px the area buttons move to the bottom and the grid has four columns. At 560, 920, 1500 and
+  2150 px the grid grows to 8, 12, 16 and 20 columns. Keep a layout for each width in the browser.
+- A device opens from its picture. Switch devices with the strip, arrow keys or a swipe. Skip movement with
+  reduced motion or power saver. Keep the controls available when a picture is missing.
+- Show the same device drawing as on iPhone. A chosen picture takes its place. Show the wallpaper on
+  the drawing’s screen while the device is online and dark glass while it sleeps.
 
 ## Windows app (dashboard in a WebView2 window, 420×720 default, resizable, min 360×520)
 

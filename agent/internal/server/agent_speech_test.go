@@ -76,10 +76,7 @@ func TestAgentSpeech(t *testing.T) {
 	}
 
 	// The runtime, the light model and the voice detector installed: voice commands and Dictation stay off.
-	for _, d := range []string{filepath.Base(voice.PathsIn("").Runtime), "parakeet-tdt-ctc-110m-en-int8", "silero-vad-5"} {
-		os.MkdirAll(filepath.Join(vdir, d), 0o700)
-		os.WriteFile(filepath.Join(vdir, d, ".installed"), nil, 0o600)
-	}
+	fakeVoiceFiles(vdir)
 	if l := listed(); !strings.Contains(l, `"speech":true`) {
 		t.Fatalf("speech not reported: %s", l)
 	}
@@ -274,5 +271,13 @@ func TestSpeechPick(t *testing.T) {
 		if id != tc.id || hindi != tc.hindi {
 			t.Errorf("%s: %q hindi %v, want %q %v", tc.name, id, hindi, tc.id, tc.hindi)
 		}
+	}
+}
+
+// fakeVoiceFiles makes the speech files look installed in dir: the runtime, the light model and the voice detector.
+func fakeVoiceFiles(dir string) {
+	for _, d := range []string{filepath.Base(voice.PathsIn("").Runtime), "parakeet-tdt-ctc-110m-en-int8", "silero-vad-5"} {
+		os.MkdirAll(filepath.Join(dir, d), 0o700)
+		os.WriteFile(filepath.Join(dir, d, ".installed"), nil, 0o600)
 	}
 }

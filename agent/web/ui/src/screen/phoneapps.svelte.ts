@@ -4,7 +4,7 @@
 // tiles), the upload of one dropped file with progress, and opening a phone app in a PC window of its own
 // (openPhoneAppWin: the one way every place that opens a phone app does it).
 import { dict } from '../lib/core';
-import { hooks, enc, post } from '../lib/api';
+import { api, hooks, enc, post } from '../lib/api';
 import { nameOf, pkgLabel } from '../lib/devices';
 import { sheetIntent } from '../lib/launcher';
 import { load, pref, save, setPref, validPkg } from '../lib/prefs';
@@ -14,7 +14,7 @@ import { openSheet, toast } from '../lib/ui.svelte';
 import {
   CANT_KEY, MEM_KEY, OPEN_KEY, WIN_RE, appMemOf, appTitle, appWinArg, appWinSize, cantOf, newWin, openBody, openPlan, openWhereOf, withCant, type OpenWhere,
 } from './appwin';
-import type { PhoneApp } from './mirror'; // types only: Home's chunk doesn't load the viewer's code
+import type { PhoneApp } from './mirror'; // types only: the board’s chunk doesn't load the viewer's code
 
 // A launch waiting for the viewer of dev (its injector must be up first); at = when it was asked.
 export const phoneLaunch = $state({ dev: '', pkg: '', at: 0 });
@@ -55,11 +55,13 @@ export function clearCant(dev: string) {
   if (cantOf(raw, dev, Date.now())) save(CANT_KEY, withCant(raw, dev, null, Date.now()));
 }
 
+export const phoneIconUrl = (dev:string,pkg:string) => `/api/devices/${enc(dev)}/mirror/icon?pkg=${enc(pkg)}`;
+
 // appIcon: the app's icon (GET …/mirror/icon) as base64 PNG for its window's taskbar entry; '' when it has none, is
 // too big for the request (PROTOCOL 20.6) or doesn't come within a second and a half (the window opens without).
 async function appIcon(dev: string, pkg: string): Promise<string> {
   try {
-    const r = await fetch(`/api/devices/${enc(dev)}/mirror/icon?pkg=${enc(pkg)}`, { signal: AbortSignal.timeout(1500) });
+    const r = await fetch(phoneIconUrl(dev,pkg), { signal: AbortSignal.timeout(1500) });
     if (!r.ok) return '';
     const b = new Uint8Array(await r.arrayBuffer());
     if (!b.length || b.length > 44000) return '';
@@ -112,7 +114,7 @@ export const phoneRecents = (dev: string): string[] => mems()[dev]?.recent || []
 export const phoneAppLabel = (dev: string, pkg: string): string => mems()[dev]?.labels[pkg] || '';
 // noteRecent: pkg to the front of the recently launched list (at most max).
 export const noteRecent = (recent: string[], pkg: string, max = 8) => [pkg, ...recent.filter((p) => p !== pkg)].slice(0, max);
-// notePhoneApp: app launched on dev — to the front of its recents; its name kept for Home's tile.
+// notePhoneApp: app launched on dev — to the front of its recents; its name kept for the board’s tile.
 export function notePhoneApp(dev: string, app: PhoneApp) {
   const all = mems(), cur = all[dev] || { recent: [], labels: {} };
   const recent = noteRecent(cur.recent, app.pkg), labels: Record<string, string> = {};
@@ -143,4 +145,9 @@ export function pushFile(dev: string, file: File, progress: (sent: number, total
     signal?.addEventListener('abort', () => x.abort());
     x.send(file);
   });
+}
+
+export async function loadPhoneApps(id:string,signal?:AbortSignal) {
+  const { phoneApps } = await import('./mirror');
+  return phoneApps(await api(`/api/devices/${enc(id)}/mirror/apps`, { timeout:40000, signal }));
 }

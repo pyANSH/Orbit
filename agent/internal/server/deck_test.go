@@ -19,6 +19,7 @@ import (
 
 	"orbit/internal/audio"
 	"orbit/internal/auth"
+	"orbit/internal/claudecode"
 	"orbit/internal/codingmode"
 	"orbit/internal/orbitsaver"
 	"orbit/internal/platform"
@@ -29,8 +30,9 @@ const deckIP, deckPhone = "100.64.5.5", "100.64.5.5:40000"
 // withFakeDeck: no Codex files of this machine, and a PC that can hear itself.
 func withFakeDeck(t *testing.T) {
 	t.Helper()
-	b, c, h, k := deckBandsSupported, deckCodexLimits, deckHeartbeat, deckCheck
-	t.Cleanup(func() { deckBandsSupported, deckCodexLimits, deckHeartbeat, deckCheck = b, c, h, k })
+	b, c, h, k, u := deckBandsSupported, deckCodexLimits, deckHeartbeat, deckCheck, deckClaudeUsage
+	t.Cleanup(func() { deckBandsSupported, deckCodexLimits, deckHeartbeat, deckCheck, deckClaudeUsage = b, c, h, k, u })
+	deckClaudeUsage = func(time.Time) []deckLimits { return nil }
 	deckBandsSupported = func() bool { return true }
 	deckCodexLimits = func() *deckLimits { return nil }
 }
@@ -178,7 +180,7 @@ func codexLine(at, rates string) string {
 }
 
 func TestCodexLimits(t *testing.T) {
-	dir := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "sessions")
 	write := func(day, name, body string, age time.Duration) {
 		t.Helper()
 		p := filepath.Join(dir, filepath.FromSlash(day), name)
@@ -211,10 +213,38 @@ func TestCodexLimits(t *testing.T) {
 	if l := readCodexLimits(dir); l == nil || l.Windows[0].Used != 12 || l.Windows[0].Label != "5 hours" {
 		t.Fatalf("resumed: %+v", l)
 	}
+	// archived since, and written before the other: the newest numbers count, wherever they are
+	write("../archived_sessions", "d.jsonl", codexLine("2026-12-15T11:00:00Z", `{"primary":{"used_percent":6,"window_minutes":10080,"resets_at":1797600000}}`), time.Minute)
+	if l := readCodexLimits(dir); l == nil || l.Windows[0].Used != 6 {
+		t.Fatalf("archived: %+v", l)
+	}
 	for m, want := range map[int64]string{300: "5 hours", 60: "1 hour", 1440: "Day", 10080: "Week", 43200: "Month", 44640: "Month", 4320: "3 days", 90: "90 minutes", 0: "Limit"} {
 		if got := windowLabel(m); got != want {
 			t.Errorf("%d minutes: %q, want %q", m, got, want)
 		}
+	}
+}
+
+func TestDeckClaudeAccounts(t *testing.T) {
+	withFakeDeck(t)
+	now := time.Unix(1797300000, 0)
+	e := vaultEnv(t, func(o *Options) { o.Now = func() time.Time { return now } })
+	runs, answer := 0, []deckLimits{
+		claudeLimits("/home/u/.claude-personal", []claudecode.UsageWindow{{ID: "week", Label: "Week", Used: 27, Resets: now.Add(time.Hour)}}, now),
+		claudeLimits("/home/u/.claude-team", []claudecode.UsageWindow{{ID: "week", Label: "Week", Used: 32, Resets: now.Add(2 * time.Hour)}}, now)}
+	deckClaudeUsage = func(time.Time) []deckLimits { runs++; return answer }
+	for range 2 { // the first look waits for Claude Code, the next ones don't ask again
+		if l := deckGet(t, e, local, testKey).Limits; len(l) != 2 || l[0].Agent != "claude-personal" || l[1].Name != "Claude team" || l[1].Windows[0].Used != 32 {
+			t.Fatalf("%+v", l)
+		}
+	}
+	if runs != 1 {
+		t.Errorf("asked %d times", runs)
+	}
+	now, answer = now.Add(90*time.Minute), nil // Claude Code can't say: what it said stays while it is true
+	deckGet(t, e, local, testKey)
+	if l := deckGet(t, e, local, testKey).Limits; len(l) != 1 || l[0].Agent != "claude-team" {
+		t.Errorf("later: %+v", l)
 	}
 }
 

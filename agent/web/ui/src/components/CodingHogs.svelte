@@ -1,22 +1,32 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<script module lang="ts">
+  import { source } from '../lib/widgetSource';
+  import { codingHogs } from '../lib/coding';
+  const samples=source(codingHogs,15000);
+</script>
 <script lang="ts">
+  import { priv } from '../lib/privacy.svelte';
+  import { dataFor } from '../lib/widgetData.svelte';
   // Power hogs on this PC's device view (Coding mode's watchdog, PROTOCOL 53): the programs keeping the CPU or GPU
   // busy, what each costs, what started it, and Throttle · Kill · Ignore · Always ignore. A countdown row (auto-kill's
   // warning) offers Keep · Always keep · Kill now; a closed one Restart it. Kill and Kill now need a hold, like the
   // other actions that can't be undone. Refreshed every 15 s while open (the agent samples every 60 s).
-  import { onDestroy, onMount } from 'svelte';
   import { slide } from 'svelte/transition';
   import HoldButton from './HoldButton.svelte';
   import Icon from './Icon.svelte';
-  import { HOG_BTN, codingHogs, hogButtons, hogDo, hogFrom, hogLine, hogStage, type CodingHog, type HogBtn } from '../lib/coding';
+  import { HOG_BTN, hogButtons, hogDo, hogFrom, hogLine, hogStage, type CodingHog, type HogBtn } from '../lib/coding';
   import { openSheet, reduced, toast } from '../lib/ui.svelte';
 
-  let hogs = $state<CodingHog[] | null>(null), failed = $state(false), busy = $state(0), more = $state(false), tnow = $state(Date.now());
-  const load = () => codingHogs().then((r) => { hogs = r.hogs || []; failed = false; }).catch(() => (failed = true));
-  let poll = 0, clock = 0;
-  onMount(() => { load(); poll = window.setInterval(load, 15000); clock = window.setInterval(() => (tnow = Date.now()), 1000); });
-  onDestroy(() => { clearInterval(poll); clearInterval(clock); });
-
+  let {active=true}:{active?:boolean}=$props();
+  const data=dataFor(()=>active && samples);
+  const hogs=$derived(data.value?.hogs ?? null), failed=$derived(!!data.error);
+  let busy=$state(0), more=$state(false), tnow=$state(Date.now());
+  const load=samples.refresh;
+  $effect(()=>{
+    if (!active) return;
+    const clock=setInterval(()=>tnow=Date.now(),1000);
+    return ()=>clearInterval(clock);
+  });
   const top = $derived((hogs || []).filter((h) => h.hog || h.stage));
   const rest = $derived((hogs || []).filter((h) => !h.hog && !h.stage));
 
@@ -38,7 +48,7 @@
     <div class="hl"><b>{h.name}</b>{#if h.protected}<small class="tag">protected</small>{/if}{#if h.orphaned === 'yes'}<small class="tag w">left behind</small>{/if}
       <span class="grow"></span>{#if st}<small class="stg">{st}</small>{/if}</div>
     <small>{hogLine(h)}</small>
-    {#if hogFrom(h) || h.neverKill}<small>{[hogFrom(h), h.neverKill ? `Never closed: ${h.neverKill}` : ''].filter(Boolean).join(' · ')}</small>{/if}
+    {#if priv.v?.on === false && (hogFrom(h) || h.neverKill)}<small>{[hogFrom(h), h.neverKill ? `Never closed: ${h.neverKill}` : ''].filter(Boolean).join(' · ')}</small>{/if}
     {#if hogButtons(h).length}
       <div class="bs">
         {#each hogButtons(h) as b (b)}
@@ -53,9 +63,10 @@
   </li>
 {/snippet}
 
-<section class="hogs" aria-labelledby="hogs-h">
-  <div class="hd"><Icon name="radar" size={16} /><h3 id="hogs-h" class="grow">Power hogs</h3>
+<section class="hogs" aria-label="Power hogs">
+  <div class="hd"><Icon name="radar" size={16} /><h3 class="grow">Power hogs</h3>
     <button type="button" class="ib sm press" onclick={() => openSheet('settings', 'feature:coding')} aria-label="Coding mode settings" title="Coding mode settings"><Icon name="settings" size={15} /></button></div>
+  {#if data.stale}<small role="status">Not up to date · Retrying…</small>{/if}
   {#if hogs === null}<p class="hint">{failed ? 'The watchdog can’t be read right now.' : 'Loading…'}</p>
   {:else if !top.length}<p class="hint">Nothing is using much power right now.</p>
   {:else}<ul>{#each top as h (h.pid)}{@render row(h)}{/each}</ul>{/if}

@@ -13,7 +13,7 @@
   import { camConfig, keepsCamera, linkBody, linkStateOf, otherFacing, rotatedSize, rotationTransform, snapshotName, type CamConfig, type LinkInfo, type LinkState, type WebcamInfo } from '../lib/medialink';
   import { host } from '../lib/session.svelte';
   import { byId } from '../lib/store.svelte';
-  import { closeSheet, toast, ui } from '../lib/ui.svelte';
+  import { backPage, toast, ui } from '../lib/ui.svelte';
   import { webcamPick } from '../lib/webcam';
   import { webcamAsked } from '../lib/webcam.svelte';
   import { canvasBox, videoParser, type VRec } from '../screen/stream';
@@ -272,7 +272,7 @@
     {/if}
     <button type="button" class="ib sm" disabled={!live} onclick={snapshot} title="Snapshot (PNG) · S" aria-label="Save a snapshot"><Icon name="image" size={16} /></button>
     <span class="sep"></span>
-    <button type="button" class="ib sm bye" onclick={() => closeSheet()} title="Close · Esc" aria-label="Close the camera"><Icon name="close" size={16} /></button>
+    <button type="button" class="ib sm bye" onclick={() => backPage()} title="Close · Esc" aria-label="Close the camera"><Icon name="close" size={16} /></button>
   </div>
   <div class="view" bind:this={view}>
     <div class="pic" class:live style:width={live && cw ? `${cw}px` : null} style:height={live && ch ? `${ch}px` : null}>

@@ -166,5 +166,5 @@ export function moved(ids: string[], id: string, by: -1 | 1): string[] {
   return out;
 }
 
-export const getWork = () => api('/api/work/local').then(workOf);
+export const getWork = (signal?: AbortSignal) => api('/api/work/local', { signal }).then(workOf);
 export const putWork = (p: WorkPatch) => api('/api/work/local', { method: 'PUT', body: p, timeout: 10000 }).then(workOf);

@@ -9,6 +9,7 @@ struct DeviceLookView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let device: Device
     @State private var photo: PhotosPickerItem?
+    @State private var wallpaper: PhotosPickerItem?
     @State private var busy = false
     @State private var problem: String?
 
@@ -26,7 +27,25 @@ struct DeviceLookView: View {
                 if let model = name(look) { Text(model).font(.headline).frame(maxWidth: .infinity).padding(.bottom, 8) }
                 PhotosPicker(selection: $photo, matching: .images) { Text("Choose a photo") }
                     .buttonStyle(.primary)
-                    .disabled(busy)
+                    .disabled(busy || store.lookKeeper(of: device) == nil)
+                if !device.isAccessory && (device.kind == "phone" || device.kind == "tablet") {
+                    if store.lookKeeper(of: device, wallpaper: true) != nil {
+                        PhotosPicker(selection: $wallpaper, matching: .images) { Text("Choose wallpaper") }
+                            .buttonStyle(.bordered).disabled(busy)
+                        if device.os == "ios" {
+                            Text("A Mac that this iPhone trusts shows its Home Screen here by itself. You can choose a wallpaper instead.")
+                                .font(.subheadline).foregroundStyle(Palette.muted)
+                        }
+                        if look?.id(of: .wallpaper) != nil {
+                            Button("Remove wallpaper") {
+                                change(wallpaper: true) { try await $0.removeLookPicture(of: other, image: .wallpaper) }
+                            }.disabled(busy)
+                        }
+                    } else {
+                        Text("Connect to a PC with the latest Orbithread to choose a wallpaper.")
+                            .font(.subheadline).foregroundStyle(Palette.muted)
+                    }
+                }
                 if let problem { Text(problem).font(.subheadline).foregroundStyle(Palette.danger) }
                 if chosen {
                     Button("Use drawing") { change { try await $0.removeLookPicture(of: other) } }
@@ -64,6 +83,11 @@ struct DeviceLookView: View {
         }
         .navigationTitle("Picture")
         .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: wallpaper) { _, item in
+            guard let item else { return }
+            wallpaper = nil
+            Task { await use(item, wallpaper: true) }
+        }
         .onChange(of: photo) { _, item in
             guard let item else { return }
             photo = nil
@@ -106,24 +130,26 @@ struct DeviceLookView: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    private func use(_ item: PhotosPickerItem) async {
+    private func use(_ item: PhotosPickerItem, wallpaper: Bool = false) async {
         busy = true
         defer { busy = false }
         problem = nil
         guard let data = try? await item.loadTransferable(type: Data.self),
-              let ready = await Task.detached(operation: { await LookPhoto.prepare(data) }).value else {
+              let ready = await Task.detached(operation: { await LookPhoto.prepare(data, wallpaper: wallpaper) }).value else {
             problem = "This photo can’t be read. Choose another one."
             return
         }
-        _ = await store.changeLook(of: device) { try await $0.setLookPicture(ready.data, type: ready.type, of: other) }
+        _ = await store.changeLook(of: device, wallpaper: wallpaper) {
+            try await $0.setLookPicture(ready.data, type: ready.type, of: other, image: wallpaper ? .wallpaper : .picture)
+        }
     }
 
-    private func change(_ run: @escaping (AgentClient) async throws -> DeviceLook) {
+    private func change(wallpaper: Bool = false, _ run: @escaping (AgentClient) async throws -> DeviceLook) {
         Task {
             busy = true
             defer { busy = false }
             problem = nil
-            _ = await store.changeLook(of: device, run)
+            _ = await store.changeLook(of: device, wallpaper: wallpaper, run)
         }
     }
 }

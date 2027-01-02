@@ -93,6 +93,33 @@ class OrbitApiTest {
         assertEquals(listOf("DELETE" to "/api/agent/messages", "DELETE" to "/api/agent/messages/a%2F1"), requests.map { it.method to it.path })
     }
 
+    // Live calls: the routes, the long poll's question, and a line that is safe to send twice.
+    @Test fun liveCallRoutes() = runBlocking {
+        handler = { r ->
+            when {
+                r.path.endsWith("/lines") -> 200 to """{"ok":true,"seq":3}"""
+                r.path.endsWith("/speech") -> 422 to """{"error":"nothing heard"}"""
+                r.path == "/api/agent/live" -> 200 to """{"call":{"id":"c/1","rev":2}}"""
+                else -> 200 to """{"id":"c/1","state":"live","rev":5,"voiceBy":"p"}"""
+            }
+        }
+        assertEquals("c/1", (api().liveCalls() as ApiResult.Ok).value.call?.id)
+        assertEquals(5, (api().liveCall("c/1", 4, 99) as ApiResult.Ok).value.rev)
+        assertEquals("p", (api().liveJoin("c/1", "voice") as ApiResult.Ok).value.voiceBy)
+        assertIs<ApiResult.Ok<LiveCallView>>(api().liveMode("c/1", "text", "dnd"))
+        assertIs<ApiResult.Ok<LiveCallView>>(api().liveEnd("c/1"))
+        drops = 1 // the answer is lost: the same line goes again
+        assertEquals(3, (api().liveLine("c/1", LiveLineRequest("x1", "hi", spoken = true)) as ApiResult.Ok).value.seq)
+        assertEquals(422, (api().liveSpeech("c/1", ByteArray(4)) as ApiResult.Err).code)
+        assertEquals(listOf("GET /api/agent/live", "GET /api/agent/live/c%2F1?rev=4&wait=25", "POST /api/agent/live/c%2F1/join", "POST /api/agent/live/c%2F1/mode",
+            "POST /api/agent/live/c%2F1/end", "POST /api/agent/live/c%2F1/lines", "POST /api/agent/live/c%2F1/lines", "POST /api/agent/live/c%2F1/speech"),
+            requests.map { "${it.method} ${it.path}" })
+        assertEquals("""{"mode":"voice"}""", requests[2].body)
+        assertEquals("""{"mode":"text","why":"dnd"}""", requests[3].body)
+        assertEquals("""{"cid":"x1","text":"hi","spoken":true,"interrupted":false}""", requests[5].body)
+        assertEquals(requests[5].body, requests[6].body)
+    }
+
     @Test fun pingIsUnauthenticated() = runBlocking {
         handler = { 200 to """{"app":"orbit","proto":1,"id":"a1","name":"Desk PC","kind":"pc","os":"windows","version":"1.0.0"}""" }
         val r = api().ping()

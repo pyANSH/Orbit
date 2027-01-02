@@ -640,12 +640,44 @@ class OrbitApi(
      * [AgentSpeech.MAX_BYTES]. → the text and the answer it named, if any (never sent as the answer). 503 = no speech model on that PC; 422 nothing
      * heard; 413 too long; 404 closed or gone. Nothing changes on the PC, so a retry is harmless.
      */
-    suspend fun agentSpeech(id: String, pcm: ByteArray): ApiResult<AgentSpeechText> =
-        exchange("POST", "/api/agent/messages/${queryEscape(id)}/speech", readTimeoutMs = 95_000, idempotent = true, write = { conn ->
+    suspend fun agentSpeech(id: String, pcm: ByteArray): ApiResult<AgentSpeechText> = speech("/api/agent/messages/${queryEscape(id)}/speech", pcm)
+
+    private suspend fun speech(path: String, pcm: ByteArray): ApiResult<AgentSpeechText> =
+        exchange("POST", path, readTimeoutMs = 95_000, idempotent = true, write = { conn ->
             conn.setRequestProperty("Content-Type", AgentSpeech.CONTENT_TYPE)
             conn.setFixedLengthStreamingMode(pcm.size)
             conn.outputStream.use { it.write(pcm) }
         }) { conn -> OrbitJson.decodeFromString(AgentSpeechText.serializer(), readCapped(conn.inputStream, MAX_BODY)) }
+
+    // --- Live calls ([LiveCallView]): needs "notify" allowed for this phone ---
+
+    /** The open live call on that PC, or one that ended a moment ago (404: a PC from before them). */
+    suspend fun liveCalls(): ApiResult<LiveCallOpen> = vaultGet("/api/agent/live")
+
+    /** Call [id] as soon as it is newer than [rev], else unchanged after [waitSec] (0..25). 404 = that PC doesn't know it (any more). */
+    suspend fun liveCall(id: String, rev: Int, waitSec: Int): ApiResult<LiveCallView> =
+        exchange("GET", "/api/agent/live/${queryEscape(id)}?rev=$rev&wait=${waitSec.coerceIn(0, 25)}", readTimeoutMs = (waitSec + 15) * 1000, replayable = false,
+            write = null) { conn -> decodeVault<LiveCallView>(conn) }
+
+    /** Joins call [id]; [mode] "voice" takes the voice over from another device. 409 = it has ended. */
+    suspend fun liveJoin(id: String, mode: String): ApiResult<LiveCallView> = livePost(id, "join", encodeJson(LiveModeRequest(mode)))
+
+    /** Says how this phone takes part: [mode] "voice" | "text", [why] "silent" | "dnd" | "phone" | "user". */
+    suspend fun liveMode(id: String, mode: String, why: String? = null): ApiResult<LiveCallView> = livePost(id, "mode", encodeJson(LiveModeRequest(mode, why)))
+
+    /** Ends call [id] (while it rings: declines it). Ending it twice is harmless. */
+    suspend fun liveEnd(id: String): ApiResult<LiveCallView> = livePost(id, "end", "{}")
+
+    private suspend fun livePost(id: String, what: String, body: String): ApiResult<LiveCallView> =
+        exchange("POST", "/api/agent/live/${queryEscape(id)}/$what", readTimeoutMs = 15_000, idempotent = true, write = jsonBody(body)) { conn -> decodeVault<LiveCallView>(conn) }
+
+    /** Says a line in call [id]. Sent again with the same [LiveLineRequest.cid] it adds nothing, so a retry is harmless. */
+    suspend fun liveLine(id: String, line: LiveLineRequest): ApiResult<LiveLineSent> =
+        exchange("POST", "/api/agent/live/${queryEscape(id)}/lines", readTimeoutMs = 15_000, idempotent = true,
+            write = jsonBody(encodeJson(line))) { conn -> decodeVault<LiveLineSent>(conn) }
+
+    /** Has the PC write down something said in call [id], like [agentSpeech]; it adds no line by itself. */
+    suspend fun liveSpeech(id: String, pcm: ByteArray): ApiResult<AgentSpeechText> = speech("/api/agent/live/${queryEscape(id)}/speech", pcm)
 
     /** Dismisses a message (an open question ends unanswered; an urgent one stops ringing everywhere). */
     suspend fun agentDismiss(id: String): ApiResult<AgentMsg> =

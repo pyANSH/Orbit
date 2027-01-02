@@ -20,6 +20,7 @@ describe('agents’ limits (GET /api/deck)', () => {
   test('its colour, and the command that turns it on', () => {
     expect([10, 80, 95].map(limitTone)).toEqual(['', 'warn', 'bad']);
     expect(statusCommand(false)).toBe('orbit statusline install --write');
+    expect(statusCommand(false, true)).toBe('/Applications/Orbit.app/Contents/MacOS/Orbit statusline install --write');
     expect(statusCommand(true)).toContain('Orbit.exe statusline install --write');
   });
 });

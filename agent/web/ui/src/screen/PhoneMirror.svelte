@@ -24,7 +24,7 @@
   import { host } from '../lib/session.svelte';
   import { isPinned, togglePin } from '../lib/shortcuts.svelte';
   import { byId, openUrl } from '../lib/store.svelte';
-  import { closeSheet, toast } from '../lib/ui.svelte';
+  import { backPage, toast } from '../lib/ui.svelte';
   import { canvasBox, type VRec } from './stream';
   import { APP_NO_SOUND, APP_WAITING } from '../lib/phonecontrol';
   import { loadPhoneControl, pc, phoneCtl, setVia, watchPhoneControl } from '../lib/phonecontrol.svelte';
@@ -262,11 +262,11 @@
   const canPop = $derived(host.win);
   async function toOrbit() {
     if (pop) return void post('/api/app/popout', { show: 'orbit' }).catch(() => {});
-    if (!canPop) { closeSheet(); return toast(`Closed ${name}’s screen · on ${host.here} it can’t stay open in a window of its own yet`); }
+    if (!canPop) { backPage(); return toast(`Closed ${name}’s screen · on ${host.here} it can’t stay open in a window of its own yet`); }
     try {
       const r = await post<{ native?: boolean }>('/api/app/popout', { kind: 'mirror', device: id });
       if (r.native === false) return toast(`A separate window isn’t available on ${host.here}`, { error: true });
-      closeSheet(); // the new window connects again
+      backPage(); // the new window connects again
     } catch (e) { toast((e as Error).message, { error: true }); }
   }
   function toggleFull() {
@@ -309,7 +309,7 @@
   function act(a: MAct | null) {
     if (!a) return;
     if (a === 'full') return toggleFull();
-    if (a === 'bye') return void closeSheet();
+    if (a === 'bye') return void backPage();
     if (a === 'orbit') return void toOrbit();
     if (a === 'help') { help = !help; if (help) tick().then(() => moreBtn?.focus()); else focusScreen(); return; }
     if (a === 'apps') return toggleApps();
@@ -347,7 +347,7 @@
     if (sc) { ev.preventDefault(); return act(sc); }
     if (ev.key === 'Escape' && help) { ev.preventDefault(); help = false; focusScreen(); }
     else if (ev.key === 'Escape' && appsOpen) { ev.preventDefault(); closeApps(); }
-    else if (ev.key === 'Escape' && mode === 'setup') { ev.preventDefault(); closeSheet(); }
+    else if (ev.key === 'Escape' && mode === 'setup') { ev.preventDefault(); backPage(); }
   }
 
   // ---- the phone's apps: a searchable grid, recently launched first (PhoneAppsGrid); a tile starts the app on the
@@ -431,7 +431,7 @@
     { label: 'Volume down', icon: 'volume_down', run: () => act('volume_down') },
     { label: 'Power (screen on or off)', icon: 'power', run: () => act('power') },
     { label: stats ? 'Hide stats' : 'Show stats', icon: 'gauge', run: () => toggleStats() },
-    { label: isPinned(pinId) ? 'Remove from Home' : 'Pin to Home', icon: isPinned(pinId) ? 'pin_off' : 'pin', sep: true, run: () => togglePin(pinId, `Phone screen · ${name}`) },
+    { label: isPinned(pinId) ? 'Remove from the board' : 'Pin to the board', icon: isPinned(pinId) ? 'pin_off' : 'pin', sep: true, run: () => togglePin(pinId, `Phone screen · ${name}`) },
     { label: pop ? 'Show Orbithread' : 'Back to Orbithread', icon: 'orbit', run: () => act('orbit') },
     { label: 'Keyboard shortcuts', icon: 'help', run: () => act('help') },
   ]);
@@ -478,7 +478,7 @@
     <div class="setup">
       <header>
         <Icon name="phone" size={20} /><h2>{name}’s screen on {host.here}</h2>
-        <button type="button" class="ib sm" onclick={() => closeSheet()} aria-label="Close"><Icon name="close" size={16} /></button>
+        <button type="button" class="ib sm" onclick={() => backPage()} aria-label="Close"><Icon name="close" size={16} /></button>
       </header>
       {#if way && viaApp}
         <p class="lead">This PC shows and controls {name} through the <b>Orbithread app</b> on it.</p>
@@ -592,7 +592,7 @@
         title={top.on ? 'Stop keeping on top' : 'Keep on top'} aria-label={top.on ? 'Stop keeping on top' : 'Keep on top'}><Icon name="pin" size={15} /></button>{/if}
       <button type="button" class="ib sm" bind:this={moreBtn} class:on={more || help} onclick={() => (more = !more)} title="More" aria-label="More" aria-haspopup="menu" aria-expanded={more}><Icon name="ellipsis" size={16} /></button>
       <button type="button" class="ib sm" onclick={toggleFull} title={tip(full ? 'Exit full screen' : 'Full screen', 'enter')} aria-label={full ? 'Exit full screen' : 'Full screen'}><Icon name={full ? 'shrink' : 'expand'} size={15} /></button>
-      <button type="button" class="ib sm bye" onclick={() => closeSheet()} title={tip('Close', 'x')} aria-label="Close"><Icon name="close" size={15} /></button>
+      <button type="button" class="ib sm bye" onclick={() => backPage()} title={tip('Close', 'x')} aria-label="Close"><Icon name="close" size={15} /></button>
     </div>
     <div class="view" bind:this={view} style:top={full ? '0' : `${BAR_H}px`} role="presentation" ondragover={onDragOver} ondragenter={onDragOver}
       ondragleave={onDragLeave} ondrop={onDrop}>

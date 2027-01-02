@@ -46,7 +46,8 @@ func init() {
 
 // agentSpeechPath: the route's body may be up to agentSpeechMax (server.go's body limit).
 func agentSpeechPath(r *http.Request) bool {
-	return r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/agent/messages/") && strings.HasSuffix(r.URL.Path, "/speech")
+	return r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/speech") &&
+		(strings.HasPrefix(r.URL.Path, "/api/agent/messages/") || strings.HasPrefix(r.URL.Path, "/api/agent/live/"))
 }
 
 // agentSpeechReady: this PC can write down a spoken answer now. Voice runs on this OS (Windows, macOS) and its
@@ -93,6 +94,12 @@ func (s *Server) agentSpeech(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, why)
 		return
 	}
+	s.speechWrite(w, r, options)
+}
+
+// speechWrite writes down the sound in r's body and answers with its text, and with the one of options it names. An
+// answer to a question and a line of a live call (livecall_routes.go) share it.
+func (s *Server) speechWrite(w http.ResponseWriter, r *http.Request, options []string) {
 	if !s.agentSpeechReady() {
 		writeErr(w, http.StatusServiceUnavailable, agentSpeechOff)
 		return

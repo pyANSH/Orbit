@@ -64,7 +64,7 @@ export function voiceUi(voice: Record<string, any>) {
     if (p === '/api/voice/key') { if (m === 'PUT') Object.assign(vkey, b); return json(res, 200, vkey); }
     if (p === '/api/app/shell' && m === 'GET') return json(res, 200, shell);
     if (p === '/api/setup/agents' && m === 'GET') return json(res, 200, { agents: [{ id: 'claude', name: 'Claude Code', found: true, hooks: true, mcp: true, connected: true }, { id: 'codex', name: 'Codex', found: true }] });
-    if (p === '/api/deck') return process.env.ORBIT_MOCK_NO_DECK === '1' ? json(res, 404, { error: 'not found' }) : json(res, 200, { working: 1, bands: false, limits: [
+    if (p === '/api/deck') return process.env.ORBIT_MOCK_NO_DECK === '1' ? json(res, 404, { error: 'not found' }) : json(res, 200, { working: 1, bands: false, limits: process.env.ORBIT_MOCK_DEVICES === 'home' ? [{ agent: 'codex', name: 'Codex', at: now - 60, windows: [{ id: 'week', label: 'Week', used: 40, resetsAt: now + 540000 }] }] : [
       { agent: 'claude', name: 'Claude Code', at: now - 120, windows: [{ id: '5h', label: '5 hours', used: 62, resetsAt: now + 7900 }, { id: 'week', label: 'Week', used: 84, resetsAt: now + 260000 }] }] });
     if (p === '/api/intent' && m === 'GET') return json(res, 200, { q: url.searchParams.get('q'), intent: null, claude: true, meeting: false });
     if (p === '/api/voice/claude/chat' && m === 'POST') { turns.push({ id: ++seq, q: String(b.q), at: Date.now(), t0: Date.now() }); return json(res, 200, { ok: true, turn: seq }); }

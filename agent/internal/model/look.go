@@ -31,16 +31,21 @@ const (
 
 // Look is how a PC is drawn on the owner's other devices (PROTOCOL 69): what it is, and the ids of its wallpaper and
 // of the picture someone chose for it, which change with the image. Each is left out when unknown. A device without an
-// agent has only Form, Picture and At (PROTOCOL 69.1).
+// agent has only Form, Picture, Wallpaper and their times (PROTOCOL 69.1).
 type Look struct {
-	Form      string `json:"form,omitempty"`
-	Finish    string `json:"finish,omitempty"`
-	Model     string `json:"model,omitempty"`
-	Maker     string `json:"maker,omitempty"`
-	Wallpaper string `json:"wallpaper,omitempty"`
-	Picture   string `json:"picture,omitempty"`
-	Devices   bool   `json:"devices,omitempty"` // a PC that keeps the looks of devices without an agent
-	At        string `json:"at,omitempty"`      // when a device's look was last changed (LookTime)
+	Form        string `json:"form,omitempty"`
+	Finish      string `json:"finish,omitempty"`
+	Model       string `json:"model,omitempty"`
+	Maker       string `json:"maker,omitempty"`
+	Wallpaper   string `json:"wallpaper,omitempty"`
+	WallpaperAt string `json:"wallpaperAt,omitempty"` // also sent after removal, unlike a peer that predates phone wallpapers
+	// WallpaperFrom: "phone" = a PC read it from the phone and any PC may read it again, "off" = one read so was removed
+	// and none is to be read, "" = chosen (PROTOCOL 69.1).
+	WallpaperFrom   string `json:"wallpaperFrom,omitempty"`
+	Picture         string `json:"picture,omitempty"`
+	PhoneWallpapers bool   `json:"phoneWallpapers,omitempty"`
+	Devices         bool   `json:"devices,omitempty"` // a PC that keeps the looks of devices without an agent
+	At              string `json:"at,omitempty"`      // when a device's look was last changed (LookTime)
 }
 
 // Clean is another PC's look with everything out of bounds left out; nil stays nil.
@@ -48,7 +53,7 @@ func (l *Look) Clean() *Look {
 	if l == nil {
 		return nil
 	}
-	c := Look{Model: lookText(l.Model), Maker: lookText(l.Maker), Devices: l.Devices}
+	c := Look{Model: lookText(l.Model), Maker: lookText(l.Maker), Devices: l.Devices, PhoneWallpapers: l.PhoneWallpapers}
 	if slices.Contains(LookForms, l.Form) {
 		c.Form = l.Form
 	}
@@ -92,11 +97,26 @@ func (l Look) DeviceLook(id string) (Look, bool) {
 	switch {
 	case id == "" || len(id) > MaxLookDevice || !utf8.ValidString(id) || strings.ContainsFunc(id, unicode.IsControl),
 		l.Form != "" && !(AccessoryID(id) && slices.Contains(AccessoryForms, l.Form)),
-		len(l.Picture) > MaxLookID,
+		len(l.Picture) > MaxLookID || len(l.Wallpaper) > MaxLookID,
 		err != nil || at.Year() < 2000 || at.Year() > 9998:
 		return Look{}, false
 	}
-	return Look{Form: l.Form, Picture: l.Picture, At: LookTime(at)}, true
+	if l.WallpaperAt != "" {
+		t, err := time.Parse(time.RFC3339, l.WallpaperAt)
+		if err != nil || t.Year() < 2000 || t.After(at) || AccessoryID(id) {
+			return Look{}, false
+		}
+		l.WallpaperAt = LookTime(t)
+	} else if l.Wallpaper != "" {
+		if AccessoryID(id) {
+			return Look{}, false
+		}
+		l.WallpaperAt = LookTime(at)
+	}
+	if l.WallpaperAt == "" || l.WallpaperFrom != "phone" && l.WallpaperFrom != "off" {
+		l.WallpaperFrom = ""
+	}
+	return Look{Form: l.Form, Picture: l.Picture, Wallpaper: l.Wallpaper, WallpaperAt: l.WallpaperAt, WallpaperFrom: l.WallpaperFrom, At: LookTime(at)}, true
 }
 
 // Looks are the looks of devices without an agent by Device.ID (Status.Looks).

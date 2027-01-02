@@ -6,12 +6,12 @@
 <script lang="ts">
   // A small popover menu anchored to a button: arrow keys move, Enter runs, Esc / outside click closes and returns
   // focus to the anchor.
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, type Snippet } from 'svelte';
   import { scale } from 'svelte/transition';
   import Icon from './Icon.svelte';
   import { reduced } from '../lib/ui.svelte';
 
-  let { anchor, items, onclose }: { anchor: HTMLElement; items: Item[]; onclose: () => void } = $props();
+  let { anchor, items, onclose, row }: { row?: Snippet<[Item,number]>; anchor: HTMLElement; items: Item[]; onclose: () => void } = $props();
 
   let el: HTMLElement;
   let top = $state(0), left = $state(0), up = $state(false);
@@ -23,8 +23,9 @@
     left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w));
   }
   function close(refocus = true) {
+    const target = anchor;
     onclose();
-    if (refocus) anchor.focus();
+    if (refocus) target.focus();
   }
   function key(e: KeyboardEvent) {
     const bs = [...el.querySelectorAll<HTMLButtonElement>('button')], i = bs.indexOf(document.activeElement as HTMLButtonElement);
@@ -33,6 +34,11 @@
     else if (e.key === 'Tab') close(false);
   }
   onMount(() => {
+    // Fixed descendants of a contained widget would otherwise be clipped to its bounds.
+    if (el.closest('[data-widget]')) {
+      el.popover = 'manual';
+      el.showPopover();
+    }
     place();
     tick().then(() => { place(); el.querySelector('button')?.focus(); });
     const out = (e: PointerEvent) => { if (!el.contains(e.target as Node) && !anchor.contains(e.target as Node)) close(false); };
@@ -49,14 +55,15 @@
     {#if it.sep}<hr />{/if}
     {#if it.head}<p class="mh" role="presentation">{it.head}</p>{/if}
     <button type="button" role="menuitem" class:danger={it.danger} onclick={() => { close(); it.run(); }}>
-      {#if it.icon}<Icon name={it.icon} size={15} />{/if}<span>{it.label}</span>
+      {#if row}{@render row(it,i)}
+      {:else}{#if it.icon}<Icon name={it.icon} size={15} />{/if}<span>{it.label}</span>{/if}
     </button>
   {/each}
 </div>
 
 <style>
   .menu {
-    position: fixed; z-index: 80; min-width: 200px; max-width: min(320px, calc(100vw - 16px)); max-height: 60vh; overflow: auto; padding: 5px;
+    position: fixed; margin: 0; inset: auto; color: var(--text); z-index: 80; min-width: 200px; max-width: min(320px, calc(100vw - 16px)); max-height: 60vh; overflow: auto; padding: 5px;
     border-radius: 14px; background: var(--raised); border: 1px solid var(--line); box-shadow: 0 18px 40px -12px #000a; transform-origin: top right;
   }
   .menu.up { transform-origin: bottom right; }

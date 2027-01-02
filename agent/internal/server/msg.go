@@ -353,8 +353,6 @@ func (s *Server) deliverTo(m model.Msg, hop bool, ttl time.Duration, forward boo
 		return
 	}
 	self := s.cfg.ID()
-	// An iPhone with a push target shows what this PC sent it with Orbit closed (iospush_msgs.go).
-	s.msgPush(m)
 	if m.Type == model.MsgShare { // a device sharing a file it uploaded here: its target may fetch it (PROTOCOL 43.2)
 		var b model.ShareBody
 		if json.Unmarshal(m.Body, &b) == nil {
@@ -365,6 +363,18 @@ func (s *Server) deliverTo(m model.Msg, hop bool, ttl time.Duration, forward boo
 	byID := make(map[string]model.Device, len(devs))
 	for _, d := range devs {
 		byID[d.ID] = d
+	}
+	// Use only one route for a local iPhone ring. Opening the app to silence
+	// a push must not trigger a second ring, and local rings need no push repeats.
+	if d := byID[m.To]; m.Type == model.MsgRing && m.From == self && d.IOS != nil {
+		if !d.IOS.Foreground {
+			if s.canAlertIPhone(d) && d.IOS.Find {
+				s.msgPush(m)
+			}
+			return
+		}
+	} else {
+		s.msgPush(m)
 	}
 	if d, ok := byID[m.To]; ok && d.Source == "accessory" {
 		if d.ParentID == "" {
@@ -1094,6 +1104,14 @@ func (s *Server) getInbox(w http.ResponseWriter, r *http.Request) {
 	}
 	id, q := p.DeviceID, r.URL.Query()
 	s.notePhonePresence(id, r)
+	resumed, finish := s.reg.BeginInbox(id)
+	if finish != nil {
+		defer finish()
+	}
+	if resumed {
+		s.kickQueue()
+		s.devicesChanged()
+	}
 	wait, _ := strconv.Atoi(q.Get("wait"))
 	wait = min(max(wait, 0), maxWait)
 	msgs := s.inbox.wait(r.Context(), id, time.Duration(wait)*time.Second, s.now)
@@ -1265,11 +1283,15 @@ func (s *Server) phones() []model.Device {
 
 // RingPhones rings every known phone ("Find my phone" in the tray) and returns how many were asked.
 func (s *Server) RingPhones() int {
-	ps := s.phones()
-	for _, d := range ps {
-		s.send(s.newMsg(model.MsgRing, d.ID, model.RingBody{}))
+	asked := 0
+	for _, d := range s.phones() {
+		if d.Off || s.iPhoneRingError(d, false) != "" {
+			continue
+		}
+		s.sendPhoneRing(d, model.ActionRequest{Action: model.ActRing})
+		asked++
 	}
-	return len(ps)
+	return asked
 }
 
 // SendClipboardToPhones sends this PC's clipboard text to every known phone.

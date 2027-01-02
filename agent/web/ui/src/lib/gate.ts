@@ -13,7 +13,7 @@
 
 import { permText, type OSPerm } from './perms';
 
-export type Gate = { ok: true } | { ok: false; reason: string; fix: string };
+export type Gate = { ok: true } | { ok: false; reason: string; fix: string; macPermission?: Pick<OSPerm, 'id' | 'label'> };
 export const OPEN: Gate = { ok: true };
 
 // gateText: the tooltip and the accessible description of a gated button; '' when it isn't gated.
@@ -26,7 +26,7 @@ export function osGate(perms: OSPerm[] | null | undefined, id: string, o: { mac:
   const p = perms?.find((x) => x.id === id);
   if (!p || p.granted || p.unknown) return OPEN;
   const os = o.osName || (o.mac ? 'macOS' : 'Windows');
-  return { ok: false, reason: `Needs the ${p.label} permission`, fix: `Settings → Permissions → ${os} permissions → ${p.label} → Open ${o.mac ? 'System Settings' : 'Settings'}` };
+  return { ok: false, ...(o.mac && { macPermission: p }), reason: `Needs the ${p.label} permission`, fix: `Settings → Permissions → ${os} permissions → ${p.label} → Open ${o.mac ? 'System Settings' : 'Settings'}` };
 }
 
 // ---- peer ----

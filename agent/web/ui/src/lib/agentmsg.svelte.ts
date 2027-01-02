@@ -3,7 +3,9 @@
 // agent waits on, completion reports, and "call me" (urgent: the phones ring). This is the inbox (GET
 // /api/agent/messages, kept fresh by the live "agentmsg" event) and the queue of messages shown full page
 // (components/AgentPage.svelte). The pure parts — queue order, countdown, state labels, filters — are tested.
+import { clearAnswer } from './drafts';
 import { api, enc, post } from './api';
+import { callOpen, livecall } from './livecall.svelte';
 import { normQuiet } from './quiet';
 import type { Quiet } from './types';
 
@@ -22,6 +24,7 @@ export interface AgentMsg {
   // A form (PROTOCOL 67): several questions answered together. details is the agent's own text (body is written for
   // apps without forms); answers: one per question once answered ('' = not answered, from an app without forms).
   questions?: AgentQuestion[]; details?: string; answers?: string[];
+  live?: string; // it opened this live call (lib/livecall.svelte.ts): shown as the call, not as a question with an answer form
 }
 export interface AgentQuestion { question: string; details?: string; options: string[]; allowText: boolean }
 // AgentOpen: what the PC opens for "Open in T3 Code". The PC builds the link itself; the dashboard only shows the label.
@@ -74,6 +77,7 @@ export function normMsg(v: unknown): AgentMsg | null {
     ...(str(m.tool, 80) ? { tool: str(m.tool, 80) } : {}),
     ...(str(m.session, 200) ? { session: str(m.session, 200) } : {}),
     ...(normOpen(m.open) ? { open: normOpen(m.open) } : {}),
+    ...(kind === 'question' && str(m.live, 200) ? { live: str(m.live, 200) } : {}),
     ...(kind === 'question' && normQuestions(m.questions) ? { questions: normQuestions(m.questions), details: str(m.details), answers: Array.isArray(m.answers) ? m.answers.map((a) => str(a, 4000)) : [] } : {}),
   };
 }
@@ -118,6 +122,11 @@ export function wantsPage(m: AgentMsg, was: AgentMsg | undefined, now: number): 
   return m.kind === 'question' ? waiting(m, now) : !m.read;
 }
 
+// duringCall: what may take the screen by itself while a live call is open. Someone may be typing in the call, and the
+// page puts the focus on its first answer: the next Enter would allow a permission request nobody read. So those
+// wait on the call's card, the board and the Inbox, and so do questions that aren't urgent.
+export const duringCall = (m: AgentMsg): boolean => !!m.live || m.kind !== 'question' || (!m.tool && !!m.urgent);
+
 // pageOrder: the order full-page messages are shown in. What was opened by hand comes first (pinned), then the
 // urgent ones, then questions by how soon they expire, then the rest oldest first. Ids of messages that are gone are dropped.
 export function pageOrder(ids: string[], list: AgentMsg[], now: number, pinned = ''): string[] {
@@ -144,6 +153,7 @@ const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimE
 // stateLabel: the chip on an inbox row.
 export function stateLabel(m: AgentMsg, now: number): { text: string; tone: Tone } {
   const s = stateOf(m, now);
+  if (m.live) return s === 'open' ? { text: 'Live call', tone: 'wait' } : { text: s === 'expired' ? 'Live call · missed' : s === 'dismissed' ? 'Live call · declined' : 'Live call', tone: 'muted' };
   if (m.kind === 'question') {
     if (s === 'open' && m.call === 'priority') return { text: 'Priority call', tone: 'error' };
     if (s === 'open' && m.call === 'call') return { text: 'Calling you', tone: 'wait' };
@@ -159,8 +169,8 @@ export function stateLabel(m: AgentMsg, now: number): { text: string; tone: Tone
 }
 
 // kindIcon: the icon of a message, by kind and level.
-export function kindIcon(m: Pick<AgentMsg, 'kind' | 'level' | 'urgent' | 'call'>): string {
-  if (m.urgent || m.call) return 'call';
+export function kindIcon(m: Pick<AgentMsg, 'kind' | 'level' | 'urgent' | 'call' | 'live'>): string {
+  if (m.urgent || m.call || m.live) return 'call';
   if (m.kind === 'question') return 'help';
   if (m.kind === 'report') return m.level === 'error' ? 'alert' : m.level === 'warn' ? 'alert' : 'list_checks';
   return m.level === 'success' ? 'check_circle' : m.level === 'error' || m.level === 'warn' ? 'alert' : 'bell';
@@ -169,7 +179,8 @@ export const levelOf = (m: Pick<AgentMsg, 'level' | 'urgent' | 'kind'>): AgentLe
 
 export const filterMsgs = (list: AgentMsg[], f: AgentFilter) => (f === 'all' ? list : list.filter((m) => m.kind === f));
 export const unreadCount = (list: AgentMsg[]) => list.filter((m) => !m.read).length;
-export const waitingCount = (list: AgentMsg[], now: number) => list.filter((m) => waiting(m, now)).length;
+// waitingCount: open questions; a live call has a card of its own.
+export const waitingCount = (list: AgentMsg[], now: number) => list.filter((m) => !m.live && waiting(m, now)).length;
 
 // optionKey: which answer a key picks ("1"…"6"), -1 for any other key.
 export function optionKey(key: string, options: string[] = []): number {
@@ -192,22 +203,23 @@ export function when(iso: string | undefined, now: number): string {
 // ---- state -----------------------------------------------------------------------------------------------------
 
 export const agents = $state({
-  list: [] as AgentMsg[], unread: 0, loaded: false,
-  inbox: false, // the inbox panel is open
+  list: [] as AgentMsg[], unread: 0, loaded: false, error: '',
   queue: [] as string[], // messages shown full page, in the order they asked for it (pageOrder sorts them)
   pinned: '', // the one opened by hand: shown first
   now: Date.now(),
 });
 export const byMsgId = (id: string) => agents.list.find((m) => m.id === id);
 
+export const agentsError = () => agents.error;
+
 export async function loadAgentMsgs() {
   try {
     const r = await api('/api/agent/messages', { timeout: 8000, raw: true });
     agents.list = normList(r.messages);
     agents.unread = typeof r.unread === 'number' ? r.unread : unreadCount(agents.list);
-    agents.loaded = true; agents.now = Date.now();
+    agents.error = ''; agents.loaded = true; agents.now = Date.now();
     agents.queue = agents.queue.filter((id) => byMsgId(id));
-  } catch { /* an older Orbit, or no permission: no inbox */ }
+  } catch (e) { agents.error = (e as Error).message; }
 }
 
 // onAgentEvent: the live "agentmsg" event — one message (new, answered, dismissed) or nothing (bulk change: refetch).
@@ -218,7 +230,7 @@ export function onAgentEvent(data: unknown) {
   agents.now = Date.now();
   agents.list = upsert(agents.list, m);
   agents.unread = unreadCount(agents.list);
-  if (wantsPage(m, was, agents.now) && !agents.queue.includes(m.id)) agents.queue = [...agents.queue, m.id];
+  if (wantsPage(m, was, agents.now) && (!callOpen(livecall.v) || duringCall(m)) && !agents.queue.includes(m.id)) agents.queue = [...agents.queue, m.id];
 }
 
 // showMsg: a message full page (from the inbox, or the "agent:<id>" intent of a toast or the island).
@@ -239,15 +251,27 @@ export function leavePage(id: string) {
 export const leaveAll = () => { agents.queue = []; agents.pinned = ''; };
 
 const put = (m: AgentMsg | null) => { if (m) { agents.list = upsert(agents.list, m); agents.unread = unreadCount(agents.list); } return m; };
-export const answerMsg = async (id: string, answer: string) => put(normMsg(await post(`/api/agent/messages/${enc(id)}/answer`, { answer })));
+export const answerMsg = async (id: string, answer: string) => {
+  const m = normMsg(await post(`/api/agent/messages/${enc(id)}/answer`, { answer }));
+  clearAnswer(id);
+  put(m);
+};
 // answerForm: a form's answers, one per question, sent together.
-export const answerForm = async (id: string, answers: string[]) => put(normMsg(await post(`/api/agent/messages/${enc(id)}/answer`, { answers: answers.map((a) => a.trim()) })));
+export const answerForm = async (id: string, answers: string[]) => {
+  const m = normMsg(await post(`/api/agent/messages/${enc(id)}/answer`, { answers: answers.map((a) => a.trim()) }));
+  clearAnswer(id);
+  return put(m);
+};
 // openInApp: the PC opens the agent's chat in its app (wakes the screen; a locked PC opens it after sign-in). → the line to show.
 export async function openInApp(id: string): Promise<string> {
   const r = await post(`/api/agent/messages/${enc(id)}/open`, {});
   return typeof r?.text === 'string' && r.text ? r.text : 'Opened';
 }
-export const dismissMsg = async (id: string) => put(normMsg(await post(`/api/agent/messages/${enc(id)}/dismiss`)));
+export const dismissMsg = async (id: string) => {
+  const m = normMsg(await post(`/api/agent/messages/${enc(id)}/dismiss`));
+  clearAnswer(id);
+  put(m);
+};
 export async function markRead(ids?: string[]) {
   const before = agents.list;
   agents.list = agents.list.map((m) => (!ids || ids.includes(m.id) ? { ...m, read: true } : m));
@@ -259,7 +283,7 @@ export async function deleteMsg(id: string) {
   agents.list = agents.list.filter((m) => m.id !== id);
   agents.unread = unreadCount(agents.list);
   leavePage(id);
-  try { await api(`/api/agent/messages/${enc(id)}`, { method: 'DELETE' }); } catch (e) { agents.list = before; agents.unread = unreadCount(before); throw e; }
+  try { await api(`/api/agent/messages/${enc(id)}`, { method: 'DELETE' }); clearAnswer(id); } catch (e) { agents.list = before; agents.unread = unreadCount(before); throw e; }
 }
 
 // deleteAllMsgs: every message but the open questions (the agent keeps those too).
@@ -317,7 +341,7 @@ export function sessionLabel(s: AgentSession): { text: string; tone: Tone } {
 }
 export const needsCount = (l: AgentSession[]) => l.filter((s) => s.state === 'needs').length;
 
-export const sessions = $state({ list: [] as AgentSession[], ended: [] as AgentSession[], loaded: false });
+export const sessions = $state({ list: [] as AgentSession[], ended: [] as AgentSession[], loaded: false, error: '' });
 // talkNews: the session whose page has news (the live "agenttalk" event, PROTOCOL 62): its open page reads it again.
 export const talkNews = $state({ id: '', n: 0 });
 export function onTalkEvent(data: unknown) {
@@ -327,14 +351,14 @@ export function onTalkEvent(data: unknown) {
 export async function loadSessions() {
   try {
     const r = await api('/api/agent/sessions', { timeout: 8000, raw: true });
-    sessions.list = normSessions(r.sessions); sessions.ended = normSessions(r.ended); sessions.loaded = true;
-  } catch { /* an older Orbit: no live sessions */ }
+    sessions.list = normSessions(r.sessions); sessions.ended = normSessions(r.ended); sessions.loaded = true; sessions.error = '';
+  } catch (e) { sessions.error = (e as Error).message; }
 }
 // onSessionsEvent: the live "agentsessions" event carries the whole list, without the steps (they stay on the PC):
 // a row keeps the steps it had, and the list is read again shortly for the new ones.
 let stepsTimer: ReturnType<typeof setTimeout> | undefined;
 export function onSessionsEvent(data: unknown) {
-  sessions.list = keepSteps(normSessions(data), sessions.list); sessions.loaded = true;
+  sessions.list = keepSteps(normSessions(data), sessions.list); sessions.loaded = true; sessions.error = '';
   clearTimeout(stepsTimer);
   stepsTimer = setTimeout(loadSessions, 600);
 }
@@ -419,6 +443,7 @@ export interface AgentSettings {
   presencePush: boolean; // agents hear when the user leaves the PC and comes back
   digestAt: string; // the daily digest: "HH:MM" or "off"
   morning: boolean; // the Morning card after quiet hours (docs/PROTOCOL.md 63)
+  live?: boolean; // agents may open live calls; undefined: an older Orbit without them
 }
 export type Step = 'island' | 'notify' | 'ring';
 export type Ladder = { low?: Step; normal?: Step; urgent?: Step };
@@ -440,7 +465,7 @@ export function normLadder(r: any): Record<string, Ladder> {
 }
 export type Gaming = { auto: boolean; on: boolean; until?: string };
 export type GamingPatch = { auto?: boolean; on?: boolean; hours?: number };
-export type AgentSettingsPatch = Partial<Pick<AgentSettings, 'calls' | 'priority' | 'bypass' | 'pace' | 'questions' | 'quiet' | 'muted' | 'fullPage' | 'finishedOnly' | 'quietPriority' | 'readNotifications' | 'talk' | 'content' | 'ladder' | 'presencePush' | 'digestAt' | 'morning'>> & { gaming?: GamingPatch };
+export type AgentSettingsPatch = Partial<Pick<AgentSettings, 'calls' | 'priority' | 'bypass' | 'pace' | 'questions' | 'quiet' | 'muted' | 'fullPage' | 'finishedOnly' | 'quietPriority' | 'readNotifications' | 'talk' | 'content' | 'ladder' | 'presencePush' | 'digestAt' | 'morning' | 'live'>> & { gaming?: GamingPatch };
 const names = (v: unknown) => (Array.isArray(v) ? v.filter((n): n is string => typeof n === 'string' && !!n.trim()) : []);
 // normSettings: an older Orbit sends only the call members: no quiet time, nobody muted, no gaming mode.
 export const normSettings = (r: any): AgentSettings => ({
@@ -452,6 +477,7 @@ export const normSettings = (r: any): AgentSettings => ({
   quietNow: r?.quietNow === true, quietUntil: time(r?.quietUntil) || undefined, gamingNow: r?.gamingNow === true, known: names(r?.known),
   ladder: normLadder(r?.ladder), presencePush: r?.presencePush !== false,
   digestAt: r?.digestAt === 'off' || /^\d\d:\d\d$/.test(r?.digestAt ?? '') ? r.digestAt : '08:00', morning: r?.morning !== false,
+  ...(typeof r?.live === 'boolean' ? { live: r.live } : {}),
 });
 export const agentSettings = async () => normSettings(await api('/api/agent/settings', { timeout: 8000 }));
 export const putAgentSettings = async (s: AgentSettingsPatch) => normSettings(await api('/api/agent/settings', { method: 'PUT', body: s }));

@@ -242,6 +242,9 @@ func (s *Server) morningBuild(f *morningFile) []morningLine {
 	s.amsg.mu.Lock()
 	for _, m := range s.agentLocked().list {
 		// a pause that ran into the hours: what it kept quiet is told with them
+		if m.Live != "" { // a live call: its words are never written down (agent-morning.json keeps the lines)
+			continue
+		}
 		if m.Created.Before(f.From) && !(m.Quiet && !m.Until.Before(f.To)) {
 			continue
 		}

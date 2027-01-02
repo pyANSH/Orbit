@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   MAX_NEW, RELEASES, STEP_IDS, TOUR_FEATURES, TOUR_IDS, TOUR_MS, TOUR_SCENES, cmpVersion, guideArg, guideSlides, hasOtherPC, hasPhone,
-  INTRO_DAYS, introShown, launcherShown, newReleases, normMarks, parseGuideArg, parseVersion, quickSteps, releaseSlides, setupState, shouldShowWhatsNew, startIndex, stepScene,
+  INTRO_DAYS, introShown, newReleases, normMarks, parseGuideArg, parseVersion, quickSteps, releaseSlides, setupState, shouldShowWhatsNew, startIndex, stepScene,
   swipeDir, tourCounter, tourScenes, tourTiming, unseen, type Release, type StepCtx,
 } from '../src/lib/guide';
 import { I } from '../src/lib/icons';
@@ -206,16 +206,6 @@ describe('tour', () => {
     expect(swipeDir(80, 10)).toBe(-1);
     expect(swipeDir(30, 0)).toBe(0);
     expect(swipeDir(-60, 70)).toBe(0); // a scroll
-  });
-  test('launcher: after onboarding, not dismissed, nothing on top', () => {
-    const o = { dismissed: false, onboarded: true, overlay: false, deviceOpen: false, wide: false, intro: true };
-    expect(launcherShown(o)).toBe(true);
-    expect(launcherShown({ ...o, intro: false })).toBe(false); // the introduction's week is over
-    expect(launcherShown({ ...o, dismissed: true })).toBe(false);
-    expect(launcherShown({ ...o, onboarded: false })).toBe(false);
-    expect(launcherShown({ ...o, overlay: true })).toBe(false);
-    expect(launcherShown({ ...o, deviceOpen: true })).toBe(false); // the flyout shows the device view instead
-    expect(launcherShown({ ...o, deviceOpen: true, wide: true })).toBe(true);
   });
   test('introduction: shown for a week from first seen', () => {
     const day = 86_400_000, t0 = Date.UTC(2026, 11, 1);

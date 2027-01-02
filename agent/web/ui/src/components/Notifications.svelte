@@ -1,24 +1,23 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
-  // Notifications module: the bell opens this drawer — your phones' notifications by day and app. A one-time
+  // Notifications module: the Inbox shows your phones' notifications by day and app. A one-time
   // code gets a Copy button; an SMS notification expands into its thread with an inline reply (/api/sms). The
   // phone's own buttons show too, and a reply button opens an inline reply box (PROTOCOL 47). In
   // "In Orbit only" (PROTOCOL 33) an app's group offers "Allow pop-ups", which adds it to popups.apps.
-  import { onMount } from 'svelte';
   import { flip } from 'svelte/animate';
-  import { fade, fly, slide } from 'svelte/transition';
+  import { slide } from 'svelte/transition';
   import Icon from './Icon.svelte';
   import { api, enc, post } from '../lib/api';
   import { groupNotifs, hueOf, initialOf, notifButtons, notifRow, otpCode } from '../lib/core';
   import { ago, clock, nameOf, telephony } from '../lib/devices';
-  import { applyConfig, byId, dismiss, live, markSeen, now } from '../lib/store.svelte';
+  import { applyConfig, byId, dismiss, live, loadNotifs, markSeen, notifsError, now } from '../lib/store.svelte';
   import { MAX_POPUP_APPS, SMS_APPS, canAllowPopups, popupsOf, withPopupApp } from '../lib/popups';
-  import { reduced, toast, ui } from '../lib/ui.svelte';
+  import { reduced, toast } from '../lib/ui.svelte';
   import type { FeedItem, NotifAction, SmsThread } from '../lib/types';
 
   const sections = $derived(groupNotifs(live.notifs || [], now()));
   const ms = (n: number) => (reduced() ? 0 : n);
-  let panel: HTMLElement;
+  let { visible }: { visible: boolean } = $props();
 
   const isSms = (i: FeedItem) => (SMS_APPS.test(i.pkg || '') || i.category === 'msg' && /messag/i.test(i.app || '')) && telephony(byId(i.from || ''));
 
@@ -62,7 +61,7 @@
       navigator.clipboard.writeText(code).then(() => toast(`Copied ${code}`), () => toast('Couldn’t copy', { error: true }));
     }
   }
-  function close() { ui.notifs = false; }
+
 
   // ---- the phone's buttons and replies (PROTOCOL 47): the phone answers within ~15 s, or the agent says it's pending ----
   // Keyed by notifRow (phone + key), not the feed id, which changes when the notification is updated.
@@ -111,24 +110,22 @@
     } catch (e) { toast((e as Error).message, { error: true }); }
   }
 
-  onMount(() => {
-    panel.focus();
+  // Switching tabs keeps drafts and pending replies, but only marks visible notifications seen.
+  $effect(() => {
+    if (!visible) return;
     const t = setTimeout(markSeen, 1500);
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
-    panel.addEventListener('keydown', key);
     return () => { clearTimeout(t); markSeen(); };
   });
 </script>
 
-<div class="nc" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }} transition:fade={{ duration: ms(160) }}>
-  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="nc-h" tabindex="-1" bind:this={panel} transition:fly={{ x: 40, duration: ms(260), opacity: 0 }}>
     <header>
       <h2 id="nc-h">Notifications</h2>
       {#if live.notifs?.length}<button type="button" class="btn sm ghost press" onclick={() => dismiss('all')}><Icon name="trash" size={14} />Clear all</button>{/if}
-      <button type="button" class="ib press" onclick={close} aria-label="Close" title="Close · Esc"><Icon name="close" /></button>
     </header>
     <div class="body">
-      {#if !live.notifs}
+      {#if notifsError()}
+        <p class="hint pad" role="alert">Couldn’t refresh notifications. {notifsError()} <button type="button" class="btn sm press" onclick={loadNotifs}>Try again</button></p>
+      {:else if !live.notifs}
         <p class="hint pad">Loading…</p>
       {:else if !sections.length}
         <div class="empty"><Icon name="bell" size={22} /><p>You’re all caught up.</p><small>Notifications from your phones show up here.</small></div>
@@ -197,15 +194,11 @@
         {/each}
       {/each}
     </div>
-  </div>
-</div>
 
 <style>
-  .nc { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--bg) 50%, transparent); display: flex; justify-content: flex-end; }
-  .panel { width: min(420px, 100%); height: 100%; background: var(--surface); border-left: 1px solid var(--line); display: flex; flex-direction: column; outline: none; box-shadow: -20px 0 50px -20px #000a; }
-  header { display: flex; align-items: center; gap: 6px; padding: 14px 12px 8px 16px; }
-  h2 { flex: 1; font-size: 17px; font-weight: 600; }
-  .body { flex: 1; overflow: auto; padding: 0 12px 24px; display: grid; gap: 8px; align-content: start; }
+  header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  h2 { flex: 1; font-size: 14px; font-weight: 600; }
+  .body { display: grid; gap: 8px; align-content: start; }
   .label { padding: 10px 4px 0; }
   .grp { display: grid; gap: 4px; }
   .gh { display: flex; align-items: center; gap: 8px; padding: 4px; font-size: 12px; }

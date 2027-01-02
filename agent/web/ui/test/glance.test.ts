@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Home's glance (lib/glance.ts): what the top says for a given state, what needs you, the four numbers.
 import { describe, expect, test } from 'vitest';
-import { devicesLine, glance, greeting, lowBattery, lowestBattery, others, stats, statusItem, type GlanceInput } from '../src/lib/glance';
+import { devicesLine, glance, greeting, lowBattery, lowestBattery, others, stats, statusItem, type GlanceInput, leftItems } from '../src/lib/glance';
 import type { Device } from '../src/lib/types';
 
 const NOW = Date.parse('2026-12-15T20:00:00Z');
@@ -91,6 +91,7 @@ describe('what the glance says first', () => {
     expect(g.head).toMatchObject({ kind: 'left', lead: 'Buds', device: 'b' });
     expect(g.head.acts[0].arg).toBe('https://maps.google.com/?q=1,2');
     expect(g.needs.map((n) => n.key)).toEqual(['battery:p']); // the buds are left behind, not "low"
+    expect(leftItems(g).map((n) => n.key)).toEqual(['left:b']); // above the board, also when it is the headline
     expect(g.needs[0]).toMatchObject({ tone: 'bad', rest: 'is at 9%' });
   });
   test('a delayed shutdown is about to happen', () => {

@@ -1,18 +1,18 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
-  // The dashboard shell: session gates (reopen / lock), then Home and the device view — one column in the tray
-  // flyout (the primary surface, ≤ 440 px), two columns from 820 px (up to 1640 px across: Home fills a wide window)
-  // — plus sheets, palette, notifications, toast.
-  import { onMount } from 'svelte';
+  // Keep the board in its own scroll container. Pages share the bar, viewers take the whole window.
+  import { onMount, untrack } from 'svelte';
   import DeviceView from './components/DeviceView.svelte';
   import Gate from './components/Gate.svelte';
-  import Home from './components/Home.svelte';
+  import Board from './components/Board.svelte';
+  import { board } from './lib/board.svelte';
   import Launcher from './components/Launcher.svelte'; // the quick launcher window (PROTOCOL 23.4)
   import LeftBehind from './components/LeftBehind.svelte'; // PROTOCOL 32
   import LockScreen from './components/LockScreen.svelte';
+  import CallCard from './components/CallCard.svelte';
   import MiniPlayer from './components/MiniPlayer.svelte';
-  import Notifications from './components/Notifications.svelte';
-  import AgentInbox from './components/AgentInbox.svelte'; // agent messages (docs/NOTES.md 6)
+  import Bar from './components/Bar.svelte';
+  import { fullWindow } from './lib/shell';
   import AgentPage from './components/AgentPage.svelte';
   import { agents, loadAgentMsgs, showMsg } from './lib/agentmsg.svelte';
   import Onboarding from './components/Onboarding.svelte';
@@ -24,31 +24,40 @@
   import Rules from './components/Rules.svelte'; // smart triggers (PROTOCOL 26)
   import Toast from './components/Toast.svelte';
   import Tour from './components/Tour.svelte';
-  import TourPill from './components/TourPill.svelte';
+
   import WhatsNew from './components/WhatsNew.svelte';
   import { api, post } from './lib/api';
-  import { vertStep } from './lib/core';
-  import { isPhone, isSelf } from './lib/devices';
-  import { introShown, launcherShown, setupState, shouldShowWhatsNew } from './lib/guide';
+  import { isPhone, nameOf } from './lib/devices';
+  import { introShown, setupState, shouldShowWhatsNew } from './lib/guide';
   import { DEVICE_SHEETS, INTENT_PALETTE, parseSheetIntent } from './lib/launcher';
   import { appWinArg } from './screen/appwin';
   import { K, KG, load, save } from './lib/prefs';
   import { session, watchIdle } from './lib/session.svelte';
   import { go, shortcutList } from './lib/shortcuts.svelte';
-  import { byId, conn, devices, extra, live, loadDevices, mods, selfId, startLive, stopLive } from './lib/store.svelte';
+  import { byId, conn, extra, live, loadDevices, mods, players, selfId, startLive, stopLive } from './lib/store.svelte';
   import { applyTheme, sysAccent, themeOf, watchSystemAccent } from './lib/theme.svelte'; // PROTOCOL 34
-  import { closeDevice, closeSheet, guide, markDone, noteIntro, openDevice, openGuide, openPalette, openSheet, runUndo, setOnboarded, ui } from './lib/ui.svelte';
+  import { backPage, closeDevice, closeSheet, enterPage, guide, markDone, noteIntro, openDevice, openGuide, openPalette, openSheet, runUndo, setOnboarded, ui } from './lib/ui.svelte';
   import { featureOn } from './lib/features.svelte'; // Settings → Features
   import { applySaver } from './lib/saver.svelte'; // Orbit power saver (PROTOCOL 18)
   import { saverOf } from './lib/saver';
   import { isMeetingPath, meetingsHere } from './lib/meetings'; // the Meetings page (PROTOCOL 49.9)
+  import { priv } from './lib/privacy.svelte';
   import { host } from './lib/session.svelte';
   $effect(() => applySaver(saverOf(byId(selfId())))); // this PC's Orbit power saver: the dashboard goes easy too
 
-  const dev = $derived(ui.device ? byId(ui.device) : ui.wide ? devices().find((d) => isSelf(d, selfId())) : undefined);
-  const overlay = $derived(!!ui.sheet || ui.palette || ui.notifs || agents.inbox || agents.queue.length > 0);
+  const dev = $derived(ui.device ? byId(ui.device) : undefined);
+  const page = $derived(!!ui.sheet || !!ui.device);
+  const modal = $derived(ui.palette || (!session.popout && agents.queue.length > 0));
+  const overlay = $derived(page || modal);
+  let callHeight = $state(0);
+  const ringing = $derived(featureOn('calls') && mods().calls ? live.calls.filter(c => c.state === 'ringing') : []);
+  const callSpace = $derived(ringing.length && !session.popout ? callHeight + 6 : 0);
+  const inbox = $derived(ui.sheet === 'inbox' ? import('./components/AgentInbox.svelte') : null);
+  const tools = $derived(ui.sheet === 'tools' ? import('./components/AllTools.svelte') : null);
+  const home = $derived(ui.sheet === 'home' ? import('./components/HomeQuick.svelte') : null);
+  const focusPage = (el: HTMLElement) => { el.focus({ preventScroll: true }); };
   // The quick launcher window (#launcher=1, PROTOCOL 23.4) shows only the search box (Launcher.svelte): the live store
-  // for the palette, the theme and the lock — no Home, sheets, guide, toasts, shortcut sync, and
+  // for the palette, the theme and the lock — no board, sheets, guide, toasts, shortcut sync, and
   // never the window intents (POST /api/app/intent hands each out once: they are the Orbit window's).
   const lnch = $derived(session.launcher);
   // the screen viewer is its own chunk, loaded on first use (Labs)
@@ -65,15 +74,15 @@
   // Orbit Notes (docs/NOTES.md): its own chunk
   const notes = $derived(ui.sheet === 'notes' ? import('./notes/Notes.svelte') : null);
   // the Meetings page (PROTOCOL 49.9): its own chunk; only where meetings exist and while the feature is on (an old
-  // link, or the feature turned off while it's open, lands on Home)
+  // link, or the feature turned off while it's open, lands on the board)
   const meetOn = $derived(meetingsHere(host.os, featureOn('meetings')));
   const meetings = $derived(ui.sheet === 'meetings' && meetOn ? import('./components/Meetings.svelte') : null);
   $effect(() => { if (ui.sheet === 'meetings' && !meetOn) closeSheet(); });
 
   $effect(() => {
     if (session.view !== 'app') { stopLive(); return; }
-    startLive();
-    loadAgentMsgs(); // the Agent inbox and its badge (docs/NOTES.md 6)
+    untrack(startLive);
+    loadAgentMsgs(); // the Inbox and its badge (docs/NOTES.md 6)
     if (session.popout || session.launcher) return; // a pop-out window shows its viewer only; the launcher its search
     checkIntent();
     // setup done is the PC's (boot JSON "onboarded"), so a window or browser that didn't run it doesn't show it again
@@ -84,7 +93,7 @@
       setOnboarded(setup.tell);
     } else {
       api('/api/paired').then((r) => {
-        if (!(Array.isArray(r.devices) && r.devices.length)) { if (!ui.sheet) openSheet('onboarding'); }
+        if (!(Array.isArray(r.devices) && r.devices.length)) { if (!overlay) openSheet('onboarding'); }
         else { // paired during onboarding but closed before "Open Orbit": still a first run, no "New in" slides
           setOnboarded();
           if (!load(KG.seenVersion, '') && session.boot?.version) save(KG.seenVersion, session.boot.version);
@@ -95,10 +104,10 @@
   // Guide (lib/guide.ts): the slideshow opens by itself on its "New in" slides once after an update — never on first
   // run (Onboarding records the version), never over a sheet, the palette or the screen viewer (it waits until they close).
   $effect(() => {
-    if (session.view !== 'app' || session.popout || session.launcher || !guide.onboarded || ui.sheet || ui.palette || ui.notifs) return;
+    if (session.view !== 'app' || session.popout || session.launcher || !guide.onboarded || overlay) return;
     const t = setTimeout(() => {
       const cur = session.boot?.version, prev = load(KG.seenVersion, '');
-      if (!shouldShowWhatsNew({ current: cur, lastSeen: prev, onboarded: guide.onboarded, busy: !!ui.sheet || ui.palette || ui.notifs })) return;
+      if (!shouldShowWhatsNew({ current: cur, lastSeen: prev, onboarded: guide.onboarded, busy: overlay })) return;
       save(KG.seenVersion, cur);
       openGuide('new', String(prev || ''));
     }, 1500);
@@ -108,12 +117,12 @@
   $effect(() => { if (ui.palette) markDone('palette'); });
   $effect(() => { if (ui.sheet === 'screen') markDone('screen'); });
   $effect(() => { if (Object.keys(extra.ringing).some((id) => isPhone(byId(id)))) markDone('ring'); });
-  // the introduction (help menu, corner pill) counts its week from the first time Home shows it after setup
+  // the introduction (help menu, corner pill) counts its week from the first time the board shows it after setup
   $effect(() => { if (session.view === 'app' && !lnch && guide.onboarded) noteIntro(); });
   const intro = $derived(introShown(guide.introSince, extra.tick >= 0 ? Date.now() : 0)); // extra.tick: re-checked as time passes
-  const pill = $derived(session.view === 'app' && !lnch && launcherShown({ dismissed: guide.pillOff, onboarded: guide.onboarded, intro, overlay, deviceOpen: !!ui.device, wide: ui.wide }));
+  const mini = $derived(!board.current.items.some(i => i.type === 'player') && players().some(d => d.media?.title || d.media?.app));
 
-  // Home's shortcuts go to this PC's agent for the island (SYNC 2b), once devices and scenes are in, when they change.
+  // The board’s shortcuts go to this PC's agent for the island (SYNC 2b), once devices and scenes are in, when they change.
   let sentShortcuts = '';
   $effect(() => {
     if (session.view !== 'app' || session.popout || session.launcher || !conn.loaded || !extra.scenes) return;
@@ -124,7 +133,7 @@
     return () => clearTimeout(t);
   });
   // a device that disappears (unpaired, hidden) closes its view
-  $effect(() => { if (ui.device && session.view === 'app' && devices().length && !byId(ui.device)) ui.device = ''; });
+  $effect(() => { if (ui.device && session.view === 'app' && conn.loaded && (!dev || dev.hidden)) closeDevice(); });
 
   // A pop-out window (POST /api/app/popout, Windows): it opens with its viewer, and closing the viewer closes it.
   let popShown = false;
@@ -144,7 +153,7 @@
     try {
       const r = await post('/api/app/intent', {}, { timeout: 4000, raw: true });
       const open = String(r.open || '');
-      if (open === 'notifs' && mods().notifications) ui.notifs = true;
+      if (open === 'notifs' && featureOn('notifications') && mods().notifications) openSheet('inbox', 'phone');
       else if (open === 'screen') { ui.paletteInit = 'remote '; ui.palette = true; }
       else if (open === INTENT_PALETTE) openPalette(); // the global hotkey without a launcher window, the launcher's "Open Orbit" (PROTOCOL 23.4)
       else if (open.startsWith('sheet:')) { // the quick launcher opens a sheet here (lib/launcher.ts)
@@ -152,7 +161,7 @@
         if (s && DEVICE_SHEETS.has(s.sheet)) { await loadDevices(); if (byId(s.arg)) openSheet(s.sheet, s.arg); }
         else if (s) openSheet(s.sheet, s.arg);
       }
-      else if (open.startsWith('agent:')) { if (!(await showMsg(open.slice(6)))) agents.inbox = true; } // a toast's or the island's "Open" on an agent message (docs/NOTES.md 6)
+      else if (open.startsWith('agent:')) { if (!(await showMsg(open.slice(6)))) openSheet('inbox'); } // a toast's or the island's "Open" on an agent message (docs/NOTES.md 6)
       else if (open.startsWith('settings:')) openSheet('settings', open.slice(9)); // e.g. the media island menu (docs/SYNC.md 2)
       else if (open.startsWith('note:')) { // the island's "Open" on a meeting's notes: on the Meetings page while it's there (PROTOCOL 49.9)
         const p = open.slice(5);
@@ -174,28 +183,27 @@
   };
 
   function onKey(e: KeyboardEvent) {
-    if (session.launcher || session.view !== 'app' || e.defaultPrevented || ui.sheet === 'screen' || ui.sheet === 'mirror' || ui.sheet === 'appwin') return;
+    if (ui.sheet === 'onboarding' || document.querySelector('dialog[open]') || session.launcher || session.popout || agents.queue.length || session.view !== 'app' || e.defaultPrevented || ui.sheet === 'screen' || ui.sheet === 'mirror' || ui.sheet === 'appwin') return;
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       ui.paletteInit = '';
-      ui.palette = !ui.palette;
+      if (ui.palette) ui.palette = false;
+      else openPalette();
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing(e.target)) {
-      runUndo().then((ok) => { if (ok) e.preventDefault(); });
+      if (ui.edit) e.preventDefault();
+      runUndo().then(ok => { if (!ok && ui.edit) board.undo(); });
       return;
     }
     if (e.key === 'Escape') {
       if (ui.palette) { ui.palette = false; return; }
-      if (ui.notifs) { ui.notifs = false; return; }
-      if (agents.inbox) { agents.inbox = false; return; }
-      if (ui.sheet && ui.sheet !== 'onboarding') { closeSheet(); return; }
-      if (ui.device && !ui.wide) { closeDevice(); return; }
-      if (ui.device) ui.device = '';
+      if (page || ui.edit) backPage();
       return;
     }
     if (overlay || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
     if (document.querySelector('[role="menu"]')) return;
+    if (ui.edit) return;
     if (/^[1-9]$/.test(e.key)) {
       const s = shortcutList()[Number(e.key) - 1];
       if (!s) return;
@@ -205,24 +213,31 @@
       return;
     }
     if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') return gridNav(e);
-    if (e.key.toLowerCase() === 'n' && mods().notifications) { e.preventDefault(); ui.notifs = true; return; }
+    if (e.key.toLowerCase() === 'n' && featureOn('notifications') && mods().notifications) { e.preventDefault(); openSheet('inbox', 'phone'); return; }
     if (e.key.length === 1 && e.key !== ' ') { e.preventDefault(); ui.paletteInit = e.key; ui.palette = true; }
   }
 
-  // Arrow keys move between tiles: ←/→ in reading order, ↑/↓ to the tile visually above/below.
+  // A short step along the requested axis wins over a large sideways jump.
   function gridNav(e: KeyboardEvent) {
-    const el = e.target as HTMLElement;
-    if (!el.closest?.('[data-card]')) return;
-    const tiles = [...document.querySelectorAll<HTMLElement>('[data-home]:not([inert]) [data-card] > button.open')];
-    const i = tiles.indexOf(el.closest('[data-card]')!.querySelector('button.open')!);
-    if (i < 0) return;
-    const boxes = () => tiles.map((t) => t.getBoundingClientRect());
-    const j = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tiles.length - 1
-      : vertStep(boxes(), i, e.key === 'ArrowDown' ? 1 : -1);
-    if (j < 0 || !tiles[j]) return;
-    e.preventDefault();
-    tiles[j].focus();
-    tiles[j].scrollIntoView({ block: 'nearest' });
+    const from = e.target as HTMLElement;
+    if (from.closest?.('[role=slider],[role=radiogroup],[role=menu]')) return;
+    const nodes = [...document.querySelectorAll<HTMLElement>('[data-bar], [data-widget]')].filter(el => el.offsetWidth);
+    const box = from.closest?.<HTMLElement>('[data-widget],[data-bar]');
+    let next: HTMLElement | undefined;
+    if (!box || e.key === 'Home') next = nodes[0];
+    else if (e.key === 'End') next = nodes.at(-1);
+    else {
+      const horizontal = /Left|Right/.test(e.key), sign = /Right|Down/.test(e.key) ? 1 : -1;
+      const r = box.getBoundingClientRect();
+      let best = Infinity;
+      for (const el of nodes) {
+        const t = el.getBoundingClientRect();
+        const x = t.left-r.left+(t.width-r.width)/2, y = t.top-r.top+(t.height-r.height)/2;
+        const forward = sign*(horizontal ? x : y), distance = forward+2.2*Math.abs(horizontal ? y : x);
+        if (forward > 4 && distance < best) { best = distance; next = el; }
+      }
+    }
+    if (next) { e.preventDefault(); next.focus({preventScroll:true}); next.scrollIntoView({block:'nearest'}); }
   }
 
   $effect(() => { void sysAccent.color; const t = themeOf(live.config); applyTheme(t); }); // Settings → Appearance
@@ -243,7 +258,22 @@
   });
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={onKey} onmouseup={(e) => {
+  if (e.button === 3 && session.view === 'app' && !session.popout && !modal && page && !fullWindow(ui.sheet)) {
+    e.preventDefault();
+    backPage();
+  }
+}} />
+
+{#snippet incoming()}
+  {#if ringing.length}
+    <div class="incoming" bind:clientHeight={callHeight} class:floating={overlay} class:top={modal || fullWindow(ui.sheet)}>
+      {#each ringing as call (call.phoneId)}
+        <CallCard {call} compact privateMode={priv.v?.on !== false}/>
+      {/each}
+    </div>
+  {/if}
+{/snippet}
 
 {#if lnch}
   <Launcher />
@@ -252,47 +282,65 @@
 {:else if session.view === 'lock'}
   <LockScreen />
 {:else if session.view === 'app'}
-  <div class="app" class:wide={ui.wide} class:dev={!!ui.device}>
-    <main class="col home" data-home hidden={!ui.wide && !!ui.device} inert={(!ui.wide && !!ui.device) || overlay}>
-      <Home />
-    </main>
+  {#if !session.popout}
+    <div class="shell" inert={modal || fullWindow(ui.sheet)}>
+      <Bar />
+      {#if !overlay}{@render incoming()}{/if}
+      <Board active={!overlay} />
+      {#if !overlay && !ui.edit && mini}
+        <div class="rail">
+          <MiniPlayer />
+        </div>
+      {/if}
+    </div>
+    {#if page && !fullWindow(ui.sheet)}
+      <div class="scrim" role="presentation" onpointerdown={() => ui.sheet === 'phoneapps' ? backPage() : closeSheet()}></div>
+    {/if}
+  {/if}
+  <div inert={modal} class="pages" class:full={fullWindow(ui.sheet)} style:--call-height={callSpace+'px'}>
     {#if dev}
-      <aside class="col side" inert={overlay}>
-        {#key ui.wide ? '' : dev.id}<DeviceView d={dev} />{/key}
-      </aside>
+      {#key dev.id}
+        <div class="board-page device" role="dialog" aria-label={nameOf(dev)} tabindex="-1" {@attach focusPage} {@attach enterPage}>
+          <DeviceView d={dev} active={!modal} />
+        </div>
+      {/key}
+    {:else if inbox}
+      {#await inbox then m}<m.default />{/await}
+    {:else if tools}
+      {#await tools then m}<m.default />{/await}
+    {:else if home}
+      {#await home then m}<m.default />{/await}
+    {:else if ui.sheet === 'settings'}{#key ui.sheetArg}<Settings />{/key}
+    {:else if ui.sheet === 'shortcuts'}<ShortcutsEditor />
+    {:else if ui.sheet === 'rules'}<Rules /><!-- smart triggers (PROTOCOL 26) -->
+    {:else if ui.sheet === 'clips'}<ClipHistory /><!-- clipboard history (PROTOCOL 27) -->
+    {:else if ui.sheet === 'player'}<Player />
+    {:else if ui.sheet === 'onboarding'}<Onboarding />
+    {:else if ui.sheet === 'tour'}<Tour />
+    {:else if ui.sheet === 'whatsnew'}<WhatsNew />
+    {:else if viewer}
+      {#await viewer then m}<m.default id={ui.sheetArg} pop={!!session.popout} take={session.popout?.session} />{/await}
+    {:else if mirror}
+      {#await mirror then m}<m.default id={ui.sheetArg} pop={!!session.popout} />{/await}
+    {:else if appwin}
+      {#await appwin then m}{#key ui.sheetArg}<m.default arg={ui.sheetArg} pop={session.popout?.kind === 'app'} />{/key}{/await}
+    {:else if phoneapps}
+      {#await phoneapps then m}{#key ui.sheetArg}<m.default id={ui.sheetArg} />{/key}{/await}
+    {:else if camera}
+      {#await camera then m}{#key ui.sheetArg}<m.default id={ui.sheetArg} />{/key}{/await}
+    {:else if photos}
+      {#await photos then m}{#key ui.sheetArg}<m.default id={ui.sheetArg} />{/key}{/await}
+    {:else if notes}
+      {#await notes then m}<m.default />{/await}
+    {:else if meetings}
+      {#await meetings then m}{#key ui.sheetArg}<m.default arg={ui.sheetArg} />{/key}{/await}
     {/if}
   </div>
-  {#if !ui.sheet && (ui.wide || !ui.device)}<MiniPlayer />{/if}
-  {#if pill}<TourPill />{/if}
-  {#if ui.sheet === 'settings'}<Settings />
-  {:else if ui.sheet === 'shortcuts'}<ShortcutsEditor />
-  {:else if ui.sheet === 'rules'}<Rules /><!-- smart triggers (PROTOCOL 26) -->
-  {:else if ui.sheet === 'clips'}<ClipHistory /><!-- clipboard history (PROTOCOL 27) -->
-  {:else if ui.sheet === 'player'}<Player />
-  {:else if ui.sheet === 'onboarding'}<Onboarding />
-  {:else if ui.sheet === 'tour'}<Tour />
-  {:else if ui.sheet === 'whatsnew'}<WhatsNew />
-  {:else if viewer}
-    {#await viewer then m}<m.default id={ui.sheetArg} pop={!!session.popout} take={session.popout?.session} />{/await}
-  {:else if mirror}
-    {#await mirror then m}<m.default id={ui.sheetArg} pop={!!session.popout} />{/await}
-  {:else if appwin}
-    {#await appwin then m}{#key ui.sheetArg}<m.default arg={ui.sheetArg} pop={session.popout?.kind === 'app'} />{/key}{/await}
-  {:else if phoneapps}
-    {#await phoneapps then m}{#key ui.sheetArg}<m.default id={ui.sheetArg} />{/key}{/await}
-  {:else if camera}
-    {#await camera then m}{#key ui.sheetArg}<m.default id={ui.sheetArg} />{/key}{/await}
-  {:else if photos}
-    {#await photos then m}{#key ui.sheetArg}<m.default id={ui.sheetArg} />{/key}{/await}
-  {:else if notes}
-    {#await notes then m}<m.default />{/await}
-  {:else if meetings}
-    {#await meetings then m}{#key ui.sheetArg}<m.default arg={ui.sheetArg} />{/key}{/await}
-  {/if}
-  {#if ui.notifs && mods().notifications}<Notifications />{/if}
-  {#if agents.inbox}<AgentInbox />{/if}
-  {#if ui.palette}<Palette />{/if}
-  {#if agents.queue.length && !session.popout}<AgentPage />{/if}<!-- full-page agent messages, over everything -->
+  {#if overlay && !session.popout}{@render incoming()}{/if}
+  <div class="full" style:--call-height={callSpace+'px'}>
+    {#if ui.palette}<Palette />{/if}
+    {#if agents.queue.length && !session.popout}<AgentPage />{/if}
+  </div>
 {/if}
 {#if !lnch}
   {#if featureOn('alerts')}<LeftBehind />{/if}<!-- PROTOCOL 32; Settings → Features -->
@@ -300,12 +348,19 @@
 {/if}
 
 <style>
-  .app { min-height: 100vh; }
-  .col { padding: 0 var(--pad) 96px; min-width: 0; }
-  .home { max-width: 760px; margin: 0 auto; }
-  .wide { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(340px, 420px); gap: 8px; max-width: 1640px; margin: 0 auto; }
-  .wide .home { max-width: none; width: 100%; margin: 0; }
-  /* the device panel scrolls with the page: one scroll bar */
-  .wide .side { align-self: start; border-left: 1px solid var(--line); padding-bottom: 32px; }
-  .app:not(.wide) .side { max-width: 560px; margin: 0 auto; }
+  .incoming { width:min(580px,calc(100% - 16px)); margin:0 auto 6px; display:grid; gap:4px; }
+  .incoming.floating { position:fixed; inset:var(--bar) 0 auto; z-index:95; }
+  .incoming.top {
+    top:0; width:100%; padding:6px max(8px,50% - 290px) 0;
+    max-height:40dvh; overflow:auto; background:var(--board-bg); box-shadow:0 6px var(--board-bg);
+  }
+  .full > :global([role=dialog]), .full > :global(.pal) { top:var(--call-height); }
+  .pages :global(.board-page) {
+    top:calc(var(--bar) + var(--call-height));
+    --page-height:calc(100dvh - var(--bar) - var(--call-height) - var(--areas) - var(--edge));
+  }
+  .shell { background: var(--board-bg); height: calc(100dvh - var(--areas)); display: flex; flex-direction: column; }
+  .rail { position: relative; flex: none; padding: 6px 12px 12px; min-height: 56px; }
+  .scrim { position: fixed; inset: var(--bar) 0 var(--areas); z-index: 35; background: var(--board-bg); }
+  .device { inset:var(--bar) 0 var(--areas); max-width:none; border-radius:0; }
 </style>

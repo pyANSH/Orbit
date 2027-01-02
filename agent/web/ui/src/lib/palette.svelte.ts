@@ -7,7 +7,6 @@
 // window to (window intents, lib/launcher.ts). Item runs return what they start (a promise when async) so the
 // launcher can wait for the outcome; the palette ignores it.
 // Construct it while a component initialises: its effects (debounced searches) belong to that component.
-import { agents } from './agentmsg.svelte'; // docs/NOTES.md 6
 import { api, enc, post, type ApiError } from './api';
 import { clipPalItems, clipQuery, fetchClips, type Clip } from './clips';
 import { progressText } from './checklist'; // docs/NOTES.md 8
@@ -102,6 +101,7 @@ export class PaletteState {
       { label: 'Permissions', icon: 'shield', words: 'permissions allow ask deny access privacy accessibility screen recording', run: () => open('settings', 'perms') },
       { label: 'Calls and notifications settings', icon: 'bell', words: 'modules calls notifications remote enable pop ups', run: () => open('settings', 'modules') },
       { label: 'Lock Orbithread', icon: 'lock', words: 'lock orbit app lock pin hello touch id password', run: () => open('settings', 'lock') },
+      { label: 'Customise board', icon: 'dashboard', words: 'customize widgets layout', run: () => open('settings', 'look') },
       { label: 'Edit shortcuts', icon: 'edit', words: 'shortcuts scenes quick buttons pin', run: () => open('shortcuts') },
       // the Meetings page (PROTOCOL 49.9), where meetings exist (the filter below: lib/shared/features.json)
       { feat: 'meetings', label: 'Meetings', icon: 'users', words: 'meetings meeting notes transcript recordings calls minutes summary', run: () => open('meetings') },
@@ -110,12 +110,13 @@ export class PaletteState {
       ...this.checklists.map((c) => ({ feat: 'notes', label: c.title || c.path, icon: 'list_checks', words: `checklist ${c.title || ''} ${c.checklist ? progressText(c.checklist) : ''}`, run: () => open('notes', c.path) })),
       { feat: 'claude', label: 'Claude’s last answer', icon: 'message', words: 'claude chat conversation reply continue session ask resume terminal last answer', run: () => this.ask.last(), stay: true }, // PROTOCOL 49.14
       ...claudePalRows().map((r) => ({ ...r, feat: 'claude' })), // the Ask Claude shortcuts' actions (PROTOCOL 49.16): the island shows what happened
-      { feat: 'agents', label: 'Agent inbox', icon: 'sparkles', words: 'agent agents inbox messages questions reports alerts ask claude codex ai answer', run: () => { agents.inbox = true; } }, // docs/NOTES.md 6
+      { feat: 'agents', label: 'Inbox', icon: 'sparkles', words: 'agent agents inbox messages questions reports alerts ask claude codex ai answer', run: () => open('inbox') }, // docs/NOTES.md 6
       ...(import.meta.env?.DEV ? [ // dev mock only (mock/agentmsg.ts): a new message arrives a moment later
         { label: 'Mock: an agent asks a question', icon: 'help', words: 'mock dev agent question ask incoming', run: () => { post('/api/dev/agentmsg', { kind: 'question' }).catch(() => {}); } },
         { label: 'Mock: an agent calls me (urgent)', icon: 'call', words: 'mock dev agent urgent call me alert incoming', run: () => { post('/api/dev/agentmsg', { kind: 'urgent' }).catch(() => {}); } },
         { label: 'Mock: an agent calls about its question', icon: 'call', words: 'mock dev agent call escalate incoming', run: () => { post('/api/dev/agentmsg', { kind: 'call' }).catch(() => {}); } },
         { label: 'Mock: an agent makes a priority call', icon: 'alert', words: 'mock dev agent priority call emergency incoming', run: () => { post('/api/dev/agentmsg', { kind: 'priority' }).catch(() => {}); } },
+        { label: 'Mock: an agent opens a live call', icon: 'call', words: 'mock dev agent live call talk incoming', run: () => { post('/api/dev/livecall', { do: 'start' }).catch(() => {}); } },
         { label: 'Mock: an agent sends an alert', icon: 'bell', words: 'mock dev agent alert incoming', run: () => { post('/api/dev/agentmsg', { kind: 'alert' }).catch(() => {}); } },
       ] : []),
       // Privacy mode and Pause Orbit (lib/privacy.svelte.ts), where the agent has them
@@ -142,7 +143,7 @@ export class PaletteState {
       // the meeting shortcuts' actions (PROTOCOL 49.10): the island shows what happened
       { feat: 'meetings', label: 'Start or end listening to a meeting', icon: 'mic', words: 'meeting start stop end listen listening follow transcript', run: () => toggleMeet(false).catch(() => {}) },
       { feat: 'meetings', label: 'Start or stop recording the meeting', icon: 'film', words: 'meeting record recording start stop save notetaker', run: () => toggleMeet(true).catch(() => {}) },
-      { feat: 'automation', label: 'Smart triggers', icon: 'sparkles', words: 'triggers rules automation automate when leave home battery bedtime', run: () => open('rules') }, // PROTOCOL 26
+      { feat: 'automation', label: 'Automations', icon: 'sparkles', words: 'triggers rules automation automate when leave home battery bedtime', run: () => open('rules') }, // PROTOCOL 26
       { label: 'Refresh devices', icon: 'refresh', words: 'refresh reload rescan', run: () => loadDevices(true) },
       { label: 'Features', icon: 'toggle', words: 'features turn on off enable disable switch', run: () => open('settings', 'features') }, // PROTOCOL 48.5
     ].filter((r: { feat?: string }) => !r.feat || (here.has(r.feat) && !off.has(r.feat))); // nothing of a feature this computer doesn't have (lib/shared/features.json) or that is off (Settings → Features)

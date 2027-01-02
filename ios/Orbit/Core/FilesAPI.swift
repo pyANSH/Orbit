@@ -12,35 +12,35 @@ extension AgentClient {
 
     /// Opens a resumable upload of `size` bytes for device `to`. Not retried: a repeat would open a second one.
     func createUpload(name: String, size: Int64, to: String) async throws -> UploadSession {
-        try await send("POST", "/api/uploads", body: UploadCreate(name: name, size: size, to: to), retry: false)
+        try await forPrompt.send("POST", "/api/uploads", body: UploadCreate(name: name, size: size, to: to), retry: false)
     }
 
     /// How many bytes the PC has of an upload (after a drop).
     func uploadStatus(_ id: String) async throws -> UploadSession {
-        try await send("GET", "/api/uploads/\(Self.segment(id))")
+        try await forPrompt.send("GET", "/api/uploads/\(Self.segment(id))")
     }
 
     /// Sends `data`, the file's bytes from `offset` on (one part).
     func putUpload(_ id: String, offset: Int64, data: Data) async throws -> UploadSession {
-        let body = try await raw("PUT", "/api/uploads/\(Self.segment(id))?offset=\(offset)", body: data)
+        let body = try await forPrompt.raw("PUT", "/api/uploads/\(Self.segment(id))?offset=\(offset)", body: data)
         return try decode(body)
     }
 
     /// Finishes an upload; the PC checks `sha256` (422: it arrived damaged). Asking again answers the same.
     func finishUpload(_ id: String, sha256: String?) async throws -> UploadedFile {
-        try await send("POST", "/api/uploads/\(Self.segment(id))/done", body: UploadDone(sha256: sha256), retry: true)
+        try await forPrompt.send("POST", "/api/uploads/\(Self.segment(id))/done", body: UploadDone(sha256: sha256), retry: true)
     }
 
     /// Throws an unfinished upload away.
     func cancelUpload(_ id: String) async throws {
-        let _: ActionResponse = try await send("DELETE", "/api/uploads/\(Self.segment(id))")
+        let _: ActionResponse = try await forPrompt.send("DELETE", "/api/uploads/\(Self.segment(id))")
     }
 
     // MARK: downloads (PROTOCOL 43.2)
 
     /// `length` bytes of a shared file from `from` on (fewer at its end).
     func fileRange(_ fileId: String, from: Int64, length: Int) async throws -> Data {
-        try await raw("GET", "/api/files/\(Self.segment(fileId))", headers: ["Range": Transfers.range(from: from, length: length)], retry: true)
+        try await forPrompt.raw("GET", "/api/files/\(Self.segment(fileId))", headers: ["Range": Transfers.range(from: from, length: length)], retry: true)
     }
 
     /// The SHA-256 the PC knows for a shared file; nil from an agent older than 4.9.

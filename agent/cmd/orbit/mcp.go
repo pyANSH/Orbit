@@ -47,7 +47,8 @@ func mcpInstructions() string {
 	call := "call_me rings their phones with a question (new, or one they didn't answer) — only when you're blocked and " +
 		"it can't wait for a message; it is a priority call (through Silent and Do Not Disturb) unless you set priority " +
 		"false, so keep that for when waiting costs something real. Orbithread enforces the limits: when a call doesn't ring, " +
-		"the question still reaches the user; wait for the answer with get_answer."
+		"the question still reaches the user; wait for the answer with get_answer. live_call opens a call in which you and the user talk " +
+		"back and forth while you work (call_say, call_listen, call_end): when the work needs more than one answer, or they want to steer it."
 	return "Orbithread shows notifications on the user's phones and computers. Call notify with one short " +
 		"sentence when a long-running task finishes or fails, or when you need the user and they may have stepped away. " +
 		"Don't notify for routine progress. island shows a small card on this computer's " +
@@ -104,6 +105,7 @@ type mcpServer struct {
 
 	mu       sync.Mutex
 	client   string                        // clientInfo.name from initialize
+	liveKept string                        // a live call's words whose tool call was cancelled: the next one tells them (mcp_live.go)
 	inflight map[string]context.CancelFunc // tools/call by request id (notifications/cancelled)
 
 	tracked mcpTrack // this session in Orbit's "Running now" (mcp_session.go)
@@ -280,7 +282,8 @@ func (s *mcpServer) callTool(ctx context.Context, params json.RawMessage) (any, 
 	}
 	var text string
 	var err error
-	waits := p.Name == "ask" || p.Name == "call_me" || p.Name == "get_answer" || p.Name == "reach_me" || p.Name == "kill_process"
+	waits := p.Name == "ask" || p.Name == "call_me" || p.Name == "get_answer" || p.Name == "reach_me" || p.Name == "kill_process" ||
+		p.Name == "live_call" || p.Name == "call_listen"
 	if waits { // this session in "Running now" (mcp_session.go)
 		s.track("needs")
 		defer s.track("working")
@@ -294,7 +297,8 @@ func (s *mcpServer) callTool(ctx context.Context, params json.RawMessage) (any, 
 		}
 		text = err.Error()
 	}
-	if note := s.presenceNote(ctx); note != "" { // presence push for agents whose hooks can't take context
+	if _, live := mcpLiveNames[p.Name]; live { // the user's words go out at once: they are acknowledged already
+	} else if note := s.presenceNote(ctx); note != "" { // presence push for agents whose hooks can't take context
 		text += "\n\n" + note
 	}
 	return map[string]any{"content": []map[string]string{{"type": "text", "text": text}}, "isError": err != nil}, nil
@@ -836,7 +840,7 @@ func (o *mcpOrbit) base(bearer string) (string, error) {
 	if b, err := os.ReadFile(filepath.Join(o.dir, "endpoint.json")); err == nil && json.Unmarshal(b, &ep) == nil {
 		// Orbit removes the file when it stops; one left by a crash names a process that is gone, and its port may
 		// belong to someone else by now. (No pid: an older Orbit wrote it.)
-		stale := bearer != "" && ep.PID > 0 && !pidAlive(ep.PID)
+		stale := bearer != "" && ep.PID > 0 && !platform.PIDAlive(ep.PID)
 		if u, err := url.Parse(ep.URL); err == nil && !stale && u.Scheme == "http" && u.Port() != "" &&
 			(u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost" || u.Hostname() == "::1") {
 			return "http://" + u.Host, nil

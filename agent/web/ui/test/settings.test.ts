@@ -115,7 +115,7 @@ describe('search', () => {
     expect(found('ark')).toEqual([]);
   });
   test('a category name lists what is in it', () => {
-    expect(found('appearance')).toEqual([['look', ['Theme', 'Colour', 'Home page']]]);
+    expect(found('appearance')).toEqual([['look', ['Theme', 'Colour', 'Customise board']]]);
   });
   test('words follow the host', () => {
     expect(found('touch')).toEqual([]);
