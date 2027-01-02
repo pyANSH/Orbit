@@ -17,15 +17,6 @@ What changed in each Orbithread release (called Orbit up to 5.1.7). The same hig
   - The iPhone app and older Android apps have no live call screen yet. They show the opening as a question, and your answer is the
     first thing the agent hears.
 
-## 5.3.1
-
-- On iPhone, check Local Network, camera, microphone, notifications and Photos access at first launch or in
-  Settings under Permissions and privacy. The PC tells you when to open Orbithread or allow access. Files
-  wait in the PC's queue when the iPhone app is closed and push is unavailable.
-
-Home: smart lights and plugs, cameras that record when something moves, and routines for them. It is off until
-you turn it on in Settings → Features. Your PC talks to the devices; your phone gets everything through your PC.
-
 ### The board
 
 - **The board starts with what you have.** It shows your devices and only the cards that have a use here. A question,
@@ -41,6 +32,19 @@ you turn it on in Settings → Features. Your PC talks to the devices; your phon
 - *Power use* always names the busiest programs, and *Agent limits* shows how much of each Claude and Codex plan is used.
 - **Your iPhone shows its own Home Screen.** A Mac your iPhone trusts reads it over the cable or Wi-Fi and keeps it up to
   date on all your devices. You can also choose a wallpaper for any phone or tablet.
+- Devices you left behind show above the board.
+
+### Also in this release
+
+- On iPhone, check Local Network, camera, microphone, notifications and Photos access at first launch or in
+  Settings under Permissions and privacy. The PC tells you when to open Orbithread or allow access. Files
+  wait in the PC's queue when the iPhone app is closed and push is unavailable.
+- `orbit --demo` keeps to temporary folders of its own. It opened this computer's real agent inbox and notes before.
+
+## 5.3.1
+
+Home: smart lights and plugs, cameras that record when something moves, and routines for them. It is off until
+you turn it on in Settings → Features. Your PC talks to the devices; your phone gets everything through your PC.
 
 ### What you will notice
 
